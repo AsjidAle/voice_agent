@@ -28,7 +28,11 @@ _pending = 0  # turns holding or waiting for a slot; only touched on the event l
 
 def _warm():
     """Load both models in the background so the first caller doesn't wait ~4 s."""
-    for mod in (stt, tts):
+    mods = [stt, tts]
+    if db.tenants.find_one({"voice": {"$regex": "^clone:"}}, {"_id": 1}):
+        from . import clone
+        mods.append(clone)  # someone speaks in a cloned voice: load the converter too
+    for mod in mods:
         try:
             mod.warm()
         except Exception:

@@ -3,6 +3,8 @@
 # Hugging Face cache. Safe to re-run: files that are already there are skipped.
 #   scripts/download_models.sh            Qwen3-1.7B (default LLM)
 #   scripts/download_models.sh --with-4b  also Qwen3-4B-Instruct-2507 (better answers, ~2x slower on CPU)
+#   scripts/download_models.sh --with-clone  also build the voice-cloning models (OpenVoice v2, MIT;
+#                                            ~130 MB, needs git; uses torch only for this one-off export)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PY=.venv/bin/python
@@ -22,8 +24,25 @@ fetch https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-
 
 # LLM for the strict answer path: Qwen3 GGUF for llama.cpp, Apache-2.0
 "$HF" download unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q4_K_M.gguf --local-dir models/llm
-if [ "${1:-}" = "--with-4b" ]; then
+if [[ " $* " == *" --with-4b "* ]]; then
   "$HF" download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/llm
+fi
+
+# Voice cloning (optional): export OpenVoice v2's converter to ONNX. The app then runs it with
+# onnxruntime only; torch is used just for this export, in a throwaway environment.
+if [[ " $* " == *" --with-clone "* ]]; then
+  if [ -s models/openvoice/ov_convert.onnx ] && [ -s models/openvoice/ov_ref_enc.onnx ]; then
+    echo "ok    models/openvoice (voice cloning)"
+  else
+    tmp=$(mktemp -d)
+    git clone --depth 1 https://github.com/myshell-ai/OpenVoice "$tmp/OpenVoice"
+    "$HF" download myshell-ai/OpenVoiceV2 converter/config.json converter/checkpoint.pth --local-dir "$tmp/ov"
+    mkdir -p models/openvoice
+    uv run --no-project --python 3.11 --with torch,librosa,onnx,numpy \
+      python scripts/export_openvoice.py "$tmp/OpenVoice" "$tmp/ov/converter" models/openvoice
+    cp "$tmp/OpenVoice/LICENSE" models/openvoice/LICENSE-OpenVoice
+    rm -rf "$tmp"
+  fi
 fi
 
 # Speech to text (Parakeet TDT 0.6B v3, int8), voice activity (Silero) and embeddings (bge-small):

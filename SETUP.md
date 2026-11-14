@@ -54,7 +54,10 @@ cp .env.example .env
 ```bash
 scripts/download_models.sh            # Kokoro TTS, Qwen3-1.7B LLM, Parakeet STT, Silero VAD, embeddings
 # scripts/download_models.sh --with-4b   # also the larger Qwen3-4B (better answers, ~2x slower)
+# scripts/download_models.sh --with-clone   # also voice cloning (OpenVoice v2, MIT; ~130 MB, needs git)
 ```
+
+**Voice cloning is optional.** Without `--with-clone`, the dashboard's "Use your own voice" section shows "Coming soon" and everything else works. To also put an inaudible watermark on cloned audio, run `uv pip install --python .venv/bin/python -e ".[watermark]"`, which installs CPU torch, about 1 GB.
 
 What it downloads:
 

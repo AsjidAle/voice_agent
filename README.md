@@ -25,6 +25,7 @@ llama-server -m models/llm/Qwen3-1.7B-Q4_K_M.gguf --port 8081 -c 4096 -t 8 -ngl 
 # higher-quality option at ~2x the latency.
 
 # Voice models: Kokoro ONNX files go in models/ (see app/config.py); Parakeet downloads on first use.
+# Voice cloning: models/openvoice/ov_*.onnx (made by scripts/export_openvoice.py); watermark: uv pip install -e ".[watermark]"
 .venv/bin/uvicorn app.main:app --port 3200
 ```
 
@@ -164,6 +165,7 @@ The services are in Python because every ML library we need is Python-first. The
 | Reranker | bge-reranker-v2-m3 | CPU | Apache 2.0 |
 | Speech-to-text | **Parakeet TDT 0.6B v3** or faster-whisper small | CPU | CC-BY-4.0 / MIT |
 | Text-to-speech | **Kokoro-82M** (ONNX) | CPU | Apache 2.0 |
+| Voice cloning (owner's own voice) | Kokoro + **OpenVoice v2** tone colour converter (ONNX), Perth watermark | CPU | MIT / MIT |
 | Voice activity | Silero VAD | CPU | MIT |
 | End-of-turn | Pipecat smart-turn or the LiveKit turn detector | CPU | BSD / Apache |
 | Safety classifier | Llama Guard 3 1B or ShieldGemma 2B | CPU | Llama / Gemma terms |

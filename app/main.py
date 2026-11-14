@@ -84,6 +84,7 @@ from .middleware import SecurityHeaders, WidgetCORS
 from .api import branding
 from .api import calendar as calendar_api
 from .api import voice_settings
+from .api import voice_clone
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 
@@ -119,6 +120,7 @@ app.include_router(admin.router)
 app.include_router(branding.router)
 app.include_router(calendar_api.router)
 app.include_router(voice_settings.router)
+app.include_router(voice_clone.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")
