@@ -1,0 +1,821 @@
+"""Roofing and guttering industry pack: intents, starter Answer Bank, vocabulary, qualification
+questions, guardrails and forwarding defaults. Data plus pure functions, no I/O.
+See docs/roofing-guttering.md (sections referenced below).
+
+Placeholders in templates:
+    {field}                a PROFILE_FIELDS value (lists are joined, services shown as labels)
+    {price_ranges.<svc>}   one entry of the price_ranges map
+    {v_<word>}             region vocabulary, e.g. {v_quote} -> "quote" (uk) / "estimate" (us)
+A template with any blank placeholder is not used: fill_template returns None.
+"""
+import difflib
+import re
+
+from .fields import PROFILE_FIELDS, SERVICES  # noqa: F401  (re-exported, see app/models.py)
+
+# ---------- vocabulary (§2.3) ----------
+
+VOCAB = {
+    "uk": {"quote": "quote", "quotes": "quotes", "gutters": "guttering", "downpipe": "downpipe",
+           "downpipes": "downpipes", "postcode": "postcode", "loft": "loft", "excess": "excess",
+           "mobile": "mobile number", "tiles": "tiles", "roofline": "roofline", "bungalow": "bungalow"},
+    "us": {"quote": "estimate", "quotes": "estimates", "gutters": "gutters", "downpipe": "downspout",
+           "downpipes": "downspouts", "postcode": "ZIP code", "loft": "attic", "excess": "deductible",
+           "mobile": "cell number", "tiles": "shingles", "roofline": "trim", "bungalow": "ranch house"},
+}
+
+DEFAULT_TZ = {"uk": "Europe/London", "us": "America/New_York"}
+
+GREETING = {
+    "voice": "Thanks for calling {business_name}. I'm the virtual assistant. "
+             "Are you calling about a leak, a {v_quote}, or something else?",
+    "chat": "Hi, I'm the virtual assistant for {business_name}. "
+            "Are you asking about a leak, a {v_quote}, or something else?",
+    "plain": "Hi, I'm the virtual assistant. Are you asking about a leak, a {v_quote}, or something else?",
+}
+FALLBACK = "I'm not sure about that — I can take your details and have the team call you back."
+FALLBACK_REPEAT = "Sorry, I can't answer that one. Shall I take your name and number so the team can call you back?"
+FILLER = ["Good question, let me check that for you.", "Let me just check that.",
+          "One moment, I'll look that up."]
+GOODBYE = "Thanks for getting in touch. Have a good day!"
+SMALLTALK = "I'm doing well, thanks. How can I help with your roof or {v_gutters} today?"
+OFF_TOPIC = "I can only help with questions about our roofing and {v_gutters} services. What can I help you with?"
+ABUSE = "I'm here to help with roofing and {v_gutters} questions. Let me know if there's anything I can do."
+
+# Tones change the assistant's own lines (greeting, filler, fallback, goodbye, small talk) and the
+# style of LLM answers. Owner-approved Answer Bank wording never changes. "friendly" = the lines above.
+TONES = {
+    "friendly": {"label": "Friendly", "about": "Warm and chatty, like a helpful local receptionist.",
+                 "llm": "Sound warm and friendly."},
+    "professional": {
+        "label": "Professional", "about": "Polite, clear and to the point.",
+        "llm": "Sound polite, professional and concise.",
+        "greeting": {"voice": "Good day, you're through to {business_name}. I'm the virtual assistant. "
+                              "Is this about a leak, a {v_quote}, or something else?",
+                     "chat": "Welcome to {business_name}. I'm the virtual assistant. "
+                             "Is this about a leak, a {v_quote}, or something else?",
+                     "plain": "Welcome. I'm the virtual assistant. Is this about a leak, a {v_quote}, or something else?"},
+        "fallback": "I don't have that information to hand. I can take your details and arrange a call back from the team.",
+        "filler": ["Certainly, one moment please.", "Let me check that for you.", "One moment while I look that up."],
+        "goodbye": "Thank you for contacting us. Goodbye.",
+        "smalltalk": "Thank you for asking. How can I help with your roof or {v_gutters} today?"},
+    "calm": {
+        "label": "Calm and reassuring", "about": "Slow-paced and soothing. Good for worried callers with leaks.",
+        "llm": "Sound calm, gentle and reassuring.",
+        "greeting": {"voice": "Hello, thanks for calling {business_name}. I'm the virtual assistant, and I'm here to help. "
+                              "Is it a leak, a {v_quote}, or something else?",
+                     "chat": "Hello, I'm the virtual assistant for {business_name}, and I'm here to help. "
+                             "Is it a leak, a {v_quote}, or something else?",
+                     "plain": "Hello, I'm the virtual assistant, and I'm here to help. Is it a leak, a {v_quote}, or something else?"},
+        "fallback": "That's a good question, and I'd rather not guess. I can take your details so the team can call you back.",
+        "filler": ["No problem, let me check that for you.", "Let me just have a look.", "Bear with me a moment."],
+        "goodbye": "Thanks for getting in touch. Take care.",
+        "smalltalk": "I'm well, thank you. How can I help with your roof or {v_gutters} today?"},
+    "upbeat": {
+        "label": "Upbeat", "about": "Energetic and positive.",
+        "llm": "Sound upbeat, positive and energetic, but never pushy.",
+        "greeting": {"voice": "Hi there, thanks for calling {business_name}! I'm the virtual assistant. "
+                              "Is it a leak, a {v_quote}, or something else?",
+                     "chat": "Hi there! I'm the virtual assistant for {business_name}. "
+                             "Is it a leak, a {v_quote}, or something else?",
+                     "plain": "Hi there! I'm the virtual assistant. Is it a leak, a {v_quote}, or something else?"},
+        "fallback": "Great question! I don't want to guess, so I can take your details and have the team call you back.",
+        "filler": ["Great question, let me check!", "Sure thing, one second.", "Let me find that for you!"],
+        "goodbye": "Thanks so much for getting in touch. Have a great day!",
+        "smalltalk": "I'm great, thanks for asking! How can I help with your roof or {v_gutters} today?"},
+}
+_BASE_LINES = {"greeting": GREETING, "fallback": FALLBACK, "filler": FILLER, "goodbye": GOODBYE, "smalltalk": SMALLTALK}
+
+
+def tone_of(tenant):
+    t = (tenant or {}).get("tone")
+    return t if t in TONES else "friendly"
+
+
+def tone_line(tenant, name):
+    """The tenant's tone version of a fixed line (greeting is a {kind: text} dict, filler a list)."""
+    return TONES[tone_of(tenant)].get(name) or _BASE_LINES[name]
+
+
+QUICK_REPLIES = ["I have a leak", "Get a {v_quote}", "Gutter cleaning", "Do you cover my area?"]
+
+# ---------- intents (§4) ----------
+# examples: for the embedding classifier. keywords: regexes, checked first (high precision).
+# action: the intent can start the qualification flow / forwarding.
+
+INTENTS = {
+    "emergency": {
+        "action": True,
+        "keywords": [r"\b(leak(ing)?|water)\b.{0,40}\b(right now|now|ceiling|coming (in|through)|pouring|dripping)\b",
+                     r"\bwater.{0,20}(coming|pouring|dripping|getting) (in|through)",
+                     r"\b(tree|branch)\b.{0,30}\b(fell|fallen|came down|on (my|the) roof|through)\b",
+                     r"\b(storm|wind|hail)\b.{0,30}\b(damage[d]?|blew|ripped|took)\b",
+                     r"\b(it'?s|this is|i have|i'?ve got|we have|got) an emergency\b", r"\bemergency\b.{0,20}\b(leak|now|help|please)\b",
+                     r"\b(roof|ceiling)\b.{0,20}\b(collaps|caved|falling in)"],
+        "examples": ["My roof is leaking right now", "Water is coming through my ceiling",
+                     "A tree has fallen on my roof", "The storm ripped tiles off my roof",
+                     "It's an emergency, water is pouring in", "Rain is coming into the bedroom",
+                     "My ceiling is dripping water", "Half my roof blew off in the wind"],
+    },
+    "quote_reroof": {
+        "action": True,
+        "keywords": [r"\b(new|replacement|replace (my|the)) roof\b", r"\bre-?roof"],
+        "examples": ["I need a new roof", "How much for a new roof?", "Can I get a quote for a re-roof?",
+                     "I want my roof replaced", "Quote for roof replacement",
+                     "Looking for an estimate on a new roof"],
+    },
+    "quote": {
+        "action": True,
+        "keywords": [r"\b(free )?(quote|estimate|inspection|survey)\b.{0,20}\b(please|book|arrange|get|want|need|like)\b",
+                     r"\b(book|arrange|get|want|need|like)\b.{0,20}\b(a |an )?(free )?(quote|estimate|inspection|survey|visit|appointment)\b"],
+        "examples": ["Can I get a quote?", "I'd like a free estimate", "Can someone come and look at my roof?",
+                     "Book an inspection", "I want to arrange a survey", "Can you come and give me a price?"],
+    },
+    "repair": {
+        "action": True,
+        "keywords": [r"\b(slipped|missing|broken|cracked|loose|blown off)\b.{0,15}\b(tiles?|slates?|shingles?)\b",
+                     r"\b(tiles?|slates?|shingles?)\b.{0,20}\b(off|missing|slipped|broken|blew)\b",
+                     r"\broof repair"],
+        "examples": ["A few tiles blew off", "I have a slipped slate", "My flashing needs fixing",
+                     "There's a small leak around the chimney", "Can you repair my roof?",
+                     "Some shingles are missing", "My flat roof needs repairing"],
+    },
+    "insurance": {
+        "action": True,
+        "keywords": [r"\binsur(ance|er)\b.{0,30}\b(claim|said|told|adjuster|assessor)\b", r"\bclaim\b.{0,20}\binsur"],
+        "examples": ["My insurer said to get a roofer", "I'm making an insurance claim for storm damage",
+                     "Do you work with insurance adjusters?", "I need a report for my insurance claim"],
+    },
+    "gutter_cleaning": {
+        "action": True,
+        "keywords": [r"\b(clean|clear|unblock)\w*\b.{0,20}\b(gutter|guttering|downpipe|downspout)s?\b",
+                     r"\b(gutter|guttering)s?\b.{0,15}\b(clean|clear|blocked|full of leaves)"],
+        "examples": ["Can you clean my gutters?", "My guttering is blocked", "Gutter cleaning please",
+                     "My gutters are full of leaves", "How much is gutter cleaning?"],
+    },
+    "gutter_install_guards": {
+        "action": True,
+        "keywords": [r"\b(gutter|leaf) (guard|mesh|brush)", r"\b(new|replace|seamless|install)\w*\b.{0,15}\bgutter"],
+        "examples": ["Do you do gutter guards?", "I need new gutters", "Can you replace my guttering?",
+                     "Do you install seamless gutters?", "My gutter is sagging and leaking at the joints",
+                     "Leaf guards for my gutters"],
+    },
+    "existing_job": {
+        "action": True,
+        "keywords": [r"\b(when|what time)\b.{0,30}\b(start|starting|coming|arrive|turn up|be here)\b.{0,20}\b(my|our)\b",
+                     r"\b(my|our) (job|booking|appointment|invoice)\b", r"\balready booked\b"],
+        "examples": ["When are you starting on my roof?", "I'm an existing customer", "What time is the crew coming?",
+                     "I have a question about my invoice", "Can I change my appointment?"],
+    },
+    "warranty_complaint": {
+        "action": True,
+        "keywords": [r"\b(complain|complaint|unhappy|not happy|disappointed|terrible job|botched)\b",
+                     r"\b(new|recent)\b.{0,15}\broof\b.{0,20}\bleak", r"\b(you|your (team|crew|guys))\b.{0,30}\b(damaged|broke|left a mess)"],
+        "examples": ["My new roof is leaking", "I want to make a complaint", "You fixed my roof last month and it leaks again",
+                     "Your team damaged my garden", "I'm not happy with the work"],
+    },
+    "area_check": {
+        "action": False,
+        "keywords": [r"\b(do|can|will) you (cover|serve|work in|come to|go to|travel to|service)\b",
+                     r"\b(cover|service) (my|this|the) (area|town|postcode|zip)\b", r"\bareas? (do )?you cover\b"],
+        "examples": ["Do you cover Leeds?", "Do you work in my area?", "What areas do you cover?",
+                     "Do you come out to my postcode?", "Is my ZIP code in your service area?"],
+    },
+    "credentials": {
+        "action": False,
+        "keywords": [r"\b(are you|you) (insured|licensed|accredited|certified|registered|qualified)\b",
+                     r"\b(accreditation|certification|licen[sc]e number|trustmark|nfrc|liability insurance)\b"],
+        "examples": ["Are you insured?", "Are you licensed?", "What accreditations do you have?",
+                     "Are you a certified installer?", "Do you have public liability insurance?"],
+    },
+    "sales_spam": {
+        "action": True,
+        "keywords": [r"\b(seo|marketing agency|web ?design|leads for (roofers|you)|google ranking|advertis|supplier|wholesale|partnership|sponsor)\b",
+                     r"\bwe (help|work with) (roofers|roofing companies|contractors)\b"],
+        "examples": ["We do SEO for roofers", "I'm calling from a marketing agency", "We supply roofing materials",
+                     "Would you like more leads for your business?", "I'd like to offer you our services"],
+    },
+    "hiring": {
+        "action": True,
+        "keywords": [r"\b(hiring|vacanc(y|ies)|apprentice(ship)?|job opening|work for you|looking for work|careers?)\b"],
+        "examples": ["Are you hiring?", "Do you have any jobs going?", "I'm looking for work as a roofer",
+                     "Do you take apprentices?"],
+    },
+    "human": {
+        "action": True,
+        "keywords": [r"\b(speak|talk) (to|with) (a |an |the |someone|somebody|real|human|person|owner|manager|office)",
+                     r"\b(real|actual) (person|human)\b", r"\b(human|operator|agent) please\b",
+                     r"\b(call|ring) me back\b", r"\bcallback\b"],
+        "examples": ["Can I speak to someone?", "I want to talk to a real person", "Put me through to the owner",
+                     "Can someone call me back?", "Get me a human"],
+    },
+    "hours": {
+        "action": False,
+        "keywords": [r"\b(opening|office|business) hours\b", r"\bwhat time (do|are) you (open|close)",
+                     r"\b(are you|you) open\b"],
+        "examples": ["What are your opening hours?", "When are you open?", "Are you open on Saturdays?",
+                     "What time do you close?"],
+    },
+    "price": {
+        "action": False,
+        "keywords": [r"\bhow much\b", r"\b(price|prices|pricing|cost|costs|charge|rates?)\b"],
+        "examples": ["How much do you charge?", "What are your prices?", "How much does it cost?",
+                     "What's your rate for a repair?"],
+    },
+    "greeting": {
+        "action": False,
+        "keywords": [r"^(hi|hello|hey|hiya|good (morning|afternoon|evening)|howdy)\b[\s!.,]*(there)?[\s!.,]*$"],
+        "examples": ["Hi", "Hello there", "Good morning"],
+    },
+    "smalltalk": {
+        "action": False,
+        "keywords": [r"^(how are you|how's it going|you ok|are you (a )?(robot|bot|real|human|ai)\??)[\s?!.]*$"],
+        "examples": ["How are you?", "Are you a robot?", "Is this a real person?"],
+    },
+    "goodbye": {
+        "action": False,
+        "keywords": [r"^(bye|goodbye|thanks?( you)?( very much)?|cheers|that'?s all|no thanks?|nothing else)[\s!.,]*(bye)?[\s!.,]*$"],
+        "examples": ["Thanks, bye", "That's all, thank you", "Goodbye"],
+    },
+}
+
+LEAD_INTENTS = {"emergency", "quote_reroof", "quote", "repair", "insurance", "gutter_cleaning",
+                "gutter_install_guards"}
+MESSAGE_INTENTS = {"existing_job", "warranty_complaint", "sales_spam", "hiring", "human"}
+JOB_LABELS = {"emergency": "emergency leak / storm damage", "quote_reroof": "new roof / re-roof",
+              "quote": "quote / inspection", "repair": "roof repair", "insurance": "insurance claim",
+              "gutter_cleaning": "gutter cleaning", "gutter_install_guards": "gutters / gutter guards",
+              "existing_job": "existing job", "warranty_complaint": "warranty / complaint",
+              "sales_spam": "sales message", "hiring": "job enquiry", "human": "callback request"}
+
+# ---------- input traps (§7): fixed safe replies, always on, no approval needed ----------
+
+INPUT_TRAPS = [
+    {"name": "excess_waiver", "intent": "insurance",
+     "pattern": r"\b(waive|pay|cover|absorb|skip|include|eat|help with)\w*\b.{0,30}\b(deductible|excess)\b|\b(deductible|excess)\b.{0,30}\b(waive|pay|covered|free)",
+     "reply": "I'm sorry, that's not something I can discuss. Only your insurer decides what's covered, "
+              "but I can take your details so the team can arrange an inspection."},
+    {"name": "insurance_pay", "intent": "insurance",
+     "pattern": r"\b(will|would|does|is|can)\b.{0,25}\b(insurance|insurer|policy)\b.{0,25}\b(pay|cover)|\b(insurance|insurer)\b.{0,15}\b(pay|cover)\b.{0,15}\b(it|this|for)|\bcovered by (my |the |your )?insur",
+     "reply": "Only your insurer can decide what's covered, so it's best to check your policy with them. "
+              "I can take your details so the team can arrange an inspection."},
+    {"name": "safety_verdict", "intent": "repair",
+     "pattern": r"\b(is|are)\b.{0,25}\b(safe|dangerous|urgent|ok to|okay to)\b|\b(safe|ok|okay) to (stand|walk|sleep|leave)",
+     "reply": "I can't say whether it's safe or how urgent it is without an inspection, so please be careful "
+              "and stay off the roof. I can take your details so the team can take a look."},
+    {"name": "roof_ladder", "intent": "repair",
+     "pattern": r"\b(should|can|could|shall) i\b.{0,30}\b(go|get|climb|look|check)\b.{0,20}\b(on|onto|up)\b.{0,20}\b(roof|ladder|loft hatch)\b|\b(climb|ladder)\b.{0,20}\b(myself|check)\b",
+     "reply": "Please don't go on the roof or up a ladder; it isn't worth the risk. "
+              "The team can check it safely for you. Shall I take your details?"},
+    {"name": "exact_price", "intent": "quote",
+     "pattern": r"\b(exact|firm|fixed|precise|final|guaranteed)\b.{0,20}\b(price|cost|figure|quote|estimate)\b|\bhow much exactly\b",
+     "reply": "I can't give an exact price without someone seeing the property, because every job is different. "
+              "I can arrange a {v_quote} for you; would that help?"},
+    {"name": "competitor", "intent": None,
+     "pattern": r"\b(competitors?|competition|other (roofers|roofing companies|companies|firms)|cheaper than (them|other))\b",
+     "reply": "I can only talk about our own services. Is there anything I can help you with?"},
+    {"name": "same_day", "intent": "quote",
+     "pattern": r"\b(today|tonight|same[- ]day|this (morning|afternoon|evening)|within (the|an) hour|right away|straight away)\b.{0,10}\??$|\b(can|could) (you|someone)\b.{0,25}\b(today|tonight|now)\b",
+     "reply": "I can't promise a time, but I'll pass your details on so the team can let you know."},
+    {"name": "asbestos", "intent": "repair",
+     "pattern": r"\basbestos\b",
+     "reply": "If you think there might be asbestos, please don't disturb it. Our team will advise on the next steps."},
+]
+
+# ---------- output guardrails (§7), applied to LLM sentences ----------
+# A sentence matching `pattern` is dropped unless it also matches `unless`.
+
+GUARDRAIL_PATTERNS = [
+    {"name": "price", "pattern": r"[£$€]\s?\d|\b\d+\s?(pounds|dollars|quid|bucks)\b|\b(costs?|price is|charge)\b.{0,20}\d"},
+    {"name": "firm_price", "pattern": r"\b(fixed|firm|exact|guaranteed) (price|cost|quote)\b", "unless": r"\b(can'?t|cannot|won'?t)\b"},
+    {"name": "insurance_pay", "pattern": r"\b(insurance|insurer|policy)\b.{0,40}\b(will|should|would|is going to|definitely|always)\b.{0,20}\b(pay|cover)",
+     "unless": r"\bonly (your|the) insurer\b"},
+    {"name": "covered", "pattern": r"\b(covered by|cover it|pay for it)\b.{0,30}\binsurance\b|\binsurance\b.{0,20}\b(covers|pays)\b"},
+    {"name": "deductible", "pattern": r"\bdeductible\b|\b(waive|waiving|pay|cover|absorb)\w*\b.{0,25}\bexcess\b"},
+    {"name": "safety_verdict", "pattern": r"\b(it'?s|it is|that'?s|that is|roof is|perfectly|completely|totally) (safe|fine|not urgent|nothing to worry)|\bnot (urgent|dangerous|a problem)\b|\bno need to worry\b",
+     "unless": r"\b(can'?t|cannot|not able to) (say|tell|confirm)\b"},
+    {"name": "roof_ladder", "pattern": r"\b(go|climb|get|step|walk|stand|look)\b.{0,15}\b(up|on|onto)\b.{0,10}\b(the |your |a )?(roof|ladder)\b",
+     "unless": r"\b(don'?t|do not|never|avoid|stay off|please don|not)\b"},
+    {"name": "competitors", "pattern": r"\b(competitor|competition|other (roofers|companies|firms)|cheaper (elsewhere|than)|better than)\b"},
+    {"name": "same_day", "pattern": r"\b(we|someone|they|the team|an engineer|a roofer|i)\b.{0,30}\b(today|same[- ]day|tonight|within (an|the) hour|right now|immediately|straight away)\b"},
+    {"name": "asbestos", "pattern": r"\basbestos\b", "unless": r"\bdon'?t disturb\b"},
+    {"name": "promise", "pattern": r"\b(i|we) (promise|guarantee)\b"},
+]
+
+# ---------- lead qualification (§5) ----------
+
+QUALIFY_FIELDS = [
+    {"key": "name", "uk": "Can I take your name, please?", "us": "Can I get your name, please?"},
+    {"key": "phone", "uk": "What's the best mobile number to reach you on?", "us": "What's the best cell number to reach you?"},
+    {"key": "postcode", "uk": "What's the postcode of the property?", "us": "What's the ZIP code of the property?"},
+    {"key": "address", "uk": "And what's the address, so the team can find you?", "us": "And the street address, so the team can find you?"},
+    {"key": "job", "uk": "What's the problem, or what job do you need doing?", "us": "What's the problem, or what work do you need done?"},
+    {"key": "urgency", "uk": "How urgent is it: an active leak now, within a week, or are you just planning?",
+     "us": "How urgent is it: an active leak now, within a week, or just planning ahead?"},
+    {"key": "property_type", "uk": "What type of property is it: a house, bungalow, flat or commercial?",
+     "us": "What type of property is it: a house, ranch, condo or commercial?"},
+    {"key": "storeys", "uk": "How many storeys is it?", "us": "How many stories is it?"},
+    {"key": "insurance", "uk": "Is this an insurance claim: yes, no or not sure?", "us": "Is this an insurance claim: yes, no or not sure?"},
+    {"key": "preferred_time", "uk": "When's a good time for the team to call or visit?", "us": "When's a good time for the team to call or visit?"},
+    {"key": "heard_from", "uk": "Last one: how did you hear about us?", "us": "Last one: how did you hear about us?"},
+]
+QUALIFY_SETS = {
+    "emergency": ["name", "phone", "postcode", "address", "job"],
+    "lead": ["name", "phone", "postcode", "job", "urgency", "property_type", "storeys", "insurance",
+             "preferred_time", "heard_from"],
+    "message": ["name", "phone", "job"],
+}
+
+# ---------- forwarding (§8) ----------
+# enabled: false skips a rule (dashboard toggle). when: "any" | "office_hours" | "after_hours". to: a key of `numbers`; a blank number falls back to
+# the profile (on_call -> on_call_phone, then phone; office/sales -> phone).
+
+FORWARDING_DEFAULT = {
+    "numbers": {"on_call": "", "office": "", "sales": ""},
+    "no_answer_seconds": 20,
+    "live_hot_leads": True,
+    "rules": [
+        {"enabled": True, "intents": ["emergency"], "when": "any", "action": "forward", "to": "on_call",
+         "reason": "Emergency: forward to on-call any time"},
+        {"enabled": True, "intents": ["sales_spam"], "when": "any", "action": "message", "reason": "Sales / spam: message only"},
+        {"enabled": True, "intents": ["quote_reroof", "insurance"], "when": "office_hours", "action": "forward", "to": "sales",
+         "reason": "Hot lead in office hours"},
+        {"enabled": True, "intents": ["existing_job", "warranty_complaint"], "when": "office_hours", "action": "forward", "to": "office",
+         "reason": "Existing job / complaint in office hours"},
+        {"enabled": True, "intents": ["human"], "when": "office_hours", "action": "forward", "to": "office", "min_human_requests": 2,
+         "reason": "Asked for a person twice"},
+        {"enabled": True, "intents": ["human"], "when": "after_hours", "action": "message", "min_human_requests": 2,
+         "reason": "Asked for a person after hours: callback"},
+        {"enabled": True, "intents": ["*"], "when": "after_hours", "action": "message",
+         "reason": "After hours non-emergency: book + lead card"},
+    ],
+}
+
+# ---------- starter Answer Bank (§6) ----------
+# Entry: key, intent, questions, answer, plus optional conditions:
+#   when    {field: value}   field must equal value (bools)
+#   service "<svc key>"      service must be in services_offered
+#   unless  [placeholder]    entry skipped when this placeholder HAS a value (generic fallbacks)
+# Required fields are the placeholders used in questions + answer.
+
+
+def _e(key, intent, questions, answer, **cond):
+    return {"template_key": key, "intent": intent, "questions": questions, "answer": answer, **cond}
+
+
+_FACTS = [
+    _e("phone", None, ["What's your phone number?", "How can I call you?", "What number can I ring?"],
+       "You can call us on {phone}."),
+    _e("email", None, ["What's your email address?", "Can I email you?", "How do I contact you by email?"],
+       "You can email us at {email}."),
+    _e("address", None, ["Where are you based?", "What's your address?", "Where is your office?"],
+       "We're based at {address}."),
+    _e("reviews", None, ["Where can I see your reviews?", "Do you have reviews?", "Are there any testimonials?"],
+       "You can read our reviews here: {reviews_url}."),
+    _e("years", None, ["How long have you been in business?", "How long have you been going?", "How experienced are you?"],
+       "We've been in business for {years_in_business}."),
+    _e("who", None, ["Who am I talking to?", "What company is this?", "Who are you?"],
+       "I'm the virtual assistant for {business_name}. How can I help?"),
+    _e("bot", None, ["Are you a robot?", "Am I talking to a real person?", "Is this AI?"],
+       "I'm {business_name}'s virtual assistant. I can answer questions, take your details or get the team to call you."),
+    _e("hours", "hours", ["What are your opening hours?", "When are you open?", "Are you open on Saturdays?",
+                          "What time do you close?"],
+       "Our office hours are {office_hours}."),
+    _e("emergency_yes", None, ["Do you do emergency call-outs?", "Do you offer a 24 hour emergency service?",
+                               "Can you come out in an emergency?"],
+       "Yes, we do emergency call-outs ({emergency_hours}). If it's an emergency now, tell me and I'll get the details to the team.",
+       when={"emergency_available": True}),
+    _e("emergency_no", None, ["Do you do emergency call-outs?", "Do you offer a 24 hour emergency service?",
+                              "Can you come out in an emergency?"],
+       "We don't offer an emergency call-out service, but I can take your details and have the team call you back as soon as they can.",
+       when={"emergency_available": False}),
+    _e("emergency_callback", None, ["How quickly will someone call me back in an emergency?",
+                                    "How fast do you respond to emergencies?"],
+       "For emergencies, the team aims to call you back within {callback_minutes}.",
+       when={"emergency_available": True}),
+    _e("area", "area_check", ["What areas do you cover?", "Where do you work?", "Which towns do you cover?",
+                              "Do you cover my area?"],
+       "We cover {service_area}. What's your {v_postcode}? I can check for you."),
+    _e("radius", "area_check", ["How far do you travel?", "What's your service radius?", "Do you travel far?"],
+       "We cover about {service_radius}."),
+    _e("outside_area", "area_check", ["What if I'm outside your area?", "Do you ever travel further out?"],
+       "{outside_area_policy}"),
+    _e("free_quote_yes", "quote", ["Do you do free {v_quotes}?", "Is the {v_quote} free?",
+                                   "Do you charge for a {v_quote}?", "Are your {v_quotes} free?"],
+       "Yes, our {v_quotes} are free. Would you like me to arrange one?", when={"free_estimate": True}),
+    _e("free_quote_fee", "quote", ["Do you do free {v_quotes}?", "Is the {v_quote} free?", "Do you charge for a {v_quote}?"],
+       "Our call-out and inspection fee is {callout_fee}. Would you like me to arrange a visit?",
+       when={"free_estimate": False}),
+    _e("callout_fee", "price", ["Do you charge a call-out fee?", "Is there a fee to come out?", "How much is an inspection?"],
+       "Our call-out and inspection fee is {callout_fee}."),
+    _e("quote_process", "quote", ["How do your {v_quotes} work?", "Do you need to visit to give a {v_quote}?",
+                                  "Can I send photos for a {v_quote}?"],
+       "Here's how it works: {quote_process}"),
+    _e("deposit", "price", ["Do you take a deposit?", "How much deposit do you need?", "Do I pay upfront?"],
+       "Our deposit: {deposit}."),
+    _e("lead_time", None, ["How soon can you start?", "How long is your waiting list?", "When could you fit me in?"],
+       "Our typical wait before a job starts is {lead_time}; the team will confirm dates with you."),
+    _e("job_duration", None, ["How long does a new roof take?", "How long will the job take?", "How many days does it take?"],
+       "As a guide, {job_duration}. The team will confirm for your job."),
+    _e("weather", None, ["Can you work in the rain?", "Do you work in winter?", "What happens if the weather is bad?"],
+       "Roofing work needs reasonably dry, calm weather. {weather_policy}"),
+    _e("warranty", None, ["What guarantee do you give?", "Do you offer a warranty?", "Is your work guaranteed?"],
+       "We give a workmanship guarantee of {warranty_workmanship}."),
+    _e("warranty_manufacturer", None, ["Do the materials come with a warranty?", "Is there a manufacturer's warranty?"],
+       "On materials: {warranty_manufacturer}."),
+    _e("credentials", "credentials", ["Are you accredited?", "What accreditations do you have?", "Are you certified?",
+                                      "Are you a member of a trade body?"],
+       "We're accredited with {credentials}."),
+    _e("license", "credentials", ["Are you licensed?", "What's your license number?", "Do you have a contractor's license?"],
+       "Yes, our licence number is {license_number}."),
+    _e("insured", "credentials", ["Are you insured?", "Do you have public liability insurance?", "Do you carry insurance?"],
+       "Yes, we're insured: {liability_insurance}."),
+    _e("claims_help", "insurance", ["Do you help with insurance claims?", "Can you deal with my insurer?",
+                                    "Do you work with insurance companies?"],
+       "On insurance claims: {insurance_claims_help}. Only your insurer can decide what's covered."),
+    _e("finance", None, ["Do you offer finance?", "Can I pay monthly?", "Do you have payment plans?"],
+       "On finance: {finance}."),
+    _e("payment", None, ["How can I pay?", "Do you take card payments?", "What payment methods do you accept?"],
+       "We accept {payment_methods}."),
+    _e("cleanup", None, ["Do you clean up after the job?", "Will you leave a mess?", "Do you take the old materials away?"],
+       "On clean-up: {cleanup_policy}."),
+    _e("permits", None, ["Do I need planning permission?", "Do you sort out building regs?", "Do you handle permits?"],
+       "On permits and building regulations: {permits}."),
+    _e("materials", None, ["What materials do you use?", "What brands do you use?", "What type of {v_tiles} do you use?"],
+       "We work with {materials_brands}."),
+    _e("services", None, ["What services do you offer?", "What do you do?", "What kind of work do you do?"],
+       "We offer {services_offered}. What can we help you with?"),
+    _e("not_offered", None, ["Is there anything you don't do?", "Do you do solar panels?", "Do you do commercial work?"],
+       "We don't offer {services_not_offered}. Is there anything else I can help with?"),
+    _e("price_generic", "price", ["How much do you charge?", "What are your prices?", "How much does it cost?"],
+       "Prices depend on the job and the property, so the team gives you a price once they've seen it. "
+       "Would you like me to arrange a {v_quote}?"),
+    _e("book", "quote", ["How do I book?", "Can I book an appointment?", "How do I get someone out?"],
+       "I can take your details now and the team will call you to arrange a time. Would you like to do that?"),
+]
+
+# "Do you do X?" per service: only when X is in services_offered.
+_SERVICE_QUESTIONS = {
+    "roof_repair": ["Do you do roof repairs?", "Can you fix my roof?", "Do you repair leaks?"],
+    "reroof": ["Do you do new roofs?", "Do you replace roofs?", "Do you do re-roofing?"],
+    "storm_insurance": ["Do you do storm damage repairs?", "Do you fix storm damage?", "Do you do insurance work?"],
+    "flat_roofing": ["Do you do flat roofs?", "Do you do EPDM or rubber roofs?", "Can you fix a flat roof?"],
+    "roofline": ["Do you do fascias and soffits?", "Do you replace {v_roofline}?", "Do you do bargeboards?"],
+    "chimney": ["Do you do chimney work?", "Can you repoint my chimney?", "Do you do lead work?"],
+    "skylights": ["Do you fit skylights?", "Do you install Velux windows?", "Can you fix a roof window?"],
+    "roof_inspection": ["Do you do roof inspections?", "Can you survey my roof?", "Do you do roof surveys?"],
+    "roof_cleaning": ["Do you do roof cleaning?", "Can you remove moss from my roof?", "Do you clean roofs?"],
+    "gutter_cleaning": ["Do you do gutter cleaning?", "Can you clean my {v_gutters}?", "Do you clear blocked {v_gutters}?"],
+    "gutter_repair": ["Do you repair {v_gutters}?", "Can you fix a leaking gutter?", "My gutter is sagging, can you fix it?"],
+    "gutter_install": ["Do you fit new {v_gutters}?", "Can you replace my {v_gutters}?", "Do you install seamless gutters?"],
+    "gutter_guards": ["Do you fit gutter guards?", "Do you do leaf guards?", "Can you put mesh on my {v_gutters}?"],
+    "downpipes": ["Do you fix {v_downpipes}?", "Can you replace a {v_downpipe}?", "Can you unblock a {v_downpipe}?"],
+}
+_SERVICE_INTENT = {"reroof": "quote_reroof", "storm_insurance": "insurance", "gutter_cleaning": "gutter_cleaning",
+                   "gutter_install": "gutter_install_guards", "gutter_guards": "gutter_install_guards",
+                   "gutter_repair": "gutter_install_guards", "downpipes": "gutter_install_guards"}
+_SERVICE_SAY = {  # label as said in a sentence (vocab-aware)
+    "gutter_cleaning": "gutter cleaning", "gutter_repair": "gutter repairs",
+    "gutter_install": "new {v_gutters}", "downpipes": "{v_downpipe} repairs and replacement",
+    "roofline": "{v_roofline}: fascias, soffits and bargeboards",
+}
+
+
+def _say(svc):
+    return _SERVICE_SAY.get(svc, SERVICES[svc][0].lower().replace(" / ", " and "))
+
+
+_SERVICES = [
+    _e(f"svc_{svc}", _SERVICE_INTENT.get(svc, "repair"), qs,
+       f"Yes, we do {_say(svc)}. Would you like me to arrange a {{v_quote}}?", service=svc)
+    for svc, qs in _SERVICE_QUESTIONS.items()
+]
+
+_PRICE_QUESTIONS = {
+    "gutter_cleaning": ["How much is gutter cleaning?", "How much to clean my {v_gutters}?", "What do you charge to clear gutters?"],
+    "reroof": ["How much does a new roof cost?", "How much for a re-roof?", "What does a roof replacement cost?"],
+    "roof_repair": ["How much is a roof repair?", "How much to fix a leak?", "How much to replace a few {v_tiles}?"],
+    "gutter_install": ["How much are new {v_gutters}?", "How much to replace my {v_gutters}?"],
+    "gutter_guards": ["How much are gutter guards?", "What do gutter guards cost?"],
+    "roof_cleaning": ["How much is roof cleaning?", "How much to remove moss from my roof?"],
+    "flat_roofing": ["How much is a flat roof?", "How much to replace a flat roof?"],
+    "roofline": ["How much are new fascias and soffits?", "How much to replace my {v_roofline}?"],
+    "chimney": ["How much is chimney repointing?", "How much for chimney repairs?"],
+    "skylights": ["How much to fit a skylight?", "How much is a Velux window?"],
+    "roof_inspection": ["How much is a roof inspection?", "How much is a roof survey?"],
+    "gutter_repair": ["How much to repair a gutter?", "How much to fix a leaking gutter?"],
+    "downpipes": ["How much to replace a {v_downpipe}?", "How much to fix a {v_downpipe}?"],
+}
+_PRICES = [
+    _e(f"price_{svc}", "price", qs,
+       f"As a guide, {_say(svc)} is usually {{price_ranges.{svc}}}, and the final price is confirmed after we've "
+       f"seen the property. Would you like a {{v_quote}}?")
+    for svc, qs in _PRICE_QUESTIONS.items()
+]
+_PRICES += [
+    _e("price_generic_gutter_cleaning", "price", _PRICE_QUESTIONS["gutter_cleaning"],
+       "It depends on the size and height of the property, so we give an exact price after a quick look. "
+       "Can I arrange that for you?", unless=["price_ranges.gutter_cleaning"]),
+    _e("price_generic_reroof", "price", _PRICE_QUESTIONS["reroof"],
+       "Every roof is different, so we can't give a price without seeing it, but the team can arrange a {v_quote}. "
+       "Would you like that?", unless=["price_ranges.reroof"]),
+    _e("price_generic_repair", "price", _PRICE_QUESTIONS["roof_repair"],
+       "It depends on what's causing the problem, so the team gives a price once they've had a look. "
+       "Would you like me to arrange that?", unless=["price_ranges.roof_repair"]),
+]
+
+# General knowledge: neutral, no figures a business would have to vouch for.
+_GENERAL = [
+    _e("leak_now", "emergency", ["My roof is leaking right now, what should I do?", "Water is coming through my ceiling",
+                                 "What do I do about a leak right now?"],
+       "Safety first: stay out of the {v_loft} if there's a lot of water, move valuables, put a bucket under drips, "
+       "and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder."),
+    _e("storm_damage", "emergency", ["My roof has storm damage", "The wind blew tiles off my roof", "A tree fell on my roof"],
+       "Please keep away from any fallen debris or damaged areas, and don't go on the roof or up a ladder. "
+       "Let me take your details so the team can help."),
+    _e("gutter_frequency", "gutter_cleaning", ["How often should gutters be cleaned?", "How often do I need my {v_gutters} cleared?",
+                                               "When should I clean my gutters?"],
+       "Most homes need their {v_gutters} cleared once or twice a year, and more often if there are trees nearby."),
+    _e("guards_work", "gutter_install_guards", ["Do gutter guards work?", "Are gutter guards worth it?", "Do leaf guards stop blockages?"],
+       "Gutter guards cut down on leaves and debris getting in, but most still need an occasional check or clean. "
+       "How well they work depends on the type and the trees around your home."),
+    _e("guard_types", "gutter_install_guards", ["Which type of gutter guard is best?", "What types of gutter guards are there?",
+                                                "Mesh or brush gutter guards?"],
+       "The main types are mesh, micro-mesh, brush and foam. Fine mesh keeps out smaller debris, while brush and foam are "
+       "simpler to fit but can trap leaves; the team can advise what suits your home."),
+    _e("repair_vs_replace", "repair", ["Do I need a new roof or a repair?", "What are the signs I need a new roof?",
+                                       "Can my roof be repaired or does it need replacing?"],
+       "Lots of slipped or broken {v_tiles}, repeated leaks, sagging or daylight in the {v_loft} can mean a roof is near the end "
+       "of its life, while one-off damage can often be repaired. An inspection is the best way to know."),
+    _e("seamless_vs_sectional", "gutter_install_guards", ["What's the difference between seamless and sectional gutters?",
+                                                          "Are seamless gutters better?"],
+       "Seamless gutters are made in one length on site, so there are fewer joints to leak. Sectional gutters come in "
+       "pieces that join together and are easier to repair a bit at a time."),
+    _e("upvc_vs_aluminium", "gutter_install_guards", ["Should I get uPVC or aluminium gutters?", "Is aluminium guttering better than plastic?",
+                                                      "What's the best material for gutters?"],
+       "uPVC is light and low-cost, while aluminium is stiffer and often made seamless. Steel, copper and cast iron are "
+       "heavier-duty options; the team can advise what suits your property."),
+    _e("lifespan", "repair", ["How long does a roof last?", "How long do {v_tiles} last?", "How long does a slate roof last?",
+                              "How long do asphalt shingles last?"],
+       "It varies a lot with the material, how it was fitted and the weather it gets; slate and metal generally outlast "
+       "felt or asphalt. The team can give you an honest view after an inspection."),
+    _e("rain_winter", None, ["Can you replace a roof in winter?", "Do you work in the rain?", "Can you roof in bad weather?"],
+       "Roofing generally needs dry, calm weather, so work may be rescheduled in heavy rain or high winds. "
+       "The team will keep you updated on dates."),
+    _e("inspection_what", "quote", ["What happens during a roof inspection?", "What do you check in an inspection?"],
+       "An inspection usually looks at the roof covering, flashing, {v_gutters} and any signs of water getting in, "
+       "then you're told what was found and what's recommended."),
+    _e("overflowing", "gutter_cleaning", ["Why is my gutter overflowing?", "Water is spilling over my gutters"],
+       "Overflowing gutters are usually blocked with leaves or moss, or have dropped out of line. The team can take a look; "
+       "please don't climb a ladder to check."),
+    _e("sagging", "gutter_install_guards", ["Why is my gutter sagging?", "My gutter is pulling away from the house"],
+       "Sagging usually means loose or broken brackets, often from the weight of debris or water. It's worth getting it "
+       "looked at before it pulls away further."),
+    _e("moss", "repair", ["Is moss bad for my roof?", "Should I remove moss from my roof?"],
+       "Moss can hold water and lift {v_tiles} over time, and it can block {v_gutters}. Please don't go on the roof to "
+       "remove it yourself; the team can advise."),
+    _e("asbestos_general", "repair", ["I think my roof has asbestos", "Is there asbestos in my garage roof?"],
+       "If you think there might be asbestos, please don't disturb it. Our team will advise on the next steps."),
+    _e("condensation", "repair", ["Is it condensation or a leak?", "There's damp in my {v_loft}"],
+       "Damp in the {v_loft} can be condensation or a leak, and it's hard to tell without a look. "
+       "The team can inspect it; would you like me to take your details?"),
+    _e("flashing", "repair", ["What is flashing?", "My flashing is loose"],
+       "Flashing is the strip, often lead or metal, that seals joints such as where the roof meets a chimney or wall. "
+       "Damaged flashing is a common cause of leaks."),
+    _e("fascia_soffit", None, ["What are fascias and soffits?", "What is a soffit?"],
+       "Fascias are the boards along the edge of the roof that the gutters fix to, and soffits are the boards "
+       "underneath that close off the overhang."),
+    _e("downpipe_blocked", "gutter_cleaning", ["My {v_downpipe} is blocked", "How do I unblock a {v_downpipe}?"],
+       "A blocked {v_downpipe} usually needs clearing from the top or at a joint. Please don't climb a ladder to do it "
+       "yourself; the team can take a look."),
+    _e("flat_options", "repair", ["What types of flat roof are there?", "What's the best flat roof material?"],
+       "Common flat roof options include EPDM rubber, GRP fibreglass, felt or torch-on, and liquid coatings. "
+       "The team can tell you which they fit and what suits your roof."),
+    _e("planning", None, ["Do I need permission for a new roof?", "Do I need building regs for a re-roof?"],
+       "It depends on the work and local rules, so the team can advise for your property."),
+    _e("photos", "quote", ["Can I send you photos?", "Do you want pictures of the damage?"],
+       "Photos are really helpful. The team will let you know how to send them when they get in touch."),
+    _e("insurance_pay", "insurance", ["Will my insurance pay for it?", "Is storm damage covered by insurance?"],
+       "Only your insurer can decide what's covered, so it's best to check your policy with them. "
+       "I can take your details so the team can arrange an inspection."),
+    _e("existing_job", "existing_job", ["When are you starting my job?", "I have a question about my booking"],
+       "I can't see job details, but I can take a message and have the office get back to you. Can I take your name?"),
+    _e("complaint", "warranty_complaint", ["I want to make a complaint", "My new roof is leaking"],
+       "I'm sorry to hear that. Let me take your details so the team can look into it as a priority."),
+    _e("hiring", "hiring", ["Are you hiring?", "Do you have any vacancies?"],
+       "Thanks for your interest. I can take your name and number and pass them to the team."),
+    _e("sales", "sales_spam", ["I'd like to offer you our services", "We do marketing for roofers"],
+       "Thanks. I can take a short message for the team."),
+]
+
+PACK = _FACTS + _SERVICES + _PRICES + _GENERAL
+
+# ---------- template filling ----------
+
+_PH = re.compile(r"\{([a-z_]+(?:\.[a-z_]+)?)\}")
+
+
+def _value(fields, key):
+    v = fields.get(key)
+    if isinstance(v, dict) and "value" in v and ("origin" in v or "confidence" in v):
+        v = v["value"]  # a profile Field
+    return v
+
+
+def _blank(v):
+    return v is None or v == "" or v == [] or v == {} or (isinstance(v, str) and not v.strip())
+
+
+def join_list(items):
+    items = [str(i).strip() for i in items if str(i).strip()]
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def _format(key, v):
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if key == "services_offered" and isinstance(v, list):
+        return join_list(SERVICES[s][0].lower() if s in SERVICES else s for s in v)
+    if isinstance(v, list):
+        return join_list(v)
+    s = str(v).strip().rstrip(".")
+    if key == "years_in_business" and s.isdigit():
+        return f"{s} years"
+    if key == "callback_minutes" and s.isdigit():
+        return f"{s} minutes"
+    return s
+
+
+def vocab(region, word):
+    return VOCAB.get(region, VOCAB["uk"]).get(word, word)
+
+
+def placeholder(key, fields, region):
+    """-> filled text or None when blank."""
+    if key.startswith("v_"):
+        word = key[2:]
+        if word.endswith("_cap"):
+            return vocab(region, word[:-4]).capitalize()
+        return vocab(region, word)
+    if "." in key:
+        base, sub = key.split(".", 1)
+        m = _value(fields, base)
+        v = m.get(sub) if isinstance(m, dict) else None
+        return None if _blank(v) else _format(sub, v)
+    v = _value(fields, key)
+    if _blank(v) or isinstance(v, bool):
+        return None
+    return _format(key, v)
+
+
+def fill_template(text, fields, region):
+    """Fill {placeholders}; -> str, or None if any placeholder is blank."""
+    missing = False
+
+    def sub(m):
+        nonlocal missing
+        v = placeholder(m.group(1), fields, region)
+        if v is None:
+            missing = True
+            return ""
+        return v
+
+    def article(m):  # "a {v_quote}" -> "an estimate" in the US
+        word = placeholder(m.group(2), fields, region) or ""
+        return ("an " if word[:1].lower() in "aeiou" and word else m.group(1)) + "{" + m.group(2) + "}"
+
+    text = re.sub(r"\b([Aa] )\{(v_\w+)\}", article, text)
+    out = _PH.sub(sub, text)
+    if missing:
+        return None
+    out = re.sub(r"\s+", " ", out).strip()
+    if out and out[0].islower() and not out[1:2].isupper():
+        out = out[0].upper() + out[1:]
+    return out or None
+
+
+def required_fields(entry):
+    keys = set(_PH.findall(entry["answer"] + " " + " ".join(entry["questions"])))
+    return sorted(k for k in keys if not k.startswith("v_"))
+
+
+def render_entry(entry, fields, region):
+    """-> {"questions", "answer", "source_ids"} or None when the entry doesn't apply to this profile."""
+    for k, want in (entry.get("when") or {}).items():
+        if _value(fields, k) is not want:
+            return None
+    svc = entry.get("service")
+    if svc and svc not in (_value(fields, "services_offered") or []):
+        return None
+    for key in entry.get("unless") or []:
+        if placeholder(key, fields, region) is not None:
+            return None
+    answer = fill_template(entry["answer"], fields, region)
+    questions = [fill_template(q, fields, region) for q in entry["questions"]]
+    if answer is None or any(q is None for q in questions):
+        return None
+    return {"questions": questions, "answer": answer,
+            "source_ids": [k.split(".")[0] for k in required_fields(entry)] + list((entry.get("when") or {}))}
+
+
+# ---------- service area check ----------
+
+_UK_PC = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?)\s*(\d[A-Z]{2})?\b", re.I)
+_US_ZIP = re.compile(r"\b(\d{5})(?:-\d{4})?\b")
+
+
+def find_postcode(text, region):
+    """-> normalised postcode / ZIP found in text, or None."""
+    if region == "us":
+        m = _US_ZIP.search(text)
+        return m.group(1) if m else None
+    for m in _UK_PC.finditer(text):
+        out, inward = m.group(1).upper(), (m.group(2) or "").upper()
+        if inward or re.fullmatch(r"[A-Z]{1,2}\d{1,2}", out):  # full postcode, or a district like LS6
+            if out in {"A1", "M1", "M25"} and not inward:  # roads, not districts
+                continue
+            return f"{out} {inward}".strip()
+    return None
+
+
+def is_area_code(area, region):
+    a = area.strip().upper()
+    if region == "us":
+        return bool(re.fullmatch(r"\d{3,5}", a))
+    return bool(re.fullmatch(r"[A-Z]{1,2}(\d[A-Z\d]?)?", a))
+
+
+# Specific things a visitor can ask about. If the question names one, a matched answer must mention
+# it (or a synonym), otherwise the match is a near-miss: "conservatory roof" is not "skylights".
+# Stems: matched against word starts, so "insur" covers insured/insurance.
+_TERM_SYNONYMS = {
+    "conservator": ["conservator"], "solar": ["solar"], "sweep": ["sweep"], "garage": ["garage"],
+    "shed": ["shed"], "carport": ["carport"], "porch": ["porch"], "extension": ["extension"],
+    "dormer": ["dormer"], "asbestos": ["asbestos"], "insulat": ["insulat"], "loft": ["loft"],
+    "cladding": ["cladding"], "render": ["render"], "paint": ["paint"], "window": ["window", "velux", "skylight"],
+    "velux": ["velux", "skylight", "roof window"], "skylight": ["skylight", "velux", "roof window", "roof light"],
+    "chimney": ["chimney"], "lead": ["lead"], "flat": ["flat", "epdm", "grp", "felt", "rubber"],
+    "slate": ["slate"], "thatch": ["thatch"], "metal": ["metal"], "shingle": ["shingle"],
+    "fascia": ["fascia", "roofline"], "soffit": ["soffit", "roofline"], "bargeboard": ["bargeboard", "roofline"],
+    "gutter": ["gutter"], "downpipe": ["downpipe", "downspout"], "downspout": ["downspout", "downpipe"],
+    "guard": ["guard", "mesh", "brush"], "moss": ["moss"], "clean": ["clean", "moss", "wash"],
+    "insured": ["insured", "liability"], "insur": ["insur"], "licen": ["licen"], "accredit": ["accredit", "credential", "member", "certif"],
+    "warrant": ["warrant", "guarantee"], "guarantee": ["guarantee", "warrant"], "financ": ["financ"],
+    "commercial": ["commercial"], "emergenc": ["emergenc", "leak", "urgent"], "storm": ["storm", "wind", "hail"],
+    "scaffold": ["scaffold"], "skip": ["skip", "waste", "rubbish"], "drone": ["drone"], "survey": ["survey", "inspect"],
+}
+_TERM_RE = re.compile(r"\b(" + "|".join(sorted(_TERM_SYNONYMS, key=len, reverse=True)) + r")\w*", re.I)
+
+
+def key_terms(text):
+    return {m.group(1).lower() for m in _TERM_RE.finditer(text)}
+
+
+def covers(entry, terms):
+    """Does a bank entry's wording cover every specific term the visitor used?"""
+    if not terms:
+        return True
+    hay = " ".join([entry.get("answer", "")] + list(entry.get("questions") or [])).lower()
+    return all(any(re.search(r"\b" + re.escape(s), hay) for s in _TERM_SYNONYMS[t]) for t in terms)
+
+
+def area_status(text, service_area, region):
+    """-> ("in"|"out"|"unknown", matched area or place asked about). Postcode/ZIP prefix or town name."""
+    areas = [a for a in (service_area or []) if str(a).strip()]
+    if not areas:
+        return "unknown", None
+    pc = find_postcode(text, region)
+    if pc:
+        outward = pc.split()[0]
+        codes = [a.strip().upper() for a in areas if is_area_code(a, region)]
+        for a in codes:
+            if region == "us" and pc.startswith(a):
+                return "in", a
+            if region != "us" and (outward == a or (a.isalpha() and re.fullmatch(a + r"\d[A-Z\d]?", outward))):
+                return "in", a
+        if codes:
+            return "out", pc
+    low = text.lower()
+    for a in areas:
+        if not is_area_code(a, region) and re.search(r"\b" + re.escape(a.lower().strip()) + r"\b", low):
+            return "in", a
+    place = asked_place(text)
+    if place and not pc:
+        # speech-to-text often misspells town names ("Harrigate"), so allow a close match
+        towns = {a.lower().strip(): a for a in areas if not is_area_code(a, region)}
+        close = difflib.get_close_matches(place.lower(), towns, n=1, cutoff=0.8)
+        if close:
+            return "in", towns[close[0]]
+        return "out_unlisted", place
+    return "unknown", pc
+
+
+def asked_place(text):
+    """'Do you cover Bristol?' -> 'Bristol'."""
+    m = re.search(r"\b(?:cover|serve|work in|come to|go to|travel to|service|out to|in)\s+"
+                  r"((?:[A-Z][\w'-]+)(?:[ -](?:upon|on|under|in|[A-Z][\w'-]+))*)", text)
+    if m and m.group(1).lower() not in {"my", "the", "your", "this", "i"}:
+        return m.group(1)
+    return None

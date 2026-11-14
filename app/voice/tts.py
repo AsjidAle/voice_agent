@@ -1,0 +1,158 @@
+"""Text to speech on CPU: Kokoro-82M (kokoro-onnx), 24 kHz mono 16-bit WAV.
+
+One onnxruntime session is shared by all threads (session.run is thread-safe and kokoro-onnx locks
+espeak itself). Pre-recorded audio is content-addressed: DATA_DIR/media/<tenant>/<sha1(voice+text)>.wav,
+served at /media/<tenant>/<file>.wav, so the same text in the same voice is only ever synthesized once.
+
+Cloned voices (app/voice/clone.py) use the spec "clone:<id>" / "clone:<id>~<pct>"; their files live in
+DATA_DIR/media/<tenant>/<clone id>/ so deleting a clone deletes all of its recordings.
+"""
+import hashlib
+import io
+import os
+import re
+import threading
+
+import numpy as np
+import onnxruntime as rt
+import soundfile as sf
+from kokoro_onnx import Kokoro
+
+from .. import config, db
+
+MEDIA_DIR = config.DATA_DIR / "media"
+DEFAULT_VOICE = {"uk": "bf_emma", "us": "af_heart"}
+
+# Threads per synthesis. Short sentences stop scaling past ~4 threads, so on bigger boxes it's
+# better to run several requests side by side (see routes.SLOTS).
+THREADS = int(os.environ.get("TTS_THREADS", str(min(4, os.cpu_count() or 1))))
+
+_kokoro = None
+_lock = threading.Lock()
+
+
+def _get():
+    global _kokoro
+    with _lock:
+        if _kokoro is None:
+            opts = rt.SessionOptions()
+            opts.intra_op_num_threads = THREADS
+            opts.inter_op_num_threads = 1
+            sess = rt.InferenceSession(str(config.KOKORO_MODEL), opts, providers=["CPUExecutionProvider"])
+            k = Kokoro.from_session(sess, str(config.KOKORO_VOICES))
+            # the first run per language loads espeak data and allocates (~3 s); keep it off the hot path
+            k.create("Hello there, how can I help?", voice="af_heart", lang="en-us")
+            k.create("Hello there, how can I help?", voice="bf_emma", lang="en-gb")
+            _kokoro = k
+        return _kokoro
+
+
+def lang_for(voice):
+    """Kokoro voice ids start with a = American, b = British."""
+    return "en-gb" if voice.startswith("b") else "en-us"
+
+
+# A voice "spec" is the Kokoro id plus the speaking speed: "bf_emma" (normal) or "bf_emma~110" (1.1x).
+# Every cache key and answer_bank.audio key uses the spec, so each speed has its own recordings.
+# A cloned voice is "clone:<id>" in place of the Kokoro id.
+SPEEDS = (0.85, 1.25)
+CLONE = "clone:"
+
+
+def spec(voice, speed=1.0):
+    speed = round(min(max(float(speed or 1.0), SPEEDS[0]), SPEEDS[1]), 2)
+    return voice if speed == 1.0 else f"{voice}~{int(round(speed * 100))}"
+
+
+def parse_spec(voice_spec):
+    """-> (kokoro voice id, speed)."""
+    vid, _, pct = voice_spec.partition("~")
+    return vid, (int(pct) / 100 if pct.isdigit() else 1.0)
+
+
+def voice_for(tenant):
+    vid = tenant.get("voice") or DEFAULT_VOICE.get(tenant.get("region"), "af_heart")
+    return spec(vid, tenant.get("voice_speed") or 1.0)
+
+
+def synthesize(text, voice):
+    """-> WAV bytes, 24 kHz mono PCM16. `voice` may be a spec with a speed."""
+    vid, speed = parse_spec(voice)
+    if vid.startswith(CLONE):
+        from . import clone
+        return clone.synthesize(vid[len(CLONE):], text, speed)
+    samples, sr = _get().create(text.strip(), voice=vid, lang=lang_for(vid), speed=speed)
+    buf = io.BytesIO()
+    sf.write(buf, np.asarray(samples, dtype=np.float32), sr, format="WAV", subtype="PCM_16")
+    return buf.getvalue()
+
+
+def audio_key(voice, text):
+    return hashlib.sha1((voice + text.strip()).encode()).hexdigest()
+
+
+def _subdir(voice):
+    """Cloned voices keep their recordings in a folder of their own: "<tenant>/<clone id>/"."""
+    vid = parse_spec(voice)[0]
+    return f"{vid[len(CLONE):]}/" if vid.startswith(CLONE) else ""
+
+
+def media_path(tenant_id, voice, text):
+    return MEDIA_DIR / tenant_id / f"{_subdir(voice)}{audio_key(voice, text)}.wav"
+
+
+def url_for(tenant_id, voice, text):
+    return f"/media/{tenant_id}/{_subdir(voice)}{audio_key(voice, text)}.wav"
+
+
+def cached_audio(tenant_id, answer, voice=None):
+    """Url of the pre-recorded file for an answer (answer_bank doc or plain text), or None."""
+    text = answer["answer"] if isinstance(answer, dict) else answer
+    if not text:
+        return None
+    if voice is None:
+        tenant = db.tenants.find_one({"_id": tenant_id}, {"voice": 1, "region": 1}) or {}
+        voice = voice_for(tenant)
+    return url_for(tenant_id, voice, text) if media_path(tenant_id, voice, text).exists() else None
+
+
+_SENTENCE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'])")
+
+
+def _write(path, wav):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(f".{threading.get_ident()}.tmp")
+    tmp.write_bytes(wav)
+    os.replace(tmp, path)  # atomic, so a half-written file is never served
+
+
+def _sentence_samples(tenant_id, voice, sentence):
+    """Each sentence is cached on its own, so replies that reuse a sentence (the leak safety line,
+    "I'm putting you through...") only synthesize the new parts."""
+    path = media_path(tenant_id, voice, sentence)
+    if not path.exists():
+        _write(path, synthesize(sentence, voice))
+    samples, _ = sf.read(path, dtype="int16")
+    return samples
+
+
+def save(tenant_id, voice, text):
+    """Synthesize unless already on disk, reusing cached sentences. -> url."""
+    path = media_path(tenant_id, voice, text)
+    if not path.exists():
+        parts = [s for s in _SENTENCE.split(text.strip()) if s.strip()]
+        if len(parts) <= 1:
+            _write(path, synthesize(text, voice))
+        else:
+            gap = np.zeros(int(0.18 * 24000), dtype=np.int16)  # short pause between sentences
+            pieces = []
+            for s in parts:
+                pieces += [_sentence_samples(tenant_id, voice, s), gap]
+            buf = io.BytesIO()
+            sf.write(buf, np.concatenate(pieces[:-1]), 24000, format="WAV", subtype="PCM_16")
+            _write(path, buf.getvalue())
+    return url_for(tenant_id, voice, text)
+
+
+def warm():
+    _get()

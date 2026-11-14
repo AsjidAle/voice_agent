@@ -1,0 +1,58 @@
+"""MongoDB access. Collections and their shapes are documented in app/models.py."""
+from datetime import datetime, timezone
+import secrets
+
+from pymongo import ASCENDING, DESCENDING, MongoClient
+
+from . import config
+
+_client = MongoClient(config.MONGO_URI, tz_aware=True)
+db = _client[config.MONGO_DB]
+
+tenants = db.tenants
+profiles = db.profiles
+pages = db.pages
+chunks = db.chunks
+answer_bank = db.answer_bank
+conversations = db.conversations
+calls = db.calls
+unanswered = db.unanswered
+leads = db.leads
+forward_events = db.forward_events
+jobs = db.jobs
+outbox = db.outbox
+kb_versions = db.kb_versions
+bookings = db.bookings
+voice_scripts = db.voice_scripts    # reading scripts for voice cloning, 15 min each (app/api/voice_clone.py)
+voice_clones = db.voice_clones      # the owner's cloned voice + consent record (app/voice/clone.py)
+usage = db.usage                    # per tenant per day: messages, call_seconds (app/security.py)
+security_events = db.security_events  # blocked / limited requests, aggregated per day
+
+
+def now():
+    return datetime.now(timezone.utc)
+
+
+def new_id(prefix):
+    return f"{prefix}_{secrets.token_urlsafe(9).replace('-', '').replace('_', '')[:12]}"
+
+
+def ensure_indexes():
+    tenants.create_index("public_key", unique=True)
+    tenants.create_index("admin_token_hash", unique=True, sparse=True)  # keys are stored hashed
+    security_events.create_index([("tenant_id", ASCENDING), ("day", ASCENDING), ("last_at", DESCENDING)])
+    security_events.create_index("last_at", expireAfterSeconds=30 * 24 * 3600)
+    pages.create_index([("tenant_id", ASCENDING), ("url", ASCENDING)], unique=True)
+    chunks.create_index([("tenant_id", ASCENDING), ("page_url", ASCENDING)])
+    answer_bank.create_index([("tenant_id", ASCENDING), ("status", ASCENDING)])
+    answer_bank.create_index([("tenant_id", ASCENDING), ("template_key", ASCENDING)])
+    conversations.create_index([("tenant_id", ASCENDING), ("updated_at", DESCENDING)])
+    calls.create_index([("tenant_id", ASCENDING), ("started_at", DESCENDING)])
+    unanswered.create_index([("tenant_id", ASCENDING), ("status", ASCENDING), ("last_at", DESCENDING)])
+    leads.create_index([("tenant_id", ASCENDING), ("created_at", DESCENDING)])
+    jobs.create_index([("tenant_id", ASCENDING), ("started_at", DESCENDING)])
+    voice_scripts.create_index("expires_at", expireAfterSeconds=24 * 3600)  # kept a day after expiry
+    voice_clones.create_index([("tenant_id", ASCENDING), ("created_at", DESCENDING)])
+    # one confirmed booking per start time: two visitors can't grab the same slot
+    bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING)], unique=True,
+                          partialFilterExpression={"status": "confirmed"})

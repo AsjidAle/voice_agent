@@ -1,0 +1,11 @@
+.venv/
+models/
+data/
+__pycache__/
+*.pyc
+.env
+*.log
+.DS_Store
+# in progress (voice cloning), committed once it's finished and tested
+app/api/voice_clone.py
+app/voice/clone.py

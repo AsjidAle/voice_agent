@@ -1,0 +1,100 @@
+"""Call-forwarding decisions from the tenant's rules (or the industry default) and office hours."""
+import re
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+from .. import db
+from ..industry import roofing_guttering as pack
+from .bank import profile_fields
+
+_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+_DEFAULT_HOURS = {d: [(9 * 60, 17 * 60)] for d in range(5)}
+_DAY_RE = r"(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*"
+_TIME_RE = r"(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?"
+
+
+def _minutes(h, m, ap, default_pm=False):
+    h, m = int(h), int(m or 0)
+    if ap:
+        h = h % 12 + (12 if ap.lower() == "pm" else 0)
+    elif default_pm and h < 12:
+        h += 12
+    return h * 60 + m
+
+
+def parse_hours(text):
+    """'Mon–Fri 8am–5pm, Sat 9am–1pm' -> {weekday: [(start_min, end_min)]}, or None if unparseable."""
+    if not text or not isinstance(text, str):
+        return None
+    t = text.lower().replace("–", "-").replace("—", "-").replace(" to ", "-")
+    if re.search(r"24\s*/\s*7|24 hours", t):
+        return {d: [(0, 24 * 60)] for d in range(7)}
+    out = {}
+    for seg in re.split(r"[,;\n]|\band\b", t):
+        days = re.findall(_DAY_RE, seg)
+        tm = re.search(_TIME_RE + r"\s*-\s*" + _TIME_RE, seg)
+        if not days or not tm:
+            continue
+        start = _minutes(tm.group(1), tm.group(2), tm.group(3))
+        end = _minutes(tm.group(4), tm.group(5), tm.group(6), default_pm=not tm.group(6))
+        if end <= start:
+            continue
+        idx = [_DAYS.index(d[:3]) for d in days]
+        span = range(idx[0], idx[1] + 1) if re.search(_DAY_RE + r"\s*-\s*" + _DAY_RE, seg) and len(idx) >= 2 else idx
+        for d in span:
+            out.setdefault(d, []).append((start, end))
+    return out or None
+
+
+def tenant_tz(tenant):
+    return ZoneInfo(tenant.get("timezone") or pack.DEFAULT_TZ.get(tenant.get("region") or "uk", "Europe/London"))
+
+
+def in_office_hours(tenant, fields, at=None):
+    hours = parse_hours(fields.get("office_hours")) or _DEFAULT_HOURS
+    local = (at or datetime.now(tenant_tz(tenant))).astimezone(tenant_tz(tenant))
+    mins = local.hour * 60 + local.minute
+    return any(s <= mins < e for s, e in hours.get(local.weekday(), []))
+
+
+def _number(rules, fields, to):
+    num = (rules.get("numbers") or {}).get(to or "")
+    if num:
+        return num
+    if to == "on_call":
+        return fields.get("on_call_phone") or fields.get("phone")
+    return fields.get("phone")
+
+
+def decide(tenant, intent, conversation, at=None, fields=None):
+    """-> {"decision": "forward"|"message"|"none", "to": number|None, "reason": str}."""
+    rules = tenant.get("forwarding") or pack.FORWARDING_DEFAULT
+    fields = fields if fields is not None else profile_fields(tenant["_id"])
+    hours = in_office_hours(tenant, fields, at)
+    human_requests = ((conversation or {}).get("state") or {}).get("human_requests", 0)
+    for rule in rules.get("rules") or []:
+        if rule.get("enabled", True) is False:
+            continue
+        if intent not in rule.get("intents", []) and "*" not in rule.get("intents", []):
+            continue
+        when = rule.get("when", "any")
+        if (when == "office_hours" and not hours) or (when == "after_hours" and hours):
+            continue
+        if human_requests < rule.get("min_human_requests", 0):
+            continue
+        if rule.get("action") == "forward":
+            to = _number(rules, fields, rule.get("to"))
+            if not to:
+                return {"decision": "message", "to": None, "reason": rule.get("reason", "") + " (no number set)"}
+            return {"decision": "forward", "to": to, "reason": rule.get("reason", "")}
+        return {"decision": rule.get("action", "message"), "to": None, "reason": rule.get("reason", "")}
+    return {"decision": "none", "to": None, "reason": "No rule matched"}
+
+
+def record(tenant, conversation, intent, result, dry_run=False):
+    if dry_run:
+        return
+    db.forward_events.insert_one({"_id": db.new_id("fw"), "tenant_id": tenant["_id"],
+                                  "conversation_id": (conversation or {}).get("_id"), "intent": intent,
+                                  "decision": result["decision"], "to": result["to"],
+                                  "reason": result["reason"], "at": db.now()})

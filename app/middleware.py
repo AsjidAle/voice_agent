@@ -1,0 +1,92 @@
+"""ASGI middleware (pure ASGI, no per-request DB work beyond a 30 s cache).
+
+WidgetCORS: CORS headers only for /api/widget/<key>/... and only back to that tenant's allowed
+origins (security.origin_allowed). Every other route sends no CORS headers, so other websites can't
+call the dashboard API from a browser at all.
+SecurityHeaders: nosniff, referrer policy, HSTS on https, and a strict CSP + no framing for the
+dashboard.
+"""
+import time
+
+from . import config, db, security
+
+_CACHE_S = 30
+_tenants = {}  # public_key -> (fetched_at, tenant subset or None)
+
+
+def _tenant(key):
+    hit = _tenants.get(key)
+    if hit and time.monotonic() - hit[0] < _CACHE_S:
+        return hit[1]
+    t = db.tenants.find_one({"public_key": key}, {"domains": 1, "security": 1})
+    if len(_tenants) > 10_000:
+        _tenants.clear()
+    _tenants[key] = (time.monotonic(), t)
+    return t
+
+
+def _header(scope, name):
+    for k, v in scope.get("headers") or []:
+        if k == name:
+            return v.decode("latin-1")
+    return None
+
+
+class WidgetCORS:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or not scope["path"].startswith("/api/widget/"):
+            return await self.app(scope, receive, send)
+        origin = _header(scope, b"origin")
+        parts = scope["path"].split("/")
+        tenant = _tenant(parts[3]) if origin and len(parts) > 3 else None
+        host = security.request_host(origin)
+        allowed = bool(tenant) and security.origin_allowed(tenant, host)
+        cors = [(b"access-control-allow-origin", origin.encode()), (b"vary", b"Origin"),
+                (b"access-control-allow-methods", b"GET, POST, OPTIONS"),
+                (b"access-control-allow-headers", b"Content-Type, X-VA-Session"),
+                (b"access-control-max-age", b"600")] if allowed else [(b"vary", b"Origin")]
+
+        if scope["method"] == "OPTIONS" and _header(scope, b"access-control-request-method"):
+            await send({"type": "http.response.start", "status": 204 if allowed else 403, "headers": cors})
+            return await send({"type": "http.response.body", "body": b""})
+
+        async def send_with_cors(message):
+            if message["type"] == "http.response.start":
+                message["headers"] = list(message.get("headers") or []) + cors
+            await send(message)
+        await self.app(scope, receive, send_with_cors)
+
+
+_ADMIN_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+              "media-src 'self' blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; "
+              "base-uri 'none'; form-action 'self'; object-src 'none'")
+
+
+class SecurityHeaders:
+    def __init__(self, app):
+        self.app = app
+        self.https = config.PUBLIC_URL.startswith("https://")
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        extra = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"strict-origin-when-cross-origin")]
+        if self.https:
+            extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
+        if path.startswith("/admin") or path == "/":
+            extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
+                      (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()")]
+        elif path.startswith("/demo"):
+            extra.append((b"content-security-policy", b"frame-ancestors 'self'"))
+        elif path.startswith("/api/admin") or path.startswith("/api/tenants"):
+            extra.append((b"cache-control", b"no-store"))
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                message["headers"] = list(message.get("headers") or []) + extra
+            await send(message)
+        await self.app(scope, receive, send_with_headers)

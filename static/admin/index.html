@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receptionist dashboard</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top" id="top" hidden>
+  <div class="brand"><span class="dot" aria-hidden="true"></span><span id="biz-name">Your business</span></div>
+  <div class="top-actions">
+    <span class="kb" id="kb-version" title="Live knowledge version"></span>
+    <button class="btn primary" id="publish-btn" type="button">Publish</button>
+    <button class="btn ghost" id="logout-btn" type="button">Log out</button>
+  </div>
+</header>
+<div class="shell">
+  <nav class="side" id="nav" aria-label="Sections" hidden>
+    <a href="#/progress">Progress</a>
+    <a href="#/profile">Business profile <span class="count" data-count="review"></span></a>
+    <a href="#/answers">Answer Bank <span class="count" data-count="answers_suggested"></span></a>
+    <a href="#/unanswered">Unanswered <span class="count" data-count="unanswered_open"></span></a>
+    <a href="#/leads">Leads <span class="count" data-count="leads"></span></a>
+    <a href="#/calls">Calls</a>
+    <a href="#/conversations">Conversations</a>
+    <a href="#/calendar">Calendar &amp; bookings</a>
+    <a href="#/forwarding">Call forwarding</a>
+    <a href="#/install">Install</a>
+    <a href="#/branding">Branding</a>
+    <a href="#/voice">Voice &amp; tone</a>
+    <a href="#/test">Test playground</a>
+    <a href="#/security">Security</a>
+    <a href="#/settings">Settings</a>
+  </nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-body" id="dialog-body"></div>
+</dialog>
+<script src="app.js"></script>
+</body>
+</html>

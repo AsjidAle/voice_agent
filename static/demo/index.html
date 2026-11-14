@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Demo Roofing &amp; Guttering</title>
+<style>
+  :root { --brand: #b3401c; --ink: #1d232a; --mut: #5c6670; --bg: #fff; --soft: #f6f3ef; --line: #0002; }
+  @media (prefers-color-scheme: dark) { :root:not(.light) { --ink: #ecebe8; --mut: #a5adb5; --bg: #15181b; --soft: #1f2327; --line: #fff2; } }
+  /* ?dark=1 / ?light=1 force the page theme, to preview the widget on a dark or light website */
+  :root.dark { --ink: #ecebe8; --mut: #a5adb5; --bg: #15181b; --soft: #1f2327; --line: #fff2; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 14px 20px; border-bottom: 1px solid var(--line); }
+  .logo { font-weight: 800; font-size: 20px; color: var(--brand); }
+  nav a { color: var(--ink); margin-left: 16px; text-decoration: none; }
+  .hero { padding: 56px 20px; background: var(--soft); text-align: center; }
+  .hero h1 { font-size: clamp(28px, 6vw, 44px); margin: 0 0 12px; }
+  .hero p { color: var(--mut); max-width: 560px; margin: 0 auto 20px; }
+  .cta { display: inline-block; background: var(--brand); color: #fff; padding: 12px 22px; border-radius: 8px; text-decoration: none; font-weight: 600; }
+  main { max-width: 960px; margin: 0 auto; padding: 32px 20px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h3 { margin: 0 0 6px; }
+  .banner { margin: 16px 20px; padding: 10px 14px; border-radius: 8px; background: #fff4d6; color: #5a4300; font-size: 14px; }
+  footer { padding: 24px 20px; color: var(--mut); font-size: 14px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">Demo Roofing &amp; Guttering</div>
+  <nav><a href="#services">Services</a><a href="#areas">Areas</a><a href="#contact">Contact</a></nav>
+</header>
+<div class="banner" id="banner" hidden></div>
+<section class="hero">
+  <h1>Roof leaking? We'll sort it.</h1>
+  <p>Family-run roofers covering Leeds, Bradford and Wakefield. Free quotes, 10-year workmanship guarantee and 24/7 emergency call-outs.</p>
+  <a class="cta" href="#contact">Get a free quote</a>
+</section>
+<main>
+  <h2 id="services">Our services</h2>
+  <div class="grid">
+    <div class="card"><h3>Roof repairs</h3><p>Slipped tiles, leaks, flashing and valleys fixed fast.</p></div>
+    <div class="card"><h3>New roofs</h3><p>Full re-roofs in Marley and Redland tiles or natural slate.</p></div>
+    <div class="card"><h3>Gutter cleaning</h3><p>Gutter vac clearing for houses up to three storeys.</p></div>
+    <div class="card"><h3>Fascias &amp; soffits</h3><p>uPVC roofline replacement with a clean finish.</p></div>
+  </div>
+  <h2 id="areas">Areas we cover</h2>
+  <p>Leeds, Bradford, Wakefield, Harrogate and the surrounding LS, BD and WF postcodes.</p>
+  <h2 id="contact">Contact</h2>
+  <p>Call 0113 000 0000 or use the chat button in the corner. Office hours Mon–Fri 8am–5pm.</p>
+</main>
+<footer>This is a demo page for trying your assistant. It is not a real business.</footer>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get("dark") === "1") document.documentElement.classList.add("dark");
+    if (q.get("light") === "1") document.documentElement.classList.add("light");
+    var key = q.get("key");
+    var banner = document.getElementById("banner");
+    if (!key) {
+      banner.hidden = false;
+      banner.textContent = "Add ?key=pk_... to the address to load your assistant.";
+      return;
+    }
+    var s = document.createElement("script");
+    s.src = "/widget.js";
+    s.async = true;
+    s.setAttribute("data-agent", key);
+    s.setAttribute("data-no-ping", "");   // trying it here shouldn't count as installed
+    if (new URLSearchParams(location.search).get("open") === "1") s.setAttribute("data-open", "true");
+    document.body.appendChild(s);
+  })();
+</script>
+</body>
+</html>

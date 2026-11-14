@@ -1,0 +1,327 @@
+"""Protection for the public widget API and the server itself.
+
+Layers (each cheap, together they hold):
+  1. Origin allowlist: the widget answers only pages on the owner's websites (+ optional subdomains,
+     optional localhost for testing). Requests with no Origin/Referer are refused. CORS headers are
+     only ever sent back to an allowed origin (see main.WidgetCORS).
+  2. Session tokens: /config issues a short-lived HMAC token bound to the tenant and the page's host;
+     chat, voice and calls must present it. Scripts that skip the widget get nothing.
+  3. Rate limits per client IP (and per tenant) on every widget endpoint, failed dashboard logins and
+     sign-ups; daily caps per tenant on messages, voice turns and call minutes.
+  4. Safe outbound fetching: the crawler, logo detection and calendar reads refuse private, loopback
+     and cloud-metadata addresses (server-side request forgery), also after redirects.
+  5. Dashboard keys are stored only as SHA-256 hashes and can be rotated.
+Origin headers can be forged by non-browser clients, so 1-2 stop other websites and casual scripts;
+3 is what bounds the damage from a determined one.
+"""
+import hashlib
+import hmac
+import ipaddress
+import os
+import secrets
+import socket
+import threading
+import time
+from datetime import timedelta
+from urllib.parse import urlparse
+
+import httpx
+from fastapi import HTTPException
+
+from . import config, db
+
+# ---------- settings ----------
+
+DEFAULTS = {
+    "allow_subdomains": False,     # also allow shop.example.com when example.com is listed
+    "allow_localhost": None,       # None = config.ALLOW_LOCALHOST (on in development)
+    "daily_messages": 3000,        # chat messages + voice turns per day
+    "daily_call_minutes": 300,
+    "calls_at_once": 3,
+}
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+def settings(tenant):
+    """Owner-editable security settings (never includes the session secret)."""
+    s = {**DEFAULTS, **{k: v for k, v in (tenant.get("security") or {}).items() if k in DEFAULTS}}
+    if s["allow_localhost"] is None:
+        s["allow_localhost"] = config.ALLOW_LOCALHOST
+    return s
+
+
+# ---------- 1. origins ----------
+
+def request_host(origin, referer=None):
+    """Host of the page making the request, from Origin (or Referer as a fallback)."""
+    for value in (origin, referer):
+        host = (urlparse(value or "").hostname or "").lower().rstrip(".")
+        if host:
+            return host
+    return ""
+
+
+def origin_allowed(tenant, host):
+    if not host:
+        return False
+    s = settings(tenant)
+    if host in LOCAL_HOSTS:
+        return bool(s["allow_localhost"])
+    if host == (urlparse(config.PUBLIC_URL).hostname or "").lower():
+        return True  # our own dashboard playground and demo page
+    domains = [d.lower() for d in tenant.get("domains") or []]
+    if host in domains:
+        return True
+    return bool(s["allow_subdomains"]) and any(host.endswith("." + d) for d in domains)
+
+
+def check_origin(tenant, origin, referer, ip, path):
+    host = request_host(origin, referer)
+    if not origin_allowed(tenant, host):
+        log_event(tenant["_id"], "origin_blocked", host or "(none)", ip, path)
+        if not host:
+            raise HTTPException(403, "Requests must come from the business's website")
+        raise HTTPException(403, "This agent is not enabled on this website")
+    return host
+
+
+# ---------- 2. session tokens ----------
+
+# Each tenant has its own random session secret (tenants.security.session_secret); the signing key is
+# HMAC(master, tenant secret). So a token only ever works for its own business, one business's
+# sessions can be reset alone, and a database leak alone can't forge tokens (the master isn't in it).
+# The tenant doc is already loaded by the request and keys are cached, so this costs one HMAC.
+
+def _master():
+    """SESSION_SECRET from the environment, else a random one kept in DATA_DIR so restarts keep sessions."""
+    if config.SESSION_SECRET:
+        return config.SESSION_SECRET.encode()
+    path = config.DATA_DIR / ".session_secret"
+    if not path.exists():
+        path.write_text(secrets.token_urlsafe(48))
+        os.chmod(path, 0o600)
+    return path.read_text().strip().encode()
+
+
+_MASTER = None
+_keys = {}  # (tenant_id, tenant secret) -> signing key
+SESSION_HOURS = 12
+
+
+def _tenant_secret(tenant):
+    """The tenant's own secret, created on first use (one write per tenant, ever)."""
+    sec = tenant.setdefault("security", {})
+    if not sec.get("session_secret"):
+        new = secrets.token_urlsafe(32)
+        db.tenants.update_one({"_id": tenant["_id"], "security.session_secret": {"$exists": False}},
+                              {"$set": {"security.session_secret": new}})
+        # another request may have won the race: use whatever is stored
+        stored = (db.tenants.find_one({"_id": tenant["_id"]}, {"security.session_secret": 1}) or {})
+        sec["session_secret"] = (stored.get("security") or {}).get("session_secret") or new
+    return sec["session_secret"]
+
+
+def _key(tenant):
+    global _MASTER
+    ts = _tenant_secret(tenant)
+    k = _keys.get((tenant["_id"], ts))
+    if k is None:
+        _MASTER = _MASTER or _master()
+        k = hmac.new(_MASTER, ts.encode(), hashlib.sha256).digest()
+        if len(_keys) > 50_000:
+            _keys.clear()
+        _keys[(tenant["_id"], ts)] = k
+    return k
+
+
+def _sign(tenant, host, exp):
+    return hmac.new(_key(tenant), f"{host}|{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def issue_session(tenant, host):
+    exp = int(time.time()) + SESSION_HOURS * 3600
+    return f"{exp}.{_sign(tenant, host, exp)}"
+
+
+def check_session(tenant, host, token, ip, path):
+    try:
+        exp, sig = (token or "").split(".", 1)
+        valid = int(exp) > time.time() and hmac.compare_digest(sig, _sign(tenant, host, exp))
+    except ValueError:
+        valid = False
+    if not valid:
+        log_event(tenant["_id"], "bad_session", host, ip, path)
+        raise HTTPException(401, "session_expired")
+
+
+def rotate_session_secret(tenant_id):
+    """New secret for one business: every visitor's session for it ends (the widget renews silently)."""
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"security.session_secret": secrets.token_urlsafe(32)}})
+
+
+# ---------- 3. rate limits and daily caps ----------
+
+class Limiter:
+    """In-memory token buckets keyed by string. Per process: fine for one app server; use Redis when
+    there are several behind a load balancer."""
+
+    def __init__(self):
+        self._b, self._lock = {}, threading.Lock()
+
+    def allow(self, key, per_minute, burst=None):
+        cap = burst or max(per_minute, 1)
+        now = time.monotonic()
+        with self._lock:
+            tokens, at = self._b.get(key, (cap, now))
+            tokens = min(cap, tokens + (now - at) * per_minute / 60)
+            ok = tokens >= 1
+            self._b[key] = (tokens - 1 if ok else tokens, now)
+            if len(self._b) > 100_000:
+                self._b.clear()  # crude memory bound under attack
+            return ok
+
+
+limiter = Limiter()
+
+# requests per minute per client IP (and per tenant, across all IPs)
+LIMITS = {
+    "config": (30, 2000), "ping": (10, 2000), "chat": (20, 1200), "voice": (12, 600),
+    "greeting": (20, 1000), "call": (4, 120),
+}
+
+
+def client_ip(request):
+    if config.TRUST_PROXY:
+        fwd = request.headers.get("x-forwarded-for", "")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "?"
+
+
+def rate_limit(tenant, kind, ip, path):
+    per_ip, per_tenant = LIMITS.get(kind, (30, 2000))
+    if not limiter.allow(f"ip:{kind}:{ip}", per_ip) or not limiter.allow(f"t:{kind}:{tenant['_id']}", per_tenant):
+        log_event(tenant["_id"], "rate_limited", kind, ip, path)
+        raise HTTPException(429, "Too many requests, please wait a moment.")
+
+
+def _day():
+    return db.now().strftime("%Y-%m-%d")
+
+
+def usage_today(tenant_id):
+    doc = db.usage.find_one({"_id": f"{tenant_id}:{_day()}"}) or {}
+    return {"messages": doc.get("messages", 0), "call_seconds": doc.get("call_seconds", 0)}
+
+
+def use_message(tenant, ip, path):
+    """Count one chat message / voice turn; refuse once today's cap is reached."""
+    cap = settings(tenant)["daily_messages"]
+    doc = db.usage.find_one_and_update({"_id": f"{tenant['_id']}:{_day()}"},
+                                       {"$inc": {"messages": 1}, "$setOnInsert": {"tenant_id": tenant["_id"]}},
+                                       upsert=True, return_document=True)
+    if doc["messages"] > cap:
+        log_event(tenant["_id"], "daily_cap", "messages", ip, path)
+        raise HTTPException(429, "We're very busy right now. Please call or email us directly.")
+
+
+def call_minutes_left(tenant):
+    used = usage_today(tenant["_id"])["call_seconds"]
+    return settings(tenant)["daily_call_minutes"] - used / 60
+
+
+def add_call_seconds(tenant_id, seconds):
+    db.usage.update_one({"_id": f"{tenant_id}:{_day()}"},
+                        {"$inc": {"call_seconds": int(seconds)}, "$setOnInsert": {"tenant_id": tenant_id}}, upsert=True)
+
+
+# ---------- 4. safe outbound fetching ----------
+
+_BLOCKED_HOSTS = {"metadata.google.internal", "metadata"}
+
+
+def _public_ip(ip):
+    a = ipaddress.ip_address(ip)
+    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_multicast or a.is_reserved
+                or a.is_unspecified or (a.version == 6 and a.ipv4_mapped and not _public_ip(str(a.ipv4_mapped))))
+
+
+def check_public_url(url):
+    """Refuse URLs that point inside our network. Raises httpx.ConnectError like a failed fetch would."""
+    u = httpx.URL(url)
+    host = (u.host or "").lower()
+    if u.scheme not in ("http", "https") or not host or host in _BLOCKED_HOSTS:
+        raise httpx.ConnectError(f"Blocked address: {url}")
+    if config.ALLOW_PRIVATE_FETCH:
+        return
+    if u.port not in (None, 80, 443, 8080, 8443):
+        raise httpx.ConnectError(f"Blocked port: {u.port}")
+    try:
+        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme == "https" else 80), type=socket.SOCK_STREAM)
+    except socket.gaierror as e:
+        raise httpx.ConnectError(f"[Errno 8] nodename nor servname provided, or not known: {host}") from e
+    if not infos or not all(_public_ip(info[4][0]) for info in infos):
+        raise httpx.ConnectError(f"Blocked private address: {host}")
+
+
+def _guard(request):
+    check_public_url(str(request.url))
+
+
+def safe_client(**kwargs):
+    """httpx.Client that checks every request, redirects included, against check_public_url."""
+    hooks = kwargs.pop("event_hooks", {})
+    hooks["request"] = list(hooks.get("request", [])) + [_guard]
+    return httpx.Client(event_hooks=hooks, **kwargs)
+
+
+def safe_get(url, **kwargs):
+    with safe_client(timeout=kwargs.pop("timeout", 15), follow_redirects=kwargs.pop("follow_redirects", True),
+                     headers=kwargs.pop("headers", None)) as c:
+        return c.get(url, **kwargs)
+
+
+# ---------- 5. dashboard keys ----------
+
+def hash_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_admin_token():
+    """-> (token shown once, hash stored)."""
+    token = "sk_" + secrets.token_urlsafe(32)
+    return token, hash_token(token)
+
+
+def migrate_plain_tokens():
+    """Older tenants stored the dashboard key itself; keep only its hash."""
+    if "admin_token_1" in db.tenants.index_information():
+        db.tenants.drop_index("admin_token_1")  # unique on the plain key: would clash once it's unset
+    for t in db.tenants.find({"admin_token": {"$exists": True}}, {"admin_token": 1}):
+        db.tenants.update_one({"_id": t["_id"]}, {"$set": {"admin_token_hash": hash_token(t["admin_token"])},
+                                                 "$unset": {"admin_token": ""}})
+
+
+def check_login_attempts(ip):
+    if not limiter.allow(f"login_fail:{ip}", 20):
+        raise HTTPException(429, "Too many attempts. Try again in a minute.")
+
+
+# ---------- blocked-request log (shown on the dashboard Security page) ----------
+
+def log_event(tenant_id, kind, detail, ip, path):
+    """Aggregate per (tenant, kind, detail) per day so an attack can't flood the database."""
+    try:
+        db.security_events.update_one(
+            {"_id": f"{tenant_id}:{_day()}:{kind}:{detail}"[:300]},
+            {"$inc": {"count": 1}, "$set": {"last_at": db.now(), "last_ip": ip, "last_path": path},
+             "$setOnInsert": {"tenant_id": tenant_id, "kind": kind, "detail": detail, "day": _day(),
+                              "first_at": db.now()}},
+            upsert=True)
+    except Exception:
+        pass  # logging must never break a request
+
+
+def recent_events(tenant_id, days=7):
+    since = (db.now() - timedelta(days=days)).strftime("%Y-%m-%d")
+    return list(db.security_events.find({"tenant_id": tenant_id, "day": {"$gte": since}}).sort("last_at", -1).limit(100))

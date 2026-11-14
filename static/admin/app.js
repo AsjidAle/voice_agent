@@ -1,0 +1,1926 @@
+/* Owner dashboard: a small hash-routed single-page app. No build step, no dependencies. */
+(function () {
+  "use strict";
+
+  var TOKEN_KEY = "va_admin_token";
+  var main = document.getElementById("main");
+  var me = null;          // GET /api/admin/me
+  var timers = [];        // cleared on every route change
+
+  // ---------- utilities ----------
+  function store(key, value) {
+    try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (e) { /* ignore */ }
+  }
+  function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
+  var token = read(TOKEN_KEY);
+
+  /** h("div.card", {onclick: fn}, child, "text") -> element. Text is always set safely. */
+  function h(sel, attrs) {
+    var parts = sel.split("."), el = document.createElement(parts[0] || "div");
+    if (parts.length > 1) el.className = parts.slice(1).join(" ");
+    var kids = Array.prototype.slice.call(arguments, 2);
+    if (attrs && (attrs.nodeType || typeof attrs !== "object" || Array.isArray(attrs))) { kids.unshift(attrs); attrs = null; }
+    Object.keys(attrs || {}).forEach(function (k) {
+      var v = attrs[k];
+      if (v == null || v === false) return;
+      if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else if (k === "html") el.innerHTML = v;           // only for trusted static markup
+      else if (k in el && k !== "list" && typeof v !== "string") el[k] = v;
+      else if (k === "value" || k === "checked" || k === "disabled" || k === "hidden") el[k] = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    });
+    kids.forEach(function add(c) {
+      if (c == null || c === false) return;
+      if (Array.isArray(c)) return c.forEach(add);
+      el.appendChild(c.nodeType ? c : document.createTextNode(String(c)));
+    });
+    return el;
+  }
+  function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
+  function uid() { return "f" + Math.random().toString(36).slice(2, 9); }
+  function humanise(key) { var s = String(key).replace(/_/g, " "); return s.charAt(0).toUpperCase() + s.slice(1); }
+  function when(iso) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  var toastTimer;
+  function toast(msg, bad) {
+    var t = document.getElementById("toast");
+    t.textContent = msg; t.className = "toast show" + (bad ? " bad" : "");
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.className = "toast"; }, 3500);
+  }
+
+  function errText(detail) {
+    if (Array.isArray(detail)) return detail.map(function (d) { return (d.loc || []).slice(-1)[0] + ": " + d.msg; }).join("; ");
+    return detail || "";
+  }
+
+  function api(method, path, body, extraHeaders) {
+    var headers = Object.assign({}, extraHeaders || {});
+    if (token) headers.Authorization = "Bearer " + token;
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (r.status === 401 && token && path.indexOf("/api/admin") === 0) { logout(); throw new Error("Please log in again"); }
+          if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
+          return data;
+        });
+      });
+  }
+  function fail(e) { toast(e.message || "Something went wrong", true); }
+
+  /** Run an async action from a button: disables it while the request is in flight. */
+  function busy(btn, promise) {
+    btn.disabled = true;
+    return promise.catch(fail).then(function (v) { btn.disabled = false; return v; });
+  }
+
+  function copyBtn(getText) {
+    return h("button.btn.sm", { type: "button", onclick: function (e) {
+      var b = e.currentTarget, text = getText();
+      (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
+        .then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); })
+        .catch(function () { toast("Select the text and copy it manually", true); });
+    } }, "Copy");
+  }
+
+  function switchEl(label, checked, onchange) {
+    return h("label.switch", h("input", { type: "checkbox", role: "switch", checked: !!checked, onchange: onchange }), label);
+  }
+
+  var LOCK = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
+
+  // ---------- routing ----------
+  var routes = {
+    start: viewStart, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
+    unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
+    forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
+    settings: viewSettings
+  };
+
+  function route() {
+    timers.forEach(clearInterval); timers = [];
+    cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
+    var parts = location.hash.replace(/^#\/?/, "").split("/");
+    var name = parts[0] || (token ? "progress" : "start");
+    if (!token && name !== "start") name = "start";
+    document.getElementById("top").hidden = !token;
+    document.getElementById("nav").hidden = !token;
+    document.querySelectorAll("#nav a").forEach(function (a) {
+      a.getAttribute("href") === "#/" + name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+    });
+    clear(main);
+    (routes[name] || viewProgress)(parts.slice(1));
+    main.focus({ preventScroll: true });
+  }
+  window.addEventListener("hashchange", route);
+  function go(name) { if (location.hash === "#/" + name) route(); else location.hash = "#/" + name; }
+
+  function refreshMe() {
+    if (!token) return Promise.resolve(null);
+    return api("GET", "/api/admin/me").then(function (data) {
+      me = data;
+      document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
+      document.getElementById("kb-version").textContent = data.kb_version ? "Live: v" + data.kb_version : "Not published yet";
+      document.querySelectorAll("[data-count]").forEach(function (el) {
+        var n = (data.counts || {})[el.getAttribute("data-count")];
+        el.textContent = n ? String(n) : "";
+      });
+      return data;
+    });
+  }
+
+  function login(newToken) {
+    token = newToken; store(TOKEN_KEY, token);
+    return refreshMe();
+  }
+  function logout() { token = null; me = null; store(TOKEN_KEY, null); go("start"); }
+  document.getElementById("logout-btn").addEventListener("click", logout);
+  document.getElementById("publish-btn").addEventListener("click", function (e) { publish(e.currentTarget, false); });
+
+  function header(title, sub, actions) {
+    return h("div.spread", { style: "margin-bottom:14px" },
+      h("div", h("h1", title), sub ? h("p.muted", sub) : null), actions ? h("div.row", actions) : null);
+  }
+
+  // ---------- Start ----------
+  function viewStart() {
+    var created = h("div");
+    var region = "uk";
+    var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourroofingcompany.co.uk", required: true, autocomplete: "url" });
+    var name = h("input", { type: "text", id: "s-name", placeholder: "Optional: we'll read it from your site" });
+    var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
+    var bootWrap = h("div.field", { hidden: true }, h("label", { for: "s-boot" }, "Setup code", h("span.help", "Ask whoever runs this server for it.")), boot);
+    var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" },
+      ["uk", "us"].map(function (r) {
+        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk",
+          onchange: function () { region = r; } }), r === "uk" ? "United Kingdom" : "United States");
+      }));
+    var submit = h("button.btn.primary", { type: "submit" }, "Build my assistant");
+    var form = h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
+      busy(submit, api("POST", "/api/tenants", { website: site.value, name: name.value || null, region: region }, headers)
+        .then(function (res) { form.hidden = true; showToken(created, res); })
+        .catch(function (e) { if (e.status === 401) { bootWrap.hidden = false; boot.focus(); } throw e; }));
+    } },
+      h("h2", { style: "margin-top:0" }, "New business"),
+      h("div.field", h("label", { for: "s-site" }, "Your website", h("span.help", "We'll read it and set up answers about your business.")), site),
+      h("div.field", h("label", { for: "s-name" }, "Business name"), name),
+      h("div.field", h("label", null, "Where are you based?"), radios),
+      bootWrap,
+      h("div.row.end", submit));
+
+    var tok = h("input", { type: "password", id: "s-token", placeholder: "sk_...", autocomplete: "current-password" });
+    var loginBtn = h("button.btn", { type: "submit" }, "Log in");
+    var loginForm = h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(loginBtn, login(tok.value.trim()).then(function () { go("progress"); })
+        .catch(function (err) { token = null; store(TOKEN_KEY, null); throw err; }));
+    } },
+      h("h2", { style: "margin-top:0" }, "Already set up?"),
+      h("div.field", h("label", { for: "s-token" }, "Your dashboard key", h("span.help", "Starts with sk_. You saved it when you signed up.")), tok),
+      h("div.row.end", loginBtn));
+
+    main.appendChild(h("div", { style: "max-width:640px" },
+      h("h1", "An AI receptionist for your roofing business"),
+      h("p.muted", "Paste your website. In a few minutes you'll have an assistant that answers your customers' questions, takes leads and puts emergencies through to you."),
+      form, created, loginForm));
+    site.focus();
+  }
+
+  function showToken(box, res) {
+    var go2 = h("button.btn.primary", { type: "button", onclick: function () {
+      login(res.admin_token).then(function () { go("progress"); }).catch(fail);
+    } }, "I've saved it, continue");
+    box.appendChild(h("div.card.stack",
+      h("h2", { style: "margin-top:0" }, "Save your dashboard key"),
+      h("p", "This is the only time we show it. It's the password to this dashboard. Keep it somewhere safe, like a password manager."),
+      h("div.token.mono", res.admin_token),
+      h("div.row", copyBtn(function () { return res.admin_token; }), go2),
+      res.message ? h("p.muted.small", res.message) : null));
+    go2.focus();
+  }
+
+  // ---------- Progress ----------
+  var STAGES = [
+    ["crawling", "Visiting your website pages"],
+    ["reading", "Reading each page"],
+    ["facts", "Finding your business details"],
+    ["indexing", "Making it searchable"],
+    ["answers", "Writing starter answers"]
+  ];
+
+  function viewProgress() {
+    var box = h("div");
+    main.appendChild(h("div", header("Setting up your assistant", "This usually takes a few minutes. You can leave this page and come back."), box));
+    var again = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/recrawl").then(function (r) {
+        toast(r.message || "Reading your website again"); poll();
+      }));
+    } }, "Read my website again");
+
+    function poll() {
+      api("GET", "/api/admin/jobs").then(function (data) { renderProgress(box, data, again); }).catch(fail);
+    }
+    poll();
+    timers.push(setInterval(poll, 2000));
+  }
+
+  function renderProgress(box, data, again) {
+    clear(box);
+    var job = (data.jobs || []).filter(function (j) { return j.kind === "crawl"; })[0];
+    var c = data.counts || {};
+    var stats = h("div.stats",
+      [["pages", "Pages read"], ["chunks", "Passages"], ["facts", "Facts found"], ["answers", "Answers ready"]].map(function (s) {
+        return h("div.stat", h("b", String(c[s[0]] || 0)), h("span.muted.small", s[1]));
+      }));
+    if (!job) {
+      box.appendChild(h("div.card.stack", h("p", "We haven't read your website yet."), stats,
+        h("div.row", h("button.btn.primary", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); }));
+        } }, "Read my website"), h("a.btn", { href: "#/profile" }, "Fill in my profile by hand"))));
+      return;
+    }
+    var p = job.progress || {};
+    var idx = STAGES.findIndex(function (s) { return s[0] === p.stage; });
+    var finished = job.status === "done", failed = job.status === "error";
+    var steps = h("ol.steps", STAGES.map(function (s, i) {
+      var cls = finished || i < idx ? "done" : i === idx ? (failed ? "err" : "now") : "";
+      var label = s[1];
+      if (i === idx && !finished && !failed && p.total) label += " (" + p.done + " of " + p.total + ")";
+      return h("li", { class: cls }, h("span.ic", { "aria-hidden": "true" }, cls === "done" ? "✓" : cls === "err" ? "!" : ""), label);
+    }));
+    var pct = finished ? 100 : Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
+    box.appendChild(h("div.card.stack",
+      failed ? h("div.alert.bad", { role: "alert" },
+        h("b", "We couldn't read your website."), " ", job.message || "",
+        h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. "
+          + "You can also fill in your profile by hand.")) : null,
+      failed ? null : h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" })),
+      steps, stats,
+      job.message && !failed ? h("p.muted", job.message) : null,
+      finished ? h("div.row", h("a.btn.primary", { href: "#/profile" }, "Check your business profile"),
+        h("a.btn", { href: "#/answers" }, "Review answers"), again) : null,
+      failed ? h("div.row", again, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
+    if (finished || failed) { timers.forEach(clearInterval); timers = []; refreshMe().catch(function () {}); }
+  }
+
+  // ---------- Business profile ----------
+  var GROUPS = [
+    ["Basics", ["business_name", "phone", "email", "address", "reviews_url", "years_in_business"]],
+    ["Where you work", ["service_area", "service_radius", "outside_area_policy"]],
+    ["Hours and emergencies", ["office_hours", "emergency_available", "emergency_hours", "on_call_phone", "callback_minutes"]],
+    ["Services", ["services_offered", "services_not_offered", "materials_brands"]],
+    ["Prices and quotes", ["free_estimate", "callout_fee", "price_ranges", "quote_process", "deposit"]],
+    ["Timeline", ["lead_time", "job_duration", "weather_policy"]],
+    ["Guarantees and credentials", ["warranty_workmanship", "warranty_manufacturer", "credentials", "license_number", "liability_insurance", "insurance_claims_help"]],
+    ["Payment and extras", ["finance", "payment_methods", "cleanup_policy", "permits"]]
+  ];
+  var ORIGIN = { crawl: ["From your website", ""], llm: ["Suggested by AI", "warn"], owner_edit: ["Set by you", "ok"] };
+
+  function viewProfile() {
+    api("GET", "/api/admin/profile").then(function (data) { renderProfile(data); }).catch(fail);
+  }
+
+  function renderProfile(data) {
+    clear(main);
+    var fields = data.fields || {}, schema = data.schema, edits = {};
+    var byKey = {}; schema.fields.forEach(function (f) { byKey[f.key] = f; });
+    var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
+    var saveNote = h("span.muted.small", "No changes");
+
+    function mark(key, value, wrap) {
+      edits[key] = value; wrap.classList.add("dirty");
+      var n = Object.keys(edits).length;
+      saveBtn.disabled = false; saveNote.textContent = n + " unsaved change" + (n > 1 ? "s" : "");
+    }
+    saveBtn.addEventListener("click", function () {
+      busy(saveBtn, api("PATCH", "/api/admin/profile", edits).then(function (res) {
+        toast("Saved. Your answers were updated."); renderProfile(res); refreshMe();
+      }));
+    });
+
+    main.appendChild(header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."));
+    if ((data.review || []).length) main.appendChild(reviewList(data.review, byKey));
+
+    var grouped = {};
+    GROUPS.forEach(function (g) { g[1].forEach(function (k) { grouped[k] = true; }); });
+    var others = schema.fields.filter(function (f) { return !grouped[f.key]; }).map(function (f) { return f.key; });
+    var groups = others.length ? GROUPS.concat([["Other", others]]) : GROUPS;
+
+    groups.forEach(function (g) {
+      var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]));
+      g[1].forEach(function (key) {
+        if (!byKey[key]) return;
+        if (key === "services_offered") card.appendChild(servicesField(byKey[key], fields[key], schema.services, mark));
+        else if (key === "price_ranges") card.appendChild(pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark));
+        else card.appendChild(profileField(byKey[key], fields[key], mark));
+      });
+      main.appendChild(card);
+    });
+    main.appendChild(h("div.sticky-save", saveNote, saveBtn));
+  }
+
+  function badges(field) {
+    if (!field) return h("div.badges", h("span.badge.warn", "Not set"));
+    var o = ORIGIN[field.origin] || [field.origin || "", ""];
+    var low = field.origin !== "owner_edit" && typeof field.confidence === "number" && field.confidence < 0.7;
+    return h("div.badges",
+      o[0] ? h("span", { class: "badge " + o[1] }, o[0]) : null,
+      low ? h("span.badge.warn", "Please check") : null,
+      field.pinned ? h("span.badge.ok", { title: "Locked: re-reading your website won't change this", html: LOCK + " Locked" }) : null,
+      field.source_url ? h("a.badge", { href: field.source_url, target: "_blank", rel: "noopener" }, "Source") : null);
+  }
+
+  function fieldHead(def, field, id) {
+    return h("div.field-head", h("label", { for: id }, def.label, def.help ? h("span.help", def.help) : null), badges(field));
+  }
+
+  function profileField(def, field, mark) {
+    var id = "pf-" + def.key, value = field ? field.value : null, input;
+    var wrap = h("div.field");
+    if (def.kind === "bool") {
+      input = h("select", { id: id }, h("option", { value: "" }, "Not set"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
+      input.value = value === true ? "yes" : value === false ? "no" : "";
+      input.addEventListener("change", function () { mark(def.key, input.value || null, wrap); });
+    } else if (def.kind === "list") {
+      input = h("textarea", { id: id, rows: 3, placeholder: "One per line" });
+      input.value = Array.isArray(value) ? value.join("\n") : (value || "");
+      input.addEventListener("input", function () { mark(def.key, input.value.split("\n"), wrap); });
+    } else if (def.kind === "map") {
+      input = h("textarea", { id: id, rows: 3, placeholder: "key: value, one per line" });
+      input.value = Object.keys(value || {}).map(function (k) { return k + ": " + value[k]; }).join("\n");
+      input.addEventListener("input", function () {
+        var obj = {};
+        input.value.split("\n").forEach(function (line) { var i = line.indexOf(":"); if (i > 0) obj[line.slice(0, i).trim()] = line.slice(i + 1).trim(); });
+        mark(def.key, obj, wrap);
+      });
+    } else {
+      var type = /phone/.test(def.key) ? "tel" : /url/.test(def.key) ? "url" : "text";
+      input = h("input", { id: id, type: type });
+      input.value = value == null ? "" : String(value);
+      input.addEventListener("input", function () { mark(def.key, input.value, wrap); });
+    }
+    wrap.appendChild(fieldHead(def, field, id));
+    wrap.appendChild(input);
+    return wrap;
+  }
+
+  function servicesField(def, field, services, mark) {
+    var chosen = {}; ((field && field.value) || []).forEach(function (k) { chosen[k] = true; });
+    var wrap = h("fieldset.field", { style: "border:0;padding:0;margin:0 0 14px" });
+    wrap.appendChild(h("legend", { style: "width:100%" }, fieldHead(def, field, uid())));
+    ["roofing", "guttering"].forEach(function (cat) {
+      wrap.appendChild(h("h3", { style: "margin-top:10px" }, humanise(cat)));
+      wrap.appendChild(h("div.checks", services.filter(function (s) { return s.category === cat; }).map(function (s) {
+        return h("label", h("input", { type: "checkbox", checked: !!chosen[s.key], onchange: function (e) {
+          chosen[s.key] = e.target.checked;
+          mark(def.key, Object.keys(chosen).filter(function (k) { return chosen[k]; }), wrap);
+        } }), s.label);
+      })));
+    });
+    return wrap;
+  }
+
+  function pricesField(def, field, offered, services, mark) {
+    var prices = Object.assign({}, (field && field.value) || {});
+    var keys = (offered && offered.value) || [];
+    var wrap = h("div.field");
+    wrap.appendChild(fieldHead(def, field, uid()));
+    var list = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || prices[s.key]; });
+    if (!list.length) wrap.appendChild(h("p.muted.small", "Tick the services you offer above and save, then add rough price ranges here."));
+    wrap.appendChild(h("div.grid2", list.map(function (s) {
+      var id = uid();
+      return h("div", h("label", { for: id, style: "font-weight:400" }, s.label),
+        h("input", { id: id, type: "text", value: prices[s.key] || "", placeholder: me && me.region === "us" ? "e.g. $150–$250" : "e.g. £80–£150",
+          oninput: function (e) { prices[s.key] = e.target.value; mark(def.key, Object.assign({}, prices), wrap); } }));
+    })));
+    wrap.appendChild(h("p.help", "Your assistant always adds that the final price is confirmed after an inspection."));
+    return wrap;
+  }
+
+  function show(v) {
+    if (v == null || v === "") return "(blank)";
+    if (Array.isArray(v)) return v.join(", ");
+    if (typeof v === "boolean") return v ? "Yes" : "No";
+    if (typeof v === "object") return Object.keys(v).map(function (k) { return k + ": " + v[k]; }).join("; ");
+    return String(v);
+  }
+
+  function reviewList(items, byKey) {
+    var card = h("section.card.review", h("h2", { style: "margin-top:0" }, "Please check these (" + items.length + ")"));
+    items.forEach(function (r) {
+      var label = (byKey[r.key] || {}).label || humanise(r.key);
+      var resolve = function (keep) {
+        return function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/profile/review/" + encodeURIComponent(r.key), { keep: keep })
+            .then(function (res) { toast("Saved"); renderProfile(res); refreshMe(); }));
+        };
+      };
+      var text = r.kind === "conflict"
+        ? ["Your website now says ", h("b", show(r.crawled_value)), ", your profile says ", h("b", show(r.current_value)), ". Which is right?"]
+        : ["We found ", h("b", show(r.crawled_value != null ? r.crawled_value : r.current_value)), " but we're not sure it's right."];
+      card.appendChild(h("div", { style: "padding:10px 0;border-top:1px solid var(--line)" },
+        h("h3", label), h("p", text),
+        r.source_url ? h("p.small", h("a", { href: r.source_url, target: "_blank", rel: "noopener" }, "See the page")) : null,
+        h("div.row", r.kind === "conflict"
+          ? [h("button.btn.sm", { type: "button", onclick: resolve("crawled") }, "Use the website's"),
+             h("button.btn.sm", { type: "button", onclick: resolve("current") }, "Keep mine")]
+          : [h("button.btn.sm.primary", { type: "button", onclick: resolve("crawled") }, "Yes, that's right"),
+             h("button.btn.sm", { type: "button", onclick: function () {
+               var input = document.getElementById("pf-" + r.key);
+               if (input) { input.scrollIntoView({ block: "center" }); input.focus(); }
+             } }, "Change it")])));
+    });
+    return card;
+  }
+
+  // ---------- Answer Bank ----------
+  var answerTab = "suggested";
+  function viewAnswers() {
+    var list = h("div"), tabs = h("div.tabs", { role: "tablist" });
+    var addBox = h("div");
+    var approveAll = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/answers/approve-pack").then(function (r) {
+        toast(r.approved + " answers approved"); load(); refreshMe();
+      }));
+    } }, "Approve all starter answers");
+    var addBtn = h("button.btn.primary", { type: "button", onclick: function () { clear(addBox).appendChild(answerForm(null, load, function () { clear(addBox); })); } }, "Add an answer");
+    main.appendChild(h("div",
+      header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Nothing here goes live until you approve it.", [approveAll, addBtn]),
+      addBox, tabs, list));
+
+    function load() {
+      Promise.all(["suggested", "approved", "hidden"].map(function (s) { return api("GET", "/api/admin/answers?status=" + s); }))
+        .then(function (res) {
+          var by = { suggested: res[0].answers, approved: res[1].answers, hidden: res[2].answers };
+          clear(tabs);
+          ["suggested", "approved", "hidden"].forEach(function (s) {
+            tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(answerTab === s), onclick: function () { answerTab = s; load(); } },
+              humanise(s) + " (" + by[s].length + ")"));
+          });
+          clear(list);
+          if (!by[answerTab].length) list.appendChild(h("p.empty", answerTab === "suggested" ? "Nothing waiting for you." : "No answers here yet."));
+          by[answerTab].forEach(function (a) { list.appendChild(answerCard(a, load)); });
+        }).catch(fail);
+    }
+    load();
+  }
+
+  function setStatus(a, status, reload) {
+    return function (e) {
+      busy(e.currentTarget, api("PATCH", "/api/admin/answers/" + a._id, { status: status }).then(function () {
+        toast(status === "approved" ? "Approved" : status === "hidden" ? "Hidden" : "Moved"); reload(); refreshMe();
+      }));
+    };
+  }
+
+  function answerCard(a, reload) {
+    var card = h("article.card");
+    var src = { pack: "Starter answer", llm: "Written by AI", owner: "Written by you" }[a.source] || a.source;
+    function viewMode() {
+      clear(card);
+      card.appendChild(h("div.spread",
+        h("div", { style: "min-width:0;flex:1" },
+          h("div.qa-q", a.questions[0]),
+          a.questions.length > 1 ? h("div.qa-alt", "Also: " + a.questions.slice(1).join(" · ")) : null),
+        h("div.badges", h("span.badge", src), a.intent ? h("span.badge", humanise(a.intent)) : null,
+          a.hits ? h("span.badge.ok", a.hits + " uses") : null)));
+      card.appendChild(h("p.qa-a", a.answer));
+      card.appendChild(h("div.row",
+        a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) }, "Approve") : null,
+        h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, "Edit"),
+        a.status !== "hidden" ? h("button.btn.sm", { type: "button", onclick: setStatus(a, "hidden", reload) }, "Hide") : null,
+        h("button.btn.sm.danger", { type: "button", onclick: function (e) {
+          if (!confirm("Delete this answer?")) return;
+          busy(e.currentTarget, api("DELETE", "/api/admin/answers/" + a._id).then(function () { toast("Deleted"); reload(); refreshMe(); }));
+        } }, "Delete")));
+    }
+    viewMode();
+    return card;
+  }
+
+  function answerForm(a, reload, cancel) {
+    var qId = uid(), aId = uid();
+    var qs = h("textarea", { id: qId, rows: 3, placeholder: "Do you do free quotes?\nIs a quote free?" });
+    var ans = h("textarea", { id: aId, rows: 3 });
+    qs.value = a ? a.questions.join("\n") : ""; ans.value = a ? a.answer : "";
+    var save = h("button.btn.primary", { type: "submit" }, a ? "Save" : "Add and approve");
+    var form = h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      var body = { questions: qs.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean), answer: ans.value };
+      var req = a ? api("PATCH", "/api/admin/answers/" + a._id, body) : api("POST", "/api/admin/answers", body);
+      busy(save, req.then(function () { toast("Saved"); reload(); refreshMe(); }));
+    } },
+      h("div.field", h("label", { for: qId }, "Questions", h("span.help", "One per line. Different ways a customer might ask it.")), qs),
+      h("div.field", h("label", { for: aId }, "Answer", h("span.help", "Keep it short: one or two sentences work best on the phone.")), ans),
+      h("div.row.end", h("button.btn", { type: "button", onclick: cancel }, "Cancel"), save));
+    setTimeout(function () { (a ? ans : qs).focus(); });
+    return form;
+  }
+
+  // ---------- Unanswered ----------
+  function viewUnanswered() {
+    var list = h("div");
+    main.appendChild(h("div", header("Questions I couldn't answer", "Answer once and your assistant knows it from then on."), list));
+    function load() {
+      api("GET", "/api/admin/unanswered").then(function (data) {
+        clear(list);
+        if (!data.unanswered.length) list.appendChild(h("p.empty", "All caught up. New questions will show up here."));
+        data.unanswered.forEach(function (u) {
+          var id = uid(), ta = h("textarea", { id: id, rows: 2 });
+          var save = h("button.btn.primary.sm", { type: "submit" }, "Save answer");
+          list.appendChild(h("form.card", { onsubmit: function (e) {
+            e.preventDefault();
+            if (!ta.value.trim()) return ta.focus();
+            busy(save, api("POST", "/api/admin/unanswered/" + u._id + "/answer", { answer: ta.value }).then(function () {
+              toast("Added to your Answer Bank"); load(); refreshMe();
+            }));
+          } },
+            h("div.spread", h("h3", "“" + u.question + "”"),
+              h("span.muted.small", "Asked " + (u.count || 1) + "× · last " + when(u.last_at))),
+            h("label.small", { for: id }, "Your answer"), ta,
+            h("div.row.end", { style: "margin-top:8px" },
+              h("button.btn.sm", { type: "button", onclick: function (e) {
+                busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/dismiss").then(function () { load(); refreshMe(); }));
+              } }, "Dismiss"), save)));
+        });
+      }).catch(fail);
+    }
+    load();
+  }
+
+  // ---------- Leads ----------
+  var URGENCY = { emergency: ["Emergency", "bad"], soon: ["Soon", "warn"], planning: ["Planning", "ok"] };
+  function viewLeads() {
+    var list = h("div");
+    main.appendChild(h("div", header("Leads", "People who left their details. You also get these by email or text."), list));
+    api("GET", "/api/admin/leads").then(function (data) {
+      if (!data.leads.length) list.appendChild(h("p.empty", "No leads yet."));
+      data.leads.forEach(function (l) {
+        var u = URGENCY[l.urgency] || [l.urgency || "Lead", ""];
+        var f = l.fields || {};
+        var rows = Object.keys(f).filter(function (k) { return f[k] != null && f[k] !== ""; });
+        list.appendChild(h("article", { class: "card lead " + (l.urgency || "") },
+          h("div.spread", h("h3", f.name || "Unnamed lead"), h("div.badges", h("span", { class: "badge " + u[1] }, u[0]), h("span.badge", l.channel || ""))),
+          l.summary ? h("p", l.summary) : null,
+          h("dl.kv", rows.map(function (k) {
+            var v = f[k];
+            var dd = k === "phone" ? h("a", { href: "tel:" + v }, v) : k === "email" ? h("a", { href: "mailto:" + v }, v) : show(v);
+            return [h("dt", humanise(k)), h("dd", dd)];
+          })),
+          h("p.muted.small", { style: "margin-top:8px" }, when(l.created_at),
+            l.conversation_id ? [" · ", h("a", { href: "#/conversations/" + l.conversation_id }, "See conversation")] : null)));
+      });
+    }).catch(fail);
+  }
+
+  // ---------- Calendar & bookings ----------
+  function viewCalendar() {
+    var box = h("div"), list = h("div");
+    main.appendChild(h("div", header("Calendar & bookings",
+      "Let the assistant book inspections into free times, and see them in your own calendar."), box,
+      h("h2", "Upcoming bookings"), list));
+    api("GET", "/api/admin/calendar").then(function (c) { renderCalendar(box, c); }).catch(fail);
+    loadBookings(list);
+  }
+
+  function renderCalendar(box, c) {
+    clear(box);
+    var s = { enabled: c.enabled };
+    var ids = { title: uid(), hours: uid(), slot: uid(), buf: uid(), notice: uid(), days: uid(), max: uid(), ics: uid() };
+    var title = h("input", { id: ids.title, type: "text", value: c.title || "" });
+    var hours = h("input", { id: ids.hours, type: "text", value: c.hours || "", placeholder: c.hours_used });
+    var slot = h("select", { id: ids.slot }, [30, 45, 60, 90, 120].map(function (m) {
+      return h("option", { value: m, selected: m === c.slot_minutes }, m < 60 ? m + " minutes" : (m / 60) + (m === 60 ? " hour" : " hours"));
+    }));
+    function num(id, v, min, max) { return h("input", { id: id, type: "number", min: min, max: max, value: v }); }
+    var buf = num(ids.buf, c.buffer_minutes, 0, 240), notice = num(ids.notice, c.notice_hours, 0, 168);
+    var days = num(ids.days, c.days_ahead, 1, 60), max = num(ids.max, c.max_per_day, 1, 20);
+    var ics = h("input", { id: ids.ics, type: "url", value: c.busy_ics_url || "", placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
+    var save = h("button.btn.primary", { type: "submit" }, "Save");
+    var check = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/calendar/check").then(function (r) { toast(r.message, !r.events); }));
+    } }, "Check connection");
+    function field(id, label, help, input) { return h("div.field", h("label", { for: id }, label, help ? h("span.help", help) : null), input); }
+
+    box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(save, api("PUT", "/api/admin/calendar", {
+        enabled: s.enabled, title: title.value, hours: hours.value, slot_minutes: +slot.value,
+        buffer_minutes: +buf.value, notice_hours: +notice.value, days_ahead: +days.value,
+        max_per_day: +max.value, busy_ics_url: ics.value
+      }).then(function (c2) { toast("Calendar saved"); renderCalendar(box, c2); }));
+    } },
+      switchEl("Let the assistant book appointments", s.enabled, function (e) { s.enabled = e.target.checked; }),
+      h("p.muted.small", "When it's on, the assistant offers your next free times in chat and on calls, and books the one the customer picks."),
+      h("div.grid2",
+        field(ids.title, "What gets booked", "Shown to the customer, e.g. Roof inspection", title),
+        field(ids.hours, "Bookable hours", "Blank = your office hours. e.g. Mon-Fri 8am-5pm, Sat 9am-12pm", hours),
+        field(ids.slot, "Appointment length", null, slot),
+        field(ids.buf, "Travel gap between bookings (minutes)", null, buf),
+        field(ids.notice, "Minimum notice (hours)", "Earliest a customer can book from now", notice),
+        field(ids.days, "Book up to (days ahead)", null, days),
+        field(ids.max, "Most bookings per day", null, max)),
+      h("h3", "Avoid double-booking"),
+      field(ids.ics, "Your calendar's secret iCal address (optional)",
+        "Busy times in it are never offered. Google Calendar: Settings → your calendar → \"Secret address in iCal format\". "
+        + "Outlook: Settings → Calendar → Shared calendars → Publish → ICS link.", ics),
+      h("div.row.end", c.busy_ics_url ? check : null, save)));
+
+    box.appendChild(h("section.card.stack",
+      h("h3", { style: "margin-top:0" }, "See bookings in your calendar"),
+      h("p", "Subscribe once and every booking appears in your calendar automatically."),
+      h("div.row", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
+        style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }), copyBtn(function () { return c.feed_url; })),
+      h("ul.small.muted", { style: "margin:0;padding-left:18px" },
+        h("li", "Google Calendar: Other calendars → + → From URL → paste. (Google refreshes it every few hours; you also get each booking by email straight away.)"),
+        h("li", "Outlook: Add calendar → Subscribe from web → paste."),
+        h("li", "Apple Calendar: File → New Calendar Subscription → paste.")),
+      h("p.small.muted", "Keep this address private: anyone with it can see your bookings.")));
+
+    if (c.enabled) {
+      box.appendChild(h("section.card.stack",
+        h("h3", { style: "margin-top:0" }, "Next times the assistant will offer"),
+        c.next_slots.length ? h("div.badges", c.next_slots.map(function (t) { return h("span.badge.ok", t); }))
+          : h("p.muted", "No free times found. Check your bookable hours and minimum notice.")));
+    }
+  }
+
+  function loadBookings(list) {
+    clear(list);
+    api("GET", "/api/admin/bookings").then(function (data) {
+      if (!data.bookings.length) return list.appendChild(h("p.empty", "No upcoming bookings yet."));
+      data.bookings.forEach(function (b) {
+        var c = b.customer || {};
+        var cancel = b.status === "confirmed" ? h("button.btn.sm.danger", { type: "button", onclick: function (e) {
+          if (!confirm("Cancel the booking for " + (c.name || "this customer") + " on " + b.when + "? Tell the customer yourself.")) return;
+          busy(e.currentTarget, api("POST", "/api/admin/bookings/" + b._id + "/cancel").then(function () { toast("Cancelled"); loadBookings(list); }));
+        } }, "Cancel") : null;
+        list.appendChild(h("article.card",
+          h("div.spread", h("div", h("h3", b.when), h("p.muted.small", b.title + " · " + (c.name || "Customer"))),
+            h("div.badges", h("span", { class: "badge " + (b.status === "confirmed" ? "ok" : "bad") }, humanise(b.status)))),
+          h("dl.kv", ["phone", "postcode", "address", "job"].filter(function (k) { return c[k]; }).map(function (k) {
+            return [h("dt", humanise(k)), h("dd", k === "phone" ? h("a", { href: "tel:" + c[k] }, c[k]) : c[k])];
+          })),
+          h("div.row", { style: "margin-top:8px" },
+            h("a.btn.sm", { href: b.google_link, target: "_blank", rel: "noopener" }, "Add to Google Calendar"),
+            b.conversation_id ? h("a.btn.sm", { href: "#/conversations/" + b.conversation_id }, "See conversation") : null,
+            cancel)));
+      });
+    }).catch(fail);
+  }
+
+  // ---------- Voice & tone ----------
+  var VP_ICON = {
+    play: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5.2 3.6v8.8a.6.6 0 0 0 .92.5l6.8-4.4a.6.6 0 0 0 0-1L6.12 3.1a.6.6 0 0 0-.92.5z" fill="currentColor"/></svg>',
+    stop: '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="4.25" y="4.25" width="7.5" height="7.5" rx="1.5" fill="currentColor"/></svg>',
+    check: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.8 8.4l2.7 2.7 5.7-6.2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5.5a3.5 3.5 0 0 0-7 0V11a3.5 3.5 0 0 0 3.5 3.5zm6-3.5a6 6 0 0 1-12 0H4.5a7.5 7.5 0 0 0 6.75 7.46V21h1.5v-2.54A7.5 7.5 0 0 0 19.5 11H18z" fill="currentColor"/></svg>',
+    spin: '<span class="vp-spin" aria-hidden="true"></span>'
+  };
+  // How the greeting sounds in each tone (shown under the tone cards; the real lines live on the server).
+  var TONE_EXAMPLES = {
+    friendly: "Hi, thanks for calling {biz}. How can I help today?",
+    professional: "Good day, you're through to {biz}. How may I help?",
+    calm: "Hello, thanks for calling {biz}. I'm here to help, so take your time.",
+    upbeat: "Hi there, thanks for calling {biz}! What can I do for you today?"
+  };
+  var CLONE_TARGET = [30, 60], CLONE_MIN = 20, CLONE_MAX = 120;
+  var cleanups = [];      // run on every route change (stop audio, release the microphone)
+
+  function clock(s) { s = Math.max(0, Math.floor(s || 0)); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+  function speedText(x) { return (+x).toFixed(2) + "×"; }
+  function speedWord(x) { return x < 0.975 ? "Slower" : x > 1.025 ? "Faster" : "Normal"; }
+  function isCloneVoice(id) { return typeof id === "string" && (id === "clone" || id.indexOf("clone:") === 0); }
+  function unavailable(e) { return e && (e.status === 404 || e.status === 405 || e.status === 501); }
+
+  function apiForm(method, path, form) {
+    return fetch(path, { method: method, headers: token ? { Authorization: "Bearer " + token } : {}, body: form })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (r.status === 401) { logout(); throw new Error("Please log in again"); }
+          if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
+          return data;
+        });
+      });
+  }
+
+  /** One audio element for the page: starting a sample stops the one before. Controls subscribe by key. */
+  function samplePlayer(say) {
+    var audio = new Audio(), cur = null, state = "idle", label = "", seq = 0, subs = [];
+    function progress() { return audio.duration && isFinite(audio.duration) ? audio.currentTime / audio.duration : 0; }
+    function emit() {
+      subs = subs.filter(function (s) { if (s.el.isConnected) s.seen = true; return !(s.seen && !s.el.isConnected); });
+      subs.forEach(function (s) { s.fn(s.key === cur ? state : "idle", s.key === cur ? progress() : 0, audio); });
+    }
+    function sub(key, el, fn) { subs.push({ key: key, el: el, fn: fn }); fn(key === cur ? state : "idle", key === cur ? progress() : 0, audio); }
+    function stop() { seq++; audio.pause(); var was = cur; cur = null; state = "idle"; emit(); if (was) say(""); }
+    function play(key, getUrl, what) {
+      if (cur === key) return stop();
+      stop(); cur = key; state = "loading"; label = what; emit(); say("Loading " + what + "…");
+      var my = seq;
+      Promise.resolve().then(getUrl).then(function (url) {
+        if (my !== seq) return;
+        audio.src = url;
+        return audio.play().then(function () { if (my === seq) { state = "playing"; emit(); say("Playing " + label); } });
+      }).catch(function (e) { if (my !== seq) return; cur = null; state = "idle"; emit(); say(""); fail(e); });
+    }
+    audio.addEventListener("timeupdate", emit);
+    audio.addEventListener("ended", function () { cur = null; state = "idle"; emit(); say("Finished " + label); });
+    /** Round play/stop button with a progress ring. */
+    function button(key, what, getUrl, cls) {
+      var last = null;
+      var b = h("button", { type: "button", class: "vp-play" + (cls ? " " + cls : ""), onclick: function () { play(key, getUrl, what); } });
+      sub(key, b, function (st, p) {
+        b.style.setProperty("--p", Math.round(p * 1000) / 10 + "%");
+        if (st === last) return;
+        last = st; b.setAttribute("data-state", st);
+        b.innerHTML = st === "playing" ? VP_ICON.stop : st === "loading" ? VP_ICON.spin : VP_ICON.play;
+        b.setAttribute("aria-label", (st === "idle" ? "Play " : "Stop ") + what);
+      });
+      return b;
+    }
+    /** Small static waveform that fills in as the sample plays. */
+    function wave(key) {
+      var n = 36, bars = [], time = h("span.vp-wave-time", "");
+      for (var i = 0; i < n; i++) {
+        var x = i / n, env = Math.sin(Math.PI * Math.min(1, x * 1.15 + 0.04));
+        var amp = env * (0.35 + 0.65 * Math.abs(Math.sin(i * 1.7) * 0.55 + Math.sin(i * 0.63 + 2) * 0.45));
+        bars.push(h("i", { style: "height:" + Math.round(12 + amp * 88) + "%" }));
+      }
+      var el = h("span.vp-wave", { "aria-hidden": "true" }, h("span.vp-wave-bars", bars), time);
+      sub(key, el, function (st, p, a) {
+        el.setAttribute("data-state", st);
+        var on = Math.round(p * n);
+        bars.forEach(function (b, j) { b.className = j < on ? "on" : ""; });
+        time.textContent = st === "playing" && a.duration && isFinite(a.duration) ? clock(a.currentTime) + " / " + clock(a.duration) : "";
+      });
+      return el;
+    }
+    return { play: play, stop: stop, button: button, wave: wave };
+  }
+
+  function viewVoice() {
+    var box = h("div.vp");
+    main.appendChild(h("div", header("Voice & tone", "How your assistant sounds on calls and voice replies, and how it words what it says."), box));
+    box.appendChild(h("p.muted", "Loading…"));
+    var clone = api("GET", "/api/admin/voice/clone").catch(function (e) {
+      return { status: unavailable(e) ? "unavailable" : "error", message: e.message };
+    });
+    var who = me ? null : refreshMe().catch(function () { return null; });
+    Promise.all([api("GET", "/api/admin/voice"), clone, who]).then(function (r) { renderVoice(box, r[0], r[1]); }).catch(fail);
+  }
+
+  function renderVoice(box, v, clone) {
+    clear(box);
+    var saved, pick;
+    function setSaved(view) { v = view; saved = { voice: v.voice, speed: +v.speed, tone: v.tone }; }
+    setSaved(v);
+    pick = Object.assign({}, saved);
+    function dirty() { return pick.voice !== saved.voice || Math.abs(pick.speed - saved.speed) > 0.001 || pick.tone !== saved.tone; }
+    var biz = (me && (me.display_name || me.name)) || "your business";
+    var live = h("p.sr-only", { "aria-live": "polite" });
+    var player = samplePlayer(function (t) { live.textContent = t; });
+    cleanups.push(player.stop);
+
+    // ----- samples -----
+    var previews = {}, lastLine = null;
+    function previewUrl(body) {
+      var k = JSON.stringify(body);
+      if (previews[k]) { lastLine = previews[k].text; return previews[k].url; }
+      return api("POST", "/api/admin/voice/preview", body).then(function (r) { previews[k] = r; lastLine = r.text; return r.url; });
+    }
+    function cloneUrl() {
+      var k = "clone:" + (clone.id || "");
+      if (previews[k]) return previews[k].url;
+      return api("POST", "/api/admin/voice/clone/preview").then(function (r) { previews[k] = r; return r.url; });
+    }
+    function sampleFor(id) {
+      return isCloneVoice(id) ? cloneUrl : function () { return previewUrl({ voice: id, speed: pick.speed, tone: pick.tone }); };
+    }
+    function info(id) {
+      if (isCloneVoice(id)) return { name: "Your voice", meta: (clone.speaker_name ? clone.speaker_name + " · " : "") + "Recorded by you" };
+      var x = v.voices.filter(function (y) { return y.id === id; })[0];
+      return x ? { name: x.name, meta: x.accent + " · " + x.gender } : { name: id, meta: "" };
+    }
+    function toneLabel(id) { return (v.tones.filter(function (t) { return t.id === id; })[0] || { label: humanise(id) }).label; }
+
+    // ----- current voice summary -----
+    var sumName = h("h2.vp-sum-name"), sumMeta = h("p.vp-sum-meta"), sumTag = h("span.vp-tag.warn", { hidden: true }, "Not saved yet");
+    var sumLine = h("p.vp-sum-line", { hidden: true }), jobNote = h("p.vp-job", { hidden: true, "aria-live": "polite" });
+    var summary = h("section.vp-sum", { "aria-label": "Current voice" },
+      h("div.vp-sum-main",
+        h("p.vp-eyebrow", "Current voice", sumTag),
+        sumName, sumMeta),
+      h("div.vp-sum-play",
+        player.button("current", "your greeting", function () {
+          var get = isCloneVoice(pick.voice) ? cloneUrl : function () { return previewUrl(pick); };
+          return Promise.resolve(get()).then(function (url) { drawSummary(); return url; });
+        }, "lg"),
+        h("div.vp-sum-wave", h("span.vp-sum-hint", "Hear your greeting"), player.wave("current"))),
+      sumLine, jobNote);
+    function drawSummary() {
+      var i = info(pick.voice);
+      sumName.textContent = i.name;
+      sumMeta.textContent = [i.meta, speedText(pick.speed) + " " + speedWord(pick.speed).toLowerCase() + " speed", toneLabel(pick.tone) + " tone"]
+        .filter(Boolean).join("  ·  ");
+      sumTag.hidden = !dirty();
+      sumLine.hidden = !lastLine || isCloneVoice(pick.voice);
+      sumLine.textContent = lastLine ? "“" + lastLine + "”" : "";
+    }
+
+    // ----- re-recording job note -----
+    var jobTimer = null;
+    function trackJob(jobId) {
+      if (jobTimer) clearInterval(jobTimer);
+      jobNote.hidden = false; jobNote.className = "vp-job";
+      jobNote.textContent = "Re-recording your answers in the new voice…";
+      function tick() {
+        api("GET", "/api/admin/jobs").then(function (d) {
+          var jobs = (d.jobs || []).filter(function (j) { return j.kind === "audio"; });
+          var j = jobs.filter(function (x) { return x._id === jobId; })[0] || jobs[0];
+          if (!j) return;
+          var p = j.progress || {};
+          if (j.status === "done") {
+            clearInterval(jobTimer); jobTimer = null;
+            jobNote.className = "vp-job ok"; jobNote.textContent = "Your answers have been re-recorded.";
+            setTimeout(function () { jobNote.hidden = true; }, 6000);
+          } else if (j.status === "error") {
+            clearInterval(jobTimer); jobTimer = null;
+            jobNote.className = "vp-job bad"; jobNote.textContent = "Re-recording stopped. " + (j.message || "Save again to retry.");
+          } else {
+            jobNote.textContent = "Re-recording your answers in the new voice…" + (p.total ? " " + (p.done || 0) + " of " + p.total : "");
+          }
+        }).catch(function () { /* keep the note; try again next tick */ });
+      }
+      jobTimer = setInterval(tick, 2000); timers.push(jobTimer);
+      tick();
+    }
+
+    // ----- section helper -----
+    function section(title, about, extra) {
+      var id = uid();
+      return h("section.vp-section", { "aria-labelledby": id },
+        h("div.vp-section-head", h("div", h("h2", { id: id }, title), about ? h("p", about) : null), extra || null));
+    }
+    function segmented(label, opts, get, set) {
+      var name = uid();
+      return h("div.vp-seg", { role: "radiogroup", "aria-label": label }, opts.map(function (o) {
+        var id = uid();
+        return [h("input.vp-seg-in", { type: "radio", id: id, name: name, checked: get() === o[0], onchange: function () { set(o[0]); } }),
+          h("label", { for: id }, o[1])];
+      }));
+    }
+
+    // ----- voice library -----
+    var filt = { accent: "all", gender: "any" }, more = false, lib = h("div");
+    function voiceRow(id, name, meta, current) {
+      var on = isCloneVoice(id) ? isCloneVoice(pick.voice) : pick.voice === id, rid = uid();
+      return h("div", { class: "vp-voice" + (on ? " on" : "") },
+        h("input.vp-voice-in", { type: "radio", id: rid, name: "vp-voice", checked: on, onchange: function () {
+          pick.voice = id;
+          lib.querySelectorAll(".vp-voice").forEach(function (r) { r.classList.toggle("on", r.querySelector("input").checked); });
+          changed();
+        } }),
+        h("label.vp-voice-label", { for: rid },
+          h("span.vp-radio", { html: VP_ICON.check }),
+          h("span.vp-voice-text",
+            h("span.vp-voice-name", name, current ? h("span.vp-tag", "Current") : null),
+            h("span.vp-voice-meta", meta))),
+        player.button("v:" + id, name, sampleFor(id)));
+    }
+    function drawLibrary() {
+      clear(lib);
+      var match = v.voices.filter(function (x) {
+        return (filt.accent === "all" || x.accent === filt.accent) && (filt.gender === "any" || x.gender === filt.gender);
+      });
+      var top = match.filter(function (x) { return x.recommended || x.id === pick.voice || x.id === saved.voice; });
+      var rest = match.filter(function (x) { return top.indexOf(x) < 0; });
+      var rows = [];
+      if (clone.status === "ready") rows.push(voiceRow("clone", "Your voice", (clone.speaker_name || "Recorded by you") + " · Your own voice", isCloneVoice(saved.voice)));
+      top.concat(more ? rest : []).forEach(function (x) {
+        rows.push(voiceRow(x.id, x.name, x.accent + " · " + x.gender, x.id === saved.voice));
+      });
+      lib.appendChild(h("div.vp-voices", { role: "radiogroup", "aria-label": "Voice" }, rows));
+      if (!match.length) lib.appendChild(h("p.vp-empty", "No voices match these filters."));
+      if (rest.length) {
+        lib.appendChild(h("button.vp-more", { type: "button", "aria-expanded": more ? "true" : "false", onclick: function () { more = !more; drawLibrary(); } },
+          more ? "Show fewer voices" : "Show " + rest.length + " more voice" + (rest.length === 1 ? "" : "s")));
+      }
+    }
+    var filters = h("div.vp-filters",
+      segmented("Accent", [["all", "All"], ["British", "British"], ["American", "American"]],
+        function () { return filt.accent; }, function (x) { filt.accent = x; drawLibrary(); }),
+      segmented("Gender", [["any", "Any"], ["Female", "Female"], ["Male", "Male"]],
+        function () { return filt.gender; }, function (x) { filt.gender = x; drawLibrary(); }));
+
+    // ----- speed -----
+    var lo = v.speed_range[0], hi = v.speed_range[1], sid = uid();
+    var speedVal = h("output.vp-speed-val", { for: sid });
+    var slider = h("input.vp-range", { id: sid, type: "range", min: lo, max: hi, step: 0.05, value: pick.speed,
+      oninput: function (e) { pick.speed = +e.target.value; drawSpeed(); changed(); } });
+    function pos(x) { var p = (x - lo) / (hi - lo) * 100; return "calc(" + p + "% + " + (10 - p * 0.2) + "px)"; }
+    function stop(x, text, cls) {
+      return h("button", { type: "button", class: "vp-stop" + (cls ? " " + cls : ""), style: cls ? null : "left:" + pos(x),
+        onclick: function () { slider.value = x; pick.speed = x; drawSpeed(); changed(); } }, text);
+    }
+    function drawSpeed() {
+      speedVal.textContent = speedText(pick.speed);
+      slider.setAttribute("aria-valuetext", pick.speed.toFixed(2) + " times, " + speedWord(pick.speed).toLowerCase());
+      slider.style.setProperty("--fill", ((pick.speed - lo) / (hi - lo) * 100) + "%");
+    }
+    var speedBox = h("div.vp-speed",
+      h("div.vp-speed-track", h("label.sr-only", { for: sid }, "Speaking speed"), slider,
+        h("div.vp-stops", stop(lo, "Slower", "first"), stop(1, "Normal"), stop(hi, "Faster", "last"))),
+      speedVal);
+
+    // ----- tone -----
+    var toneName = uid();
+    var tones = h("div.vp-tones", { role: "radiogroup", "aria-label": "Tone" }, v.tones.map(function (t) {
+      var id = uid();
+      return h("div.vp-tone-wrap",
+        h("input.vp-tone-in", { type: "radio", id: id, name: toneName, checked: t.id === pick.tone, onchange: function () { pick.tone = t.id; lastLine = null; changed(); } }),
+        h("label.vp-tone", { for: id },
+          h("span.vp-tone-head", h("span.vp-tone-name", t.label), h("span.vp-radio", { html: VP_ICON.check })),
+          h("span.vp-tone-about", t.about),
+          h("span.vp-tone-eg", "“" + (TONE_EXAMPLES[t.id] || "").replace("{biz}", biz) + "”")));
+    }));
+
+    // ----- save bar -----
+    var discard = h("button.btn", { type: "button", onclick: function () {
+      pick = Object.assign({}, saved); slider.value = pick.speed;
+      tones.querySelectorAll("input").forEach(function (r, i) { r.checked = v.tones[i].id === pick.tone; });
+      drawLibrary(); drawSpeed(); changed();
+    } }, "Discard");
+    var saveBtn = h("button.btn.primary", { type: "button", onclick: function (e) {
+      var body = {};
+      ["voice", "speed", "tone"].forEach(function (k) { if (pick[k] !== saved[k]) body[k] = pick[k]; });
+      busy(e.currentTarget, api("PUT", "/api/admin/voice", body).then(function (r) {
+        setSaved(r); pick = Object.assign({}, saved); slider.value = pick.speed;
+        drawLibrary(); drawSpeed(); changed();
+        toast("Saved");
+        if (r.job_id) trackJob(r.job_id);
+      }));
+    } }, "Save changes");
+    var bar = h("div.vp-savebar", { hidden: true, role: "region", "aria-label": "Unsaved changes" },
+      h("p", "Unsaved changes"), h("div.vp-savebar-actions", discard, saveBtn));
+
+    function changed() { drawSummary(); bar.hidden = !dirty(); }
+
+    // ----- your own voice (cloning) -----
+    var cloneBox = h("div.vp-clone");
+    var cs = { step: { unavailable: "unavailable", error: "error", none: "intro", processing: "processing", failed: "failed", ready: "ready" }[clone.status] || "intro",
+      name: clone.speaker_name || "", script: null, take: null, error: null };
+    var rec = null;
+    function releaseMic() {
+      if (!rec) return;
+      if (rec.raf) cancelAnimationFrame(rec.raf);
+      if (rec.mr && rec.mr.state !== "inactive") { rec.discard = true; try { rec.mr.stop(); } catch (e) { /* ignore */ } }
+      if (rec.stream) rec.stream.getTracks().forEach(function (t) { t.stop(); });
+      if (rec.ctx) rec.ctx.close().catch(function () {});
+      rec = null;
+    }
+    function dropTake() { if (cs.take) URL.revokeObjectURL(cs.take.url); cs.take = null; }
+    cleanups.push(function () { releaseMic(); dropTake(); });
+    var canRecord = !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder);
+    var STEPS = ["Agree", "Record", "Check", "Ready"];
+    var STEP_AT = { intro: 0, record: 1, upload: 2, processing: 2, failed: 2, rejected: 2, ready: 3 };
+
+    function cloneFailed(e) {
+      if (unavailable(e)) { cs.step = "unavailable"; drawClone(); return; }
+      throw e;
+    }
+    function pollClone() {
+      var t = setInterval(function () {
+        api("GET", "/api/admin/voice/clone").then(function (c) {
+          if (c.status === "processing") return;
+          clearInterval(t); clone = c;
+          cs.step = c.status === "ready" ? "ready" : c.status === "failed" ? "failed" : "intro";
+          drawClone(); drawLibrary();
+        }).catch(function (e) { if (unavailable(e)) { clearInterval(t); cs.step = "unavailable"; drawClone(); } });
+      }, 2000);
+      timers.push(t);
+    }
+    if (cs.step === "processing") pollClone();
+
+    function newScript(btn) {
+      var p = api("POST", "/api/admin/voice/clone/script", { speaker_name: cs.name }).then(function (r) {
+        dropTake(); cs.script = r; cs.step = "record"; drawClone();
+        var head = cloneBox.querySelector(".vp-script"); if (head) head.focus();
+      }).catch(cloneFailed);
+      return btn ? busy(btn, p) : p.catch(fail);
+    }
+
+    function stepper() {
+      var at = STEP_AT[cs.step];
+      return h("ol.vp-steps", { "aria-label": "Steps" }, STEPS.map(function (s, i) {
+        var st = cs.step === "ready" || i < at ? "done" : i === at ? "now" : "";
+        return h("li", { class: st, "aria-current": i === at && cs.step !== "ready" ? "step" : null },
+          h("span.vp-step-n", { "aria-hidden": "true", html: st === "done" ? VP_ICON.check : String(i + 1) }), h("span", s));
+      }));
+    }
+    var smallPrint = function () {
+      return h("p.vp-fine", "Your cloned voice will sound like you, but not identical, and replies that aren't pre-recorded take a little longer.");
+    };
+
+    function drawIntro(body) {
+      var nameId = uid(), consentId = uid();
+      var nameIn = h("input", { id: nameId, type: "text", value: cs.name, autocomplete: "name", maxlength: 80, required: true, oninput: check });
+      var consent = h("input", { id: consentId, type: "checkbox", required: true, onchange: check });
+      var go = h("button.btn.primary", { type: "submit", disabled: true }, "Continue");
+      function check() { go.disabled = !canRecord || !nameIn.value.trim() || !consent.checked; }
+      body.appendChild(h("form.vp-intro", { onsubmit: function (e) {
+        e.preventDefault(); cs.name = nameIn.value.trim(); newScript(go);
+      } },
+        h("div.vp-intro-cols",
+          h("div",
+            h("h3", "Before you start"),
+            h("ul.vp-tips",
+              h("li", h("b", "Only the person whose voice it is should record. "), "The reading includes a short sentence where you agree to it."),
+              h("li", h("b", "Find a quiet room. "), "Close the window and turn off fans, radios and the TV. Soft furnishings help."),
+              h("li", h("b", "Sit close to the microphone, "), "about a hand's width away, and read at your normal pace."),
+              h("li", h("b", "It takes about a minute. "), "You can listen back before you send it."))),
+          h("div.vp-intro-form",
+            h("div.field", h("label", { for: nameId }, "Your full name", h("span.help", "You'll say it in the consent sentence.")), nameIn),
+            h("label.vp-consent", { for: consentId }, consent,
+              h("span", "This is my own voice and I agree to it being used by our virtual assistant.")),
+            canRecord ? null : h("p.vp-note.bad", { role: "alert" }, "This browser can't record audio. Try the latest Chrome, Edge, Safari or Firefox."),
+            h("div.vp-actions", go))),
+        smallPrint()));
+    }
+
+    function scriptText(s) {
+      var listed = s.words || s.random_words, m = /words are:?\s*([^.\n]+)/i.exec(s.text || "");
+      if (!listed && m) listed = m[1].split(/,\s*|\s+and\s+/);
+      var words = (listed || []).map(function (w) { return String(w).trim().toLowerCase(); }).filter(Boolean);
+      if (!words.length) return s.text;
+      return s.text.split(/(\s+)/).map(function (tok) {
+        var bare = tok.replace(/[^\w'-]/g, "").toLowerCase();
+        return bare && words.indexOf(bare) >= 0 ? h("mark", tok) : tok;
+      });
+    }
+
+    function drawRecord(body) {
+      var time = h("span.vp-rec-time", "0:00"), meter = h("i"), hint = h("span.vp-rec-hint", "Aim for " + clock(CLONE_TARGET[0]) + " to " + clock(CLONE_TARGET[1]));
+      var err = h("div", { "aria-live": "assertive" });
+      var recBtn = h("button.vp-rec", { type: "button", onclick: function () { rec && rec.mr ? stopRec() : startRec(); } },
+        h("span.vp-rec-ic", { html: VP_ICON.mic }), h("span.vp-rec-label", "Start recording"));
+      var panel = h("div.vp-rec-panel", recBtn,
+        h("div.vp-rec-info", h("div.vp-rec-top", time, hint), h("span.vp-meter", { "aria-hidden": "true" }, meter)));
+      var review = h("div.vp-review");
+      body.appendChild(h("div.vp-read",
+        h("div.vp-read-head", h("h3", "Read this out loud"),
+          h("button.btn.ghost.sm", { type: "button", onclick: function (e) { releaseMic(); newScript(e.currentTarget); } }, "New paragraph")),
+        h("p.vp-script", { tabindex: "-1" }, scriptText(cs.script)),
+        h("p.vp-fine", "Read it all, including your name and the highlighted words, at your normal pace. Pauses are fine."),
+        err, cs.take ? null : panel, review,
+        h("div.vp-actions.left", h("button.btn.ghost.sm", { type: "button", onclick: function () { releaseMic(); dropTake(); cs.step = "intro"; drawClone(); } }, "Cancel"))));
+      if (cs.take) drawReview();
+
+      function setRecording(on) {
+        recBtn.classList.toggle("on", on);
+        recBtn.querySelector(".vp-rec-label").textContent = on ? "Stop" : "Start recording";
+        recBtn.setAttribute("aria-label", on ? "Stop recording" : "Start recording");
+      }
+      function startRec() {
+        clear(err); player.stop();
+        navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: true, channelCount: 1 } })
+          .then(function (stream) {
+            var type = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"].filter(function (t) {
+              return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t);
+            })[0];
+            var mr = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined);
+            var chunks = [], t0 = performance.now(), mine = { stream: stream, mr: mr, t0: t0 };
+            rec = mine;
+            mr.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+            mr.onstop = function () {
+              var secs = (performance.now() - t0) / 1000;
+              if (mine.discard) return;
+              releaseMic();
+              var blob = new Blob(chunks, { type: mr.mimeType || type || "audio/webm" });
+              dropTake(); cs.take = { blob: blob, url: URL.createObjectURL(blob), seconds: secs };
+              panel.hidden = true; drawReview();
+            };
+            try {
+              var AC = window.AudioContext || window.webkitAudioContext, ctx = new AC();
+              var an = ctx.createAnalyser(); an.fftSize = 1024;
+              ctx.createMediaStreamSource(stream).connect(an);
+              rec.ctx = ctx; rec.an = an; rec.buf = new Float32Array(an.fftSize);
+              if (ctx.state === "suspended") ctx.resume().catch(function () {});
+            } catch (e) { /* level meter is optional */ }
+            mr.start(250); setRecording(true);
+            (function frame() {
+              if (!rec || rec.mr !== mr) return;
+              var secs = (performance.now() - t0) / 1000;
+              time.textContent = clock(secs);
+              hint.textContent = secs < CLONE_TARGET[0] ? "Aim for " + clock(CLONE_TARGET[0]) + " to " + clock(CLONE_TARGET[1])
+                : secs <= CLONE_TARGET[1] ? "Good length. Stop when you've finished reading." : "That's plenty. Stop when you're done.";
+              if (rec.an) {
+                rec.an.getFloatTimeDomainData(rec.buf);
+                var sum = 0; for (var i = 0; i < rec.buf.length; i++) sum += rec.buf[i] * rec.buf[i];
+                var lvl = Math.min(1, Math.sqrt(Math.sqrt(sum / rec.buf.length)) * 1.6);
+                meter.style.width = Math.round(lvl * 100) + "%";
+                meter.className = lvl > 0.92 ? "hot" : "";
+              }
+              if (secs >= CLONE_MAX) return stopRec();
+              rec.raf = requestAnimationFrame(frame);
+            })();
+          })
+          .catch(function (e) {
+            releaseMic();
+            var msg = e && e.name === "NotAllowedError" ? "Microphone access is blocked. Allow the microphone for this site (look for the icon in your browser's address bar), then try again."
+              : e && e.name === "NotFoundError" ? "We couldn't find a microphone. Plug one in or try another device."
+                : "We couldn't start the microphone. " + ((e && e.message) || "");
+            err.appendChild(h("p.vp-note.bad", { role: "alert" }, msg));
+          });
+      }
+      function stopRec() {
+        if (!rec || !rec.mr) return;
+        if (rec.raf) cancelAnimationFrame(rec.raf);
+        setRecording(false);
+        rec.mr.stop();
+      }
+      function drawReview() {
+        clear(review);
+        var t = cs.take, short = t.seconds < CLONE_MIN;
+        var send = h("button.btn.primary", { type: "button", disabled: short, onclick: function (e) { upload(e.currentTarget); } }, "Send recording");
+        review.appendChild(h("div.vp-take",
+          player.button("take", "your recording", function () { return t.url; }),
+          h("div.vp-take-text", h("b", "Your recording"), h("span", clock(t.seconds) + (short ? " · too short, aim for at least " + clock(CLONE_TARGET[0])
+            : t.seconds < CLONE_TARGET[0] ? " · a little short, but it should work" : " · good length"))),
+          h("div.vp-take-actions",
+            h("button.btn", { type: "button", onclick: function () { player.stop(); dropTake(); clear(review); panel.hidden = false; time.textContent = "0:00"; meter.style.width = "0"; startRec(); } }, "Record again"),
+            send)));
+      }
+    }
+
+    function upload(btn) {
+      var t = cs.take, ext = /ogg/.test(t.blob.type) ? "ogg" : /mp4/.test(t.blob.type) ? "m4a" : /wav/.test(t.blob.type) ? "wav" : "webm";
+      var form = new FormData();
+      form.append("audio", t.blob, "reading." + ext);
+      form.append("script_id", cs.script.script_id);
+      form.append("speaker_name", cs.name);
+      form.append("consent", "true");
+      player.stop(); cs.step = "upload"; drawClone();
+      apiForm("POST", "/api/admin/voice/clone", form).then(function (c) {
+        dropTake(); clone = c;
+        cs.step = c.status === "ready" ? "ready" : c.status === "processing" ? "processing" : "failed";
+        if (cs.step === "processing") pollClone();
+        drawClone(); drawLibrary();
+      }).catch(function (e) {
+        if (unavailable(e)) { cs.step = "unavailable"; drawClone(); return; }
+        cs.step = "rejected"; cs.error = e.message; drawClone();
+      });
+    }
+
+    function drawWorking(body, title, text) {
+      body.appendChild(h("div.vp-working", { role: "status" },
+        h("span.vp-spin.lg", { "aria-hidden": "true" }),
+        h("div", h("b", title), h("p", text))));
+    }
+
+    function drawProblem(body, title, text) {
+      body.appendChild(h("div.vp-problem", { role: "alert" }, h("b", title), h("p", text)));
+      body.appendChild(h("div.vp-actions.left",
+        h("button.btn.primary", { type: "button", onclick: function (e) { newScript(e.currentTarget); } }, "Try again"),
+        h("button.btn.ghost", { type: "button", onclick: function () { dropTake(); cs.step = "intro"; drawClone(); } }, "Start over")));
+    }
+
+    function quality(q) {
+      var s = q && typeof q.score === "number" ? q.score : null;
+      if (s == null) return null;
+      return s >= 0.8 ? ["Great", "ok"] : s >= 0.6 ? ["Good", "ok"] : ["Usable", "warn"];
+    }
+
+    function drawReady(body) {
+      var inUse = isCloneVoice(saved.voice), q = quality(clone.quality), notes = (clone.quality || {}).notes || [];
+      var use = h("button.btn.primary", { type: "button", onclick: function (e) {
+        busy(e.currentTarget, api("PUT", "/api/admin/voice", { voice: "clone" }).then(function (r) {
+          var keep = { speed: pick.speed, tone: pick.tone };
+          setSaved(r); pick = Object.assign({}, saved, keep);
+          drawLibrary(); changed(); drawClone();
+          toast("Your assistant now uses your voice");
+          if (r.job_id) trackJob(r.job_id);
+        }));
+      } }, "Use my voice");
+      var del = h("button.btn.ghost.danger", { type: "button", onclick: function (e) {
+        if (!confirm("Delete your recorded voice? The recordings and the voice are removed for good, and your assistant goes back to a standard voice.")) return;
+        busy(e.currentTarget, api("DELETE", "/api/admin/voice/clone").then(function () {
+          return api("GET", "/api/admin/voice");
+        }).then(function (r) {
+          var wasClone = isCloneVoice(pick.voice);
+          setSaved(r); if (wasClone) pick.voice = saved.voice;
+          clone = { status: "none" }; cs.step = "intro";
+          drawLibrary(); changed(); drawClone();
+          toast("Your voice was deleted");
+        }));
+      } }, "Delete my voice");
+      body.appendChild(h("div.vp-ready",
+        h("div.vp-ready-head",
+          player.button("clone", "a sample of your voice", cloneUrl, "lg"),
+          h("div.vp-ready-text",
+            h("h3", "Your voice is ready", inUse ? h("span.vp-tag.ok", "In use") : null),
+            h("p", [clone.speaker_name, clone.seconds ? clock(clone.seconds) + " recorded" : null, clone.created_at ? when(clone.created_at) : null].filter(Boolean).join(" · ")))),
+        q ? h("div.vp-quality",
+          h("p", "Recording quality: ", h("span", { class: "vp-tag " + q[1] }, q[0])),
+          notes.length ? h("ul", notes.map(function (n) { return h("li", n); })) : null) : null,
+        h("div.vp-actions.left",
+          inUse ? null : use,
+          h("button.btn", { type: "button", onclick: function () { cs.step = "intro"; drawClone(); } }, "Re-record"),
+          del),
+        smallPrint()));
+    }
+
+    function drawClone() {
+      clear(cloneBox);
+      if (cs.step === "unavailable") {
+        cloneBox.appendChild(h("div.vp-soon", h("span.vp-tag", "Coming soon"),
+          h("p", "Recording your own voice for the assistant will be available here shortly.")));
+        return;
+      }
+      if (cs.step === "error") {
+        cloneBox.appendChild(h("div.vp-problem", h("b", "We couldn't load your voice recording."), h("p", clone.message || "")));
+        cloneBox.appendChild(h("div.vp-actions.left", h("button.btn", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("GET", "/api/admin/voice/clone").then(function (c) {
+            clone = c; cs.step = { none: "intro", processing: "processing", failed: "failed", ready: "ready" }[c.status] || "intro";
+            if (cs.step === "processing") pollClone();
+            drawClone(); drawLibrary();
+          }).catch(cloneFailed));
+        } }, "Try again")));
+        return;
+      }
+      if (cs.step !== "ready") cloneBox.appendChild(stepper());
+      var body = h("div.vp-clone-body");
+      cloneBox.appendChild(body);
+      if (cs.step === "intro") drawIntro(body);
+      else if (cs.step === "record") drawRecord(body);
+      else if (cs.step === "upload") drawWorking(body, "Sending your recording…", "This takes a few seconds.");
+      else if (cs.step === "processing") drawWorking(body, "Building your voice", "Checking your reading and building the voice. This usually takes under a minute. You can leave this page; we'll keep going.");
+      else if (cs.step === "rejected") drawProblem(body, "We couldn't use that recording", cs.error || "Please try again.");
+      else if (cs.step === "failed") drawProblem(body, "We couldn't build your voice", clone.message || "Please record again.");
+      else if (cs.step === "ready") drawReady(body);
+    }
+
+    // ----- assemble -----
+    var voiceSec = section("Voice", "Choose who answers. Press play to hear your greeting in that voice.");
+    voiceSec.appendChild(filters); voiceSec.appendChild(lib);
+    var speedSec = section("Speaking speed", "A little slower often sounds calmer on the phone.");
+    speedSec.appendChild(speedBox);
+    var toneSec = section("Tone", "How the assistant words its own lines, like the greeting. Your approved answers are never reworded.");
+    toneSec.appendChild(tones);
+    var cloneSec = section("Your own voice", "Record yourself reading a short paragraph, and your assistant can answer in your voice.");
+    cloneSec.appendChild(cloneBox);
+    box.appendChild(summary);
+    box.appendChild(voiceSec); box.appendChild(speedSec); box.appendChild(toneSec); box.appendChild(cloneSec);
+    box.appendChild(bar); box.appendChild(live);
+    drawSummary(); drawLibrary(); drawSpeed(); drawClone();
+
+    // pick up a re-recording that's still running from an earlier save
+    api("GET", "/api/admin/jobs").then(function (d) {
+      var j = (d.jobs || []).filter(function (x) { return x.kind === "audio"; })[0];
+      if (j && (j.status === "queued" || j.status === "running") && !jobTimer) trackJob(j._id);
+    }).catch(function () {});
+  }
+
+  // ---------- Security ----------
+  var EVENT_KINDS = { origin_blocked: "Blocked: not one of your websites", rate_limited: "Slowed down: too many requests",
+    daily_cap: "Daily limit reached", bad_session: "Refused: request didn't come through your chat window" };
+
+  function viewSecurity() {
+    var box = h("div");
+    main.appendChild(h("div", header("Security", "Choose where your assistant works and how much it can be used, so nobody can misuse it."), box));
+    api("GET", "/api/admin/security").then(function (s) { renderSecurity(box, s); }).catch(fail);
+  }
+
+  function renderSecurity(box, s) {
+    clear(box);
+    var domains = (s.domains || []).filter(function (d) { return d.indexOf("www.") !== 0; });
+    var list = h("ul.stack", { style: "list-style:none;padding:0;margin:0" });
+    var add = h("input", { type: "text", placeholder: "www.yourwebsite.co.uk", "aria-label": "Add a website" });
+    var flags = { allow_subdomains: !!s.allow_subdomains, allow_localhost: !!s.allow_localhost };
+    function save(body, msg) {
+      return api("PUT", "/api/admin/security", body).then(function (s2) { toast(msg || "Saved"); renderSecurity(box, s2); });
+    }
+    function drawList() {
+      clear(list);
+      domains.forEach(function (d, i) {
+        list.appendChild(h("li.spread", h("span.mono", d + "  (and www." + d + ")"),
+          h("button.btn.sm.danger", { type: "button", disabled: domains.length === 1, onclick: function (e) {
+            var next = domains.slice(0, i).concat(domains.slice(i + 1));
+            busy(e.currentTarget, save({ domains: next }, "Removed " + d));
+          } }, "Remove")));
+      });
+    }
+    drawList();
+
+    var ids = { msg: uid(), min: uid(), calls: uid() };
+    var msgs = h("input", { id: ids.msg, type: "number", min: 10, max: 200000, value: s.daily_messages });
+    var mins = h("input", { id: ids.min, type: "number", min: 0, max: 20000, value: s.daily_call_minutes });
+    var atOnce = h("input", { id: ids.calls, type: "number", min: 1, max: 50, value: s.calls_at_once });
+    var saveLimits = h("button.btn.primary", { type: "submit" }, "Save limits");
+
+    box.appendChild(h("section.card.stack",
+      h("h2", { style: "margin-top:0" }, "Websites allowed to use your assistant"),
+      h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."),
+      list,
+      h("form.row", { onsubmit: function (e) {
+        e.preventDefault();
+        if (!add.value.trim()) return;
+        busy(e.submitter || add, save({ domains: domains.concat([add.value.trim()]) }, "Website added"));
+      } }, h("div", { style: "flex:1;min-width:200px" }, add), h("button.btn", { type: "submit" }, "Add website")),
+      switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
+        save({ allow_subdomains: e.target.checked });
+      }),
+      switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
+        save({ allow_localhost: e.target.checked });
+      })));
+
+    box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(saveLimits, save({ daily_messages: +msgs.value, daily_call_minutes: +mins.value, calls_at_once: +atOnce.value }, "Limits saved"));
+    } },
+      h("h2", { style: "margin-top:0" }, "Usage limits"),
+      h("p.muted.small", "Caps protect you from someone running up your usage. Every visitor is also limited to a few messages a minute automatically."),
+      h("div.stats",
+        h("div.stat", h("b", String(s.usage_today.messages)), h("span.muted.small", "Messages today of " + s.daily_messages)),
+        h("div.stat", h("b", String(s.usage_today.call_minutes)), h("span.muted.small", "Call minutes today of " + s.daily_call_minutes))),
+      h("div.grid2",
+        h("div.field", h("label", { for: ids.msg }, "Messages per day", h("span.help", "Chat messages and voice replies together")), msgs),
+        h("div.field", h("label", { for: ids.min }, "Call minutes per day"), mins),
+        h("div.field", h("label", { for: ids.calls }, "Calls at the same time"), atOnce)),
+      h("div.row.end", saveLimits)));
+
+    var events = s.events || [];
+    box.appendChild(h("section.card.stack",
+      h("h2", { style: "margin-top:0" }, "Blocked and limited requests (last 7 days)"),
+      events.length ? h("div.stack", events.map(function (ev) {
+        var allow = ev.kind === "origin_blocked" && ev.detail && ev.detail !== "(none)" && ev.detail !== "localhost" && ev.detail !== "127.0.0.1"
+          ? h("button.btn.sm", { type: "button", onclick: function (e) {
+              if (!confirm("Allow " + ev.detail + " to use your assistant? Only do this if it's your website.")) return;
+              busy(e.currentTarget, save({ domains: domains.concat([ev.detail]) }, ev.detail + " allowed"));
+            } }, "This is my website: allow it") : null;
+        return h("div.spread", h("div", h("b", EVENT_KINDS[ev.kind] || humanise(ev.kind)),
+          h("div.small.muted", (ev.detail || "") + " · " + ev.count + (ev.count === 1 ? " time" : " times") + " · last " + when(ev.last_at))), allow);
+      })) : h("p.muted", "Nothing blocked. All good.")));
+
+    var keyBox = h("div");
+    box.appendChild(h("section.card.stack",
+      h("h2", { style: "margin-top:0" }, "Keys"),
+      h("div.spread", h("div", h("b", "Dashboard key"), h("p.muted.small", "Change it if someone who shouldn't have it might. The old key stops working at once.")),
+        h("button.btn", { type: "button", onclick: function (e) {
+          if (!confirm("Make a new dashboard key? You'll need the new one to log in, on every device.")) return;
+          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-admin").then(function (r) {
+            token = r.admin_token; store(TOKEN_KEY, token);
+            clear(keyBox).appendChild(h("div.card.stack", h("p", "Your new dashboard key. Save it now, it's only shown once:"),
+              h("div.token.mono", r.admin_token), h("div.row", copyBtn(function () { return r.admin_token; }))));
+          }));
+        } }, "New dashboard key")),
+      h("div.spread", h("div", h("b", "Visitor sessions"), h("p.muted.small", "Each website visit gets a secure session made with your business's own secret. Reset it if a bot is replaying sessions. Real visitors won't notice: their chat window renews itself.")),
+        h("button.btn", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-session").then(function () { toast("All visitor sessions reset"); }));
+        } }, "Reset all sessions")),
+      h("div.spread", h("div", h("b", "Website key (in your install code)"), h("p.muted.small", "Change it if your install code is being used somewhere it shouldn't. You must then update the code on your website.")),
+        h("button.btn.danger", { type: "button", onclick: function (e) {
+          if (!confirm("Make a new website key? The chat stops working on your website until you paste the new install code.")) return;
+          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-public").then(function () {
+            toast("New website key made. Copy the new code from Install."); go("install");
+          }));
+        } }, "New website key")),
+      keyBox));
+  }
+
+  // ---------- Calls ----------
+  var END_REASONS = { hangup: "Caller hung up", goodbye: "Said goodbye", forward: "Passed to the team", silence: "No response",
+    max_duration: "Time limit", busy: "Lines busy", error: "Connection problem", disconnect: "Connection dropped" };
+  function mmss(s) { s = Math.max(0, s || 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
+
+  function viewCalls() {
+    var list = h("div.list"), detail = h("div"), stats = h("div.stats", { style: "margin-bottom:14px" });
+    main.appendChild(h("div", header("Calls", "Every call visitors made with the Call button, newest first."), stats, h("div.split", list, detail)));
+    function load(keepOpen) {
+      api("GET", "/api/admin/calls").then(function (data) {
+        var calls = data.calls;
+        clear(stats); clear(list);
+        var total = calls.reduce(function (n, c) { return n + (c.duration_s || 0); }, 0);
+        [[calls.length, "Calls"], [calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length, "Leads"],
+         [calls.filter(function (c) { return c.outcome === "booked"; }).length, "Booked"], [mmss(total), "Total talk time"]]
+          .forEach(function (s) { stats.appendChild(h("div.stat", h("b", String(s[0])), h("span.muted.small", s[1]))); });
+        if (!calls.length) {
+          list.appendChild(h("p.empty", "No calls yet. Open the test playground and press Call in the chat window."));
+          return;
+        }
+        calls.forEach(function (c) {
+          list.appendChild(h("button.item", { type: "button", "data-id": c._id, onclick: function () { show(c); } },
+            h("div.spread", h("b", c.caller || "Unknown caller"),
+              c.live ? h("span.badge.warn", "Live now") : h("span.muted.small", mmss(c.duration_s))),
+            h("div.small.muted", when(c.started_at)),
+            c.first_question ? h("div.small", "“" + c.first_question.slice(0, 90) + "”") : null,
+            c.outcome ? h("span", { class: "badge " + (c.outcome === "booked" || c.outcome === "lead" ? "ok" : "") }, humanise(c.outcome)) : null));
+        });
+        var open = keepOpen && calls.filter(function (c) { return c._id === keepOpen; })[0];
+        if (open || window.innerWidth > 860) show(open || calls[0]);
+        if (calls.some(function (c) { return c.live; }) && !timers.length) timers.push(setInterval(function () { load(current); }, 5000));
+      }).catch(fail);
+    }
+    var current = null;
+    function show(c) {
+      current = c._id;
+      list.querySelectorAll("button.item").forEach(function (b) { b.setAttribute("aria-current", String(b.getAttribute("data-id") === c._id)); });
+      clear(detail);
+      var facts = [["When", when(c.started_at)], ["Length", c.live ? "In progress" : mmss(c.duration_s)], ["Turns", c.turns],
+        ["Ended", END_REASONS[c.end_reason] || humanise(c.end_reason || "")], ["Caller", c.caller], ["Phone", c.phone], ["Outcome", humanise(c.outcome || "none")]]
+        .filter(function (f) { return f[1] != null && f[1] !== ""; });
+      detail.appendChild(h("div.card.stack",
+        h("div.spread", h("h3", c.caller || "Unknown caller"), c.live ? h("span.badge.warn", "Live now") : null),
+        c.summary ? h("p", c.summary) : null,
+        h("dl.kv", facts.map(function (f) {
+          return [h("dt", f[0]), h("dd", f[0] === "Phone" ? h("a", { href: "tel:" + f[1] }, f[1]) : String(f[1]))];
+        })),
+        h("h3", { style: "margin-top:14px" }, "Transcript"),
+        c.transcript.length ? c.transcript.map(function (m) {
+          return h("div", { class: "msg " + (m.role === "user" ? "user" : "agent") }, h("div.bubble", m.text),
+            h("div.meta", m.role === "user" ? "Caller" : "Assistant", m.path ? h("span", { class: "badge path-" + m.path }, PATHS[m.path] || m.path) : null));
+        }) : h("p.muted", "Nothing was said on this call."),
+        h("p.small", h("a", { href: "#/conversations/" + c.conversation_id }, "Open the full conversation"))));
+    }
+    load();
+  }
+
+  // ---------- Conversations ----------
+  var PATHS = { bank: "Approved answer", fact: "From your profile", llm: "AI answer (check it)", fallback: "Didn't know", flow: "Taking details", greeting: "Greeting", safety: "Safety" };
+  function viewConversations(args) {
+    var list = h("div.list"), detail = h("div");
+    main.appendChild(h("div", header("Conversations", "Every chat and call, with how each reply was chosen."), h("div.split", list, detail)));
+    api("GET", "/api/admin/conversations").then(function (data) {
+      if (!data.conversations.length) list.appendChild(h("p.empty", "No conversations yet. Try the test playground."));
+      data.conversations.forEach(function (c) {
+        list.appendChild(h("button.item", { type: "button", "data-id": c._id, onclick: function () { open(c._id); } },
+          h("div.spread", h("b", humanise(c.channel || "chat")), h("span.muted.small", when(c.updated_at))),
+          h("div.small", c.preview || "(no messages)"),
+          c.outcome ? h("span.badge.ok", humanise(c.outcome)) : null));
+      });
+      var first = args[0] || (data.conversations[0] && window.innerWidth > 860 ? data.conversations[0]._id : null);
+      if (first) open(first);
+    }).catch(fail);
+
+    function open(id) {
+      list.querySelectorAll("button.item").forEach(function (b) { b.setAttribute("aria-current", String(b.getAttribute("data-id") === id)); });
+      api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
+        clear(detail);
+        var card = h("div.card", h("div.spread", h("h2", { style: "margin-top:0" }, humanise(c.channel || "chat") + " · " + when(c.created_at)),
+          c.lead_id ? h("a.badge.ok", { href: "#/leads" }, "Lead saved") : null));
+        (c.messages || []).forEach(function (m) {
+          card.appendChild(h("div", { class: "msg " + (m.role === "user" ? "user" : "agent") },
+            h("div.bubble", m.text),
+            h("div.meta", when(m.at), m.role !== "user" && m.path ? h("span", { class: "badge path-" + m.path }, PATHS[m.path] || m.path) : null)));
+        });
+        detail.appendChild(card);
+        if (window.innerWidth <= 860) detail.scrollIntoView({ behavior: "smooth" });
+      }).catch(fail);
+    }
+  }
+
+  // ---------- Forwarding (shape: industry pack FORWARDING_DEFAULT) ----------
+  var WHEN = { any: "Any time", office_hours: "Office hours", after_hours: "After hours" };
+  var ACTION = { forward: "Put the call through", message: "Take a message", none: "Do nothing" };
+
+  function viewForwarding() {
+    Promise.all([api("GET", "/api/admin/forwarding"), api("GET", "/api/admin/profile")])
+      .then(function (r) { renderForwarding(r[0].forwarding || {}, r[0]["default"], r[1].fields || {}); }).catch(fail);
+  }
+
+  function selectEl(id, options, value, onchange) {
+    var s = h("select", { id: id, onchange: function () { onchange(s.value); } },
+      Object.keys(options).map(function (k) { return h("option", { value: k }, options[k]); }));
+    s.value = value in options ? value : Object.keys(options)[0];
+    return s;
+  }
+
+  function renderForwarding(fw, defaults, profile) {
+    clear(main);
+    var model = JSON.parse(JSON.stringify(fw || {}));
+    model.numbers = model.numbers || {};
+    model.rules = model.rules || [];
+    var hoursEdit = null;
+    var save = h("button.btn.primary", { type: "button", onclick: function (e) {
+      var jobs = [api("PUT", "/api/admin/forwarding", model)];
+      if (hoursEdit !== null) jobs.push(api("PATCH", "/api/admin/profile", { office_hours: hoursEdit }));
+      busy(e.currentTarget, Promise.all(jobs).then(function () { hoursEdit = null; toast("Forwarding saved"); }));
+    } }, "Save");
+    var reset = defaults ? h("button.btn", { type: "button", onclick: function () {
+      if (confirm("Replace your rules with the recommended ones? Your phone numbers are kept.")) {
+        renderForwarding(Object.assign({}, defaults, { numbers: Object.assign({}, defaults.numbers, model.numbers) }), defaults, profile);
+      }
+    } }, "Use recommended rules") : null;
+    main.appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone.", [reset]));
+
+    var numbers = h("div.grid2", Object.keys(model.numbers).map(function (k) {
+      var id = uid();
+      return h("div.field", h("label", { for: id }, humanise(k) + (k === "on_call" ? " mobile" : " number")),
+        h("input", { id: id, type: "tel", value: model.numbers[k] || "", oninput: function (e) { model.numbers[k] = e.target.value.trim(); } }));
+    }));
+    var hoursId = uid(), secsId = uid();
+    var hours = h("input", { id: hoursId, type: "text", value: (profile.office_hours || {}).value || "", placeholder: "Mon–Fri 8am–5pm, Sat 9am–1pm",
+      oninput: function (e) { hoursEdit = e.target.value; } });
+    var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads"].indexOf(k) < 0; });
+    main.appendChild(h("section.card",
+      h("h2", { style: "margin-top:0" }, "Phone numbers"), numbers,
+      h("div.field", h("label", { for: hoursId }, "Office hours", h("span.help", "Also used in your answers. Same as in your Business profile.")), hours),
+      "no_answer_seconds" in model ? h("div.field", { style: "max-width:240px" },
+        h("label", { for: secsId }, "Ring for (seconds)", h("span.help", "Then take a message and text you")),
+        h("input", { id: secsId, type: "number", min: 5, max: 60, value: String(model.no_answer_seconds),
+          oninput: function (e) { model.no_answer_seconds = Number(e.target.value) || 20; } })) : null,
+      "live_hot_leads" in model ? switchEl("Put hot leads (new roofs, insurance) straight through in office hours", model.live_hot_leads,
+        function (e) { model.live_hot_leads = e.target.checked; }) : null,
+      extras.map(function (k) { return scalarInput(model, k); })));
+
+    var rules = h("section.card", h("h2", { style: "margin-top:0" }, "Rules"),
+      h("p.muted.small", "Checked top to bottom. The first rule that matches is used."));
+    model.rules.forEach(function (rule) { rules.appendChild(ruleRow(rule, model.numbers)); });
+    main.appendChild(rules);
+    main.appendChild(h("div.sticky-save", h("span.muted.small", "Changes apply to new calls."), save));
+  }
+
+  function ruleRow(rule, numbers) {
+    var on = rule.enabled !== false;
+    var toOptions = {}; Object.keys(numbers).forEach(function (k) { toOptions[k] = humanise(k); });
+    var whenId = uid(), actId = uid(), toId = uid();
+    var toWrap = h("div", { hidden: rule.action !== "forward" },
+      h("label", { for: toId }, "To"), selectEl(toId, toOptions, rule.to, function (v) { rule.to = v; }));
+    var intents = (rule.intents || []).map(function (i) { return h("span.badge", i === "*" ? "Anything else" : humanise(i)); });
+    var label = h("span", on ? "On" : "Off");
+    return h("div", { style: "padding:12px 0;border-top:1px solid var(--line)" },
+      h("div.spread", h("div", h("h3", rule.reason || "Rule"), h("div.badges", intents,
+          rule.min_human_requests ? h("span.badge", "after " + rule.min_human_requests + " requests") : null)),
+        h("label.switch", h("input", { type: "checkbox", role: "switch", checked: on, "aria-label": "Rule on",
+          onchange: function (e) { rule.enabled = e.target.checked; label.textContent = e.target.checked ? "On" : "Off"; } }), label)),
+      h("div.grid2", { style: "margin-top:8px" },
+        h("div", h("label", { for: whenId }, "When"), selectEl(whenId, WHEN, rule.when, function (v) { rule.when = v; })),
+        h("div", h("label", { for: actId }, "Then"), selectEl(actId, ACTION, rule.action, function (v) {
+          rule.action = v; toWrap.hidden = v !== "forward";
+          if (v === "forward" && !rule.to) rule.to = Object.keys(numbers)[0];
+        })),
+        toWrap));
+  }
+
+  function scalarInput(obj, k) {
+    var v = obj[k], id = uid();
+    if (typeof v === "boolean") return h("div.field", switchEl(humanise(k), v, function (e) { obj[k] = e.target.checked; }));
+    if (v && typeof v === "object") return null;   // unknown structured keys are kept as they are
+    var input = h("input", { id: id, type: typeof v === "number" ? "number" : "text" });
+    input.value = v == null ? "" : String(v);
+    input.addEventListener("input", function () {
+      obj[k] = typeof v === "number" ? (input.value === "" ? null : Number(input.value)) : (input.value || null);
+    });
+    return h("div.field", h("label", { for: id }, humanise(k)), input);
+  }
+
+  // ---------- Install ----------
+  var PLATFORMS = {
+    HTML: ["Paste the line just before </body> on every page (or in your site's shared footer)."],
+    WordPress: ["Install the free “WPCode” (Insert Headers and Footers) plugin.", "Go to Code Snippets → Header & Footer.", "Paste the line into “Footer” and save."],
+    Shopify: ["Online Store → Themes → … → Edit code.", "Open layout/theme.liquid.", "Paste the line just before </body> and save."],
+    Wix: ["Settings → Custom code (Advanced) → Add custom code.", "Paste the line, choose “All pages”, place it in “Body – end”.", "Apply (needs a Premium plan with a connected domain)."],
+    "Google Tag Manager": ["Tags → New → Custom HTML.", "Paste the line, trigger: All Pages.", "Save, then Submit to publish the container."]
+  };
+  var platform = "HTML";
+
+  function viewInstall() {
+    api("GET", "/api/admin/install").then(renderInstall).catch(fail);
+  }
+
+  function renderInstall(d) {
+    clear(main);
+    var steps = h("div"), tabs = h("div.tabs", { role: "tablist" });
+    function drawTabs() {
+      clear(tabs); clear(steps);
+      Object.keys(PLATFORMS).forEach(function (p) {
+        tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(p === platform), onclick: function () { platform = p; drawTabs(); } }, p));
+      });
+      steps.appendChild(h("ol", PLATFORMS[platform].map(function (s) { return h("li", s); })));
+    }
+    drawTabs();
+    var status = d.install && d.install.seen_at
+      ? h("p.badge.ok", { style: "font-size:14px;padding:6px 12px" }, "Installed ✓ on " + (d.install.page || "your site") + " · " + when(d.install.seen_at))
+      : h("p.badge.warn", { style: "font-size:14px;padding:6px 12px" }, "Not seen on your website yet. It shows here a few seconds after a visitor loads a page with the widget.");
+    var verifyBtn = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/verify").then(function (r) {
+        toast(r.verified ? "Website verified" : (r.message || "Not verified yet"), !r.verified);
+        if (r.verified) viewInstall();
+      }));
+    } }, "Check now");
+    main.appendChild(h("div",
+      header("Install on your website", "One line of code adds the chat button to every page."),
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
+        h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
+      h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status,
+        h("p.small.muted", "Works on: " + (d.domains || []).join(", ") + ". Change this in Settings.")),
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
+        d.verified ? h("p.badge.ok", "Verified ✓") : h("p", "Add this tag inside <head> on your home page, then press “Check now”."),
+        d.verified ? null : h("pre", d.meta_tag),
+        d.verified ? null : h("div.row", copyBtn(function () { return d.meta_tag; }), verifyBtn))));
+  }
+
+  // ---------- Branding ----------
+  var CHAT_ICON = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>';
+  var CLOSE_ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+
+  function normHex(v) {
+    var m = /^\s*#?([0-9a-f]{3}|[0-9a-f]{6})\s*$/i.exec(v || "");
+    if (!m) return null;
+    var x = m[1].toLowerCase();
+    return "#" + (x.length === 3 ? x.replace(/./g, "$&$&") : x);
+  }
+  /** Same rule as the server: white or #111111, whichever has the higher WCAG contrast. */
+  function textColorFor(hex) {
+    function lum(c) {
+      var rgb = [1, 3, 5].map(function (i) {
+        var v = parseInt(c.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    }
+    function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+    return ratio(hex, "#ffffff") >= ratio(hex, "#111111") ? "#ffffff" : "#111111";
+  }
+
+  function upload(path, file) {
+    var fd = new FormData(); fd.append("file", file);
+    return fetch(path, { method: "POST", headers: token ? { Authorization: "Bearer " + token } : {}, body: fd })
+      .then(function (r) {
+        return r.json().catch(function () { return {}; }).then(function (data) {
+          if (!r.ok) throw new Error(errText(data.detail) || "Upload failed (" + r.status + ")");
+          return data;
+        });
+      });
+  }
+
+  function viewBranding() {
+    Promise.all([api("GET", "/api/admin/branding"), refreshMe()]).then(function (res) {
+      renderBranding(res[0], res[1]);
+    }).catch(fail);
+  }
+
+  function renderBranding(saved, t) {
+    clear(main);
+    var b = Object.assign({}, saved);
+    var ids = { color: uid(), hex: uid(), name: uid(), file: uid() };
+    var bizName = t.display_name || t.name || "Your business";
+
+    // --- form controls ---
+    var picker = h("input.color-swatch", { type: "color", id: ids.color, value: b.color, "aria-describedby": ids.hex + "-help" });
+    var hex = h("input.mono", { type: "text", id: ids.hex, value: b.color, maxlength: 7, spellcheck: "false",
+      autocomplete: "off", "aria-label": "Colour as a hex code", style: "max-width:120px" });
+    var hexHelp = h("span.help", { id: ids.hex + "-help" }, "Used for the chat button, the header and your customer's messages.");
+    picker.addEventListener("input", function () { setColor(picker.value, picker); });
+    hex.addEventListener("input", function () {
+      var c = normHex(hex.value);
+      hex.setAttribute("aria-invalid", c ? "false" : "true");
+      if (c) setColor(c, hex);
+    });
+    hex.addEventListener("blur", function () { hex.value = b.color; hex.setAttribute("aria-invalid", "false"); });
+    function setColor(c, from) {
+      b.color = c; b.text_color = textColorFor(c);
+      if (from !== picker) picker.value = c;
+      if (from !== hex) hex.value = c;
+      draw();
+    }
+
+    var name = h("input", { type: "text", id: ids.name, value: b.assistant_name || "", maxlength: 40, placeholder: bizName });
+    name.addEventListener("input", function () { b.assistant_name = name.value; draw(); });
+
+    var found = h("ul.small.found", { "aria-live": "polite" });
+    var detectBtn = h("button.btn", { type: "button", onclick: function (e) {
+      clear(found);
+      busy(e.currentTarget, api("POST", "/api/admin/branding/detect").then(function (r) {
+        var s = r.suggested || {};
+        if (s.color) setColor(s.color);
+        if (s.logo_url) b.logo_url = s.logo_url;
+        (r.found || []).forEach(function (n) { found.appendChild(h("li", n)); });
+        drawLogo(); draw();
+        toast("Filled in from your website. Check the preview, then save.");
+      }));
+    } }, "Get colours and logo from my website");
+
+    // logo
+    var logoBox = h("div.logo-box");
+    var file = h("input", { type: "file", id: ids.file, accept: "image/png,image/jpeg,image/webp", class: "sr-only" });
+    var uploadBtn = h("label.btn", { for: ids.file }, "Upload logo");
+    file.addEventListener("change", function () {
+      var f = file.files[0]; file.value = "";
+      if (!f) return;
+      if (f.size > 1024 * 1024) return toast("That image is over 1 MB. Please use a smaller one.", true);
+      uploadBtn.setAttribute("aria-disabled", "true");
+      upload("/api/admin/branding/logo", f).then(function (r) {
+        b.logo_url = r.logo_url; saved.logo_url = r.logo_url;
+        drawLogo(); draw(); toast("Logo uploaded");
+      }).catch(fail).then(function () { uploadBtn.removeAttribute("aria-disabled"); });
+    });
+    var removeBtn = h("button.btn.danger", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("DELETE", "/api/admin/branding/logo").then(function () {
+        b.logo_url = null; saved.logo_url = null;
+        if (b.launcher === "logo") b.launcher = "icon";
+        drawLogo(); draw(); toast("Logo removed");
+      }));
+    } }, "Remove");
+    function drawLogo() {
+      clear(logoBox);
+      logoBox.appendChild(b.logo_url
+        ? h("img", { src: b.logo_url, alt: "Your logo" })
+        : h("span.muted.small", "No logo yet"));
+      removeBtn.hidden = !b.logo_url;
+      launcherRadios.logo.disabled = !b.logo_url;
+      if (!b.logo_url && b.launcher === "logo") { b.launcher = "icon"; }
+      launcherRadios.icon.checked = b.launcher !== "logo";
+      launcherRadios.logo.checked = b.launcher === "logo";
+    }
+
+    function radios(group, label, options, key) {
+      var inputs = {};
+      var row = h("div.radio-row", { role: "radiogroup", "aria-label": label }, options.map(function (o) {
+        inputs[o[0]] = h("input", { type: "radio", name: group, value: o[0], checked: b[key] === o[0],
+          onchange: function () { b[key] = o[0]; draw(); } });
+        return h("label.inline", inputs[o[0]], o[1]);
+      }));
+      return { row: row, inputs: inputs };
+    }
+    var launcher = radios("br-launcher", "Chat button", [["icon", "Chat icon"], ["logo", "My logo"]], "launcher");
+    var launcherRadios = launcher.inputs;
+    var position = radios("br-position", "Button position", [["right", "Bottom right"], ["left", "Bottom left"]], "position");
+    b.theme = b.theme || "site";
+    var theme = radios("br-theme", "Light or dark", [["site", "Match my website"], ["auto", "Follow visitor's device"],
+      ["light", "Always light"], ["dark", "Always dark"]], "theme");
+
+    var save = h("button.btn.primary", { type: "submit" }, "Save branding");
+    var form = h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(save, api("PUT", "/api/admin/branding", {
+        color: b.color, logo_url: b.logo_url || null, assistant_name: (b.assistant_name || "").trim() || null,
+        launcher: b.launcher, position: b.position, theme: b.theme
+      }).then(function (r) { saved = r; b = Object.assign({}, r); drawLogo(); draw(); toast("Branding saved. It shows on your site within a few minutes."); }));
+    } },
+      h("div.field", h("label", null, "Start from your website",
+        h("span.help", "We look at your home page for your brand colour and logo. Nothing changes until you save.")),
+        h("div.row", detectBtn), found),
+      h("div.field", h("label", { for: ids.color }, "Brand colour", hexHelp), h("div.row", picker, hex)),
+      h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 1 MB. A square or wide logo on a plain background works best.")),
+        h("div.row", logoBox, file, uploadBtn, removeBtn)),
+      h("div.field", h("label", { for: ids.name }, "Assistant name", h("span.help", "Shown at the top of the chat. Leave empty to use your business name.")), name),
+      h("div.field", h("label", null, "Chat button"), launcher.row),
+      h("div.field", h("label", null, "Button position"), position.row),
+      h("div.field", h("label", null, "Light or dark", h("span.help",
+        "“Match my website” picks light or dark from your page's background, so the chat always fits in.")), theme.row),
+      h("div.row.end", save));
+
+    // --- live preview (plain DOM, mirrors widget.js) ---
+    var pv = {
+      stage: h("div.bp-stage", { "aria-hidden": "true" }),
+      head: h("div.bp-head"), logo: h("img.bp-logo", { alt: "" }), title: h("b"),
+      user: h("div.bp-m.bp-user", "Do you do free quotes?"),
+      launch: h("div.bp-launch")
+    };
+    var close = h("span.bp-x", { html: CLOSE_ICON });
+    pv.head.appendChild(pv.logo); pv.head.appendChild(h("div.bp-title", pv.title, h("small", "Virtual assistant, replies instantly"))); pv.head.appendChild(close);
+    var panel = h("div.bp-panel", pv.head,
+      h("div.bp-log", h("div.bp-m.bp-agent", "Hi! How can I help with your roof or gutters today?"), pv.user,
+        h("div.bp-m.bp-agent", "Yes, quotes are free and there's no obligation.")),
+      h("div.bp-bar", h("span.bp-in", "Type your message…"), h("span.bp-send")));
+    pv.stage.appendChild(panel); pv.stage.appendChild(pv.launch);
+    var desc = h("p.small.muted", { "aria-live": "polite" });
+
+    function draw() {
+      var c = b.color, tc = b.text_color || textColorFor(c);
+      pv.stage.style.setProperty("--c", c); pv.stage.style.setProperty("--tc", tc);
+      logoBox.style.background = c;   // logos are often white-on-colour, so show them on the brand colour
+      pv.stage.classList.toggle("left", b.position === "left");
+      pv.title.textContent = (b.assistant_name || "").trim() || bizName;
+      pv.logo.hidden = !b.logo_url;
+      if (b.logo_url) pv.logo.src = b.logo_url;
+      clear(pv.launch);
+      if (b.launcher === "logo" && b.logo_url) pv.launch.appendChild(h("img", { src: b.logo_url, alt: "" }));
+      else pv.launch.appendChild(h("span", { html: CHAT_ICON }));
+      desc.textContent = "Preview: " + (b.launcher === "logo" && b.logo_url ? "logo" : "chat icon") + " button, bottom "
+        + b.position + ", colour " + c + " with " + (tc === "#ffffff" ? "white" : "dark") + " text.";
+    }
+
+    var demo = "/demo/?key=" + encodeURIComponent(t.public_key || "") + "&open=1";
+    main.appendChild(h("div",
+      header("Branding", "Make the chat button and window look like your business."),
+      h("div.brand-grid", form,
+        h("section.card.stack.bp-card", h("h2", { style: "margin-top:0" }, "Live preview"), pv.stage, desc,
+          h("p.small", h("a", { href: demo, target: "_blank", rel: "noopener" }, "Try it on the demo page"),
+            h("span.muted", " (save first: the demo page shows your saved branding)"))))));
+    drawLogo(); draw();
+  }
+
+  // ---------- Test playground ----------
+  function viewTest() {
+    if (!me) { refreshMe().then(viewTest).catch(fail); return; }
+    var url = "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1";
+    main.appendChild(h("div",
+      header("Test playground", "Talk to your assistant exactly as a customer would. Only approved answers are used.",
+        [h("a.btn", { href: url, target: "_blank", rel: "noopener" }, "Open in a new tab")]),
+      h("iframe.playground", { src: url, title: "Your assistant on a demo page", allow: "microphone; autoplay" }),
+      h("p.muted.small", { style: "margin-top:8px" }, "Tip: approve answers or answer questions, then Publish, and ask again.")));
+  }
+
+  // ---------- Settings ----------
+  function viewSettings() {
+    refreshMe().then(function (t) {
+      clear(main);
+      var nameId = uid(), voiceId = uid(), domId = uid(), siteId = uid();
+      var site = h("input", { id: siteId, type: "url", value: t.website || "", autocomplete: "url" });
+      var siteBtn = h("button.btn", { type: "button", onclick: function (e) {
+        var v = site.value.trim();
+        if (!v || v === t.website) return toast("Enter a different website address", true);
+        if (!confirm("Read " + v + " instead? Pages and details found on your old website are replaced. "
+          + "Anything you edited yourself is kept.")) return;
+        busy(e.currentTarget, api("PATCH", "/api/admin/settings", { website: v }).then(function () {
+          toast("Reading your new website"); go("progress");
+        }));
+      } }, "Use this website");
+      var name = h("input", { id: nameId, type: "text", value: t.name || "" });
+      var voice = h("input", { id: voiceId, type: "text", value: t.voice || "" });
+      var domains = h("textarea", { id: domId, rows: 3 }); domains.value = (t.domains || []).join("\n");
+      var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
+      var region = t.region || "uk";
+      var save = h("button.btn.primary", { type: "submit" }, "Save settings");
+      main.appendChild(h("div", header("Settings"),
+        h("section.card.stack",
+          h("div.field", h("label", { for: siteId }, "Your website",
+            h("span.help", "Changed address or a typo? Enter the right one and we'll read it again.")), site),
+          h("div.row.end", siteBtn)),
+        h("form.card.stack", { onsubmit: function (e) {
+          e.preventDefault();
+          busy(save, api("PATCH", "/api/admin/settings", {
+            name: name.value, voice: voice.value || null, region: region, strict_mode: strict,
+            domains: domains.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean)
+          }).then(function () { toast("Settings saved"); return refreshMe(); }));
+        } },
+          h("div.field", h("label", { for: nameId }, "Business name"), name),
+          h("div.field", h("label", null, "Region"), h("div.radio-row", ["uk", "us"].map(function (r) {
+            return h("label.inline", h("input", { type: "radio", name: "set-region", checked: r === region, onchange: function () {
+              region = r; voice.value = (t.voices || {})[r] || voice.value;
+            } }), r.toUpperCase());
+          }))),
+          h("div.field", h("label", { for: voiceId }, "Voice", h("span.help", "Kokoro voice id, e.g. bf_emma (UK) or af_heart (US)")), voice),
+          h("div.field", h("label", { for: domId }, "Websites the chat button works on", h("span.help", "One per line. www. is added for you.")), domains),
+          h("div.field", h("label", null, "Strict mode", h("span.help", "Strict: only approved answers, profile facts or “I'll get the team to call you”. Never AI-written answers.")),
+            h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
+              switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
+          h("div.row.end", save)),
+        h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
+    }).catch(fail);
+  }
+
+  function outboxList() {
+    var box = h("div", h("p.muted.small", "Loading…"));
+    api("GET", "/api/admin/outbox").then(function (d) {
+      clear(box);
+      if (!d.outbox.length) box.appendChild(h("p.muted.small", "Nothing sent yet. Lead cards and emergency alerts appear here."));
+      d.outbox.slice(0, 20).forEach(function (o) {
+        box.appendChild(h("div", { style: "padding:8px 0;border-top:1px solid var(--line)" },
+          h("div.spread", h("b", o.subject || "(no subject)"), h("span.badges", h("span.badge", o.channel), h("span", { class: "badge " + (o.status === "error" ? "bad" : o.status === "sent" ? "ok" : "") }, o.status))),
+          h("div.small.muted", "To " + (o.to || "(not set)") + " · " + when(o.at))));
+      });
+    }).catch(fail);
+    return box;
+  }
+
+  // ---------- Publish ----------
+  function publish(btn, force) {
+    busy(btn, api("POST", "/api/admin/publish", { force: force }).then(function (res) {
+      var ev = res.eval || {}, body = clear(document.getElementById("dialog-body"));
+      var dlg = document.getElementById("dialog");
+      body.appendChild(h("h2", { id: "dialog-title", style: "margin-top:0" }, res.published ? "Published: version " + res.kb_version : "Not published yet"));
+      if (res.message) body.appendChild(h("p", res.message));
+      if (ev.skipped) body.appendChild(h("p.muted", "Quality checks aren't available yet, so we published without them."));
+      else if (ev.total != null) body.appendChild(h("p", h("b", ev.passed + " of " + ev.total), " test questions answered correctly."));
+      var failures = ev.failures || [];
+      if (failures.length) {
+        body.appendChild(h("h3", "Needs attention"));
+        body.appendChild(h("ul", failures.slice(0, 20).map(function (f) {
+          if (typeof f !== "object") return h("li", String(f));
+          return h("li", h("b", f.question || ""), f.expected ? [" expected ", h("i", String(f.expected))] : null,
+            f.got || f.answer ? [" · got ", h("i", String(f.got || f.answer))] : null, f.reason ? " (" + f.reason + ")" : null);
+        })));
+      }
+      if (res.audio_job_id) body.appendChild(h("p.muted.small", "Recording voice answers in the background."));
+      body.appendChild(h("div.row.end",
+        !res.published ? h("button.btn.danger", { type: "button", onclick: function (e) { dlg.close(); publish(btn, true); } }, "Publish anyway") : null,
+        h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); } }, "OK")));
+      dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+      refreshMe();
+    }));
+  }
+
+  // ---------- boot ----------
+  if (token) refreshMe().catch(function () { /* 401 handled in api() */ });
+  route();
+})();

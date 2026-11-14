@@ -1,0 +1,80 @@
+"""Widget API (public key in the path; Origin checked in auth.tenant_for_widget)."""
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .. import config, db, security
+from ..auth import tenant_for_widget
+from ..brain import bank, guard
+from ..brain.respond import load_conversation, respond
+from ..industry import roofing_guttering as pack
+from .branding import branding_of
+
+router = APIRouter()
+
+
+class PingIn(BaseModel):
+    page: str | None = None
+
+
+class ChatIn(BaseModel):
+    conversation_id: str | None = None
+    visitor_id: str = Field(min_length=1, max_length=100)
+    text: str = Field(max_length=2000)
+
+
+def greeting_text(tenant, kind="chat"):
+    fields = bank.profile_fields(tenant["_id"])
+    region = tenant.get("region") or "uk"
+    if not fields.get("business_name") and tenant.get("name"):
+        fields["business_name"] = tenant["name"]
+    key = kind if fields.get("business_name") else "plain"
+    return pack.fill_template(pack.tone_line(tenant, "greeting")[key], fields, region)
+
+
+def quick_replies(tenant):
+    region = tenant.get("region") or "uk"
+    fields = bank.profile_fields(tenant["_id"])
+    out = []
+    for q in pack.QUICK_REPLIES:
+        q = pack.fill_template(q, fields, region)
+        if q.startswith("Get a ") and fields.get("free_estimate") is True:
+            q = q.replace("Get a ", "Get a free ", 1)
+        out.append(q)
+    return out
+
+
+def call_enabled(tenant):
+    """Live calls are a premium feature; on for every plan while testing (CALL_FOR_ALL_PLANS=1)."""
+    if not tenant.get("call_enabled", True):
+        return False
+    return tenant.get("plan") == "premium" or config.CALL_FOR_ALL_PLANS
+
+
+@router.get("/api/widget/{key}/config")
+def widget_config(request: Request, tenant=Depends(tenant_for_widget)):
+    voice = bool(tenant.get("voice_enabled", True)) and config.KOKORO_MODEL.exists()
+    branding = branding_of(tenant)
+    return {"name": tenant.get("name"), "greeting": greeting_text(tenant), "region": tenant.get("region") or "uk",
+            "voice_enabled": voice, "call_enabled": voice and call_enabled(tenant),
+            "quick_replies": quick_replies(tenant), "color": branding["color"], "branding": branding,
+            # chat, voice and calls must send this back (header X-VA-Session); bound to this website
+            "session": security.issue_session(tenant, request.state.page_host),
+            "session_hours": security.SESSION_HOURS}
+
+
+@router.post("/api/widget/{key}/ping")
+def widget_ping(body: PingIn, tenant=Depends(tenant_for_widget)):
+    if not tenant.get("install"):
+        db.tenants.update_one({"_id": tenant["_id"]},
+                              {"$set": {"install": {"seen_at": db.now(), "page": (body.page or "")[:500]}}})
+    return {"ok": True}
+
+
+@router.post("/api/widget/{key}/chat")
+def widget_chat(body: ChatIn, request: Request, tenant=Depends(tenant_for_widget)):
+    if not guard.visitor_limiter.allow(f"{tenant['_id']}:{body.visitor_id}"):
+        raise HTTPException(429, "Too many messages, please wait a moment.")
+    security.use_message(tenant, security.client_ip(request), request.url.path)
+    conv = load_conversation(tenant, body.conversation_id, "chat", body.visitor_id)
+    reply = respond(tenant, conv, body.text, "chat")
+    return {"conversation_id": conv["_id"], "reply": reply}

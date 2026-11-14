@@ -1,0 +1,53 @@
+"""Settings, all from environment variables with local-dev defaults."""
+import os
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+MODELS_DIR = ROOT / "models"
+DATA_DIR = ROOT / "data"          # pre-recorded audio and other generated files
+STATIC_DIR = ROOT / "static"
+
+MONGO_URI = os.environ.get("MONGO_URI", "mongodb://localhost:27017")
+MONGO_DB = os.environ.get("MONGO_DB", "voice_agent")
+
+PORT = int(os.environ.get("PORT", "3200"))
+PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://localhost:{PORT}")
+
+# llama.cpp server (OpenAI-compatible). The agent works without it: strict mode never calls it,
+# and ingestion falls back to rules-only extraction.
+LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8081/v1")
+LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3-4b")
+LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "30"))
+
+EMBED_MODEL = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
+
+# Retrieval thresholds (cosine similarity, bge-small). Tuned in Phase 0, see docs.
+BANK_MATCH_MIN = float(os.environ.get("BANK_MATCH_MIN", "0.86"))   # Answer Bank: strong match
+CHUNK_MATCH_MIN = float(os.environ.get("CHUNK_MATCH_MIN", "0.62"))  # below this, don't ask the LLM
+
+CRAWL_MAX_PAGES = int(os.environ.get("CRAWL_MAX_PAGES", "150"))
+CRAWL_DELAY_S = float(os.environ.get("CRAWL_DELAY_S", "0.5"))
+CRAWL_USER_AGENT = os.environ.get("CRAWL_USER_AGENT", "VoiceAgentBot/0.1 (+site owner requested this crawl)")
+
+KOKORO_MODEL = MODELS_DIR / "kokoro-v1.0.onnx"
+KOKORO_VOICES = MODELS_DIR / "voices-v1.0.bin"
+STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v3")
+
+# Notifications. Unset means log-only (the message is stored in `outbox` and printed).
+SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587
+SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented yet, log-only
+
+# Live calls are premium; while testing every plan gets them. Set to 0 to require plan == "premium".
+CALL_FOR_ALL_PLANS = os.environ.get("CALL_FOR_ALL_PLANS", "1") == "1"
+
+# Security (app/security.py)
+DEV_MODE = os.environ.get("DEV_MODE", "1" if PUBLIC_URL.startswith("http://localhost") else "0") == "1"
+ALLOW_LOCALHOST = os.environ.get("ALLOW_LOCALHOST", "1" if DEV_MODE else "0") == "1"  # widget on localhost pages
+ALLOW_PRIVATE_FETCH = os.environ.get("ALLOW_PRIVATE_FETCH", "0") == "1"  # let the crawler reach private IPs (never in prod)
+TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # read the client IP from X-Forwarded-For (behind Caddy/nginx)
+SESSION_SECRET = os.environ.get("SESSION_SECRET")         # unset: random, kept in DATA_DIR/.session_secret
+PUBLIC_SIGNUP = os.environ.get("PUBLIC_SIGNUP", "1" if DEV_MODE else "0") == "1"  # off: sign-up needs ADMIN_BOOTSTRAP_TOKEN
+
+ADMIN_BOOTSTRAP_TOKEN = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")  # required to create tenants when PUBLIC_SIGNUP is off
+
+DATA_DIR.mkdir(exist_ok=True)

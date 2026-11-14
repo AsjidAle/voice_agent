@@ -1,0 +1,471 @@
+/* Live call screen for the voice agent widget (contract: app/main.py, "Live call").
+ *
+ *   window.VoiceAgentCall.start({base, key, visitorId, conversationId, container, onEvent}) -> {hangup()}
+ *
+ * Mic -> AudioWorklet (ScriptProcessor fallback) -> 16 kHz mono PCM16, ~40 ms frames over a WebSocket.
+ * The server does turn-taking; this file plays the audio urls it sends in order, reports each one
+ * "played", and drops everything on "stop_audio" (barge-in). Every server event is passed to onEvent;
+ * {"type": "closed"} is sent when the caller dismisses the screen.
+ */
+(function () {
+  "use strict";
+  if (window.VoiceAgentCall) return;
+
+  var TARGET_SR = 16000;
+  var FRAME = 640; // 40 ms at 16 kHz
+
+  var CSS = [
+    ".vc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:space-between;",
+    "box-sizing:border-box;padding:24px 16px 20px;background:var(--c,#1f6feb);color:var(--ct,#fff);",
+    "font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;overflow:hidden;z-index:5}",
+    ".vc *{box-sizing:border-box}",
+    ".vc-top{width:100%}",
+    ".vc-name{font-size:19px;font-weight:600;margin:0;overflow-wrap:anywhere}",
+    ".vc-sub{opacity:.8;font-size:13px;margin:2px 0 0}",
+    ".vc-timer{font-variant-numeric:tabular-nums;opacity:.85;font-size:14px;margin-top:6px}",
+    ".vc-mid{display:flex;flex-direction:column;align-items:center;gap:14px;width:100%}",
+    ".vc-orb{position:relative;width:112px;height:112px;display:flex;align-items:center;justify-content:center}",
+    ".vc-ring{position:absolute;inset:0;border-radius:50%;background:currentColor;opacity:.16;transform:scale(1);",
+    "transition:transform 80ms linear}",
+    ".vc-core{position:relative;width:76px;height:76px;border-radius:50%;background:currentColor;opacity:.92;",
+    "display:flex;align-items:center;justify-content:center}",
+    ".vc-core svg{width:34px;height:34px;fill:var(--c,#1f6feb)}",
+    ".vc[data-state=thinking] .vc-core{animation:vc-breathe 1.4s ease-in-out infinite}",
+    ".vc[data-state=speaking] .vc-ring{animation:vc-pulse 1.1s ease-out infinite}",
+    "@keyframes vc-breathe{50%{opacity:.6}}",
+    "@keyframes vc-pulse{0%{transform:scale(1);opacity:.25}100%{transform:scale(1.35);opacity:0}}",
+    ".vc-status{font-size:20px;font-weight:600;min-height:28px}",
+    ".vc-caps{width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px;min-height:64px}",
+    ".vc-cap{font-size:14px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.14);",
+    "overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}",
+    ".vc-cap:empty{display:none}",
+    ".vc-cap b{font-weight:600;opacity:.8;margin-right:4px}",
+    ".vc-msg{font-size:15px;max-width:360px}",
+    ".vc-btns{display:flex;gap:28px;align-items:flex-start;justify-content:center}",
+    ".vc-btn{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;",
+    "font:inherit;font-size:13px;cursor:pointer;padding:0}",
+    ".vc-btn span.vc-ic{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
+    "background:rgba(255,255,255,.18);border:2px solid transparent}",
+    ".vc-btn svg{width:26px;height:26px;fill:currentColor}",
+    ".vc-btn[aria-pressed=true] span.vc-ic{background:var(--ct,#fff);color:var(--c,#1f6feb)}",
+    ".vc-hang span.vc-ic{background:#d92d20;color:#fff}",
+    ".vc-close span.vc-ic{background:var(--ct,#fff);color:var(--c,#1f6feb)}",
+    ".vc-btn:focus-visible span.vc-ic{outline:3px solid var(--ct,#fff);outline-offset:3px}",
+    ".vc-btn[hidden]{display:none}",
+    "@media (max-width:360px){.vc-orb{width:92px;height:92px}.vc-core{width:64px;height:64px}.vc-btns{gap:20px}}",
+    "@media (prefers-reduced-motion:reduce){.vc-ring{transition:none}",
+    ".vc[data-state] .vc-core,.vc[data-state] .vc-ring{animation:none}}"
+  ].join("");
+
+  var ICON = {
+    mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>',
+    micOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-2c0 .74-.16 1.43-.43 2.05l1.46 1.46A6.9 6.9 0 0 0 19 11zm-4 .17V5a3 3 0 0 0-5.94-.6L15 10.34v.83zM4.27 3 3 4.27l6 6V11a3 3 0 0 0 4.07 2.8l1.53 1.53A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08a6.9 6.9 0 0 0 2.97-1.11L19.73 21 21 19.73 4.27 3z"/></svg>',
+    hang: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a1 1 0 0 1-1.41-.02L.29 13.08a1 1 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67a1 1 0 0 1 0 1.41l-2.48 2.47a1 1 0 0 1-1.41.02 11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9z"/></svg>',
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+  };
+
+  var STATUS = { connecting: "Connecting\u2026", listening: "Listening\u2026", thinking: "Thinking\u2026",
+                 speaking: "Speaking\u2026", muted: "Muted", ended: "Call ended" };
+
+  var END_TEXT = {
+    goodbye: "Thanks for calling. The call has ended.",
+    forwarded: "Your details have been passed on. Someone will call you back shortly.",
+    message: "Your details have been passed on. Someone will call you back shortly.",
+    silence: "The call ended because we couldn't hear you.",
+    time_limit: "The call reached its time limit.",
+    hangup: "You ended the call."
+  };
+
+  // AudioWorklet that posts ~40 ms Float32 chunks of channel 0 to the main thread
+  var WORKLET = [
+    "class VcCapture extends AudioWorkletProcessor{",
+    "constructor(){super();this.n=Math.round(sampleRate*0.04);this.b=new Float32Array(this.n);this.i=0}",
+    "process(inputs){var ch=inputs[0]&&inputs[0][0];if(!ch)return true;",
+    "for(var k=0;k<ch.length;k++){this.b[this.i++]=ch[k];if(this.i===this.n){this.port.postMessage(this.b.slice(0));this.i=0}}",
+    "return true}}",
+    "registerProcessor('vc-capture',VcCapture);"
+  ].join("");
+
+  function el(tag, cls, html) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (html != null) e.innerHTML = html;
+    return e;
+  }
+
+  function fmtTime(s) {
+    var m = Math.floor(s / 60), r = s % 60;
+    return m + ":" + (r < 10 ? "0" : "") + r;
+  }
+
+  /* Box-filter decimator from the context rate to 16 kHz, carrying the fractional position. */
+  function Resampler(fromRate) {
+    this.ratio = fromRate / TARGET_SR;
+    this.pos = 0;
+    this.carry = new Float32Array(0);
+  }
+  Resampler.prototype.push = function (input) {
+    var data = input;
+    if (this.carry.length) {
+      data = new Float32Array(this.carry.length + input.length);
+      data.set(this.carry);
+      data.set(input, this.carry.length);
+    }
+    var ratio = this.ratio, out = [], pos = this.pos;
+    while (pos + ratio <= data.length) {
+      var a = Math.floor(pos), b = Math.max(a + 1, Math.floor(pos + ratio)), sum = 0;
+      for (var k = a; k < b; k++) sum += data[k];
+      out.push(sum / (b - a));
+      pos += ratio;
+    }
+    var keep = Math.floor(pos);
+    this.carry = data.slice(keep);
+    this.pos = pos - keep;
+    return out;
+  };
+
+  function start(opts) {
+    opts = opts || {};
+    var base = (opts.base || "").replace(/\/+$/, "");
+    var container = opts.container;
+    var onEvent = typeof opts.onEvent === "function" ? opts.onEvent : function () {};
+    var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
+               timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
+               pcm: [], playGen: 0 };
+
+    // ---------- UI ----------
+    container.innerHTML = "";
+    var root = el("div", "vc");
+    root.setAttribute("role", "dialog");
+    root.setAttribute("aria-label", "Voice call");
+    root.appendChild(el("style", null, CSS));
+    var top = el("div", "vc-top");
+    var name = el("p", "vc-name");
+    name.textContent = opts.name || "Calling\u2026";
+    var sub = el("p", "vc-sub");
+    sub.textContent = opts.assistantLine || "Virtual assistant";
+    var timer = el("div", "vc-timer", "0:00");
+    timer.setAttribute("aria-label", "Call duration");
+    top.appendChild(name); top.appendChild(sub); top.appendChild(timer);
+
+    var mid = el("div", "vc-mid");
+    var orb = el("div", "vc-orb");
+    var ring = el("div", "vc-ring");
+    orb.appendChild(ring);
+    orb.appendChild(el("div", "vc-core", ICON.mic));
+    var status = el("div", "vc-status");
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    var caps = el("div", "vc-caps");
+    caps.setAttribute("aria-live", "polite");
+    var capUser = el("div", "vc-cap"), capAgent = el("div", "vc-cap");
+    caps.appendChild(capUser); caps.appendChild(capAgent);
+    var msg = el("div", "vc-msg");
+    msg.hidden = true;
+    mid.appendChild(orb); mid.appendChild(status); mid.appendChild(caps); mid.appendChild(msg);
+
+    var btns = el("div", "vc-btns");
+    var muteBtn = el("button", "vc-btn vc-mute", '<span class="vc-ic">' + ICON.mic + "</span><span>Mute</span>");
+    muteBtn.type = "button";
+    muteBtn.setAttribute("aria-pressed", "false");
+    var hangBtn = el("button", "vc-btn vc-hang", '<span class="vc-ic">' + ICON.hang + "</span><span>Hang up</span>");
+    hangBtn.type = "button";
+    var closeBtn = el("button", "vc-btn vc-close", '<span class="vc-ic">' + ICON.close + "</span><span>Close</span>");
+    closeBtn.type = "button";
+    closeBtn.hidden = true;
+    btns.appendChild(muteBtn); btns.appendChild(hangBtn); btns.appendChild(closeBtn);
+
+    root.appendChild(top); root.appendChild(mid); root.appendChild(btns);
+    container.appendChild(root);
+    setTimeout(function () { try { hangBtn.focus(); } catch (e) {} }, 0);
+
+    // pick up the widget's header title if the caller didn't pass one
+    if (!opts.name && base && opts.key) {
+      fetch(base + "/api/widget/" + encodeURIComponent(opts.key) + "/config").then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (c) {
+        if (!c) return;
+        var b = c.branding || {};
+        name.textContent = c.name || name.textContent;
+        if (b.assistant_name) sub.textContent = b.assistant_name;
+      }).catch(function () {});
+    }
+
+    function setState(s) {
+      st.state = s;
+      root.setAttribute("data-state", s);
+      status.textContent = st.muted && s === "listening" ? STATUS.muted : (STATUS[s] || "");
+    }
+    setState("connecting");
+
+    function caption(node, who, text) {
+      node.innerHTML = "";
+      var b = el("b");
+      b.textContent = who;
+      node.appendChild(b);
+      node.appendChild(document.createTextNode(text || ""));
+    }
+
+    function emit(evt) {
+      try { onEvent(evt); } catch (e) { if (window.console) console.error(e); }
+    }
+
+    // ---------- teardown ----------
+    function stopMedia() {
+      if (st.timer) clearInterval(st.timer);
+      if (st.raf) cancelAnimationFrame(st.raf);
+      st.timer = null; st.raf = 0;
+      st.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+      st.nodes = [];
+      if (st.stream) st.stream.getTracks().forEach(function (t) { t.stop(); });
+      st.stream = null;
+      ring.style.transform = "scale(1)";
+    }
+
+    function finish(text, keepAudio) {
+      if (st.over) return;
+      st.over = true;
+      stopMedia();
+      if (!keepAudio) stopAudio();
+      if (st.ws && st.ws.readyState <= 1) { try { st.ws.close(); } catch (e) {} }
+      setState("ended");
+      msg.textContent = text;
+      msg.hidden = false;
+      muteBtn.hidden = true;
+      hangBtn.hidden = true;
+      closeBtn.hidden = false;
+      setTimeout(function () { try { closeBtn.focus(); } catch (e) {} }, 0);
+      // close the audio context once any goodbye/busy line has finished
+      var waitAudio = function () {
+        if (st.current || st.queue.length) return setTimeout(waitAudio, 300);
+        if (st.ctx) { try { st.ctx.close(); } catch (e) {} st.ctx = null; }
+      };
+      waitAudio();
+    }
+
+    closeBtn.addEventListener("click", function () {
+      stopAudio();
+      if (st.ctx) { try { st.ctx.close(); } catch (e) {} st.ctx = null; }
+      container.innerHTML = "";
+      emit({ type: "closed" });
+    });
+
+    function hangup() {
+      if (st.over) return;
+      sendJson({ type: "hangup" });
+      emit({ type: "end", reason: "hangup", local: true });
+      finish(END_TEXT.hangup);
+    }
+    hangBtn.addEventListener("click", hangup);
+
+    muteBtn.addEventListener("click", function () {
+      st.muted = !st.muted;
+      muteBtn.setAttribute("aria-pressed", String(st.muted));
+      muteBtn.querySelector(".vc-ic").innerHTML = st.muted ? ICON.micOff : ICON.mic;
+      muteBtn.lastChild.textContent = st.muted ? "Unmute" : "Mute";
+      st.pcm = [];
+      sendJson({ type: "mute", on: st.muted });
+      setState(st.state);
+    });
+
+    // ---------- playback (Web Audio, so stop is instant and no autoplay prompt after the click) ----------
+    function absUrl(u) { return /^https?:/i.test(u) ? u : base + u; }
+
+    function playNext() {
+      if (st.current || !st.queue.length || !st.ctx) return;
+      var item = st.queue.shift(), gen = st.playGen;
+      st.current = item;
+      item.buffer.then(function (buf) {
+        if (gen !== st.playGen || !st.ctx) return;
+        var src = st.ctx.createBufferSource();
+        src.buffer = buf;
+        src.connect(st.ctx.destination);
+        item.src = src;
+        src.onended = function () { if (gen === st.playGen) done(item); };
+        src.start();
+      }).catch(function () { if (gen === st.playGen) done(item); });
+    }
+
+    function done(item) {
+      if (st.current !== item) return;
+      st.current = null;
+      if (item.id) sendJson({ type: "played", id: item.id });
+      playNext();
+    }
+
+    function enqueue(id, url) {
+      if (!st.ctx) return;
+      var ctx = st.ctx;
+      // fetch and decode right away so the next sentence is ready when this one ends
+      var buffer = fetch(absUrl(url)).then(function (r) {
+        if (!r.ok) throw new Error("audio " + r.status);
+        return r.arrayBuffer();
+      }).then(function (ab) {
+        return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); });
+      });
+      st.queue.push({ id: id, buffer: buffer });
+      playNext();
+    }
+
+    function stopAudio() {
+      st.playGen++;
+      st.queue = [];
+      if (st.current && st.current.src) { try { st.current.src.stop(); } catch (e) {} }
+      st.current = null;
+    }
+
+    // ---------- socket ----------
+    function sendJson(o) {
+      if (st.ws && st.ws.readyState === 1) { try { st.ws.send(JSON.stringify(o)); } catch (e) {} }
+    }
+
+    function onServer(evt) {
+      emit(evt);
+      switch (evt.type) {
+        case "ready":
+          st.started = Date.now();
+          st.timer = setInterval(function () {
+            timer.textContent = fmtTime(Math.floor((Date.now() - st.started) / 1000));
+          }, 500);
+          setState("listening");
+          break;
+        case "state": if (!st.over) setState(evt.state); break;
+        case "user": caption(capUser, "You:", evt.text); break;
+        case "agent": caption(capAgent, "Assistant:", evt.text); break;
+        case "audio": enqueue(evt.id, evt.url); break;
+        case "stop_audio": stopAudio(); break;
+        case "end": finish(END_TEXT[evt.reason] || "The call has ended.", true); break;
+        case "busy":
+          if (evt.text) caption(capAgent, "Assistant:", evt.text);
+          if (evt.url) enqueue(null, evt.url);
+          finish("All our lines are busy right now. Please try again in a few minutes, or use the chat.", true);
+          break;
+        case "error":
+          if (st.state === "connecting") finish(evt.message || "The call couldn't be connected.");
+          break;
+      }
+    }
+
+    function openSocket() {
+      var q = "visitor_id=" + encodeURIComponent(opts.visitorId || "");
+      if (opts.conversationId) q += "&conversation_id=" + encodeURIComponent(opts.conversationId);
+      if (opts.session) q += "&session=" + encodeURIComponent(opts.session);
+      var wsBase = (base || location.origin).replace(/^http/i, "ws");
+      var ws;
+      try {
+        ws = new WebSocket(wsBase + "/api/widget/" + encodeURIComponent(opts.key) + "/call?" + q);
+      } catch (e) {
+        return finish("The call couldn't be connected.");
+      }
+      ws.binaryType = "arraybuffer";
+      st.ws = ws;
+      ws.onmessage = function (m) {
+        if (typeof m.data !== "string") return;
+        var evt;
+        try { evt = JSON.parse(m.data); } catch (e) { return; }
+        onServer(evt);
+      };
+      ws.onerror = function () {};
+      ws.onclose = function () {
+        if (!st.over) finish(st.started ? "The call was disconnected." : "The call couldn't be connected. Please try again.");
+      };
+    }
+
+    // ---------- capture ----------
+    function onSamples(f32) {
+      // mic level for the ring (smoothed RMS)
+      var sum = 0;
+      for (var i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
+      var rms = Math.sqrt(sum / (f32.length || 1));
+      st.level = Math.max(rms, st.level * 0.85);
+      if (st.muted || !st.ws || st.ws.readyState !== 1) return;
+      var out = st.resampler.push(f32);
+      for (var k = 0; k < out.length; k++) st.pcm.push(out[k]);
+      while (st.pcm.length >= FRAME) {
+        var chunk = st.pcm.splice(0, FRAME), buf = new Int16Array(FRAME);
+        for (var j = 0; j < FRAME; j++) {
+          var s = Math.max(-1, Math.min(1, chunk[j]));
+          buf[j] = s < 0 ? s * 0x8000 : s * 0x7fff;
+        }
+        st.ws.send(buf.buffer);
+      }
+    }
+
+    function animate() {
+      var reduced = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      var lvl = st.muted ? 0 : Math.min(1, st.level * 8);
+      ring.style.transform = reduced ? "scale(1)" : "scale(" + (1 + lvl * 0.35).toFixed(3) + ")";
+      ring.style.opacity = (0.16 + lvl * 0.3).toFixed(3);
+      st.level *= 0.92;
+      st.raf = requestAnimationFrame(animate);
+    }
+
+    function captureWithWorklet(ctx, source) {
+      if (!ctx.audioWorklet || typeof AudioWorkletNode === "undefined" || !window.Blob || !URL.createObjectURL) {
+        return Promise.reject(new Error("no worklet"));
+      }
+      var url = URL.createObjectURL(new Blob([WORKLET], { type: "application/javascript" }));
+      return ctx.audioWorklet.addModule(url).then(function () {
+        URL.revokeObjectURL(url);
+        var node = new AudioWorkletNode(ctx, "vc-capture", { numberOfInputs: 1, numberOfOutputs: 1, channelCount: 1 });
+        node.port.onmessage = function (e) { onSamples(e.data); };
+        return node;
+      });
+    }
+
+    function captureWithScriptProcessor(ctx) {
+      var node = ctx.createScriptProcessor(2048, 1, 1);
+      node.onaudioprocess = function (e) { onSamples(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      return node;
+    }
+
+    function startCapture() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return Promise.reject({ name: "NotSupportedError" });
+      }
+      return navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 }
+      }).then(function (stream) {
+        if (st.over) { stream.getTracks().forEach(function (t) { t.stop(); }); return; }
+        st.stream = stream;
+        var ctx = st.ctx;
+        st.resampler = new Resampler(ctx.sampleRate);
+        var source = ctx.createMediaStreamSource(stream);
+        var mute = ctx.createGain();
+        mute.gain.value = 0; // nodes must reach the destination to run, but the mic must not be heard
+        return captureWithWorklet(ctx, source).catch(function () {
+          return captureWithScriptProcessor(ctx);
+        }).then(function (node) {
+          source.connect(node);
+          node.connect(mute);
+          mute.connect(ctx.destination);
+          st.nodes = [source, node, mute];
+          st.raf = requestAnimationFrame(animate);
+        });
+      });
+    }
+
+    // the AudioContext is created inside the click that called start(), so playback is allowed
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || !window.WebSocket) {
+      finish("Calls aren't supported in this browser. Please use the chat instead.");
+    } else {
+      st.ctx = new AC();
+      if (st.ctx.resume) st.ctx.resume();
+      startCapture().then(function () {
+        if (!st.over) openSocket();
+      }).catch(function (err) {
+        var n = err && err.name;
+        finish(n === "NotAllowedError" || n === "SecurityError"
+          ? "Microphone access was blocked. Allow the microphone for this site to call, or use the chat."
+          : n === "NotFoundError" ? "No microphone was found. Please use the chat instead."
+          : "The microphone couldn't be started. Please use the chat instead.");
+        emit({ type: "error", message: "microphone: " + (n || "unknown"), local: true });
+      });
+    }
+
+    return { hangup: hangup };
+  }
+
+  window.VoiceAgentCall = { start: start };
+})();

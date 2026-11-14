@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# Download every model the voice agent needs (~2 GB; ~4.5 GB with --with-4b) into models/ and the
+# Hugging Face cache. Safe to re-run: files that are already there are skipped.
+#   scripts/download_models.sh            Qwen3-1.7B (default LLM)
+#   scripts/download_models.sh --with-4b  also Qwen3-4B-Instruct-2507 (better answers, ~2x slower on CPU)
+set -euo pipefail
+cd "$(dirname "$0")/.."
+PY=.venv/bin/python
+HF=.venv/bin/hf
+[ -x "$PY" ] || { echo "Run the setup first: uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r pyproject.toml"; exit 1; }
+mkdir -p models/llm
+
+fetch() {  # fetch <url> <dest>
+  if [ -s "$2" ]; then echo "ok    $2"; return; fi
+  echo "get   $2"
+  curl -fL --retry 3 -o "$2.part" "$1" && mv "$2.part" "$2"
+}
+
+# Text to speech: Kokoro-82M (ONNX), Apache-2.0
+fetch https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx models/kokoro-v1.0.onnx
+fetch https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin models/voices-v1.0.bin
+
+# LLM for the strict answer path: Qwen3 GGUF for llama.cpp, Apache-2.0
+"$HF" download unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q4_K_M.gguf --local-dir models/llm
+if [ "${1:-}" = "--with-4b" ]; then
+  "$HF" download unsloth/Qwen3-4B-Instruct-2507-GGUF Qwen3-4B-Instruct-2507-Q4_K_M.gguf --local-dir models/llm
+fi
+
+# Speech to text (Parakeet TDT 0.6B v3, int8), voice activity (Silero) and embeddings (bge-small):
+# loading them once caches them in ~/.cache
+VOICE_WARM=0 "$PY" - <<'EOF'
+import onnx_asr
+from fastembed import TextEmbedding
+from app import config
+from app.voice import stt
+onnx_asr.load_model(config.STT_MODEL, quantization=stt.QUANT)
+onnx_asr.load_vad("silero")
+TextEmbedding(config.EMBED_MODEL)
+print("ok    speech-to-text, voice activity and embedding models cached")
+EOF
+echo "All models ready."

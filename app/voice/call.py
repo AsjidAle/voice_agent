@@ -1,0 +1,609 @@
+"""Live call over a WebSocket: hands-free, phone-like conversation in the browser (contract: app/main.py).
+
+    mic PCM16 16 kHz -> Silero VAD (32 ms windows) -> turn segmenter -> Parakeet STT -> brain
+                     <- Kokoro TTS, one audio url per sentence, played by the client in order
+
+Turn-taking: speech starts after START_MS of voiced audio and the turn ends after END_SILENCE_MS of
+silence (MAX_UTTERANCE_S cap, blips shorter than MIN_SPEECH_MS are ignored). While the agent's audio is
+playing, the caller must speak for BARGE_MS at the stricter BARGE_THRESHOLD (resists echo leaking past
+the browser's echo cancellation); then the client is told to stop and the speech becomes the next turn.
+
+Utterances are handled one at a time by a per-call worker, so the brain never sees two turns of one
+conversation at once. A barge-in only cancels the remaining audio of a turn, never the brain call.
+"""
+import asyncio
+import io
+import json
+import os
+import time
+import traceback
+from concurrent.futures import ThreadPoolExecutor
+
+import numpy as np
+import soundfile as sf
+from fastapi import APIRouter, WebSocket, WebSocketDisconnect
+from starlette.concurrency import run_in_threadpool
+
+from .. import db, security
+from . import audio_cache, phone, stt, tts
+from . import routes as voice_routes
+
+router = APIRouter()
+
+SR = 16000
+WINDOW = 512            # Silero's window at 16 kHz (32 ms)
+WINDOW_MS = WINDOW * 1000 // SR
+
+
+def _env(name, default):
+    return type(default)(os.environ.get(name, str(default)))
+
+
+CALL_SLOTS = _env("CALL_SLOTS", max(1, (os.cpu_count() or 1) // 4))
+THRESHOLD = _env("CALL_VAD_THRESHOLD", 0.5)
+BARGE_THRESHOLD = _env("CALL_BARGE_THRESHOLD", 0.85)
+START_MS = _env("CALL_START_MS", 200)
+END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
+MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 300)
+BARGE_MS = _env("CALL_BARGE_MS", 300)
+MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
+PREROLL_MS = 300
+FILLER_AFTER_S = _env("CALL_FILLER_AFTER_S", 0.7)
+IDLE_PROMPT_S = _env("CALL_IDLE_PROMPT_S", 120.0)
+IDLE_HANGUP_S = _env("CALL_IDLE_HANGUP_S", 15.0)
+MAX_CALL_S = _env("CALL_MAX_S", 900.0)
+REPEAT_MIN_MS = 600     # an empty transcript only gets "say that again" if they spoke this long
+PLAYED_TIMEOUT_S = 30   # never wait longer than this for the client to report playback
+
+STILL_THERE = "Are you still there?"
+TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
+
+_active = 0  # open calls; only touched on the event loop
+_by_tenant = {}  # open calls per tenant (security.settings calls_at_once)
+MAX_FRAME = 64 * 1024  # one audio frame is ~1.3 KB; bigger frames are dropped
+
+
+# ---------- VAD ----------
+
+_silero = None
+_silero_failed = False
+
+
+def _silero_session():
+    """Shared Silero onnx session (session.run is thread-safe), or None to use the energy VAD."""
+    global _silero, _silero_failed
+    if _silero is None and not _silero_failed:
+        try:
+            import onnx_asr
+            import onnxruntime as rt
+            opts = rt.SessionOptions()
+            opts.intra_op_num_threads = 1
+            opts.inter_op_num_threads = 1
+            _silero = onnx_asr.load_vad("silero", sess_options=opts, providers=["CPUExecutionProvider"])._model
+        except Exception:
+            traceback.print_exc()
+            print("[call] Silero VAD unavailable, using the energy VAD")
+            _silero_failed = True
+    return _silero
+
+
+class SileroStream:
+    """Silero run window by window, keeping its recurrent state and 64-sample context between calls."""
+
+    CONTEXT = 64
+
+    def __init__(self, session):
+        self.session = session
+        self.state = np.zeros((2, 1, 128), dtype=np.float32)
+        self.context = np.zeros(self.CONTEXT, dtype=np.float32)
+        self.sr = np.array(SR, dtype=np.int64)
+
+    def prob(self, window):
+        x = np.concatenate([self.context, window])[None, :]
+        out, self.state = self.session.run(["output", "stateN"], {"input": x, "state": self.state, "sr": self.sr})
+        self.context = window[-self.CONTEXT:]
+        return float(out[0, 0])
+
+
+class EnergyStream:
+    """Fallback VAD: RMS against an adaptive noise floor, mapped to a 0..1 'probability'."""
+
+    def __init__(self):
+        self.floor = 0.003
+
+    def prob(self, window):
+        rms = float(np.sqrt((window ** 2).mean()))
+        if rms < self.floor * 2:  # follow the floor down quickly and up slowly
+            self.floor = 0.95 * self.floor + 0.05 * rms if rms > self.floor else 0.7 * self.floor + 0.3 * rms
+        self.floor = max(self.floor, 0.0005)
+        return float(np.clip((rms / self.floor - 2.0) / 4.0, 0.0, 1.0)) if rms > 0.006 else 0.0
+
+
+# ---------- turn segmentation ----------
+
+
+class Segmenter:
+    """Feeds 32 ms windows of probabilities through a small state machine.
+
+    feed() returns a list of events: ("start", barge: bool) when speech is confirmed and
+    ("end", pcm float32, speech_ms) when the turn is over (blips are dropped silently)."""
+
+    def __init__(self, vad):
+        self.vad = vad
+        self.buf = np.zeros(0, dtype=np.float32)
+        self.preroll = []
+        self.reset()
+
+    def reset(self):
+        self.in_speech, self.run_ms, self.silence_ms, self.speech_ms = False, 0, 0, 0
+        self.audio = []
+
+    def feed(self, pcm, playing):
+        self.buf = np.concatenate([self.buf, pcm])
+        events = []
+        while len(self.buf) >= WINDOW:
+            window, self.buf = self.buf[:WINDOW], self.buf[WINDOW:]
+            ev = self._window(window, self.vad.prob(window), playing)
+            if ev:
+                events.append(ev)
+                if ev[0] == "start":
+                    playing = False  # the client is told to stop at once
+        return events
+
+    def _window(self, window, p, playing):
+        if not self.in_speech:
+            self.preroll = (self.preroll + [window])[-(PREROLL_MS // WINDOW_MS):]
+            thr, need = (BARGE_THRESHOLD, BARGE_MS) if playing else (THRESHOLD, START_MS)
+            if p >= thr:
+                self.run_ms += WINDOW_MS
+            elif p < thr - 0.15:
+                self.run_ms = 0
+            if self.run_ms >= need:
+                self.in_speech, self.speech_ms, self.silence_ms = True, self.run_ms, 0
+                self.audio, self.preroll = list(self.preroll), []
+                return ("start", playing)
+            return None
+        self.audio.append(window)
+        if p >= THRESHOLD:
+            self.speech_ms += WINDOW_MS
+            self.silence_ms = 0
+        elif p < THRESHOLD - 0.15:
+            self.silence_ms += WINDOW_MS
+        if self.silence_ms >= END_SILENCE_MS or len(self.audio) * WINDOW_MS >= MAX_UTTERANCE_S * 1000:
+            pcm, speech_ms = np.concatenate(self.audio), self.speech_ms
+            self.reset()
+            return ("end", pcm, speech_ms) if speech_ms >= MIN_SPEECH_MS else None
+        return None
+
+
+def _wav16k(pcm):
+    buf = io.BytesIO()
+    sf.write(buf, pcm, SR, format="WAV", subtype="PCM_16")
+    return buf.getvalue()
+
+
+# ---------- auth ----------
+
+
+def _tenant_for_ws(ws: WebSocket, key, session):
+    """WebSocket twin of auth.tenant_for_widget (origin, session, rate limit) plus the call limits.
+    -> (tenant|None, error message|None)."""
+    from fastapi import HTTPException
+    tenant = db.tenants.find_one({"public_key": key})
+    if not tenant:
+        return None, "Unknown agent key"
+    ip, path = security.client_ip(ws), ws.url.path
+    try:
+        security.rate_limit(tenant, "call", ip, path)
+        host = security.check_origin(tenant, ws.headers.get("origin"), None, ip, path)
+        security.check_session(tenant, host, session, ip, path)
+    except HTTPException as e:
+        return None, "Please refresh the page and try again" if e.detail == "session_expired" else e.detail
+    try:
+        from ..api.widget import call_enabled
+        if not call_enabled(tenant):
+            return None, "Calls are not enabled for this business"
+    except ImportError:
+        pass
+    s = security.settings(tenant)
+    if _by_tenant.get(tenant["_id"], 0) >= s["calls_at_once"]:
+        security.log_event(tenant["_id"], "rate_limited", "calls_at_once", ip, path)
+        return None, "All our lines are busy. Please try again in a few minutes."
+    if security.call_minutes_left(tenant) < 1:
+        security.log_event(tenant["_id"], "daily_cap", "call_minutes", ip, path)
+        return None, "Calls aren't available right now. Please use the chat instead."
+    return tenant, None
+
+
+# ---------- the call ----------
+
+
+async def _cpu(fn, *args, pool=None):
+    """Blocking CPU work in a thread, sharing the voice API's slots (waits rather than refusing)."""
+    async with voice_routes._slots:
+        if pool is None:
+            return await run_in_threadpool(fn, *args)
+        return await asyncio.get_running_loop().run_in_executor(pool, fn, *args)
+
+
+_tts_pool = None
+
+
+def _warm_tts_thread():
+    """phonemizer builds its espeak backend once per thread (~3.5 s), so TTS runs on a few long-lived,
+    pre-warmed threads instead of the general threadpool."""
+    try:
+        k = tts._get()
+        k.create("Hello.", voice="bf_emma", lang="en-gb")
+        k.create("Hello.", voice="af_heart", lang="en-us")
+    except Exception:
+        traceback.print_exc()
+
+
+def _tts_executor():
+    global _tts_pool
+    if _tts_pool is None:
+        n = max(1, CALL_SLOTS)
+        _tts_pool = ThreadPoolExecutor(n, thread_name_prefix="call-tts", initializer=_warm_tts_thread)
+        for _ in range(n):  # start (and so warm) every worker now, not on the first reply
+            _tts_pool.submit(time.sleep, 0.5)
+    return _tts_pool
+
+
+class _Turn:
+    def __init__(self, ended_at):
+        self.ended_at = ended_at        # monotonic time the end of turn was detected
+        self.cancelled = asyncio.Event()
+        self.first_audio_at = None      # filler or reply
+        self.reply_audio_at = None      # first sentence of the reply itself
+
+
+class Call:
+    def __init__(self, ws, tenant, conv):
+        self.ws, self.tenant, self.conv = ws, tenant, conv
+        self.voice = tts.voice_for(tenant)
+        self.send_lock = asyncio.Lock()
+        self.utterances = asyncio.Queue()
+        self.outstanding = {}           # audio id -> turn, sent but not yet reported played
+        self.drained = asyncio.Event()
+        self.drained.set()
+        self.turn = None                # turn whose audio may still be sending/playing
+        self.speaking_turn = False      # a turn is still producing audio
+        self.muted = False
+        self.ending = False
+        self.next_id = 0
+        self.turns = 0
+        self.started = time.monotonic()
+        self.last_activity = time.monotonic()
+        self.prompted_at = None
+        self.end_reason = None
+        self.forwarded = False
+        self.done = asyncio.Event()
+        self.state = None
+
+    # -- sending --
+    async def send(self, msg):
+        try:
+            async with self.send_lock:
+                await self.ws.send_json(msg)
+        except Exception:
+            self.finish("disconnect")
+
+    async def set_state(self, state):
+        if state != self.state and not self.done.is_set():
+            self.state = state
+            await self.send({"type": "state", "state": state})
+
+    async def play(self, url, turn=None, last=True):
+        """Queue one audio url on the client."""
+        if self.done.is_set() or (turn and turn.cancelled.is_set()):
+            return
+        self.next_id += 1
+        aid = f"a{self.next_id}"
+        self.outstanding[aid] = turn
+        self.drained.clear()
+        if turn and turn.first_audio_at is None:
+            turn.first_audio_at = time.monotonic()
+        await self.send({"type": "audio", "id": aid, "url": url, "last": last})
+        await self.set_state("speaking")
+
+    def played(self, aid):
+        self.outstanding.pop(aid, None)
+        self.last_activity = time.monotonic()
+        self._maybe_drained()
+
+    def _maybe_drained(self):
+        if not self.outstanding and not self.speaking_turn:
+            self.drained.set()
+            if not self.ending and not self.done.is_set():
+                asyncio.ensure_future(self.set_state("listening"))
+
+    async def wait_played(self):
+        try:
+            await asyncio.wait_for(self.drained.wait(), PLAYED_TIMEOUT_S)
+        except asyncio.TimeoutError:
+            pass
+
+    async def audio_url(self, text):
+        url = tts.cached_audio(self.tenant["_id"], text, voice=self.voice)
+        return url or await _cpu(tts.save, self.tenant["_id"], self.voice, text, pool=_tts_executor())
+
+    def fixed(self, name):
+        return voice_routes._fixed(self.tenant, name)
+
+    async def say_fixed(self, name, turn=None, last=True):
+        text, url = self.fixed(name)
+        await self.play(url or await self.audio_url(text), turn, last)
+        return text
+
+    def finish(self, reason):
+        if not self.done.is_set():
+            self.end_reason = self.end_reason or reason
+            self.done.set()
+
+    async def end(self, reason):
+        """Let queued audio finish, then tell the client the call is over."""
+        self.ending = True
+        await self.wait_played()
+        if not self.done.is_set():
+            await self.send({"type": "end", "reason": reason})
+        self.finish(reason)
+
+    # -- barge-in --
+    async def barge_in(self):
+        turn = self.turn
+        if turn:
+            turn.cancelled.set()
+        if self.outstanding:
+            await self.send({"type": "stop_audio"})
+        self.outstanding.clear()
+        self.speaking_turn = False
+        self.drained.set()
+        await self.set_state("listening")
+
+    # -- incoming --
+    async def on_audio(self, segmenter, data):
+        if self.muted or self.ending or len(data) < 2:
+            return
+        pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
+        playing = bool(self.outstanding)
+        for ev in segmenter.feed(pcm, playing):
+            self.last_activity = time.monotonic()
+            self.prompted_at = None
+            if ev[0] == "start" and (self.speaking_turn or self.outstanding):
+                await self.barge_in()
+            elif ev[0] == "end":
+                await self.utterances.put((ev[1], ev[2], time.monotonic()))
+
+    async def receiver(self):
+        segmenter = Segmenter(SileroStream(_silero_session()) if _silero_session() else EnergyStream())
+        try:
+            while not self.done.is_set():
+                msg = await self.ws.receive()
+                if msg["type"] == "websocket.disconnect":
+                    return self.finish("disconnect")
+                if msg.get("bytes"):
+                    if len(msg["bytes"]) <= MAX_FRAME:
+                        await self.on_audio(segmenter, msg["bytes"])
+                elif msg.get("text") and len(msg["text"]) <= 2000:
+                    await self.on_text(segmenter, msg["text"])
+        except (WebSocketDisconnect, RuntimeError):
+            self.finish("disconnect")
+
+    async def on_text(self, segmenter, text):
+        try:
+            m = json.loads(text)
+        except ValueError:
+            return
+        kind = m.get("type")
+        if kind == "played":
+            self.played(str(m.get("id")))
+        elif kind == "mute":
+            self.muted = bool(m.get("on"))
+            segmenter.reset()
+        elif kind == "hangup":
+            self.finish("hangup")
+
+    # -- turns --
+    async def worker(self):
+        while not self.done.is_set():
+            pcm, speech_ms, ended_at = await self.utterances.get()
+            if self.ending:
+                continue
+            try:
+                await self.handle(pcm, speech_ms, ended_at)
+            except Exception:
+                traceback.print_exc()
+                await self.send({"type": "error", "message": "Something went wrong with that turn."})
+            finally:
+                self.speaking_turn = False
+                self._maybe_drained()
+
+    async def handle(self, pcm, speech_ms, ended_at):
+        turn = self.turn = _Turn(ended_at)
+        self.speaking_turn = True
+        await self.set_state("thinking")
+        filler = asyncio.ensure_future(self.filler_after(turn))
+        try:
+            t0 = time.monotonic()
+            try:
+                transcript = await _cpu(stt.transcribe, _wav16k(pcm), "audio/wav")
+            except ValueError:
+                transcript = ""
+            t_stt = time.monotonic()
+            if not transcript:
+                filler.cancel()
+                if speech_ms >= REPEAT_MIN_MS:
+                    await self.say_fixed("repeat", turn)
+                return
+            self.turns += 1
+            await self.send({"type": "user", "text": transcript})
+            reply = await self.brain(transcript)
+            t_brain = time.monotonic()
+            await self.send({"type": "agent", "text": reply["text"], "path": reply["path"],
+                             "actions": reply.get("actions") or []})
+            actions = {a.get("type"): a for a in reply.get("actions") or []}
+            if "forward" in actions or "end" in actions:
+                self.ending = True  # closing lines can't be barged over; the message must still be taken
+            await self.speak(reply["text"], turn, last="forward" not in actions, filler=filler)
+            ms = lambda t: f"{(t - ended_at) * 1000:.0f}ms" if t else "-"
+            print(f"[call:{self.conv['_id']}] turn {self.turns} path={reply['path']} stt={(t_stt - t0) * 1000:.0f}ms "
+                  f"brain={(t_brain - t_stt) * 1000:.0f}ms first_audio={ms(turn.first_audio_at)} "
+                  f"reply_audio={ms(turn.reply_audio_at)} (after end of turn)")
+            if "forward" in actions:
+                await self.forward(actions["forward"], turn)
+            elif "end" in actions:
+                self.speaking_turn = False
+                await self.end("goodbye")
+        finally:
+            filler.cancel()
+
+    async def brain(self, transcript):
+        from ..brain.respond import respond
+        try:
+            return await run_in_threadpool(respond, self.tenant, self.conv, transcript, "voice")
+        except Exception:
+            traceback.print_exc()  # the caller hears the fallback rather than silence
+            text, _ = self.fixed("fallback")
+            return voice_routes._reply(text)
+
+    async def filler_after(self, turn):
+        await asyncio.sleep(FILLER_AFTER_S)
+        if turn.first_audio_at is None and not turn.cancelled.is_set():
+                    await self.say_fixed("filler", turn, last=False)
+
+    async def speak(self, text, turn, last=True, filler=None):
+        """Sentence by sentence, so the first one plays while the rest are synthesized."""
+        parts = [s for s in tts._SENTENCE.split((text or "").strip()) if s.strip()]
+        tid = self.tenant["_id"]
+        whole = tts.cached_audio(tid, text, voice=self.voice) if len(parts) > 1 else None
+        if whole and not all(tts.media_path(tid, self.voice, s).exists() for s in parts):
+            parts = [text]  # recorded before per-sentence caching: one file is quicker than synthesizing
+        for i, sentence in enumerate(parts):
+            if turn.cancelled.is_set() or self.done.is_set():
+                return
+            url = await self.audio_url(sentence)
+            if i == 0:
+                if filler:
+                    filler.cancel()
+                turn.reply_audio_at = time.monotonic()
+            await self.play(url, turn, last=last and i == len(parts) - 1)
+
+    async def forward(self, action, turn):
+        """No phone bridge in a browser call: the brain's line was said, take a message, say callback."""
+        self.forwarded = True
+        await run_in_threadpool(phone.execute_forward, self.tenant, self.conv, action)
+        await self.say_fixed("callback", turn)
+        self.speaking_turn = False
+        await self.end("forwarded")
+
+    # -- timers --
+    async def watchdog(self):
+        while not self.done.is_set():
+            await asyncio.sleep(1)
+            now = time.monotonic()
+            if self.ending:
+                continue
+            if now - self.started >= MAX_CALL_S:
+                self.ending = True
+                await self.play(await self.audio_url(TIME_LIMIT))
+                await self.end("time_limit")
+                continue
+            idle = not self.outstanding and not self.speaking_turn and self.utterances.empty()
+            if not idle:
+                continue
+            if self.prompted_at is None and now - self.last_activity >= IDLE_PROMPT_S:
+                self.prompted_at = now
+                await self.play(await self.audio_url(STILL_THERE))
+            elif self.prompted_at is not None and now - self.last_activity >= IDLE_HANGUP_S:
+                await self.end("silence")
+
+    async def greet(self):
+        text, url = self.fixed("greeting")
+        await self.send({"type": "agent", "text": text, "path": "greeting", "actions": []})
+        await self.play(url or await self.audio_url(text))
+        audio_cache.ensure_fixed(self.tenant)
+        self.conv.setdefault("messages", []).append({"role": "agent", "text": text, "path": "greeting",
+                                                     "at": db.now()})
+
+
+def _open_conversation(tenant, conversation_id, visitor_id):
+    from ..brain.respond import load_conversation
+    conv = load_conversation(tenant, conversation_id, "voice", visitor_id)
+    if not db.conversations.find_one({"_id": conv["_id"]}, {"_id": 1}):
+        db.conversations.insert_one(conv)
+    return conv
+
+
+def _start_call_doc(conv, visitor_id, started_at):
+    """Insert the `calls` doc now (ended_at None), so in-progress calls show up in the dashboard."""
+    call_id = db.new_id("call")
+    db.calls.insert_one({"_id": call_id, "tenant_id": conv["tenant_id"], "conversation_id": conv["_id"],
+                         "visitor_id": visitor_id, "channel": "web_call", "started_at": started_at,
+                         "ended_at": None, "duration_s": 0, "turns": 0, "end_reason": None,
+                         "first_message_index": len(conv.get("messages") or []), "lead_id": None,
+                         "booking_id": None, "forwarded": False})
+    return call_id
+
+
+def _log_call(call_id, call, started_at):
+    conv, ended_at, reason = call.conv, db.now(), call.end_reason or "error"
+    summary = {"started_at": started_at, "ended_at": ended_at, "turns": call.turns, "end_reason": reason}
+    conv["call"] = summary
+    # messages too: the greeting (and a turn cut off by hangup) may not have been saved by the brain
+    db.conversations.update_one({"_id": conv["_id"]}, {"$set": {"call": summary, "messages": conv.get("messages") or [],
+                                                               "updated_at": ended_at}})
+    db.calls.update_one({"_id": call_id}, {"$set": {
+        "ended_at": ended_at, "duration_s": int((ended_at - started_at).total_seconds()), "turns": call.turns,
+        "end_reason": reason, "lead_id": conv.get("lead_id"),
+        "booking_id": (conv.get("state") or {}).get("booking_id"), "forwarded": call.forwarded}})
+
+
+async def _busy(ws, tenant):
+    text, url = voice_routes._fixed(tenant, "storm")
+    await ws.send_json({"type": "busy", "text": text, "url": url})
+    await ws.close()
+
+
+@router.websocket("/api/widget/{key}/call")
+async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id: str | None = None,
+                  session: str = ""):
+    global _active
+    await ws.accept()
+    tenant, error = await run_in_threadpool(_tenant_for_ws, ws, key, session)
+    if error:
+        await ws.send_json({"type": "error", "message": error})
+        return await ws.close(code=4403)
+    if _active >= CALL_SLOTS:
+        return await _busy(ws, tenant)
+    _active += 1
+    tid = tenant["_id"]
+    _by_tenant[tid] = _by_tenant.get(tid, 0) + 1
+    started_at, call, call_id = db.now(), None, None
+    try:
+        conv = await run_in_threadpool(_open_conversation, tenant, conversation_id, visitor_id[:100])
+        call_id = await run_in_threadpool(_start_call_doc, conv, visitor_id[:100], started_at)
+        await run_in_threadpool(_silero_session)
+        _tts_executor()
+        call = Call(ws, tenant, conv)
+        await call.send({"type": "ready", "conversation_id": conv["_id"]})
+        tasks = [asyncio.ensure_future(t()) for t in (call.receiver, call.worker, call.watchdog)]
+        await call.greet()
+        try:
+            await asyncio.wait_for(call.done.wait(), MAX_CALL_S + 60)
+        except asyncio.TimeoutError:
+            call.finish("time_limit")
+        for t in tasks:
+            t.cancel()
+    finally:
+        _active -= 1
+        _by_tenant[tid] = max(0, _by_tenant.get(tid, 1) - 1)
+        security.add_call_seconds(tid, (db.now() - started_at).total_seconds())
+        if call:
+            await run_in_threadpool(_log_call, call_id, call, started_at)
+        elif call_id:
+            db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": db.now(), "end_reason": "error"}})
+        try:
+            await ws.close()
+        except Exception:
+            pass
