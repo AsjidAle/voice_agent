@@ -199,8 +199,11 @@ def cancel(tenant_id, booking_id):
 def label(tenant, start):
     """'Tue 18 Nov at 10am' in the tenant's timezone."""
     t = start.astimezone(tenant_tz(tenant))
-    clock = t.strftime("%-I%p").lower() if t.minute == 0 else t.strftime("%-I:%M%p").lower()
-    day = t.strftime("%a %-d %b") if (tenant.get("region") or "uk") != "us" else t.strftime("%a %b %-d")
+    # built by hand: "%-I"/"%-d" (no leading zero) don't exist on Windows
+    hour = t.hour % 12 or 12
+    clock = f"{hour}{'am' if t.hour < 12 else 'pm'}" if t.minute == 0 else f"{hour}:{t.minute:02d}{'am' if t.hour < 12 else 'pm'}"
+    day = f"{t.strftime('%a')} {t.day} {t.strftime('%b')}" if (tenant.get("region") or "uk") != "us" \
+        else f"{t.strftime('%a')} {t.strftime('%b')} {t.day}"
     return f"{day} at {clock}"
 
 
