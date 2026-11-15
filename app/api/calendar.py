@@ -74,6 +74,7 @@ def _view(tenant):
     return {**{k: v for k, v in s.items() if k not in ("feed_token", "time_off")},
             "weekly": s["weekly"] or booking.weekly_from_hours(booking._hours(tenant, fields)),
             "weekly_custom": s["weekly"] is not None,
+            "timezone": str(tenant_tz(tenant)),
             "time_off": sorted((t for t in s["time_off"] or [] if (t.get("end_date") or t["date"]) >= today),
                                key=lambda t: (t["date"], t.get("start") or "")),
             "feed_url": booking.feed_url(tenant),

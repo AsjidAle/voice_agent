@@ -204,6 +204,8 @@
       render();
       focused = current >= 0 ? current : 0;
       mark();
+      var el = menu.children[focused];   // show the current choice in the middle of the list
+      if (el && current >= 0) menu.scrollTop = Math.max(0, el.offsetTop - (menu.clientHeight - el.offsetHeight) / 2);
       // open upwards when there's no room below
       var r = control.getBoundingClientRect();
       wrap.classList.toggle("up", window.innerHeight - r.bottom < Math.min(280, menu.scrollHeight + 12) && r.top > window.innerHeight - r.bottom);
@@ -1151,94 +1153,173 @@
   }
 
   // Weekly hours (several ranges a day) and time off
-  function drawAvailability(panel, c, set) {
-    var weekly = JSON.parse(JSON.stringify(c.weekly || {}));
-    var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save hours");
-    var note = h("span.muted.small", c.weekly_custom ? "" : "Showing your office hours from your profile.");
-    var rows = h("div.week");
+  var PRESETS = [
+    ["Weekdays 9am – 5pm", { days: [0, 1, 2, 3, 4], ranges: [["09:00", "17:00"]] }],
+    ["Weekdays 8am – 6pm", { days: [0, 1, 2, 3, 4], ranges: [["08:00", "18:00"]] }],
+    ["Weekdays 8 – 12 and 1 – 5 (lunch off)", { days: [0, 1, 2, 3, 4], ranges: [["08:00", "12:00"], ["13:00", "17:00"]] }],
+    ["Weekdays 9 – 5, Saturday morning", { days: [0, 1, 2, 3, 4], ranges: [["09:00", "17:00"]], sat: [["09:00", "12:00"]] }],
+    ["Every day 8am – 8pm", { days: [0, 1, 2, 3, 4, 5, 6], ranges: [["08:00", "20:00"]] }]
+  ];
+  function rangesProblem(ranges) {
+    var r = ranges.slice().sort(function (a, b) { return hmToMin(a[0]) - hmToMin(b[0]); });
+    for (var i = 0; i < r.length; i++) {
+      if (hmToMin(r[i][1]) <= hmToMin(r[i][0])) return "Each time range must end after it starts.";
+      if (i && hmToMin(r[i][0]) < hmToMin(r[i - 1][1])) return "Two time ranges overlap.";
+    }
+    return null;
+  }
+  function dayMinutes(ranges) {
+    return ranges.reduce(function (t, r) { return t + Math.max(0, hmToMin(r[1]) - hmToMin(r[0])); }, 0);
+  }
+  function hoursText(mins) {
+    var hh = Math.floor(mins / 60), mm = mins % 60;
+    return mm ? hh + " h " + mm + " m" : hh + " h";
+  }
 
-    function problems(ranges) {
-      var r = ranges.slice().sort(function (a, b) { return hmToMin(a[0]) - hmToMin(b[0]); });
-      for (var i = 0; i < r.length; i++) {
-        if (hmToMin(r[i][1]) <= hmToMin(r[i][0])) return "Each time range must end after it starts.";
-        if (i && hmToMin(r[i][0]) < hmToMin(r[i - 1][1])) return "Two time ranges overlap.";
-      }
-      return null;
+  function drawAvailability(panel, c, set) {
+    var saved = JSON.stringify(c.weekly || {});
+    var weekly = JSON.parse(saved);
+    var rows = h("div.week"), glance = h("div.glance"), total = h("span"), status = h("span.small.muted", "All changes saved");
+    var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save hours");
+    var discard = h("button.btn.ghost", { type: "button", hidden: true, onclick: function () { weekly = JSON.parse(saved); draw(); } }, "Discard");
+
+    function changed() {
+      var bad = Object.keys(weekly).some(function (d) { return rangesProblem(weekly[d] || []); });
+      var dirty = JSON.stringify(weekly) !== saved;
+      saveBtn.disabled = bad || !dirty;
+      discard.hidden = !dirty;
+      status.textContent = bad ? "Fix the highlighted day to save" : dirty ? "Unsaved changes" : "All changes saved";
+      status.className = "small " + (bad ? "bad-text" : dirty ? "warn-text" : "muted");
+      var mins = 0; DAYS.forEach(function (_, d) { mins += dayMinutes(weekly[d] || []); });
+      total.textContent = hoursText(mins) + " a week";
+      drawGlance();
     }
-    function dirty() {
-      var bad = Object.keys(weekly).some(function (d) { return problems(weekly[d] || []); });
-      saveBtn.disabled = bad;
-      note.textContent = bad ? "Fix the highlighted day first." : "Unsaved changes";
-      note.className = bad ? "small bad-text" : "small muted";
+
+    function drawGlance() {
+      // a 24-hour track per day, zoomed to the hours actually used (at least 6am – 8pm)
+      var lo = 360, hi = 1200;
+      DAYS.forEach(function (_, d) { (weekly[d] || []).forEach(function (r) { lo = Math.min(lo, hmToMin(r[0])); hi = Math.max(hi, hmToMin(r[1])); }); });
+      lo = Math.floor(lo / 120) * 120; hi = Math.ceil(hi / 120) * 120;
+      var span = hi - lo, pct = function (m) { return ((m - lo) / span * 100) + "%"; };
+      var ticks = []; for (var t = lo; t <= hi; t += span > 960 ? 240 : 120) ticks.push(t);
+      clear(glance);
+      glance.appendChild(h("div.gl-axis", h("span"), h("div.gl-ticks", ticks.map(function (t) {
+        return h("span", { style: "left:" + pct(t) }, t === 1440 ? "12a" : ((t / 60) % 12 || 12) + (t < 720 || t === 1440 ? "a" : "p"));
+      }))));
+      DAYS.forEach(function (name, d) {
+        var r = weekly[d] || [];
+        glance.appendChild(h("div.gl-row", { title: name + ": " + (r.length ? r.map(function (x) { return timeLabel(x[0]) + " – " + timeLabel(x[1]); }).join(", ") : "unavailable") },
+          h("span.gl-day" + (r.length ? "" : ".off"), name.slice(0, 3)),
+          h("div.gl-track",
+            ticks.slice(1, -1).map(function (t) { return h("i.gl-grid", { style: "left:" + pct(t) }); }),
+            r.map(function (x) {
+              var a = Math.max(lo, hmToMin(x[0])), b = Math.min(hi, hmToMin(x[1]));
+              return b > a ? h("i.gl-bar", { style: "left:" + pct(a) + ";width:" + ((b - a) / span * 100) + "%" }) : null;
+            }))));
+      });
     }
+
     function draw() {
       clear(rows);
       DAYS.forEach(function (name, d) {
         var key = String(d), ranges = weekly[key] = weekly[key] || [];
-        var err = problems(ranges);
-        var onBox = h("input", { type: "checkbox", checked: ranges.length > 0, "aria-label": name + " available", onchange: function (e) {
-          weekly[key] = e.target.checked ? [["09:00", "17:00"]] : []; draw(); dirty();
-        } });
-        var list = h("div.ranges", ranges.length ? ranges.map(function (r, i) {
-          return h("div.range",
-            timeSelect(r[0], 0, 1425, function (v) { r[0] = v; draw(); dirty(); }, name + " from"),
-            h("span.muted", "–"),
-            timeSelect(r[1], 15, 1440, function (v) { r[1] = v; draw(); dirty(); }, name + " until"),
-            h("button.icon-btn", { type: "button", title: "Remove these hours", "aria-label": "Remove " + timeLabel(r[0]) + " to " + timeLabel(r[1]),
-              onclick: function () { ranges.splice(i, 1); draw(); dirty(); } }, icon("x", 16)));
-        }) : h("span.muted.unavail", "Unavailable"));
+        var err = rangesProblem(ranges), on = ranges.length > 0;
+        var sw = h("label.switch.day-switch", h("input", { type: "checkbox", role: "switch", checked: on, "aria-label": name + " available", onchange: function (e) {
+          weekly[key] = e.target.checked ? [["09:00", "17:00"]] : []; draw();
+        } }));
         var copyBox = h("div.copy-box", { hidden: true });
-        var actions = h("div.day-actions",
-          h("button.icon-btn", { type: "button", title: "Add more hours", "aria-label": "Add hours on " + name, onclick: function () {
-            var last = ranges.length ? hmToMin(ranges[ranges.length - 1][1]) : null;
-            if (last === null) ranges.push(["09:00", "17:00"]);
-            else if (last >= 1440) return toast("This day already runs to midnight", true);
-            else ranges.push([minToHm(Math.min(last + 60, 1425)), minToHm(Math.min(last + 180, 1440))]);
-            draw(); dirty();
-          } }, icon("plus", 16)),
-          h("button.icon-btn", { type: "button", title: "Copy to other days", "aria-label": "Copy " + name + "'s hours to other days",
-            "aria-expanded": "false", onclick: function (e) {
-              copyBox.hidden = !copyBox.hidden; e.currentTarget.setAttribute("aria-expanded", String(!copyBox.hidden));
-              if (!copyBox.hidden) drawCopy();
-            } }, icon("copy", 16)));
+        function tools() { return h("span.range-tools", addBtn(), copyBtn2()); }
+        function addBtn() { return h("button.icon-btn", { type: "button", "data-tip": "Add hours", title: "Add another time range", "aria-label": "Add hours on " + name, onclick: function () {
+          var last = ranges.length ? hmToMin(ranges[ranges.length - 1][1]) : null;
+          if (last === null) ranges.push(["09:00", "17:00"]);
+          else if (last >= 1425) return toast("This day already runs to midnight", true);
+          else ranges.push([minToHm(Math.min(last + 60, 1410)), minToHm(Math.min(last + 180, 1440))]);
+          draw();
+        } }, icon("plus", 16)); }
+        function copyBtn2() { return h("button.icon-btn", { type: "button", title: "Copy these hours to other days", "aria-label": "Copy " + name + "'s hours to other days",
+          "aria-expanded": "false", disabled: !on, onclick: function (e) {
+            copyBox.hidden = !copyBox.hidden; e.currentTarget.setAttribute("aria-expanded", String(!copyBox.hidden));
+            if (!copyBox.hidden) drawCopy();
+          } }, icon("copy", 16)); }
         function drawCopy() {
-          var pick = h("select", { multiple: true, "data-placeholder": "Choose days…", "aria-label": "Copy to" },
+          var pick = h("select", { multiple: true, "data-placeholder": "Choose days…", "aria-label": "Copy to days" },
             DAYS.map(function (n, j) { return j === d ? null : h("option", { value: String(j) }, n); }));
-          clear(copyBox).appendChild(h("div.row",
-            h("span.small", "Copy " + name + "'s hours to"),
-            h("div", { style: "flex:1;min-width:220px" }, pick),
-            h("button.btn.sm", { type: "button", onclick: function () {
-              Array.prototype.forEach.call(pick.options, function (o) { if (o.selected) o.selected = false; });
-              ["0", "1", "2", "3", "4"].forEach(function (j) { if (+j !== d) pick.querySelector('option[value="' + j + '"]').selected = true; });
-              pick.dispatchEvent(new Event("change"));
-            } }, "Weekdays"),
-            h("button.btn.sm.primary", { type: "button", onclick: function () {
-              var to = Array.prototype.filter.call(pick.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
-              if (!to.length) return toast("Choose at least one day", true);
-              to.forEach(function (j) { weekly[j] = JSON.parse(JSON.stringify(ranges)); });
-              toast("Copied to " + to.length + " day" + (to.length > 1 ? "s" : "")); draw(); dirty();
-            } }, "Apply")));
+          function pickDays(list) {
+            Array.prototype.forEach.call(pick.options, function (o) { o.selected = list.indexOf(+o.value) !== -1; });
+            pick.dispatchEvent(new Event("change"));
+          }
+          clear(copyBox).appendChild(h("div.stack",
+            h("div.small", "Copy " + name + "'s hours to"),
+            pick,
+            h("div.row",
+              h("button.btn.sm", { type: "button", onclick: function () { pickDays([0, 1, 2, 3, 4]); } }, "Weekdays"),
+              h("button.btn.sm", { type: "button", onclick: function () { pickDays([0, 1, 2, 3, 4, 5, 6]); } }, "Every day"),
+              h("span.grow"),
+              h("button.btn.sm.ghost", { type: "button", onclick: function () { copyBox.hidden = true; } }, "Cancel"),
+              h("button.btn.sm.primary", { type: "button", onclick: function () {
+                var to = Array.prototype.filter.call(pick.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+                if (!to.length) return toast("Choose at least one day", true);
+                to.forEach(function (j) { weekly[j] = JSON.parse(JSON.stringify(ranges)); });
+                toast(name + "'s hours copied to " + to.length + " day" + (to.length > 1 ? "s" : "")); draw();
+              } }, "Copy hours"))));
         }
-        rows.appendChild(h("div.day-row" + (err ? ".err" : ""),
-          h("label.day-name", onBox, h("span", name)),
-          h("div.day-body", list, err ? h("p.small.bad-text", { style: "margin:6px 0 0" }, err) : null, copyBox),
-          actions));
+        var body = on ? h("div.ranges", ranges.map(function (r, i) {
+          return h("div.range",
+            timeSelect(r[0], 0, 1425, function (v) {
+              var len = hmToMin(r[1]) - hmToMin(r[0]);
+              r[0] = v;
+              if (hmToMin(r[1]) <= hmToMin(v)) r[1] = minToHm(Math.min(1440, hmToMin(v) + Math.max(len, 60)));  // keep the range valid
+              draw();
+            }, name + " from"),
+            h("span.range-sep", "to"),
+            timeSelect(r[1], hmToMin(r[0]) + 15, 1440, function (v) { r[1] = v; draw(); }, name + " until"),
+            h("button.icon-btn.rm", { type: "button", title: "Remove this time range",
+              "aria-label": "Remove " + timeLabel(r[0]) + " to " + timeLabel(r[1]) + " on " + name,
+              onclick: function () { ranges.splice(i, 1); draw(); } }, icon("x", 16)),
+            i === 0 ? tools() : null);
+        })) : h("div.range-off", h("span.unavail", "Unavailable"), tools());
+        rows.appendChild(h("div.day-row" + (on ? "" : ".off") + (err ? ".err" : ""),
+          h("div.day-name", sw, h("div.grow", h("b", name), h("span.small.muted", on ? hoursText(dayMinutes(ranges)) : "Closed")),
+            h("span.tools-phone", tools())),
+          h("div.day-body", body, err ? h("p.small.bad-text", { style: "margin:6px 0 0" }, err) : null, copyBox)));
       });
+      changed();
     }
+
+    var preset = h("select", { "data-placeholder": "Start from a preset…", "aria-label": "Start from a preset", onchange: function () {
+      var p = PRESETS[+preset.value]; if (!p) return;
+      var nextWeek = {};
+      DAYS.forEach(function (_, d) {
+        nextWeek[d] = p[1].days.indexOf(d) !== -1 ? JSON.parse(JSON.stringify(p[1].ranges)) : (d === 5 && p[1].sat ? JSON.parse(JSON.stringify(p[1].sat)) : []);
+      });
+      weekly = nextWeek; draw();
+      toast("Preset applied. Check it, then save.");
+      preset.value = "";
+    } }, h("option", { value: "" }, "Start from a preset…"), PRESETS.map(function (p, i) { return h("option", { value: String(i) }, p[0]); }));
+
     saveBtn.addEventListener("click", function (e) {
       busy(e.currentTarget, api("PUT", "/api/admin/calendar", { weekly: weekly }).then(function (c2) { toast("Hours saved"); set(c2); }));
     });
     draw();
-    panel.appendChild(h("section.card",
-      h("div.card-head", h("div", h("h2", "Weekly hours"),
-        h("p.muted.small", "When customers can book. Add more than one range for a day, e.g. 8–12 and 1–5 with lunch off.")),
-        c.weekly_custom ? h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
-          if (!confirm("Go back to following your office hours from your business profile?")) return;
-          busy(e.currentTarget, api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (c2) { toast("Following your office hours"); set(c2); }));
-        } }, "Use office hours") : null),
-      rows,
-      h("div.card-foot", note, saveBtn)));
-    panel.appendChild(timeOffCard(c, set));
+
+    panel.appendChild(h("div.avail",
+      h("section.card.avail-main",
+        h("div.card-head",
+          h("div", h("h2", "Weekly hours"),
+            h("p.muted.small", "When customers can book. Add several ranges to a day, e.g. 8–12 and 1–5 with lunch off.")),
+          h("div.preset", preset)),
+        h("div.avail-meta",
+          h("span.meta-pill", icon("clock", 14), total),
+          h("span.meta-pill", icon("globe", 14), (c.timezone || "").replace("_", " ")),
+          c.weekly_custom ? h("button.link-btn", { type: "button", onclick: function (e) {
+            if (!confirm("Go back to following the office hours in your business profile?")) return;
+            busy(e.currentTarget, api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (c2) { toast("Following your office hours"); set(c2); }));
+          } }, "Use my office hours instead") : h("span.meta-pill.soft", "From your office hours")),
+        rows,
+        h("div.save-bar", status, h("div.row", discard, saveBtn))),
+      h("div.avail-side",
+        h("section.card", h("div.card-head", h("div", h("h2", "Week at a glance"), h("p.muted.small", "Updates as you edit")) ), glance),
+        timeOffCard(c, set))));
   }
 
   function timeOffCard(c, set) {
@@ -1249,46 +1330,45 @@
       form.date = first.value; last.min = first.value; if (last.value && last.value < first.value) { last.value = ""; form.end_date = ""; }
     } });
     var last = h("input", { id: ids.to, type: "date", min: form.date, onchange: function () { form.end_date = last.value; } });
-    var hours = h("div.row", { hidden: true },
-      timeSelect(form.start, 0, 1425, function (v) { form.start = v; }, "Unavailable from"), h("span.muted", "–"),
+    var hours = h("div.range", { hidden: true },
+      timeSelect(form.start, 0, 1425, function (v) { form.start = v; }, "Unavailable from"), h("span.range-sep", "to"),
       timeSelect(form.end, 15, 1440, function (v) { form.end = v; }, "Unavailable until"));
-    var allDay = h("label.inline", h("input", { type: "checkbox", checked: true, onchange: function (e) {
-      form.all_day = e.target.checked; hours.hidden = form.all_day;
-    } }), "All day");
-    var noteIn = h("input", { id: ids.note, type: "text", maxlength: 80, placeholder: "e.g. Holiday, dentist, training (only you see this)",
+    var allDay = switchEl("All day", true, function (e) { form.all_day = e.target.checked; hours.hidden = form.all_day; });
+    var noteIn = h("input", { id: ids.note, type: "text", maxlength: 80, placeholder: "Holiday, dentist, training…",
       oninput: function () { form.note = noteIn.value; } });
-    var add = h("button.btn.primary", { type: "submit" }, icon("plus", 15), "Add time off");
+    var add = h("button.btn.primary", { type: "submit" }, "Add time off");
+    var formBox = h("form.off-form", { hidden: true, onsubmit: function (e) {
+      e.preventDefault();
+      var body = { date: form.date, end_date: form.end_date || null, all_day: form.all_day, note: form.note };
+      if (!form.all_day) { body.start = form.start; body.end = form.end; }
+      busy(add, api("POST", "/api/admin/calendar/time-off", body).then(function (c2) { toast("Time off added"); set(c2); }));
+    } },
+      h("div.off-grid",
+        h("div.field", h("label", { for: ids.from }, "From"), first),
+        h("div.field", h("label", { for: ids.to }, "Until", h("span.help", "Optional")), last)),
+      h("div.field", allDay, hours),
+      h("div.field", h("label", { for: ids.note }, "Note", h("span.help", "Only you see this")), noteIn),
+      h("div.row.end", h("button.btn.ghost", { type: "button", onclick: function () { formBox.hidden = true; openBtn.hidden = false; } }, "Cancel"), add));
+    var openBtn = h("button.btn.sm", { type: "button", onclick: function () { formBox.hidden = false; openBtn.hidden = true; first.focus(); } }, icon("plus", 14), "Add");
 
+    function dateBadge(isoDate) {
+      var d = new Date(isoDate + "T00:00:00");
+      return h("span.date-badge", h("small", d.toLocaleDateString(undefined, { month: "short" })), h("b", String(d.getDate())));
+    }
     var list = (c.time_off || []).length ? h("ul.off-list", c.time_off.map(function (t) {
       var range = t.end_date ? dayLabel(t.date) + " – " + dayLabel(t.end_date) : dayLabel(t.date, true);
-      return h("li",
-        h("span.off-ic", icon("cal", 16)),
-        h("div.grow", h("b", range),
-          h("div.muted.small", (t.all_day ? "All day" : timeLabel(t.start) + " – " + timeLabel(t.end) + (t.end_date ? " each day" : ""))
-            + (t.note ? " · " + t.note : ""))),
-        h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+      return h("li", dateBadge(t.date),
+        h("div.grow", h("b", t.note || "Unavailable"),
+          h("div.muted.small", range + " · " + (t.all_day ? "All day" : timeLabel(t.start) + " – " + timeLabel(t.end) + (t.end_date ? " each day" : "")))),
+        h("button.icon-btn.rm", { type: "button", title: "Remove", "aria-label": "Remove time off on " + range, onclick: function (e) {
           busy(e.currentTarget, api("DELETE", "/api/admin/calendar/time-off/" + encodeURIComponent(t.id)).then(function (c2) { toast("Removed"); set(c2); }));
-        } }, "Remove"));
-    })) : h("p.muted.small", "No time off planned.");
+        } }, icon("x", 16)));
+    })) : h("p.muted.small.off-empty", "Nothing planned. Add holidays or appointments and the assistant won't book over them.");
 
     return h("section.card",
       h("div.card-head", h("div", h("h2", "Time off"),
-        h("p.muted.small", "Days or hours you can't take bookings, outside your usual schedule. "
-          + "They're blocked for the assistant and appear as \"Unavailable\" in your subscribed calendar."))),
-      list,
-      h("form.off-form", { onsubmit: function (e) {
-        e.preventDefault();
-        var body = { date: form.date, end_date: form.end_date || null, all_day: form.all_day, note: form.note };
-        if (!form.all_day) { body.start = form.start; body.end = form.end; }
-        busy(add, api("POST", "/api/admin/calendar/time-off", body).then(function (c2) { toast("Time off added"); set(c2); }));
-      } },
-        h("h3", "Add time off"),
-        h("div.off-grid",
-          h("div.field", h("label", { for: ids.from }, "From"), first),
-          h("div.field", h("label", { for: ids.to }, "Until", h("span.help", "Blank for a single day")), last),
-          h("div.field", h("label", { for: ids.note }, "Note"), noteIn)),
-        h("div.row", allDay, hours),
-        h("div.row.end", add)));
+        h("p.muted.small", "Blocked for bookings and shown as \"Unavailable\" in your calendar.")), openBtn),
+      formBox, list);
   }
 
   function drawAgenda(panel, c) {

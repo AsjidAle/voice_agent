@@ -79,7 +79,9 @@ class SecurityHeaders:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         if path.startswith("/admin") or path == "/":
             extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
-                      (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()")]
+                      (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()"),
+                      # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
+                      (b"cache-control", b"no-cache")]
         elif path.startswith("/demo"):
             extra.append((b"content-security-policy", b"frame-ancestors 'self'"))
         elif path.startswith("/api/admin") or path.startswith("/api/tenants"):
