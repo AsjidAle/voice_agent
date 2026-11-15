@@ -21,6 +21,7 @@ PRIVACY_EMAIL = os.environ.get("PRIVACY_EMAIL", "privacy@reyoz.com")
 LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
 LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
 LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
+DEMO_PUBLIC_KEY = os.environ.get("DEMO_PUBLIC_KEY", "")   # a demo business's pk_ key: its live widget loads on the home page
 
 # llama.cpp server (OpenAI-compatible). The agent works without it: strict mode never calls it,
 # and ingestion falls back to rules-only extraction.

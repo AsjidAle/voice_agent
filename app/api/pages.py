@@ -528,14 +528,14 @@ for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookie
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 def robots():
     app = config.PUBLIC_URL.rstrip("/")
-    return ("User-agent: *\nAllow: /legal\nAllow: /admin/$\nDisallow: /api/\nDisallow: /platform/\nDisallow: /media/\n"
+    return ("User-agent: *\nAllow: /$\nAllow: /legal\nAllow: /admin/$\nDisallow: /api/\nDisallow: /platform/\nDisallow: /media/\n"
             f"Disallow: /demo/\n\nSitemap: {app}/sitemap.xml\n")
 
 
 @router.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     app = config.PUBLIC_URL.rstrip("/")
-    urls = [(f"{app}/admin/", "monthly", "0.8"), (f"{app}/legal", "monthly", "0.5")] + \
+    urls = [(f"{app}/", "weekly", "1.0"), (f"{app}/admin/", "monthly", "0.6"), (f"{app}/legal", "monthly", "0.5")] + \
            [(f"{app}/legal/{s}", "yearly", "0.4") for s in ORDER]
     body = "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{UPDATED.isoformat()}</lastmod><changefreq>{f}</changefreq>"
                    f"<priority>{p}</priority></url>" for u, f, p in urls)

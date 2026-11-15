@@ -144,7 +144,7 @@ Static
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
-from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, security
@@ -156,6 +156,7 @@ from .api import voice_settings
 from .api import voice_clone
 from .api import playground
 from .api import pages
+from .api import landing
 from .api import accounts as accounts_api
 from .api import billing as billing_api
 from .api import platform as platform_api
@@ -210,6 +211,7 @@ app.include_router(twilio_routes.router)
 app.include_router(billing_api.router)
 app.include_router(platform_api.router)
 app.include_router(pages.router)
+app.include_router(landing.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")
@@ -228,11 +230,6 @@ def widget_js():
 def widget_call_js():
     return FileResponse(config.STATIC_DIR / "widget-call.js", media_type="application/javascript",
                         headers={"Cache-Control": "public, max-age=300, must-revalidate"})
-
-
-@app.get("/", include_in_schema=False)
-def home():
-    return RedirectResponse("/admin/")
 
 
 @app.get("/health")
