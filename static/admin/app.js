@@ -3854,9 +3854,8 @@
   function viewSettings() {
     refreshMe().then(function (t) {
       clear(main);
-      var nameId = uid(), voiceId = uid(), domId = uid();
+      var nameId = uid(), domId = uid();
       var name = h("input", { id: nameId, type: "text", value: t.name || "" });
-      var voice = h("input", { id: voiceId, type: "text", value: t.voice || "" });
       var domains = h("textarea", { id: domId, rows: 3 }); domains.value = (t.domains || []).join("\n");
       var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
       var region = t.region || "uk";
@@ -3866,7 +3865,7 @@
         h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(save, api("PATCH", "/api/admin/settings", {
-            name: name.value, voice: voice.value || null, region: region, strict_mode: strict,
+            name: name.value, region: region, strict_mode: strict,
             domains: domains.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean)
           }).then(function () { toast("Settings saved"); return refreshMe(); }));
         } },
@@ -3876,7 +3875,6 @@
               region = r; voice.value = (t.voices || {})[r] || voice.value;
             } }), r.toUpperCase());
           }))),
-          h("div.field", h("label", { for: voiceId }, "Voice", h("span.help", "Kokoro voice id, e.g. bf_emma (UK) or af_heart (US)")), voice),
           h("div.field", h("label", { for: domId }, "Websites the chat button works on", h("span.help", "One per line. www. is added for you.")), domains),
           h("div.field", h("label", null, "Strict mode", h("span.help", "Strict: only approved answers, profile facts or “I'll get the team to call you”. Never AI-written answers.")),
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
