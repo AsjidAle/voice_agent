@@ -95,7 +95,7 @@
 
   // ---------- routing ----------
   var routes = {
-    start: viewStart, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
+    start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
     settings: viewSettings
@@ -105,7 +105,7 @@
     timers.forEach(clearInterval); timers = [];
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
-    var name = parts[0] || (token ? "progress" : "start");
+    var name = parts[0] || (token ? "overview" : "start");
     if (!token && name !== "start") name = "start";
     document.getElementById("top").hidden = !token;
     document.getElementById("nav").hidden = !token;
@@ -113,7 +113,7 @@
       a.getAttribute("href") === "#/" + name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
     });
     clear(main);
-    (routes[name] || viewProgress)(parts.slice(1));
+    (routes[name] || viewOverview)(parts.slice(1));
     main.focus({ preventScroll: true });
   }
   window.addEventListener("hashchange", route);
@@ -124,7 +124,9 @@
     return api("GET", "/api/admin/me").then(function (data) {
       me = data;
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
-      document.getElementById("kb-version").textContent = data.kb_version ? "Live: v" + data.kb_version : "Not published yet";
+      var kb = document.getElementById("kb-version");
+      kb.textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft, not published";
+      kb.className = "kb " + (data.kb_version ? "live" : "draft");
       document.querySelectorAll("[data-count]").forEach(function (el) {
         var n = (data.counts || {})[el.getAttribute("data-count")];
         el.textContent = n ? String(n) : "";
@@ -178,7 +180,7 @@
     var loginBtn = h("button.btn", { type: "submit" }, "Log in");
     var loginForm = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
-      busy(loginBtn, login(tok.value.trim()).then(function () { go("progress"); })
+      busy(loginBtn, login(tok.value.trim()).then(function () { go("overview"); })
         .catch(function (err) { token = null; store(TOKEN_KEY, null); throw err; }));
     } },
       h("h2", { style: "margin-top:0" }, "Already set up?"),
@@ -216,7 +218,8 @@
 
   function viewProgress() {
     var box = h("div");
-    main.appendChild(h("div", header("Setting up your assistant", "This usually takes a few minutes. You can leave this page and come back."), box));
+    main.appendChild(h("div", header("Website reading", "We read your website to learn your services, area, hours and prices. "
+      + "It usually takes a few minutes; you can leave this page and come back."), box));
     var again = h("button.btn", { type: "button", onclick: function (e) {
       busy(e.currentTarget, api("POST", "/api/admin/recrawl").then(function (r) {
         toast(r.message || "Reading your website again"); poll();
@@ -267,6 +270,258 @@
         h("a.btn", { href: "#/answers" }, "Review answers"), again) : null,
       failed ? h("div.row", again, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
     if (finished || failed) { timers.forEach(clearInterval); timers = []; refreshMe().catch(function () {}); }
+  }
+
+  // ---------- Icons (stroke, 24px grid) ----------
+  var ICONS = {
+    home: "M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9",
+    lead: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M19 8v6M22 11h-6",
+    phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
+    chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12",
+    help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+    profile: "M4 5h16v14H4zM8 10h.01M11 10h5M8 14h.01M11 14h5",
+    book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
+    wave: "M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h0",
+    play: "M6 4l14 8-14 8z",
+    cal: "M4 6h16v15H4zM4 10h16M8 3v5M16 3v5",
+    fwd: "M15 5l6 6-6 6M21 11H9a6 6 0 0 0-6 6v2",
+    code: "M8 7l-5 5 5 5M16 7l5 5-5 5",
+    brush: "M12 21a9 9 0 1 1 0-18c5 0 9 3.6 9 8 0 2.5-2 4-4.5 4H15a2 2 0 0 0-1.5 3.3A1.6 1.6 0 0 1 12 21M7.5 11h.01M10.5 7h.01M15 7.5h.01",
+    globe: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18",
+    shield: "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z",
+    gear: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1",
+    check: "M5 12.5l4.5 4.5L19 7.5",
+    alert: "M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0",
+    arrow: "M9 6l6 6-6 6",
+    clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
+    spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"
+  };
+  function icon(name, size) {
+    var s = size || 18;
+    return h("span.icon", { "aria-hidden": "true", html: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+      + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>' });
+  }
+  document.querySelectorAll("#nav a[data-ic]").forEach(function (a) { a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild); });
+
+  // ---------- Overview (dashboard home) ----------
+  var OV_DAYS_KEY = "va_ov_days";
+
+  function viewOverview() {
+    var days = read(OV_DAYS_KEY) === "30" ? 30 : 7;
+    var body = h("div.ov", h("div.ov-skel", h("div.skel"), h("div.skel"), h("div.skel"), h("div.skel")));
+    var seg = h("div.seg", { role: "group", "aria-label": "Period" }, [7, 30].map(function (d) {
+      return h("button", { type: "button", "aria-pressed": String(d === days), onclick: function () {
+        days = d; store(OV_DAYS_KEY, String(d));
+        seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === "Last " + d + " days")); });
+        load();
+      } }, "Last " + d + " days");
+    }));
+    var hour = new Date().getHours();
+    var hello = (hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening");
+    main.appendChild(h("div",
+      h("div.ov-head",
+        h("div", h("h1", hello), h("p.muted", "Here's how your receptionist is doing for " + ((me && me.display_name) || "your business") + ".")),
+        h("div.row", seg, h("a.btn", { href: "#/test" }, icon("play", 15), "Try it"))),
+      body));
+
+    var inflight = false;
+    function load() {
+      if (inflight) return; inflight = true;
+      api("GET", "/api/admin/overview?days=" + days).then(function (d) { renderOverview(body, d); })
+        .catch(fail).then(function () { inflight = false; });
+    }
+    load();
+    timers.push(setInterval(function () { if (!document.hidden) load(); }, 15000));
+  }
+
+  function fmtDelta(k) {
+    if (k.previous == null) return null;
+    var a = k.value || 0, b = k.previous || 0;
+    if (!a && !b) return h("span.delta.flat", "No change");
+    if (!b) return h("span.delta.up", "▲ from 0");
+    var pct = Math.round(((a - b) / b) * 100);
+    return h("span.delta." + (pct > 0 ? "up" : pct < 0 ? "down" : "flat"),
+      (pct > 0 ? "▲ " : pct < 0 ? "▼ " : "") + Math.abs(pct) + "%");
+  }
+
+  function ago(iso) {
+    var t = new Date(iso).getTime(); if (isNaN(t)) return "";
+    var s = Math.round((Date.now() - t) / 1000);
+    if (s < 60) return "just now";
+    if (s < 3600) return Math.floor(s / 60) + " min ago";
+    if (s < 86400) return Math.floor(s / 3600) + " h ago";
+    if (s < 7 * 86400) return Math.floor(s / 86400) + " d ago";
+    return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  }
+
+  function renderOverview(box, d) {
+    clear(box);
+    var k = d.kpis, prevLabel = "vs previous " + d.days + " days";
+
+    // website reading in progress or failed: show it first
+    var crawl = d.crawl;
+    if (!crawl) {
+      box.appendChild(h("div.card.banner",
+        h("div.banner-ic", icon("globe", 20)),
+        h("div.grow", h("b", "Let's read your website"), h("p.muted.small", "It takes a few minutes and fills in your profile and starter answers.")),
+        h("button.btn.primary", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); go("progress"); }));
+        } }, "Read my website")));
+    } else if (crawl.status === "running" || crawl.status === "queued") {
+      var p = crawl.progress || {}, idx = STAGES.findIndex(function (s) { return s[0] === p.stage; });
+      var pct = Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
+      box.appendChild(h("a.card.banner.link", { href: "#/progress" },
+        h("div.banner-ic.spin", icon("spark", 20)),
+        h("div.grow", h("b", "Reading your website · " + pct + "%"),
+          h("p.muted.small", idx >= 0 ? STAGES[idx][1] + (p.total ? " (" + p.done + " of " + p.total + ")" : "") : "Starting…"),
+          h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" }))),
+        icon("arrow")));
+    } else if (crawl.status === "error") {
+      box.appendChild(h("a.card.banner.bad.link", { href: "#/progress" },
+        h("div.banner-ic", icon("alert", 20)),
+        h("div.grow", h("b", "We couldn't read your website"), h("p.small", crawl.message || "Open for details and try again.")),
+        icon("arrow")));
+    }
+
+    // setup checklist, until everything is done
+    var list = d.checklist || [], done = list.filter(function (c) { return c.done; }).length;
+    if (done < list.length) {
+      var next = list.filter(function (c) { return !c.done; })[0];
+      box.appendChild(h("section.card.setup", { "aria-labelledby": "setup-h" },
+        h("div.setup-head",
+          ring(done / list.length, done + "/" + list.length),
+          h("div.grow", h("h2", { id: "setup-h" }, "Finish setting up"),
+            h("p.muted.small", done === 0 ? "A few steps and your assistant is ready for customers."
+              : (list.length - done) + " step" + (list.length - done > 1 ? "s" : "") + " left. Next: " + next.label.toLowerCase() + ".")),
+          h("a.btn.primary", { href: next.href }, next.label)),
+        h("ol.setup-list", list.map(function (c) {
+          return h("li", { class: c.done ? "done" : "" },
+            h("a", { href: c.href },
+              h("span.tick", c.done ? icon("check", 14) : null),
+              h("span.grow", c.label),
+              c.note && !c.done ? h("span.badge.warn", c.note) : null,
+              c.done ? h("span.muted.small", "Done") : icon("arrow", 16)));
+        }))));
+    }
+
+    // KPIs
+    var tiles = [
+      ["Conversations", k.conversations, "chat", "#/conversations"],
+      ["Leads captured", k.leads, "lead", "#/leads"],
+      ["Calls answered", k.calls, "phone", "#/calls", k.call_minutes.value + " min talked"],
+      ["Bookings", k.bookings, "cal", "#/calendar"],
+      ["Answered by AI", k.answer_rate, "spark", "#/unanswered",
+        k.answer_rate.replies ? k.answer_rate.replies + " replies" : "No replies yet", true],
+      ["Emergencies", k.emergencies, "alert", "#/leads"]
+    ];
+    box.appendChild(h("div.kpis", tiles.map(function (t) {
+      var val = t[1].value == null ? "–" : t[5] ? t[1].value + "%" : String(t[1].value);
+      return h("a.kpi", { href: t[3] },
+        h("div.kpi-top", h("span.muted.small", t[0]), h("span.kpi-ic", icon(t[2], 16))),
+        h("div.kpi-val", val),
+        h("div.kpi-foot", t[5] ? null : fmtDelta(t[1]), h("span.muted.small", t[4] || (t[5] ? "" : prevLabel))));
+    })));
+
+    // chart + activity
+    box.appendChild(h("div.ov-grid",
+      h("section.card", { "aria-labelledby": "act-h" },
+        h("div.card-head", h("div", h("h2", { id: "act-h" }, "Conversations per day"),
+          h("p.muted.small", k.conversations.value + " in the last " + d.days + " days · " + k.leads.value + " became leads"))),
+        barChart(d.series)),
+      h("section.card", { "aria-labelledby": "feed-h" },
+        h("div.card-head", h("h2", { id: "feed-h" }, "Recent activity"), h("a.small", { href: "#/leads" }, "View all")),
+        d.activity.length ? h("ul.feed", d.activity.map(function (a) {
+          var ic = a.kind === "lead" ? (a.urgency === "emergency" ? "alert" : "lead") : a.kind === "call" ? "phone" : "cal";
+          var what = a.kind === "lead" ? (a.urgency === "emergency" ? "Urgent lead" : "New lead")
+            : a.kind === "call" ? (a.live ? "Live call" : "Call answered") : "Booking";
+          return h("li", h("a", { href: a.href },
+            h("span.feed-ic." + (a.urgency === "emergency" ? "bad" : a.kind), icon(ic, 15)),
+            h("span.grow", h("b", what), a.title && a.kind !== "call" ? " · " + a.title : "",
+              a.text ? h("span.feed-sub", a.kind === "booking" && a.start ? a.text + " · " + when(a.start) : a.text) : null),
+            h("span.muted.small.nowrap", a.live ? h("span.badge.ok", "Live") : ago(a.at))));
+        })) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
+
+    // knowledge + questions to answer
+    var kn = d.knowledge;
+    box.appendChild(h("div.ov-grid.even",
+      h("section.card", { "aria-labelledby": "kn-h" },
+        h("div.card-head", h("h2", { id: "kn-h" }, "What your assistant knows"),
+          h("span.kb " + (kn.kb_version ? "live" : "draft"), kn.kb_version ? "Live · v" + kn.kb_version : "Draft")),
+        h("div.mini-stats",
+          [["Pages read", kn.pages], ["Passages", kn.chunks], ["Approved answers", kn.answers]].map(function (s) {
+            return h("div", h("b", String(s[1] || 0)), h("span.muted.small", s[0]));
+          })),
+        h("p.muted.small", { style: "margin:12px 0 0" },
+          crawl && crawl.finished_at ? "Website last read " + ago(crawl.finished_at) + ". " : "",
+          h("a", { href: "#/progress" }, "Read it again"))),
+      h("section.card", { "aria-labelledby": "uq-h" },
+        h("div.card-head", h("h2", { id: "uq-h" }, "Questions it couldn't answer"), h("a.small", { href: "#/unanswered" }, "Answer them")),
+        d.unanswered.length ? h("ul.qlist", d.unanswered.map(function (q) {
+          return h("li", h("span.grow", "“" + q.question + "”"), h("span.badge", q.count + "×"));
+        })) : h("p.muted.small", "Nothing waiting. When a customer asks something it doesn't know, it lands here so you can add the answer."))));
+  }
+
+  /** Circular progress for the setup checklist. */
+  function ring(frac, label) {
+    var r = 20, c = 2 * Math.PI * r;
+    return h("div.ring", { role: "img", "aria-label": label + " steps done", html:
+      '<svg width="52" height="52" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="' + r + '" fill="none" stroke="var(--line)" stroke-width="5"/>'
+      + '<circle cx="26" cy="26" r="' + r + '" fill="none" stroke="var(--accent)" stroke-width="5" stroke-linecap="round" stroke-dasharray="'
+      + (c * frac).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 26 26)"/></svg><span>' + label + '</span>' });
+  }
+
+  /** Single-series bar chart (conversations per day) with a hover tooltip and a hidden table. */
+  function barChart(series) {
+    var W = main.clientWidth < 640 ? 360 : 640, H = W < 640 ? 180 : 200, padL = 28, padB = 22, padT = 10;
+    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s.conversations; })));
+    var step = max <= 4 ? 1 : Math.ceil(max / 4);
+    var top = step * Math.ceil(max / step);
+    var n = series.length, slot = (W - padL) / n, bw = Math.max(4, Math.min(28, slot - 2));
+    var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" aria-hidden="true">';
+    for (var g = 0; g <= top; g += step) {
+      svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" class="grid"/>'
+        + '<text x="' + (padL - 6) + '" y="' + (y(g) + 4) + '" class="axis" text-anchor="end">' + g + '</text>';
+    }
+    var labelEvery = n > 10 ? 5 : 1;
+    series.forEach(function (s, i) {
+      var x = padL + i * slot + (slot - bw) / 2, v = s.conversations, yy = y(v), hgt = H - padB - yy;
+      if (v > 0) {
+        var r = Math.min(4, bw / 2, hgt);
+        svg += '<path class="bar" d="M' + x + ',' + (H - padB) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy
+          + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yy + ' ' + (x + bw) + ',' + (yy + r) + 'V' + (H - padB) + 'Z"/>';
+      }
+      if (i % labelEvery === 0 || i === n - 1) {
+        var dt = new Date(s.day + "T00:00:00");
+        svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" class="axis" text-anchor="middle">'
+          + (n > 10 ? dt.getDate() + "/" + (dt.getMonth() + 1) : dt.toLocaleDateString(undefined, { weekday: "short" })) + '</text>';
+      }
+    });
+    svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + (H - padB) + '" y2="' + (H - padB) + '" class="base"/></svg>';
+
+    var tip = h("div.tip", { hidden: true });
+    var hit = h("div.chart-hit");
+    var wrap = h("div.chart", { html: svg }, hit, tip);
+    series.forEach(function (s, i) {
+      hit.appendChild(h("span", { style: "left:" + ((padL + i * slot) / W * 100) + "%;width:" + (slot / W * 100) + "%",
+        tabindex: "0", "aria-label": s.day + ": " + s.conversations + " conversations, " + s.leads + " leads, " + s.calls + " calls",
+        onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide }));
+      function show(e) {
+        var dt = new Date(s.day + "T00:00:00");
+        clear(tip).appendChild(h("div", h("b", dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })),
+          h("div", s.conversations + " conversation" + (s.conversations === 1 ? "" : "s")),
+          h("div.muted", s.leads + " lead" + (s.leads === 1 ? "" : "s") + " · " + s.calls + " call" + (s.calls === 1 ? "" : "s"))));
+        tip.hidden = false;
+        var pct = (padL + (i + 0.5) * slot) / W * 100;
+        tip.style.left = Math.min(85, Math.max(15, pct)) + "%";
+        e.currentTarget.classList.add("on");
+      }
+      function hide(e) { tip.hidden = true; e.currentTarget.classList.remove("on"); }
+    });
+    var table = h("details.small.chart-table", h("summary.muted", "Show as table"),
+      h("table", h("thead", h("tr", h("th", "Day"), h("th", "Conversations"), h("th", "Leads"), h("th", "Calls"))),
+        h("tbody", series.map(function (s) { return h("tr", h("td", s.day), h("td", s.conversations), h("td", s.leads), h("td", s.calls)); }))));
+    return h("div", wrap, table);
   }
 
   // ---------- Business profile ----------
