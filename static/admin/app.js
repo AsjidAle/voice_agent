@@ -1638,6 +1638,15 @@
 
   function viewLeads() {
     var leads = [], tab = "all", query = "", urgency = "", channel = "", sortKey = "created_at", sortDir = -1;
+    var mode = read("leads-view") === "list" ? "list" : "board";
+    var canMove = !me || !me.role || me.role !== "rep";
+    var modeSeg = h("div.seg", { role: "group", "aria-label": "Show leads as" }, [["board", "Board"], ["list", "List"]].map(function (o) {
+      return h("button", { type: "button", "aria-pressed": String(mode === o[0]), onclick: function () {
+        mode = o[0]; store("leads-view", mode);
+        modeSeg.querySelectorAll("button").forEach(function (b, i) { b.setAttribute("aria-pressed", String(["board", "list"][i] === mode)); });
+        draw();
+      } }, o[1]);
+    }));
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
     var urgSel = h("select", { "aria-label": "Urgency", "data-placeholder": "Any urgency", "data-clearable": "", onchange: function () { urgency = urgSel.value; draw(); } },
       h("option", { value: "" }, "Any urgency"), Object.keys(URGENCY).map(function (k) { return h("option", { value: k }, URGENCY[k][0]); }));
@@ -1649,7 +1658,7 @@
       downloadCsv("leads.csv", rows);
     } }, icon("download", 15), "Export CSV");
     main.appendChild(h("div",
-      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [exportBtn]),
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
       kpiBox,
       h("div.card.table-card",
         h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
@@ -1660,7 +1669,7 @@
       return leads.filter(function (l) {
         var f = l.fields || {};
         var hay = [f.name, f.phone, f.email, f.postcode, f.job, l.summary].join(" ").toLowerCase();
-        return (tab === "all" || l.status === tab) && (!urgency || l.urgency === urgency) && (!channel || l.channel === channel) && (!query || hay.indexOf(query) !== -1);
+        return (mode === "board" || tab === "all" || l.status === tab) && (!urgency || l.urgency === urgency) && (!channel || l.channel === channel) && (!query || hay.indexOf(query) !== -1);
       }).sort(function (a, b) {
         var va = sortVal(a), vb = sortVal(b);
         return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
@@ -1687,11 +1696,13 @@
         ["Emergencies", count(function (l) { return l.urgency === "emergency" && l.status === "new"; }), "alert", "not contacted yet"],
         ["Won", count(function (l) { return l.status === "won"; }), "check", leads.length ? Math.round(count(function (l) { return l.status === "won"; }) / leads.length * 100) + "% of all leads" : "—"]
       ]));
-      clear(tabsBox).appendChild(filterTabs([["all", "All", leads.length]].concat(Object.keys(LEAD_STATUS).map(function (k) {
+      clear(tabsBox);
+      if (mode === "list") tabsBox.appendChild(filterTabs([["all", "All", leads.length]].concat(Object.keys(LEAD_STATUS).map(function (k) {
         return [k, LEAD_STATUS[k][0], count(function (l) { return l.status === k; })];
       })), tab, function (t) { tab = t; draw(); }));
       var rows = filtered();
       clear(tableBox);
+      if (rows.length && mode === "board") return tableBox.appendChild(board(rows));
       if (!rows.length) {
         tableBox.appendChild(leads.length ? emptyState("search", "No leads match", "Try another filter or search.")
           : emptyState("lead", "No leads yet", "When a customer leaves their details in chat or on a call, they show up here.",
@@ -1718,6 +1729,49 @@
             h("td", channelEl(l.channel)),
             h("td.nowrap", h("span", { title: when(l.created_at) }, ago(l.created_at))));
         })))));
+    }
+
+    /** Move a lead to another status straight away; put it back if the save fails. */
+    function moveLead(l, status) {
+      if (!status || l.status === status) return;
+      var before = l.status;
+      l.status = status; draw();
+      api("PATCH", "/api/admin/leads/" + l._id, { status: status }).then(function (nl) {
+        Object.assign(l, nl); toast("Moved to " + LEAD_STATUS[status][0].toLowerCase()); refreshMe().catch(function () {});
+      }).catch(function (e) { l.status = before; draw(); fail(e); });
+    }
+
+    function board(rows) {
+      var keys = Object.keys(LEAD_STATUS), dragging = null;
+      return h("div.lb", keys.map(function (k) {
+        var items = rows.filter(function (l) { return (l.status || "new") === k; });
+        var col = h("section.lb-col", { "aria-label": LEAD_STATUS[k][0],
+          ondragover: function (e) { if (!dragging) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("over"); },
+          ondragleave: function (e) { if (!col.contains(e.relatedTarget)) col.classList.remove("over"); },
+          ondrop: function (e) { e.preventDefault(); col.classList.remove("over"); if (dragging) moveLead(dragging, k); } },
+          h("header.lb-head", h("span.status-pill." + LEAD_STATUS[k][1], LEAD_STATUS[k][0]), h("span.lb-count", String(items.length))),
+          h("div.lb-list", items.length ? items.map(function (l) {
+            var f = l.fields || {}, u = URGENCY[l.urgency];
+            var card = h("article.lb-card", { tabindex: "0", draggable: canMove ? "true" : "false",
+              title: canMove ? "Drag to another column to change its status" : null,
+              ondragstart: function (e) { dragging = l; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l._id); },
+              ondragend: function () { dragging = null; card.classList.remove("dragging"); },
+              onclick: function () { openLead(l); },
+              onkeydown: function (e) {
+                if (e.key === "Enter") openLead(l);
+                var i = keys.indexOf(l.status || "new");   // Alt + arrow keys move it between columns
+                if (canMove && e.altKey && e.key === "ArrowRight" && i < keys.length - 1) moveLead(l, keys[i + 1]);
+                if (canMove && e.altKey && e.key === "ArrowLeft" && i > 0) moveLead(l, keys[i - 1]);
+              } },
+              h("div.lb-top", avatarEl(f.name), h("div.lb-who", h("b", f.name || "Unnamed"),
+                f.phone ? h("a.small", { href: "tel:" + f.phone, draggable: "false", onclick: function (e) { e.stopPropagation(); } }, f.phone) : h("span.small.muted", "No phone"))),
+              h("p.lb-job", f.job || l.summary || "—"),
+              h("div.lb-meta", u ? h("span.path-pill." + u[1], u[0]) : null, channelEl(l.channel),
+                h("span.small.muted", { title: when(l.created_at) }, ago(l.created_at))));
+            return card;
+          }) : h("p.lb-empty", canMove ? "Drop a lead here" : "None")));
+        return col;
+      }));
     }
 
     function openLead(l) {
