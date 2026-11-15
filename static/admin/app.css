@@ -1187,3 +1187,8 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .pf-grid > .field > input, .pf-grid > .field > textarea, .pf-grid > .field > .rs, .pf-grid > .field > .hours-sum { margin-top: auto; }
 /* the dropdown's own search box never gets the text-input frame */
 .rs .rs-input, .rs .rs-input:hover, .rs .rs-input:focus { border: 0 !important; box-shadow: none !important; background: transparent !important; outline: none; }
+/* forms in a grid: boxes line up even when only some fields have a hint; dropdowns match text boxes */
+.grid2 { align-items: stretch; }
+.grid2 > .field { display: flex; flex-direction: column; }
+.grid2 > .field > input, .grid2 > .field > textarea, .grid2 > .field > .rs { margin-top: auto; }
+.rs-control { min-height: 40px; }

@@ -3043,13 +3043,13 @@
       return h("div.field", h("label", { for: id }, humanise(k) + (k === "on_call" ? " mobile" : " number")),
         h("input", { id: id, type: "tel", value: model.numbers[k] || "", oninput: function (e) { model.numbers[k] = e.target.value.trim(); } }));
     }));
-    var hoursId = uid(), secsId = uid();
-    var hours = h("input", { id: hoursId, type: "text", value: (profile.office_hours || {}).value || "", placeholder: "Mon–Fri 8am–5pm, Sat 9am–1pm",
-      oninput: function (e) { hoursEdit = e.target.value; } });
+    var secsId = uid();
+    var hours = hoursField({ key: "office_hours", label: "Office hours" }, profile.office_hours);
     var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads"].indexOf(k) < 0; });
     main.appendChild(h("section.card",
       h("h2", { style: "margin-top:0" }, "Phone numbers"), numbers,
-      h("div.field", h("label", { for: hoursId }, "Office hours", h("span.help", "Also used in your answers. Same as in your Business profile.")), hours),
+      hours,
+      h("p.small.muted", { style: "margin:-6px 0 14px" }, "\u201cOffice hours\u201d rules below use these times. They're the same hours as in your Business profile."),
       "no_answer_seconds" in model ? h("div.field", { style: "max-width:240px" },
         h("label", { for: secsId }, "Ring for (seconds)", h("span.help", "Then take a message and text you")),
         h("input", { id: secsId, type: "number", min: 5, max: 60, value: String(model.no_answer_seconds),
