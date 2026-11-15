@@ -19,7 +19,7 @@ MAX_TEXT = 2000
 WAITING_LINE = "Of course. I'm getting someone from the team for you now. You can keep typing here, or tap Call to ring us."
 WAITING_LINE_FLOW = "I've asked someone from the team to join you."
 RESUMED_LINE = "Sorry, nobody from the team is free just yet. I'll keep helping in the meantime."
-BACK_LINE = "I'm back. Is there anything else I can help with?"
+BACK_LINE = "You're back with the virtual assistant. Is there anything else I can help with?"
 
 
 def _try_import(path):

@@ -297,7 +297,7 @@
     start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
-    settings: viewSettings, team: viewTeam, billing: viewBilling, referrals: viewReferrals
+    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals
   };
 
   function route() {
@@ -322,7 +322,7 @@
     } else (routes[name] || viewOverview)(parts.slice(1));
     main.focus({ preventScroll: true });
   }
-  var OWNER_ONLY = { team: "Team", billing: "Plan & billing", referrals: "Refer a business", security: "Security" };
+  var OWNER_ONLY = { phone: "Phone number", team: "Team", billing: "Plan & billing", referrals: "Refer a business", security: "Security" };
   window.addEventListener("hashchange", route);
   var lastWaiting = null;
   setInterval(function () {
@@ -348,7 +348,7 @@
       document.getElementById("acct-av").textContent = bizName.trim().charAt(0).toUpperCase() || "Y";
       document.getElementById("acct-sub").textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft";
       document.getElementById("acct-menu-site").textContent = (data.user ? data.user.email + " · " : "") + humanise(data.role || "owner");
-      document.querySelectorAll("#acct-menu [data-owner]").forEach(function (el) { el.hidden = data.role !== "owner"; });
+      document.querySelectorAll("#acct-menu [data-owner], #nav [data-owner-nav]").forEach(function (el) { el.hidden = data.role !== "owner"; });
       document.getElementById("pw-btn").hidden = !data.user;
       var orgsBox = clear(document.getElementById("acct-orgs"));
       if ((data.orgs || []).length > 1) {
@@ -1190,7 +1190,7 @@
     return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "?";
   }
   function avatarEl(name, cls) { return h("span.av" + (cls ? "." + cls : ""), { "aria-hidden": "true" }, initials(name)); }
-  var CHANNEL = { chat: ["Chat", "chat"], voice: ["Voice", "wave"], web_call: ["Call", "phone"], phone: ["Phone", "phone"] };
+  var CHANNEL = { chat: ["Chat", "chat"], voice: ["Voice", "wave"], web_call: ["Website call", "phone"], phone: ["Phone call", "phone"], phone_bridge: ["Call back", "phone"] };
   function channelEl(ch) {
     var c = CHANNEL[ch] || [humanise(ch || "chat"), "chat"];
     return h("span.chan", icon(c[1], 13), c[0]);
@@ -1240,11 +1240,12 @@
   function transcriptEl(messages, opts) {
     opts = opts || {};
     if (!messages || !messages.length) return h("p.muted.small", "Nothing was said.");
-    return h("div.tx", messages.map(function (m) {
-      var user = m.role === "user", info = !user && m.path ? pathInfo(m.path) : null;
-      return h("div.tx-row" + (user ? ".user" : ".agent"),
+    return h("div.tx", messages.filter(function (m) { return m.text; }).map(function (m) {
+      var user = m.role === "user", human = m.role === "human", info = !user && !human && m.path ? pathInfo(m.path) : null;
+      if (user && m.path === "voicemail") info = pathInfo("voicemail");
+      return h("div.tx-row" + (user ? ".user" : ".agent") + (human ? ".human" : ""),
         h("div.tx-bubble", m.text),
-        h("div.tx-meta", user ? (opts.who || "Customer") : "Assistant", m.at ? " · " + timeOnly(m.at) : "",
+        h("div.tx-meta", user ? (opts.who || "Customer") : human ? (m.name || "Your team") : "Assistant", m.at ? " · " + timeOnly(m.at) : "",
           info ? h("span.path-pill." + info[1], info[0]) : null));
     }));
   }
@@ -3185,7 +3186,10 @@
     safety: ["Safety rule", "bad", "Emergency or safety wording. It follows your call forwarding rules and never gives safety advice."],
     greeting: ["Greeting", "info", "A standard greeting line in your chosen tone."],
     smalltalk: ["Small talk", "info", "A polite standard line, e.g. thanks or hello."],
-    goodbye: ["Goodbye", "info", "A standard closing line."]
+    goodbye: ["Goodbye", "info", "A standard closing line."],
+    handover: ["Waiting for the team", "violet", "A person from your team has the conversation, so the assistant stays quiet."],
+    released: ["Back with the assistant", "info", "Your team handed the conversation back to the assistant."],
+    voicemail: ["Voicemail", "warn", "The caller left a voicemail after nobody answered."]
   };
   var SCENARIOS = [
     ["Emergency", "Water is coming through my ceiling right now"],
@@ -3435,6 +3439,39 @@
         open),
       stage));
     drawStage();
+  }
+
+  // ---------- Phone number (Twilio) ----------
+  function viewPhone() {
+    var box = h("div");
+    main.appendChild(h("div", header("Phone number", "Let the assistant answer a real phone number and put callers through to your team."), box));
+    api("GET", "/api/admin/telephony").then(draw).catch(function (e) { if (unavailable(e)) comingSoon(box, "Phone calls"); else fail(e); });
+    function draw(t) {
+      clear(box);
+      if (!t.feature) box.appendChild(h("div.notice", icon("lock", 16), h("span", "Phone numbers are part of the Business plan. ", h("a", { href: "#/billing" }, "See plans"))));
+      if (!t.configured) {
+        box.appendChild(h("section.card", emptyState("phone", "Phone calls aren't connected on this server",
+          "Whoever runs this server needs to add a Twilio account (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN). Website chat, voice and website calls work without it.")));
+        return;
+      }
+      var num = h("input", { type: "tel", id: "tel-num", value: t.phone_number || "", placeholder: "+44 113 496 0000" });
+      var on = !!t.enabled;
+      var save = h("button.btn.primary", { type: "submit", disabled: !t.feature }, "Save");
+      box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(save, api("PUT", "/api/admin/telephony", { phone_number: num.value.trim(), enabled: on }).then(function (t2) { toast("Phone settings saved"); draw(t2); }));
+      } },
+        h("div.spread", h("h2", "Your assistant's number"), h("span.status-pill." + (t.enabled && t.phone_number ? "ok" : "muted"), t.enabled && t.phone_number ? "Answering calls" : "Off")),
+        h("div.field", h("label", { for: "tel-num" }, "Twilio phone number", h("span.help", "The number you bought in Twilio, in international format.")), num),
+        switchEl("Answer calls to this number with the assistant", on, function (e) { on = e.target.checked; }),
+        h("p.muted.small", "When a caller needs a person, the assistant follows your Call forwarding rules and rings your team. If nobody answers, the caller can leave a voicemail, which is emailed to you."),
+        h("div.row.end", save)));
+      box.appendChild(h("section.card.stack",
+        h("h2", "Connect it in Twilio"),
+        h("p.muted.small", "In the Twilio console, open your number and paste these into its Voice settings."),
+        h("div.field", h("label", null, "A call comes in (webhook, HTTP POST)"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.webhook_url }), copyBtn(function () { return t.webhook_url; }))),
+        h("div.field", h("label", null, "Call status changes"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.status_callback_url }), copyBtn(function () { return t.status_callback_url; })))));
+    }
   }
 
   // ---------- Team ----------

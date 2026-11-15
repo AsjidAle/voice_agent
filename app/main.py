@@ -84,7 +84,7 @@ Handover to a person (docs/handover.md)                                   app/ha
                  closed_at, closed_reason}
     POST /api/admin/handover/{id}/claim     -> Item  (409 if someone else has it; the owner may take over)
     POST /api/admin/handover/{id}/message   {text} -> {message: {role: "human", text, at, name}}  (claims if waiting)
-    POST /api/admin/handover/{id}/release   -> Item  back to the assistant ("I'm back..." is sent)
+    POST /api/admin/handover/{id}/release   -> Item  back to the assistant (a short hand-back line is sent)
     POST /api/admin/handover/{id}/close     -> Item
     GET  /api/admin/handover/{id}/messages?after=<iso> -> {messages: [{role: "user"|"agent"|"human", text, at,
                                                            path?, name?}], status}
