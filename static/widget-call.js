@@ -52,6 +52,14 @@
     ".vc-close span.vc-ic{background:var(--ct,#fff);color:var(--c,#1f6feb)}",
     ".vc-btn:focus-visible span.vc-ic{outline:3px solid var(--ct,#fff);outline-offset:3px}",
     ".vc-btn[hidden]{display:none}",
+    ".vc-xfer{display:flex;flex-direction:column;gap:10px;align-items:center;width:100%;max-width:320px}",
+    ".vc-xfer[hidden],.vc-orb[hidden]{display:none}",
+    ".vc-tel{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px 20px;border-radius:999px;",
+    "background:#12b76a;color:#fff;font-size:18px;font-weight:700;text-decoration:none}",
+    ".vc-tel svg{width:24px;height:24px;fill:currentColor}",
+    ".vc-cb{background:transparent;color:inherit;border:2px solid currentColor;border-radius:999px;padding:10px 18px;",
+    "font:inherit;font-weight:600;cursor:pointer;width:100%}",
+    ".vc-tel:focus-visible,.vc-cb:focus-visible{outline:3px solid var(--ct,#fff);outline-offset:3px}",
     "@media (max-width:360px){.vc-orb{width:92px;height:92px}.vc-core{width:64px;height:64px}.vc-btns{gap:20px}}",
     "@media (prefers-reduced-motion:reduce){.vc-ring{transition:none}",
     ".vc[data-state] .vc-core,.vc[data-state] .vc-ring{animation:none}}"
@@ -61,7 +69,8 @@
     mic: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>',
     micOff: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 11h-2c0 .74-.16 1.43-.43 2.05l1.46 1.46A6.9 6.9 0 0 0 19 11zm-4 .17V5a3 3 0 0 0-5.94-.6L15 10.34v.83zM4.27 3 3 4.27l6 6V11a3 3 0 0 0 4.07 2.8l1.53 1.53A5 5 0 0 1 7 11H5a7 7 0 0 0 6 6.92V21h2v-3.08a6.9 6.9 0 0 0 2.97-1.11L19.73 21 21 19.73 4.27 3z"/></svg>',
     hang: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85a1 1 0 0 1-1.41-.02L.29 13.08a1 1 0 0 1 0-1.41C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67a1 1 0 0 1 0 1.41l-2.48 2.47a1 1 0 0 1-1.41.02 11.3 11.3 0 0 0-2.67-1.85 1 1 0 0 1-.56-.9v-3.1A15 15 0 0 0 12 9z"/></svg>',
-    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>'
+    close: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>'
   };
 
   var STATUS = { connecting: "Connecting\u2026", listening: "Listening\u2026", thinking: "Thinking\u2026",
@@ -162,7 +171,9 @@
     caps.appendChild(capUser); caps.appendChild(capAgent);
     var msg = el("div", "vc-msg");
     msg.hidden = true;
-    mid.appendChild(orb); mid.appendChild(status); mid.appendChild(caps); mid.appendChild(msg);
+    var xfer = el("div", "vc-xfer");  // after a transfer: call the team (and "call me now" via Twilio)
+    xfer.hidden = true;
+    mid.appendChild(orb); mid.appendChild(status); mid.appendChild(caps); mid.appendChild(msg); mid.appendChild(xfer);
 
     var btns = el("div", "vc-btns");
     var muteBtn = el("button", "vc-btn vc-mute", '<span class="vc-ic">' + ICON.mic + "</span><span>Mute</span>");
@@ -334,7 +345,12 @@
         case "agent": caption(capAgent, "Assistant:", evt.text); break;
         case "audio": enqueue(evt.id, evt.url); break;
         case "stop_audio": stopAudio(); break;
-        case "end": finish(END_TEXT[evt.reason] || "The call has ended.", true); break;
+        case "transfer": if (evt.number) st.transfer = evt; break;
+        case "end":
+          finish(st.transfer && evt.reason === "forwarded" ? "The team knows you're waiting. Tap below to call them now."
+            : END_TEXT[evt.reason] || "The call has ended.", true);
+          if (st.transfer && evt.reason === "forwarded") showTransfer(st.transfer);
+          break;
         case "busy":
           if (evt.text) caption(capAgent, "Assistant:", evt.text);
           if (evt.url) enqueue(null, evt.url);
@@ -344,6 +360,28 @@
           if (st.state === "connecting") finish(evt.message || "The call couldn't be connected.");
           break;
       }
+    }
+
+    function showTransfer(t) {
+      xfer.innerHTML = "";
+      var a = el("a", "vc-tel", ICON.phone);
+      a.href = "tel:" + String(t.number).replace(/[^\d+]/g, "");
+      var n = String(t.number), m = /^\+44(\d{4})(\d{6})$/.exec(n) || /^\+44(\d{3,4})(\d{6,7})$/.exec(n);
+      a.appendChild(document.createTextNode("Call " + (m ? "0" + m[1] + " " + m[2] : n)));
+      xfer.appendChild(a);
+      orb.hidden = true;  // room for the buttons in the small panel
+      if (t.mode === "callback") {
+        var cb = el("button", "vc-cb");
+        cb.type = "button";
+        cb.textContent = "Call me now instead";
+        cb.addEventListener("click", function () {
+          cb.disabled = true; cb.textContent = "Calling you…";
+          emit({ type: "request_callback" });
+        });
+        xfer.appendChild(cb);
+      }
+      xfer.hidden = false;
+      setTimeout(function () { try { a.focus(); } catch (e) {} }, 0);
     }
 
     function openSocket() {
