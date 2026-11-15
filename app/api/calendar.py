@@ -1,4 +1,6 @@
 """Calendar & bookings: owner settings, booking list, and the private iCal feed calendar apps subscribe to."""
+import re
+from datetime import date, datetime
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -8,7 +10,7 @@ from pydantic import BaseModel, Field
 from .. import booking, db
 from ..auth import tenant_for_admin
 from ..brain.bank import profile_fields
-from ..brain.forwarding import parse_hours
+from ..brain.forwarding import parse_hours, tenant_tz
 
 router = APIRouter()
 
@@ -23,13 +25,57 @@ class CalendarIn(BaseModel):
     max_per_day: int | None = Field(None, ge=1, le=20)
     hours: str | None = Field(None, max_length=200)
     busy_ics_url: str | None = Field(None, max_length=1000)
+    weekly: dict[Literal["0", "1", "2", "3", "4", "5", "6"], list[tuple[str, str]]] | None = None
+    use_office_hours: bool | None = None      # true: forget the weekly hours, follow the profile again
+
+
+class TimeOffIn(BaseModel):
+    date: date
+    end_date: date | None = None
+    all_day: bool = True
+    start: str | None = None
+    end: str | None = None
+    note: str = Field("", max_length=80)
+
+
+_HM = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
+MAX_RANGES = 6
+
+
+def _clean_weekly(weekly):
+    """Validate HH:MM ranges, sort them and refuse overlaps, so the agent never offers a bad slot."""
+    out = {}
+    for d in map(str, range(7)):
+        ranges = sorted(weekly.get(d) or [])
+        if len(ranges) > MAX_RANGES:
+            raise HTTPException(422, f"Up to {MAX_RANGES} time ranges per day")
+        for a, b in ranges:
+            if not (_HM.match(a) and _HM.match(b)) or booking.hm(a) >= booking.hm(b):
+                raise HTTPException(422, f"{DAY_NAMES[int(d)]}: each range must end after it starts")
+        for (_, b1), (a2, _) in zip(ranges, ranges[1:]):
+            if booking.hm(a2) < booking.hm(b1):
+                raise HTTPException(422, f"{DAY_NAMES[int(d)]}: two time ranges overlap")
+        out[d] = [[a, b] for a, b in ranges]
+    return out
+
+
+def _today(tenant):
+    return datetime.now(tenant_tz(tenant)).date()
+
+
+DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def _view(tenant):
     s = booking.settings(tenant)
     fields = profile_fields(tenant["_id"])
     slots = booking.free_slots(tenant, fields, n=6) if s["enabled"] else []
-    return {**{k: v for k, v in s.items() if k != "feed_token"},
+    today = _today(tenant).isoformat()
+    return {**{k: v for k, v in s.items() if k not in ("feed_token", "time_off")},
+            "weekly": s["weekly"] or booking.weekly_from_hours(booking._hours(tenant, fields)),
+            "weekly_custom": s["weekly"] is not None,
+            "time_off": sorted((t for t in s["time_off"] or [] if (t.get("end_date") or t["date"]) >= today),
+                               key=lambda t: (t["date"], t.get("start") or "")),
             "feed_url": booking.feed_url(tenant),
             "hours_used": s["hours"] or fields.get("office_hours") or "Mon-Fri 8am-5pm",
             "next_slots": [booking.label(tenant, t) for t in slots]}
@@ -43,6 +89,10 @@ def get_calendar(tenant=Depends(tenant_for_admin)):
 @router.put("/api/admin/calendar")
 def put_calendar(body: CalendarIn, tenant=Depends(tenant_for_admin)):
     changes = body.model_dump(exclude_none=True)
+    if changes.pop("use_office_hours", False):
+        changes["weekly"] = None
+    elif "weekly" in changes:
+        changes["weekly"] = _clean_weekly(changes["weekly"])
     if "hours" in changes:
         changes["hours"] = changes["hours"].strip() or None
         if changes["hours"] and not parse_hours(changes["hours"]):
@@ -57,6 +107,43 @@ def put_calendar(body: CalendarIn, tenant=Depends(tenant_for_admin)):
     if changes:
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {f"calendar.{k}": v for k, v in changes.items()}})
     return _view(db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+@router.post("/api/admin/calendar/time-off")
+def add_time_off(body: TimeOffIn, tenant=Depends(tenant_for_admin)):
+    """Block a day, a range of days, or some hours on those days. Shows in the bookings feed too."""
+    end_date = body.end_date or body.date
+    if end_date < body.date:
+        raise HTTPException(422, "The last day can't be before the first day")
+    if (end_date - body.date).days > 366:
+        raise HTTPException(422, "Time off can be up to a year at a time")
+    if end_date < _today(tenant):
+        raise HTTPException(422, "That date has already passed")
+    entry = {"id": db.new_id("off"), "date": body.date.isoformat(),
+             "end_date": end_date.isoformat() if end_date != body.date else None,
+             "all_day": body.all_day, "note": body.note.strip(), "start": None, "end": None}
+    if not body.all_day:
+        if not (body.start and body.end and _HM.match(body.start) and _HM.match(body.end)) \
+                or booking.hm(body.start) >= booking.hm(body.end):
+            raise HTTPException(422, "Choose a start and end time, with the end after the start")
+        entry.update(start=body.start, end=body.end)
+    today = _today(tenant).isoformat()
+    kept = [t for t in booking.settings(tenant)["time_off"] or [] if (t.get("end_date") or t["date"]) >= today]
+    if len(kept) >= 200:
+        raise HTTPException(422, "That's a lot of time off. Remove some old entries first.")
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"calendar.time_off": kept + [entry]}})
+    return _view(db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+@router.delete("/api/admin/calendar/time-off/{entry_id}")
+def delete_time_off(entry_id: str, tenant=Depends(tenant_for_admin)):
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$pull": {"calendar.time_off": {"id": entry_id}}})
+    return _view(db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+@router.get("/api/admin/calendar/agenda")
+def get_agenda(days: int = 14, tenant=Depends(tenant_for_admin)):
+    return {"days": booking.agenda(tenant, profile_fields(tenant["_id"]), max(1, min(days, 42)))}
 
 
 @router.post("/api/admin/calendar/check")

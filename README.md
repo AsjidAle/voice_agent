@@ -62,6 +62,7 @@ The Answer Bank only accepts a match when the visitor's specific terms (conserva
 - **Branding kit** (dashboard → Branding): colour, logo, assistant name, launcher and position, or detect them from the website.
 - **Live call button** in the widget: a hands-free browser call with turn-taking and interruptions (`app/voice/call.py`, `static/widget-call.js`). It's a premium feature, on for every plan while testing (`CALL_FOR_ALL_PLANS=1`).
 - **Calendar booking** (dashboard → Calendar & bookings): the agent offers free slots and books one. Bookings sync to Google, Outlook or Apple Calendar through a private iCal feed, and busy times are read from the owner's secret iCal address ([app/booking.py](app/booking.py)).
+- **Availability** (Calendar & bookings → Availability): weekly hours with several ranges per day (e.g. 8–12 and 1–5), and time off for single days, date ranges or some hours on those days. Time off blocks slots and appears as "Unavailable" in the iCal feed; the **Next 14 days** tab shows open hours, time off, bookings and busy events from the owner's calendar together.
 
 **Security** ([app/security.py](app/security.py), dashboard → Security). The threat model is at the top of the module.
 - **Website allowlist:** the widget only works on each business's own websites (optionally subdomains). Requests with no Origin are refused, and CORS headers are only sent back to allowed origins.

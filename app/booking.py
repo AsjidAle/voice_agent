@@ -32,7 +32,9 @@ DEFAULTS = {
     "buffer_minutes": 30,      # travel time kept free between bookings
     "notice_hours": 12,        # earliest booking from now
     "days_ahead": 14,
-    "hours": None,             # "Mon-Fri 8am-5pm"; None = the profile's office hours
+    "hours": None,             # "Mon-Fri 8am-5pm"; None = the profile's office hours (older setting)
+    "weekly": None,            # {"0": [["08:00", "12:00"], ["13:00", "17:00"]], ...}, 0 = Monday; wins over hours
+    "time_off": [],            # [{id, date, end_date, all_day, start, end, note}] in the tenant's timezone
     "busy_ics_url": None,
     "max_per_day": 4,
 }
@@ -65,8 +67,46 @@ def feed_url(tenant):
 
 def _hours(tenant, fields):
     s = settings(tenant)
+    if s["weekly"] is not None:
+        return weekly_minutes(s["weekly"])
     return parse_hours(s["hours"]) or parse_hours((fields or {}).get("office_hours")) or \
         {d: [(8 * 60, 17 * 60)] for d in range(5)}
+
+
+def hm(text):
+    """'08:30' -> 510; '24:00' -> 1440."""
+    h, m = text.split(":")
+    return int(h) * 60 + int(m)
+
+
+def weekly_minutes(weekly):
+    """{"0": [["08:00", "12:00"]]} -> {0: [(480, 720)]}, ranges sorted."""
+    return {int(d): sorted((hm(a), hm(b)) for a, b in ranges) for d, ranges in (weekly or {}).items() if ranges}
+
+
+def weekly_from_hours(hours):
+    """{0: [(480, 1020)]} -> {"0": [["08:00", "17:00"]], ...} for all 7 days (empty = closed)."""
+    fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+    return {str(d): [[fmt(a), fmt(b)] for a, b in sorted((hours or {}).get(d, []))] for d in range(7)}
+
+
+def time_off_blocks(tenant, start=None, end=None, entries=None):
+    """The owner's time off as (start, end, entry) in UTC, overlapping [start, end) when given."""
+    tz, out = tenant_tz(tenant), []
+    for t in settings(tenant)["time_off"] if entries is None else entries:
+        first = datetime.strptime(t["date"], "%Y-%m-%d").date()
+        last = datetime.strptime(t.get("end_date") or t["date"], "%Y-%m-%d").date()
+        if t.get("all_day", True):
+            a = datetime.combine(first, datetime.min.time(), tz)
+            b = datetime.combine(last + timedelta(days=1), datetime.min.time(), tz)
+            pairs = [(a, b)]
+        else:  # the same hours on each day of the range
+            pairs = [(datetime.combine(first + timedelta(days=i), datetime.min.time(), tz) + timedelta(minutes=hm(t["start"])),
+                      datetime.combine(first + timedelta(days=i), datetime.min.time(), tz) + timedelta(minutes=hm(t["end"])))
+                     for i in range((last - first).days + 1)]
+        out += [(a.astimezone(timezone.utc), b.astimezone(timezone.utc), t) for a, b in pairs
+                if (end is None or a < end) and (start is None or b > start)]
+    return out
 
 
 def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
@@ -101,9 +141,48 @@ def _taken(tenant, start, end):
     """-> [(start, end, is_booking)] for confirmed bookings and the owner's busy calendar events."""
     out = [(b["start"], b["end"], True) for b in db.bookings.find(
         {"tenant_id": tenant["_id"], "status": "confirmed", "end": {"$gt": start}, "start": {"$lt": end}})]
+    out += [(a, b, False) for a, b, _ in time_off_blocks(tenant, start, end)]
     url = settings(tenant)["busy_ics_url"]
     if url:
         out += [(a, b, False) for a, b in busy_from_ics(url) if b > start and a < end]
+    return out
+
+
+def agenda(tenant, fields=None, days=14):
+    """Day by day for the next `days` days: open hours, time off, bookings and busy calendar events,
+    so the owner can see exactly what the assistant will and won't offer."""
+    s, tz = settings(tenant), tenant_tz(tenant)
+    today = datetime.now(tz).date()
+    start = datetime.combine(today, datetime.min.time(), tz)
+    end = start + timedelta(days=days)
+    hours = _hours(tenant, fields)
+    bookings = list(db.bookings.find({"tenant_id": tenant["_id"], "status": "confirmed",
+                                      "end": {"$gt": start}, "start": {"$lt": end}}))
+    off = time_off_blocks(tenant, start, end)
+    busy = [(a, b) for a, b in busy_from_ics(s["busy_ics_url"]) if b > start and a < end] if s["busy_ics_url"] else []
+    fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
+    out = []
+    for i in range(days):
+        day = today + timedelta(days=i)
+        d0 = datetime.combine(day, datetime.min.time(), tz)
+        d1 = d0 + timedelta(days=1)
+
+        def within(a, b):
+            return a < d1 and b > d0
+
+        def span(a, b):  # the part of [a, b) on this day, as "08:00–12:00" or "all day"
+            a, b = max(a, d0), min(b, d1)
+            if a == d0 and b == d1:
+                return "all day"
+            return f"{a.astimezone(tz):%H:%M}–{'24:00' if b == d1 else format(b.astimezone(tz), '%H:%M')}"
+        out.append({
+            "date": day.isoformat(),
+            "open": [[fmt(a), fmt(b)] for a, b in hours.get(day.weekday(), [])],
+            "time_off": [{"when": span(a, b), "note": t.get("note") or "", "id": t.get("id")} for a, b, t in off if within(a, b)],
+            "bookings": [{"when": span(b["start"], b["end"]), "name": (b.get("customer") or {}).get("name") or "Customer"}
+                         for b in bookings if within(b["start"], b["end"])],
+            "busy": [span(a, b) for a, b in busy if within(a, b)],
+        })
     return out
 
 
@@ -220,7 +299,7 @@ def google_link(tenant, booking):
 
 
 def ics_feed(tenant):
-    """iCal text with the tenant's confirmed bookings from 30 days ago onwards."""
+    """iCal text with the tenant's confirmed bookings and time off from 30 days ago onwards."""
     since = datetime.now(timezone.utc) - timedelta(days=30)
     fmt = "%Y%m%dT%H%M%SZ"
     out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Voice Agent//Bookings//EN", "CALSCALE:GREGORIAN",
@@ -233,6 +312,22 @@ def ics_feed(tenant):
                 f"DTSTART:{b['start'].strftime(fmt)}", f"DTEND:{b['end'].strftime(fmt)}",
                 f"SUMMARY:{_esc(b['title'] + ': ' + (c.get('name') or 'customer'))}",
                 f"DESCRIPTION:{desc}", f"LOCATION:{_esc(where)}", "END:VEVENT"]
+    for t in settings(tenant)["time_off"] or []:
+        last = datetime.strptime(t.get("end_date") or t["date"], "%Y-%m-%d").date()
+        if last < since.date():
+            continue
+        summary = "Unavailable" + (": " + t["note"] if t.get("note") else "")
+        if t.get("all_day", True):
+            first = datetime.strptime(t["date"], "%Y-%m-%d").date()
+            out += ["BEGIN:VEVENT", f"UID:{t['id']}@voice-agent", f"DTSTAMP:{since.strftime(fmt)}",
+                    f"DTSTART;VALUE=DATE:{first.strftime('%Y%m%d')}",
+                    f"DTEND;VALUE=DATE:{(last + timedelta(days=1)).strftime('%Y%m%d')}",
+                    f"SUMMARY:{_esc(summary)}", "TRANSP:OPAQUE", "END:VEVENT"]
+        else:
+            for n, (a, b, _) in enumerate(time_off_blocks(tenant, entries=[t])):
+                out += ["BEGIN:VEVENT", f"UID:{t['id']}-{n}@voice-agent", f"DTSTAMP:{since.strftime(fmt)}",
+                        f"DTSTART:{a.strftime(fmt)}", f"DTEND:{b.strftime(fmt)}",
+                        f"SUMMARY:{_esc(summary)}", "TRANSP:OPAQUE", "END:VEVENT"]
     out.append("END:VCALENDAR")
     return "\r\n".join(out) + "\r\n"
 

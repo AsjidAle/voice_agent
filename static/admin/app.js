@@ -93,6 +93,203 @@
 
   var LOCK = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
 
+  // ---------- Select (react-select style) ----------
+  // Every <select> in the dashboard is upgraded on insertion: a searchable, keyboard-friendly control
+  // in the style of react-select. The native <select> stays in the DOM, hidden, as the source of
+  // truth: code keeps reading and setting .value and listening for "change" as before.
+  var NATIVE_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  var openSelect = null;
+
+  function enhanceSelect(sel) {
+    if (sel._rs || sel.closest(".rs-skip")) return;
+    var multi = sel.multiple, focused = -1, shown = [], query = "";
+    var input = h("input.rs-input", { type: "text", autocomplete: "off", spellcheck: false, "aria-autocomplete": "list",
+      role: "combobox", "aria-expanded": "false", "aria-haspopup": "listbox" });
+    var shownValue = h("span.rs-disp");     // chips / value / placeholder; the input stays put so it keeps focus
+    var valueBox = h("div.rs-value", shownValue, input);
+    var clearBtn = h("span.rs-clear", { "aria-hidden": "true", title: "Clear", html:
+      '<svg viewBox="0 0 20 20" width="16" height="16"><path d="M14.3 5.7a1 1 0 0 0-1.4 0L10 8.6 7.1 5.7a1 1 0 1 0-1.4 1.4L8.6 10l-2.9 2.9a1 1 0 1 0 1.4 1.4l2.9-2.9 2.9 2.9a1 1 0 0 0 1.4-1.4L11.4 10l2.9-2.9a1 1 0 0 0 0-1.4z" fill="currentColor"/></svg>' });
+    var chevron = h("span.rs-chev", { "aria-hidden": "true", html:
+      '<svg viewBox="0 0 20 20" width="18" height="18"><path d="M4.5 7.5 10 13l5.5-5.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>' });
+    var menu = h("div.rs-menu", { role: "listbox", id: uid(), hidden: true, "aria-multiselectable": multi ? "true" : null });
+    var control = h("div.rs-control", valueBox, h("div.rs-ind", clearBtn, h("span.rs-sep"), chevron));
+    var wrap = h("div.rs" + (multi ? ".rs-multi" : ""), control, menu);
+    input.setAttribute("aria-controls", menu.id);
+    sel.classList.add("rs-native");
+    sel.tabIndex = -1;
+    sel.setAttribute("aria-hidden", "true");
+    sel.parentNode.insertBefore(wrap, sel);
+    wrap.appendChild(sel);
+    sel._rs = { input: input, sync: sync };
+
+    // keep the control in step when code sets .value directly
+    Object.defineProperty(sel, "value", { configurable: true,
+      get: function () { return NATIVE_VALUE.get.call(sel); },
+      set: function (v) { NATIVE_VALUE.set.call(sel, v); sync(); } });
+    sel.focus = function () { input.focus(); };
+    new MutationObserver(sync).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+    sel.addEventListener("change", sync);
+
+    function opts() { return Array.prototype.slice.call(sel.options); }
+    function chosen() { return opts().filter(function (o) { return o.selected && o.value !== ""; }); }
+    function placeholder() {
+      var empty = opts().filter(function (o) { return o.value === ""; })[0];
+      return sel.getAttribute("data-placeholder") || (empty ? empty.textContent : "Select…");
+    }
+    function clearable() { return multi || sel.hasAttribute("data-clearable"); }
+
+    function sync() {
+      clear(shownValue);
+      wrap.classList.toggle("disabled", sel.disabled);
+      input.disabled = sel.disabled;
+      var picked = chosen();
+      if (multi) {
+        picked.forEach(function (o) {
+          shownValue.appendChild(h("span.rs-chip", h("span", o.textContent),
+            h("span.rs-chip-x", { role: "button", "aria-label": "Remove " + o.textContent, onmousedown: function (e) {
+              e.preventDefault(); e.stopPropagation(); o.selected = false; changed();
+            }, html: '<svg viewBox="0 0 20 20" width="14" height="14"><path d="M14.3 5.7a1 1 0 0 0-1.4 0L10 8.6 7.1 5.7a1 1 0 1 0-1.4 1.4L8.6 10l-2.9 2.9a1 1 0 1 0 1.4 1.4l2.9-2.9 2.9 2.9a1 1 0 0 0 1.4-1.4L11.4 10l2.9-2.9a1 1 0 0 0 0-1.4z" fill="currentColor"/></svg>' })));
+        });
+      }
+      var single = !multi && picked[0];
+      if (!query) {
+        if (single) shownValue.appendChild(h("span.rs-single", single.textContent));
+        else if (!picked.length) shownValue.appendChild(h("span.rs-ph", placeholder()));
+      }
+      clearBtn.hidden = !(clearable() && picked.length && !sel.disabled);
+      control.querySelector(".rs-sep").hidden = clearBtn.hidden;
+      input.setAttribute("aria-label", (sel.labels && sel.labels[0] ? sel.labels[0].textContent + ": " : "")
+        + (picked.map(function (o) { return o.textContent; }).join(", ") || placeholder()));
+    }
+
+    function changed() {
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
+    function render() {
+      clear(menu);
+      var q = query.trim().toLowerCase();
+      shown = opts().filter(function (o) {
+        return !(o.value === "" && (multi || clearable())) && (!multi || !o.selected)
+          && (!q || o.textContent.toLowerCase().indexOf(q) !== -1);
+      });
+      if (!shown.length) { menu.appendChild(h("div.rs-empty", q ? "No options" : "Nothing left to choose")); return; }
+      if (focused >= shown.length) focused = shown.length - 1;
+      shown.forEach(function (o, i) {
+        menu.appendChild(h("div.rs-opt", { role: "option", id: menu.id + "-" + i,
+          class: "rs-opt" + (i === focused ? " focused" : "") + (o.selected ? " selected" : "") + (o.disabled ? " off" : ""),
+          "aria-selected": String(o.selected), "aria-disabled": o.disabled ? "true" : null,
+          onmousedown: function (e) { e.preventDefault(); choose(i); },
+          onmousemove: function () { if (focused !== i) { focused = i; mark(); } } }, o.textContent));
+      });
+      mark();
+    }
+    function mark() {
+      Array.prototype.forEach.call(menu.children, function (el, i) { el.classList.toggle("focused", i === focused); });
+      var el = menu.children[focused];
+      if (el && el.classList.contains("rs-opt")) {
+        input.setAttribute("aria-activedescendant", el.id);
+        if (el.offsetTop < menu.scrollTop) menu.scrollTop = el.offsetTop;
+        else if (el.offsetTop + el.offsetHeight > menu.scrollTop + menu.clientHeight) menu.scrollTop = el.offsetTop + el.offsetHeight - menu.clientHeight;
+      } else input.removeAttribute("aria-activedescendant");
+    }
+
+    function open() {
+      if (sel.disabled || !menu.hidden) return;
+      if (openSelect && openSelect !== close) openSelect();
+      openSelect = close;
+      menu.hidden = false; wrap.classList.add("open"); input.setAttribute("aria-expanded", "true");
+      var current = multi ? -1 : shownIndexOfSelected();
+      render();
+      focused = current >= 0 ? current : 0;
+      mark();
+      // open upwards when there's no room below
+      var r = control.getBoundingClientRect();
+      wrap.classList.toggle("up", window.innerHeight - r.bottom < Math.min(280, menu.scrollHeight + 12) && r.top > window.innerHeight - r.bottom);
+    }
+    function shownIndexOfSelected() {
+      shown = opts().filter(function (o) { return !(o.value === "" && clearable()); });
+      return shown.findIndex(function (o) { return o.selected; });
+    }
+    function close() {
+      if (menu.hidden) return;
+      menu.hidden = true; wrap.classList.remove("open", "up"); input.setAttribute("aria-expanded", "false");
+      query = ""; input.value = ""; focused = -1;
+      if (openSelect === close) openSelect = null;
+      sync();
+    }
+    function choose(i) {
+      var o = shown[i];
+      if (!o || o.disabled) return;
+      if (multi) { o.selected = true; query = ""; input.value = ""; changed(); render(); }
+      else {
+        var was = sel.value;
+        NATIVE_VALUE.set.call(sel, o.value);
+        close();
+        if (was !== o.value) changed();
+      }
+    }
+
+    control.addEventListener("mousedown", function (e) {
+      if (sel.disabled) return;
+      if (e.target.closest(".rs-clear")) {
+        e.preventDefault();
+        opts().forEach(function (o) { o.selected = false; });
+        if (!multi) NATIVE_VALUE.set.call(sel, "");
+        changed(); input.focus(); return;
+      }
+      if (e.target !== input) e.preventDefault();
+      input.focus();
+      menu.hidden ? open() : (e.target.closest(".rs-chev") ? close() : null);
+    });
+    input.addEventListener("focus", function () { wrap.classList.add("focus"); });
+    input.addEventListener("blur", function () { wrap.classList.remove("focus"); close(); });
+    input.addEventListener("input", function () {
+      query = input.value; open(); focused = 0; render(); sync();
+    });
+    input.addEventListener("keydown", function (e) {
+      var k = e.key;
+      if (k === "ArrowDown" || k === "ArrowUp") {
+        e.preventDefault();
+        if (menu.hidden) return open();
+        focused = Math.max(0, Math.min(shown.length - 1, focused + (k === "ArrowDown" ? 1 : -1))); mark();
+      } else if (k === "Home" && !menu.hidden && !query) { e.preventDefault(); focused = 0; mark(); }
+      else if (k === "End" && !menu.hidden && !query) { e.preventDefault(); focused = shown.length - 1; mark(); }
+      else if (k === "PageDown" || k === "PageUp") {
+        if (menu.hidden) return;
+        e.preventDefault(); focused = Math.max(0, Math.min(shown.length - 1, focused + (k === "PageDown" ? 8 : -8))); mark();
+      } else if (k === "Enter") {
+        e.preventDefault();               // like a native select: Enter never submits the form
+        menu.hidden ? open() : choose(focused);
+      } else if (k === " " && !query) {
+        e.preventDefault(); menu.hidden ? open() : choose(focused);
+      } else if (k === "Escape") {
+        if (!menu.hidden) { e.preventDefault(); e.stopPropagation(); close(); }
+      } else if (k === "Tab") { close(); }
+      else if (k === "Backspace" && multi && !input.value) {
+        var last = chosen().slice(-1)[0];
+        if (last) { last.selected = false; changed(); }
+      }
+    });
+    sync();
+  }
+
+  function enhanceSelects(root) {
+    if (root.tagName === "SELECT") return enhanceSelect(root);
+    if (root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll("select:not(.rs-native)"), enhanceSelect);
+  }
+  new MutationObserver(function (records) {
+    records.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1) enhanceSelects(n); }); });
+  }).observe(document.body, { childList: true, subtree: true });
+  enhanceSelects(document.body);
+  // clicking a <label for=…> of an upgraded select focuses (and opens) the control
+  document.addEventListener("click", function (e) {
+    var label = e.target.closest && e.target.closest("label[for]");
+    var target = label && document.getElementById(label.htmlFor);
+    if (target && target._rs) { e.preventDefault(); target._rs.input.focus(); }
+  });
+
   // ---------- routing ----------
   var routes = {
     start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
@@ -294,6 +491,9 @@
     alert: "M12 9v4M12 17h.01M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0",
     arrow: "M9 6l6 6-6 6",
     clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
+    x: "M6 6l12 12M18 6 6 18",
+    plus: "M12 5v14M5 12h14",
+    copy: "M9 9h11v11H9zM5 15H4V4h11v1",
     spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"
   };
   function icon(name, size) {
@@ -835,75 +1035,290 @@
   }
 
   // ---------- Calendar & bookings ----------
-  function viewCalendar() {
-    var box = h("div"), list = h("div");
-    main.appendChild(h("div", header("Calendar & bookings",
-      "Let the assistant book inspections into free times, and see them in your own calendar."), box,
-      h("h2", "Upcoming bookings"), list));
-    api("GET", "/api/admin/calendar").then(function (c) { renderCalendar(box, c); }).catch(fail);
-    loadBookings(list);
+  var CAL_TAB_KEY = "va_cal_tab";
+  var CAL_TABS = [["availability", "Availability"], ["agenda", "Next 14 days"], ["rules", "Booking rules"],
+    ["sync", "Calendar sync"], ["bookings", "Bookings"]];
+  var DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+  function hmToMin(t) { var p = String(t).split(":"); return (+p[0]) * 60 + (+p[1]); }
+  function minToHm(m) { return ("0" + Math.floor(m / 60)).slice(-2) + ":" + ("0" + (m % 60)).slice(-2); }
+  function timeLabel(t) {
+    var m = hmToMin(t);
+    if (m === 1440) return "Midnight";
+    var hr = Math.floor(m / 60), mi = m % 60;
+    return ((hr % 12) || 12) + ":" + ("0" + mi).slice(-2) + (hr < 12 ? " am" : " pm");
+  }
+  function dayLabel(iso, long) {
+    var d = new Date(iso + "T00:00:00");
+    return d.toLocaleDateString(undefined, long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric", month: "short" });
+  }
+  /** Time picker: a select of 15-minute steps (upgraded to the searchable select). */
+  function timeSelect(value, from, to, onchange, label) {
+    var s = h("select", { "aria-label": label, onchange: function () { onchange(s.value); } });
+    for (var m = from; m <= to; m += 15) s.appendChild(h("option", { value: minToHm(m) }, timeLabel(minToHm(m))));
+    s.value = value;
+    return s;
   }
 
-  function renderCalendar(box, c) {
-    clear(box);
-    var s = { enabled: c.enabled };
-    var ids = { title: uid(), hours: uid(), slot: uid(), buf: uid(), notice: uid(), days: uid(), max: uid(), ics: uid() };
+  function viewCalendar() {
+    var tab = read(CAL_TAB_KEY) || "availability";
+    if (!CAL_TABS.some(function (t) { return t[0] === tab; })) tab = "availability";
+    var top = h("div"), tabs = h("div.tabs", { role: "tablist", "aria-label": "Calendar sections" }), panel = h("div", { role: "tabpanel" });
+    var cal = null;
+    main.appendChild(h("div", header("Calendar & bookings",
+      "Choose when customers can book, block time off, and keep everything in step with your own calendar."), top, tabs, panel));
+
+    function drawTabs() {
+      clear(tabs);
+      CAL_TABS.forEach(function (t) {
+        tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab), onclick: function () {
+          tab = t[0]; store(CAL_TAB_KEY, tab); drawTabs(); drawPanel();
+        } }, t[1]));
+      });
+    }
+    function drawPanel() {
+      clear(panel);
+      if (tab === "bookings") return loadBookings(panel);
+      if (!cal) return;
+      ({ availability: drawAvailability, agenda: drawAgenda, rules: drawRules, sync: drawSync })[tab](panel, cal, set);
+    }
+    function set(c) { cal = c; drawTop(); drawPanel(); }
+    function drawTop() {
+      clear(top).appendChild(h("div.card.cal-top",
+        h("div.grow", switchEl("Let the assistant book appointments", cal.enabled, function (e) {
+          var on = e.target.checked;
+          api("PUT", "/api/admin/calendar", { enabled: on }).then(function (c) { toast(on ? "Online booking is on" : "Online booking is off"); set(c); }).catch(fail);
+        }), h("p.muted.small", { style: "margin:4px 0 0 44px" }, cal.enabled
+          ? "The assistant offers your next free times in chat and on calls, and books the one the customer picks."
+          : "Turn this on and the assistant will book appointments into your free times.")),
+        cal.enabled && cal.next_slots.length ? h("div.cal-next", h("span.muted.small", "Next free"), h("b", cal.next_slots[0])) : null));
+    }
+    drawTabs();
+    api("GET", "/api/admin/calendar").then(set).catch(fail);
+  }
+
+  // Weekly hours (several ranges a day) and time off
+  function drawAvailability(panel, c, set) {
+    var weekly = JSON.parse(JSON.stringify(c.weekly || {}));
+    var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save hours");
+    var note = h("span.muted.small", c.weekly_custom ? "" : "Showing your office hours from your profile.");
+    var rows = h("div.week");
+
+    function problems(ranges) {
+      var r = ranges.slice().sort(function (a, b) { return hmToMin(a[0]) - hmToMin(b[0]); });
+      for (var i = 0; i < r.length; i++) {
+        if (hmToMin(r[i][1]) <= hmToMin(r[i][0])) return "Each time range must end after it starts.";
+        if (i && hmToMin(r[i][0]) < hmToMin(r[i - 1][1])) return "Two time ranges overlap.";
+      }
+      return null;
+    }
+    function dirty() {
+      var bad = Object.keys(weekly).some(function (d) { return problems(weekly[d] || []); });
+      saveBtn.disabled = bad;
+      note.textContent = bad ? "Fix the highlighted day first." : "Unsaved changes";
+      note.className = bad ? "small bad-text" : "small muted";
+    }
+    function draw() {
+      clear(rows);
+      DAYS.forEach(function (name, d) {
+        var key = String(d), ranges = weekly[key] = weekly[key] || [];
+        var err = problems(ranges);
+        var onBox = h("input", { type: "checkbox", checked: ranges.length > 0, "aria-label": name + " available", onchange: function (e) {
+          weekly[key] = e.target.checked ? [["09:00", "17:00"]] : []; draw(); dirty();
+        } });
+        var list = h("div.ranges", ranges.length ? ranges.map(function (r, i) {
+          return h("div.range",
+            timeSelect(r[0], 0, 1425, function (v) { r[0] = v; draw(); dirty(); }, name + " from"),
+            h("span.muted", "–"),
+            timeSelect(r[1], 15, 1440, function (v) { r[1] = v; draw(); dirty(); }, name + " until"),
+            h("button.icon-btn", { type: "button", title: "Remove these hours", "aria-label": "Remove " + timeLabel(r[0]) + " to " + timeLabel(r[1]),
+              onclick: function () { ranges.splice(i, 1); draw(); dirty(); } }, icon("x", 16)));
+        }) : h("span.muted.unavail", "Unavailable"));
+        var copyBox = h("div.copy-box", { hidden: true });
+        var actions = h("div.day-actions",
+          h("button.icon-btn", { type: "button", title: "Add more hours", "aria-label": "Add hours on " + name, onclick: function () {
+            var last = ranges.length ? hmToMin(ranges[ranges.length - 1][1]) : null;
+            if (last === null) ranges.push(["09:00", "17:00"]);
+            else if (last >= 1440) return toast("This day already runs to midnight", true);
+            else ranges.push([minToHm(Math.min(last + 60, 1425)), minToHm(Math.min(last + 180, 1440))]);
+            draw(); dirty();
+          } }, icon("plus", 16)),
+          h("button.icon-btn", { type: "button", title: "Copy to other days", "aria-label": "Copy " + name + "'s hours to other days",
+            "aria-expanded": "false", onclick: function (e) {
+              copyBox.hidden = !copyBox.hidden; e.currentTarget.setAttribute("aria-expanded", String(!copyBox.hidden));
+              if (!copyBox.hidden) drawCopy();
+            } }, icon("copy", 16)));
+        function drawCopy() {
+          var pick = h("select", { multiple: true, "data-placeholder": "Choose days…", "aria-label": "Copy to" },
+            DAYS.map(function (n, j) { return j === d ? null : h("option", { value: String(j) }, n); }));
+          clear(copyBox).appendChild(h("div.row",
+            h("span.small", "Copy " + name + "'s hours to"),
+            h("div", { style: "flex:1;min-width:220px" }, pick),
+            h("button.btn.sm", { type: "button", onclick: function () {
+              Array.prototype.forEach.call(pick.options, function (o) { if (o.selected) o.selected = false; });
+              ["0", "1", "2", "3", "4"].forEach(function (j) { if (+j !== d) pick.querySelector('option[value="' + j + '"]').selected = true; });
+              pick.dispatchEvent(new Event("change"));
+            } }, "Weekdays"),
+            h("button.btn.sm.primary", { type: "button", onclick: function () {
+              var to = Array.prototype.filter.call(pick.options, function (o) { return o.selected; }).map(function (o) { return o.value; });
+              if (!to.length) return toast("Choose at least one day", true);
+              to.forEach(function (j) { weekly[j] = JSON.parse(JSON.stringify(ranges)); });
+              toast("Copied to " + to.length + " day" + (to.length > 1 ? "s" : "")); draw(); dirty();
+            } }, "Apply")));
+        }
+        rows.appendChild(h("div.day-row" + (err ? ".err" : ""),
+          h("label.day-name", onBox, h("span", name)),
+          h("div.day-body", list, err ? h("p.small.bad-text", { style: "margin:6px 0 0" }, err) : null, copyBox),
+          actions));
+      });
+    }
+    saveBtn.addEventListener("click", function (e) {
+      busy(e.currentTarget, api("PUT", "/api/admin/calendar", { weekly: weekly }).then(function (c2) { toast("Hours saved"); set(c2); }));
+    });
+    draw();
+    panel.appendChild(h("section.card",
+      h("div.card-head", h("div", h("h2", "Weekly hours"),
+        h("p.muted.small", "When customers can book. Add more than one range for a day, e.g. 8–12 and 1–5 with lunch off.")),
+        c.weekly_custom ? h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+          if (!confirm("Go back to following your office hours from your business profile?")) return;
+          busy(e.currentTarget, api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (c2) { toast("Following your office hours"); set(c2); }));
+        } }, "Use office hours") : null),
+      rows,
+      h("div.card-foot", note, saveBtn)));
+    panel.appendChild(timeOffCard(c, set));
+  }
+
+  function timeOffCard(c, set) {
+    var today = new Date(), iso = function (d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); };
+    var form = { date: iso(today), end_date: "", all_day: true, start: "09:00", end: "13:00", note: "" };
+    var ids = { from: uid(), to: uid(), note: uid() };
+    var first = h("input", { id: ids.from, type: "date", value: form.date, min: iso(today), onchange: function () {
+      form.date = first.value; last.min = first.value; if (last.value && last.value < first.value) { last.value = ""; form.end_date = ""; }
+    } });
+    var last = h("input", { id: ids.to, type: "date", min: form.date, onchange: function () { form.end_date = last.value; } });
+    var hours = h("div.row", { hidden: true },
+      timeSelect(form.start, 0, 1425, function (v) { form.start = v; }, "Unavailable from"), h("span.muted", "–"),
+      timeSelect(form.end, 15, 1440, function (v) { form.end = v; }, "Unavailable until"));
+    var allDay = h("label.inline", h("input", { type: "checkbox", checked: true, onchange: function (e) {
+      form.all_day = e.target.checked; hours.hidden = form.all_day;
+    } }), "All day");
+    var noteIn = h("input", { id: ids.note, type: "text", maxlength: 80, placeholder: "e.g. Holiday, dentist, training (only you see this)",
+      oninput: function () { form.note = noteIn.value; } });
+    var add = h("button.btn.primary", { type: "submit" }, icon("plus", 15), "Add time off");
+
+    var list = (c.time_off || []).length ? h("ul.off-list", c.time_off.map(function (t) {
+      var range = t.end_date ? dayLabel(t.date) + " – " + dayLabel(t.end_date) : dayLabel(t.date, true);
+      return h("li",
+        h("span.off-ic", icon("cal", 16)),
+        h("div.grow", h("b", range),
+          h("div.muted.small", (t.all_day ? "All day" : timeLabel(t.start) + " – " + timeLabel(t.end) + (t.end_date ? " each day" : ""))
+            + (t.note ? " · " + t.note : ""))),
+        h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("DELETE", "/api/admin/calendar/time-off/" + encodeURIComponent(t.id)).then(function (c2) { toast("Removed"); set(c2); }));
+        } }, "Remove"));
+    })) : h("p.muted.small", "No time off planned.");
+
+    return h("section.card",
+      h("div.card-head", h("div", h("h2", "Time off"),
+        h("p.muted.small", "Days or hours you can't take bookings, outside your usual schedule. "
+          + "They're blocked for the assistant and appear as \"Unavailable\" in your subscribed calendar."))),
+      list,
+      h("form.off-form", { onsubmit: function (e) {
+        e.preventDefault();
+        var body = { date: form.date, end_date: form.end_date || null, all_day: form.all_day, note: form.note };
+        if (!form.all_day) { body.start = form.start; body.end = form.end; }
+        busy(add, api("POST", "/api/admin/calendar/time-off", body).then(function (c2) { toast("Time off added"); set(c2); }));
+      } },
+        h("h3", "Add time off"),
+        h("div.off-grid",
+          h("div.field", h("label", { for: ids.from }, "From"), first),
+          h("div.field", h("label", { for: ids.to }, "Until", h("span.help", "Blank for a single day")), last),
+          h("div.field", h("label", { for: ids.note }, "Note"), noteIn)),
+        h("div.row", allDay, hours),
+        h("div.row.end", add)));
+  }
+
+  function drawAgenda(panel, c) {
+    var box = h("div.card", h("p.muted", "Loading…"));
+    panel.appendChild(box);
+    api("GET", "/api/admin/calendar/agenda?days=14").then(function (r) {
+      clear(box);
+      box.appendChild(h("div.card-head", h("div", h("h2", "The next 14 days"),
+        h("p.muted.small", c.busy_ics_url ? "Includes busy times from your connected calendar."
+          : "Connect your calendar under Calendar sync and your own events will block time here too.")),
+        h("div.legend", h("span.chip.open", "Open"), h("span.chip.off", "Time off"), h("span.chip.booked", "Booked"), h("span.chip.busy", "Busy in your calendar"))));
+      function span(w) { return w === "all day" ? "All day" : w.split("–").map(timeLabel).join(" – "); }
+      box.appendChild(h("ul.agenda", r.days.map(function (d) {
+        var chips = [], offAllDay = d.time_off.some(function (o) { return o.when === "all day"; });
+        if (!offAllDay) d.open.forEach(function (o) { chips.push(h("span.chip.open", timeLabel(o[0]) + " – " + timeLabel(o[1]))); });
+        d.time_off.forEach(function (o) { chips.push(h("span.chip.off", span(o.when) + (o.note ? " · " + o.note : ""))); });
+        d.bookings.forEach(function (o) { chips.push(h("span.chip.booked", span(o.when) + " · " + o.name)); });
+        d.busy.forEach(function (o) { chips.push(h("span.chip.busy", o === "all day" ? "Busy all day" : "Busy " + span(o))); });
+        var closed = !d.open.length || offAllDay;
+        return h("li" + (closed ? ".closed" : ""), h("div.ag-day", dayLabel(d.date)),
+          h("div.ag-chips", chips.length ? chips : h("span.muted.small", "Closed")));
+      })));
+    }).catch(fail);
+  }
+
+  function drawRules(panel, c, set) {
+    var ids = { title: uid(), slot: uid(), buf: uid(), notice: uid(), days: uid(), max: uid() };
     var title = h("input", { id: ids.title, type: "text", value: c.title || "" });
-    var hours = h("input", { id: ids.hours, type: "text", value: c.hours || "", placeholder: c.hours_used });
     var slot = h("select", { id: ids.slot }, [30, 45, 60, 90, 120].map(function (m) {
       return h("option", { value: m, selected: m === c.slot_minutes }, m < 60 ? m + " minutes" : (m / 60) + (m === 60 ? " hour" : " hours"));
     }));
     function num(id, v, min, max) { return h("input", { id: id, type: "number", min: min, max: max, value: v }); }
     var buf = num(ids.buf, c.buffer_minutes, 0, 240), notice = num(ids.notice, c.notice_hours, 0, 168);
     var days = num(ids.days, c.days_ahead, 1, 60), max = num(ids.max, c.max_per_day, 1, 20);
-    var ics = h("input", { id: ids.ics, type: "url", value: c.busy_ics_url || "", placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
     var save = h("button.btn.primary", { type: "submit" }, "Save");
-    var check = h("button.btn", { type: "button", onclick: function (e) {
-      busy(e.currentTarget, api("POST", "/api/admin/calendar/check").then(function (r) { toast(r.message, !r.events); }));
-    } }, "Check connection");
     function field(id, label, help, input) { return h("div.field", h("label", { for: id }, label, help ? h("span.help", help) : null), input); }
-
-    box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+    panel.appendChild(h("form.card", { onsubmit: function (e) {
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/calendar", {
-        enabled: s.enabled, title: title.value, hours: hours.value, slot_minutes: +slot.value,
-        buffer_minutes: +buf.value, notice_hours: +notice.value, days_ahead: +days.value,
-        max_per_day: +max.value, busy_ics_url: ics.value
-      }).then(function (c2) { toast("Calendar saved"); renderCalendar(box, c2); }));
+        title: title.value, slot_minutes: +slot.value, buffer_minutes: +buf.value, notice_hours: +notice.value,
+        days_ahead: +days.value, max_per_day: +max.value
+      }).then(function (c2) { toast("Booking rules saved"); set(c2); }));
     } },
-      switchEl("Let the assistant book appointments", s.enabled, function (e) { s.enabled = e.target.checked; }),
-      h("p.muted.small", "When it's on, the assistant offers your next free times in chat and on calls, and books the one the customer picks."),
+      h("div.card-head", h("div", h("h2", "Booking rules"), h("p.muted.small", "What gets booked and how the assistant spaces appointments out."))),
       h("div.grid2",
         field(ids.title, "What gets booked", "Shown to the customer, e.g. Roof inspection", title),
-        field(ids.hours, "Bookable hours", "Blank = your office hours. e.g. Mon-Fri 8am-5pm, Sat 9am-12pm", hours),
         field(ids.slot, "Appointment length", null, slot),
         field(ids.buf, "Travel gap between bookings (minutes)", null, buf),
         field(ids.notice, "Minimum notice (hours)", "Earliest a customer can book from now", notice),
         field(ids.days, "Book up to (days ahead)", null, days),
         field(ids.max, "Most bookings per day", null, max)),
-      h("h3", "Avoid double-booking"),
-      field(ids.ics, "Your calendar's secret iCal address (optional)",
-        "Busy times in it are never offered. Google Calendar: Settings → your calendar → \"Secret address in iCal format\". "
-        + "Outlook: Settings → Calendar → Shared calendars → Publish → ICS link.", ics),
-      h("div.row.end", c.busy_ics_url ? check : null, save)));
+      h("div.card-foot", h("span"), save)));
+  }
 
-    box.appendChild(h("section.card.stack",
-      h("h3", { style: "margin-top:0" }, "See bookings in your calendar"),
-      h("p", "Subscribe once and every booking appears in your calendar automatically."),
+  function drawSync(panel, c, set) {
+    var icsId = uid();
+    var ics = h("input", { id: icsId, type: "url", value: c.busy_ics_url || "", placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
+    var save = h("button.btn.primary", { type: "submit" }, "Save");
+    var check = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/calendar/check").then(function (r) { toast(r.message, !r.events); }));
+    } }, "Check connection");
+    panel.appendChild(h("form.card", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(save, api("PUT", "/api/admin/calendar", { busy_ics_url: ics.value }).then(function (c2) { toast("Calendar saved"); set(c2); }));
+    } },
+      h("div.card-head", h("div", h("h2", "Block your own events"),
+        h("p.muted.small", "Your calendar → the assistant. Anything in your calendar is never offered to customers.")),
+        c.busy_ics_url ? h("span.badge.ok", "Connected") : h("span.badge", "Not connected")),
+      h("div.field", h("label", { for: icsId }, "Your calendar's secret iCal address",
+        h("span.help", "Google Calendar: Settings → your calendar → \"Secret address in iCal format\". "
+          + "Outlook: Settings → Calendar → Shared calendars → Publish → ICS link.")), ics),
+      h("div.card-foot", h("span"), h("div.row", c.busy_ics_url ? check : null, save))));
+
+    panel.appendChild(h("section.card",
+      h("div.card-head", h("div", h("h2", "See bookings and time off in your calendar"),
+        h("p.muted.small", "The assistant → your calendar. Subscribe once; new bookings and time off appear automatically."))),
       h("div.row", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
         style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }), copyBtn(function () { return c.feed_url; })),
-      h("ul.small.muted", { style: "margin:0;padding-left:18px" },
+      h("ul.small.muted", { style: "margin:10px 0 0;padding-left:18px" },
         h("li", "Google Calendar: Other calendars → + → From URL → paste. (Google refreshes it every few hours; you also get each booking by email straight away.)"),
         h("li", "Outlook: Add calendar → Subscribe from web → paste."),
         h("li", "Apple Calendar: File → New Calendar Subscription → paste.")),
-      h("p.small.muted", "Keep this address private: anyone with it can see your bookings.")));
-
-    if (c.enabled) {
-      box.appendChild(h("section.card.stack",
-        h("h3", { style: "margin-top:0" }, "Next times the assistant will offer"),
-        c.next_slots.length ? h("div.badges", c.next_slots.map(function (t) { return h("span.badge.ok", t); }))
-          : h("p.muted", "No free times found. Check your bookable hours and minimum notice.")));
-    }
+      h("p.small.muted", { style: "margin:8px 0 0" }, "Keep this address private: anyone with it can see your bookings.")));
   }
 
   function loadBookings(list) {
