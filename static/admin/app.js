@@ -994,17 +994,48 @@
     var others = schema.fields.filter(function (f) { return !grouped[f.key]; }).map(function (f) { return f.key; });
     var groups = others.length ? GROUPS.concat([["Other", others]]) : GROUPS;
 
+    main.appendChild(websiteCard());
     groups.forEach(function (g) {
-      var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]));
+      var grid = h("div.pf-grid");
+      var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]), grid);
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
-        if (key === "services_offered") card.appendChild(servicesField(byKey[key], fields[key], schema.services, mark));
-        else if (key === "price_ranges") card.appendChild(pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark));
-        else card.appendChild(profileField(byKey[key], fields[key], mark));
+        var el;
+        if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
+        else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark);
+        else el = profileField(byKey[key], fields[key], mark);
+        if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
+        grid.appendChild(el);
       });
       main.appendChild(card);
     });
     main.appendChild(h("div.sticky-save", saveNote, saveBtn));
+  }
+
+  // fields that need the full width (sentences, lists); everything else pairs up on wider screens
+  var WIDE_FIELDS = { business_name: 1, address: 1, outside_area_policy: 1, callout_fee: 1, quote_process: 1, job_duration: 1,
+    weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
+
+  /** The website we read: shown at the top of the profile; changing it reads the new site. */
+  function websiteCard() {
+    var owner = !me || me.role === "owner";
+    var site = h("input", { id: "pf-website", type: "url", value: (me && me.website) || "", autocomplete: "url", disabled: !owner });
+    var btn = h("button.btn", { type: "button", onclick: function (e) {
+      var v = site.value.trim();
+      if (!v || v === (me && me.website)) return toast("Enter a different website address", true);
+      if (!confirm("Read " + v + " instead? Pages and details found on your old website are replaced. "
+        + "Anything you edited yourself is kept.")) return;
+      busy(e.currentTarget, api("PATCH", "/api/admin/settings", { website: v }).then(function () {
+        toast("Reading your new website"); refreshMe().catch(function () {}); go("progress");
+      }));
+    } }, "Use this website");
+    return h("section.card",
+      h("h2", { style: "margin-top:0" }, "Website"),
+      h("div.field", h("label", { for: "pf-website" }, "Your website",
+        h("span.help", owner ? "Changed address or a typo? Enter the right one and we'll read it again."
+          : "Only the business owner can change this.")),
+        h("div.site-row", site, owner ? btn : null)),
+      h("p.small.muted", { style: "margin:0" }, h("a", { href: "#/progress" }, "Read my website again"), " to pick up recent changes."));
   }
 
   function badges(field) {
@@ -3712,17 +3743,7 @@
   function viewSettings() {
     refreshMe().then(function (t) {
       clear(main);
-      var nameId = uid(), voiceId = uid(), domId = uid(), siteId = uid();
-      var site = h("input", { id: siteId, type: "url", value: t.website || "", autocomplete: "url" });
-      var siteBtn = h("button.btn", { type: "button", onclick: function (e) {
-        var v = site.value.trim();
-        if (!v || v === t.website) return toast("Enter a different website address", true);
-        if (!confirm("Read " + v + " instead? Pages and details found on your old website are replaced. "
-          + "Anything you edited yourself is kept.")) return;
-        busy(e.currentTarget, api("PATCH", "/api/admin/settings", { website: v }).then(function () {
-          toast("Reading your new website"); go("progress");
-        }));
-      } }, "Use this website");
+      var nameId = uid(), voiceId = uid(), domId = uid();
       var name = h("input", { id: nameId, type: "text", value: t.name || "" });
       var voice = h("input", { id: voiceId, type: "text", value: t.voice || "" });
       var domains = h("textarea", { id: domId, rows: 3 }); domains.value = (t.domains || []).join("\n");
@@ -3730,10 +3751,7 @@
       var region = t.region || "uk";
       var save = h("button.btn.primary", { type: "submit" }, "Save settings");
       main.appendChild(h("div", header("Settings"),
-        h("section.card.stack",
-          h("div.field", h("label", { for: siteId }, "Your website",
-            h("span.help", "Changed address or a typo? Enter the right one and we'll read it again.")), site),
-          h("div.row.end", siteBtn)),
+        h("p.muted.small", "Your website address is now in ", h("a", { href: "#/profile" }, "Business profile"), "."),
         h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(save, api("PATCH", "/api/admin/settings", {

@@ -1152,3 +1152,10 @@ input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(
 .trial-points .icon { color: var(--ok); }
 .trial-banner { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
 @media (max-width: 600px) { .trial-start { flex-direction: column; } }
+/* business profile: short fields side by side on wider screens */
+.pf-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 20px; align-items: start; }
+.pf-grid > .wide { grid-column: 1 / -1; }
+.pf-grid > .field { min-width: 0; }
+.site-row { display: flex; gap: 8px; }
+.site-row input { flex: 1; min-width: 0; }
+@media (max-width: 900px) { .pf-grid { grid-template-columns: minmax(0, 1fr); } .site-row { flex-wrap: wrap; } }
