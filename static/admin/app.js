@@ -69,12 +69,17 @@
             else logout();
             var e401 = new Error("Please log in again"); e401.status = 401; throw e401;
           }
+          if (r.status === 403 && data.detail === "email_unverified") {   // new sign-up: show "Confirm your email"
+            refreshMe().catch(function () {});
+            var ev = new Error("Confirm your email first"); ev.status = 403; ev.quiet = true; throw ev;
+          }
           if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
           return data;
         });
       });
   }
-  function fail(e) { toast(e.message || "Something went wrong", true); }
+  function fail(e) { if (!e || !e.quiet) toast((e && e.message) || "Something went wrong", true); }
+  function unverified() { return !!(me && me.user && me.user.email_verified === false); }
 
   /** Run an async action from a button: disables it while the request is in flight. */
   function busy(btn, promise) {
@@ -333,9 +338,11 @@
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || (token ? "overview" : "start");
     if (!token || path === "/reset") { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
-    document.body.classList.toggle("signed-out", !token);
-    document.getElementById("top").hidden = !token;
-    document.getElementById("nav").hidden = !token;
+    else if (unverified()) { name = "start"; parts = ["start", "verify"]; }
+    var out = !token || name === "start";
+    document.body.classList.toggle("signed-out", out);
+    document.getElementById("top").hidden = out;
+    document.getElementById("nav").hidden = out;
     document.querySelectorAll("#nav a").forEach(function (a) {
       if (a.getAttribute("href") === "#/" + name) {
         a.setAttribute("aria-current", "page");
@@ -366,7 +373,9 @@
   function refreshMe() {
     if (!token) return Promise.resolve(null);
     return api("GET", "/api/admin/me").then(function (data) {
+      var wasUnverified = unverified();
       me = data;
+      if (unverified() !== wasUnverified) setTimeout(route);   // show or leave "Confirm your email"
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
       var bizName = data.display_name || data.name || "Your business";
       document.getElementById("side-name").textContent = bizName;
@@ -437,7 +446,7 @@
   })();
 
   function viewStart(args) {
-    var mode = args && (args[0] === "signup" || args[0] === "reset") ? args[0] : "login";
+    var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify") ? args[0] : "login";
     var card = h("div.auth-card");
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
@@ -473,6 +482,7 @@
       clear(card);
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
+      if (mode === "verify") return drawVerify();
       card.appendChild(tabs());
       (mode === "login" ? drawLogin : drawSignup)();
     }
@@ -528,6 +538,35 @@
       form.append(err.el, btn, backToLogin());
       card.appendChild(form);
       email.focus();
+    }
+    function drawVerify() {
+      var email = (me && me.user && me.user.email) || "your email";
+      var code = h("input", { id: "v-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 7, required: true,
+        placeholder: "123456", class: "code-input", oninput: function () { code.value = code.value.replace(/[^\d]/g, "").slice(0, 6); } });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Confirm email");
+      var resend = h("button.link-btn", { type: "button", onclick: function () {
+        resend.disabled = true;
+        api("POST", "/api/auth/verify-email/resend").then(function () { toast("New code sent to " + email); })
+          .catch(function (x) { err.show(x.message); }).then(function () { setTimeout(function () { resend.disabled = false; }, 30000); });
+      } }, "Send a new code");
+      var form = h("form.stack.verify", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(btn, api("POST", "/api/auth/verify-email", { code: code.value }).then(function () {
+          me.user.email_verified = true; toast("Email confirmed");
+          if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/progress");
+          else if (!location.hash || /^#\/start/.test(location.hash)) location.hash = "#/progress";
+          else route();
+        }).catch(function (x) { err.show(x.message, [code]); code.select(); }));
+      } },
+        h("h2", "Confirm your email"),
+        h("p.muted", "We've sent a 6-digit code to ", h("b", email), ". Enter it to start your free trial."),
+        field("v-code", "Code", code));
+      var err = formError(form);
+      form.append(err.el, btn,
+        h("p.small.muted.center", "Didn't get it? Check your spam folder, or ", resend, "."),
+        h("p.small.muted.center", "Wrong email? ", h("button.link-btn", { type: "button", onclick: logout }, "Log out"), " and sign up again."));
+      card.appendChild(form);
+      code.focus();
     }
     function drawReset() {
       var tok = location.hash.replace(/^#/, "");

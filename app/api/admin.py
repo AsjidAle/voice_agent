@@ -227,8 +227,10 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
     session = None
     if body.email:
         owner = accounts.create_user(body.email, body.password, name=body.owner_name or "")
+        accounts.users.update_one({"_id": owner["_id"]}, {"$set": {"email_verified": False}})   # confirmed with an emailed code
         accounts.add_member(tenant["_id"], owner["_id"], "owner")
         session = accounts.new_session(owner["_id"], tenant["_id"])
+        accounts.send_email_code(owner, tenant["_id"])
     billing = _try_import("app.billing.hooks")
     if billing and hasattr(billing, "on_tenant_created"):
         try:

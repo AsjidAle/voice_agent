@@ -35,6 +35,7 @@ users = db.db.users
 memberships = db.db.memberships
 sessions = db.db.sessions
 password_resets = db.db.password_resets   # {_id: sha256(token), user_id, expires_at}; one-time
+email_codes = db.db.email_codes           # {_id: user_id, code_hash, expires_at, attempts}: confirm the email at sign-up
 
 
 def ensure_indexes():
@@ -43,6 +44,7 @@ def ensure_indexes():
     memberships.create_index("user_id")
     sessions.create_index("expires_at", expireAfterSeconds=0)
     password_resets.create_index("expires_at", expireAfterSeconds=0)
+    email_codes.create_index("expires_at", expireAfterSeconds=0)
 
 
 def role_at_least(role, needed):
@@ -123,7 +125,49 @@ def orgs_for(user_id):
 
 def public_user(u):
     return {"id": u["_id"], "email": u["email"], "name": u.get("name") or "", "platform_admin": bool(u.get("platform_admin")),
-            "must_change_password": bool(u.get("must_change_password"))}
+            "must_change_password": bool(u.get("must_change_password")), "email_verified": email_verified(u)}
+
+
+# ---------- confirming the email (new sign-ups) ----------
+
+CODE_MINUTES, CODE_TRIES = 30, 5
+
+
+def email_verified(u):
+    """Only sign-ups made after this existed start unconfirmed; older and invited accounts count as confirmed."""
+    return u.get("email_verified", True) is not False
+
+
+def _code_hash(user_id, code):
+    return hashlib.sha256(f"{user_id}:{code}".encode()).hexdigest()
+
+
+def send_email_code(u, tenant_id=None):
+    """Email a fresh 6-digit code (replaces any earlier one)."""
+    from . import config, notify
+    code = f"{secrets.randbelow(10 ** 6):06d}"
+    email_codes.replace_one({"_id": u["_id"]}, {"_id": u["_id"], "code_hash": _code_hash(u["_id"], code), "attempts": 0,
+                                                "expires_at": db.now() + timedelta(minutes=CODE_MINUTES)}, upsert=True)
+    name = (u.get("name") or "").split(" ")[0]
+    notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
+                f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
+                f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
+                f"{config.BRAND_NAME}")
+
+
+def check_email_code(u, code):
+    """-> True and marks the email confirmed, or raises with a plain reason."""
+    doc = email_codes.find_one({"_id": u["_id"]})
+    if not doc or doc["expires_at"] < db.now():
+        raise HTTPException(400, "That code has expired. Send a new one.")
+    if doc["attempts"] >= CODE_TRIES:
+        raise HTTPException(429, "Too many wrong codes. Send a new one.")
+    if not hmac.compare_digest(doc["code_hash"], _code_hash(u["_id"], (code or "").strip().replace(" ", ""))):
+        email_codes.update_one({"_id": u["_id"]}, {"$inc": {"attempts": 1}})
+        raise HTTPException(400, "That code isn't right. Check the email and try again.")
+    email_codes.delete_one({"_id": u["_id"]})
+    users.update_one({"_id": u["_id"]}, {"$set": {"email_verified": True, "email_verified_at": db.now()}})
+    return True
 
 
 # ---------- sessions ----------

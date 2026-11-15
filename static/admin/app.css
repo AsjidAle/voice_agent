@@ -1294,3 +1294,6 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .own-chip button:hover { color: var(--bad); background: var(--panel); }
 .own-add { display: flex; gap: 8px; max-width: 520px; }
 .own-add input { flex: 1; }
+
+/* sign-up: confirm the email */
+.code-input { font-size: 22px !important; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }

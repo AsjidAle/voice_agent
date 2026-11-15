@@ -38,6 +38,10 @@ class ResetIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class CodeIn(BaseModel):
+    code: str = Field(min_length=4, max_length=12)
+
+
 class OwnerLoginIn(BaseModel):
     email: str = Field(max_length=200)
     password: str = Field(max_length=200)
@@ -108,6 +112,26 @@ def change_password(body: PasswordIn, user=Depends(user_for_session)):
     return {"ok": True}
 
 
+# ---------- confirming the email after sign-up ----------
+
+@router.post("/api/auth/verify-email")
+def verify_email(body: CodeIn, request: Request, user=Depends(user_for_session)):
+    if not security.limiter.allow(f"verify:{user['_id']}", 10):
+        raise HTTPException(429, "Too many attempts. Try again in a minute.")
+    accounts.check_email_code(user, body.code)
+    return {"ok": True}
+
+
+@router.post("/api/auth/verify-email/resend")
+def resend_email_code(request: Request, user=Depends(user_for_session)):
+    if accounts.email_verified(user):
+        return {"ok": True, "already": True}
+    if not security.limiter.allow(f"verify-send:{user['_id']}", 1) or not security.limiter.allow(f"verify-send-ip:{security.client_ip(request)}", 5):
+        raise HTTPException(429, "Wait a minute before asking for another code.")
+    accounts.send_email_code(user, request.state.session.get("tenant_id"))
+    return {"ok": True}
+
+
 # ---------- forgotten password: a one-time link by email ----------
 
 RESET_MINUTES = 60
@@ -155,7 +179,8 @@ def reset_password(body: ResetIn, request: Request):
         raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
     accounts.check_new_password(body.password)
     accounts.users.update_one({"_id": u["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.password),
-                                                          "must_change_password": False, "last_login_at": db.now()}})
+                                                          "must_change_password": False, "last_login_at": db.now(),
+                                                          "email_verified": True}})   # the link proved the address
     accounts.end_all_sessions(u["_id"])
     orgs = accounts.orgs_for(u["_id"])
     tenant_id = orgs[0]["tenant_id"] if orgs else None

@@ -61,6 +61,10 @@ def tenant_for_admin(request: Request, authorization: str = Header(default="")):
         raise HTTPException(401, "Please log in again")
     if tenant.get("suspended"):
         raise HTTPException(403, "This account is suspended. Contact support.")
+    if user_id and request.url.path != "/api/admin/me":   # new sign-ups confirm their email before using the dashboard
+        u = accounts.users.find_one({"_id": user_id}, {"email_verified": 1})
+        if u and not accounts.email_verified(u):
+            raise HTTPException(403, "email_unverified")
     need = needed_role(request.method, request.url.path)
     if not accounts.role_at_least(role, need):
         raise HTTPException(403, {"owner": "Only the business owner can do this.",
