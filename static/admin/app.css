@@ -1082,6 +1082,7 @@ table.dt.static tbody tr:hover { background: none; }
 .plan-tag { margin: 0; min-height: 36px; }
 .plan-badge { position: absolute; top: -11px; left: 20px; font-size: 11px; font-weight: 700; background: var(--accent); color: var(--accent-ink); padding: 3px 10px; border-radius: 999px; }
 .plan-price b { font-size: 28px; letter-spacing: -.02em; }
+.plan-was { color: var(--mut); font-size: 16px; margin-right: 6px; text-decoration-thickness: 1.5px; }
 .plan-feats { list-style: none; margin: 6px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; }
 .plan-feats li { display: flex; gap: 8px; align-items: flex-start; }
 .plan-feats .icon { color: var(--ok); margin-top: 2px; }
