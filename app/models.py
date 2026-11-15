@@ -28,6 +28,7 @@ tenants
                    optional; defaults #1f6feb / icon / right. Logo files: DATA_DIR/media/<tenant>/brand/<sha1>.<ext>
                    (app/api/branding.py; branding_of(tenant) fills defaults)
     call_enabled   bool (default True while testing)            live call button in the widget (premium later)
+    telephony      {"provider": "twilio", "phone_number": "+44...", "enabled": bool}   optional (app/voice/twilio.py)
     created_at
 
 profiles        one per tenant, the structured facts
@@ -67,15 +68,18 @@ answer_bank
 
 conversations
     _id "c_...", tenant_id, channel "chat"|"voice"|"phone", visitor_id,
-    messages [{"role": "user"|"agent", "text", "path", "at", "answer_id"?, "sources"?}],
+    messages [{"role": "user"|"agent"|"human", "text", "path", "at", "answer_id"?, "sources"?}],
+             role "human" = a team member during a handover (+ "by" user id|None, "name" first name|None);
+             agent path "handover" = the waiting line, "released" = back to the assistant; user path "voicemail"
     state    {"flow": None|"qualify", "lead": {field: value}, "asked": [field], "fallbacks": int,
               "human_requests": int, "pending", "kind", "intent", "offer", "retries"}   (brain-internal)
     lead_id, outcome None|"lead"|"forwarded"|"message", created_at, updated_at
     call     {"started_at", "ended_at", "turns": int, "end_reason": "hangup"|"disconnect"|"goodbye"|
               "forwarded"|"silence"|"time_limit"|"error"}   last live call on this conversation (app/voice/call.py)
 
-calls           one per live browser call (app/voice/call.py); inserted at start, updated at the end
-    _id "call_...", tenant_id, conversation_id, visitor_id, channel "web_call",
+calls           one per live browser call (app/voice/call.py) or phone call (app/voice/twilio.py)
+    _id "call_...", tenant_id, conversation_id, visitor_id, channel "web_call"|"phone"|"phone_bridge",
+    call_sid?, from? (Twilio), dial_status?,
     started_at, ended_at (None while in progress), duration_s int, turns int,
     end_reason None|"hangup"|"disconnect"|"goodbye"|"forwarded"|"silence"|"time_limit"|"error",
     first_message_index int   index in conversations.messages where this call's messages start
@@ -91,7 +95,16 @@ leads
     urgency "emergency"|"soon"|"planning", summary (one line), created_at, notified_at
 
 forward_events
-    _id, tenant_id, conversation_id, intent, decision "forward"|"message"|"none", to, reason, at
+    _id, tenant_id, conversation_id, intent, decision "forward"|"message"|"none", to, reason, at,
+    executed_at?, via? "handover"|"twilio_dial"|"callback_bridge", dial_status? (Twilio DialCallStatus)
+
+handovers   a conversation handed to a person on the team (app/handover.py); one open per conversation
+    _id "ho_...", tenant_id, conversation_id, channel, status "waiting"|"active"|"closed", reason, urgent bool,
+    to_number (E.164, from the forwarding decision), customer {name, phone} (conversation state lead),
+    created_at, claimed_at, claimed_by (user id | None for the sk_ key), claimed_by_name, closed_at,
+    closed_reason "released"|"closed"|"visitor", last_customer_at, ai_resumed bool (nobody claimed it within
+    WAIT_S: the assistant answers again), callback_at (Twilio bridge started), open: true while open
+    (unique partial index on conversation_id)
 
 jobs        background work (crawl, rebuild bank, record audio)
     _id "j_...", tenant_id, kind "crawl"|"bank"|"audio", status "queued"|"running"|"done"|"error"|"cancelled",
@@ -139,8 +152,12 @@ app.brain.respond.respond(tenant, conversation, text, channel, dry_run=False) ->
     {"text": str, "path": "bank"|"fact"|"llm"|"fallback"|"flow"|"safety"|"greeting",
      "answer_id": str|None, "sources": [..],
      "actions": [{"type": "forward", "to", "reason", "no_answer_seconds"} |
-     {"type": "lead_saved", "lead_id"} | {"type": "end"}], "filler": bool}
-    It mutates and saves the conversation (messages, state).
+     {"type": "lead_saved", "lead_id"} | {"type": "end"} |
+     {"type": "handover", "id", "status", "number", "since", "agent"}], "filler": bool}
+    path "handover": text "" while a person has the conversation (the visitor's message is only stored).
+    It mutates and saves the conversation (state with $set, new messages with $push).
+app.handover: start(tenant, conv, channel, reason, to, urgent) -> (doc, created); visitor_turn(conv, text);
+    claim / human_message / end(ho, "released"|"closed"|"visitor"); enabled(tenant) (plan feature "human_handover")
 
 app.voice.tts.synthesize(text, voice) -> bytes (wav)          voice "clone:<id>[~pct]" -> app.voice.clone
 app.voice.clone.enroll(tenant_id, wav_bytes) -> clone_id      clone.synthesize(clone_id, text, speed) -> wav

@@ -1,4 +1,5 @@
-"""Phone integration boundary. No telephony provider is connected yet, so only LogOnlyProvider exists.
+"""Phone integration boundary. Twilio numbers are handled in app/voice/twilio.py (docs/handover.md);
+browser calls without a handover, and Twilio calls whose transfer couldn't start, use LogOnlyProvider here.
 
 How a real provider plugs in later (README §6.4):
 - LiveKit SIP: a Telnyx/Twilio SIP trunk points the tenant's number at LiveKit; a LiveKit Agents worker
