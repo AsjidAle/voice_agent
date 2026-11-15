@@ -64,7 +64,11 @@
     return fetch(path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
       .then(function (r) {
         return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.status === 401 && token && path.indexOf("/api/admin") === 0) { logout(); throw new Error("Please log in again"); }
+          if (r.status === 401 && token && path.indexOf("/api/admin") === 0) {
+            if (document.body.classList.contains("signed-out")) { token = null; store(TOKEN_KEY, null); }   // trying a key on the login page
+            else logout();
+            var e401 = new Error("Please log in again"); e401.status = 401; throw e401;
+          }
           if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
           return data;
         });
@@ -418,6 +422,15 @@
       }));
     }
     function field(id, label, input, help) { return h("div.field", h("label", { for: id }, label, help ? h("span.help", help) : null), input); }
+    /** Inline error shown inside the form, just above its button; cleared as soon as they type. */
+    function formError(form) {
+      var el = h("div.form-error", { role: "alert", hidden: true });
+      form.addEventListener("input", function () { el.hidden = true; form.querySelectorAll("[aria-invalid]").forEach(function (i) { i.removeAttribute("aria-invalid"); }); });
+      return { el: el, show: function (msg, inputs) {
+        clear(el).appendChild(icon("alert", 16)); el.appendChild(h("span", msg)); el.hidden = false;
+        (inputs || []).forEach(function (i) { i.setAttribute("aria-invalid", "true"); });
+      } };
+    }
     function draw() {
       clear(card);
       card.appendChild(tabs());
@@ -427,33 +440,38 @@
       var email = h("input", { id: "l-email", type: "email", autocomplete: "username", required: true, placeholder: "you@yourcompany.co.uk" });
       var pw = h("input", { id: "l-pw", type: "password", autocomplete: "current-password", required: true });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
-      card.appendChild(h("form.stack", { onsubmit: function (e) {
+      var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
         busy(btn, api("POST", "/api/auth/login", { email: email.value, password: pw.value }).then(function (r) {
           store("va_seen_login", "1");
-          if (!r.orgs.length) { toast("Your account isn't part of a business yet. Ask the owner to add you.", true); return; }
+          if (!r.orgs.length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
           return login(r.token).then(function () {
             if (r.user.must_change_password) changePasswordDialog(true);
             go("overview");
           });
-        }));
-      } },
+        }).catch(function (x) { err.show(x.status === 401 ? "That email or password isn't right. Check them and try again." : x.message, x.status === 401 ? [email, pw] : []); pw.select(); }));
+      } });
+      var err = formError(form);
+      card.appendChild(form);
+      form.append(
         h("h2", "Welcome back"),
-        field("l-email", "Email", email), field("l-pw", "Password", pw), btn,
-        h("p.small.muted.center", "Have a dashboard key instead? ", h("button.link-btn", { type: "button", onclick: function () { mode = "key"; draw(); } }, "Log in with your key"))));
+        field("l-email", "Email", email), field("l-pw", "Password", pw), err.el, btn,
+        h("p.small.muted.center", "Have a dashboard key instead? ", h("button.link-btn", { type: "button", onclick: function () { mode = "key"; draw(); } }, "Log in with your key")));
       email.focus();
     }
     function drawKey() {
       var tok = h("input", { type: "password", id: "s-token", placeholder: "sk_...", autocomplete: "current-password" });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
-      card.appendChild(h("form.stack", { onsubmit: function (e) {
+      var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
         busy(btn, login(tok.value.trim()).then(function () { go("overview"); })
-          .catch(function (err) { token = null; store(TOKEN_KEY, null); throw err; }));
-      } },
-        h("h2", "Log in with your key"),
-        field("s-token", "Dashboard key", tok, "Starts with sk_. You saved it when you signed up."), btn,
-        h("p.small.muted.center", h("button.link-btn", { type: "button", onclick: function () { mode = "login"; draw(); } }, "Use email and password"))));
+          .catch(function (x) { token = null; store(TOKEN_KEY, null); err.show("That key isn't right. It starts with sk_ and was shown when you signed up.", [tok]); }));
+      } });
+      var err = formError(form);
+      card.appendChild(form);
+      form.append(h("h2", "Log in with your key"),
+        field("s-token", "Dashboard key", tok, "Starts with sk_. You saved it when you signed up."), err.el, btn,
+        h("p.small.muted.center", h("button.link-btn", { type: "button", onclick: function () { mode = "login"; draw(); } }, "Use email and password")));
       tok.focus();
     }
     function drawSignup() {
@@ -479,7 +497,10 @@
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function () { showBackupKey(res.admin_token); go("progress"); });
           })
-          .catch(function (err) { if (err.status === 401) { bootWrap.hidden = false; boot.focus(); } throw err; }));
+          .catch(function (x) {
+            if (x.status === 401) { bootWrap.hidden = false; boot.focus(); err.show("Enter the setup code to create a business on this server.", [boot]); return; }
+            err.show(x.message, x.status === 409 ? [email] : /password/i.test(x.message) ? [pw] : /website|address/i.test(x.message) ? [site] : []);
+          }));
       } },
         h("h2", "Create your assistant"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
@@ -490,6 +511,8 @@
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
         h("p.small.muted.center", "14-day free trial. No card needed to start."));
+      var err = formError(form);
+      form.insertBefore(err.el, btn);
       card.appendChild(form);
       site.focus();
     }

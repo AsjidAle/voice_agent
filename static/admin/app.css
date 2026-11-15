@@ -1134,3 +1134,7 @@ input[type=text]:focus, input[type=url]:focus, input[type=tel]:focus, input[type
 .link-btn:hover, .auth a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .radio-row label.inline { transition: border-color .12s ease, background-color .12s ease; }
 .radio-row label.inline:hover:not(:has(input:checked)) { border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+.form-error { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); font-size: 13.5px; line-height: 1.4; border: 1px solid color-mix(in srgb, var(--bad) 25%, transparent); }
+.form-error .icon { flex: none; margin-top: 1px; }
+input[aria-invalid="true"], input[aria-invalid="true"]:hover { border-color: var(--bad); }
+input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); border-color: var(--bad); }
