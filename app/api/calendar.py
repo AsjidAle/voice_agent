@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 from .. import booking, db
 from ..auth import tenant_for_admin
 from ..brain.bank import profile_fields
-from ..brain.forwarding import parse_hours, tenant_tz
+from ..brain.forwarding import format_hours, parse_hours, tenant_tz
 
 router = APIRouter()
 
@@ -186,3 +186,42 @@ def ics_feed(tenant_id: str, token: str):
         raise HTTPException(404, "Not found")
     return Response(booking.ics_feed(tenant), media_type="text/calendar; charset=utf-8",
                     headers={"Cache-Control": "private, max-age=300"})
+
+
+# ---------- office hours (Business profile), shared with online booking ----------
+
+class HoursIn(BaseModel):
+    weekly: dict[Literal["0", "1", "2", "3", "4", "5", "6"], list[tuple[str, str]]]
+    use_for_bookings: bool = True
+
+
+def _hours_view(tenant):
+    fields = profile_fields(tenant["_id"])
+    text = fields.get("office_hours") or ""
+    parsed = parse_hours(text) if isinstance(text, str) else None
+    cal = booking.settings(tenant)
+    return {"office_hours": text, "parsed": bool(parsed),
+            "weekly": booking.weekly_from_hours(parsed or {}),
+            "bookings_follow": cal["weekly"] is None and not cal.get("hours"),
+            "timezone": str(tenant_tz(tenant))}
+
+
+@router.get("/api/admin/hours")
+def get_hours(tenant=Depends(tenant_for_admin)):
+    return _hours_view(tenant)
+
+
+@router.put("/api/admin/hours")
+def put_hours(body: HoursIn, tenant=Depends(tenant_for_admin)):
+    """Save office hours from the weekly editor: stored as readable text in the profile (what the assistant
+    says and call forwarding uses); optionally online booking follows them too."""
+    weekly = _clean_weekly(body.weekly)
+    text = format_hours(booking.weekly_minutes(weekly))
+    from .admin import owner_field, refresh_bank
+    db.profiles.update_one({"_id": tenant["_id"]}, {"$set": {"fields.office_hours": owner_field(text or None),
+                                                            "updated_at": db.now()},
+                                                   "$pull": {"review": {"key": "office_hours"}}}, upsert=True)
+    if body.use_for_bookings:
+        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"calendar.weekly": None, "calendar.hours": None}})
+    refresh_bank(tenant["_id"])   # answers that quote the hours
+    return _hours_view(db.tenants.find_one({"_id": tenant["_id"]}))

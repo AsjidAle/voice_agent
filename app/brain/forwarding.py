@@ -26,24 +26,55 @@ def parse_hours(text):
     """'Mon–Fri 8am–5pm, Sat 9am–1pm' -> {weekday: [(start_min, end_min)]}, or None if unparseable."""
     if not text or not isinstance(text, str):
         return None
-    t = text.lower().replace("–", "-").replace("—", "-").replace(" to ", "-")
+    t = text.lower().replace("–", "-").replace("—", "-").replace(" to ", "-").replace("midnight", "24:00")
     if re.search(r"24\s*/\s*7|24 hours", t):
         return {d: [(0, 24 * 60)] for d in range(7)}
-    out = {}
+    out, span = {}, None
     for seg in re.split(r"[,;\n]|\band\b", t):
         days = re.findall(_DAY_RE, seg)
         tm = re.search(_TIME_RE + r"\s*-\s*" + _TIME_RE, seg)
-        if not days or not tm:
+        if not tm or not (days or span or re.search(r"every ?day|daily|7 days|seven days", seg)):
             continue
         start = _minutes(tm.group(1), tm.group(2), tm.group(3))
         end = _minutes(tm.group(4), tm.group(5), tm.group(6), default_pm=not tm.group(6))
         if end <= start:
             continue
-        idx = [_DAYS.index(d[:3]) for d in days]
-        span = range(idx[0], idx[1] + 1) if re.search(_DAY_RE + r"\s*-\s*" + _DAY_RE, seg) and len(idx) >= 2 else idx
+        if re.search(r"every ?day|daily|7 days|seven days", seg):
+            span = range(7)
+        elif days:   # "Mon-Fri 8am-12pm and 1pm-5pm": a range without days belongs to the days before it
+            idx = [_DAYS.index(d[:3]) for d in days]
+            span = range(idx[0], idx[1] + 1) if re.search(_DAY_RE + r"\s*-\s*" + _DAY_RE, seg) and len(idx) >= 2 else idx
         for d in span:
             out.setdefault(d, []).append((start, end))
-    return out or None
+    return {d: sorted(r) for d, r in out.items()} or None
+
+
+_SHORT = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+
+
+def _clock(m):
+    if m >= 24 * 60:
+        return "midnight"
+    h, mm = divmod(m, 60)
+    return f"{h % 12 or 12}{':%02d' % mm if mm else ''}{'am' if h < 12 else 'pm'}"
+
+
+def format_hours(hours):
+    """{weekday: [(start, end)]} -> 'Mon–Fri 8am–12pm and 1pm–5pm, Sat 9am–1pm' (what the assistant says; parse_hours
+    reads it back). Days with the same hours in a row are grouped; closed days are left out."""
+    key = lambda d: tuple(sorted((hours or {}).get(d) or []))
+    if all(key(d) == ((0, 24 * 60),) for d in range(7)):
+        return "24/7"
+    parts, d = [], 0
+    while d < 7:
+        k, end = key(d), d
+        while end + 1 < 7 and key(end + 1) == k:
+            end += 1
+        if k:
+            days = "Every day" if (d, end) == (0, 6) else _SHORT[d] if end == d else f"{_SHORT[d]}–{_SHORT[end]}"
+            parts.append(days + " " + " and ".join(f"{_clock(a)}–{_clock(b)}" for a, b in k))
+        d = end + 1
+    return ", ".join(parts)
 
 
 def tenant_tz(tenant):

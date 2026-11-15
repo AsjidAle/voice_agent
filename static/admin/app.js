@@ -1001,7 +1001,10 @@
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
         var el;
-        if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
+        if (key === "office_hours") el = hoursField(byKey[key], fields[key], function () {
+          if (!Object.keys(edits).length) viewProfile();       // fresh badges and review list
+        });
+        else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
@@ -1013,8 +1016,105 @@
   }
 
   // fields that need the full width (sentences, lists); everything else pairs up on wider screens
-  var WIDE_FIELDS = { business_name: 1, address: 1, outside_area_policy: 1, callout_fee: 1, quote_process: 1, job_duration: 1,
+  var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, callout_fee: 1, quote_process: 1, job_duration: 1,
     weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
+
+  /** Office hours: a day-by-day summary with an "Edit hours" popup (the same weekly editor as online booking). */
+  function hoursField(def, field, onSaved) {
+    var wrap = h("div.field.hours-field"), body = h("div.hours-sum", h("span.muted.small", "Loading…"));
+    var head = fieldHead({ label: def.label }, field, "pf-office_hours");
+    wrap.appendChild(head);
+    wrap.appendChild(body);
+    function draw(v) {
+      clear(body);
+      var any = DAYS.some(function (_, d) { return (v.weekly[d] || []).length; });
+      if (!any && v.office_hours) {      // text we couldn't read as hours: show it and ask to set it properly
+        body.appendChild(h("p.small", "“" + v.office_hours + "”"));
+        body.appendChild(h("p.small.muted", "We couldn't read these as opening times. Set them with the editor so booking and call forwarding can use them."));
+      } else if (!any) {
+        body.appendChild(h("p.small.muted", "Not set yet."));
+      } else {
+        body.appendChild(h("ul.hours-days", DAYS.map(function (name, d) {
+          var r = v.weekly[d] || [];
+          return h("li" + (r.length ? "" : ".closed"), h("span", name.slice(0, 3)),
+            h("b", r.length ? r.map(function (x) { return shortTime(x[0]) + "–" + shortTime(x[1]); }).join(", ") : "Closed"));
+        })));
+      }
+      body.appendChild(h("div.hours-foot",
+        h("button.btn.sm", { type: "button", id: "pf-office_hours", onclick: function () { editHoursDialog(v, function (nv) {
+          draw(nv);
+          var fresh = fieldHead({ label: def.label }, { origin: "owner_edit", pinned: true }, "pf-office_hours");
+          head.replaceWith(fresh); head = fresh;
+          if (onSaved) onSaved();
+        }); } },
+          icon("clock", 14), any ? "Edit hours" : "Set office hours"),
+        h("span.small.muted", v.bookings_follow ? ["Online booking uses these hours. ", h("a", { href: "#/calendar" }, "Calendar")]
+          : ["Online booking has its own hours in ", h("a", { href: "#/calendar" }, "Calendar"), "."])));
+    }
+    api("GET", "/api/admin/hours").then(draw).catch(function () { clear(body).appendChild(h("p.small.muted", "Couldn't load your hours.")); });
+    return wrap;
+  }
+
+  function shortTime(t) {   // "09:00" -> "9am", "12:30" -> "12:30pm", "24:00" -> "midnight"
+    var m = hmToMin(t), hr = Math.floor(m / 60), mi = m % 60;
+    if (m >= 1440) return "midnight";
+    return ((hr % 12) || 12) + (mi ? ":" + ("0" + mi).slice(-2) : "") + (hr < 12 ? "am" : "pm");
+  }
+
+  function editHoursDialog(v, done) {
+    var dlg = document.getElementById("dialog"), box = clear(document.getElementById("dialog-body"));
+    var weekly = JSON.parse(JSON.stringify(v.weekly || {})), rows = h("div.hd-week"), err = h("p.small.bad-text", { hidden: true });
+    var follow = h("input", { type: "checkbox", checked: v.bookings_follow !== false });
+    var saveBtn = h("button.btn.primary", { type: "button" }, "Save hours");
+    function draw() {
+      clear(rows);
+      DAYS.forEach(function (name, d) {
+        var key = String(d), ranges = weekly[key] = weekly[key] || [];
+        var on = ranges.length > 0, problem = rangesProblem(ranges);
+        rows.appendChild(h("div.hd-row" + (problem ? ".err" : ""),
+          h("label.switch.hd-day", h("input", { type: "checkbox", role: "switch", checked: on, "aria-label": name + " open", onchange: function (e) {
+            weekly[key] = e.target.checked ? [["09:00", "17:00"]] : []; draw();
+          } }), h("b", name)),
+          h("div.hd-ranges", on ? ranges.map(function (r, i) {
+            return h("div.range",
+              timeSelect(r[0], 0, 1425, function (val) { r[0] = val; if (hmToMin(r[1]) <= hmToMin(val)) r[1] = minToHm(Math.min(1440, hmToMin(val) + 60)); draw(); }, name + " opens"),
+              h("span.range-sep", "to"),
+              timeSelect(r[1], hmToMin(r[0]) + 15, 1440, function (val) { r[1] = val; draw(); }, name + " closes"),
+              h("button.icon-btn.rm", { type: "button", "aria-label": "Remove these hours", onclick: function () { ranges.splice(i, 1); draw(); } }, icon("x", 15)),
+              i === 0 ? h("button.icon-btn", { type: "button", title: "Add a break (e.g. lunch)", "aria-label": "Add more hours on " + name, onclick: function () {
+                var last = hmToMin(ranges[ranges.length - 1][1]);
+                if (last >= 1425) return;
+                ranges.push([minToHm(Math.min(last + 60, 1410)), minToHm(Math.min(last + 240, 1440))]); draw();
+              } }, icon("plus", 15)) : null);
+          }) : h("span.unavail", "Closed")),
+          problem ? h("p.small.bad-text.hd-problem", problem) : null));
+      });
+      var bad = DAYS.some(function (_, d) { return rangesProblem(weekly[d] || []); });
+      saveBtn.disabled = bad;
+    }
+    var copyBtn = h("button.btn.sm.ghost", { type: "button", onclick: function () {
+      var mon = JSON.stringify(weekly["0"] || []);
+      ["1", "2", "3", "4"].forEach(function (d) { weekly[d] = JSON.parse(mon); }); draw(); toast("Monday's hours copied to Tuesday–Friday");
+    } }, icon("copy", 14), "Copy Monday to weekdays");
+    saveBtn.addEventListener("click", function (e) {
+      busy(e.currentTarget, api("PUT", "/api/admin/hours", { weekly: weekly, use_for_bookings: follow.checked }).then(function (nv) {
+        dlg.close(); toast("Office hours saved"); done(nv); refreshMe().catch(function () {});
+      }));
+    });
+    draw();
+    box.appendChild(h("div.hd",
+      h("div.spread", h("h2", { id: "dialog-title", style: "margin:0" }, "Office hours"),
+        h("button.icon-btn", { type: "button", "aria-label": "Close", onclick: function () { dlg.close(); } }, icon("x", 18))),
+      h("p.small.muted", "When your office is open. Your assistant tells customers these hours, and call forwarding uses them for "
+        + "\u201coffice hours\u201d rules. Times are in " + (v.timezone || "your timezone").replace("_", " ") + "."),
+      h("div.row", copyBtn),
+      rows, err,
+      h("label.inline.hd-follow", follow, h("span", "Also use these hours for online booking", h("span.help", "Untick to give bookings their own hours in Calendar."))),
+      h("div.row.end", h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), saveBtn)));
+    dlg.classList.add("wide");
+    dlg.addEventListener("close", function once() { dlg.classList.remove("wide"); dlg.removeEventListener("close", once); });
+    if (!dlg.open) dlg.showModal();
+  }
 
   /** The website we read: shown at the top of the profile; changing it reads the new site. */
   function websiteCard() {
@@ -1781,7 +1881,7 @@
           c.weekly_custom ? h("button.link-btn", { type: "button", onclick: function (e) {
             if (!confirm("Go back to following the office hours in your business profile?")) return;
             busy(e.currentTarget, api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (c2) { toast("Following your office hours"); set(c2); }));
-          } }, "Use my office hours instead") : h("span.meta-pill.soft", "From your office hours")),
+          } }, "Use my office hours instead") : h("a.meta-pill.soft", { href: "#/profile" }, "Following your office hours · edit in Business profile")),
         rows,
         h("div.save-bar", status, h("div.row", discard, saveBtn))),
       h("div.avail-side",
