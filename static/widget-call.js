@@ -42,6 +42,8 @@
     ".vc-cap b{font-weight:600;opacity:.8;margin-right:4px}",
     ".vc-msg{font-size:15px;max-width:360px}",
     ".vc-btns{display:flex;gap:28px;align-items:flex-start;justify-content:center}",
+    ".vc-bottom{display:flex;flex-direction:column;align-items:center;gap:14px}",
+    ".vc-pow{font-size:11px;opacity:.75}.vc-pow a{color:inherit;text-decoration:underline;text-underline-offset:2px}.vc-pow a:hover{opacity:1}",
     ".vc-btn{display:flex;flex-direction:column;align-items:center;gap:6px;background:none;border:0;color:inherit;",
     "font:inherit;font-size:13px;cursor:pointer;padding:0}",
     ".vc-btn span.vc-ic{width:60px;height:60px;border-radius:50%;display:flex;align-items:center;justify-content:center;",
@@ -186,7 +188,14 @@
     closeBtn.hidden = true;
     btns.appendChild(muteBtn); btns.appendChild(hangBtn); btns.appendChild(closeBtn);
 
-    root.appendChild(top); root.appendChild(mid); root.appendChild(btns);
+    var pow = el("div", "vc-pow"), pb = opts.poweredBy || { name: "Reyoz", url: "https://reyoz.com" };
+    pow.appendChild(document.createTextNode("Powered by "));
+    var powA = el("a", null, pb.name);
+    powA.href = pb.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
+    powA.target = "_blank"; powA.rel = "noopener";
+    pow.appendChild(powA);
+    var bottom = el("div", "vc-bottom"); bottom.appendChild(btns); bottom.appendChild(pow);
+    root.appendChild(top); root.appendChild(mid); root.appendChild(bottom);
     container.appendChild(root);
     setTimeout(function () { try { hangBtn.focus(); } catch (e) {} }, 0);
 

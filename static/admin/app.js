@@ -335,7 +335,7 @@
       var n = ((d && d.counts) || {}).handover_waiting || 0;
       if (lastWaiting !== null && n > lastWaiting) toast("A customer wants to talk to a person. Open Conversations to take over.");
       lastWaiting = n;
-      document.title = (n ? "(" + n + ") " : "") + "Receptionist dashboard";
+      document.title = (n ? "(" + n + ") " : "") + (me && me.display_name ? me.display_name + " · " : "") + "Reyoz";
     }).catch(function () {});
   }, 20000);
   function go(name) { if (location.hash === "#/" + name) route(); else location.hash = "#/" + name; }
@@ -408,14 +408,16 @@
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
       h("section.auth-brand",
-        h("div.auth-logo", h("span.logo", "R"), h("b", "Receptionist")),
+        h("div.auth-logo", h("span.logo", "R"), h("b", "Reyoz")),
         h("h1", "An AI receptionist for your roofing business"),
         h("p", "It answers customers' questions from your own website, takes leads and books inspections around the clock, and puts emergencies straight through to you."),
         h("ul.auth-points",
           ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
             return h("li", icon("check", 16), t);
           }))),
-      h("section.auth-main", card)));
+      h("section.auth-main", card, h("nav.auth-legal", { "aria-label": "Legal" },
+        h("a", { href: "/legal/terms" }, "Terms"), h("a", { href: "/legal/privacy" }, "Privacy"), h("a", { href: "/legal/cookies" }, "Cookies"),
+        h("a", { href: "/legal" }, "All policies")))));
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () { mode = t[0]; draw(); } }, t[1]);
@@ -510,7 +512,9 @@
         field("s-pw", "Password", pw, "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
-        h("p.small.muted.center", "14-day free trial. No card needed to start."));
+        h("p.small.muted.center", "14-day free trial. No card needed to start."),
+        h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
+          " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), "."));
       var err = formError(form);
       form.insertBefore(err.el, btn);
       card.appendChild(form);

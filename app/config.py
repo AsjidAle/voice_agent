@@ -13,6 +13,15 @@ MONGO_DB = os.environ.get("MONGO_DB", "voice_agent")
 PORT = int(os.environ.get("PORT", "3200"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://localhost:{PORT}")
 
+# Platform brand: shown as "Powered by" in every widget and filled into the legal pages (app/api/pages.py)
+BRAND_NAME = os.environ.get("BRAND_NAME", "Reyoz")
+BRAND_URL = os.environ.get("BRAND_URL", "https://reyoz.com").rstrip("/")   # marketing site; the widget links here
+SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@reyoz.com")
+PRIVACY_EMAIL = os.environ.get("PRIVACY_EMAIL", "privacy@reyoz.com")
+LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
+LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
+LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
+
 # llama.cpp server (OpenAI-compatible). The agent works without it: strict mode never calls it,
 # and ingestion falls back to rules-only extraction.
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8081/v1")

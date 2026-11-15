@@ -566,7 +566,7 @@
         if (!location.hash || location.hash === "#/") location.hash = "#/overview"; else route();
       }).catch(function (err) { msg.textContent = err.message; msg.hidden = false; }).then(function () { btn.disabled = false; });
     } },
-      h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "P"), h("div", h("h1", "Platform admin"), h("p.muted.small", "For the team that runs the service."))),
+      h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "R"), h("div", h("h1", "Reyoz admin"), h("p.muted.small", "For the team that runs Reyoz."))),
       msg, field("Email", email), field("Password", pw), h("div.row.end", btn),
       h("p.muted.small", "Running a roofing business? ", h("a", { href: "/admin/" }, "Go to your dashboard")));
     main.appendChild(h("div.pf-login-wrap", form));

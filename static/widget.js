@@ -129,6 +129,7 @@
     "@keyframes p{50%{box-shadow:0 0 0 6px rgba(217,48,37,.25)}}",
     ".ib:disabled{opacity:.5;cursor:default}",
     ".foot{font-size:11px;color:var(--mut);text-align:center;padding:0 0 8px}",
+    ".foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}.foot a:hover{color:var(--fg)}",
     ".sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}",
     // phones: full screen using the real visible height (dvh), clear of the iPhone home bar and notch;
     // 16px input text stops iOS zooming in when the visitor taps to type
@@ -153,6 +154,18 @@
     if (cls) n.className = cls;
     if (text != null) n.textContent = text;
     return n;
+  }
+
+  /** "Powered by Reyoz" with a link to the platform (every customer's widget shows it). */
+  function poweredBy(cfg, cls, prefix) {
+    var p = cfg.powered_by || { name: "Reyoz", url: "https://reyoz.com" };
+    var box = el("div", cls, prefix || "");
+    box.appendChild(document.createTextNode("Powered by "));
+    var a = el("a", null, p.name);
+    a.href = p.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
+    a.target = "_blank"; a.rel = "noopener";
+    box.appendChild(a);
+    return box;
   }
 
   var ui = {};
@@ -217,7 +230,7 @@
     ui.ho = el("div", "ho"); ui.ho.hidden = true;
     ui.ho.setAttribute("role", "status"); ui.ho.setAttribute("aria-live", "polite");
     ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
-    ui.panel.appendChild(el("div", "foot", "Virtual assistant · answers may be checked by the team"));
+    ui.panel.appendChild(poweredBy(cfg, "foot", "Virtual assistant · "));
     ui.panel.appendChild(ui.status);
     wrap.appendChild(ui.panel); wrap.appendChild(ui.launch);
     root.appendChild(style); root.appendChild(wrap);
@@ -305,7 +318,7 @@
     loadCallScript().then(refreshSession).then(function () {  // fresh token: calls can outlast a page visit
       state.call.ctl = window.VoiceAgentCall.start({
         base: BASE, key: KEY, visitorId: state.visitor, conversationId: state.conv, container: box,
-        session: state.config.session, onEvent: onCallEvent
+        session: state.config.session, onEvent: onCallEvent, poweredBy: state.config.powered_by
       });
     }).catch(function (e) { endCall(); addNote(e.message || "Calling isn't available right now"); });
   }

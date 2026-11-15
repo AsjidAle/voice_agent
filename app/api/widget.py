@@ -60,7 +60,8 @@ def widget_config(request: Request, tenant=Depends(tenant_for_widget)):
             "quick_replies": quick_replies(tenant), "color": branding["color"], "branding": branding,
             # chat, voice and calls must send this back (header X-VA-Session); bound to this website
             "session": security.issue_session(tenant, request.state.page_host),
-            "session_hours": security.SESSION_HOURS}
+            "session_hours": security.SESSION_HOURS,
+            "powered_by": {"name": config.BRAND_NAME, "url": config.BRAND_URL}}
 
 
 @router.post("/api/widget/{key}/ping")

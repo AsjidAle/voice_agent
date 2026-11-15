@@ -1138,3 +1138,8 @@ input[type=text]:focus, input[type=url]:focus, input[type=tel]:focus, input[type
 .form-error .icon { flex: none; margin-top: 1px; }
 input[aria-invalid="true"], input[aria-invalid="true"]:hover { border-color: var(--bad); }
 input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 18%, transparent); border-color: var(--bad); }
+.auth-main { display: flex; flex-direction: column; justify-content: center; align-items: center; }
+.auth-legal { display: flex; gap: 16px; justify-content: center; margin-top: 16px; font-size: 12.5px; }
+.auth-legal a { color: var(--mut); }
+.legal-note { margin: 0; }
+.legal-note a { color: var(--mut); text-decoration: underline; text-underline-offset: 2px; }
