@@ -99,3 +99,39 @@ dialog { width: min(640px, calc(100vw - 24px)); }
 .hdot.ok { background: var(--ok); } .hdot.warn { background: var(--warn); } .hdot.bad { background: var(--bad); }
 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .viewas-row { margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px dashed var(--line); }
+
+/* Overview v2: calm, colour only for status */
+.ovp .kpi-ic { display: none; }
+.ovp .kpi:hover { border-color: var(--line); transform: none; }
+.ov-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.stat .kpi-val { margin: 2px 0; }
+.stat-foot { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.dchip { font-size: 11.5px; font-weight: 650; padding: 1px 7px; border-radius: 999px; background: var(--info-bg); color: var(--mut); white-space: nowrap; }
+.dchip.up { background: var(--ok-bg); color: var(--ok); } .dchip.down { background: var(--bad-bg); color: var(--bad); }
+.brief h2 { margin: 0 0 10px; }
+.brief ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.brief li { display: flex; gap: 10px; align-items: flex-start; font-size: 14.5px; line-height: 1.45; }
+.brief-ic { flex: none; width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center; background: var(--info-bg); color: var(--mut); }
+.brief li.ok .brief-ic { background: var(--ok-bg); color: var(--ok); }
+.brief li.warn .brief-ic { background: var(--warn-bg); color: var(--warn); }
+.brief li.bad .brief-ic { background: var(--bad-bg); color: var(--bad); }
+.brief li span:last-child { padding-top: 3px; }
+.ovp .chart-svg .bar { fill: color-mix(in srgb, var(--ink) 48%, var(--panel)); }
+.ovp .chart-hit span.on { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.ch { margin: 0; } .ch-sub { margin: 2px 0 10px; }
+.ovp .fbar i { background: color-mix(in srgb, var(--ink) 45%, var(--panel)); }
+.funnel li.worst .fbar i { background: var(--warn); }
+.fdrop { margin-top: 3px; color: var(--mut); }
+.funnel li.worst .fdrop { color: var(--warn); font-weight: 600; display: flex; gap: 4px; align-items: center; }
+.attn-acts { display: flex; gap: 6px; flex: none; }
+.attn-group li { cursor: default; }
+.hpill { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 8px; border-radius: 999px; }
+.hpill.bad { background: var(--bad-bg); color: var(--bad); } .hpill.warn { background: var(--warn-bg); color: var(--warn); }
+.hpill.ok { background: var(--ok-bg); color: var(--ok); } .hpill.info, .hpill.muted { background: var(--info-bg); color: var(--mut); }
+.hreason { max-width: 280px; margin-top: 3px; }
+.steps { display: flex; align-items: center; gap: 3px; }
+.steps i { width: 9px; height: 9px; border-radius: 50%; background: var(--line); }
+.steps i.on { background: color-mix(in srgb, var(--ink) 60%, var(--panel)); }
+.steps span { margin-left: 6px; }
+.spark rect.on { fill: color-mix(in srgb, var(--ink) 60%, var(--panel)); } .spark rect.off { fill: var(--line); }
+@media (max-width: 760px) { .attn-group li { flex-wrap: wrap; } .attn-acts { width: 100%; } }

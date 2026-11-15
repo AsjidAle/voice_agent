@@ -599,51 +599,103 @@
 
   function viewOverview() {
     var box = h("div", h("p.muted", "Loading…"));
-    main.appendChild(h("div", header("Overview", "How the business is doing, and who needs you today."), box));
+    main.appendChild(h("div.ovp", header("Overview", "The last 30 days across every business, and who needs you."), box));
     Promise.all([api("GET", "/api/platform/overview"), api("GET", "/api/platform/insights")]).then(function (res) {
-      var d = res[0], x = res[1], c = d.counts, r = x.revenue;
+      var d = res[0], x = res[1], r = x.revenue, cmp = x.compare;
       clear(box);
       var cur = function (m) { var k = Object.keys(m || {}); return k.length ? k.map(function (cc) { return money(m[cc], cc); }).join(" + ") : money(0); };
-      var endingSoon = x.attention.filter(function (a) { return a.kind === "trial_ending"; }).length;
-      var conv = r.trials_ended_90d ? Math.round(r.trials_converted_90d / r.trials_ended_90d * 100) + "%" : "—";
-      box.appendChild(h("div.kpis", [
-        kpi("Monthly recurring revenue", cur(r.mrr_cents), "money", cur(r.arr_cents) + " a year"),
-        kpi("Paying businesses", r.paying, "check", r.paying ? cur(r.arpa_cents) + " each on average" : "nobody paying yet"),
-        kpi("On trial", c.trialing || 0, "clock", endingSoon ? endingSoon + " ending in 3 days" : "none ending this week"),
-        kpi("Trial → paid", conv, "spark", r.trials_ended_90d ? r.trials_converted_90d + " of " + r.trials_ended_90d + " trials (90 days)" : "no trials ended yet"),
-        kpi("Cancelled", r.churned_30d, "x", "in the last 30 days"),
-        kpi("New sign-ups", d.new_orgs_30d, "org", "30 days · " + d.orgs_total + " in all")
+
+      // 1. the briefing: what changed and what to do, in sentences
+      box.appendChild(h("section.card.brief", h("h2", "This month at a glance"),
+        h("ul", x.briefing.map(function (b) { return h("li." + b.tone, h("span.brief-ic", icon(b.icon, 15)), h("span", b.text)); }))));
+
+      // 2. numbers with the month before for comparison
+      box.appendChild(h("div.kpis.ov-kpis", [
+        stat("New sign-ups", String(cmp.signups[0]), delta(cmp.signups[0], cmp.signups[1]), d.orgs_total + " businesses in all"),
+        stat("Paying businesses", String(r.paying), cmp.new_paying ? h("span.dchip.up", "+" + cmp.new_paying + " this month") : null,
+          r.paying ? cur(r.arpa_cents) + " average a month" : "nobody paying yet"),
+        stat("Monthly recurring revenue", cur(r.mrr_cents), null, cur(r.arr_cents) + " a year"),
+        stat("Collected", cur(cmp.collected[0]), deltaMoney(cmp.collected[0], cmp.collected[1]), "payments in 30 days"),
+        stat("Conversations", cmp.conversations[0].toLocaleString(), delta(cmp.conversations[0], cmp.conversations[1]), "customers with assistants"),
+        stat("Leads delivered", cmp.leads[0].toLocaleString(), delta(cmp.leads[0], cmp.leads[1]), "sent to businesses")
       ]));
 
+      // 3. to-do list and funnel
       box.appendChild(h("div.ov-grid", attentionCard(x), funnelCard(x.funnel)));
-      box.appendChild(h("div.ov-grid",
-        h("section.card",
-          h("div.spread", h("div", h("h2", { style: "margin:0" }, "Activity across all businesses"),
-            h("p.muted.small", { style: "margin:2px 0 10px" }, x.totals_30d.conversations + " conversations, " + x.totals_30d.leads + " leads and "
-              + x.totals_30d.calls + " calls in the last 30 days"))),
-          dayBars(x.activity)),
-        h("section.card.table-card", h("div.card-head.pf-pad", h("h2", { style: "margin:0" }, "Busiest businesses"), h("span.small.muted", "30 days")),
-          x.top_orgs.length ? table(["Business", "Conversations", "Leads"], x.top_orgs.map(function (o) {
-            return { item: o, cells: [h("div", h("b", o.org), h("div", statusPill(o.status))), String(o.conversations), String(o.leads)] };
-          }), function (o) { location.hash = "#/orgs/" + o.org_id; }) : emptyState("spark", "No activity yet", "Conversations show up here once businesses install the assistant."))));
+
+      // 4. every business, worst first
+      box.appendChild(customersCard(x.customers));
+
+      // 5. trends and health
       box.appendChild(h("div.ov-grid.three",
-        h("section.card", h("h2", { style: "margin-top:0" }, "Sign-ups per week"), weekBars(x.signups_weekly)),
-        healthCard(x.health),
-        h("section.card", h("h2", { style: "margin-top:0" }, "Paying and trialing by plan"),
-          d.by_plan.length ? h("ul.qlist", d.by_plan.map(function (p) { return h("li", h("span.grow", p.name), h("b", String(p.count))); }))
-            : h("p.muted.small", "Nobody on a plan yet."))));
-      box.appendChild(h("section.card.table-card", h("div.card-head.pf-pad", h("h2", { style: "margin:0" }, "Newest businesses"), h("a.small", { href: "#/orgs" }, "View all")),
-        d.recent_orgs.length ? table(["Business", "Plan", "Status", "Created"], d.recent_orgs.map(function (o) {
-          return { item: o, cells: [h("div", h("b", o.name || "Unnamed"), h("div.small.muted", (o.website || "No website").replace(/^https?:\/\//, ""))),
-            o.plan ? o.plan.name : "—", statusPill(o.status), h("span", { title: when(o.created_at) }, ago(o.created_at))] };
-        }), function (o) { location.hash = "#/orgs/" + o.id; }) : emptyState("org", "No businesses yet", "They appear here when businesses sign up.")));
+        h("section.card", h("h2.ch", "Conversations per day"),
+          h("p.muted.small.ch-sub", cmp.conversations[0] + " in 30 days · " + cmp.leads[0] + " became leads"), dayBars(x.activity)),
+        h("section.card", h("h2.ch", "Sign-ups per week"), h("p.muted.small.ch-sub", "Last 8 weeks"), weekBars(x.signups_weekly)),
+        healthCard(x.health)));
     }).catch(fail);
+  }
+
+  function stat(label, value, chip, foot) {
+    return h("div.kpi.stat", h("span.muted.small", label), h("div.kpi-val", value), h("div.stat-foot", chip, h("span.muted.small", foot)));
+  }
+  function delta(now, prev) {
+    if (!prev) return now ? h("span.dchip.up", "new") : h("span.dchip", "–");
+    var p = Math.round((now - prev) / prev * 100);
+    return h("span.dchip." + (p > 0 ? "up" : p < 0 ? "down" : ""), (p > 0 ? "▲ " : p < 0 ? "▼ " : "") + Math.abs(p) + "%");
+  }
+  function deltaMoney(now, prev) {
+    var sum = function (m) { return Object.keys(m || {}).reduce(function (a, k) { return a + m[k]; }, 0); };
+    return delta(sum(now), sum(prev));
+  }
+
+  /** Every business with a verdict, setup progress, a 14-day sparkline and its numbers; worst first. */
+  function customersCard(list) {
+    var filter = "help", body = h("div");
+    var groups = { help: function (c) { return c.health.rank <= 4; }, healthy: function (c) { return c.health.tone === "ok"; },
+      fresh: function (c) { return c.health.label === "New"; }, all: function () { return true; } };
+    var count = function (k) { return list.filter(groups[k]).length; };
+    var tabs = h("div");
+    function draw() {
+      clear(tabs).appendChild(filterTabs([["help", "Need help", count("help")], ["healthy", "Healthy", count("healthy")],
+        ["fresh", "New", count("fresh")], ["all", "All", list.length]], filter, function (k) { filter = k; draw(); }));
+      var rows = list.filter(groups[filter]);
+      clear(body);
+      if (!rows.length) return body.appendChild(emptyState("check", filter === "help" ? "Nobody needs help right now" : "Nothing here", ""));
+      body.appendChild(table(["Business", "Health", "Setup", "Last 14 days", "Conversations", "Leads", ""], rows.map(function (c) {
+        var steps = [["email", "Email confirmed"], ["website", "Website read"], ["published", "Published"], ["used", "Used by a customer"], ["paying", "Paying"]];
+        var done = steps.filter(function (s) { return c.steps[s[0]]; }).length;
+        return { item: c, cells: [
+          h("div", h("b", c.org), h("div.small.muted", (c.plan ? c.plan + " · " : "") + humanise(c.status === "none" ? "no plan" : c.status))),
+          h("div", h("span.hpill." + c.health.tone, c.health.label), h("div.small.muted.hreason", c.health.reason)),
+          h("div.steps", { title: steps.map(function (s) { return (c.steps[s[0]] ? "✓ " : "✗ ") + s[1]; }).join("\n"),
+            "aria-label": done + " of 5 setup steps done" }, steps.map(function (s) { return h("i" + (c.steps[s[0]] ? ".on" : "")); }),
+            h("span.small.muted", done + "/5")),
+          spark(c.spark),
+          h("div", h("b", String(c.conversations)), c.conversations_prev ? h("div.small", delta(c.conversations, c.conversations_prev)) : null),
+          String(c.leads),
+          h("button.btn.sm", { type: "button", onclick: function (e) { e.stopPropagation(); viewAs(e.currentTarget, c.org_id, null); } }, "View as")] };
+      }), function (c) { location.hash = "#/orgs/" + c.org_id; }));
+    }
+    draw();
+    return h("section.card.table-card", h("div.card-head.pf-pad", h("div", h("h2", { style: "margin:0" }, "Customer health"),
+      h("p.muted.small", { style: "margin:2px 0 0" }, "Every business with a verdict and the reason. Click one for details.")), tabs), body);
+  }
+
+  function spark(vals) {
+    var max = Math.max(1, Math.max.apply(null, vals)), W = 84, H = 24, bw = W / vals.length;
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" class="spark" aria-hidden="true">';
+    vals.forEach(function (v, i) {
+      var hh = v ? Math.max(2, v / max * (H - 2)) : 1;
+      svg += '<rect x="' + (i * bw + 0.5) + '" y="' + (H - hh) + '" width="' + (bw - 1.5) + '" height="' + hh + '" rx="1" class="' + (v ? "on" : "off") + '"/>';
+    });
+    var total = vals.reduce(function (a, b) { return a + b; }, 0);
+    return h("span", { title: total + " conversations in the last 14 days", html: svg + "</svg>" });
   }
 
   /** "Needs your attention": grouped by what's wrong, most urgent first; each row opens the business. */
   function attentionCard(x) {
     var card = h("section.card.attn");
-    card.appendChild(h("div.spread", h("h2", { style: "margin:0" }, "Needs your attention"),
+    card.appendChild(h("div.spread", h("h2", { style: "margin:0" }, "To do"),
       x.attention_total ? h("span.status-pill.warn", x.attention_total + (x.attention_total === 1 ? " item" : " items")) : null));
     if (!x.attention.length) {
       card.appendChild(h("p.attn-ok", icon("check", 16), "All clear. No failed payments, stuck sign-ups or quiet customers."));
@@ -656,10 +708,12 @@
       card.appendChild(h("details.attn-group." + sev, { open: sev !== "info" || Object.keys(groups).length < 3 },
         h("summary", h("span.attn-ic", icon(meta[1], 15)), h("b", meta[0]), h("span.attn-n", String(items.length))),
         h("ul", items.map(function (a) {
-          return h("li", { tabindex: "0", onclick: function () { location.hash = "#/orgs/" + a.org_id; },
-            onkeydown: function (e) { if (e.key === "Enter") location.hash = "#/orgs/" + a.org_id; } },
+          return h("li",
             h("div.grow", h("b", a.org), a.owner ? h("span.small.muted", " · " + a.owner) : null, h("div.small.clamp2", a.text)),
-            h("span.small.attn-open", "Open →"));
+            h("div.attn-acts",
+              a.owner ? h("a.btn.sm.ghost", { href: "mailto:" + a.owner + "?subject=" + encodeURIComponent("Your Reyoz assistant"), title: "Email " + a.owner }, "Email") : null,
+              h("button.btn.sm.ghost", { type: "button", onclick: function (e) { viewAs(e.currentTarget, a.org_id, null); } }, "View as"),
+              h("a.btn.sm", { href: "#/orgs/" + a.org_id }, "Open")));
         }))));
     });
     return card;
@@ -668,15 +722,18 @@
   function funnelCard(f) {
     var steps = [["signed_up", "Signed up"], ["email_confirmed", "Confirmed email"], ["website_read", "Website read"],
       ["published", "Published"], ["live_on_site", "Used by a customer"], ["paying", "Paying"]];
-    var top = f.signed_up || 0;
+    var top = f.signed_up || 0, worst = -1, worstLost = 0;
+    steps.forEach(function (s, i) { if (i) { var lost = (f[steps[i - 1][0]] || 0) - (f[s[0]] || 0); if (lost > worstLost) { worstLost = lost; worst = i; } } });
     return h("section.card", h("h2", { style: "margin:0" }, "Sign-up funnel"),
-      h("p.muted.small", { style: "margin:2px 0 12px" }, "Businesses that signed up in the last 30 days, and how far they got."),
+      h("p.muted.small", { style: "margin:2px 0 14px" }, "Businesses that signed up in the last 30 days, and how far they got."),
       top ? h("ol.funnel", steps.map(function (s, i) {
         var n = f[s[0]] || 0, pct = Math.round(n / top * 100), prev = i ? f[steps[i - 1][0]] || 0 : n;
-        var drop = i && prev > n ? prev - n : 0;
-        return h("li", h("div.spread", h("span", s[1]), h("span", h("b", String(n)), h("span.small.muted", " · " + pct + "%"))),
+        var step = i && prev ? Math.round(n / prev * 100) : null;
+        return h("li" + (i === worst ? ".worst" : ""),
+          h("div.spread", h("span", s[1]), h("span", h("b", String(n)), h("span.small.muted", " · " + pct + "%"))),
           h("div.fbar", h("i", { style: "width:" + Math.max(pct, n ? 2 : 0) + "%" })),
-          drop ? h("div.small.muted.fdrop", drop + " stopped here") : null);
+          i ? h("div.small.fdrop", i === worst ? [icon("alert", 12), " Biggest drop: " + (prev - n) + " of " + prev + " stopped here"]
+            : step !== null && prev > n ? (prev - n) + " stopped here (" + step + "% went on)" : prev ? "Everyone went on" : "") : null);
       })) : emptyState("org", "No sign-ups in 30 days", "The funnel fills in as businesses sign up."));
   }
 
@@ -730,11 +787,11 @@
   function dayBars(days) {
     return bars(days.map(function (d, i) {
       var dt = new Date(d.day + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-      return { value: d.conversations, label: i % 5 === 0 || i === days.length - 1 ? dt.getDate() + "/" + (dt.getMonth() + 1) : "",
+      return { value: d.conversations, label: i % 7 === 0 || i === days.length - 1 ? dt.getDate() + "/" + (dt.getMonth() + 1) : "",
         aria: lbl + ": " + d.conversations + " conversations, " + d.leads + " leads, " + d.calls + " calls",
         tip: h("div", h("b", lbl), h("div", d.conversations + " conversation" + (d.conversations === 1 ? "" : "s")),
           h("div.muted", d.leads + " lead" + (d.leads === 1 ? "" : "s") + " · " + d.calls + " call" + (d.calls === 1 ? "" : "s"))) };
-    }), { maxBar: 14 });
+    }), { w: 340, h: 170, maxBar: 9 });
   }
   function weekBars(weeks) {
     return bars(weeks.map(function (w) {

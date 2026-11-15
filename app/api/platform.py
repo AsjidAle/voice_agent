@@ -173,6 +173,86 @@ def _days(dt, now):
     return max(0, int((now - dt).total_seconds() // 86400)) if dt else None
 
 
+def _health(t, st, b, steps, crawl, convs, n30, prev30, active14, age, now):
+    """One verdict per business: label, tone (bad/warn/ok/info/muted), rank (lower = look first) and why."""
+    def v(label, tone, rank, reason):
+        return {"label": label, "tone": tone, "rank": rank, "reason": reason}
+    if st == "past_due":
+        return v("Payment failed", "bad", 0, "Their last payment failed; they're in the grace period.")
+    if st in ("active", "past_due") and convs and not active14:
+        return v("At risk", "bad", 1, "Paying, but no conversations in the last 14 days.")
+    if crawl.get("status") == "error" and not steps.get("published"):
+        return v("Stuck", "warn", 2, "Their website couldn't be read, so setup can't finish.")
+    if not steps.get("published") and age >= 2:
+        return v("Stuck", "warn", 2, f"Signed up {age} days ago and hasn't published yet.")
+    if steps.get("published") and not convs and age >= 3:
+        return v("Not installed", "warn", 3, "Published, but no customer has used it: the widget isn't on their site.")
+    if st == "trialing" and b.get("trial_ends_at") and b["trial_ends_at"] <= now + timedelta(days=3):
+        return v("Trial ending", "warn", 4, "Their trial ends within 3 days.")
+    if prev30 >= 10 and n30 < prev30 * 0.5:
+        return v("Slowing down", "warn", 4, f"{n30} conversations this month, down from {prev30}.")
+    if active14:
+        return v("Healthy", "ok", 7, f"{n30} conversation{'s' if n30 != 1 else ''} in the last 30 days.")
+    if age < 2:
+        return v("New", "info", 5, "Signed up in the last 2 days.")
+    return v("Quiet", "muted", 6, "No conversations in the last 14 days.")
+
+
+def _pct_change(cur, prev):
+    return None if not prev else round((cur - prev) / prev * 100)
+
+
+def _briefing(funnel, compare, customers, mrr, paying, attention, health, conv_d):
+    """3 to 6 plain sentences, most useful first: what changed, where people get stuck, who to look at."""
+    out_ = []
+    s_now, s_prev = compare["signups"]
+    out_.append({"tone": "ok" if s_now >= s_prev else "warn", "icon": "org",
+                 "text": f"{s_now} business{'es' if s_now != 1 else ''} signed up in the last 30 days"
+                         + (f" ({'up' if s_now > s_prev else 'down'} from {s_prev} the month before)." if s_prev else
+                            " (none the month before)." if s_now else ".")})
+    steps = [("email_confirmed", "confirming their email"), ("website_read", "getting their website read"),
+             ("published", "publishing the assistant"), ("live_on_site", "putting it on their website"), ("paying", "paying")]
+    prev, worst = funnel.get("signed_up", 0), None
+    for key, label in steps:
+        lost = prev - funnel.get(key, 0)
+        if lost > 0 and (not worst or lost > worst[1]):
+            worst = (label, lost, prev)
+        prev = funnel.get(key, 0)
+    if worst:
+        out_.append({"tone": "warn", "icon": "alert",
+                     "text": f"Biggest drop-off: {worst[1]} of {worst[2]} businesses stopped at {worst[0]}."})
+    sym = {"usd": "$", "gbp": "£", "eur": "€"}
+    cur = " + ".join(f"{sym.get(c, c.upper() + ' ')}{v / 100:,.2f}" for c, v in mrr.items()) or "nothing yet"
+    new_paying = compare["new_paying"]
+    out_.append({"tone": "ok" if paying else "info", "icon": "money",
+                 "text": f"{paying} paying business{'es' if paying != 1 else ''}, {cur} a month in recurring revenue"
+                         + (f"; {new_paying} started paying this month." if new_paying else ".")})
+    c_now, c_prev = compare["conversations"]
+    if c_now:
+        busiest = max(customers, key=lambda c: c["conversations"])
+        share = round(busiest["conversations"] / c_now * 100)
+        txt = f"Customers had {c_now:,} conversations with assistants in 30 days"
+        txt += f" ({'+' if c_now >= c_prev else ''}{_pct_change(c_now, c_prev)}% on the month before)." if c_prev else "."
+        if share >= 60 and len([c for c in customers if c["conversations"]]) > 1:
+            txt += f" {share}% of them were with {busiest['org']}, so usage depends on one customer."
+        out_.append({"tone": "info", "icon": "spark", "text": txt})
+    risky = [c for c in customers if c["health"]["tone"] == "bad"]
+    stuck = [c for c in customers if c["health"]["label"] in ("Stuck", "Not installed")]
+    if risky:
+        out_.append({"tone": "bad", "icon": "alert", "text": f"{len(risky)} paying business{'es' if len(risky) != 1 else ''} at risk: "
+                     + ", ".join(c["org"] for c in risky[:3]) + ". Check in with them first."})
+    if stuck:
+        out_.append({"tone": "warn", "icon": "clock", "text": f"{len(stuck)} business{'es are' if len(stuck) != 1 else ' is'} stuck before going live: "
+                     + ", ".join(c["org"] for c in stuck[:3]) + (" and others." if len(stuck) > 3 else ".")
+                     + " A quick 'View as' usually shows why."})
+    if health.get("emails_logged_only"):
+        out_.append({"tone": "bad", "icon": "alert", "text": "Emails aren't being sent (SMTP_URL isn't set): sign-up codes, "
+                     "password resets and lead alerts only reach the server log."})
+    elif not health.get("llm"):
+        out_.append({"tone": "warn", "icon": "alert", "text": "The local AI model isn't running, so assistants only give approved answers."})
+    return out_[:7]
+
+
 @router.get("/api/platform/insights")
 def insights(user=Depends(platform_admin)):
     """Everything the overview shows beyond the headline numbers, computed in one pass over the organisations."""
@@ -187,6 +267,14 @@ def insights(user=Depends(platform_admin)):
                                                     {"$group": {"_id": "$" + field, "n": {"$sum": 1}, "last": {"$max": "$created_at"}}}])}
     conv_all, conv_30, conv_14 = per_tenant(db.conversations, {}), per_tenant(db.conversations, {"created_at": {"$gte": d30}}), \
         per_tenant(db.conversations, {"created_at": {"$gte": d14}})
+    d60 = now - timedelta(days=60)
+    conv_prev = per_tenant(db.conversations, {"created_at": {"$gte": d60, "$lt": d30}})
+    spark = {}
+    for r in db.conversations.aggregate([{"$match": {"tenant_id": {"$in": ids}, "created_at": {"$gte": d14}}},
+                                         {"$group": {"_id": {"t": "$tenant_id", "d": {"$dateToString": {"format": "%Y-%m-%d", "date": "$created_at"}}},
+                                                     "n": {"$sum": 1}}}]):
+        spark.setdefault(r["_id"]["t"], {})[r["_id"]["d"]] = r["n"]
+    spark_days = [(now - timedelta(days=13 - i)).strftime("%Y-%m-%d") for i in range(14)]
     leads_30 = per_tenant(db.leads, {"created_at": {"$gte": d30}})
     calls_30 = {r["_id"]: r for r in db.calls.aggregate([{"$match": {"tenant_id": {"$in": ids}, "started_at": {"$gte": d30}}},
                                                           {"$group": {"_id": "$tenant_id", "n": {"$sum": 1}}}])}
@@ -199,7 +287,8 @@ def insights(user=Depends(platform_admin)):
         owners.setdefault(m["tenant_id"], m["user_id"])
     users = {u["_id"]: u for u in accounts.users.find({"_id": {"$in": list(owners.values())}}, {"email": 1, "email_verified": 1, "last_login_at": 1})}
 
-    attention, top = [], []
+    attention, top, customers = [], [], []
+    plan_names = {p["_id"]: p["name"] for p in store.plans.find({}, {"name": 1})}
     funnel = {"signed_up": 0, "email_confirmed": 0, "website_read": 0, "published": 0, "live_on_site": 0, "paying": 0}
     for t in tenants:
         tid, b, name = t["_id"], t.get("billing") or {}, t.get("name") or "Unnamed"
@@ -217,6 +306,10 @@ def insights(user=Depends(platform_admin)):
                     break
                 funnel[key] += 1
         if t.get("suspended"):
+            customers.append({"org_id": tid, "org": name, "website": t.get("website"), "owner": owner.get("email"), "status": st,
+                              "plan": plan_names.get(b.get("plan_id")), "created_at": t.get("created_at"), "steps": {},
+                              "conversations": 0, "conversations_prev": 0, "leads": 0, "spark": [0] * 14, "last_activity": None,
+                              "health": {"label": "Suspended", "tone": "muted", "rank": 9, "reason": "Account suspended."}})
             continue
         if st == "past_due":
             add("critical", "past_due", "Payment failed. They're in the grace period: check the card or contact them.")
@@ -245,6 +338,15 @@ def insights(user=Depends(platform_admin)):
             if lim and used >= 0.8 * lim:
                 add("info", "near_limit", f"Used {used:,} of {lim:,} messages this period: offer a bigger plan.")
         n30 = (conv_30.get(tid) or {}).get("n", 0)
+        prev30 = (conv_prev.get(tid) or {}).get("n", 0)
+        steps = {"email": not owner or accounts.email_verified(owner), "website": crawl.get("status") == "done",
+                 "published": bool(t.get("kb_version")), "used": convs > 0, "paying": st in ("active", "past_due")}
+        last = (conv_all.get(tid) or {}).get("last")
+        customers.append({"org_id": tid, "org": name, "website": t.get("website"), "owner": owner.get("email"), "status": st,
+                          "plan": plan_names.get(b.get("plan_id")), "created_at": t.get("created_at"), "steps": steps,
+                          "conversations": n30, "conversations_prev": prev30, "leads": (leads_30.get(tid) or {}).get("n", 0),
+                          "spark": [(spark.get(tid) or {}).get(d, 0) for d in spark_days], "last_activity": last,
+                          "health": _health(t, st, b, steps, crawl, convs, n30, prev30, bool(conv_14.get(tid)), age, now)})
         if n30:
             top.append({"org_id": tid, "org": name, "conversations": n30, "leads": (leads_30.get(tid) or {}).get("n", 0),
                         "calls": (calls_30.get(tid) or {}).get("n", 0), "status": st})
@@ -272,13 +374,36 @@ def insights(user=Depends(platform_admin)):
         {"type": "subscription.canceled"}, {"details.status": "canceled"}]}))
     mrr = service.mrr()
     paying = sum(1 for t in tenants if entitlements.status_of(t) in ("active", "past_due"))
+    d60 = now - timedelta(days=60)
+
+    def collected(start, end):
+        out_ = {}
+        for e in store.billing_events.find({"type": "payment.succeeded", "at": {"$gte": start, "$lt": end}}, {"details": 1}):
+            dd = e.get("details") or {}
+            cur = (dd.get("currency") or "usd").lower()
+            out_[cur] = out_.get(cur, 0) + int(dd.get("amount_cents") or 0)
+        return out_
+    compare = {
+        "signups": [sum(1 for t in tenants if t.get("created_at") and t["created_at"] >= d30),
+                    sum(1 for t in tenants if t.get("created_at") and d60 <= t["created_at"] < d30)],
+        "conversations": [db.conversations.count_documents({"tenant_id": {"$in": ids}, "created_at": {"$gte": d30}}),
+                          db.conversations.count_documents({"tenant_id": {"$in": ids}, "created_at": {"$gte": d60, "$lt": d30}})],
+        "leads": [db.leads.count_documents({"tenant_id": {"$in": ids}, "created_at": {"$gte": d30}}),
+                  db.leads.count_documents({"tenant_id": {"$in": ids}, "created_at": {"$gte": d60, "$lt": d30}})],
+        "collected": [collected(d30, now + timedelta(seconds=1)), collected(d60, d30)],
+        "new_paying": len(store.billing_events.distinct("tenant_id", {"type": "checkout.completed", "at": {"$gte": d30},
+                                                                      "tenant_id": {"$in": ids}})),
+    }
+    customers.sort(key=lambda c: (c["health"]["rank"], -c["conversations"]))
+
     from .. import llm
     health = {"llm": llm.available(),
               "email_failed_7d": db.outbox.count_documents({"status": "error", "at": {"$gte": d7}}),
               "emails_logged_only": not config.SMTP_URL,
               "crawl_errors_7d": db.jobs.count_documents({"kind": "crawl", "status": "error", "started_at": {"$gte": d7}}),
               "blocked_requests_7d": sum(e.get("count", 0) for e in db.security_events.find({"last_at": {"$gte": d7}}, {"count": 1}))}
-    return out({"attention": attention[:60], "attention_total": len(attention), "funnel": funnel, "activity": activity,
+    brief = _briefing(funnel, compare, customers, mrr, paying, attention, health, conv_d)
+    return out({"briefing": brief, "compare": compare, "customers": customers, "attention": attention[:60], "attention_total": len(attention), "funnel": funnel, "activity": activity,
                 "signups_weekly": weeks, "top_orgs": top[:8],
                 "revenue": {"mrr_cents": mrr, "arr_cents": {c: v * 12 for c, v in mrr.items()},
                             "arpa_cents": {c: round(v / paying) for c, v in mrr.items()} if paying else {},
