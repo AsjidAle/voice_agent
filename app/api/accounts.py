@@ -1,10 +1,13 @@
 """Login, sessions, switching business, and the owner's team page (app/accounts.py has the model)."""
+import hashlib
+import secrets
+from datetime import timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import accounts, db, security
+from .. import accounts, config, db, notify, security
 from ..auth import tenant_for_admin, user_for_session
 
 router = APIRouter()
@@ -24,6 +27,15 @@ class SwitchIn(BaseModel):
 class PasswordIn(BaseModel):
     current: str = Field("", max_length=200)
     new: str = Field(max_length=200)
+
+
+class ForgotIn(BaseModel):
+    email: str = Field(max_length=200)
+
+
+class ResetIn(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(max_length=200)
 
 
 class OwnerLoginIn(BaseModel):
@@ -94,6 +106,60 @@ def change_password(body: PasswordIn, user=Depends(user_for_session)):
     accounts.users.update_one({"_id": user["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.new),
                                                              "must_change_password": False}})
     return {"ok": True}
+
+
+# ---------- forgotten password: a one-time link by email ----------
+
+RESET_MINUTES = 60
+
+
+def _reset_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+@router.post("/api/auth/forgot")
+def forgot_password(body: ForgotIn, request: Request):
+    """Email a reset link. Always answers the same, so it can't be used to find out who has an account."""
+    ip, email = security.client_ip(request), accounts.normal_email(body.email or "")
+    if not security.limiter.allow(f"forgot:{ip}", 5) or not security.limiter.allow(f"forgot:{email}", 3):
+        raise HTTPException(429, "Too many requests. Try again in a minute.")
+    u = accounts.users.find_one({"email": email})
+    if u and not u.get("disabled"):
+        token = secrets.token_urlsafe(32)
+        accounts.password_resets.delete_many({"user_id": u["_id"]})   # only the newest link works
+        accounts.password_resets.insert_one({"_id": _reset_hash(token), "user_id": u["_id"],
+                                             "expires_at": db.now() + timedelta(minutes=RESET_MINUTES)})
+        link = f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"   # in the #fragment: never sent to servers or logs
+        orgs = accounts.orgs_for(u["_id"])
+        name = (u.get("name") or "").split(" ")[0]
+        notify.send({"_id": orgs[0]["tenant_id"] if orgs else None}, "email", u["email"],
+                    f"Reset your {config.BRAND_NAME} password",
+                    f"Hi{' ' + name if name else ''},\n\n"
+                    f"Someone (hopefully you) asked to reset the password for {u['email']}.\n"
+                    f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
+                    "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
+                    f"{config.BRAND_NAME}")
+    return {"ok": True}
+
+
+@router.post("/api/auth/reset")
+def reset_password(body: ResetIn, request: Request):
+    """Set a new password from an emailed link, log out every other device, and log in here."""
+    if not security.limiter.allow(f"reset:{security.client_ip(request)}", 10):
+        raise HTTPException(429, "Too many attempts. Try again in a minute.")
+    doc = accounts.password_resets.find_one_and_delete({"_id": _reset_hash(body.token)})
+    if not doc or doc["expires_at"] < db.now():
+        raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+    u = accounts.users.find_one({"_id": doc["user_id"]})
+    if not u or u.get("disabled"):
+        raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+    accounts.check_new_password(body.password)
+    accounts.users.update_one({"_id": u["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.password),
+                                                          "must_change_password": False, "last_login_at": db.now()}})
+    accounts.end_all_sessions(u["_id"])
+    orgs = accounts.orgs_for(u["_id"])
+    tenant_id = orgs[0]["tenant_id"] if orgs else None
+    return {"token": accounts.new_session(u["_id"], tenant_id), **_session_view(u, tenant_id)}
 
 
 # ---------- the owner's own login (for businesses that started with just the dashboard key) ----------

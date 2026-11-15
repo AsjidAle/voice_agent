@@ -212,8 +212,15 @@
       if (el && current >= 0) menu.scrollTop = Math.max(0, el.offsetTop - (menu.clientHeight - el.offsetHeight) / 2);
       // open upwards when there's no room below
       var r = control.getBoundingClientRect();
-      wrap.classList.toggle("up", window.innerHeight - r.bottom < Math.min(280, menu.scrollHeight + 12) && r.top > window.innerHeight - r.bottom);
+      var up = window.innerHeight - r.bottom < Math.min(280, menu.scrollHeight + 12) && r.top > window.innerHeight - r.bottom;
+      wrap.classList.toggle("up", up);
+      if (wrap.closest(".table-wrap")) {   // a scrolling table would cut the list off: float it above the page instead
+        Object.assign(menu.style, { position: "fixed", left: r.left + "px", right: "auto", width: Math.max(r.width, 160) + "px",
+          top: up ? "auto" : r.bottom + 6 + "px", bottom: up ? window.innerHeight - r.top + 6 + "px" : "auto" });
+        window.addEventListener("scroll", onOutsideScroll, true);
+      }
     }
+    function onOutsideScroll(e) { if (!menu.contains(e.target)) close(); }
     function shownIndexOfSelected() {
       shown = opts().filter(function (o) { return !(o.value === "" && clearable()); });
       return shown.findIndex(function (o) { return o.selected; });
@@ -221,6 +228,7 @@
     function close() {
       if (menu.hidden) return;
       menu.hidden = true; wrap.classList.remove("open", "up"); input.setAttribute("aria-expanded", "false");
+      menu.removeAttribute("style"); window.removeEventListener("scroll", onOutsideScroll, true);
       query = ""; input.value = ""; focused = -1;
       if (openSelect === close) openSelect = null;
       sync();
@@ -305,7 +313,7 @@
   };
 
   // Addresses: /login and /signup when signed out, /dashboard#/... when signed in (old /admin/ links redirect)
-  var AUTH_PATHS = { "/login": "login", "/signup": "signup" };
+  var AUTH_PATHS = { "/login": "login", "/signup": "signup", "/reset": "reset" };
   function pagePath() { return location.pathname.replace(/\/+$/, "") || "/"; }
   function openDashboard(hash) { location.href = "/dashboard" + (hash || "#/overview"); }
   function route() {
@@ -315,7 +323,7 @@
         + (token && !/^#\/start/.test(location.hash) ? location.hash : ""));
       return;
     }
-    if (token && AUTH_PATHS[path]) { openDashboard(); return; }
+    if (token && AUTH_PATHS[path] && path !== "/reset") { openDashboard(); return; }
     if (!token && !AUTH_PATHS[path]) {
       if (location.hash && !/^#\/start/.test(location.hash)) store("va_after_login", location.hash);   // come back here after logging in
       location.replace("/login" + location.search); return;
@@ -324,7 +332,7 @@
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || (token ? "overview" : "start");
-    if (!token) { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
+    if (!token || path === "/reset") { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
     document.body.classList.toggle("signed-out", !token);
     document.getElementById("top").hidden = !token;
     document.getElementById("nav").hidden = !token;
@@ -407,7 +415,13 @@
     token = null; me = null; store(TOKEN_KEY, null); location.href = "/login";
   }
   document.getElementById("logout-btn").addEventListener("click", logout);
-  document.getElementById("pw-btn").addEventListener("click", function () { changePasswordDialog(false); });
+  document.getElementById("pw-btn").addEventListener("click", function () {   // the form lives in Settings
+    go("settings");
+    var tries = 0, t = setInterval(function () {
+      var el = document.getElementById("pw-cur-s");
+      if (el || ++tries > 20) { clearInterval(t); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }
+    }, 100);
+  });
   document.getElementById("publish-btn").addEventListener("click", function (e) { publish(e.currentTarget, false); });
 
   function header(title, sub, actions) {
@@ -423,7 +437,7 @@
   })();
 
   function viewStart(args) {
-    var mode = args && args[0] === "signup" ? "signup" : "login";
+    var mode = args && (args[0] === "signup" || args[0] === "reset") ? args[0] : "login";
     var card = h("div.auth-card");
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
@@ -457,6 +471,8 @@
     }
     function draw() {
       clear(card);
+      if (mode === "forgot") return drawForgot();
+      if (mode === "reset") return drawReset();
       card.appendChild(tabs());
       (mode === "login" ? drawLogin : drawSignup)();
     }
@@ -480,8 +496,75 @@
       card.appendChild(form);
       form.append(
         h("h2", "Welcome back"),
-        field("l-email", "Email", email), field("l-pw", "Password", pw), err.el, btn);
+        field("l-email", "Email", email), field("l-pw", "Password", pw),
+        h("button.link-btn.forgot-link", { type: "button", onclick: function () { forgotEmail = email.value; mode = "forgot"; draw(); } }, "Forgot your password?"),
+        err.el, btn);
       email.focus();
+    }
+    var forgotEmail = "";
+    function backToLogin() {
+      return h("button.link-btn", { type: "button", onclick: function () {
+        mode = "login"; history.replaceState(null, "", "/login"); document.title = "Log in · Reyoz"; draw();
+      } }, "← Back to log in");
+    }
+    function drawForgot() {
+      var email = h("input", { id: "f-email", type: "email", autocomplete: "username", required: true, value: forgotEmail });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Email me a reset link");
+      var form = h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(btn, api("POST", "/api/auth/forgot", { email: email.value }).then(function () {
+          clear(card).appendChild(h("div.stack",
+            h("div.auth-done", icon("check", 22)),
+            h("h2", "Check your email"),
+            h("p", "If there's an account for ", h("b", email.value), ", we've sent it a link to choose a new password. It works once, for 1 hour."),
+            h("p.small.muted", "Nothing after a few minutes? Check your spam folder, or try again."),
+            backToLogin()));
+        }).catch(function (x) { err.show(x.message, [email]); }));
+      } },
+        h("h2", "Forgot your password?"),
+        h("p.muted", "Enter the email you log in with and we'll send you a link to choose a new one."),
+        field("f-email", "Email", email));
+      var err = formError(form);
+      form.append(err.el, btn, backToLogin());
+      card.appendChild(form);
+      email.focus();
+    }
+    function drawReset() {
+      var tok = location.hash.replace(/^#/, "");
+      if (tok.length < 20) {
+        card.appendChild(h("div.stack", h("h2", "This link isn't complete"),
+          h("p.muted", "Open the link from your email again, or ask for a new one."),
+          h("button.btn.primary.block", { type: "button", onclick: function () { mode = "forgot"; history.replaceState(null, "", "/login"); draw(); } }, "Send me a new link"),
+          backToLogin()));
+        return;
+      }
+      var pw = h("input", { id: "r-pw", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
+      var again = h("input", { id: "r-pw2", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Save new password and log in");
+      var form = h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        if (pw.value !== again.value) { err.show("The two passwords don't match.", [again]); again.select(); return; }
+        busy(btn, api("POST", "/api/auth/reset", { token: tok, password: pw.value }).then(function (r) {
+          history.replaceState(null, "", "/reset");      // drop the used token from the address bar
+          store("va_seen_login", "1");
+          return login(r.token).then(function () { toast("Password changed"); openDashboard("#/overview"); });
+        }).catch(function (x) {
+          if (x.status === 400) {
+            clear(card).appendChild(h("div.stack", h("h2", "This link has expired"),
+              h("p.muted", x.message),
+              h("button.btn.primary.block", { type: "button", onclick: function () { mode = "forgot"; history.replaceState(null, "", "/login"); draw(); } }, "Send me a new link"),
+              backToLogin()));
+          } else err.show(x.message, /password/i.test(x.message) ? [pw] : []);
+        }));
+      } },
+        h("h2", "Choose a new password"),
+        h("p.muted", "You'll be logged out on your other devices."),
+        field("r-pw", "New password", pw, "At least 10 characters."),
+        field("r-pw2", "New password again", again));
+      var err = formError(form);
+      form.append(err.el, btn, backToLogin());
+      card.appendChild(form);
+      pw.focus();
     }
     function drawSignup() {
       var region = "uk";
@@ -3821,7 +3904,7 @@
         h("p.muted.small", t.multi_user ? "Invite people and pick a role for each. You can change it any time."
           : "Off by default: most small businesses just need one login. Turn it on when you want to add someone.")), multiSwitch)));
       if (!t.multi_user) return;
-      var email = h("input", { type: "email", placeholder: "name@yourcompany.co.uk", "aria-label": "Email", required: true });
+      var email = h("input", { type: "email", placeholder: me && me.region === "us" ? "name@yourcompany.com" : "name@yourcompany.co.uk", "aria-label": "Email", required: true });
       var name = h("input", { type: "text", placeholder: "Name (optional)", "aria-label": "Name" });
       var role = h("select", { "aria-label": "Role" }, ["rep", "manager", "owner"].map(function (r) { return h("option", { value: r }, ROLE_LABEL[r]); }));
       var inviteBtn = h("button.btn.primary", { type: "submit" }, "Invite");
@@ -4041,8 +4124,37 @@
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
           h("div.row.end", save)),
+        t.user ? passwordCard(t.user) : null,
         h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
     }).catch(fail);
+  }
+
+  /** Change password in place: current password, then the new one twice. */
+  function passwordCard(user) {
+    var ids = { cur: "pw-cur-s", nw: uid(), again: uid() }, err = h("p.small.bad-text", { hidden: true });
+    var cur = h("input", { id: ids.cur, type: "password", autocomplete: "current-password", required: true });
+    var nw = h("input", { id: ids.nw, type: "password", autocomplete: "new-password", minlength: 10, required: true });
+    var again = h("input", { id: ids.again, type: "password", autocomplete: "new-password", minlength: 10, required: true });
+    var btn = h("button.btn.primary", { type: "submit" }, "Change password");
+    var form = h("form.card", { id: "password", onsubmit: function (e) {
+      e.preventDefault();
+      err.hidden = true;
+      if (nw.value !== again.value) { err.textContent = "The new passwords don't match."; err.hidden = false; return again.focus(); }
+      if (nw.value === cur.value) { err.textContent = "Choose a password that's different from your current one."; err.hidden = false; return nw.focus(); }
+      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function () {
+        toast("Password changed"); form.reset();
+      }));
+    } },
+      h("h2", { style: "margin-top:0" }, "Password"),
+      h("p.muted.small", "You log in as " + user.email + "."),
+      h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
+      h("div.pw-grid",
+        h("div.field", h("label", { for: ids.cur }, "Current password"), cur),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), nw),
+        h("div.field", h("label", { for: ids.again }, "New password again"), again)),
+      err,
+      h("div.row.end", btn));
+    return form;
   }
 
   function outboxList() {

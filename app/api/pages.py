@@ -556,6 +556,7 @@ APP_PAGES = {   # path -> (title, description, indexable)
     "/signup": ("Start your free trial", "Create your {brand} account and get an AI receptionist for your roofing or guttering business "
                 "in about ten minutes. 14 days free.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
+    "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),
 }
 
 

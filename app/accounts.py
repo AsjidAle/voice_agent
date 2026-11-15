@@ -34,6 +34,7 @@ EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 users = db.db.users
 memberships = db.db.memberships
 sessions = db.db.sessions
+password_resets = db.db.password_resets   # {_id: sha256(token), user_id, expires_at}; one-time
 
 
 def ensure_indexes():
@@ -41,6 +42,7 @@ def ensure_indexes():
     memberships.create_index([("tenant_id", 1), ("user_id", 1)], unique=True)
     memberships.create_index("user_id")
     sessions.create_index("expires_at", expireAfterSeconds=0)
+    password_resets.create_index("expires_at", expireAfterSeconds=0)
 
 
 def role_at_least(role, needed):

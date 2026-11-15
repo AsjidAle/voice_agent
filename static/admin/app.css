@@ -1278,3 +1278,11 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .lb-meta .small { margin-left: auto; }
 .lb-empty { margin: 4px; padding: 18px 8px; text-align: center; font-size: 12.5px; color: var(--mut); border: 1px dashed var(--line); border-radius: 10px; }
 @media (max-width: 700px) { .lb { grid-template-columns: repeat(5, 78vw); scroll-snap-type: x mandatory; } .lb-col { scroll-snap-align: start; } }
+
+/* Settings: change password */
+.pw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; align-items: end; }
+@media (max-width: 760px) { .pw-grid { grid-template-columns: 1fr; } }
+
+/* forgot / reset password */
+.forgot-link { justify-self: end; align-self: flex-end; margin-top: -6px; font-size: 13px; }
+.auth-done { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); }
