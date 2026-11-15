@@ -1297,3 +1297,12 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 
 /* sign-up: confirm the email */
 .code-input { font-size: 22px !important; letter-spacing: .35em; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* platform admin viewing as a business */
+.imp-bar { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 10px;
+  max-width: calc(100vw - 24px); padding: 8px 8px 8px 14px; border-radius: 12px; background: #3d2c00; color: #fff3cf; font-size: 13px;
+  box-shadow: 0 8px 24px rgba(0,0,0,.25); }
+.imp-bar b { color: #fff; }
+.imp-bar .btn { flex: none; background: #fff3cf; color: #3d2c00; border-color: transparent; }
+body.imp .sticky-save { bottom: 64px; }
+@media (max-width: 640px) { .imp-bar { left: 12px; right: 12px; transform: none; flex-wrap: wrap; } }

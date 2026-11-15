@@ -96,6 +96,8 @@ def auth_me(request: Request, user=Depends(user_for_session)):
 
 @router.post("/api/auth/switch")
 def switch(body: SwitchIn, request: Request, user=Depends(user_for_session)):
+    if request.state.session.get("impersonated_by"):
+        raise HTTPException(403, "Stop viewing as this business first, then open another one from the platform admin.")
     if not accounts.memberships.find_one({"tenant_id": body.tenant_id, "user_id": user["_id"]}):
         raise HTTPException(403, "You're not part of that business")
     accounts.sessions.update_one({"_id": request.state.session["_id"]}, {"$set": {"tenant_id": body.tenant_id}})
@@ -103,7 +105,9 @@ def switch(body: SwitchIn, request: Request, user=Depends(user_for_session)):
 
 
 @router.post("/api/auth/password")
-def change_password(body: PasswordIn, user=Depends(user_for_session)):
+def change_password(body: PasswordIn, request: Request, user=Depends(user_for_session)):
+    if request.state.session.get("impersonated_by"):
+        raise HTTPException(403, "You're viewing as this person: you can't change their password.")
     if not user.get("must_change_password") and not accounts.check_password(body.current, user.get("password_hash")):
         raise HTTPException(403, "Your current password isn't right")
     accounts.check_new_password(body.new)

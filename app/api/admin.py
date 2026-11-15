@@ -264,7 +264,18 @@ def me(request: Request, tenant=Depends(tenant_for_admin)):
             "user": accounts.public_user(user) if user else None,
             "orgs": accounts.orgs_for(user["_id"]) if user else [],
             "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"})),
-            "billing_status": _billing_status(tenant), "unpublished_changes": unpublished_changes(tenant)}
+            "billing_status": _billing_status(tenant), "unpublished_changes": unpublished_changes(tenant),
+            "impersonated_by": _impersonator(request)}
+
+
+def _impersonator(request):
+    """The platform admin's email when they're viewing this dashboard as the business, else None."""
+    admin_id = getattr(request.state, "impersonated_by", None)
+    if not admin_id:
+        return None
+    from .. import accounts
+    a = accounts.users.find_one({"_id": admin_id}, {"email": 1})
+    return a and a["email"]
 
 
 def unpublished_changes(tenant):

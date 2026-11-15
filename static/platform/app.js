@@ -590,32 +590,158 @@
   }
 
   // ---------- overview ----------
+  var ATTN = {   // kind -> [group label, icon]
+    past_due: ["Payment failed", "alert"], trial_ending: ["Trial ending", "clock"], no_card: ["No card yet", "card"],
+    crawl_failed: ["Website couldn't be read", "alert"], not_published: ["Stuck in setup", "clock"],
+    not_installed: ["Not on their website yet", "spark"], gone_quiet: ["Gone quiet", "alert"],
+    unanswered: ["Questions waiting", "list"], near_limit: ["Near their plan limit", "money"], unverified: ["Email not confirmed", "users"]
+  };
+
   function viewOverview() {
     var box = h("div", h("p.muted", "Loading…"));
-    main.appendChild(h("div", header("Overview", "How the business is doing across every organisation."), box));
-    api("GET", "/api/platform/overview").then(function (d) {
+    main.appendChild(h("div", header("Overview", "How the business is doing, and who needs you today."), box));
+    Promise.all([api("GET", "/api/platform/overview"), api("GET", "/api/platform/insights")]).then(function (res) {
+      var d = res[0], x = res[1], c = d.counts, r = x.revenue;
       clear(box);
-      var mrr = Object.keys(d.mrr_cents).length ? Object.keys(d.mrr_cents).map(function (c) { return money(d.mrr_cents[c], c); }).join(" + ") : money(0);
-      var c = d.counts;
+      var cur = function (m) { var k = Object.keys(m || {}); return k.length ? k.map(function (cc) { return money(m[cc], cc); }).join(" + ") : money(0); };
+      var endingSoon = x.attention.filter(function (a) { return a.kind === "trial_ending"; }).length;
+      var conv = r.trials_ended_90d ? Math.round(r.trials_converted_90d / r.trials_ended_90d * 100) + "%" : "—";
       box.appendChild(h("div.kpis", [
-        kpi("Monthly recurring revenue", mrr, "money", "active + past due, yearly / 12"),
-        kpi("Active", c.active || 0, "check", "paying organisations"),
-        kpi("On trial", c.trialing || 0, "clock", "free trial"),
-        kpi("Past due", c.past_due || 0, "alert", "payment failed, in grace"),
-        kpi("Cancelled / no plan", (c.canceled || 0) + (c.none || 0), "x", "on the free fallback"),
-        kpi("New in 30 days", d.new_orgs_30d, "org", d.orgs_total + " organisations in all"),
-        kpi("Referral conversions", d.referral_conversions_30d, "gift", "in 30 days · " + d.referrals_total + " referrals in all")
+        kpi("Monthly recurring revenue", cur(r.mrr_cents), "money", cur(r.arr_cents) + " a year"),
+        kpi("Paying businesses", r.paying, "check", r.paying ? cur(r.arpa_cents) + " each on average" : "nobody paying yet"),
+        kpi("On trial", c.trialing || 0, "clock", endingSoon ? endingSoon + " ending in 3 days" : "none ending this week"),
+        kpi("Trial → paid", conv, "spark", r.trials_ended_90d ? r.trials_converted_90d + " of " + r.trials_ended_90d + " trials (90 days)" : "no trials ended yet"),
+        kpi("Cancelled", r.churned_30d, "x", "in the last 30 days"),
+        kpi("New sign-ups", d.new_orgs_30d, "org", "30 days · " + d.orgs_total + " in all")
       ]));
+
+      box.appendChild(h("div.ov-grid", attentionCard(x), funnelCard(x.funnel)));
       box.appendChild(h("div.ov-grid",
-        h("section.card.table-card", h("div.card-head.pf-pad", h("h2", { style: "margin:0" }, "Newest organisations"), h("a.small", { href: "#/orgs" }, "View all")),
-          d.recent_orgs.length ? table(["Organisation", "Plan", "Status", "Created"], d.recent_orgs.map(function (o) {
-            return { item: o, cells: [h("div", h("b", o.name || "Unnamed"), h("div.small.muted", (o.website || "No website").replace(/^https?:\/\//, ""))),
-              o.plan ? o.plan.name : "—", statusPill(o.status), h("span", { title: when(o.created_at) }, ago(o.created_at))] };
-          }), function (o) { location.hash = "#/orgs/" + o.id; }) : emptyState("org", "No organisations yet", "They appear here when businesses sign up.")),
+        h("section.card",
+          h("div.spread", h("div", h("h2", { style: "margin:0" }, "Activity across all businesses"),
+            h("p.muted.small", { style: "margin:2px 0 10px" }, x.totals_30d.conversations + " conversations, " + x.totals_30d.leads + " leads and "
+              + x.totals_30d.calls + " calls in the last 30 days"))),
+          dayBars(x.activity)),
+        h("section.card.table-card", h("div.card-head.pf-pad", h("h2", { style: "margin:0" }, "Busiest businesses"), h("span.small.muted", "30 days")),
+          x.top_orgs.length ? table(["Business", "Conversations", "Leads"], x.top_orgs.map(function (o) {
+            return { item: o, cells: [h("div", h("b", o.org), h("div", statusPill(o.status))), String(o.conversations), String(o.leads)] };
+          }), function (o) { location.hash = "#/orgs/" + o.org_id; }) : emptyState("spark", "No activity yet", "Conversations show up here once businesses install the assistant."))));
+      box.appendChild(h("div.ov-grid.three",
+        h("section.card", h("h2", { style: "margin-top:0" }, "Sign-ups per week"), weekBars(x.signups_weekly)),
+        healthCard(x.health),
         h("section.card", h("h2", { style: "margin-top:0" }, "Paying and trialing by plan"),
           d.by_plan.length ? h("ul.qlist", d.by_plan.map(function (p) { return h("li", h("span.grow", p.name), h("b", String(p.count))); }))
             : h("p.muted.small", "Nobody on a plan yet."))));
+      box.appendChild(h("section.card.table-card", h("div.card-head.pf-pad", h("h2", { style: "margin:0" }, "Newest businesses"), h("a.small", { href: "#/orgs" }, "View all")),
+        d.recent_orgs.length ? table(["Business", "Plan", "Status", "Created"], d.recent_orgs.map(function (o) {
+          return { item: o, cells: [h("div", h("b", o.name || "Unnamed"), h("div.small.muted", (o.website || "No website").replace(/^https?:\/\//, ""))),
+            o.plan ? o.plan.name : "—", statusPill(o.status), h("span", { title: when(o.created_at) }, ago(o.created_at))] };
+        }), function (o) { location.hash = "#/orgs/" + o.id; }) : emptyState("org", "No businesses yet", "They appear here when businesses sign up.")));
     }).catch(fail);
+  }
+
+  /** "Needs your attention": grouped by what's wrong, most urgent first; each row opens the business. */
+  function attentionCard(x) {
+    var card = h("section.card.attn");
+    card.appendChild(h("div.spread", h("h2", { style: "margin:0" }, "Needs your attention"),
+      x.attention_total ? h("span.status-pill.warn", x.attention_total + (x.attention_total === 1 ? " item" : " items")) : null));
+    if (!x.attention.length) {
+      card.appendChild(h("p.attn-ok", icon("check", 16), "All clear. No failed payments, stuck sign-ups or quiet customers."));
+      return card;
+    }
+    var groups = {};
+    x.attention.forEach(function (a) { (groups[a.kind] = groups[a.kind] || []).push(a); });
+    Object.keys(groups).forEach(function (kind) {
+      var items = groups[kind], meta = ATTN[kind] || [humanise(kind), "alert"], sev = items[0].severity;
+      card.appendChild(h("details.attn-group." + sev, { open: sev !== "info" || Object.keys(groups).length < 3 },
+        h("summary", h("span.attn-ic", icon(meta[1], 15)), h("b", meta[0]), h("span.attn-n", String(items.length))),
+        h("ul", items.map(function (a) {
+          return h("li", { tabindex: "0", onclick: function () { location.hash = "#/orgs/" + a.org_id; },
+            onkeydown: function (e) { if (e.key === "Enter") location.hash = "#/orgs/" + a.org_id; } },
+            h("div.grow", h("b", a.org), a.owner ? h("span.small.muted", " · " + a.owner) : null, h("div.small.clamp2", a.text)),
+            h("span.small.attn-open", "Open →"));
+        }))));
+    });
+    return card;
+  }
+
+  function funnelCard(f) {
+    var steps = [["signed_up", "Signed up"], ["email_confirmed", "Confirmed email"], ["website_read", "Website read"],
+      ["published", "Published"], ["live_on_site", "Used by a customer"], ["paying", "Paying"]];
+    var top = f.signed_up || 0;
+    return h("section.card", h("h2", { style: "margin:0" }, "Sign-up funnel"),
+      h("p.muted.small", { style: "margin:2px 0 12px" }, "Businesses that signed up in the last 30 days, and how far they got."),
+      top ? h("ol.funnel", steps.map(function (s, i) {
+        var n = f[s[0]] || 0, pct = Math.round(n / top * 100), prev = i ? f[steps[i - 1][0]] || 0 : n;
+        var drop = i && prev > n ? prev - n : 0;
+        return h("li", h("div.spread", h("span", s[1]), h("span", h("b", String(n)), h("span.small.muted", " · " + pct + "%"))),
+          h("div.fbar", h("i", { style: "width:" + Math.max(pct, n ? 2 : 0) + "%" })),
+          drop ? h("div.small.muted.fdrop", drop + " stopped here") : null);
+      })) : emptyState("org", "No sign-ups in 30 days", "The funnel fills in as businesses sign up."));
+  }
+
+  function healthCard(hh) {
+    var row = function (ok, label, detail) {
+      return h("li", h("span.hdot." + (ok === true ? "ok" : ok === "warn" ? "warn" : "bad"), { "aria-hidden": "true" }),
+        h("div.grow", h("b", label), h("div.small.muted", detail)));
+    };
+    return h("section.card", h("h2", { style: "margin-top:0" }, "System health"), h("ul.health",
+      row(hh.llm, "AI answers (local LLM)", hh.llm ? "Running" : "Not running: assistants are in strict mode (approved answers only)"),
+      row(hh.emails_logged_only ? "warn" : hh.email_failed_7d ? false : true, "Emails",
+        hh.emails_logged_only ? "Not being sent: set SMTP_URL (they're only logged)" : hh.email_failed_7d ? hh.email_failed_7d + " failed in 7 days" : "Sending normally"),
+      row(hh.crawl_errors_7d ? "warn" : true, "Website reading", hh.crawl_errors_7d ? hh.crawl_errors_7d + " failed reads in 7 days" : "No failures in 7 days"),
+      row(true, "Security", hh.blocked_requests_7d + " blocked or limited requests in 7 days")));
+  }
+
+  /** Small single-series bar chart with a hover/focus tooltip. series: [{label, value, tip}] */
+  function bars(series, opts) {
+    opts = opts || {};
+    var W = opts.w || 600, H = opts.h || 170, padL = 26, padB = 20, padT = 8;
+    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s.value; })));
+    var step = max <= 4 ? 1 : Math.ceil(max / 4), top = step * Math.ceil(max / step);
+    var n = series.length, slot = (W - padL) / n, bw = Math.max(4, Math.min(opts.maxBar || 22, slot - 3));
+    var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" aria-hidden="true">';
+    for (var g = 0; g <= top; g += step) svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" class="grid"/>'
+      + '<text x="' + (padL - 6) + '" y="' + (y(g) + 4) + '" class="axis" text-anchor="end">' + g + '</text>';
+    series.forEach(function (s, i) {
+      var x0 = padL + i * slot + (slot - bw) / 2, yy = y(s.value), hgt = H - padB - yy;
+      if (s.value > 0) {
+        var rr = Math.min(4, bw / 2, hgt);
+        svg += '<path class="bar" d="M' + x0 + ',' + (H - padB) + 'V' + (yy + rr) + 'Q' + x0 + ',' + yy + ' ' + (x0 + rr) + ',' + yy
+          + 'H' + (x0 + bw - rr) + 'Q' + (x0 + bw) + ',' + yy + ' ' + (x0 + bw) + ',' + (yy + rr) + 'V' + (H - padB) + 'Z"/>';
+      }
+      if (s.label) svg += '<text x="' + (x0 + bw / 2) + '" y="' + (H - 5) + '" class="axis" text-anchor="middle">' + s.label + '</text>';
+    });
+    svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + (H - padB) + '" y2="' + (H - padB) + '" class="base"/></svg>';
+    var tip = h("div.tip", { hidden: true }), hit = h("div.chart-hit"), wrap = h("div.chart", { html: svg }, hit, tip);
+    series.forEach(function (s, i) {
+      hit.appendChild(h("span", { style: "left:" + ((padL + i * slot) / W * 100) + "%;width:" + (slot / W * 100) + "%", tabindex: "0",
+        "aria-label": s.aria, onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide }));
+      function show(e) {
+        clear(tip).appendChild(s.tip); tip.hidden = false;
+        tip.style.left = Math.min(85, Math.max(15, (padL + (i + 0.5) * slot) / W * 100)) + "%";
+        e.currentTarget.classList.add("on");
+      }
+      function hide(e) { tip.hidden = true; e.currentTarget.classList.remove("on"); }
+    });
+    return wrap;
+  }
+  function dayBars(days) {
+    return bars(days.map(function (d, i) {
+      var dt = new Date(d.day + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      return { value: d.conversations, label: i % 5 === 0 || i === days.length - 1 ? dt.getDate() + "/" + (dt.getMonth() + 1) : "",
+        aria: lbl + ": " + d.conversations + " conversations, " + d.leads + " leads, " + d.calls + " calls",
+        tip: h("div", h("b", lbl), h("div", d.conversations + " conversation" + (d.conversations === 1 ? "" : "s")),
+          h("div.muted", d.leads + " lead" + (d.leads === 1 ? "" : "s") + " · " + d.calls + " call" + (d.calls === 1 ? "" : "s"))) };
+    }), { maxBar: 14 });
+  }
+  function weekBars(weeks) {
+    return bars(weeks.map(function (w) {
+      var dt = new Date(w.week + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      return { value: w.signups, label: lbl, aria: "Week of " + lbl + ": " + w.signups + " sign-ups",
+        tip: h("div", h("b", "Week of " + lbl), h("div", w.signups + " sign-up" + (w.signups === 1 ? "" : "s"))) };
+    }), { w: 340, h: 170, maxBar: 26 });
   }
 
   // ---------- organisations ----------
@@ -691,6 +817,8 @@
       var cur = b.effective_plan.currency;
       // summary
       body.appendChild(section("Summary", [
+        h("div.row.viewas-row", h("button.btn.primary.sm", { type: "button", onclick: function (e) { viewAs(e.currentTarget, o.id, null); } },
+          icon("users", 14), "View as owner"), h("span.small.muted", "Opens their dashboard in a new tab, as they see it. Recorded in the audit log.")),
         h("div.row", statusPill(b.effective_status), o.suspended ? h("span.status-pill.bad", "Suspended") : null,
           h("span.muted.small", (o.website || "No website").replace(/^https?:\/\//, "")), h("span.muted.small", "· " + (o.region || "uk").toUpperCase())),
         h("dl.dgrid", { style: "margin-top:12px" },
@@ -836,6 +964,16 @@
     return box;
   }
 
+  /** Open a business's dashboard in a new tab as one of its people (default: the owner). */
+  function viewAs(btn, tenantId, userId) {
+    var w = window.open("", "_blank");   // opened now, while it still counts as a click, so it isn't blocked
+    busy(btn, api("POST", "/api/platform/impersonate", { tenant_id: tenantId, user_id: userId }).then(function (r) {
+      var url = "/dashboard#imp=" + r.token;
+      if (w) { w.opener = null; w.location = url; } else location.href = url;
+      toast("Viewing " + (r.org || "the business") + (r.as ? " as " + r.as : "") + " for up to " + r.hours + " hours");
+    }).catch(function (e) { if (w) w.close(); throw e; }));
+  }
+
   function membersEditor(x, act) {
     var id = x.org.id;
     var list = h("ul.pf-members", x.members.map(function (m) {
@@ -843,7 +981,9 @@
         act(role, "PATCH", "/api/platform/orgs/" + id + "/members/" + m.member_id, { role: role.value }, function () { toast("Role changed"); });
       } });
       return h("li", h("div.grow", h("b", m.name || m.email), h("div.small.muted", m.email + (m.pending ? " · hasn't logged in yet" : "") + (m.disabled ? " · disabled" : ""))),
-        h("div.pf-role", role), h("button.icon-btn", { type: "button", "aria-label": "Remove " + m.email, title: "Remove", onclick: function (e) {
+        h("div.pf-role", role),
+        h("button.btn.sm", { type: "button", title: "Open their dashboard as " + m.email, onclick: function (e) { viewAs(e.currentTarget, id, m.user_id); } }, "View as"),
+        h("button.icon-btn", { type: "button", "aria-label": "Remove " + m.email, title: "Remove", onclick: function (e) {
           var btn = e.currentTarget;
           confirmBox("Remove " + m.email + "?", "They lose access to this organisation. Their account stays.", "Remove", true).then(function (ok) {
             if (ok) act(btn, "DELETE", "/api/platform/orgs/" + id + "/members/" + m.member_id, undefined, function () { toast("Removed"); });

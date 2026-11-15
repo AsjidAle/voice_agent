@@ -189,6 +189,25 @@ overrides), users (disable, platform admin, password reset), plans, coupons, ref
 settings (which provider is active, whether its keys are set, webhook URLs). Every change is written to
 `platform_audit` and shown in the Audit log.
 
+**Overview** (`GET /api/platform/insights`) puts what needs acting on first:
+- **Needs your attention**, grouped and most urgent first: failed payments, trials ending within 3 days, sign-ups with no
+  card, websites that couldn't be read, businesses stuck before publishing, assistants published but never used by a
+  customer (probably not installed), paying businesses with no conversations for 14 days (churn risk), 10 or more
+  unanswered questions waiting, businesses at 80% or more of their message limit, and unconfirmed emails.
+- **The sign-up funnel for the last 30 days**, cumulative: signed up, confirmed email, website read, published, used by a
+  customer, paying.
+- **Revenue:** MRR, ARR, average revenue per paying business, trial-to-paid conversion over 90 days, and cancellations in
+  the last 30 days.
+- **Trends:** conversations, leads and calls per day, sign-ups per week, and the busiest businesses.
+- **System health:** the local LLM, email sending, failed website reads and blocked requests.
+
+**View as:** each organisation has **View as owner**, and each person has **View as**. It opens that business's dashboard
+in a new tab, exactly as they see it, for up to 2 hours:
+- The session lives only in that tab and never replaces anyone's own login.
+- A banner shows who you're viewing as, with **Stop viewing**, which ends the session.
+- Changes you make are real. Changing their password and switching business are blocked while viewing.
+- Every view is recorded in the Audit log as `org.impersonate`.
+
 
 ## Switching payment provider
 

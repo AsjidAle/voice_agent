@@ -12,7 +12,16 @@
     try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (e) { /* ignore */ }
   }
   function read(key) { try { return localStorage.getItem(key); } catch (e) { return null; } }
-  var token = read(TOKEN_KEY);
+  // A platform admin "viewing as" a business: the session lives only in this tab (sessionStorage), never replacing
+  // the person's own login. It arrives as /dashboard#imp=<token> and the token is removed from the address at once.
+  var IMP_KEY = "va_imp_token";
+  function sread(key) { try { return sessionStorage.getItem(key); } catch (e) { return null; } }
+  function sstore(key, value) { try { value == null ? sessionStorage.removeItem(key) : sessionStorage.setItem(key, value); } catch (e) { /* ignore */ } }
+  (function () {
+    var m = location.hash.match(/^#imp=(us_[\w-]+)/);
+    if (m) { sstore(IMP_KEY, m[1]); history.replaceState(null, "", location.pathname + "#/overview"); }
+  })();
+  var token = sread(IMP_KEY) || read(TOKEN_KEY);
 
   /** h("div.card", {onclick: fn}, child, "text") -> element. Text is always set safely. */
   function h(sel, attrs) {
@@ -375,6 +384,7 @@
     return api("GET", "/api/admin/me").then(function (data) {
       var wasUnverified = unverified();
       me = data;
+      impersonationBar(data);
       if (unverified() !== wasUnverified) setTimeout(route);   // show or leave "Confirm your email"
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
       var bizName = data.display_name || data.name || "Your business";
@@ -421,7 +431,22 @@
   }
   function logout() {
     if (token && token.indexOf("us_") === 0) api("POST", "/api/auth/logout").catch(function () {});
+    if (sread(IMP_KEY)) {   // stop viewing as: back to the platform admin, the real login untouched
+      sstore(IMP_KEY, null); token = null; me = null; location.href = "/platform/#/orgs"; return;
+    }
     token = null; me = null; store(TOKEN_KEY, null); location.href = "/login";
+  }
+  function impersonationBar(data) {
+    var bar = document.getElementById("imp-bar");
+    if (!data.impersonated_by) { if (bar) bar.remove(); document.body.classList.remove("imp"); return; }
+    if (bar) bar.remove();
+    var who = (data.user && data.user.email) || "the business";
+    document.body.appendChild(h("div.imp-bar", { id: "imp-bar", role: "status" },
+      icon("users", 16),
+      h("span", "Viewing as ", h("b", who), " at ", h("b", data.display_name || data.name || "this business"),
+        ". You're signed in as ", data.impersonated_by, "; anything you change is real."),
+      h("button.btn.sm", { type: "button", onclick: logout }, "Stop viewing")));
+    document.body.classList.add("imp");
   }
   document.getElementById("logout-btn").addEventListener("click", logout);
   document.getElementById("pw-btn").addEventListener("click", function () {   // the form lives in Settings

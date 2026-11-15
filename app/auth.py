@@ -52,7 +52,12 @@ def tenant_for_admin(request: Request, authorization: str = Header(default="")):
         tenant, role = db.tenants.find_one({"admin_token_hash": security.hash_token(token)}), "owner"
     elif token.startswith("us_"):
         s = accounts.session_for(token)
-        if s and s.get("tenant_id"):
+        if s and s.get("tenant_id") and s.get("impersonated_by"):   # a platform admin viewing as this business
+            admin = accounts.users.find_one({"_id": s["impersonated_by"]}, {"platform_admin": 1, "disabled": 1})
+            if admin and admin.get("platform_admin") and not admin.get("disabled"):
+                tenant, role, user_id = db.tenants.find_one({"_id": s["tenant_id"]}), s.get("impersonated_role") or "owner", s["user_id"]
+                request.state.impersonated_by = admin["_id"]
+        elif s and s.get("tenant_id"):
             m = accounts.memberships.find_one({"tenant_id": s["tenant_id"], "user_id": s["user_id"]})
             if m:
                 tenant, role, user_id = db.tenants.find_one({"_id": s["tenant_id"]}), m["role"], s["user_id"]
@@ -61,7 +66,8 @@ def tenant_for_admin(request: Request, authorization: str = Header(default="")):
         raise HTTPException(401, "Please log in again")
     if tenant.get("suspended"):
         raise HTTPException(403, "This account is suspended. Contact support.")
-    if user_id and request.url.path != "/api/admin/me":   # new sign-ups confirm their email before using the dashboard
+    if user_id and request.url.path != "/api/admin/me" and not getattr(request.state, "impersonated_by", None):
+        # new sign-ups confirm their email before using the dashboard
         u = accounts.users.find_one({"_id": user_id}, {"email_verified": 1})
         if u and not accounts.email_verified(u):
             raise HTTPException(403, "email_unverified")
