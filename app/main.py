@@ -160,7 +160,7 @@ from .api import landing
 from .api import accounts as accounts_api
 from .api import billing as billing_api
 from .api import platform as platform_api
-from . import accounts, billing
+from . import accounts, billing, demo
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 from .api import handover as handover_api
@@ -178,6 +178,7 @@ async def lifespan(_app):
     accounts.ensure_indexes()
     accounts.bootstrap_platform_admin()
     billing.setup()   # indexes, default plans, a trial for businesses made before billing
+    demo.ensure_in_background()   # the home page's live demo assistant
     # jobs run in this process's threads, so any still "running" died with the last process
     # (v0.1 runs one app process; a job queue with heartbeats replaces this when it scales out)
     db.jobs.update_many({"status": {"$in": ["queued", "running"]}},

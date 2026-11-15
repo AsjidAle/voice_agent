@@ -109,6 +109,9 @@ def invalidate(tenant_id):
     retrieve.invalidate(tenant_id)
 
 
+TERM_SLACK = 0.08   # how far below BANK_MATCH_MIN a question that names the visitor's exact term may score
+
+
 def match(tenant_id, text, vec=None, min_score=None):
     """-> (entry, score) for the best approved entry above BANK_MATCH_MIN, else None."""
     entries, matrix, owner = _index.get(tenant_id)
@@ -129,6 +132,16 @@ def match(tenant_id, text, vec=None, min_score=None):
         # the visitor used must be covered by the answer, or it's not a match
         if pack.covers(entry, terms):
             return entry, score
+    # Other words can drown the topic ("a guarantee on new roofs" looks like "do you do new roofs?").
+    # When the visitor used a specific term and an approved question asks about exactly that term,
+    # accept it a little below the floor.
+    if terms:
+        for row, score in embed.top_k(vec, matrix, 40):
+            if score < floor - TERM_SLACK:
+                break
+            entry = entries[owner[row]]
+            if pack.covers({"questions": entry.get("questions") or []}, terms):
+                return entry, score
     return None
 
 

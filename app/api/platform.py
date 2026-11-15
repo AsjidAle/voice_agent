@@ -115,7 +115,7 @@ def me(user=Depends(platform_admin)):
 def overview(user=Depends(platform_admin)):
     counts = {s: 0 for s in ("trialing", "active", "past_due", "canceled", "none")}
     by_plan = {}
-    for t in db.tenants.find({}, {"billing": 1}):
+    for t in db.tenants.find({"demo": {"$ne": True}}, {"billing": 1}):
         st = entitlements.status_of(t)
         counts[st] = counts.get(st, 0) + 1
         if st in entitlements.PAID:
@@ -124,12 +124,12 @@ def overview(user=Depends(platform_admin)):
     since = db.now() - timedelta(days=30)
     names = {p["_id"]: p["name"] for p in store.plans.find({}, {"name": 1})}
     return out({"mrr_cents": service.mrr(), "counts": counts, "orgs_total": sum(counts.values()),
-                "new_orgs_30d": db.tenants.count_documents({"created_at": {"$gte": since}}),
+                "new_orgs_30d": db.tenants.count_documents({"created_at": {"$gte": since}, "demo": {"$ne": True}}),
                 "users_total": accounts.users.count_documents({}),
                 "referral_conversions_30d": store.referrals.count_documents({"converted_at": {"$gte": since}}),
                 "referrals_total": store.referrals.count_documents({}),
                 "by_plan": [{"plan_id": k, "name": names.get(k, k), "count": v} for k, v in sorted(by_plan.items(), key=lambda x: -x[1])],
-                "recent_orgs": [_org_row(t, {}) for t in db.tenants.find().sort("created_at", -1).limit(6)],
+                "recent_orgs": [_org_row(t, {}) for t in db.tenants.find({"demo": {"$ne": True}}).sort("created_at", -1).limit(6)],
                 "provider": providers.status()["active"]})
 
 
@@ -163,7 +163,7 @@ def _org_row(t, people):
 @router.get("/api/platform/orgs")
 def list_orgs(q: str = "", plan: str = "", status: str = "", limit: int = 100, offset: int = 0,
               user=Depends(platform_admin)):
-    query = {}
+    query = {"demo": {"$ne": True}}   # the home page's demo assistant isn't a customer
     if q.strip():
         rx = re.compile(re.escape(q.strip()), re.I)
         uids = [u["_id"] for u in accounts.users.find({"email": rx}, {"_id": 1}).limit(200)]

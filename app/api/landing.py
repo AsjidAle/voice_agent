@@ -1,7 +1,7 @@
 """The public home page ("/"): a server-rendered, search-friendly landing page for the platform.
 
-No JavaScript is needed to read it (pricing switches monthly/yearly with CSS). If DEMO_PUBLIC_KEY is set, the
-real chat widget for that demo business loads on the page so visitors can try the assistant themselves.
+No JavaScript is needed to read it (pricing switches monthly/yearly with CSS). The platform's own demo assistant
+(app/demo.py, created automatically) loads on the page so visitors can try it themselves.
 Prices come from the live plans (app/billing), so the page never disagrees with checkout.
 """
 import html
@@ -264,9 +264,11 @@ def home():
     ]
     feats = "".join(f'<article class="feat"><div class="ic">{_icon(i)}</div><h3>{e(t)}</h3><p>{e(d)}</p></article>' for i, t, d in FEATURES)
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(a)}</p></details>" for q, a in FAQ)
-    demo_key = config.DEMO_PUBLIC_KEY
-    demo_script = (f'<script src="/widget.js" data-agent="{e(demo_key)}" data-no-ping async></script>' if demo_key else "")
-    demo_cta = (f'<a class="btn primary" href="/demo/?key={e(demo_key)}&amp;open=1" target="_blank" rel="noopener">Open the live demo</a>'
+    from .. import demo
+    demo_key = demo.public_key()
+    demo_script = (f'<script src="/widget.js" data-agent="{e(demo_key)}" data-no-ping async></script>'
+                   '<script src="/landing.js" defer></script>' if demo_key else "")
+    demo_cta = ('<button class="btn primary" type="button" data-open-demo>Talk to the assistant</button>'
                 '<p class="hint">Or use the chat button in the corner of this page.</p>' if demo_key
                 else '<a class="btn primary" href="/admin/#/start">Try it on your own website</a>')
     legal_links = "".join(f'<li><a href="/legal/{s}">{e(n)}</a></li>' for s, n in [
@@ -314,7 +316,7 @@ def home():
     <p class="lede">{e(brand)} answers your website chats and calls day and night, using only facts from your own business. It books
     inspections, takes leads that are ready to quote, and puts emergencies straight through to you.</p>
     <div class="ctas"><a class="btn primary" href="/admin/#/start">Start your free trial {_icon('arrow', 18)}</a>
-      <a class="btn ghost" href="#try">See it in action</a></div>
+      <a class="btn ghost" href="#try" data-open-demo>Talk to it now</a></div>
     <ul class="ticks"><li>{_icon('check', 16)}14 days free, no card</li><li>{_icon('check', 16)}Ready in about 10 minutes</li>
       <li>{_icon('check', 16)}UK and US</li></ul>
   </div>
@@ -428,3 +430,22 @@ def home():
 </body>
 </html>"""
     return HTMLResponse(page)
+
+
+LANDING_JS = """(function () {
+  function bind() {
+    document.querySelectorAll("[data-open-demo]").forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        if (window.VoiceAgent && window.VoiceAgent.open) { e.preventDefault(); window.VoiceAgent.open(); }
+      });
+    });
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", bind); else bind();
+})();
+"""
+
+
+@router.get("/landing.js", include_in_schema=False)
+def landing_js():
+    from fastapi.responses import Response
+    return Response(LANDING_JS, media_type="application/javascript", headers={"Cache-Control": "public, max-age=300"})

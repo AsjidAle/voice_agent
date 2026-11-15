@@ -33,6 +33,9 @@ SYSTEM_PROMPT = (
     "passages don't say. Never tell anyone to go on a roof or ladder. If the passages don't answer the "
     "question, reply exactly: NOT_FOUND")
 
+# "Do you give a guarantee...?" is a question to answer, not a complaint to log
+_QUESTION = re.compile(r"\?\s*$|^\s*(do|does|did|is|are|can|could|will|would|what|what's|whats|how|when|where|which|"
+                       r"who|why|have|has)\b", re.I)
 _YES = re.compile(r"^\s*(yes|yeah|yep|yup|sure|ok(ay)?|please|go on|go ahead|definitely|why not|sounds good|that would be (great|good)|y)\b", re.I)
 _NO = re.compile(r"^\s*(no|nope|nah|not (now|really|yet)|no thanks?|i'?m (ok|good|fine))\b", re.I)
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
@@ -198,7 +201,8 @@ class _Turn:
             return self.social(intent)
         if intent == "human":
             return self.human()
-        if intent in DIRECT_INTENTS and (by == "keyword" or not hit):
+        asked = bool(hit) and intent != "emergency" and bool(_QUESTION.search(self.text))
+        if intent in DIRECT_INTENTS and (by == "keyword" or not hit) and not asked:
             return self.action(intent)
         if intent == "area_check" and (pack.asked_place(self.text) or pack.find_postcode(self.text, self.region)):
             return self.area_fact()
