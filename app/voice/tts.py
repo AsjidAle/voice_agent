@@ -75,13 +75,36 @@ def voice_for(tenant):
     return spec(vid, tenant.get("voice_speed") or 1.0)
 
 
+_PHONE = re.compile(r"(?<![\w£$€.,])(\+?\d[\d ]{6,16}\d)(?![\d,.]\d)")
+_UK_POSTCODE = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?) ?(\d[A-Z]{2})\b")
+
+
+def speakable(text, lang="en-gb"):
+    """Read phone numbers and postcodes the way people say them: digit by digit, in their groups
+    ('07700 900123' -> 'oh seven seven oh oh, nine oh oh one two three'; 'LS1 4AB' -> 'L S 1, 4 A B')."""
+    zero = "oh" if lang.startswith("en-gb") else "zero"
+    names = {"0": zero, "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven",
+             "8": "eight", "9": "nine", "+": "plus"}
+
+    def phone(m):
+        digits = re.sub(r"\D", "", m.group(1))
+        if len(digits) < 7:
+            return m.group(0)
+        groups = m.group(1).split() if " " in m.group(1).strip() else [m.group(1)]
+        return ", ".join(" ".join(names[c] for c in g if c in names) for g in groups)
+
+    def postcode(m):
+        return " ".join(m.group(1)) + ", " + " ".join(m.group(2))
+    return _UK_POSTCODE.sub(postcode, _PHONE.sub(phone, text))
+
+
 def synthesize(text, voice):
     """-> WAV bytes, 24 kHz mono PCM16. `voice` may be a spec with a speed."""
     vid, speed = parse_spec(voice)
     if vid.startswith(CLONE):
         from . import clone
         return clone.synthesize(vid[len(CLONE):], text, speed)
-    samples, sr = _get().create(text.strip(), voice=vid, lang=lang_for(vid), speed=speed)
+    samples, sr = _get().create(speakable(text.strip(), lang_for(vid)), voice=vid, lang=lang_for(vid), speed=speed)
     buf = io.BytesIO()
     sf.write(buf, np.asarray(samples, dtype=np.float32), sr, format="WAV", subtype="PCM_16")
     return buf.getvalue()

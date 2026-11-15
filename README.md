@@ -314,6 +314,32 @@ message ─> safety ─> intent (question | action | human | smalltalk)
 
 Intent and tool selection (lead, booking, forward) use the embedding classifier and simple rules, not the LLM, so actions are instant too.
 
+**Understanding layer** ([app/brain/understand.py](app/brain/understand.py), instant rules, no model call). It runs before the loop above:
+
+- **Normalise:** texting slang and misspellings become plain words ("hw much 4 guttr cleanin" → "how much for gutter cleaning").
+- **Unreadable messages:** emoji, punctuation or keyboard mash get "Sorry, I didn't catch that" and don't count as a failed answer.
+- **Topic memory:** the conversation keeps the service and what about it (price, how long, how soon, guarantee). A follow-up
+  is rewritten into a full question: "and for gutters?" → "How much is gutter cleaning?", and "how much is it?" after "Do
+  you do flat roofs?" → "How much is a flat roof?".
+- **Two questions in one message:** both get answered, in order.
+- **Yes/no first:** "Are you open Sundays?" → "No, we're closed on Sundays…", and "50-year guarantee?" → "No: our
+  workmanship guarantee is 10 years…".
+- **Smarter yes and no:** a "yes please" to an answer that mentions the team starts a quote for the service being
+  discussed. "No thanks", "thanks" and "bye" get the right reply.
+- **Taking details:** an answer must look like a name, phone number or postcode, or it's handled as what it is:
+  - a question is answered, then the assistant asks again
+  - a complaint is taken as a complaint
+  - "I have a question" lets them ask it
+  - "sure" moves on
+  - "actually my number is…" corrects the number already given
+  - refusing skips the detail; refusing both phone and email ends politely
+  - "that's all, thanks, bye" saves what we have if we can reach them, then says goodbye
+- **Rethink:** a message every rule missed is restated by the local LLM, using the last few lines of the conversation, as
+  one standalone question, and tried again once. This only happens on what would otherwise be "I'm not sure", so normal
+  replies don't wait. The rewrite may not bring in a service nobody mentioned.
+
+Speech reads phone numbers and postcodes digit by digit ("oh seven seven oh oh…", "L S 1, 4 A B").
+
 ### 6.2 Tools the agent can call
 | Tool | Example |
 |---|---|

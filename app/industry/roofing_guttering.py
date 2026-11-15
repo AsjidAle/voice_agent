@@ -447,7 +447,7 @@ _FACTS = [
     _e("services", None, ["What services do you offer?", "What do you do?", "What kind of work do you do?"],
        "We offer {services_offered}. What can we help you with?"),
     _e("not_offered", None, ["Is there anything you don't do?", "Do you do solar panels?", "Do you do commercial work?"],
-       "We don't offer {services_not_offered}. Is there anything else I can help with?"),
+       "We don't do {services_not_offered}. Is there anything else I can help with?"),
     _e("price_generic", "price", ["How much do you charge?", "What are your prices?", "How much does it cost?"],
        "Prices depend on the job and the property, so the team gives you a price once they've seen it. "
        "Would you like me to arrange a {v_quote}?"),
@@ -509,7 +509,7 @@ _PRICE_QUESTIONS = {
 }
 _PRICES = [
     _e(f"price_{svc}", "price", qs,
-       f"As a guide, {_say(svc)} is usually {{price_ranges.{svc}}}, and the final price is confirmed after we've "
+       f"As a guide, the price for {_say(svc)} is usually {{price_ranges.{svc}}}, and the final price is confirmed after we've "
        f"seen the property. Would you like a {{v_quote}}?")
     for svc, qs in _PRICE_QUESTIONS.items()
 ]
@@ -633,7 +633,7 @@ def custom_entries(fields):
         out.append(_e(f"svc_{key}", "quote", [f"Do you do {say}?", f"Can you help with {say}?", f"Do you offer {say}?"],
                       f"Yes, we do {say}. Would you like me to arrange a {{v_quote}}?", service=name))
         out.append(_e(f"price_{key}", "price", [f"How much is {say}?", f"How much do you charge for {say}?"],
-                      f"As a guide, {say} is usually {{price_ranges.{key}}}, and the final price is confirmed after we've "
+                      f"As a guide, the price for {say} is usually {{price_ranges.{key}}}, and the final price is confirmed after we've "
                       f"seen the property. Would you like a {{v_quote}}?"))
     return out
 
@@ -663,6 +663,9 @@ def join_list(items):
 def _format(key, v):
     if isinstance(v, bool):
         return "yes" if v else "no"
+    if key == "services_not_offered" and isinstance(v, list):   # "we don't do X or Y"
+        items = [str(i).strip() for i in v if str(i).strip()]
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " or " + items[-1]
     if key == "services_offered" and isinstance(v, list):
         return join_list(SERVICES[s][0].lower() if s in SERVICES else (s[:1].lower() + s[1:] if s[1:2].islower() else s) for s in v)
     if isinstance(v, list):
@@ -697,6 +700,12 @@ def placeholder(key, fields, region):
     return _format(key, v)
 
 
+# profile fields the owner writes as a phrase or sentence (lower-cased when they land mid-sentence)
+_SENTENCE_KEYS = {"job_duration", "lead_time", "quote_process", "deposit", "weather_policy", "callout_fee", "finance",
+                  "payment_methods", "cleanup_policy", "insurance_claims_help", "outside_area_policy", "warranty_workmanship",
+                  "warranty_manufacturer", "liability_insurance", "service_radius", "emergency_hours", "permits", "price_ranges"}
+
+
 def fill_template(text, fields, region):
     """Fill {placeholders}; -> str, or None if any placeholder is blank."""
     missing = False
@@ -707,6 +716,12 @@ def fill_template(text, fields, region):
         if v is None:
             missing = True
             return ""
+        # owner text that's a sentence ("Most re-roofs take 2 to 4 days") dropped mid-sentence:
+        # "As a guide, most re-roofs take…", but leave names and codes ("Leeds", "NFRC") alone
+        before = m.string[:m.start()].rstrip()
+        if m.group(1).split(".")[0] in _SENTENCE_KEYS and before and before[-1] not in ".!?:" \
+                and v[:1].isupper() and v[1:2].islower():
+            v = v[0].lower() + v[1:]
         return v
 
     def article(m):  # "a {v_quote}" -> "an estimate" in the US
