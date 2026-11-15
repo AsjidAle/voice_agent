@@ -17,6 +17,17 @@ def profile_fields(tenant_id):
     return {k: (f.get("value") if isinstance(f, dict) else f) for k, f in (prof.get("fields") or {}).items()}
 
 
+def owner_set(tenant_id):
+    """-> keys of profile facts the owner typed or confirmed themselves (profile, hours editor, review list)."""
+    prof = db.profiles.find_one({"_id": tenant_id}, {"fields": 1}) or {}
+    return {k for k, f in (prof.get("fields") or {}).items() if isinstance(f, dict) and f.get("origin") == "owner_edit"}
+
+
+def _vouched(source_ids, mine):
+    """An answer that only repeats facts the owner set needs no second approval."""
+    return bool(source_ids) and all(k in mine for k in source_ids)
+
+
 def _region(tenant_id):
     t = db.tenants.find_one({"_id": tenant_id}, {"region": 1}) or {}
     return t.get("region") or "uk"
@@ -24,7 +35,7 @@ def _region(tenant_id):
 
 def rebuild_bank(tenant_id):
     """(Re)generate pack entries from the profile; keep owner edits and statuses. -> entries changed."""
-    fields, region = profile_fields(tenant_id), _region(tenant_id)
+    fields, region, mine = profile_fields(tenant_id), _region(tenant_id), owner_set(tenant_id)
     existing = {d["template_key"]: d for d in db.answer_bank.find(
         {"tenant_id": tenant_id, "template_key": {"$ne": None}})}
     inserts, updates, to_embed = [], [], []
@@ -40,8 +51,9 @@ def rebuild_bank(tenant_id):
             new = {"_id": db.new_id("ab"), "tenant_id": tenant_id, "questions": r["questions"],
                    "pack_questions": r["questions"], "vectors": None, "answer": r["answer"],
                    "template_key": key, "source": "pack", "source_ids": r["source_ids"],
-                   "status": "suggested", "intent": entry["intent"], "audio": {}, "hits": 0,
-                   "updated_at": db.now()}
+                   "status": "approved" if _vouched(r["source_ids"], mine) else "suggested",
+                   "approved_by": "profile" if _vouched(r["source_ids"], mine) else None,
+                   "intent": entry["intent"], "audio": {}, "hits": 0, "updated_at": db.now()}
             inserts.append(new)
             to_embed.append(new)
             continue
@@ -53,6 +65,9 @@ def rebuild_bank(tenant_id):
         owner_edited_questions = doc["questions"] != doc.get("pack_questions", doc["questions"])
         if not owner_edited_questions and doc["questions"] != r["questions"]:
             changes.update(questions=r["questions"], pack_questions=r["questions"])
+        status = changes.get("status", doc["status"])
+        if status == "suggested" and doc.get("source") != "owner" and _vouched(r["source_ids"], mine):
+            changes.update(status="approved", approved_by="profile")   # the owner has since set these facts
         if changes:
             updates.append((doc["_id"], changes, changes.get("questions")))
 

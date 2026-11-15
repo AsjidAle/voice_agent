@@ -1360,7 +1360,7 @@
     } }, "Approve all starter answers");
     var addBtn = h("button.btn.primary", { type: "button", onclick: function () { clear(addBox).appendChild(answerForm(null, load, function () { clear(addBox); })); } }, "Add an answer");
     main.appendChild(h("div",
-      header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Nothing here goes live until you approve it.", [approveAll, addBtn]),
+      header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Answers that only repeat facts you set in your profile (like your office hours) are approved automatically; the rest wait for you.", [approveAll, addBtn]),
       addBox, tabs, list));
 
     function load() {
@@ -1397,9 +1397,11 @@
         h("div", { style: "min-width:0;flex:1" },
           h("div.qa-q", a.questions[0]),
           a.questions.length > 1 ? h("div.qa-alt", "Also: " + a.questions.slice(1).join(" · ")) : null),
-        h("div.badges", h("span.badge", src), a.intent ? h("span.badge", humanise(a.intent)) : null,
+        h("div.badges", a.approved_by === "profile" && a.status === "approved" ? h("span.badge.ok", { title: "It only repeats facts you set in your profile" }, "Approved from your profile") : null,
+          h("span.badge", src), a.intent ? h("span.badge", humanise(a.intent)) : null,
           a.hits ? h("span.badge.ok", a.hits + " uses") : null)));
       card.appendChild(h("p.qa-a", a.answer));
+      if ((a.source_ids || []).length && a.source !== "owner") card.appendChild(factsLine(a, reload));
       card.appendChild(h("div.row",
         a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) }, "Approve") : null,
         h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, "Edit"),
@@ -1411,6 +1413,22 @@
     }
     viewMode();
     return card;
+  }
+
+  /** Which profile facts a starter answer repeats, with a way to change them (it updates itself). */
+  function factsLine(a, reload) {
+    var names = a.source_ids.map(function (k) { return k === "office_hours" ? "Office hours" : humanise(k); });
+    var edit = a.source_ids.indexOf("office_hours") >= 0
+      ? h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("GET", "/api/admin/hours").then(function (v) {
+            editHoursDialog(v, function () { toast("Hours saved. The answer is updated and approved."); reload(); refreshMe(); });
+          }));
+        } }, icon("clock", 14), "Edit hours")
+      : h("a.btn.sm.ghost", { href: "#/profile", onclick: function () {
+          var key = a.source_ids[0];
+          setTimeout(function () { var el = document.getElementById("pf-" + key); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }, 600);
+        } }, icon("edit", 14), "Edit in profile");
+    return h("div.qa-facts", h("span.small.muted", "Uses your " + names.join(", ").toLowerCase() + ". Change it there and this answer updates itself."), edit);
   }
 
   function answerForm(a, reload, cancel) {

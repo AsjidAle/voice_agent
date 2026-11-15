@@ -1249,3 +1249,7 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
   .wt-row > input:first-child { grid-column: 1 / -1; }
   .wt-row > select, .wt-row > .rs { grid-column: 1 / 4; }
 }
+
+/* Answer Bank: the profile facts a starter answer repeats */
+.qa-facts { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: -2px 0 10px; padding: 8px 10px; border-radius: 8px; background: var(--soft); }
+.qa-facts .small { flex: 1; min-width: 200px; }
