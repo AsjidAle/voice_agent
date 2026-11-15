@@ -40,7 +40,7 @@ def rebuild_bank(tenant_id):
         {"tenant_id": tenant_id, "template_key": {"$ne": None}})}
     inserts, updates, to_embed = [], [], []
 
-    for entry in pack.PACK:
+    for entry in pack.PACK + pack.custom_entries(fields):
         key = entry["template_key"]
         doc, r = existing.pop(key, None), pack.render_entry(entry, fields, region)
         if r is None:

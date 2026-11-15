@@ -1284,18 +1284,54 @@
   }
 
   function servicesField(def, field, services, mark) {
-    var chosen = {}; ((field && field.value) || []).forEach(function (k) { chosen[k] = true; });
+    var known = {}; services.forEach(function (s) { known[s.key] = s; });
+    var value = ((field && field.value) || []).slice();
+    var chosen = {}, own = [];
+    value.forEach(function (k) { if (known[k]) chosen[k] = true; else own.push(k); });
     var wrap = h("fieldset.field", { style: "border:0;padding:0;margin:0 0 14px" });
+    function save() { mark(def.key, Object.keys(chosen).filter(function (k) { return chosen[k]; }).concat(own), wrap); }
     wrap.appendChild(h("legend", { style: "width:100%" }, fieldHead(def, field, uid())));
     ["roofing", "guttering"].forEach(function (cat) {
       wrap.appendChild(h("h3", { style: "margin-top:10px" }, humanise(cat)));
       wrap.appendChild(h("div.checks", services.filter(function (s) { return s.category === cat; }).map(function (s) {
         return h("label", h("input", { type: "checkbox", checked: !!chosen[s.key], onchange: function (e) {
-          chosen[s.key] = e.target.checked;
-          mark(def.key, Object.keys(chosen).filter(function (k) { return chosen[k]; }), wrap);
+          chosen[s.key] = e.target.checked; save();
         } }), s.label);
       })));
     });
+    // the owner's own services: anything not in the list above
+    var chips = h("div.own-chips"), inp = h("input", { type: "text", maxlength: 60, placeholder: "e.g. Solar panel cleaning", "aria-label": "Add a service" });
+    function drawChips() {
+      clear(chips);
+      if (!own.length) chips.appendChild(h("span.small.muted", "None yet."));
+      own.forEach(function (name, i) {
+        chips.appendChild(h("span.own-chip", name, h("button", { type: "button", "aria-label": "Remove " + name, title: "Remove", onclick: function () {
+          own.splice(i, 1); drawChips(); save();
+        } }, icon("x", 12))));
+      });
+    }
+    function add() {
+      var name = inp.value.trim().replace(/\s+/g, " ");
+      if (!name) return inp.focus();
+      var match = services.filter(function (s) { return s.label.toLowerCase() === name.toLowerCase(); })[0];
+      if (match) { chosen[match.key] = true; toast(match.label + " is in the list above: ticked it"); redrawTicks(); }
+      else if (own.some(function (o) { return o.toLowerCase() === name.toLowerCase(); })) { toast("Already added"); }
+      else own.push(name.charAt(0).toUpperCase() + name.slice(1));
+      inp.value = ""; drawChips(); save(); inp.focus();
+    }
+    function redrawTicks() {
+      var cbs = wrap.querySelectorAll(".checks label");
+      cbs.forEach(function (lab) {
+        var s = services.filter(function (x) { return x.label === lab.textContent; })[0];
+        if (s) lab.querySelector("input").checked = !!chosen[s.key];
+      });
+    }
+    inp.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); add(); } });
+    drawChips();
+    wrap.appendChild(h("h3", { style: "margin-top:14px" }, "Your other services"));
+    wrap.appendChild(h("p.small.muted", { style: "margin:0 0 8px" }, "Anything else you do. Your assistant will say you offer it, and you can add a price range for it below."));
+    wrap.appendChild(chips);
+    wrap.appendChild(h("div.own-add", inp, h("button.btn", { type: "button", onclick: add }, icon("plus", 14), "Add service")));
     return wrap;
   }
 
@@ -1306,6 +1342,9 @@
     var wrap = h("div.field");
     wrap.appendChild(fieldHead(def, field, uid()));
     var list = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || prices[s.key]; });
+    keys.forEach(function (k) {   // the owner's own services, priced under a key made from the name
+      if (!services.some(function (s) { return s.key === k; })) list.push({ key: customKey(k), label: k });
+    });
     if (!list.length) wrap.appendChild(h("p.muted.small", "Tick the services you offer above and save, then add rough price ranges here."));
     var table = h("div.pr-box");
     if (list.length) {
@@ -1394,6 +1433,9 @@
     });
     return out;
   }
+
+  // same as custom_key() in app/industry/roofing_guttering.py
+  function customKey(name) { return ("x_" + (name.toLowerCase().match(/[a-z]+/g) || []).join("_")).slice(0, 42); }
 
   // "£80 to £150 for a semi" / "from £1,200" / "up to $500" -> {min, max} (digits only, for the boxes)
   function priceRange(text) {

@@ -1286,3 +1286,11 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 /* forgot / reset password */
 .forgot-link { justify-self: end; align-self: flex-end; margin-top: -6px; font-size: 13px; }
 .auth-done { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--ok-bg); color: var(--ok); }
+
+/* Business profile: the owner's own services */
+.own-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.own-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 10px; border-radius: 999px; background: var(--soft); color: var(--ink); font-size: 13px; border: 1px solid var(--line); }
+.own-chip button { border: 0; background: none; color: var(--mut); cursor: pointer; padding: 2px; border-radius: 50%; display: inline-flex; }
+.own-chip button:hover { color: var(--bad); background: var(--panel); }
+.own-add { display: flex; gap: 8px; max-width: 520px; }
+.own-add input { flex: 1; }

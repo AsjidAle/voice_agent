@@ -611,6 +611,32 @@ _GENERAL = [
 
 PACK = _FACTS + _SERVICES + _PRICES + _GENERAL
 
+
+# ---------- the owner's own services (anything typed in that isn't in SERVICES) ----------
+
+def custom_key(name):
+    """'Solar panel cleaning' -> 'x_solar_panel_cleaning' (the key its price range is saved under)."""
+    return "x_" + "_".join(re.findall(r"[a-z]+", name.lower()))[:40]
+
+
+def custom_services(fields):
+    return [s for s in (_value(fields, "services_offered") or []) if s not in SERVICES]
+
+
+def custom_entries(fields):
+    """Answer Bank entries for the owner's own services, built like the starter ones."""
+    out = []
+    for name in custom_services(fields):
+        key, say = custom_key(name), name.lower()
+        if key == "x_":
+            continue
+        out.append(_e(f"svc_{key}", "quote", [f"Do you do {say}?", f"Can you help with {say}?", f"Do you offer {say}?"],
+                      f"Yes, we do {say}. Would you like me to arrange a {{v_quote}}?", service=name))
+        out.append(_e(f"price_{key}", "price", [f"How much is {say}?", f"How much do you charge for {say}?"],
+                      f"As a guide, {say} is usually {{price_ranges.{key}}}, and the final price is confirmed after we've "
+                      f"seen the property. Would you like a {{v_quote}}?"))
+    return out
+
 # ---------- template filling ----------
 
 _PH = re.compile(r"\{([a-z_]+(?:\.[a-z_]+)?)\}")
@@ -638,7 +664,7 @@ def _format(key, v):
     if isinstance(v, bool):
         return "yes" if v else "no"
     if key == "services_offered" and isinstance(v, list):
-        return join_list(SERVICES[s][0].lower() if s in SERVICES else s for s in v)
+        return join_list(SERVICES[s][0].lower() if s in SERVICES else (s[:1].lower() + s[1:] if s[1:2].islower() else s) for s in v)
     if isinstance(v, list):
         return join_list(v)
     s = str(v).strip().rstrip(".")
@@ -718,7 +744,8 @@ def render_entry(entry, fields, region):
     if answer is None or any(q is None for q in questions):
         return None
     return {"questions": questions, "answer": answer,
-            "source_ids": [k.split(".")[0] for k in required_fields(entry)] + list((entry.get("when") or {}))}
+            "source_ids": [k.split(".")[0] for k in required_fields(entry)] + list((entry.get("when") or {}))
+            + (["services_offered"] if svc and "services_offered" not in required_fields(entry) else [])}
 
 
 # ---------- service area check ----------

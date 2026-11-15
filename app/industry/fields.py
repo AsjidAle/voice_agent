@@ -39,7 +39,7 @@ PROFILE_FIELDS = {
     "emergency_hours":       ("Emergency hours", "text", True, "e.g. 24/7"),
     "on_call_phone":         ("On-call mobile", "text", True, "Where emergencies are forwarded"),
     "callback_minutes":      ("Emergency callback promise (minutes)", "text", True, "e.g. 30"),
-    "services_offered":      ("Services offered", "list", False, "Service keys from SERVICES"),
+    "services_offered":      ("Services offered", "list", False, "Tick what you do, and add anything else you offer"),
     "services_not_offered":  ("Services NOT offered", "list", False, "e.g. solar panels, commercial"),
     "materials_brands":      ("Materials and brands", "list", False, "e.g. Marley, Redland, GAF, seamless aluminium"),
     "free_estimate":         ("Free quotes / estimates", "bool", True, ""),

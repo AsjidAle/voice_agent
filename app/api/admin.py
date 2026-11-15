@@ -470,8 +470,15 @@ def coerce(key, value):
         if isinstance(value, str):
             value = value.replace("\n", ",").split(",")
         items = [str(v).strip() for v in value if str(v).strip()]
-        if key == "services_offered":
-            items = [v for v in items if v in SERVICES]
+        if key == "services_offered":   # known keys, plus the owner's own (a known label typed in counts as that key)
+            by_label = {lbl.lower(): k for k, (lbl, _c, _kw) in SERVICES.items()}
+            seen, kept = set(), []
+            for v in items:
+                v = v if v in SERVICES else by_label.get(v.lower(), v[:60])
+                if v.lower() not in seen and (v in SERVICES or len(kept) < 60):
+                    seen.add(v.lower())
+                    kept.append(v)
+            items = kept
         return items or None
     if kind == "map":
         if not isinstance(value, dict):
