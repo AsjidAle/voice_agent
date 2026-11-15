@@ -27,7 +27,7 @@ tenants
                     "assistant_name": str|None, "launcher": "icon"|"logo", "position": "right"|"left"}
                    optional; defaults #1f6feb / icon / right. Logo files: DATA_DIR/media/<tenant>/brand/<sha1>.<ext>
                    (app/api/branding.py; branding_of(tenant) fills defaults)
-    call_enabled   bool (default True while testing)            live call button in the widget (premium later)
+    call_enabled   bool (default True while testing)            live call button; also needs feature live_calls unless CALL_FOR_ALL_PLANS
     created_at
 
 profiles        one per tenant, the structured facts
@@ -122,6 +122,33 @@ voice_clones    the owner's cloned voice (app/voice/clone.py); one per tenant (a
 kb_versions
     _id, tenant_id, number, published_at, eval {"passed", "total", "failures": [...]}
 
+BILLING (app/billing, docs/billing.md)
+    tenants.billing   {plan_id, status "trialing"|"active"|"past_due"|"canceled"|"none", provider "stripe"|"paddle"|"manual",
+                       customer_id, subscription_id, interval "month"|"year", current_period_end, trial_ends_at,
+                       trial_started_at, cancel_at_period_end, discount {code, description, ends_at}|None,
+                       overrides {features_add: [], features_remove: [], limits: {}}, last_payment_at}
+    tenants.referral_code "ABC234" (unique, made lazily)   tenants.referred_by_code (from ?ref=)
+    tenants.referral_terms  per-referrer override of the referral program (same shape, + version, updated_at)
+    tenants.suspended bool, suspended_reason, suspended_at      (platform admin)
+plans       _id slug, name, tagline, price {month, year} (cents), currency "gbp"|"usd", features [key], limits
+            {messages_per_month, call_minutes_per_month, seats, websites} (None = unlimited), highlighted, contact_sales,
+            custom (made for one org: tenant_id), active (False = archived), sort, provider_price_ids
+            {stripe: {month, year}, paddle: {month, year}}, provider_auto (prices made on the fly), created_at, updated_at
+coupons     _id "cp_...", code (uppercase, unique), description, kind "percent"|"amount"|"free_months"|"trial_days",
+            value, currency, duration "once"|"repeating"|"forever", duration_months, max_redemptions, redeemed_count,
+            expires_at, plan_ids [], issued_to [tenant_id] (empty = anyone), active, created_by, created_at,
+            provider_ids {stripe: {coupon, promotion_code}, paddle: {discount}}, batch?, sync_error?
+coupon_redemptions  _id, coupon_id, code, tenant_id, at      unique (coupon_id, tenant_id)
+referrals   _id "rf_...", referrer_tenant_id, referee_tenant_id (unique), code, status "signed_up"|"converted"|
+            "rewarded"|"void", terms (snapshot: enabled, referee, referrer, tiers, version, source "program"|"override",
+            at), referee_discount (coupon-like dict)|None, referee_discount_used_at, referrer_reward {kind, value,
+            amount_cents, currency, credit_id, conversion_number}|None, created_at, converted_at, rewarded_at
+credits     _id "cr_...", tenant_id, amount_cents (+ credit, - used), currency, reason, referral_id, at, provider_applied
+billing_settings  _id "referrals": the referral program {enabled, referee, referrer, tiers, version, updated_at, updated_by}
+billing_events    _id, tenant_id, type, provider, event_id, details, at        log of every billing change
+webhook_events    _id "<provider>:<event id>", type, at        processed webhooks (idempotency; TTL 90 days)
+platform_audit    _id, at, user_id, email, action, target, details           every platform admin change
+
 MODULE INTERFACES
 -----------------
 app.ingest.pipeline.start_crawl(tenant_id, max_pages=None) -> job_id     runs in a background thread
@@ -150,4 +177,10 @@ app.voice.stt.transcribe(audio_bytes, mime) -> str
 app.voice.audio_cache.record_bank(tenant_id) -> job_id      pre-record all approved answers
 
 app.notify.send(tenant, channel, to, subject, body) -> outbox id
+
+app.billing.entitlements.has_feature(tenant, key) -> bool   keys: chat, voice_replies, live_calls, booking,
+    human_handover, phone_number, voice_clone, team, custom_branding
+app.billing.entitlements.limits(tenant) -> {messages_per_month, call_minutes_per_month, seats, websites}  (None = unlimited)
+app.billing.entitlements.plan_of(tenant) -> plan doc (plans.FREE_PLAN when nothing is paid for)
+app.billing.hooks.on_tenant_created(tenant)     trial, referral code, referral attribution
 """

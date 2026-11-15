@@ -74,8 +74,36 @@ Live call (hands-free, in the browser)                                    app/vo
                         {"type": "end", "reason"} | {"type": "busy", "text", "url"} | {"type": "error", "message"}
     /widget-call.js    window.VoiceAgentCall.start({base, key, visitorId, conversationId, session, container,
                        onEvent}) -> {hangup()};  (WS url carries ?session=) renders the call screen into `container` (shadow DOM)
+Billing (owner only; docs/billing.md)                                      app/api/billing.py, app/billing/
+    GET  /api/admin/billing            -> {plan: {id, name, price: {month, year}, currency, features, limits, custom},
+                                          status, trial_ends_at, current_period_end, cancel_at_period_end, interval,
+                                          provider, usage: {messages, call_minutes, seats}, credits: {balance_cents,
+                                          currency, entries: [{at, amount_cents, reason}]}, discount: {code, description,
+                                          ends_at}|null, plans: [{id, name, tagline, price, currency, features, limits,
+                                          highlighted, contact_sales}], feature_labels, can_checkout, test_mode}
+    POST /api/admin/billing/checkout   {plan_id, interval: "month"|"year", coupon?} -> {url} | {activated: true}
+    POST /api/admin/billing/portal     -> {url} | {message}
+    POST /api/admin/billing/coupon     {code} -> {valid, description?, error?}
+    POST /api/admin/billing/cancel | /resume                      -> same as GET /api/admin/billing
+    GET  /api/admin/referrals          -> {code, link, terms: {referee, referrer}, stats: {signed_up, converted, rewarded},
+                                          referrals: [{name, status, signed_up_at, reward}], credits_balance_cents, currency}
+    POST /api/billing/webhook/stripe | /paddle    provider webhooks (signed; idempotent)
+Platform admin (user session with platform_admin)                           app/api/platform.py, /platform/
+    GET  /api/platform/me | /overview | /billing/provider | /audit | /events
+    GET|POST /api/platform/orgs        ?q=&plan=&status=  | {name, website?, region, owner_email, owner_name?, plan_id?}
+    GET  /api/platform/orgs/{id}       POST .../suspend {suspended, reason}   PUT .../plan {plan_id | custom, status,
+         interval, current_period_end?, trial_days?}   PUT .../overrides {features_add, features_remove, limits}
+         POST .../credits {amount_cents, reason}   POST .../members {email, role}  PATCH|DELETE .../members/{member_id}
+         GET|PUT|DELETE .../referral-terms   (PUT {terms, apply_to}; DELETE ?apply_to=)
+    GET  /api/platform/users?q=        PATCH /api/platform/users/{id} {disabled?, platform_admin?, name?}
+         POST /api/platform/users/{id}/reset-password -> {temp_password}
+    GET|POST /api/platform/plans       PUT|DELETE /api/platform/plans/{id}   (DELETE archives a plan in use)
+    GET|POST /api/platform/coupons     POST .../bulk {count, prefix, terms}   GET|PATCH|DELETE .../{id}
+         POST .../{id}/issue {tenant_ids, message}
+    GET|PUT /api/platform/referrals/program  (PUT {terms, apply_to: "new_only"|"include_pending"})
+    GET  /api/platform/referrals?status=     POST /api/platform/referrals/{id}/status {status, give_reward}
 Static
-    /widget.js  /widget-call.js (loaded on first call)  /admin/  /demo/  /media/<generated audio>
+    /widget.js  /widget-call.js (loaded on first call)  /admin/  /platform/  /demo/  /media/<generated audio>
     widget.js <script> attributes: data-agent (public key, required), data-open (start open),
     data-no-ping (don't record an install, used by the demo page)
 """
