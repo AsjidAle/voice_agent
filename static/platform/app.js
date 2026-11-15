@@ -787,7 +787,7 @@
   function dayBars(days) {
     return bars(days.map(function (d, i) {
       var dt = new Date(d.day + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-      return { value: d.conversations, label: i % 7 === 0 || i === days.length - 1 ? dt.getDate() + "/" + (dt.getMonth() + 1) : "",
+      return { value: d.conversations, label: (i % 7 === 0 && i < days.length - 4) || i === days.length - 1 ? dt.getDate() + "/" + (dt.getMonth() + 1) : "",
         aria: lbl + ": " + d.conversations + " conversations, " + d.leads + " leads, " + d.calls + " calls",
         tip: h("div", h("b", lbl), h("div", d.conversations + " conversation" + (d.conversations === 1 ? "" : "s")),
           h("div.muted", d.leads + " lead" + (d.leads === 1 ? "" : "s") + " · " + d.calls + " call" + (d.calls === 1 ? "" : "s"))) };
