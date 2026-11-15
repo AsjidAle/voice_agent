@@ -108,8 +108,36 @@ Phone numbers (Twilio, optional; TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN)   app/v
     POST /api/twilio/status        signed status callback: call duration / end on the Calls page
     /widget-call.js    window.VoiceAgentCall.start({base, key, visitorId, conversationId, session, container,
                        onEvent}) -> {hangup()};  (WS url carries ?session=) renders the call screen into `container` (shadow DOM)
+Billing (owner only; docs/billing.md)                                      app/api/billing.py, app/billing/
+    GET  /api/admin/billing            -> {plan: {id, name, price: {month, year}, currency, features, limits, custom},
+                                          status, trial_ends_at, current_period_end, cancel_at_period_end, interval,
+                                          provider, usage: {messages, call_minutes, seats}, credits: {balance_cents,
+                                          currency, entries: [{at, amount_cents, reason}]}, discount: {code, description,
+                                          ends_at}|null, plans: [{id, name, tagline, price, currency, features, limits,
+                                          highlighted, contact_sales}], feature_labels, can_checkout, test_mode}
+    POST /api/admin/billing/checkout   {plan_id, interval: "month"|"year", coupon?} -> {url} | {activated: true}
+    POST /api/admin/billing/portal     -> {url} | {message}
+    POST /api/admin/billing/coupon     {code} -> {valid, description?, error?}
+    POST /api/admin/billing/cancel | /resume                      -> same as GET /api/admin/billing
+    GET  /api/admin/referrals          -> {code, link, terms: {referee, referrer}, stats: {signed_up, converted, rewarded},
+                                          referrals: [{name, status, signed_up_at, reward}], credits_balance_cents, currency}
+    POST /api/billing/webhook/stripe | /paddle    provider webhooks (signed; idempotent)
+Platform admin (user session with platform_admin)                           app/api/platform.py, /platform/
+    GET  /api/platform/me | /overview | /billing/provider | /audit | /events
+    GET|POST /api/platform/orgs        ?q=&plan=&status=  | {name, website?, region, owner_email, owner_name?, plan_id?}
+    GET  /api/platform/orgs/{id}       POST .../suspend {suspended, reason}   PUT .../plan {plan_id | custom, status,
+         interval, current_period_end?, trial_days?}   PUT .../overrides {features_add, features_remove, limits}
+         POST .../credits {amount_cents, reason}   POST .../members {email, role}  PATCH|DELETE .../members/{member_id}
+         GET|PUT|DELETE .../referral-terms   (PUT {terms, apply_to}; DELETE ?apply_to=)
+    GET  /api/platform/users?q=        PATCH /api/platform/users/{id} {disabled?, platform_admin?, name?}
+         POST /api/platform/users/{id}/reset-password -> {temp_password}
+    GET|POST /api/platform/plans       PUT|DELETE /api/platform/plans/{id}   (DELETE archives a plan in use)
+    GET|POST /api/platform/coupons     POST .../bulk {count, prefix, terms}   GET|PATCH|DELETE .../{id}
+         POST .../{id}/issue {tenant_ids, message}
+    GET|PUT /api/platform/referrals/program  (PUT {terms, apply_to: "new_only"|"include_pending"})
+    GET  /api/platform/referrals?status=     POST /api/platform/referrals/{id}/status {status, give_reward}
 Static
-    /widget.js  /widget-call.js (loaded on first call)  /admin/  /demo/  /media/<generated audio>
+    /widget.js  /widget-call.js (loaded on first call)  /admin/  /platform/  /demo/  /media/<generated audio>
     widget.js <script> attributes: data-agent (public key, required), data-open (start open),
     data-no-ping (don't record an install, used by the demo page)
 """
@@ -128,7 +156,9 @@ from .api import voice_settings
 from .api import voice_clone
 from .api import playground
 from .api import accounts as accounts_api
-from . import accounts
+from .api import billing as billing_api
+from .api import platform as platform_api
+from . import accounts, billing
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 from .api import handover as handover_api
@@ -145,6 +175,7 @@ async def lifespan(_app):
     db.ensure_indexes()
     accounts.ensure_indexes()
     accounts.bootstrap_platform_admin()
+    billing.setup()   # indexes, default plans, a trial for businesses made before billing
     # jobs run in this process's threads, so any still "running" died with the last process
     # (v0.1 runs one app process; a job queue with heartbeats replaces this when it scales out)
     db.jobs.update_many({"status": {"$in": ["queued", "running"]}},
@@ -175,9 +206,12 @@ app.include_router(accounts_api.router)
 app.include_router(handover_api.router)
 app.include_router(telephony_api.router)
 app.include_router(twilio_routes.router)
+app.include_router(billing_api.router)
+app.include_router(platform_api.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")
+app.mount("/platform", StaticFiles(directory=config.STATIC_DIR / "platform", html=True), name="platform")
 app.mount("/demo", StaticFiles(directory=config.STATIC_DIR / "demo", html=True), name="demo")
 
 

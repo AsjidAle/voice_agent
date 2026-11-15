@@ -1,0 +1,148 @@
+"""Plans and feature keys. Other code checks features by these EXACT keys (entitlements.has_feature)."""
+import re
+
+from fastapi import HTTPException
+
+from .. import db
+from . import store
+
+FEATURE_LABELS = {
+    "chat": "Website chat",
+    "voice_replies": "Voice replies",
+    "live_calls": "Live calls in the browser",
+    "booking": "Calendar booking",
+    "human_handover": "Hand over to a person",
+    "phone_number": "Phone number",
+    "voice_clone": "Your own cloned voice",
+    "team": "Team members",
+    "custom_branding": "Custom branding",
+}
+FEATURES = list(FEATURE_LABELS)
+LIMIT_KEYS = ("messages_per_month", "call_minutes_per_month", "seats", "websites")
+LIMIT_LABELS = {"messages_per_month": "Messages a month", "call_minutes_per_month": "Call minutes a month",
+                "seats": "Team members", "websites": "Websites"}
+
+TRIAL_PLAN = "pro"
+TRIAL_DAYS = 14
+
+# Used when there's no paid plan (trial over, cancelled): the chat keeps working, nothing else.
+FREE_PLAN = {"_id": "free", "name": "Free", "tagline": "Website chat only", "price": {"month": 0, "year": 0},
+             "currency": "gbp", "features": ["chat"],
+             "limits": {"messages_per_month": 100, "call_minutes_per_month": 0, "seats": 1, "websites": 1},
+             "highlighted": False, "contact_sales": False, "custom": False, "active": True, "sort": -1}
+
+_PRO = ["chat", "voice_replies", "booking", "human_handover", "custom_branding", "team"]
+DEFAULTS = [
+    {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
+     "price": {"month": 2900, "year": 29000}, "features": ["chat", "booking"],
+     "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1}, "sort": 1},
+    {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
+     "price": {"month": 7900, "year": 79000}, "features": _PRO, "highlighted": True,
+     "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1}, "sort": 2},
+    {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
+     "price": {"month": 19900, "year": 199000}, "features": _PRO + ["live_calls", "phone_number", "voice_clone"],
+     "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3}, "sort": 3},
+    {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
+     "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
+     "limits": {"messages_per_month": None, "call_minutes_per_month": None, "seats": None, "websites": None}, "sort": 4},
+]
+
+
+def _complete(p):
+    """Fill every field of a plan doc with its default."""
+    return {"tagline": "", "currency": "gbp", "highlighted": False, "contact_sales": False, "custom": False,
+            "active": True, "sort": 99, "tenant_id": None, "provider_price_ids": {"stripe": {}, "paddle": {}}, **p,
+            "limits": {k: (p.get("limits") or {}).get(k) for k in LIMIT_KEYS}}
+
+
+def seed_defaults():
+    if store.plans.count_documents({}) == 0:
+        now = db.now()
+        store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])
+
+
+def get(plan_id):
+    if plan_id == "free":
+        return FREE_PLAN
+    return store.plans.find_one({"_id": plan_id}) if plan_id else None
+
+
+def listed(tenant_id=None):
+    """Plans a business can pick: active public plans, plus any custom plan made for this business."""
+    q = {"active": True, "$or": [{"custom": {"$ne": True}}] + ([{"tenant_id": tenant_id}] if tenant_id else [])}
+    return list(store.plans.find(q).sort([("sort", 1), ("price.month", 1)]))
+
+
+def public(p):
+    return {"id": p["_id"], "name": p["name"], "tagline": p.get("tagline") or "", "price": p["price"],
+            "currency": p.get("currency") or "gbp", "features": [f for f in p.get("features") or [] if f in FEATURE_LABELS],
+            "limits": {k: (p.get("limits") or {}).get(k) for k in LIMIT_KEYS},
+            "highlighted": bool(p.get("highlighted")), "contact_sales": bool(p.get("contact_sales"))}
+
+
+def slug(name):
+    s = re.sub(r"[^a-z0-9]+", "-", (name or "").lower()).strip("-")[:40]
+    if not s:
+        raise HTTPException(422, "Give the plan a name")
+    base, n = s, 2
+    while store.plans.find_one({"_id": s}) or s == "free":
+        s, n = f"{base}-{n}", n + 1
+    return s
+
+
+def clean(body, partial=False):
+    """Validate plan fields from the platform admin. -> dict of fields to store."""
+    out = {}
+    if "name" in body or not partial:
+        out["name"] = (body.get("name") or "").strip()[:60]
+        if not out["name"]:
+            raise HTTPException(422, "Give the plan a name")
+    if "price" in body or not partial:
+        price = body.get("price") or {}
+        try:
+            out["price"] = {"month": int(price.get("month") or 0), "year": int(price.get("year") or 0)}
+        except (TypeError, ValueError):
+            raise HTTPException(422, "Prices are whole numbers of pence or cents")
+        if min(out["price"].values()) < 0:
+            raise HTTPException(422, "Prices can't be negative")
+    if "currency" in body:
+        if body["currency"] not in ("gbp", "usd"):
+            raise HTTPException(422, "Currency must be gbp or usd")
+        out["currency"] = body["currency"]
+    if "features" in body:
+        bad = [f for f in body["features"] or [] if f not in FEATURE_LABELS]
+        if bad:
+            raise HTTPException(422, f"Unknown feature: {', '.join(bad)}")
+        out["features"] = [f for f in FEATURES if f in (body["features"] or [])]
+    if "limits" in body:
+        out["limits"] = {}
+        for k in LIMIT_KEYS:
+            v = (body["limits"] or {}).get(k)
+            if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v < 0):
+                raise HTTPException(422, f"{LIMIT_LABELS[k]}: use a whole number, or leave empty for unlimited")
+            out["limits"][k] = v
+    for k in ("tagline",):
+        if k in body:
+            out[k] = (body[k] or "").strip()[:140]
+    for k in ("highlighted", "contact_sales", "active"):
+        if k in body:
+            out[k] = bool(body[k])
+    if "sort" in body:
+        out["sort"] = int(body["sort"] or 0)
+    if "provider_price_ids" in body and isinstance(body["provider_price_ids"], dict):
+        ids = body["provider_price_ids"]
+        out["provider_price_ids"] = {p: {i: (str((ids.get(p) or {}).get(i) or "").strip()[:100] or None)
+                                         for i in ("month", "year")} for p in ("stripe", "paddle")}
+    return out
+
+
+def create(body, tenant_id=None):
+    fields = clean(body)
+    doc = _complete({"_id": slug(body.get("id") or fields["name"]), **fields, "custom": bool(tenant_id), "tenant_id": tenant_id})
+    doc["created_at"] = doc["updated_at"] = db.now()
+    store.plans.insert_one(doc)
+    return doc
+
+
+def in_use(plan_id):
+    return db.tenants.count_documents({"billing.plan_id": plan_id})

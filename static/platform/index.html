@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Platform admin</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/admin/app.css?v=5">
+<link rel="stylesheet" href="app.css?v=1">
+</head>
+<body class="pf">
+<a class="skip" href="#main">Skip to content</a>
+<header class="top" id="top" hidden>
+  <button class="nav-toggle" id="nav-toggle" type="button" aria-label="Open menu" aria-controls="nav" aria-expanded="false">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+  <div class="brand"><span class="logo" aria-hidden="true">P</span><span class="brand-txt"><b>Platform admin</b><span class="brand-sub">AI receptionist SaaS</span></span></div>
+  <div class="top-actions"><span class="kb" id="provider-pill"></span></div>
+</header>
+<div class="shell">
+  <nav class="side" id="nav" aria-label="Sections" hidden>
+    <div class="side-head">
+      <span class="logo" aria-hidden="true">P</span><b class="side-name">Platform admin</b>
+      <button class="icon-btn" id="nav-close" type="button" aria-label="Close menu">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div class="side-scroll">
+    <a href="#/overview" data-ic="home"><span class="lbl">Overview</span></a>
+    <p class="side-h">Customers</p>
+    <a href="#/orgs" data-ic="org"><span class="lbl">Organisations</span></a>
+    <a href="#/users" data-ic="users"><span class="lbl">Users</span></a>
+    <p class="side-h">Billing</p>
+    <a href="#/plans" data-ic="layers"><span class="lbl">Plans</span></a>
+    <a href="#/coupons" data-ic="tag"><span class="lbl">Coupons</span></a>
+    <a href="#/referrals" data-ic="gift"><span class="lbl">Referrals</span></a>
+    <a href="#/billing" data-ic="card"><span class="lbl">Billing settings</span></a>
+    <p class="side-h">System</p>
+    <a href="#/audit" data-ic="list"><span class="lbl">Audit log</span></a>
+    </div>
+    <div class="side-foot">
+      <button class="acct" id="acct-btn" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="acct-menu" data-tip="Account">
+        <span class="acct-av" id="acct-av" aria-hidden="true">A</span>
+        <span class="lbl acct-txt"><b id="acct-name">Admin</b><small id="acct-sub">Platform admin</small></span>
+        <svg class="acct-chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 9l4-4 4 4M8 15l4 4 4-4"/></svg>
+      </button>
+      <div class="acct-menu" id="acct-menu" role="menu" hidden>
+        <div class="acct-head"><b id="acct-menu-name">Admin</b><small id="acct-menu-email"></small></div>
+        <a role="menuitem" href="/admin/" data-ic="home"><span class="lbl">Owner dashboard</span></a>
+        <hr>
+        <button role="menuitem" class="danger" id="logout-btn" type="button" data-ic="logout"><span class="lbl">Log out</span></button>
+      </div>
+    </div>
+    <button class="edge-toggle" id="nav-collapse" type="button" aria-label="Collapse menu" title="Collapse menu ( [ )">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+  </nav>
+  <div class="nav-backdrop" id="nav-backdrop" hidden></div>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-body" id="dialog-body"></div>
+</dialog>
+<script src="app.js?v=1"></script>
+</body>
+</html>

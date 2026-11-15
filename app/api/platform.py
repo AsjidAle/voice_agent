@@ -1,0 +1,638 @@
+"""Platform admin API (the SaaS operator): /api/platform/*, every route needs a platform admin
+session (auth.platform_admin). Every change is written to `platform_audit`. UI: static/platform/."""
+import re
+import secrets
+from datetime import timedelta
+from typing import Any, Literal
+
+from fastapi import APIRouter, Body, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
+
+from .. import accounts, db, security
+from ..auth import platform_admin
+from ..billing import coupons, credits, entitlements, plans, providers, referrals, service, store
+from .admin import VOICES, default_forwarding, domains_for, normalise_website, out, start_job
+
+router = APIRouter()
+RoleName = Literal["owner", "manager", "rep"]
+Scope = Literal["new_only", "include_pending"]
+
+
+def audit(user, action, target, details=None):
+    store.platform_audit.insert_one({"_id": db.new_id("pa"), "at": db.now(), "user_id": user["_id"],
+                                     "email": user.get("email"), "action": action, "target": target, "details": details or {}})
+
+
+def _org(tenant_id):
+    t = db.tenants.find_one({"_id": tenant_id})
+    if not t:
+        raise HTTPException(404, "Organisation not found")
+    return t
+
+
+# ---------- models ----------
+
+class OrgIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    website: str | None = Field(None, max_length=300)
+    region: Literal["uk", "us"] = "uk"
+    owner_email: str = Field(max_length=200)
+    owner_name: str = Field("", max_length=80)
+    plan_id: str | None = None
+
+
+class SuspendIn(BaseModel):
+    suspended: bool
+    reason: str = Field("", max_length=300)
+
+
+class MemberIn(BaseModel):
+    email: str = Field(max_length=200)
+    name: str = Field("", max_length=80)
+    role: RoleName = "rep"
+
+
+class RoleIn(BaseModel):
+    role: RoleName
+
+
+class PlanSetIn(BaseModel):
+    plan_id: str | None = None          # an existing plan, or
+    custom: dict[str, Any] | None = None  # a new custom plan just for this org {name, price, currency, features, limits}
+    status: Literal["trialing", "active", "past_due", "canceled", "none"] = "active"
+    interval: Literal["month", "year"] = "month"
+    current_period_end: str | None = None
+    trial_days: int | None = Field(None, ge=1, le=365)
+
+
+class OverridesIn(BaseModel):
+    features_add: list[str] = []
+    features_remove: list[str] = []
+    limits: dict[str, int | None] = {}
+
+
+class CreditIn(BaseModel):
+    amount_cents: int
+    currency: Literal["gbp", "usd"] | None = None
+    reason: str = Field(min_length=1, max_length=200)
+
+
+class UserPatch(BaseModel):
+    disabled: bool | None = None
+    platform_admin: bool | None = None
+    name: str | None = Field(None, max_length=80)
+
+
+class ScopedIn(BaseModel):
+    apply_to: Scope
+    terms: dict[str, Any] = {}
+
+
+class IssueIn(BaseModel):
+    tenant_ids: list[str]
+    message: str = Field("", max_length=1000)
+
+
+class BulkIn(BaseModel):
+    count: int = Field(ge=1, le=1000)
+    prefix: str = Field("", max_length=20)
+    terms: dict[str, Any]
+
+
+class ReferralStatusIn(BaseModel):
+    status: Literal["converted", "rewarded", "void"]
+    give_reward: bool = True
+
+
+# ---------- me + overview ----------
+
+@router.get("/api/platform/me")
+def me(user=Depends(platform_admin)):
+    return accounts.public_user(user)
+
+
+@router.get("/api/platform/overview")
+def overview(user=Depends(platform_admin)):
+    counts = {s: 0 for s in ("trialing", "active", "past_due", "canceled", "none")}
+    by_plan = {}
+    for t in db.tenants.find({}, {"billing": 1}):
+        st = entitlements.status_of(t)
+        counts[st] = counts.get(st, 0) + 1
+        if st in entitlements.PAID:
+            pid = (t.get("billing") or {}).get("plan_id")
+            by_plan[pid] = by_plan.get(pid, 0) + 1
+    since = db.now() - timedelta(days=30)
+    names = {p["_id"]: p["name"] for p in store.plans.find({}, {"name": 1})}
+    return out({"mrr_cents": service.mrr(), "counts": counts, "orgs_total": sum(counts.values()),
+                "new_orgs_30d": db.tenants.count_documents({"created_at": {"$gte": since}}),
+                "users_total": accounts.users.count_documents({}),
+                "referral_conversions_30d": store.referrals.count_documents({"converted_at": {"$gte": since}}),
+                "referrals_total": store.referrals.count_documents({}),
+                "by_plan": [{"plan_id": k, "name": names.get(k, k), "count": v} for k, v in sorted(by_plan.items(), key=lambda x: -x[1])],
+                "recent_orgs": [_org_row(t, {}) for t in db.tenants.find().sort("created_at", -1).limit(6)],
+                "provider": providers.status()["active"]})
+
+
+# ---------- organisations ----------
+
+def _owners(tenant_ids):
+    ms = list(accounts.memberships.find({"tenant_id": {"$in": tenant_ids}}))
+    us = {u["_id"]: u for u in accounts.users.find({"_id": {"$in": [m["user_id"] for m in ms]}}, {"email": 1})}
+    out_ = {}
+    for m in ms:
+        e = out_.setdefault(m["tenant_id"], {"owners": [], "members": 0})
+        e["members"] += 1
+        if m["role"] == "owner" and m["user_id"] in us:
+            e["owners"].append(us[m["user_id"]]["email"])
+    return out_
+
+
+def _org_row(t, people):
+    b = t.get("billing") or {}
+    plan = plans.get(b.get("plan_id")) if b.get("plan_id") else None
+    p = people.get(t["_id"], {"owners": [], "members": 0})
+    return {"id": t["_id"], "name": t.get("name") or "", "website": t.get("website"), "region": t.get("region"),
+            "created_at": t.get("created_at"), "suspended": bool(t.get("suspended")),
+            "plan": {"id": plan["_id"], "name": plan["name"], "custom": bool(plan.get("custom"))} if plan else None,
+            "status": entitlements.status_of(t), "interval": b.get("interval"), "provider": b.get("provider"),
+            "trial_ends_at": b.get("trial_ends_at"), "current_period_end": b.get("current_period_end"),
+            "owners": p["owners"], "members": p["members"], "referral_code": t.get("referral_code"),
+            "referred_by_code": t.get("referred_by_code")}
+
+
+@router.get("/api/platform/orgs")
+def list_orgs(q: str = "", plan: str = "", status: str = "", limit: int = 100, offset: int = 0,
+              user=Depends(platform_admin)):
+    query = {}
+    if q.strip():
+        rx = re.compile(re.escape(q.strip()), re.I)
+        uids = [u["_id"] for u in accounts.users.find({"email": rx}, {"_id": 1}).limit(200)]
+        tids = [m["tenant_id"] for m in accounts.memberships.find({"user_id": {"$in": uids}}, {"tenant_id": 1})]
+        query["$or"] = [{"name": rx}, {"website": rx}, {"_id": q.strip()}, {"_id": {"$in": tids}},
+                        {"referral_code": q.strip().upper()}]
+    if plan:
+        query["billing.plan_id"] = plan
+    rows = list(db.tenants.find(query).sort("created_at", -1))
+    if status:
+        rows = [t for t in rows if entitlements.status_of(t) == status]
+    total = len(rows)
+    rows = rows[max(0, offset):max(0, offset) + max(1, min(limit, 500))]
+    people = _owners([t["_id"] for t in rows])
+    return out({"orgs": [_org_row(t, people) for t in rows], "total": total})
+
+
+@router.post("/api/platform/orgs")
+def create_org(body: OrgIn, user=Depends(platform_admin)):
+    """A new business with its owner. A blank website means no crawl (set it later in the dashboard)."""
+    email = accounts.normal_email(body.owner_email)
+    website, domains = None, []
+    if (body.website or "").strip():
+        website, host = normalise_website(body.website)
+        domains = domains_for(host)
+    _, admin_hash = security.new_admin_token()    # the sk_ key isn't shown: the owner logs in with email
+    tenant = {"_id": db.new_id("t"), "name": body.name.strip(), "website": website, "domains": domains,
+              "region": body.region, "vertical": "roofing_guttering", "public_key": "pk_" + secrets.token_urlsafe(18),
+              "admin_token_hash": admin_hash, "strict_mode": {"chat": False, "voice": True}, "voice": VOICES[body.region],
+              "verified": False, "verify_token": "va-verify-" + secrets.token_urlsafe(12), "install": None,
+              "forwarding": default_forwarding(), "kb_version": 0, "created_at": db.now(), "created_by": user["_id"]}
+    db.tenants.insert_one(tenant)
+    u = accounts.users.find_one({"email": email})
+    temp = None
+    if not u:
+        u = accounts.create_user(email, None, name=body.owner_name)
+        temp = u.pop("temp_password", None)
+    accounts.add_member(tenant["_id"], u["_id"], "owner", invited_by=user["_id"])
+    from ..billing import hooks
+    hooks.on_tenant_created(tenant)
+    if body.plan_id:
+        service.set_plan(tenant["_id"], body.plan_id, "active", user_id=user["_id"])
+    job_id, message = start_job(tenant["_id"], "start_crawl") if website else (None, None)
+    audit(user, "org.create", tenant["_id"], {"name": tenant["name"], "owner": email, "plan_id": body.plan_id})
+    return out({"org": _org_row(_org(tenant["_id"]), _owners([tenant["_id"]])),
+                "owner": {"email": email, "temp_password": temp, "existing": temp is None},
+                "job_id": job_id, "message": message})
+
+
+@router.get("/api/platform/orgs/{tenant_id}")
+def get_org(tenant_id: str, user=Depends(platform_admin)):
+    t = _org(tenant_id)
+    ms = list(accounts.memberships.find({"tenant_id": tenant_id}))
+    us = {u["_id"]: u for u in accounts.users.find({"_id": {"$in": [m["user_id"] for m in ms]}})}
+    members = [{"member_id": m["_id"], "user_id": m["user_id"], "email": us[m["user_id"]]["email"],
+                "name": us[m["user_id"]].get("name") or "", "role": m["role"], "disabled": bool(us[m["user_id"]].get("disabled")),
+                "pending": bool(us[m["user_id"]].get("must_change_password")),
+                "last_login_at": us[m["user_id"]].get("last_login_at")} for m in ms if m["user_id"] in us]
+    b = t.get("billing") or service.empty()
+    plan = entitlements.plan_of(t)
+    cur = plan.get("currency") or "gbp"
+    ref_in = store.referrals.find_one({"referee_tenant_id": tenant_id})
+    ref_out = list(store.referrals.find({"referrer_tenant_id": tenant_id}).sort("created_at", -1).limit(100))
+    names = {x["_id"]: x.get("name") for x in db.tenants.find(
+        {"_id": {"$in": [r["referee_tenant_id"] for r in ref_out] + ([ref_in["referrer_tenant_id"]] if ref_in else [])}}, {"name": 1})}
+    return out({
+        "org": {**_org_row(t, _owners([tenant_id])), "suspended_reason": t.get("suspended_reason"),
+                "team": t.get("team") or {}},
+        "members": members,
+        "billing": {**b, "effective_status": entitlements.status_of(t), "effective_plan": plans.public(plan),
+                    "features": entitlements.features(t), "limits": entitlements.limits(t),
+                    "overrides": b.get("overrides") or {"features_add": [], "features_remove": [], "limits": {}}},
+        "usage": service.usage(t),
+        "credits": credits.view(tenant_id, cur),
+        "referral": {"code": referrals.code_for(t), "override": t.get("referral_terms"),
+                     "effective_terms": referrals.effective_terms(t),
+                     "referred_by": {**ref_in, "referrer_name": names.get(ref_in["referrer_tenant_id"])} if ref_in else None,
+                     "referred": [{**r, "referee_name": names.get(r["referee_tenant_id"])} for r in ref_out]},
+        "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
+    })
+
+
+@router.post("/api/platform/orgs/{tenant_id}/suspend")
+def suspend_org(tenant_id: str, body: SuspendIn, user=Depends(platform_admin)):
+    _org(tenant_id)
+    if body.suspended:
+        db.tenants.update_one({"_id": tenant_id}, {"$set": {"suspended": True, "suspended_reason": body.reason,
+                                                            "suspended_at": db.now()}})
+    else:
+        db.tenants.update_one({"_id": tenant_id}, {"$unset": {"suspended": 1, "suspended_reason": 1, "suspended_at": 1}})
+    audit(user, "org.suspend" if body.suspended else "org.unsuspend", tenant_id, {"reason": body.reason})
+    return get_org(tenant_id, user)
+
+
+@router.post("/api/platform/orgs/{tenant_id}/members")
+def add_member(tenant_id: str, body: MemberIn, user=Depends(platform_admin)):
+    _org(tenant_id)
+    email = accounts.normal_email(body.email)
+    u = accounts.users.find_one({"email": email})
+    temp = None
+    if not u:
+        u = accounts.create_user(email, None, name=body.name)
+        temp = u.pop("temp_password", None)
+    accounts.add_member(tenant_id, u["_id"], body.role, invited_by=user["_id"])
+    if body.role != "owner":    # a second person: switch team members on for them
+        db.tenants.update_one({"_id": tenant_id, "team.multi_user": {"$ne": True}}, {"$set": {"team.multi_user": True}})
+    audit(user, "org.member.add", tenant_id, {"email": email, "role": body.role})
+    return {**get_org(tenant_id, user), "temp_password": temp, "email": email}
+
+
+def _member(tenant_id, member_id):
+    m = accounts.memberships.find_one({"_id": member_id, "tenant_id": tenant_id})
+    if not m:
+        raise HTTPException(404, "Not found")
+    return m
+
+
+def _last_owner(tenant_id, m):
+    return m["role"] == "owner" and accounts.memberships.count_documents({"tenant_id": tenant_id, "role": "owner"}) <= 1
+
+
+@router.patch("/api/platform/orgs/{tenant_id}/members/{member_id}")
+def change_member(tenant_id: str, member_id: str, body: RoleIn, user=Depends(platform_admin)):
+    m = _member(tenant_id, member_id)
+    if body.role != "owner" and _last_owner(tenant_id, m):
+        raise HTTPException(409, "An organisation needs at least one owner")
+    accounts.memberships.update_one({"_id": member_id}, {"$set": {"role": body.role}})
+    audit(user, "org.member.role", tenant_id, {"user_id": m["user_id"], "from": m["role"], "to": body.role})
+    return get_org(tenant_id, user)
+
+
+@router.delete("/api/platform/orgs/{tenant_id}/members/{member_id}")
+def remove_member(tenant_id: str, member_id: str, user=Depends(platform_admin)):
+    m = _member(tenant_id, member_id)
+    if _last_owner(tenant_id, m):
+        raise HTTPException(409, "An organisation needs at least one owner")
+    accounts.memberships.delete_one({"_id": member_id})
+    accounts.sessions.delete_many({"user_id": m["user_id"], "tenant_id": tenant_id})
+    audit(user, "org.member.remove", tenant_id, {"user_id": m["user_id"], "role": m["role"]})
+    return get_org(tenant_id, user)
+
+
+@router.put("/api/platform/orgs/{tenant_id}/plan")
+def set_org_plan(tenant_id: str, body: PlanSetIn, user=Depends(platform_admin)):
+    """Change the plan by hand; `custom` makes a new enterprise plan just for this organisation."""
+    _org(tenant_id)
+    plan_id = body.plan_id
+    if body.custom:
+        p = plans.create({"features": plans.FEATURES, "limits": {}, **body.custom}, tenant_id=tenant_id)
+        plan_id = p["_id"]
+        audit(user, "plan.create_custom", plan_id, {"tenant_id": tenant_id, "price": p["price"]})
+    if not plan_id:
+        raise HTTPException(422, "Choose a plan")
+    pe = coupons.parse_date(body.current_period_end) if body.current_period_end else None
+    service.set_plan(tenant_id, plan_id, body.status, body.interval, pe, body.trial_days, user["_id"])
+    audit(user, "org.plan", tenant_id, {"plan_id": plan_id, "status": body.status, "interval": body.interval})
+    return get_org(tenant_id, user)
+
+
+@router.put("/api/platform/orgs/{tenant_id}/overrides")
+def set_org_overrides(tenant_id: str, body: OverridesIn, user=Depends(platform_admin)):
+    o = service.set_overrides(tenant_id, body.model_dump(), user["_id"])
+    audit(user, "org.overrides", tenant_id, o)
+    return get_org(tenant_id, user)
+
+
+@router.post("/api/platform/orgs/{tenant_id}/credits")
+def add_credit(tenant_id: str, body: CreditIn, user=Depends(platform_admin)):
+    t = _org(tenant_id)
+    cur = body.currency or entitlements.plan_of(t).get("currency") or "gbp"
+    credits.add(tenant_id, body.amount_cents, cur, body.reason)
+    audit(user, "org.credit", tenant_id, {"amount_cents": body.amount_cents, "currency": cur, "reason": body.reason})
+    return get_org(tenant_id, user)
+
+
+@router.get("/api/platform/orgs/{tenant_id}/referral-terms")
+def get_org_terms(tenant_id: str, user=Depends(platform_admin)):
+    t = _org(tenant_id)
+    return out({"override": t.get("referral_terms"), "effective": referrals.effective_terms(t), "program": referrals.program()})
+
+
+@router.put("/api/platform/orgs/{tenant_id}/referral-terms")
+def put_org_terms(tenant_id: str, body: ScopedIn, user=Depends(platform_admin)):
+    n = referrals.save_override(tenant_id, body.terms, body.apply_to, user["_id"])
+    audit(user, "referral.override.set", tenant_id, {"terms": body.terms, "apply_to": body.apply_to, "updated": n})
+    return {**get_org_terms(tenant_id, user), "updated_referrals": n}
+
+
+@router.delete("/api/platform/orgs/{tenant_id}/referral-terms")
+def delete_org_terms(tenant_id: str, apply_to: Scope, user=Depends(platform_admin)):
+    _org(tenant_id)
+    n = referrals.clear_override(tenant_id, apply_to)
+    audit(user, "referral.override.clear", tenant_id, {"apply_to": apply_to, "updated": n})
+    return {**get_org_terms(tenant_id, user), "updated_referrals": n}
+
+
+# ---------- users ----------
+
+def _user_row(u, orgs):
+    return {**accounts.public_user(u), "disabled": bool(u.get("disabled")), "created_at": u.get("created_at"),
+            "last_login_at": u.get("last_login_at"), "orgs": orgs.get(u["_id"], [])}
+
+
+def _user_orgs(user_ids):
+    ms = list(accounts.memberships.find({"user_id": {"$in": user_ids}}))
+    names = {t["_id"]: t.get("name") for t in db.tenants.find({"_id": {"$in": [m["tenant_id"] for m in ms]}}, {"name": 1})}
+    res = {}
+    for m in ms:
+        res.setdefault(m["user_id"], []).append({"tenant_id": m["tenant_id"], "name": names.get(m["tenant_id"]) or "",
+                                                 "role": m["role"], "member_id": m["_id"]})
+    return res
+
+
+@router.get("/api/platform/users")
+def list_users(q: str = "", limit: int = 200, user=Depends(platform_admin)):
+    query = {}
+    if q.strip():
+        rx = re.compile(re.escape(q.strip()), re.I)
+        query = {"$or": [{"email": rx}, {"name": rx}]}
+    us = list(accounts.users.find(query, {"password_hash": 0}).sort("created_at", -1).limit(max(1, min(limit, 1000))))
+    orgs = _user_orgs([u["_id"] for u in us])
+    return out({"users": [_user_row(u, orgs) for u in us], "total": accounts.users.count_documents(query)})
+
+
+@router.patch("/api/platform/users/{user_id}")
+def patch_user(user_id: str, body: UserPatch, user=Depends(platform_admin)):
+    u = accounts.users.find_one({"_id": user_id})
+    if not u:
+        raise HTTPException(404, "Not found")
+    changes = body.model_dump(exclude_none=True)
+    if user_id == user["_id"] and (changes.get("disabled") or changes.get("platform_admin") is False):
+        raise HTTPException(409, "You can't disable yourself or remove your own platform admin access")
+    if "name" in changes:
+        changes["name"] = changes["name"].strip()
+    if changes:
+        accounts.users.update_one({"_id": user_id}, {"$set": changes})
+    if changes.get("disabled"):
+        accounts.end_all_sessions(user_id)
+    audit(user, "user.update", user_id, changes)
+    u = accounts.users.find_one({"_id": user_id})
+    return out(_user_row(u, _user_orgs([user_id])))
+
+
+@router.post("/api/platform/users/{user_id}/reset-password")
+def reset_password(user_id: str, user=Depends(platform_admin)):
+    """A new one-time password, shown once; they choose their own at the next login."""
+    if not accounts.users.find_one({"_id": user_id}):
+        raise HTTPException(404, "Not found")
+    temp = "-".join(secrets.token_urlsafe(4) for _ in range(3))
+    accounts.users.update_one({"_id": user_id}, {"$set": {"password_hash": accounts.hash_password(temp),
+                                                         "must_change_password": True}})
+    accounts.end_all_sessions(user_id)
+    audit(user, "user.reset_password", user_id)
+    return {"temp_password": temp}
+
+
+# ---------- plans ----------
+
+def _plan_row(p):
+    return {**plans.public(p), "active": p.get("active", True), "custom": bool(p.get("custom")), "tenant_id": p.get("tenant_id"),
+            "sort": p.get("sort"), "provider_price_ids": p.get("provider_price_ids") or {}, "in_use": plans.in_use(p["_id"]),
+            "updated_at": p.get("updated_at")}
+
+
+@router.get("/api/platform/plans")
+def list_plans(user=Depends(platform_admin)):
+    rows = list(store.plans.find().sort([("custom", 1), ("sort", 1), ("price.month", 1)]))
+    return out({"plans": [_plan_row(p) for p in rows], "feature_labels": plans.FEATURE_LABELS,
+                "limit_labels": plans.LIMIT_LABELS, "trial": {"plan_id": plans.TRIAL_PLAN, "days": plans.TRIAL_DAYS}})
+
+
+@router.post("/api/platform/plans")
+def create_plan(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    p = plans.create(body, tenant_id=body.get("tenant_id") or None)
+    audit(user, "plan.create", p["_id"], {"name": p["name"], "price": p["price"]})
+    return out(_plan_row(p))
+
+
+@router.put("/api/platform/plans/{plan_id}")
+def update_plan(plan_id: str, body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    p = store.plans.find_one({"_id": plan_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    fields = plans.clean(body, partial=True)
+    sets = {**fields, "updated_at": db.now()}
+    unset = {}
+    if "price" in fields and fields["price"] != p["price"] or "currency" in fields and fields["currency"] != p.get("currency"):
+        unset["provider_auto"] = 1     # prices made on the fly at Stripe/Paddle are for the old amount
+    store.plans.update_one({"_id": plan_id}, {"$set": sets, **({"$unset": unset} if unset else {})})
+    entitlements.invalidate(plan_id=plan_id)
+    if "limits" in fields:
+        for t in db.tenants.find({"billing.plan_id": plan_id}, {"_id": 1}):
+            entitlements.sync_seats(t["_id"])
+    audit(user, "plan.update", plan_id, {k: v for k, v in fields.items()})
+    return out(_plan_row(store.plans.find_one({"_id": plan_id})))
+
+
+@router.delete("/api/platform/plans/{plan_id}")
+def delete_plan(plan_id: str, user=Depends(platform_admin)):
+    """Archive when any business uses it (or ever did, per billing events); delete otherwise."""
+    p = store.plans.find_one({"_id": plan_id})
+    if not p:
+        raise HTTPException(404, "Not found")
+    if plans.in_use(plan_id) or store.billing_events.find_one({"details.plan_id": plan_id}):
+        store.plans.update_one({"_id": plan_id}, {"$set": {"active": False, "updated_at": db.now()}})
+        audit(user, "plan.archive", plan_id)
+        return {"archived": True}
+    store.plans.delete_one({"_id": plan_id})
+    entitlements.invalidate(plan_id=plan_id)
+    audit(user, "plan.delete", plan_id)
+    return {"deleted": True}
+
+
+# ---------- coupons ----------
+
+def _coupon_row(c):
+    return {**{k: v for k, v in c.items() if k != "provider_ids"}, "id": c["_id"],
+            "synced": sorted((c.get("provider_ids") or {}).keys()), "summary": coupons.describe(c)}
+
+
+@router.get("/api/platform/coupons")
+def list_coupons(q: str = "", batch: str = "", user=Depends(platform_admin)):
+    query = {}
+    if q.strip():
+        query["$or"] = [{"code": re.compile(re.escape(q.strip()), re.I)}, {"description": re.compile(re.escape(q.strip()), re.I)}]
+    if batch:
+        query["batch"] = batch
+    rows = list(store.coupons.find(query).sort("created_at", -1).limit(2000))
+    return out({"coupons": [_coupon_row(c) for c in rows]})
+
+
+@router.get("/api/platform/coupons/{coupon_id}")
+def get_coupon(coupon_id: str, user=Depends(platform_admin)):
+    c = store.coupons.find_one({"_id": coupon_id})
+    if not c:
+        raise HTTPException(404, "Not found")
+    reds = list(store.coupon_redemptions.find({"coupon_id": coupon_id}).sort("at", -1))
+    names = {t["_id"]: t.get("name") for t in db.tenants.find(
+        {"_id": {"$in": [r["tenant_id"] for r in reds] + (c.get("issued_to") or [])}}, {"name": 1})}
+    return out({**_coupon_row(c), "redemptions": [{**r, "name": names.get(r["tenant_id"])} for r in reds],
+                "issued_to_orgs": [{"id": t, "name": names.get(t) or t} for t in c.get("issued_to") or []]})
+
+
+@router.post("/api/platform/coupons")
+def create_coupon(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    c = coupons.create(body, user["_id"])
+    audit(user, "coupon.create", c["_id"], {"code": c["code"], "kind": c["kind"], "value": c["value"]})
+    return out(_coupon_row(c))
+
+
+@router.post("/api/platform/coupons/bulk")
+def bulk_coupons(body: BulkIn, user=Depends(platform_admin)):
+    batch, made = coupons.bulk(body.count, body.prefix, body.terms, user["_id"])
+    audit(user, "coupon.bulk", batch, {"count": len(made), "prefix": body.prefix})
+    return {"batch": batch, "codes": [c["code"] for c in made]}
+
+
+@router.patch("/api/platform/coupons/{coupon_id}")
+def patch_coupon(coupon_id: str, body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    c = store.coupons.find_one({"_id": coupon_id})
+    if not c:
+        raise HTTPException(404, "Not found")
+    editable = {k: body[k] for k in ("description", "active", "max_redemptions", "expires_at", "plan_ids") if k in body}
+    if c.get("redeemed_count") or c.get("provider_ids"):
+        pass    # what it gives can't change once used or synced; only these fields
+    else:
+        editable.update({k: body[k] for k in ("kind", "value", "currency", "duration", "duration_months") if k in body})
+    fields = coupons.clean({**c, **editable}, partial=True)
+    fields = {k: v for k, v in fields.items() if k in editable}
+    if "issued_to" in body:
+        fields["issued_to"] = [str(t) for t in body["issued_to"] or []]
+    store.coupons.update_one({"_id": coupon_id}, {"$set": fields})
+    audit(user, "coupon.update", coupon_id, {k: v for k, v in fields.items()})
+    return get_coupon(coupon_id, user)
+
+
+@router.delete("/api/platform/coupons/{coupon_id}")
+def delete_coupon(coupon_id: str, user=Depends(platform_admin)):
+    """Deactivate when it's been used (keeps the history); delete otherwise."""
+    c = store.coupons.find_one({"_id": coupon_id})
+    if not c:
+        raise HTTPException(404, "Not found")
+    if c.get("redeemed_count"):
+        store.coupons.update_one({"_id": coupon_id}, {"$set": {"active": False}})
+        audit(user, "coupon.deactivate", coupon_id, {"code": c["code"]})
+        return {"deactivated": True}
+    store.coupons.delete_one({"_id": coupon_id})
+    audit(user, "coupon.delete", coupon_id, {"code": c["code"]})
+    return {"deleted": True}
+
+
+@router.post("/api/platform/coupons/{coupon_id}/issue")
+def issue_coupon(coupon_id: str, body: IssueIn, user=Depends(platform_admin)):
+    c = store.coupons.find_one({"_id": coupon_id})
+    if not c:
+        raise HTTPException(404, "Not found")
+    ids, sent = coupons.issue(c, body.tenant_ids, user["_id"], body.message)
+    audit(user, "coupon.issue", coupon_id, {"code": c["code"], "tenant_ids": ids, "notifications": sent})
+    return {**get_coupon(coupon_id, user), "notified": sent}
+
+
+# ---------- referrals ----------
+
+@router.get("/api/platform/referrals/program")
+def get_program(user=Depends(platform_admin)):
+    p = referrals.program()
+    return out({**p, "preview": referrals.describe(p)})
+
+
+@router.put("/api/platform/referrals/program")
+def put_program(body: ScopedIn, user=Depends(platform_admin)):
+    p, n = referrals.save_program(body.terms, body.apply_to, user["_id"])
+    audit(user, "referral.program", "referrals", {"terms": body.terms, "apply_to": body.apply_to,
+                                                  "version": p["version"], "updated": n})
+    return out({**p, "preview": referrals.describe(p), "updated_referrals": n})
+
+
+@router.get("/api/platform/referrals")
+def list_referrals(status: str = "", referrer: str = "", user=Depends(platform_admin)):
+    q = {}
+    if status:
+        q["status"] = status
+    if referrer:
+        q["referrer_tenant_id"] = referrer
+    rows = list(store.referrals.find(q).sort("created_at", -1).limit(1000))
+    ids = {r["referrer_tenant_id"] for r in rows} | {r["referee_tenant_id"] for r in rows}
+    names = {t["_id"]: t.get("name") for t in db.tenants.find({"_id": {"$in": list(ids)}}, {"name": 1})}
+    overrides = [{"id": t["_id"], "name": t.get("name"), "terms": t["referral_terms"]}
+                 for t in db.tenants.find({"referral_terms": {"$exists": True}}, {"name": 1, "referral_terms": 1})]
+    return out({"referrals": [{**r, "referrer_name": names.get(r["referrer_tenant_id"]),
+                               "referee_name": names.get(r["referee_tenant_id"]),
+                               "reward_text": referrals.reward_text(r)} for r in rows],
+                "overrides": overrides})
+
+
+@router.post("/api/platform/referrals/{referral_id}/status")
+def set_referral_status(referral_id: str, body: ReferralStatusIn, user=Depends(platform_admin)):
+    r = store.referrals.find_one({"_id": referral_id})
+    if not r:
+        raise HTTPException(404, "Not found")
+    now, prev = db.now(), r["status"]
+    if body.status == "void":
+        store.referrals.update_one({"_id": referral_id}, {"$set": {"status": "void", "voided_at": now}})
+    elif body.status == "converted":
+        store.referrals.update_one({"_id": referral_id}, {"$set": {"status": "converted", "converted_at": r.get("converted_at") or now}})
+        if body.give_reward:
+            referrals.reward(store.referrals.find_one({"_id": referral_id}))
+    else:
+        store.referrals.update_one({"_id": referral_id}, {"$set": {"converted_at": r.get("converted_at") or now}})
+        r = store.referrals.find_one({"_id": referral_id})
+        r = referrals.reward(r, force=True) if body.give_reward and not r.get("referrer_reward") else r
+        if r["status"] != "rewarded":
+            store.referrals.update_one({"_id": referral_id}, {"$set": {"status": "rewarded", "rewarded_at": now}})
+    audit(user, "referral.status", referral_id, {"from": prev, "to": body.status, "give_reward": body.give_reward})
+    return out(store.referrals.find_one({"_id": referral_id}))
+
+
+# ---------- provider + audit ----------
+
+@router.get("/api/platform/billing/provider")
+def provider_status(user=Depends(platform_admin)):
+    return providers.status()
+
+
+@router.get("/api/platform/audit")
+def audit_log(limit: int = 100, user=Depends(platform_admin)):
+    return out({"entries": list(store.platform_audit.find().sort("at", -1).limit(max(1, min(limit, 1000))))})
+
+
+@router.get("/api/platform/events")
+def billing_events(request: Request, limit: int = 100, user=Depends(platform_admin)):
+    return out({"events": list(store.billing_events.find().sort("at", -1).limit(max(1, min(limit, 1000))))})

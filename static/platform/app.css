@@ -1,0 +1,64 @@
+/* Platform admin: only what /admin/app.css doesn't already have. */
+input[type=email], input[type=date] {
+  font: inherit; width: 100%; max-width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink);
+}
+input[type=date] { min-height: 38px; }
+body.pf-out main { margin-left: 0; max-width: none; }
+.pf-login-wrap { min-height: calc(100vh - 80px); display: grid; place-items: center; padding: 24px 0; }
+.pf-login { width: min(420px, 100%); padding: 24px; }
+.pf-login h1 { margin: 0; }
+.pf-login-head { display: flex; gap: 12px; align-items: center; margin-bottom: 8px; }
+.pf-pad { padding: 14px 16px; }
+.card-head.pf-pad { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--line); }
+.pf-ml { margin-left: 6px; }
+.grow { flex: 1; min-width: 0; }
+.pf-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.pf-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; align-items: end; }
+@media (max-width: 760px) { .pf-grid3, .pf-grid2 { grid-template-columns: minmax(0, 1fr); } }
+.pf-members { list-style: none; margin: 0; padding: 0; }
+.pf-members li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pf-members li:last-child { border-bottom: 0; }
+.pf-role { width: 130px; flex: none; }
+.pf-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.pf-add > input { flex: 1 1 180px; width: auto; }
+.pf-events { list-style: none; margin: 0 0 8px; padding: 0; font-size: 14px; }
+.pf-events li { padding: 5px 0; border-bottom: 1px dashed var(--line); }
+.pf-events li:last-child { border-bottom: 0; }
+.pf-plans { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; align-items: start; }
+.pf-plan { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.pf-plan.hl { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.pf-plan.off { opacity: .7; }
+.pf-price b { font-size: 24px; letter-spacing: -.02em; }
+.pf-feats { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 14px; }
+.pf-feats li { display: flex; gap: 8px; align-items: center; }
+.pf-feats li .icon { color: var(--ok); }
+.pf-feats li.no { color: var(--mut); text-decoration: line-through; text-decoration-color: color-mix(in srgb, var(--mut) 50%, transparent); }
+.pf-feats li.no .icon { color: var(--mut); }
+.pf-side { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px 0; background: var(--bg); }
+.pf-side + .pf-side { margin-top: 10px; }
+.pf-side > .spread { margin-bottom: 8px; }
+.pf-tier { border-left: 3px solid var(--accent); padding-left: 12px; }
+.pf-tier .row { margin-bottom: 8px; }
+.pf-num { width: 80px; }
+.pf-preview { max-width: 460px; background: var(--soft); border-radius: 10px; padding: 10px 12px; }
+.pf-preview p { margin: 0 0 4px; }
+.scope-opts { display: grid; gap: 8px; }
+.scope-opt { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; padding: 12px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; margin: 0; }
+.scope-opt:has(input:checked) { border-color: var(--accent); background: var(--soft); }
+.scope-opt input { margin-top: 3px; }
+.scope-opt b { display: block; }
+.pf-codes { width: 100%; font-size: 13px; }
+.pf-code { font-size: 18px; letter-spacing: .04em; }
+.pf-url { padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; word-break: break-all; flex: 1; min-width: 0; }
+.pf-providers { margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.pf-prov { margin: 0; }
+.pf-prov.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.pf-prov .dgrid { margin-top: 12px; }
+.pf-details summary { cursor: pointer; font-weight: 550; margin: 4px 0 8px; }
+.pf-det { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; word-break: break-all; }
+.bad-text { color: var(--bad); }
+.warn-text { color: var(--warn); }
+.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.token { padding: 10px 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; word-break: break-all; font-size: 15px; }
+dialog .field { margin-bottom: 10px; }
+dialog { width: min(640px, calc(100vw - 24px)); }

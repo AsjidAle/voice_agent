@@ -44,10 +44,11 @@ def quick_replies(tenant):
 
 
 def call_enabled(tenant):
-    """Live calls are a premium feature; on for every plan while testing (CALL_FOR_ALL_PLANS=1)."""
+    """Live calls need the plan feature "live_calls"; on for every plan while testing (CALL_FOR_ALL_PLANS=1)."""
     if not tenant.get("call_enabled", True):
         return False
-    return tenant.get("plan") == "premium" or config.CALL_FOR_ALL_PLANS
+    from ..billing.entitlements import has_feature
+    return config.CALL_FOR_ALL_PLANS or tenant.get("plan") == "premium" or has_feature(tenant, "live_calls")
 
 
 @router.get("/api/widget/{key}/config")
