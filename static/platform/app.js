@@ -506,7 +506,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem };
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -540,6 +540,9 @@
   }
   function logout() { token = null; me = null; store(TOKEN_KEY, null); route(); }
   function loadProvider() {
+    api("GET", "/api/platform/checklist").then(function (c) {
+      var el = document.getElementById("sys-count"); if (el) el.textContent = c.problems ? String(c.problems) : "";
+    }).catch(function () {});
     api("GET", "/api/platform/billing/provider").then(function (s) {
       var pill = document.getElementById("provider-pill");
       var on = s.providers[s.active] || {};
@@ -599,39 +602,74 @@
 
   function viewOverview() {
     var box = h("div", h("p.muted", "Loading…"));
-    main.appendChild(h("div.ovp", header("Overview", "The last 30 days across every business, and who needs you."), box));
+    main.appendChild(h("div.ovp", header("Overview", "The last 30 days across every business."), box));
     Promise.all([api("GET", "/api/platform/overview"), api("GET", "/api/platform/insights")]).then(function (res) {
       var d = res[0], x = res[1], r = x.revenue, cmp = x.compare;
       clear(box);
       var cur = function (m) { var k = Object.keys(m || {}); return k.length ? k.map(function (cc) { return money(m[cc], cc); }).join(" + ") : money(0); };
-
-      // 1. the briefing: what changed and what to do, in sentences
-      box.appendChild(h("section.card.brief", h("h2", "This month at a glance"),
-        h("ul", x.briefing.map(function (b) { return h("li." + b.tone, h("span.brief-ic", icon(b.icon, 15)), h("span", b.text)); }))));
-
-      // 2. numbers with the month before for comparison
-      box.appendChild(h("div.kpis.ov-kpis", [
-        stat("New sign-ups", String(cmp.signups[0]), delta(cmp.signups[0], cmp.signups[1]), d.orgs_total + " businesses in all"),
-        stat("Paying businesses", String(r.paying), cmp.new_paying ? h("span.dchip.up", "+" + cmp.new_paying + " this month") : null,
-          r.paying ? cur(r.arpa_cents) + " average a month" : "nobody paying yet"),
-        stat("Monthly recurring revenue", cur(r.mrr_cents), null, cur(r.arr_cents) + " a year"),
-        stat("Collected", cur(cmp.collected[0]), deltaMoney(cmp.collected[0], cmp.collected[1]), "payments in 30 days"),
-        stat("Conversations", cmp.conversations[0].toLocaleString(), delta(cmp.conversations[0], cmp.conversations[1]), "customers with assistants"),
-        stat("Leads delivered", cmp.leads[0].toLocaleString(), delta(cmp.leads[0], cmp.leads[1]), "sent to businesses")
+      if (x.system.problems) {
+        var must = x.system.blocking.length, rec = x.system.problems - must;
+        box.appendChild(h("a.sys-alert" + (must ? ".bad" : ""), { href: "#/system" }, icon("alert", 16),
+          h("span", must ? h("b", must + " must be fixed") : null, must && rec ? " and " : "", rec ? rec + " recommended" : "",
+            " before real customers use this server."),
+          h("span.sys-go", "Open checklist →")));
+      }
+      box.appendChild(h("div.ov-kpis", [
+        stat("Monthly revenue", cur(r.mrr_cents), null, cur(r.arr_cents) + " a year"),
+        stat("Paying", String(r.paying), cmp.new_paying ? h("span.dchip.up", "+" + cmp.new_paying) : null, "businesses"),
+        stat("On trial", String(d.counts.trialing || 0), null, "businesses"),
+        stat("Sign-ups", String(cmp.signups[0]), delta(cmp.signups[0], cmp.signups[1]), "vs last month"),
+        stat("Conversations", cmp.conversations[0].toLocaleString(), delta(cmp.conversations[0], cmp.conversations[1]), "vs last month"),
+        stat("Leads", cmp.leads[0].toLocaleString(), delta(cmp.leads[0], cmp.leads[1]), "vs last month")
       ]));
+      box.appendChild(h("div.ov-main", customersCard(x.customers), h("div.ov-side", todoCard(x), funnelCard(x.funnel))));
+      box.appendChild(h("div.ov-grid.even",
+        h("section.card", h("div.spread", h("h2.ch", "Conversations per day"), h("span.small.muted", cmp.conversations[0] + " in 30 days")), dayBars(x.activity)),
+        h("section.card", h("div.spread", h("h2.ch", "Sign-ups per week"), h("span.small.muted", "last 8 weeks")), weekBars(x.signups_weekly))));
+    }).catch(fail);
+  }
 
-      // 3. to-do list and funnel
-      box.appendChild(h("div.ov-grid", attentionCard(x), funnelCard(x.funnel)));
+  /** To do: one line per kind of problem; open it to see who. */
+  function todoCard(x) {
+    var card = h("section.card.todo", h("div.spread", h("h2.ch", "To do"), x.attention_total ? h("span.small.muted", x.attention_total + " in all") : null));
+    if (!x.attention.length) { card.appendChild(h("p.attn-ok", icon("check", 16), "Nothing needs you right now.")); return card; }
+    var groups = {};
+    x.attention.forEach(function (a) { (groups[a.kind] = groups[a.kind] || []).push(a); });
+    Object.keys(groups).forEach(function (kind) {
+      var items = groups[kind], meta = ATTN[kind] || [humanise(kind), "alert"], sev = items[0].severity;
+      card.appendChild(h("details.todo-g." + sev, { open: sev === "critical" },
+        h("summary", h("span.tdot"), h("span.grow", meta[0]), h("b", String(items.length))),
+        h("ul", items.map(function (a) {
+          return h("li", h("a", { href: "#/orgs/" + a.org_id }, a.org), h("div.small.muted.clamp2", a.text),
+            h("div.todo-acts",
+              h("button.link-btn", { type: "button", onclick: function (e) { viewAs(e.currentTarget, a.org_id, null); } }, "View as"),
+              a.owner ? h("a.link-btn", { href: "mailto:" + a.owner + "?subject=" + encodeURIComponent("Your Reyoz assistant") }, "Email owner") : null));
+        }))));
+    });
+    return card;
+  }
 
-      // 4. every business, worst first
-      box.appendChild(customersCard(x.customers));
-
-      // 5. trends and health
-      box.appendChild(h("div.ov-grid.three",
-        h("section.card", h("h2.ch", "Conversations per day"),
-          h("p.muted.small.ch-sub", cmp.conversations[0] + " in 30 days · " + cmp.leads[0] + " became leads"), dayBars(x.activity)),
-        h("section.card", h("h2.ch", "Sign-ups per week"), h("p.muted.small.ch-sub", "Last 8 weeks"), weekBars(x.signups_weekly)),
-        healthCard(x.health)));
+  /** System checklist: what's left before this server is ready for real customers. */
+  function viewSystem() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("System checklist", "Everything the server needs before real businesses use it. Fix these in .env and restart."), box));
+    api("GET", "/api/platform/checklist").then(function (c) {
+      clear(box);
+      var done = c.checks.length - c.problems;
+      box.appendChild(h("section.card.sys-sum", h("div.spread",
+        h("div", h("h2.ch", c.problems ? done + " of " + c.checks.length + " done" : "All set"),
+          h("p.muted.small", { style: "margin:2px 0 0" }, c.blocking ? c.blocking + " must be fixed; the rest are recommended." : c.problems ? "Only recommendations left." : "Nothing left to do.")),
+        h("div.sys-bar", h("i", { style: "width:" + Math.round(done / c.checks.length * 100) + "%" })))));
+      var groups = [];
+      c.checks.forEach(function (k) { var g = groups.filter(function (x) { return x[0] === k.group; })[0]; if (!g) groups.push(g = [k.group, []]); g[1].push(k); });
+      groups.forEach(function (g) {
+        box.appendChild(h("section.card.sys-group", h("h2.ch", g[0]), h("ul.sys-list", g[1].map(function (k) {
+          return h("li." + k.status,
+            h("span.sys-ic", { "aria-label": k.status === "ok" ? "Done" : k.status === "bad" ? "Must fix" : "Recommended" }, icon(k.status === "ok" ? "check" : "alert", 14)),
+            h("div.grow", h("b", k.title), h("div.small.muted", k.detail), k.fix ? h("div.small.sys-fix", "How to fix: ", k.fix) : null),
+            k.status === "ok" ? null : h("span.small.sys-tag", k.status === "bad" ? "Must fix" : "Recommended"));
+        }))));
+      });
     }).catch(fail);
   }
 
@@ -661,24 +699,22 @@
       var rows = list.filter(groups[filter]);
       clear(body);
       if (!rows.length) return body.appendChild(emptyState("check", filter === "help" ? "Nobody needs help right now" : "Nothing here", ""));
-      body.appendChild(table(["Business", "Health", "Setup", "Last 14 days", "Conversations", "Leads", ""], rows.map(function (c) {
+      body.appendChild(table(["Business", "Health", "Setup", "Last 14 days", "Conv.", "Leads"], rows.map(function (c) {
         var steps = [["email", "Email confirmed"], ["website", "Website read"], ["published", "Published"], ["used", "Used by a customer"], ["paying", "Paying"]];
         var done = steps.filter(function (s) { return c.steps[s[0]]; }).length;
         return { item: c, cells: [
           h("div", h("b", c.org), h("div.small.muted", (c.plan ? c.plan + " · " : "") + humanise(c.status === "none" ? "no plan" : c.status))),
-          h("div", h("span.hpill." + c.health.tone, c.health.label), h("div.small.muted.hreason", c.health.reason)),
+          h("div.hcell", h("span.hpill." + c.health.tone, c.health.label), h("div.small.muted.hreason", c.health.reason)),
           h("div.steps", { title: steps.map(function (s) { return (c.steps[s[0]] ? "✓ " : "✗ ") + s[1]; }).join("\n"),
             "aria-label": done + " of 5 setup steps done" }, steps.map(function (s) { return h("i" + (c.steps[s[0]] ? ".on" : "")); }),
-            h("span.small.muted", done + "/5")),
+            null),
           spark(c.spark),
           h("div", h("b", String(c.conversations)), c.conversations_prev ? h("div.small", delta(c.conversations, c.conversations_prev)) : null),
-          String(c.leads),
-          h("button.btn.sm", { type: "button", onclick: function (e) { e.stopPropagation(); viewAs(e.currentTarget, c.org_id, null); } }, "View as")] };
+          String(c.leads)] };
       }), function (c) { location.hash = "#/orgs/" + c.org_id; }));
     }
     draw();
-    return h("section.card.table-card", h("div.card-head.pf-pad", h("div", h("h2", { style: "margin:0" }, "Customer health"),
-      h("p.muted.small", { style: "margin:2px 0 0" }, "Every business with a verdict and the reason. Click one for details.")), tabs), body);
+    return h("section.card.table-card.health-card", h("div.card-head.pf-pad", h("h2.ch", "Customer health"), tabs), body);
   }
 
   function spark(vals) {
@@ -690,33 +726,6 @@
     });
     var total = vals.reduce(function (a, b) { return a + b; }, 0);
     return h("span", { title: total + " conversations in the last 14 days", html: svg + "</svg>" });
-  }
-
-  /** "Needs your attention": grouped by what's wrong, most urgent first; each row opens the business. */
-  function attentionCard(x) {
-    var card = h("section.card.attn");
-    card.appendChild(h("div.spread", h("h2", { style: "margin:0" }, "To do"),
-      x.attention_total ? h("span.status-pill.warn", x.attention_total + (x.attention_total === 1 ? " item" : " items")) : null));
-    if (!x.attention.length) {
-      card.appendChild(h("p.attn-ok", icon("check", 16), "All clear. No failed payments, stuck sign-ups or quiet customers."));
-      return card;
-    }
-    var groups = {};
-    x.attention.forEach(function (a) { (groups[a.kind] = groups[a.kind] || []).push(a); });
-    Object.keys(groups).forEach(function (kind) {
-      var items = groups[kind], meta = ATTN[kind] || [humanise(kind), "alert"], sev = items[0].severity;
-      card.appendChild(h("details.attn-group." + sev, { open: sev !== "info" || Object.keys(groups).length < 3 },
-        h("summary", h("span.attn-ic", icon(meta[1], 15)), h("b", meta[0]), h("span.attn-n", String(items.length))),
-        h("ul", items.map(function (a) {
-          return h("li",
-            h("div.grow", h("b", a.org), a.owner ? h("span.small.muted", " · " + a.owner) : null, h("div.small.clamp2", a.text)),
-            h("div.attn-acts",
-              a.owner ? h("a.btn.sm.ghost", { href: "mailto:" + a.owner + "?subject=" + encodeURIComponent("Your Reyoz assistant"), title: "Email " + a.owner }, "Email") : null,
-              h("button.btn.sm.ghost", { type: "button", onclick: function (e) { viewAs(e.currentTarget, a.org_id, null); } }, "View as"),
-              h("a.btn.sm", { href: "#/orgs/" + a.org_id }, "Open")));
-        }))));
-    });
-    return card;
   }
 
   function funnelCard(f) {
@@ -735,19 +744,6 @@
           i ? h("div.small.fdrop", i === worst ? [icon("alert", 12), " Biggest drop: " + (prev - n) + " of " + prev + " stopped here"]
             : step !== null && prev > n ? (prev - n) + " stopped here (" + step + "% went on)" : prev ? "Everyone went on" : "") : null);
       })) : emptyState("org", "No sign-ups in 30 days", "The funnel fills in as businesses sign up."));
-  }
-
-  function healthCard(hh) {
-    var row = function (ok, label, detail) {
-      return h("li", h("span.hdot." + (ok === true ? "ok" : ok === "warn" ? "warn" : "bad"), { "aria-hidden": "true" }),
-        h("div.grow", h("b", label), h("div.small.muted", detail)));
-    };
-    return h("section.card", h("h2", { style: "margin-top:0" }, "System health"), h("ul.health",
-      row(hh.llm, "AI answers (local LLM)", hh.llm ? "Running" : "Not running: assistants are in strict mode (approved answers only)"),
-      row(hh.emails_logged_only ? "warn" : hh.email_failed_7d ? false : true, "Emails",
-        hh.emails_logged_only ? "Not being sent: set SMTP_URL (they're only logged)" : hh.email_failed_7d ? hh.email_failed_7d + " failed in 7 days" : "Sending normally"),
-      row(hh.crawl_errors_7d ? "warn" : true, "Website reading", hh.crawl_errors_7d ? hh.crawl_errors_7d + " failed reads in 7 days" : "No failures in 7 days"),
-      row(true, "Security", hh.blocked_requests_7d + " blocked or limited requests in 7 days")));
   }
 
   /** Small single-series bar chart with a hover/focus tooltip. series: [{label, value, tip}] */
@@ -791,14 +787,14 @@
         aria: lbl + ": " + d.conversations + " conversations, " + d.leads + " leads, " + d.calls + " calls",
         tip: h("div", h("b", lbl), h("div", d.conversations + " conversation" + (d.conversations === 1 ? "" : "s")),
           h("div.muted", d.leads + " lead" + (d.leads === 1 ? "" : "s") + " · " + d.calls + " call" + (d.calls === 1 ? "" : "s"))) };
-    }), { w: 340, h: 170, maxBar: 9 });
+    }), { w: 560, h: 190, maxBar: 12 });
   }
   function weekBars(weeks) {
     return bars(weeks.map(function (w) {
       var dt = new Date(w.week + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { day: "numeric", month: "short" });
       return { value: w.signups, label: lbl, aria: "Week of " + lbl + ": " + w.signups + " sign-ups",
         tip: h("div", h("b", "Week of " + lbl), h("div", w.signups + " sign-up" + (w.signups === 1 ? "" : "s"))) };
-    }), { w: 340, h: 170, maxBar: 26 });
+    }), { w: 560, h: 190, maxBar: 34 });
   }
 
   // ---------- organisations ----------

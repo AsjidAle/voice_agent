@@ -173,6 +173,78 @@ def _days(dt, now):
     return max(0, int((now - dt).total_seconds() // 86400)) if dt else None
 
 
+# ---------- system checklist: is this server ready for real customers? ----------
+
+def system_checks():
+    """[{key, group, status ok|warn|bad, title, detail, fix}]: everything is safe to show (booleans and counts, no secrets)."""
+    from .. import llm
+    now = db.now()
+    d7 = now - timedelta(days=7)
+    prov = providers.status()
+    active = prov["active"]
+    live_url = config.PUBLIC_URL.startswith("https://")
+    out_ = []
+
+    def add(key, group, ok, title, detail, fix, level="bad"):
+        out_.append({"key": key, "group": group, "status": "ok" if ok else level, "title": title, "detail": detail,
+                     "fix": None if ok else fix})
+    add("llm", "Assistant", llm.available(), "Local AI model is running",
+        "Answers questions that aren't in a business's approved answers." if llm.available()
+        else "Not reachable, so every assistant is in strict mode (approved answers only).",
+        "Start llama-server (SETUP.md step 6) and check LLM_URL.", "warn")
+    fails = db.jobs.count_documents({"kind": "crawl", "status": "error", "started_at": {"$gte": d7}})
+    add("crawl", "Assistant", fails == 0, "Website reading works",
+        f"{fails} failed website reads in the last 7 days." if fails else "No failed reads in the last 7 days.",
+        "Open the businesses marked Stuck: most failures are blocked or misspelt websites.", "warn")
+    email_fail = db.outbox.count_documents({"status": "error", "at": {"$gte": d7}})
+    add("smtp", "Email", bool(config.SMTP_URL), "Emails are sent",
+        "SMTP is set up." if config.SMTP_URL else "SMTP_URL isn't set: sign-up codes, password resets and lead alerts only reach the server log.",
+        "Set SMTP_URL=smtp://user:password@host:587 in .env and restart.")
+    if config.SMTP_URL:
+        add("smtp_fail", "Email", email_fail == 0, "No failed emails", f"{email_fail} emails failed in the last 7 days." if email_fail
+            else "Nothing failed in the last 7 days.", "Check the SMTP login and the sender address.", "warn")
+    add("provider", "Payments", active != "manual", "A payment provider is switched on",
+        f"New businesses pay through {active.title()}." if active != "manual" else "Manual mode: plans switch on without anyone paying.",
+        "Set up Paddle or Stripe (docs/billing.md), then choose it in Billing settings.", "warn")
+    if active == "paddle":
+        p = prov["providers"]["paddle"]
+        add("paddle_keys", "Payments", p["api_key"] and p["client_token"] and p["webhook_secret"], "Paddle keys are set",
+            "API key, client-side token and webhook secret are all set." if p["api_key"] and p["client_token"] and p["webhook_secret"]
+            else "One or more of PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET is missing.",
+            "Add the missing keys to .env (docs/billing.md, Paddle section) and restart.")
+        add("paddle_live", "Payments", p["env"] == "live", "Paddle is live", f"Paddle is in {p['env']} mode.",
+            "When your domain is approved, switch to the live keys and PADDLE_ENV=live.", "warn")
+    if active == "stripe":
+        p = prov["providers"]["stripe"]
+        add("stripe_keys", "Payments", p["secret_key"] and p["webhook_secret"], "Stripe keys are set",
+            "Secret key and webhook secret are set." if p["secret_key"] and p["webhook_secret"] else "STRIPE_SECRET_KEY or STRIPE_WEBHOOK_SECRET is missing.",
+            "Add them to .env and restart.")
+        add("stripe_live", "Payments", not p["test_keys"], "Stripe is live", "Using test keys." if p["test_keys"] else "Using live keys.",
+            "Switch to live keys when you're ready to take real payments.", "warn")
+    add("https", "Security", live_url, "Public address uses HTTPS", config.PUBLIC_URL,
+        "Put the app behind Caddy with your domain and set PUBLIC_URL=https://… (SETUP.md, production).", "warn")
+    add("session_secret", "Security", bool(config.SESSION_SECRET), "Session secret is set",
+        "Set in .env." if config.SESSION_SECRET else "Not set: a random one is kept in the data folder, so sessions break if that's lost or you add a second server.",
+        "Set SESSION_SECRET to a long random string (openssl rand -hex 32).", "warn")
+    add("proxy", "Security", config.TRUST_PROXY or not live_url, "Real visitor addresses are seen",
+        "TRUST_PROXY is on." if config.TRUST_PROXY else "Fine while running locally." if not live_url else "TRUST_PROXY is off behind a proxy, so rate limits see the proxy's address.",
+        "Set TRUST_PROXY=1 when running behind Caddy or nginx.", "warn")
+    add("legal", "Business details", bool(config.LEGAL_ADDRESS) and config.LEGAL_ENTITY != "Reyoz", "Company name and address are set",
+        f"{config.LEGAL_ENTITY}, {config.LEGAL_ADDRESS}" if config.LEGAL_ADDRESS else "LEGAL_ADDRESS is empty, so the Terms don't show who you are.",
+        "Set LEGAL_ENTITY, LEGAL_ADDRESS and LEGAL_JURISDICTION in .env (needed for Paddle's review).", "warn")
+    add("phone", "Phone calls", bool(config.TWILIO_ACCOUNT_SID and config.TWILIO_AUTH_TOKEN), "Phone numbers can be connected",
+        "Twilio is set up." if config.TWILIO_ACCOUNT_SID else "Optional. Without Twilio, businesses can't get a phone number; website calls still work.",
+        "Add TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN (docs/handover.md).", "warn")
+    return out_
+
+
+@router.get("/api/platform/checklist")
+def checklist(user=Depends(platform_admin)):
+    checks = system_checks()
+    return {"checks": checks, "problems": sum(c["status"] != "ok" for c in checks),
+            "blocking": sum(c["status"] == "bad" for c in checks)}
+
+
 def _health(t, st, b, steps, crawl, convs, n30, prev30, active14, age, now):
     """One verdict per business: label, tone (bad/warn/ok/info/muted), rank (lower = look first) and why."""
     def v(label, tone, rank, reason):
@@ -200,57 +272,6 @@ def _health(t, st, b, steps, crawl, convs, n30, prev30, active14, age, now):
 
 def _pct_change(cur, prev):
     return None if not prev else round((cur - prev) / prev * 100)
-
-
-def _briefing(funnel, compare, customers, mrr, paying, attention, health, conv_d):
-    """3 to 6 plain sentences, most useful first: what changed, where people get stuck, who to look at."""
-    out_ = []
-    s_now, s_prev = compare["signups"]
-    out_.append({"tone": "ok" if s_now >= s_prev else "warn", "icon": "org",
-                 "text": f"{s_now} business{'es' if s_now != 1 else ''} signed up in the last 30 days"
-                         + (f" ({'up' if s_now > s_prev else 'down'} from {s_prev} the month before)." if s_prev else
-                            " (none the month before)." if s_now else ".")})
-    steps = [("email_confirmed", "confirming their email"), ("website_read", "getting their website read"),
-             ("published", "publishing the assistant"), ("live_on_site", "putting it on their website"), ("paying", "paying")]
-    prev, worst = funnel.get("signed_up", 0), None
-    for key, label in steps:
-        lost = prev - funnel.get(key, 0)
-        if lost > 0 and (not worst or lost > worst[1]):
-            worst = (label, lost, prev)
-        prev = funnel.get(key, 0)
-    if worst:
-        out_.append({"tone": "warn", "icon": "alert",
-                     "text": f"Biggest drop-off: {worst[1]} of {worst[2]} businesses stopped at {worst[0]}."})
-    sym = {"usd": "$", "gbp": "£", "eur": "€"}
-    cur = " + ".join(f"{sym.get(c, c.upper() + ' ')}{v / 100:,.2f}" for c, v in mrr.items()) or "nothing yet"
-    new_paying = compare["new_paying"]
-    out_.append({"tone": "ok" if paying else "info", "icon": "money",
-                 "text": f"{paying} paying business{'es' if paying != 1 else ''}, {cur} a month in recurring revenue"
-                         + (f"; {new_paying} started paying this month." if new_paying else ".")})
-    c_now, c_prev = compare["conversations"]
-    if c_now:
-        busiest = max(customers, key=lambda c: c["conversations"])
-        share = round(busiest["conversations"] / c_now * 100)
-        txt = f"Customers had {c_now:,} conversations with assistants in 30 days"
-        txt += f" ({'+' if c_now >= c_prev else ''}{_pct_change(c_now, c_prev)}% on the month before)." if c_prev else "."
-        if share >= 60 and len([c for c in customers if c["conversations"]]) > 1:
-            txt += f" {share}% of them were with {busiest['org']}, so usage depends on one customer."
-        out_.append({"tone": "info", "icon": "spark", "text": txt})
-    risky = [c for c in customers if c["health"]["tone"] == "bad"]
-    stuck = [c for c in customers if c["health"]["label"] in ("Stuck", "Not installed")]
-    if risky:
-        out_.append({"tone": "bad", "icon": "alert", "text": f"{len(risky)} paying business{'es' if len(risky) != 1 else ''} at risk: "
-                     + ", ".join(c["org"] for c in risky[:3]) + ". Check in with them first."})
-    if stuck:
-        out_.append({"tone": "warn", "icon": "clock", "text": f"{len(stuck)} business{'es are' if len(stuck) != 1 else ' is'} stuck before going live: "
-                     + ", ".join(c["org"] for c in stuck[:3]) + (" and others." if len(stuck) > 3 else ".")
-                     + " A quick 'View as' usually shows why."})
-    if health.get("emails_logged_only"):
-        out_.append({"tone": "bad", "icon": "alert", "text": "Emails aren't being sent (SMTP_URL isn't set): sign-up codes, "
-                     "password resets and lead alerts only reach the server log."})
-    elif not health.get("llm"):
-        out_.append({"tone": "warn", "icon": "alert", "text": "The local AI model isn't running, so assistants only give approved answers."})
-    return out_[:7]
 
 
 @router.get("/api/platform/insights")
@@ -402,8 +423,9 @@ def insights(user=Depends(platform_admin)):
               "emails_logged_only": not config.SMTP_URL,
               "crawl_errors_7d": db.jobs.count_documents({"kind": "crawl", "status": "error", "started_at": {"$gte": d7}}),
               "blocked_requests_7d": sum(e.get("count", 0) for e in db.security_events.find({"last_at": {"$gte": d7}}, {"count": 1}))}
-    brief = _briefing(funnel, compare, customers, mrr, paying, attention, health, conv_d)
-    return out({"briefing": brief, "compare": compare, "customers": customers, "attention": attention[:60], "attention_total": len(attention), "funnel": funnel, "activity": activity,
+    checks = system_checks()
+    return out({"system": {"problems": sum(c["status"] != "ok" for c in checks), "blocking": [c["title"] for c in checks if c["status"] == "bad"]},
+                "compare": compare, "customers": customers, "attention": attention[:60], "attention_total": len(attention), "funnel": funnel, "activity": activity,
                 "signups_weekly": weeks, "top_orgs": top[:8],
                 "revenue": {"mrr_cents": mrr, "arr_cents": {c: v * 12 for c, v in mrr.items()},
                             "arpa_cents": {c: round(v / paying) for c, v in mrr.items()} if paying else {},
