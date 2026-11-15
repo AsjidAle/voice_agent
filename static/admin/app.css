@@ -1110,3 +1110,46 @@ table.dt.static tbody tr:hover { background: none; }
 .ho-compose { display: flex; gap: 8px; align-items: flex-end; padding: 10px 12px; border-top: 1px solid var(--line); background: var(--panel); }
 .ho-compose textarea { flex: 1; min-height: 40px; max-height: 120px; resize: none; }
 .tx-row.human .tx-bubble { background: color-mix(in srgb, #7b4dff 14%, var(--panel)); border-color: color-mix(in srgb, #7b4dff 35%, transparent); }
+
+/* ---------- interaction states: quiet and consistent everywhere ---------- */
+.btn { transition: background-color .12s ease, border-color .12s ease, color .12s ease, box-shadow .12s ease; }
+.btn:hover { border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); background: color-mix(in srgb, var(--ink) 4%, var(--panel)); }
+.btn:active:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, var(--panel)); }
+.btn.primary:hover { background: color-mix(in srgb, var(--accent) 88%, #000); border-color: color-mix(in srgb, var(--accent) 88%, #000); }
+.btn.primary:active:not(:disabled) { background: color-mix(in srgb, var(--accent) 80%, #000); }
+.btn.ghost:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); border-color: transparent; color: var(--ink); }
+.btn.danger:hover { background: var(--bad-bg); border-color: color-mix(in srgb, var(--bad) 35%, transparent); color: var(--bad); }
+.btn:disabled:hover { background: var(--panel); border-color: var(--line); }
+.btn.primary:disabled:hover { background: var(--accent); border-color: var(--accent); }
+.btn:focus-visible { outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+input[type=text], input[type=url], input[type=tel], input[type=number], input[type=password], input[type=email], input[type=date], textarea {
+  transition: border-color .12s ease, box-shadow .12s ease, background-color .12s ease; }
+input[type=text]:hover, input[type=url]:hover, input[type=tel]:hover, input[type=number]:hover, input[type=password]:hover, input[type=email]:hover, input[type=date]:hover, textarea:hover {
+  border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+input[type=text]:focus, input[type=url]:focus, input[type=tel]:focus, input[type=number]:focus, input[type=password]:focus, input[type=email]:focus, input[type=date]:focus, textarea:focus {
+  outline: none; border-color: var(--accent); background: var(--panel); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent); }
+.ftabs button { transition: background-color .12s ease, color .12s ease; }
+.ftabs button:hover:not([aria-selected="true"]) { background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.link-btn, .auth a { text-decoration: none; }
+.link-btn:hover, .auth a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.radio-row label.inline { transition: border-color .12s ease, background-color .12s ease; }
+.radio-row label.inline:hover:not(:has(input:checked)) { border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+
+/* ---------- sign-in brand panel: solid, with a real example instead of a glow ---------- */
+.auth-brand { background: #12213f; justify-content: space-between; padding: 40px 56px; }
+.auth-brand > div:first-child { margin-top: 0; }
+.auth-copy { display: flex; flex-direction: column; gap: 16px; }
+.auth-brand h1 { font-weight: 700; }
+.auth-brand p { color: #c9d3e6; opacity: 1; }
+.auth-points li { color: #dfe6f3; }
+.auth-points .icon { background: rgba(255,255,255,.08); color: #8fb3ff; }
+.auth-logo .logo { background: #2458d6; border: 0; }
+.auth-demo { background: #fff; color: #1c2126; border-radius: 14px; padding: 16px; max-width: 420px; box-shadow: 0 1px 0 rgba(255,255,255,.06), 0 20px 50px rgba(0,0,0,.35); font-size: 13.5px; }
+.auth-demo .d-head { display: flex; align-items: center; gap: 8px; padding-bottom: 10px; margin-bottom: 10px; border-bottom: 1px solid #e8eaee; font-weight: 600; }
+.auth-demo .d-dot { width: 8px; height: 8px; border-radius: 50%; background: #1d7a46; }
+.auth-demo .d-msg { padding: 8px 12px; border-radius: 12px; margin: 6px 0; max-width: 85%; line-height: 1.4; }
+.auth-demo .d-msg.c { background: #2458d6; color: #fff; margin-left: auto; border-bottom-right-radius: 4px; }
+.auth-demo .d-msg.a { background: #f1f3f6; border-bottom-left-radius: 4px; }
+.auth-demo .d-chip { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; font-weight: 600; color: #1d7a46; background: #e5f4ea; padding: 3px 10px; border-radius: 999px; }
+.auth-foot { font-size: 12.5px; color: #8e9bb5; }
+@media (max-width: 900px) { .auth-demo, .auth-foot { display: none; } .auth-brand { padding: 24px 20px; } }
