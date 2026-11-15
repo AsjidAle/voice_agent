@@ -953,7 +953,7 @@
 
   // ---------- Business profile ----------
   var GROUPS = [
-    ["Basics", ["business_name", "phone", "email", "address", "reviews_url", "years_in_business"]],
+    ["Basics", ["business_name", "phone", "email", "reviews_url", "years_in_business", "address"]],
     ["Where you work", ["service_area", "service_radius", "outside_area_policy"]],
     ["Hours and emergencies", ["office_hours", "emergency_available", "emergency_hours", "on_call_phone", "callback_minutes"]],
     ["Services", ["services_offered", "services_not_offered", "materials_brands"]],
