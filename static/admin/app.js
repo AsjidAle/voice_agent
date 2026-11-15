@@ -2681,7 +2681,7 @@
   function renderSecurity(box, s) {
     clear(box);
     var domains = (s.domains || []).filter(function (d) { return d.indexOf("www.") !== 0; });
-    var list = h("ul.stack", { style: "list-style:none;padding:0;margin:0" });
+    var list = h("ul.sec-list");
     var add = h("input", { type: "text", placeholder: "www.yourwebsite.co.uk", "aria-label": "Add a website" });
     var flags = { allow_subdomains: !!s.allow_subdomains, allow_localhost: !!s.allow_localhost };
     function save(body, msg) {
@@ -2690,7 +2690,7 @@
     function drawList() {
       clear(list);
       domains.forEach(function (d, i) {
-        list.appendChild(h("li.spread", h("span.mono", d + "  (and www." + d + ")"),
+        list.appendChild(h("li.sec-row.domain", h("div", h("b", d), h("span.small.muted", " and www." + d)),
           h("button.btn.sm.danger", { type: "button", disabled: domains.length === 1, onclick: function (e) {
             var next = domains.slice(0, i).concat(domains.slice(i + 1));
             busy(e.currentTarget, save({ domains: next }, "Removed " + d));
@@ -2705,74 +2705,74 @@
     var atOnce = h("input", { id: ids.calls, type: "number", min: 1, max: 50, value: s.calls_at_once });
     var saveLimits = h("button.btn.primary", { type: "submit" }, "Save limits");
 
-    box.appendChild(h("section.card.stack",
-      h("h2", { style: "margin-top:0" }, "Websites allowed to use your assistant"),
-      h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."),
+    box.appendChild(h("section.card.sec-card",
+      h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
+        h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."))),
       list,
-      h("form.row", { onsubmit: function (e) {
+      h("form.sec-add", { onsubmit: function (e) {
         e.preventDefault();
         if (!add.value.trim()) return;
         busy(e.submitter || add, save({ domains: domains.concat([add.value.trim()]) }, "Website added"));
-      } }, h("div", { style: "flex:1;min-width:200px" }, add), h("button.btn", { type: "submit" }, "Add website")),
-      switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
-        save({ allow_subdomains: e.target.checked });
-      }),
-      switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
-        save({ allow_localhost: e.target.checked });
-      })));
+      } }, add, h("button.btn", { type: "submit" }, "Add website")),
+      h("div.sec-opts",
+        switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
+          save({ allow_subdomains: e.target.checked });
+        }),
+        switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
+          save({ allow_localhost: e.target.checked });
+        }))));
 
-    box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+    function meter(label, used, limit) {
+      var pct = limit ? Math.min(100, Math.round((used || 0) / limit * 100)) : 0;
+      return h("div.meter", h("div.spread", h("span.small", label), h("span.small.muted", (used || 0).toLocaleString() + " of " + (limit || 0).toLocaleString())),
+        h("div.bar" + (pct >= 90 ? ".hot" : ""), h("i", { style: "width:" + Math.max(pct, used ? 2 : 0) + "%" })));
+    }
+    function limitField(id, label, unit, input) {
+      return h("div.field", h("label", { for: id }, label), h("div.unit-input", input, h("span.unit", unit)));
+    }
+    box.appendChild(h("form.card.sec-card", { onsubmit: function (e) {
       e.preventDefault();
       busy(saveLimits, save({ daily_messages: +msgs.value, daily_call_minutes: +mins.value, calls_at_once: +atOnce.value }, "Limits saved"));
     } },
-      h("h2", { style: "margin-top:0" }, "Usage limits"),
-      h("p.muted.small", "Caps protect you from someone running up your usage. Every visitor is also limited to a few messages a minute automatically."),
-      h("div.stats",
-        h("div.stat", h("b", String(s.usage_today.messages)), h("span.muted.small", "Messages today of " + s.daily_messages)),
-        h("div.stat", h("b", String(s.usage_today.call_minutes)), h("span.muted.small", "Call minutes today of " + s.daily_call_minutes))),
-      h("div.grid2",
-        h("div.field", h("label", { for: ids.msg }, "Messages per day", h("span.help", "Chat messages and voice replies together")), msgs),
-        h("div.field", h("label", { for: ids.min }, "Call minutes per day"), mins),
-        h("div.field", h("label", { for: ids.calls }, "Calls at the same time"), atOnce)),
-      h("div.row.end", saveLimits)));
+      h("div.card-head", h("div", h("h2", "Usage limits"),
+        h("p.muted.small", "Daily caps stop anyone running up your usage. Each visitor is also limited to a few messages a minute automatically."))),
+      h("div.sec-meters", meter("Messages today", s.usage_today.messages, s.daily_messages),
+        meter("Call minutes today", s.usage_today.call_minutes, s.daily_call_minutes)),
+      h("div.sec-limits",
+        limitField(ids.msg, "Messages per day", "messages", msgs),
+        limitField(ids.min, "Call minutes per day", "minutes", mins),
+        limitField(ids.calls, "Calls at the same time", "calls", atOnce)),
+      h("p.small.muted", { style: "margin:0" }, "Messages include chat replies and voice replies."),
+      h("div.card-foot", h("span"), saveLimits)));
 
     var events = s.events || [];
-    box.appendChild(h("section.card.stack",
-      h("h2", { style: "margin-top:0" }, "Blocked and limited requests (last 7 days)"),
-      events.length ? h("div.stack", events.map(function (ev) {
+    box.appendChild(h("section.card.sec-card",
+      h("div.card-head", h("div", h("h2", "Blocked and limited requests"), h("p.muted.small", "The last 7 days."))),
+      events.length ? h("ul.sec-list", events.map(function (ev) {
         var allow = ev.kind === "origin_blocked" && ev.detail && ev.detail !== "(none)" && ev.detail !== "localhost" && ev.detail !== "127.0.0.1"
           ? h("button.btn.sm", { type: "button", onclick: function (e) {
               if (!confirm("Allow " + ev.detail + " to use your assistant? Only do this if it's your website.")) return;
               busy(e.currentTarget, save({ domains: domains.concat([ev.detail]) }, ev.detail + " allowed"));
             } }, "This is my website: allow it") : null;
-        return h("div.spread", h("div", h("b", EVENT_KINDS[ev.kind] || humanise(ev.kind)),
+        return h("li.sec-row", h("div", h("b", EVENT_KINDS[ev.kind] || humanise(ev.kind)),
           h("div.small.muted", (ev.detail || "") + " · " + ev.count + (ev.count === 1 ? " time" : " times") + " · last " + when(ev.last_at))), allow);
-      })) : h("p.muted", "Nothing blocked. All good.")));
+      })) : h("p.sec-ok", icon("check", 16), "Nothing blocked. All good.")));
 
-    var keyBox = h("div");
-    box.appendChild(h("section.card.stack",
-      h("h2", { style: "margin-top:0" }, "Keys"),
-      h("div.spread", h("div", h("b", "Dashboard key"), h("p.muted.small", "Change it if someone who shouldn't have it might. The old key stops working at once.")),
-        h("button.btn", { type: "button", onclick: function (e) {
-          if (!confirm("Make a new dashboard key? You'll need the new one to log in, on every device.")) return;
-          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-admin").then(function (r) {
-            token = r.admin_token; store(TOKEN_KEY, token);
-            clear(keyBox).appendChild(h("div.card.stack", h("p", "Your new dashboard key. Save it now, it's only shown once:"),
-              h("div.token.mono", r.admin_token), h("div.row", copyBtn(function () { return r.admin_token; }))));
-          }));
-        } }, "New dashboard key")),
-      h("div.spread", h("div", h("b", "Visitor sessions"), h("p.muted.small", "Each website visit gets a secure session made with your business's own secret. Reset it if a bot is replaying sessions. Real visitors won't notice: their chat window renews itself.")),
-        h("button.btn", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-session").then(function () { toast("All visitor sessions reset"); }));
-        } }, "Reset all sessions")),
-      h("div.spread", h("div", h("b", "Website key (in your install code)"), h("p.muted.small", "Change it if your install code is being used somewhere it shouldn't. You must then update the code on your website.")),
-        h("button.btn.danger", { type: "button", onclick: function (e) {
-          if (!confirm("Make a new website key? The chat stops working on your website until you paste the new install code.")) return;
-          busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-public").then(function () {
-            toast("New website key made. Copy the new code from Install."); go("install");
-          }));
-        } }, "New website key")),
-      keyBox));
+    box.appendChild(h("section.card.sec-card",
+      h("div.card-head", h("div", h("h2", "Sessions and website key"),
+        h("p.muted.small", "Use these if you think someone is misusing your assistant."))),
+      h("ul.sec-list",
+        h("li.sec-row", h("div", h("b", "Visitor sessions"), h("p.muted.small", "Each website visit gets a secure session made with your business's own secret. Reset it if a bot is replaying sessions. Real visitors won't notice: their chat window renews itself.")),
+          h("button.btn", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-session").then(function () { toast("All visitor sessions reset"); }));
+          } }, "Reset all sessions")),
+        h("li.sec-row", h("div", h("b", "Website key (in your install code)"), h("p.muted.small", "Change it if your install code is being used somewhere it shouldn't. You must then update the code on your website.")),
+          h("button.btn.danger", { type: "button", onclick: function (e) {
+            if (!confirm("Make a new website key? The chat stops working on your website until you paste the new install code.")) return;
+            busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-public").then(function () {
+              toast("New website key made. Copy the new code from Install."); go("install");
+            }));
+          } }, "New website key")))));
   }
 
   // ---------- Calls ----------
