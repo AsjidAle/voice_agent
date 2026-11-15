@@ -31,7 +31,7 @@ PROFILE_FIELDS = {
     "reviews_url":           ("Reviews link", "text", False, "Google, Trustpilot, Checkatrade..."),
     "years_in_business":     ("Years in business", "text", True, "e.g. 15"),
     "address":               ("Address", "text", True, ""),
-    "service_area":          ("Areas covered", "list", True, "Towns, counties, postcode districts or ZIP codes"),
+    "service_area":          ("Areas covered", "list", True, "Towns, counties or postcode districts"),
     "service_radius":        ("Radius from base", "text", True, "e.g. 25 miles from Leeds"),
     "outside_area_policy":   ("Outside the area", "text", False, "What to tell people outside your area"),
     "office_hours":          ("Office hours", "text", True, "e.g. Mon–Fri 8am–5pm, Sat 9am–1pm"),
@@ -44,7 +44,7 @@ PROFILE_FIELDS = {
     "materials_brands":      ("Materials and brands", "list", False, "e.g. Marley, Redland, GAF, seamless aluminium"),
     "free_estimate":         ("Free quotes / estimates", "bool", True, ""),
     "callout_fee":           ("Call-out / inspection fee", "text", True, ""),
-    "price_ranges":          ("Price ranges", "map", True, "Per service, e.g. gutter_cleaning: £80–£150 for a semi"),
+    "price_ranges":          ("Price ranges", "map", True, "A minimum and maximum for each service you offer"),
     "quote_process":         ("How quotes work", "text", False, "Visit, photos, how long it takes"),
     "deposit":               ("Deposit", "text", True, ""),
     "lead_time":             ("Typical wait before a job starts", "text", True, ""),
@@ -52,8 +52,8 @@ PROFILE_FIELDS = {
     "weather_policy":        ("Bad weather policy", "text", False, ""),
     "warranty_workmanship":  ("Workmanship guarantee", "text", True, "e.g. 10 years"),
     "warranty_manufacturer": ("Manufacturer warranty", "text", True, "e.g. up to 25 years on materials"),
-    "credentials":           ("Accreditations", "list", True, "e.g. NFRC, TrustMark, GAF Master Elite"),
-    "license_number":        ("Licence number", "text", True, "US: contractor's license"),
+    "credentials":           ("Accreditations", "list", True, "e.g. NFRC, TrustMark, Checkatrade"),
+    "license_number":        ("Licence number", "text", True, ""),
     "liability_insurance":   ("Public liability insurance", "text", True, "e.g. £5m public liability"),
     "insurance_claims_help": ("Help with insurance claims", "text", True, "What you do for customers with a claim"),
     "finance":               ("Finance options", "text", True, ""),
@@ -61,3 +61,22 @@ PROFILE_FIELDS = {
     "cleanup_policy":        ("Clean-up", "text", False, "e.g. we leave the site tidy, magnet sweep for nails"),
     "permits":               ("Permits / building regs", "text", False, ""),
 }
+
+# US wording for the owner's screen (label, help); PROFILE_FIELDS holds the UK wording
+US_FIELD_TEXT = {
+    "service_area":        ("Areas covered", "Towns, counties or ZIP codes"),
+    "service_radius":      ("Radius from base", "e.g. 25 miles from Dallas"),
+    "callout_fee":         ("Service call / inspection fee", ""),
+    "free_estimate":       ("Free estimates", ""),
+    "materials_brands":    ("Materials and brands", "e.g. GAF, Owens Corning, CertainTeed, seamless aluminum"),
+    "credentials":         ("Certifications", "e.g. GAF Master Elite, BBB A+, OSHA 30"),
+    "license_number":      ("Contractor's license number", ""),
+    "liability_insurance": ("General liability insurance", "e.g. $2M general liability"),
+    "warranty_workmanship": ("Workmanship warranty", "e.g. 10 years"),
+}
+
+
+def field_text(key, region):
+    """-> (label, help) for the owner's screen in their region."""
+    label, _kind, _sens, help_ = PROFILE_FIELDS[key]
+    return US_FIELD_TEXT.get(key, (label, help_)) if region == "us" else (label, help_)

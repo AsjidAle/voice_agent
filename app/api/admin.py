@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field as PField
 
 from .. import config, db, security
 from ..auth import tenant_for_admin
-from ..industry.fields import PROFILE_FIELDS, SERVICES
+from ..industry.fields import PROFILE_FIELDS, SERVICES, field_text
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -475,9 +475,9 @@ def owner_field(value, source_url=None):
             "confidence": 1.0, "updated_at": db.now()}
 
 
-def schema():
-    fields = [{"key": k, "label": lbl, "kind": kind, "sensitive": sens, "help": hlp}
-              for k, (lbl, kind, sens, hlp) in PROFILE_FIELDS.items()]
+def schema(region="uk"):
+    fields = [{"key": k, "label": field_text(k, region)[0], "kind": kind, "sensitive": sens, "help": field_text(k, region)[1]}
+              for k, (_lbl, kind, sens, _hlp) in PROFILE_FIELDS.items()]
     services = [{"key": k, "label": lbl, "category": cat} for k, (lbl, cat, _kw) in SERVICES.items()]
     return {"fields": fields, "services": services}
 
@@ -486,7 +486,7 @@ def schema():
 def get_profile(tenant=Depends(tenant_for_admin)):
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     return {"fields": out(doc.get("fields") or {}), "review": out(doc.get("review") or []),
-            "updated_at": out(doc.get("updated_at")), "schema": schema()}
+            "updated_at": out(doc.get("updated_at")), "schema": schema(tenant.get("region") or "uk")}
 
 
 @router.patch("/api/admin/profile")

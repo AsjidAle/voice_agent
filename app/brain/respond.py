@@ -49,6 +49,9 @@ _NOT_A_NAME = {"sorry", "pardon", "what", "why", "who", "huh", "eh", "hello", "h
 _OFFER_TAIL = re.compile(r"\s*(would you like|shall i|do you want|can i|should i)[^.?!]*(quote|details|call|book|"
                          r"arrange|take|someone|team)[^.?!]*\?\s*$", re.I)
 _UNSURE = re.compile(r"^\s*(i )?(don'?t know|dunno|not sure|no idea|skip|pass|rather not( say)?|n/?a)\b", re.I)
+# a sum the customer names: "£50", "$2k", "500 pounds", "budget is 3000"
+_AMOUNT = re.compile(r"[£$€]\s?(\d[\d,]*(?:\.\d+)?)\s?(k\b)?|\b(\d[\d,]*(?:\.\d+)?)\s?(k\b)?\s?(?:pounds|quid|dollars|bucks|euros)\b|"
+                     r"\b(?:budget|afford|spend|pay|quoted|quote was|paid)\D{0,20}?(\d[\d,]{2,}(?:\.\d+)?)\s?(k\b)?", re.I)
 _QUESTION = re.compile(r"\?\s*$|^(what|when|where|how|why|who|which|do|does|did|can|could|is|are|will|would|should)\b", re.I)
 
 # ---------- conversations ----------
@@ -219,6 +222,9 @@ class _Turn:
         trap = self.trap()
         if trap:
             return trap
+        r = self.price_outside()
+        if r:
+            return r
         intent, score, by = classify(self.text, self.vec)
         hit = bank.match(self.tenant["_id"], self.text, self.vec)
         if intent in ("greeting", "smalltalk", "goodbye") and (by == "keyword" or not hit):
@@ -367,6 +373,8 @@ class _Turn:
         svc = _service_in(self.text)
         ranges = self.fields.get("price_ranges") or {}
         offer = self.fill(" Would you like a {v_quote}?")
+        if svc:
+            self.state["price_svc"] = svc
         if svc and ranges.get(svc):
             entry = next(e for e in pack.PACK if e["template_key"] == f"price_{svc}")
             text = pack.fill_template(entry["answer"], self.fields, self.region)
@@ -379,6 +387,33 @@ class _Turn:
         self.state["offer"] = "quote"
         text = self.fill(entry["answer"])
         return self.fact_reply(text if text.endswith("?") else text + offer, [])
+
+    def price_outside(self):
+        """The customer names a price or budget outside the owner's range for that service: don't haggle,
+        get the team on it straight away (put through on a call when forwarding allows, otherwise a callback)."""
+        amount = _amount_in(self.text)
+        if amount is None:
+            return None
+        last = next((m["text"] for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent" and m.get("text")), "")
+        svc = _service_in(self.text) or self.state.get("price_svc") or (_service_in(last) if _AMOUNT.search(last) else None)
+        if not svc:
+            return None
+        rng = (self.fields.get("price_ranges") or {}).get(svc)
+        lo, hi = price_bounds(rng)
+        if (lo is None or amount >= lo) and (hi is None or amount <= hi):
+            return None
+        said = pack.placeholder(f"price_ranges.{svc}", self.fields, self.region)
+        line = (f"That's outside our usual range for {pack._say(svc)} ({said}), "
+                "so it's best the team talks it through with you directly.")
+        lead = self.state.setdefault("lead", {})
+        lead["job"] = f"{pack.SERVICES[svc][0]}, price outside usual range ({said}): {self.text[:160]}"
+        lead.setdefault("urgency", "soon")
+        if self.kind == "voice":
+            fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
+            forwarding.record(self.tenant, self.conv, "human", {**fw, "reason": "Price outside usual range"}, self.dry)
+            if fw["decision"] == "forward":
+                return self.forward_reply(f"{line} I'm putting you through to them now.", fw)
+        return self.start_flow("quote", f"{line} I'll get them to call you straight away.")
 
     def area_fact(self):
         areas = self.fields.get("service_area") or []
@@ -1034,6 +1069,34 @@ def _summary(lead, urgency, region):
 
 def _spoken_phone(phone):
     return " ".join(re.sub(r"\D", "", phone))
+
+
+def _num(n, k):
+    v = float(n.replace(",", ""))
+    return v * 1000 if k else v
+
+
+def _amount_in(text):
+    m = _AMOUNT.search(text or "")
+    if not m:
+        return None
+    g = m.groups()
+    for n, k in ((g[0], g[1]), (g[2], g[3]), (g[4], g[5])):
+        if n:
+            return _num(n, k)
+    return None
+
+
+def price_bounds(text):
+    """"£80 to £150 for a semi" -> (80, 150); "from £1,200" -> (1200, None); "up to $500" -> (None, 500)."""
+    nums = [_num(n, k) for n, k in re.findall(r"(\d[\d,]*(?:\.\d+)?)\s?(k\b)?", str(text or ""), re.I)]
+    if not nums:
+        return None, None
+    if re.match(r"\s*up to", str(text), re.I):
+        return None, nums[0]
+    if len(nums) == 1:
+        return (nums[0], None) if re.match(r"\s*from", str(text), re.I) else (nums[0], nums[0])
+    return min(nums[:2]), max(nums[:2])
 
 
 def _service_in(text):

@@ -1220,3 +1220,32 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
   .sec-meters, .sec-limits { grid-template-columns: 1fr; }
   .sec-row { flex-direction: column; align-items: flex-start; }
 }
+
+/* price ranges: minimum and maximum per service */
+.pr-head, .pr-row { display: grid; grid-template-columns: minmax(140px, 280px) minmax(90px, 170px) auto minmax(90px, 170px); justify-content: start; gap: 10px; align-items: center; }
+.pr-head { font-size: 12px; color: var(--mut); font-weight: 600; margin: 4px 0 2px; }
+.pr-head + .pr-row { border-top: 0; }
+.pr-row { padding: 6px 0; border-top: 1px solid var(--line); }
+.pr-label { font-size: 14px; }
+.pr-to { color: var(--mut); font-size: 13px; }
+.cur-input { position: relative; }
+.cur-input .cur { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--mut); font-size: 14px; pointer-events: none; }
+.cur-input input { padding-left: 26px; }
+@media (max-width: 560px) {
+  .pr-head { display: none; }
+  .pr-row { grid-template-columns: 1fr auto 1fr; }
+  .pr-label { grid-column: 1 / -1; font-weight: 550; }
+}
+
+/* wait before a job starts: job, from, to, unit */
+.wt-head, .wt-row { display: grid; grid-template-columns: minmax(140px, 2fr) minmax(64px, .8fr) auto minmax(64px, .8fr) minmax(110px, 1fr) 34px; gap: 8px; align-items: center; }
+.wt-head { font-size: 12px; color: var(--mut); font-weight: 600; margin: 4px 0; }
+.wt-row { margin-bottom: 8px; }
+.wt-rows > .btn { margin-top: 2px; }
+.wt-del { padding: 6px; justify-content: center; }
+@media (max-width: 560px) {
+  .wt-head { display: none; }
+  .wt-row { grid-template-columns: 1fr auto 1fr 34px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .wt-row > input:first-child { grid-column: 1 / -1; }
+  .wt-row > select, .wt-row > .rs { grid-column: 1 / 4; }
+}

@@ -1005,6 +1005,7 @@
           if (!Object.keys(edits).length) viewProfile();       // fresh badges and review list
         });
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
+        else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
         else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
@@ -1019,7 +1020,7 @@
   var MULTILINE_TEXT = { job_duration: "Small repairs: usually the same day\nRe-roof on a 3-bed semi: 3 to 5 days\nFlat garage roof: 1 day" };
 
   // fields that need the full width (sentences, lists); everything else pairs up on wider screens
-  var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, callout_fee: 1, quote_process: 1, job_duration: 1,
+  var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, quote_process: 1, lead_time: 1, job_duration: 1,
     weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
 
   /** Office hours: a day-by-day summary with an "Edit hours" popup (the same weekly editor as online booking). */
@@ -1213,18 +1214,102 @@
   function pricesField(def, field, offered, services, mark) {
     var prices = Object.assign({}, (field && field.value) || {});
     var keys = (offered && offered.value) || [];
+    var cur = me && me.region === "us" ? "$" : "£";
     var wrap = h("div.field");
     wrap.appendChild(fieldHead(def, field, uid()));
     var list = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || prices[s.key]; });
     if (!list.length) wrap.appendChild(h("p.muted.small", "Tick the services you offer above and save, then add rough price ranges here."));
-    wrap.appendChild(h("div.grid2", list.map(function (s) {
-      var id = uid();
-      return h("div", h("label", { for: id, style: "font-weight:400" }, s.label),
-        h("input", { id: id, type: "text", value: prices[s.key] || "", placeholder: me && me.region === "us" ? "e.g. $150–$250" : "e.g. £80–£150",
-          oninput: function (e) { prices[s.key] = e.target.value; mark(def.key, Object.assign({}, prices), wrap); } }));
-    })));
-    wrap.appendChild(h("p.help", "Your assistant always adds that the final price is confirmed after an inspection."));
+    else wrap.appendChild(h("div.pr-head", h("span"), h("span", "Minimum"), h("span"), h("span", "Maximum")));
+    list.forEach(function (s) {
+      var r = priceRange(prices[s.key]), lo, hi;
+      var update = function () {
+        var a = lo.value.trim(), b = hi.value.trim();
+        prices[s.key] = a && b ? cur + a + " to " + cur + b : a ? "from " + cur + a : b ? "up to " + cur + b : "";
+        if (!prices[s.key]) delete prices[s.key];
+        mark(def.key, Object.assign({}, prices), wrap);
+      };
+      var money = function (v, label) {
+        return h("input", { type: "text", inputmode: "decimal", value: v, placeholder: "–", "aria-label": s.label + " " + label,
+          oninput: function (e) { e.target.value = e.target.value.replace(/[^\d.,]/g, ""); update(); } });
+      };
+      lo = money(r.min, "minimum"); hi = money(r.max, "maximum");
+      wrap.appendChild(h("div.pr-row", h("span.pr-label", s.label),
+        h("div.cur-input", h("span.cur", cur), lo), h("span.pr-to", "to"), h("div.cur-input", h("span.cur", cur), hi)));
+    });
+    wrap.appendChild(h("p.help", "Your assistant gives these as a guide and says the final price is confirmed after an inspection. "
+      + "If a customer mentions a price or budget outside the range, it gets the team to call them straight away."));
     return wrap;
+  }
+
+  /** Wait before a job starts: one row per kind of job, from / to and a unit, saved as a sentence the assistant can say
+   *  ("within a week for repairs and 3 to 5 weeks for new roofs"). */
+  var WAIT_UNITS = ["hours", "days", "weeks", "months"];
+  function waitField(def, field, mark) {
+    var wrap = h("div.field"), rows = h("div.wt-rows"), id = uid();
+    var items = parseWaits(field && field.value);
+    if (!items.length) items = [{ job: "", min: "", max: "", unit: "days" }];
+    function save() {
+      var parts = items.map(waitText).filter(Boolean);
+      mark(def.key, parts.length > 1 ? parts.slice(0, -1).join(", ") + " and " + parts[parts.length - 1] : parts[0] || "", wrap);
+    }
+    function draw() {
+      rows.innerHTML = "";
+      rows.appendChild(h("div.wt-head", h("span", "Kind of job"), h("span", "From"), h("span"), h("span", "To"), h("span", "Unit"), h("span")));
+      items.forEach(function (it, i) {
+        var num = function (k, label) {
+          return h("input", { type: "text", inputmode: "decimal", value: it[k], placeholder: "–", "aria-label": label,
+            oninput: function (e) { e.target.value = e.target.value.replace(/[^\d.]/g, ""); it[k] = e.target.value; save(); } });
+        };
+        var unit = h("select", { "aria-label": "Unit", onchange: function (e) { it.unit = e.target.value; save(); } },
+          WAIT_UNITS.map(function (u) { return h("option", { value: u }, u.charAt(0).toUpperCase() + u.slice(1)); }));
+        unit.value = it.unit;
+        rows.appendChild(h("div.wt-row",
+          h("input", { type: "text", id: i ? null : id, value: it.job, placeholder: i ? "e.g. New roofs" : "e.g. Repairs", "aria-label": "Kind of job",
+            oninput: function (e) { it.job = e.target.value; save(); } }),
+          num("min", "From"), h("span.pr-to", "to"), num("max", "To"), unit,
+          h("button.btn.sm.ghost.wt-del", { type: "button", "aria-label": "Remove", title: "Remove", disabled: items.length < 2,
+            onclick: function () { items.splice(i, 1); draw(); save(); } }, icon("x", 14))));
+      });
+      rows.appendChild(h("button.btn.sm", { type: "button", onclick: function () {
+        items.push({ job: "", min: "", max: "", unit: "weeks" }); draw();
+      } }, icon("plus", 14), " Add another kind of job"));
+    }
+    wrap.appendChild(fieldHead({ label: def.label, help: "A rough range for each kind of job. Fill in only \"To\" to say \"within\", e.g. within 2 days." }, field, id));
+    wrap.appendChild(rows);
+    draw();
+    return wrap;
+  }
+
+  function waitText(it) {
+    var a = parseFloat(it.min), b = parseFloat(it.max), u = it.unit || "days";
+    var one = function (n) { return n === 1 ? (u === "hours" ? "an " : "a ") + u.slice(0, -1) : n + " " + u; };
+    var t = a && b && a !== b ? a + " to " + b + " " + u : b && !a ? "within " + one(b) : a || b ? one(a || b) : "";
+    var job = (it.job || "").trim().replace(/\.$/, "");
+    return t && job ? t + " for " + job.charAt(0).toLowerCase() + job.slice(1) : t;
+  }
+
+  // "Repairs within a week, new roofs usually 3 to 5 weeks" -> rows
+  function parseWaits(text) {
+    var out = [];
+    String(text || "").replace(/\b(an?|one)\s+(hour|day|week|month)/gi, "1 $2").split(/\s*(?:;|,|\band\b(?=[^,;]*\d))\s*/i).forEach(function (seg) {
+      var m = seg.match(/(\d+(?:\.\d+)?)\s*(?:to|-|–)?\s*(\d+(?:\.\d+)?)?\s*(hour|day|week|month)s?/i);
+      if (!m) return;
+      var within = /\b(within|up to|under|less than)\b/i.test(seg);
+      var job = seg.replace(m[0], "").replace(/\b(within|up to|under|less than|usually|typically|about|around|roughly|takes?|is|are|for)\b/gi, "")
+        .replace(/[:.]/g, "").replace(/\s+/g, " ").trim();
+      out.push({ job: job ? job.charAt(0).toUpperCase() + job.slice(1) : "", min: within && !m[2] ? "" : m[1], max: m[2] || (within ? m[1] : ""),
+        unit: m[3].toLowerCase() + "s" });
+    });
+    return out;
+  }
+
+  // "£80 to £150 for a semi" / "from £1,200" / "up to $500" -> {min, max} (digits only, for the boxes)
+  function priceRange(text) {
+    var t = String(text || ""), n = (t.match(/\d[\d,]*(?:\.\d+)?\s*k?/gi) || []).map(function (x) {
+      x = x.replace(/[,\s]/g, ""); return /k$/i.test(x) ? String(parseFloat(x) * 1000) : x;
+    });
+    if (/^\s*up to/i.test(t)) return { min: "", max: n[0] || "" };
+    return { min: n[0] || "", max: /^\s*from/i.test(t) && n.length < 2 ? "" : n[1] || "" };
   }
 
   function show(v) {
