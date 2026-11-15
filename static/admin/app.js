@@ -516,7 +516,6 @@
         field("s-pw", "Password", pw, "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
-        h("p.small.muted.center", "14 days free."),
         h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), "."));
       var err = formError(form);
