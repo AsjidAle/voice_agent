@@ -3808,7 +3808,8 @@
           h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
           h("div.plan-price", p.contact_sales ? h("b", "Custom") : [
             interval === "year" && p.price && p.price.month * 12 > price ? h("s.plan-was", { "aria-label": "was " + money(p.price.month * 12, p.currency) }, money(p.price.month * 12, p.currency)) : null,
-            h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month")]),
+            h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month"),
+            interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null]),
           btn,
           h("ul.plan-feats", (p.features || []).map(function (f) { return h("li", icon("check", 14), labels[f] || humanise(f)); }),
             limitLine("messages a month", p.limits.messages_per_month), limitLine("call minutes a month", p.limits.call_minutes_per_month),

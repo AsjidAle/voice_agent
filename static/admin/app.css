@@ -797,9 +797,13 @@ body.nav-mini .side .acct[aria-expanded="true"]::after { display: none; }
 .tc-chip { flex: none; font: inherit; font-size: 12.5px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; white-space: nowrap; max-width: 320px; overflow: hidden; text-overflow: ellipsis; }
 .tc-chip b { color: var(--accent); font-weight: 600; }
 .tc-chip:hover { border-color: var(--accent); background: var(--soft); }
-.tc-compose { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--line); border-radius: 14px; padding: 6px 6px 6px 12px; background: var(--bg); transition: border-color .15s, box-shadow .15s; }
-.tc-compose:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 15%, transparent); }
-.tc-compose textarea.tc-input { flex: 1; min-height: 24px; max-height: 140px; border: 0; background: transparent; padding: 6px 0; resize: none; outline: none; box-shadow: none; line-height: 1.4; }
+.tc-compose { display: flex; gap: 8px; align-items: flex-end; border: 1px solid var(--line); border-radius: 14px; padding: 7px 7px 7px 16px; background: var(--panel); cursor: text;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .04); transition: border-color .15s, box-shadow .15s; }
+.tc-compose:hover { border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+.tc-compose:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 16%, transparent); }
+.tc-compose textarea.tc-input, .tc-compose textarea.tc-input:hover, .tc-compose textarea.tc-input:focus { flex: 1; min-height: 24px; max-height: 140px; border: 0; background: transparent; padding: 7px 0; resize: none; outline: none; box-shadow: none; line-height: 1.45; }
+.tc-input::placeholder { color: var(--mut); opacity: .75; transition: opacity .15s, transform .15s; }
+.tc-input:focus::placeholder { opacity: .4; transform: translateX(3px); }
 .tc-send { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: 0; border-radius: 10px; background: var(--accent); color: var(--accent-ink); cursor: pointer; }
 .tc-send:disabled { opacity: .5; cursor: default; }
 .tc-hint { margin: 6px 2px 0; font-size: 11.5px; color: var(--mut); }
@@ -1082,7 +1086,8 @@ table.dt.static tbody tr:hover { background: none; }
 .plan-tag { margin: 0; min-height: 36px; }
 .plan-badge { position: absolute; top: -11px; left: 20px; font-size: 11px; font-weight: 700; background: var(--accent); color: var(--accent-ink); padding: 3px 10px; border-radius: 999px; }
 .plan-price b { font-size: 28px; letter-spacing: -.02em; }
-.plan-was { color: var(--mut); font-size: 16px; margin-right: 6px; text-decoration-thickness: 1.5px; }
+.plan-was { color: var(--mut); font-size: 24px; font-weight: 600; letter-spacing: -.02em; margin-right: 8px; text-decoration-thickness: 2px; }
+.plan-save { display: block; margin-top: 4px; color: var(--ok); font-size: 13px; font-weight: 600; }
 .plan-feats { list-style: none; margin: 6px 0 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; }
 .plan-feats li { display: flex; gap: 8px; align-items: flex-start; }
 .plan-feats .icon { color: var(--ok); margin-top: 2px; }
