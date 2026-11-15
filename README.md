@@ -45,6 +45,7 @@ llama-server -m models/llm/Qwen3-1.7B-Q4_K_M.gguf --port 8081 -c 4096 -t 8 -ngl 
 Contracts for every collection and module are in [app/models.py](app/models.py), and the HTTP routes in [app/main.py](app/main.py).
 
 **Billing, coupons, referrals and the platform admin** (plans and feature entitlements, Stripe / Paddle / manual payments, discount codes, the referral program, and the operator UI at `/platform/`): see [docs/billing.md](docs/billing.md).
+**Crypto payments (planned):** how each payment is matched to the business that made it, processors, renewals and phases: see [docs/crypto-payments.md](docs/crypto-payments.md).
 
 **Measured on an M1 Pro, CPU only** (real site: 94 pages, 58 approved answers; llama.cpp `-ngl 0 -t 8`):
 

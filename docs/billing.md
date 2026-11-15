@@ -190,3 +190,8 @@ With Stripe or Paddle active, a new business starts with billing status `pending
 adds a card at checkout, which starts the 14-day trial (Stripe: `trial_period_days` + `payment_method_collection=always`;
 Paddle: set the trial on the price in Paddle). The card is first charged when the trial ends unless they cancel. In manual
 (test) mode the trial starts straight away.
+
+## Crypto payments (planned)
+
+See [crypto-payments.md](crypto-payments.md): one unique payment address per invoice so every payment is matched to its
+business, a hosted processor first (NOWPayments or Coinbase Commerce), invoice-based renewals.
