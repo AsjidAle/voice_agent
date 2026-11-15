@@ -225,6 +225,7 @@ def me(tenant=Depends(tenant_for_admin)):
         pages=db.pages.count_documents({"tenant_id": tid}),
         unanswered_open=db.unanswered.count_documents({"tenant_id": tid, "status": "open"}),
         leads=db.leads.count_documents({"tenant_id": tid}),
+        leads_new=db.leads.count_documents({"tenant_id": tid, "status": {"$in": [None, "new"]}}),
         conversations=db.conversations.count_documents({"tenant_id": tid}),
         review=len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or []),
     )
@@ -578,9 +579,35 @@ def approve_pack(tenant=Depends(tenant_for_admin)):
 
 @router.get("/api/admin/unanswered")
 def list_unanswered(status: str = "open", tenant=Depends(tenant_for_admin)):
-    items = db.unanswered.find({"tenant_id": tenant["_id"], "status": status}).sort(
-        [("count", -1), ("last_at", -1)]).limit(200)
-    return {"unanswered": out(list(items))}
+    tid = tenant["_id"]
+    items = list(db.unanswered.find({"tenant_id": tid, "status": status}, {"vector": 0}).sort(
+        [("count", -1), ("last_at", -1)]).limit(200))
+    answers = {a["_id"]: a for a in db.answer_bank.find(
+        {"tenant_id": tid, "_id": {"$in": [i["answer_id"] for i in items if i.get("answer_id")]}}, {"answer": 1})}
+    for i in items:
+        if i.get("answer_id") in answers:
+            i["answer"] = answers[i["answer_id"]].get("answer")
+    counts = {r["_id"]: r["n"] for r in db.unanswered.aggregate([
+        {"$match": {"tenant_id": tid}}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}])}
+    return {"unanswered": out(items), "counts": counts}
+
+
+class IdsIn(BaseModel):
+    ids: list[str] = PField(min_length=1, max_length=200)
+
+
+@router.post("/api/admin/unanswered/dismiss")
+def dismiss_many(body: IdsIn, tenant=Depends(tenant_for_admin)):
+    r = db.unanswered.update_many({"tenant_id": tenant["_id"], "_id": {"$in": body.ids}, "status": "open"},
+                                  {"$set": {"status": "dismissed"}})
+    return {"dismissed": r.modified_count}
+
+
+@router.post("/api/admin/unanswered/{item_id}/reopen")
+def reopen_unanswered(item_id: str, tenant=Depends(tenant_for_admin)):
+    owned(db.unanswered, item_id, tenant)
+    db.unanswered.update_one({"_id": item_id}, {"$set": {"status": "open"}})
+    return {"ok": True}
 
 
 @router.post("/api/admin/unanswered/{item_id}/answer")
@@ -607,21 +634,55 @@ def dismiss_unanswered(item_id: str, tenant=Depends(tenant_for_admin)):
 
 # ---------- inbox ----------
 
+LEAD_STATUSES = ("new", "contacted", "quoted", "won", "lost")
+
+
+class LeadPatch(BaseModel):
+    status: Literal["new", "contacted", "quoted", "won", "lost"] | None = None
+    note: str | None = PField(None, max_length=1000)
+
+
 @router.get("/api/admin/leads")
 def list_leads(tenant=Depends(tenant_for_admin)):
-    items = db.leads.find({"tenant_id": tenant["_id"]}).sort("created_at", -1).limit(200)
-    return {"leads": out(list(items))}
+    items = list(db.leads.find({"tenant_id": tenant["_id"]}).sort("created_at", -1).limit(500))
+    for l in items:
+        l.setdefault("status", "new")
+    return {"leads": out(items), "statuses": list(LEAD_STATUSES)}
+
+
+@router.patch("/api/admin/leads/{lead_id}")
+def update_lead(lead_id: str, body: LeadPatch, tenant=Depends(tenant_for_admin)):
+    """Move a lead along the pipeline and/or add a note (kept with who-said-when, newest last)."""
+    owned(db.leads, lead_id, tenant)
+    change = {}
+    if body.status:
+        change["$set"] = {"status": body.status, "status_at": db.now()}
+    if body.note and body.note.strip():
+        change["$push"] = {"notes": {"text": body.note.strip(), "at": db.now()}}
+    if change:
+        db.leads.update_one({"_id": lead_id}, change)
+    lead = db.leads.find_one({"_id": lead_id})
+    lead.setdefault("status", "new")
+    return out(lead)
 
 
 @router.get("/api/admin/conversations")
 def list_conversations(tenant=Depends(tenant_for_admin)):
-    items = db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(100)
+    items = db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(300)
     result = []
     for c in items:
         msgs = c.get("messages") or []
         first_user = next((m["text"] for m in msgs if m.get("role") == "user"), "")
+        paths = {}
+        for m in msgs:
+            if m.get("role") != "user" and m.get("path"):
+                paths[m["path"]] = paths.get(m["path"], 0) + 1
+        last = msgs[-1] if msgs else {}
         result.append({"_id": c["_id"], "channel": c.get("channel"), "outcome": c.get("outcome"),
                        "lead_id": c.get("lead_id"), "messages": len(msgs), "preview": first_user[:140],
+                       "last": {"role": last.get("role"), "text": (last.get("text") or "")[:140]},
+                       "turns": sum(1 for m in msgs if m.get("role") == "user"), "paths": paths,
+                       "name": ((c.get("state") or {}).get("lead") or {}).get("name"),
                        "created_at": c.get("created_at"), "updated_at": c.get("updated_at")})
     return {"conversations": out(result)}
 

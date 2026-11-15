@@ -504,6 +504,9 @@
     arrow: "M9 6l6 6-6 6",
     clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
     x: "M6 6l12 12M18 6 6 18",
+    search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3",
+    download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+    back: "M15 18l-6-6 6-6",
     refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
     volume: "M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
     edit: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3",
@@ -1062,60 +1065,323 @@
     return form;
   }
 
+  // ---------- Inbox building blocks (leads, calls, conversations, unanswered) ----------
+  function initials(name) {
+    var p = String(name || "").trim().split(/\s+/).filter(Boolean);
+    return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "?";
+  }
+  function avatarEl(name, cls) { return h("span.av" + (cls ? "." + cls : ""), { "aria-hidden": "true" }, initials(name)); }
+  var CHANNEL = { chat: ["Chat", "chat"], voice: ["Voice", "wave"], web_call: ["Call", "phone"], phone: ["Phone", "phone"] };
+  function channelEl(ch) {
+    var c = CHANNEL[ch] || [humanise(ch || "chat"), "chat"];
+    return h("span.chan", icon(c[1], 13), c[0]);
+  }
+  function searchBox(placeholder, oninput) {
+    var inp = h("input", { type: "search", placeholder: placeholder, "aria-label": placeholder, oninput: function () { oninput(inp.value.trim().toLowerCase()); } });
+    return h("label.search", icon("search", 16), inp);
+  }
+  /** Filter tabs with counts: items = [[key, label, count]]. */
+  function filterTabs(items, current, onpick) {
+    return h("div.ftabs", { role: "tablist" }, items.map(function (it) {
+      return h("button", { type: "button", role: "tab", "aria-selected": String(it[0] === current), onclick: function () { onpick(it[0]); } },
+        it[1], it[2] != null ? h("span.fcount", String(it[2])) : null);
+    }));
+  }
+  function emptyState(ic, title, text, action) {
+    return h("div.empty-state", h("span.es-ic", icon(ic, 22)), h("b", title), h("p.muted.small", text), action || null);
+  }
+  function downloadCsv(name, rows) {
+    var csv = rows.map(function (r) {
+      return r.map(function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(",");
+    }).join("\n");
+    var a = h("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  /** Slide-over panel from the right. -> {body, close}. Closed on Esc, the backdrop, or a route change. */
+  function drawer(title, sub, actions) {
+    var prevFocus = document.activeElement;
+    var closeBtn = h("button.icon-btn", { type: "button", "aria-label": "Close", onclick: close }, icon("x", 18));
+    var body = h("div.dr-body");
+    var panel = h("aside.drawer", { role: "dialog", "aria-modal": "true", "aria-label": typeof title === "string" ? title : "Details", tabindex: "-1" },
+      h("div.dr-head", h("div.grow", title, sub ? h("div.dr-sub", sub) : null), actions || null, closeBtn), body);
+    var wrap = h("div.dr-wrap", h("div.dr-backdrop", { onclick: close }), panel);
+    function onKey(e) { if (e.key === "Escape") close(); }
+    function close() {
+      document.removeEventListener("keydown", onKey);
+      wrap.classList.remove("open");
+      setTimeout(function () { wrap.remove(); }, 200);
+      if (prevFocus && prevFocus.focus) prevFocus.focus({ preventScroll: true });
+    }
+    document.addEventListener("keydown", onKey);
+    document.body.appendChild(wrap);
+    requestAnimationFrame(function () { wrap.classList.add("open"); panel.focus(); });
+    cleanups.push(close);
+    return { body: body, close: close };
+  }
+  function transcriptEl(messages, opts) {
+    opts = opts || {};
+    if (!messages || !messages.length) return h("p.muted.small", "Nothing was said.");
+    return h("div.tx", messages.map(function (m) {
+      var user = m.role === "user", info = !user && m.path ? pathInfo(m.path) : null;
+      return h("div.tx-row" + (user ? ".user" : ".agent"),
+        h("div.tx-bubble", m.text),
+        h("div.tx-meta", user ? (opts.who || "Customer") : "Assistant", m.at ? " · " + timeOnly(m.at) : "",
+          info ? h("span.path-pill." + info[1], info[0]) : null));
+    }));
+  }
+  function timeOnly(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
+  function dayAndTime(iso) {
+    var d = new Date(iso); if (isNaN(d)) return "";
+    var today = new Date(), y = new Date(); y.setDate(today.getDate() - 1);
+    var day = d.toDateString() === today.toDateString() ? "Today" : d.toDateString() === y.toDateString() ? "Yesterday"
+      : d.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+    return day + ", " + timeOnly(iso);
+  }
+  function kpiRow(items) {
+    return h("div.kpis.slim", items.map(function (k) {
+      return h("div.kpi", h("div.kpi-top", h("span.muted.small", k[0]), h("span.kpi-ic", icon(k[2], 15))), h("div.kpi-val", String(k[1])),
+        k[3] ? h("div.kpi-foot", h("span.muted.small", k[3])) : null);
+    }));
+  }
+
   // ---------- Unanswered ----------
   function viewUnanswered() {
-    var list = h("div");
-    main.appendChild(h("div", header("Questions I couldn't answer", "Answer once and your assistant knows it from then on."), list));
+    var status = "open", query = "", sort = "count", selected = {}, data = { unanswered: [], counts: {} };
+    var tabsBox = h("div"), listBox = h("div"), bulk = h("div.bulk", { hidden: true });
+    var sortSel = h("select", { "aria-label": "Sort", onchange: function () { sort = sortSel.value; draw(); } },
+      h("option", { value: "count" }, "Most asked"), h("option", { value: "recent" }, "Newest first"));
+    main.appendChild(h("div",
+      header("Unanswered questions", "Questions your assistant couldn't answer. Answer once and it knows from then on."),
+      h("div.card.table-card",
+        h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search questions", function (q) { query = q; draw(); }), h("div.tb-select", sortSel))),
+        bulk, listBox)));
+
     function load() {
-      api("GET", "/api/admin/unanswered").then(function (data) {
-        clear(list);
-        if (!data.unanswered.length) list.appendChild(h("p.empty", "All caught up. New questions will show up here."));
-        data.unanswered.forEach(function (u) {
-          var id = uid(), ta = h("textarea", { id: id, rows: 2 });
-          var save = h("button.btn.primary.sm", { type: "submit" }, "Save answer");
-          list.appendChild(h("form.card", { onsubmit: function (e) {
-            e.preventDefault();
-            if (!ta.value.trim()) return ta.focus();
-            busy(save, api("POST", "/api/admin/unanswered/" + u._id + "/answer", { answer: ta.value }).then(function () {
-              toast("Added to your Answer Bank"); load(); refreshMe();
-            }));
-          } },
-            h("div.spread", h("h3", "“" + u.question + "”"),
-              h("span.muted.small", "Asked " + (u.count || 1) + "× · last " + when(u.last_at))),
-            h("label.small", { for: id }, "Your answer"), ta,
-            h("div.row.end", { style: "margin-top:8px" },
-              h("button.btn.sm", { type: "button", onclick: function (e) {
-                busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/dismiss").then(function () { load(); refreshMe(); }));
-              } }, "Dismiss"), save)));
-        });
-      }).catch(fail);
+      api("GET", "/api/admin/unanswered?status=" + status).then(function (d) { data = d; selected = {}; draw(); refreshMe().catch(function () {}); }).catch(fail);
+    }
+    function draw() {
+      var c = data.counts || {};
+      clear(tabsBox).appendChild(filterTabs([["open", "Open", c.open || 0], ["answered", "Answered", c.answered || 0], ["dismissed", "Dismissed", c.dismissed || 0]],
+        status, function (s) { status = s; load(); }));
+      var items = data.unanswered.filter(function (u) { return !query || u.question.toLowerCase().indexOf(query) !== -1 || (u.answer || "").toLowerCase().indexOf(query) !== -1; });
+      items.sort(sort === "count" ? function (a, b) { return (b.count || 1) - (a.count || 1) || (b.last_at > a.last_at ? 1 : -1); }
+        : function (a, b) { return b.last_at > a.last_at ? 1 : -1; });
+      clear(listBox);
+      drawBulk();
+      if (!items.length) {
+        listBox.appendChild(status === "open" && !query
+          ? emptyState("check", "All caught up", "When a customer asks something your assistant doesn't know, it lands here so you can add the answer.")
+          : emptyState("search", query ? "No matches" : "Nothing here", query ? "Try a different search." : "Nothing in this list yet."));
+        return;
+      }
+      if (status === "open") {
+        var all = h("input", { type: "checkbox", "aria-label": "Select all", checked: items.every(function (u) { return selected[u._id]; }), onchange: function () {
+          items.forEach(function (u) { if (all.checked) selected[u._id] = true; else delete selected[u._id]; }); draw();
+        } });
+        listBox.appendChild(h("div.uq-head", all, h("span.small.muted", items.length + " question" + (items.length > 1 ? "s" : "") + " waiting")));
+      }
+      listBox.appendChild(h("ul.uq-list", items.map(row)));
+    }
+    function drawBulk() {
+      var ids = Object.keys(selected);
+      bulk.hidden = !ids.length || status !== "open";
+      clear(bulk).appendChild(h("div.row", h("b.small", ids.length + " selected"), h("span.grow"),
+        h("button.btn.sm.ghost", { type: "button", onclick: function () { selected = {}; draw(); } }, "Clear"),
+        h("button.btn.sm", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/unanswered/dismiss", { ids: ids }).then(function (r) { toast(r.dismissed + " dismissed"); load(); }));
+        } }, "Dismiss selected")));
+    }
+    function row(u) {
+      var composer = h("div.uq-compose", { hidden: true });
+      var actions = h("div.uq-actions");
+      var conv = (u.conversation_ids || [])[0];
+      if (status === "open") {
+        actions.appendChild(h("button.btn.sm.primary", { type: "button", onclick: function () { openComposer(); } }, icon("edit", 14), "Answer"));
+        actions.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/dismiss").then(function () { toast("Dismissed"); load(); }));
+        } }, "Dismiss"));
+      } else {
+        actions.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/reopen").then(function () { toast("Moved back to Open"); load(); }));
+        } }, "Reopen"));
+      }
+      function openComposer() {
+        var ta = h("textarea", { rows: 3, placeholder: "Write the answer your customers should get…", "aria-label": "Answer" });
+        var alt = h("input", { type: "text", placeholder: "Other ways people ask this (optional, comma separated)", "aria-label": "Other ways to ask" });
+        var save = h("button.btn.primary.sm", { type: "button" }, "Save answer");
+        function submit() {
+          if (!ta.value.trim()) return ta.focus();
+          var extra = alt.value.split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
+          busy(save, api("POST", "/api/admin/unanswered/" + u._id + "/answer", { answer: ta.value.trim(), questions: extra.length ? extra : null })
+            .then(function () { toast("Added to your Answer Bank. Publish to make it live."); load(); }));
+        }
+        save.addEventListener("click", submit);
+        ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); });
+        clear(composer).appendChild(h("div.stack", ta, alt,
+          h("div.row", h("span.muted.small", "⌘/Ctrl + Enter to save"), h("span.grow"),
+            h("button.btn.sm.ghost", { type: "button", onclick: function () { composer.hidden = true; actions.hidden = false; } }, "Cancel"), save)));
+        composer.hidden = false; actions.hidden = true; ta.focus();
+      }
+      return h("li.uq" + (selected[u._id] ? ".sel" : ""),
+        status === "open" ? h("input", { type: "checkbox", "aria-label": "Select", checked: !!selected[u._id], onchange: function (e) {
+          if (e.target.checked) selected[u._id] = true; else delete selected[u._id]; draw();
+        } }) : h("span.uq-ic", icon(status === "answered" ? "check" : "x", 14)),
+        h("div.grow",
+          h("div.uq-q", "“" + u.question + "”"),
+          h("div.uq-meta",
+            h("span.count-pill" + ((u.count || 1) > 1 ? ".hot" : ""), "Asked " + (u.count || 1) + "×"),
+            h("span", "Last " + ago(u.last_at)),
+            conv ? h("a", { href: "#/conversations/" + conv }, "See conversation") : null),
+          u.answer ? h("div.uq-answer", h("span.muted.small", "Your answer"), h("p", u.answer)) : null,
+          composer),
+        actions);
     }
     load();
   }
 
   // ---------- Leads ----------
   var URGENCY = { emergency: ["Emergency", "bad"], soon: ["Soon", "warn"], planning: ["Planning", "ok"] };
+  var LEAD_STATUS = { new: ["New", "info"], contacted: ["Contacted", "warn"], quoted: ["Quoted", "violet"], won: ["Won", "ok"], lost: ["Lost", "muted"] };
+  var LEAD_FIELD_LABELS = { job: "Job", name: "Name", phone: "Phone", email: "Email", postcode: "Postcode", address: "Address",
+    property_type: "Property", storeys: "Storeys", insurance: "Insurance claim", preferred_time: "Preferred time", appointment: "Appointment",
+    heard_from: "Heard about you", urgency: "Urgency" };
+
   function viewLeads() {
-    var list = h("div");
-    main.appendChild(h("div", header("Leads", "People who left their details. You also get these by email or text."), list));
-    api("GET", "/api/admin/leads").then(function (data) {
-      if (!data.leads.length) list.appendChild(h("p.empty", "No leads yet."));
-      data.leads.forEach(function (l) {
-        var u = URGENCY[l.urgency] || [l.urgency || "Lead", ""];
+    var leads = [], tab = "all", query = "", urgency = "", channel = "", sortKey = "created_at", sortDir = -1;
+    var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
+    var urgSel = h("select", { "aria-label": "Urgency", "data-placeholder": "Any urgency", "data-clearable": "", onchange: function () { urgency = urgSel.value; draw(); } },
+      h("option", { value: "" }, "Any urgency"), Object.keys(URGENCY).map(function (k) { return h("option", { value: k }, URGENCY[k][0]); }));
+    var chSel = h("select", { "aria-label": "Source", "data-placeholder": "Any source", "data-clearable": "", onchange: function () { channel = chSel.value; draw(); } },
+      h("option", { value: "" }, "Any source"), h("option", { value: "chat" }, "Chat"), h("option", { value: "voice" }, "Voice"), h("option", { value: "web_call" }, "Call"));
+    var exportBtn = h("button.btn", { type: "button", onclick: function () {
+      var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
+      filtered().forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
+      downloadCsv("leads.csv", rows);
+    } }, icon("download", 15), "Export CSV");
+    main.appendChild(h("div",
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [exportBtn]),
+      kpiBox,
+      h("div.card.table-card",
+        h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
+          h("div.tb-select", urgSel), h("div.tb-select", chSel))),
+        tableBox)));
+
+    function filtered() {
+      return leads.filter(function (l) {
         var f = l.fields || {};
-        var rows = Object.keys(f).filter(function (k) { return f[k] != null && f[k] !== ""; });
-        list.appendChild(h("article", { class: "card lead " + (l.urgency || "") },
-          h("div.spread", h("h3", f.name || "Unnamed lead"), h("div.badges", h("span", { class: "badge " + u[1] }, u[0]), h("span.badge", l.channel || ""))),
-          l.summary ? h("p", l.summary) : null,
-          h("dl.kv", rows.map(function (k) {
-            var v = f[k];
-            var dd = k === "phone" ? h("a", { href: "tel:" + v }, v) : k === "email" ? h("a", { href: "mailto:" + v }, v) : show(v);
-            return [h("dt", humanise(k)), h("dd", dd)];
-          })),
-          h("p.muted.small", { style: "margin-top:8px" }, when(l.created_at),
-            l.conversation_id ? [" · ", h("a", { href: "#/conversations/" + l.conversation_id }, "See conversation")] : null)));
+        var hay = [f.name, f.phone, f.email, f.postcode, f.job, l.summary].join(" ").toLowerCase();
+        return (tab === "all" || l.status === tab) && (!urgency || l.urgency === urgency) && (!channel || l.channel === channel) && (!query || hay.indexOf(query) !== -1);
+      }).sort(function (a, b) {
+        var va = sortVal(a), vb = sortVal(b);
+        return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
       });
-    }).catch(fail);
+    }
+    function sortVal(l) {
+      if (sortKey === "name") return ((l.fields || {}).name || "").toLowerCase();
+      if (sortKey === "urgency") return { emergency: 0, soon: 1, planning: 2 }[l.urgency] != null ? { emergency: 0, soon: 1, planning: 2 }[l.urgency] : 3;
+      if (sortKey === "status") return Object.keys(LEAD_STATUS).indexOf(l.status);
+      return l.created_at || "";
+    }
+    function load(openId) {
+      api("GET", "/api/admin/leads").then(function (d) {
+        leads = d.leads; draw();
+        if (openId) { var l = leads.filter(function (x) { return x._id === openId; })[0]; if (l) openLead(l); }
+      }).catch(fail);
+    }
+    function draw() {
+      var week = Date.now() - 7 * 864e5;
+      var count = function (fn) { return leads.filter(fn).length; };
+      clear(kpiBox).appendChild(kpiRow([
+        ["New leads", count(function (l) { return l.status === "new"; }), "lead", "waiting for you"],
+        ["This week", count(function (l) { return new Date(l.created_at) > week; }), "cal", "received in 7 days"],
+        ["Emergencies", count(function (l) { return l.urgency === "emergency" && l.status === "new"; }), "alert", "not contacted yet"],
+        ["Won", count(function (l) { return l.status === "won"; }), "check", leads.length ? Math.round(count(function (l) { return l.status === "won"; }) / leads.length * 100) + "% of all leads" : "—"]
+      ]));
+      clear(tabsBox).appendChild(filterTabs([["all", "All", leads.length]].concat(Object.keys(LEAD_STATUS).map(function (k) {
+        return [k, LEAD_STATUS[k][0], count(function (l) { return l.status === k; })];
+      })), tab, function (t) { tab = t; draw(); }));
+      var rows = filtered();
+      clear(tableBox);
+      if (!rows.length) {
+        tableBox.appendChild(leads.length ? emptyState("search", "No leads match", "Try another filter or search.")
+          : emptyState("lead", "No leads yet", "When a customer leaves their details in chat or on a call, they show up here.",
+            h("a.btn.sm", { href: "#/test" }, "Try it in the playground")));
+        return;
+      }
+      function th(label, key) {
+        if (!key) return h("th", label);
+        var on = sortKey === key;
+        return h("th", { "aria-sort": on ? (sortDir > 0 ? "ascending" : "descending") : "none" },
+          h("button.th-sort", { type: "button", onclick: function () { sortDir = on ? -sortDir : (key === "created_at" ? -1 : 1); sortKey = key; draw(); } },
+            label, h("span.sort-ic", on ? (sortDir > 0 ? "▲" : "▼") : "↕")));
+      }
+      tableBox.appendChild(h("div.table-wrap", h("table.dt",
+        h("thead", h("tr", th("Customer", "name"), th("Job"), th("Urgency", "urgency"), th("Status", "status"), th("Source"), th("Received", "created_at"))),
+        h("tbody", rows.map(function (l) {
+          var f = l.fields || {}, u = URGENCY[l.urgency] || ["—", "info"], st = LEAD_STATUS[l.status] || LEAD_STATUS.new;
+          return h("tr", { tabindex: "0", onclick: function () { openLead(l); }, onkeydown: function (e) { if (e.key === "Enter") openLead(l); } },
+            h("td", h("div.cell-person", avatarEl(f.name), h("div", h("b", f.name || "Unnamed"),
+              f.phone ? h("a.small", { href: "tel:" + f.phone, onclick: function (e) { e.stopPropagation(); } }, f.phone) : h("span.small.muted", "No phone")))),
+            h("td.cell-job", h("div.clamp1", f.job || l.summary || "—"), f.postcode ? h("span.small.muted", f.postcode) : null),
+            h("td", h("span.path-pill." + u[1], u[0])),
+            h("td", h("span.status-pill." + st[1], st[0])),
+            h("td", channelEl(l.channel)),
+            h("td.nowrap", h("span", { title: when(l.created_at) }, ago(l.created_at))));
+        })))));
+    }
+
+    function openLead(l) {
+      var f = l.fields || {}, u = URGENCY[l.urgency] || ["—", "info"];
+      var statusSel = h("select", { "aria-label": "Status", onchange: function () {
+        api("PATCH", "/api/admin/leads/" + l._id, { status: statusSel.value }).then(function (nl) {
+          Object.assign(l, nl); toast("Marked as " + LEAD_STATUS[nl.status][0].toLowerCase()); draw(); refreshMe().catch(function () {});
+        }).catch(fail);
+      } }, Object.keys(LEAD_STATUS).map(function (k) { return h("option", { value: k }, LEAD_STATUS[k][0]); }));
+      statusSel.value = l.status || "new";
+      var d = drawer(h("div.dr-title", avatarEl(f.name, "lg"), h("div", h("h2", f.name || "Unnamed lead"),
+        h("div.row", h("span.path-pill." + u[1], u[0]), channelEl(l.channel), h("span.muted.small", dayAndTime(l.created_at))))), null);
+      var body = d.body;
+      var quick = h("div.quick",
+        f.phone ? h("a.btn.primary", { href: "tel:" + f.phone }, icon("phone", 15), "Call") : null,
+        f.phone ? h("a.btn", { href: "sms:" + f.phone }, icon("chat", 15), "Text") : null,
+        f.email ? h("a.btn", { href: "mailto:" + f.email }, "Email") : null,
+        h("button.btn", { type: "button", onclick: function () {
+          var text = [f.name, f.phone, f.email, f.postcode, f.address, f.job].filter(Boolean).join("\n");
+          (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast("Details copied"); }, function () { toast("Couldn't copy", true); });
+        } }, "Copy details"));
+      body.appendChild(h("div.dr-section", h("div.dr-status", h("label.small", "Status"), statusSel), quick));
+      if (l.summary) body.appendChild(h("div.dr-section", h("h3", "Summary"), h("p.lead-summary", l.summary)));
+      var keys = Object.keys(f).filter(function (k) { return f[k] != null && f[k] !== "" && k !== "urgency"; });
+      body.appendChild(h("div.dr-section", h("h3", "Details"), h("dl.dgrid", keys.map(function (k) {
+        var v = f[k];
+        var dd = k === "phone" ? h("a", { href: "tel:" + v }, v) : k === "email" ? h("a", { href: "mailto:" + v }, v) : show(v);
+        return h("div", h("dt", LEAD_FIELD_LABELS[k] || humanise(k)), h("dd", dd));
+      }))));
+      var notesBox = h("div.notes");
+      function drawNotes() {
+        clear(notesBox);
+        (l.notes || []).slice().reverse().forEach(function (n) {
+          notesBox.appendChild(h("div.note", h("p", n.text), h("span.muted.small", dayAndTime(n.at))));
+        });
+      }
+      var noteIn = h("textarea", { rows: 2, placeholder: "Add a note, e.g. called back, quote sent £4,200…", "aria-label": "New note" });
+      var addNote = h("button.btn.sm", { type: "button", onclick: function (e) {
+        if (!noteIn.value.trim()) return noteIn.focus();
+        busy(e.currentTarget, api("PATCH", "/api/admin/leads/" + l._id, { note: noteIn.value }).then(function (nl) {
+          Object.assign(l, nl); noteIn.value = ""; drawNotes(); toast("Note added");
+        }));
+      } }, "Add note");
+      drawNotes();
+      body.appendChild(h("div.dr-section", h("h3", "Notes"), h("div.stack", noteIn, h("div.row.end", addNote)), notesBox));
+      if (l.conversation_id) {
+        var tx = h("div", h("p.muted.small", "Loading conversation…"));
+        body.appendChild(h("div.dr-section", h("div.spread", h("h3", "Conversation"), h("a.small", { href: "#/conversations/" + l.conversation_id }, "Open")), tx));
+        api("GET", "/api/admin/conversations/" + encodeURIComponent(l.conversation_id)).then(function (c) {
+          clear(tx).appendChild(transcriptEl(c.messages, { who: f.name || "Customer" }));
+        }).catch(function () { clear(tx).appendChild(h("p.muted.small", "Conversation not available.")); });
+      }
+    }
+    load();
   }
 
   // ---------- Calendar & bookings ----------
@@ -2229,92 +2495,154 @@
   // ---------- Calls ----------
   var END_REASONS = { hangup: "Caller hung up", goodbye: "Said goodbye", forward: "Passed to the team", silence: "No response",
     max_duration: "Time limit", busy: "Lines busy", error: "Connection problem", disconnect: "Connection dropped" };
+  var CALL_OUTCOME = { booked: ["Booked", "ok"], lead: ["Lead", "ok"], forwarded: ["Forwarded", "violet"] };
   function mmss(s) { s = Math.max(0, s || 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
 
   function viewCalls() {
-    var list = h("div.list"), detail = h("div"), stats = h("div.stats", { style: "margin-bottom:14px" });
-    main.appendChild(h("div", header("Calls", "Every call visitors made with the Call button, newest first."), stats, h("div.split", list, detail)));
-    function load(keepOpen) {
-      api("GET", "/api/admin/calls").then(function (data) {
-        var calls = data.calls;
-        clear(stats); clear(list);
-        var total = calls.reduce(function (n, c) { return n + (c.duration_s || 0); }, 0);
-        [[calls.length, "Calls"], [calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length, "Leads"],
-         [calls.filter(function (c) { return c.outcome === "booked"; }).length, "Booked"], [mmss(total), "Total talk time"]]
-          .forEach(function (s) { stats.appendChild(h("div.stat", h("b", String(s[0])), h("span.muted.small", s[1]))); });
-        if (!calls.length) {
-          list.appendChild(h("p.empty", "No calls yet. Open the test playground and press Call in the chat window."));
-          return;
-        }
-        calls.forEach(function (c) {
-          list.appendChild(h("button.item", { type: "button", "data-id": c._id, onclick: function () { show(c); } },
-            h("div.spread", h("b", c.caller || "Unknown caller"),
-              c.live ? h("span.badge.warn", "Live now") : h("span.muted.small", mmss(c.duration_s))),
-            h("div.small.muted", when(c.started_at)),
-            c.first_question ? h("div.small", "“" + c.first_question.slice(0, 90) + "”") : null,
-            c.outcome ? h("span", { class: "badge " + (c.outcome === "booked" || c.outcome === "lead" ? "ok" : "") }, humanise(c.outcome)) : null));
-        });
-        var open = keepOpen && calls.filter(function (c) { return c._id === keepOpen; })[0];
-        if (open || window.innerWidth > 860) show(open || calls[0]);
-        if (calls.some(function (c) { return c.live; }) && !timers.length) timers.push(setInterval(function () { load(current); }, 5000));
+    var calls = [], tab = "all", query = "", openId = null;
+    var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
+    main.appendChild(h("div",
+      header("Calls", "Every live call made with the Call button on your website, newest first."),
+      kpiBox,
+      h("div.card.table-card", h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }))), tableBox)));
+    function outcomeOf(c) { return CALL_OUTCOME[c.outcome] ? c.outcome : "other"; }
+    function load() {
+      api("GET", "/api/admin/calls").then(function (d) {
+        calls = d.calls; draw();
+        if (calls.some(function (c) { return c.live; })) { if (!timers.length) timers.push(setInterval(load, 5000)); }
+        else { timers.forEach(clearInterval); timers = []; }
       }).catch(fail);
     }
-    var current = null;
-    function show(c) {
-      current = c._id;
-      list.querySelectorAll("button.item").forEach(function (b) { b.setAttribute("aria-current", String(b.getAttribute("data-id") === c._id)); });
-      clear(detail);
-      var facts = [["When", when(c.started_at)], ["Length", c.live ? "In progress" : mmss(c.duration_s)], ["Turns", c.turns],
-        ["Ended", END_REASONS[c.end_reason] || humanise(c.end_reason || "")], ["Caller", c.caller], ["Phone", c.phone], ["Outcome", humanise(c.outcome || "none")]]
-        .filter(function (f) { return f[1] != null && f[1] !== ""; });
-      detail.appendChild(h("div.card.stack",
-        h("div.spread", h("h3", c.caller || "Unknown caller"), c.live ? h("span.badge.warn", "Live now") : null),
-        c.summary ? h("p", c.summary) : null,
-        h("dl.kv", facts.map(function (f) {
-          return [h("dt", f[0]), h("dd", f[0] === "Phone" ? h("a", { href: "tel:" + f[1] }, f[1]) : String(f[1]))];
-        })),
-        h("h3", { style: "margin-top:14px" }, "Transcript"),
-        c.transcript.length ? c.transcript.map(function (m) {
-          return h("div", { class: "msg " + (m.role === "user" ? "user" : "agent") }, h("div.bubble", m.text),
-            h("div.meta", m.role === "user" ? "Caller" : "Assistant", m.path ? h("span", { class: "badge path-" + m.path }, PATHS[m.path] || m.path) : null));
-        }) : h("p.muted", "Nothing was said on this call."),
-        h("p.small", h("a", { href: "#/conversations/" + c.conversation_id }, "Open the full conversation"))));
+    function draw() {
+      var talk = calls.reduce(function (n, c) { return n + (c.duration_s || 0); }, 0);
+      var ended = calls.filter(function (c) { return !c.live; });
+      clear(kpiBox).appendChild(kpiRow([
+        ["Calls", calls.length, "phone", calls.filter(function (c) { return c.live; }).length ? calls.filter(function (c) { return c.live; }).length + " live now" : "answered by your assistant"],
+        ["Leads from calls", calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length, "lead",
+          calls.length ? Math.round(calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length / calls.length * 100) + "% of calls" : "—"],
+        ["Booked", calls.filter(function (c) { return c.outcome === "booked"; }).length, "cal", "appointments"],
+        ["Talk time", mmss(talk), "clock", ended.length ? "avg " + mmss(Math.round(talk / ended.length)) + " per call" : "—"]
+      ]));
+      var n = function (k) { return calls.filter(function (c) { return outcomeOf(c) === k; }).length; };
+      clear(tabsBox).appendChild(filterTabs([["all", "All", calls.length], ["lead", "Leads", n("lead")], ["booked", "Booked", n("booked")],
+        ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { tab = t; draw(); }));
+      var rows = calls.filter(function (c) {
+        var hay = [c.caller, c.phone, c.first_question, c.summary].join(" ").toLowerCase();
+        return (tab === "all" || outcomeOf(c) === tab) && (!query || hay.indexOf(query) !== -1);
+      });
+      clear(tableBox);
+      if (!rows.length) {
+        tableBox.appendChild(calls.length ? emptyState("search", "No calls match", "Try another filter or search.")
+          : emptyState("phone", "No calls yet", "When a visitor presses Call on your website, the call and its transcript show up here.",
+            h("a.btn.sm", { href: "#/test" }, "Try a call in the playground")));
+        return;
+      }
+      tableBox.appendChild(h("div.table-wrap", h("table.dt",
+        h("thead", h("tr", h("th", "Caller"), h("th", "What they asked"), h("th", "Outcome"), h("th", "Length"), h("th", "Ended"), h("th", "When"))),
+        h("tbody", rows.map(function (c) {
+          var o = CALL_OUTCOME[c.outcome];
+          return h("tr", { tabindex: "0", class: c._id === openId ? "on" : "", onclick: function () { openCall(c); }, onkeydown: function (e) { if (e.key === "Enter") openCall(c); } },
+            h("td", h("div.cell-person", avatarEl(c.caller || "?", c.caller ? "" : "anon"), h("div", h("b", c.caller || "Unknown caller"),
+              c.phone ? h("span.small.muted", c.phone) : h("span.small.muted", "No number given")))),
+            h("td.cell-job", h("div.clamp1", c.first_question ? "“" + c.first_question + "”" : h("span.muted", "—"))),
+            h("td", c.live ? h("span.path-pill.live", "Live now") : o ? h("span.status-pill." + o[1], o[0]) : h("span.status-pill.muted", humanise(c.outcome || "none"))),
+            h("td.nowrap.num", c.live ? "—" : mmss(c.duration_s)),
+            h("td.small.muted", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")),
+            h("td.nowrap", h("span", { title: when(c.started_at) }, ago(c.started_at))));
+        })))));
+    }
+    function openCall(c) {
+      openId = c._id;
+      var o = CALL_OUTCOME[c.outcome];
+      var d = drawer(h("div.dr-title", avatarEl(c.caller || "?", "lg" + (c.caller ? "" : " anon")), h("div", h("h2", c.caller || "Unknown caller"),
+        h("div.row", c.live ? h("span.path-pill.live", "Live now") : o ? h("span.status-pill." + o[1], o[0]) : null,
+          h("span.muted.small", dayAndTime(c.started_at))))));
+      var b = d.body;
+      if (c.phone) b.appendChild(h("div.dr-section", h("div.quick", h("a.btn.primary", { href: "tel:" + c.phone }, icon("phone", 15), "Call back"),
+        h("a.btn", { href: "sms:" + c.phone }, icon("chat", 15), "Text"))));
+      b.appendChild(h("div.dr-section", h("div.stat-grid",
+        [["Length", c.live ? "In progress" : mmss(c.duration_s)], ["Turns", c.turns || 0], ["Ended", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")],
+         ["Phone", c.phone]].filter(function (s) { return s[1] != null && s[1] !== ""; }).map(function (s) { return h("div", h("span.muted.small", s[0]), h("b", String(s[1]))); }))));
+      if (c.summary) b.appendChild(h("div.dr-section", h("h3", "Summary"), h("p.lead-summary", c.summary)));
+      b.appendChild(h("div.dr-section", h("div.spread", h("h3", "Transcript"), h("a.small", { href: "#/conversations/" + c.conversation_id }, "Open conversation")),
+        transcriptEl(c.transcript, { who: c.caller || "Caller" })));
+      draw();
     }
     load();
   }
 
   // ---------- Conversations ----------
-  var PATHS = { bank: "Approved answer", fact: "From your profile", llm: "AI answer (check it)", fallback: "Didn't know", flow: "Taking details", greeting: "Greeting", safety: "Safety" };
   function viewConversations(args) {
-    var list = h("div.list"), detail = h("div");
-    main.appendChild(h("div", header("Conversations", "Every chat and call, with how each reply was chosen."), h("div.split", list, detail)));
-    api("GET", "/api/admin/conversations").then(function (data) {
-      if (!data.conversations.length) list.appendChild(h("p.empty", "No conversations yet. Try the test playground."));
-      data.conversations.forEach(function (c) {
-        list.appendChild(h("button.item", { type: "button", "data-id": c._id, onclick: function () { open(c._id); } },
-          h("div.spread", h("b", humanise(c.channel || "chat")), h("span.muted.small", when(c.updated_at))),
-          h("div.small", c.preview || "(no messages)"),
-          c.outcome ? h("span.badge.ok", humanise(c.outcome)) : null));
-      });
-      var first = args[0] || (data.conversations[0] && window.innerWidth > 860 ? data.conversations[0]._id : null);
-      if (first) open(first);
-    }).catch(fail);
+    var convs = [], query = "", channel = "all", filter = "", currentId = args[0] || null;
+    var listBox = h("div.ib-list", { role: "list" }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
+    var fSel = h("select", { "aria-label": "Show", "data-placeholder": "All conversations", "data-clearable": "", onchange: function () { filter = fSel.value; drawList(); } },
+      h("option", { value: "" }, "All conversations"), h("option", { value: "lead" }, "Became a lead"),
+      h("option", { value: "fallback" }, "Handed to the team"), h("option", { value: "llm" }, "Has AI-written replies"));
+    var chTabs = h("div");
+    var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
+      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), chTabs, h("div.tb-select", fSel)), listBox),
+      detail);
+    main.appendChild(h("div", header("Conversations", "Every chat and call, with how each reply was made."), shell));
 
-    function open(id) {
-      list.querySelectorAll("button.item").forEach(function (b) { b.setAttribute("aria-current", String(b.getAttribute("data-id") === id)); });
+    function matches(c) {
+      var hay = [c.preview, c.last && c.last.text, c.name].join(" ").toLowerCase();
+      var ch = c.channel === "web_call" ? "voice" : c.channel || "chat";
+      return (!query || hay.indexOf(query) !== -1) && (channel === "all" || ch === channel)
+        && (!filter || (filter === "lead" ? c.lead_id : (c.paths || {})[filter]));
+    }
+    function drawList() {
+      var n = function (ch) { return convs.filter(function (c) { return ch === "all" || (c.channel === "web_call" ? "voice" : c.channel || "chat") === ch; }).length; };
+      clear(chTabs).appendChild(filterTabs([["all", "All", n("all")], ["chat", "Chat", n("chat")], ["voice", "Voice", n("voice")]], channel, function (t) { channel = t; drawList(); }));
+      clear(listBox);
+      var rows = convs.filter(matches);
+      if (!rows.length) {
+        listBox.appendChild(convs.length ? emptyState("search", "No matches", "Try another search or filter.")
+          : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
+        return;
+      }
+      rows.forEach(function (c) {
+        var handed = (c.paths || {}).fallback || 0;
+        listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
+          h("span.ib-av", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 15)),
+          h("div.grow",
+            h("div.ib-row1", h("b", c.name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")), h("span.muted.small", ago(c.updated_at))),
+            h("div.ib-prev", c.preview || "No messages"),
+            h("div.ib-badges",
+              h("span.muted.small", c.turns + " message" + (c.turns === 1 ? "" : "s")),
+              c.lead_id ? h("span.status-pill.ok", "Lead") : null,
+              handed ? h("span.status-pill.bad", handed + " handed over") : null))));
+      });
+    }
+    function openConv(id, push) {
+      currentId = id;
+      if (push && location.hash !== "#/conversations/" + id) history.replaceState(null, "", "#/conversations/" + id);
+      shell.classList.add("show-detail");
+      listBox.querySelectorAll(".ib-item").forEach(function (b, i) { b.setAttribute("aria-current", String(convs.filter(matches)[i] && convs.filter(matches)[i]._id === id)); });
+      clear(detail).appendChild(h("div.ib-loading", h("p.muted.small", "Loading…")));
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
-        clear(detail);
-        var card = h("div.card", h("div.spread", h("h2", { style: "margin-top:0" }, humanise(c.channel || "chat") + " · " + when(c.created_at)),
-          c.lead_id ? h("a.badge.ok", { href: "#/leads" }, "Lead saved") : null));
-        (c.messages || []).forEach(function (m) {
-          card.appendChild(h("div", { class: "msg " + (m.role === "user" ? "user" : "agent") },
-            h("div.bubble", m.text),
-            h("div.meta", when(m.at), m.role !== "user" && m.path ? h("span", { class: "badge path-" + m.path }, PATHS[m.path] || m.path) : null)));
-        });
-        detail.appendChild(card);
-        if (window.innerWidth <= 860) detail.scrollIntoView({ behavior: "smooth" });
+        var msgs = c.messages || [], counts = {};
+        msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
+        var name = ((c.state || {}).lead || {}).name;
+        clear(detail).appendChild(h("div.ib-head",
+          h("button.icon-btn.ib-back", { type: "button", "aria-label": "Back to list", onclick: function () { shell.classList.remove("show-detail"); } }, icon("back", 18)),
+          h("span.ib-av.lg", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 17)),
+          h("div.grow", h("h2", name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")),
+            h("div.muted.small", dayAndTime(c.created_at) + " · " + (function (n) { return n + " message" + (n === 1 ? "" : "s") + " from the customer"; })(msgs.filter(function (m) { return m.role === "user"; }).length))),
+          c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null));
+        if (Object.keys(counts).length) detail.appendChild(h("div.ib-paths", h("span.muted.small", "Replies:"),
+          Object.keys(counts).map(function (k) { return h("span.path-pill." + counts[k][0], k + " · " + counts[k][1]); })));
+        var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
+        detail.appendChild(tx);
+        tx.scrollTop = tx.scrollHeight;
       }).catch(fail);
     }
+    api("GET", "/api/admin/conversations").then(function (d) {
+      convs = d.conversations.filter(function (c) { return c.turns > 0; });   // widget opened, customer said nothing
+      drawList();
+      if (currentId) openConv(currentId);
+      else if (convs[0] && window.innerWidth > 900) openConv(convs[0]._id);
+      else detail.appendChild(emptyState("chat", "Pick a conversation", "Choose one on the left to read it."));
+    }).catch(fail);
   }
 
   // ---------- Forwarding (shape: industry pack FORWARDING_DEFAULT) ----------
