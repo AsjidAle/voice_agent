@@ -68,7 +68,7 @@ def get_referrals(tenant=Depends(tenant_for_admin)):
                 .sort("created_at", -1).limit(200))
     names = {t["_id"]: t.get("name") for t in db.tenants.find(
         {"_id": {"$in": [r["referee_tenant_id"] for r in rows]}}, {"name": 1})}
-    return out({"code": code, "link": f"{config.PUBLIC_URL}/admin/?ref={code}#/start",
+    return out({"code": code, "link": f"{config.PUBLIC_URL}/signup?ref={code}",
                 "terms": referrals.describe(referrals.effective_terms(tenant), cur),
                 "stats": referrals.stats(tenant["_id"]),
                 "referrals": [{"name": names.get(r["referee_tenant_id"]) or "A business", "status": r["status"],

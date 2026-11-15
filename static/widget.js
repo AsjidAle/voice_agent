@@ -230,7 +230,7 @@
     ui.ho = el("div", "ho"); ui.ho.hidden = true;
     ui.ho.setAttribute("role", "status"); ui.ho.setAttribute("aria-live", "polite");
     ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
-    ui.panel.appendChild(poweredBy(cfg, "foot", "Virtual assistant · "));
+    ui.panel.appendChild(poweredBy(cfg, "foot"));
     ui.panel.appendChild(ui.status);
     wrap.appendChild(ui.panel); wrap.appendChild(ui.launch);
     root.appendChild(style); root.appendChild(wrap);

@@ -261,7 +261,16 @@ def me(request: Request, tenant=Depends(tenant_for_admin)):
             "counts": counts, "voices": VOICES, "role": request.state.role,
             "user": accounts.public_user(user) if user else None,
             "orgs": accounts.orgs_for(user["_id"]) if user else [],
-            "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"}))}
+            "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"})),
+            "billing_status": _billing_status(tenant)}
+
+
+def _billing_status(tenant):
+    ent = _try_import("app.billing.entitlements")
+    try:
+        return ent.status_of(tenant) if ent else None
+    except Exception:
+        return None
 
 
 @router.patch("/api/admin/settings")

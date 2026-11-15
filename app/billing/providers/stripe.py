@@ -12,7 +12,7 @@ import time
 from datetime import datetime, timezone
 
 from ... import config, db
-from .. import store
+from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, signed, success_url
 
 API = "https://api.stripe.com/v1"
@@ -118,7 +118,10 @@ class Stripe(Provider):
         elif tenant.get("_owner_email"):
             params["customer_email"] = tenant["_owner_email"]
         trial_end = b.get("trial_ends_at") if b.get("status") == "trialing" and not b.get("subscription_id") else None
-        if coupon and coupon.get("kind") == "trial_days":
+        if b.get("status") == "pending":                    # card collected now, first charge when the trial ends
+            sub["trial_period_days"] = plans.TRIAL_DAYS + (int(coupon["value"]) if coupon and coupon.get("kind") == "trial_days" else 0)
+            params["payment_method_collection"] = "always"
+        elif coupon and coupon.get("kind") == "trial_days":
             sub["trial_period_days"] = int(coupon["value"])
         elif trial_end and trial_end.timestamp() > time.time() + 2 * 86400:   # Stripe needs >= 48 h
             sub["trial_end"] = int(trial_end.timestamp())

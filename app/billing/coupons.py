@@ -235,7 +235,7 @@ def issue(c, tenant_ids, user_id, message=""):
         emails = [u["email"] for u in accounts.users.find({"_id": {"$in": [m["user_id"] for m in ms]}})]
         body = (f"{message.strip()}\n\n" if message and message.strip() else "") + \
             f"Here's a code for {t.get('name') or 'your business'}: {c['code']} ({c.get('description') or describe(c)}).\n" \
-            f"Enter it when you choose a plan: {config.PUBLIC_URL}/admin/#/billing"
+            f"Enter it when you choose a plan: {config.PUBLIC_URL}/dashboard#/billing"
         for email in emails or [None]:
             notify.send(t, "email", email, "A discount for your AI receptionist", body)
             sent += 1

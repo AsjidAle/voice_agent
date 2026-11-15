@@ -19,7 +19,7 @@ Code: `app/handover.py` (rules), `app/api/handover.py` (owner queue and widget r
 visitor: "can I speak to a person?" ──> brain human()       ┐
 forwarding rule says "forward" (e.g. emergency) ──> action() ┴─> handovers {status: waiting}
                                                                  + email/SMS to the owner with a link to
-                                                                   /admin/#/conversations/<id>
+                                                                   /dashboard#/conversations/<id>
 widget: "Connecting you to the team…" [Call 01234 567890] [Call me now*] [Keep chatting with the assistant]
         polls /conversation/<id>/updates every 2.5 s while waiting or active
 

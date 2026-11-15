@@ -130,7 +130,7 @@ organisations it's issued to.
 ## Referrals
 
 Every business has a short referral code (made on first use). Its link is
-`PUBLIC_URL/admin/?ref=CODE#/start`; sign-up stores `tenant.referred_by_code` and
+`PUBLIC_URL/signup?ref=CODE`; sign-up stores `tenant.referred_by_code` and
 `hooks.on_tenant_created` attaches the referral (unknown codes and your own code are ignored).
 
 The program is one versioned doc (`billing_settings`, `_id: "referrals"`):
@@ -175,3 +175,18 @@ remove people; suspend; change plan, including a custom enterprise plan just for
 overrides), users (disable, platform admin, password reset), plans, coupons, referrals and billing
 settings (which provider is active, whether its keys are set, webhook URLs). Every change is written to
 `platform_audit` and shown in the Audit log.
+
+
+## Switching payment provider
+
+The provider used for **new** checkouts and trials is picked in the platform admin (Billing settings); `BILLING_PROVIDER`
+is only the starting default. Businesses already subscribed stay on the provider they signed up with, so their invoices,
+cancellations and webhooks keep working. A provider can only be switched on once its keys are set on the server. To add
+another provider, write a module in `app/billing/providers/` with the same interface and list it in `registry()`.
+
+## Free trial with a card
+
+With Stripe or Paddle active, a new business starts with billing status `pending`: it has the free features until the owner
+adds a card at checkout, which starts the 14-day trial (Stripe: `trial_period_days` + `payment_method_collection=always`;
+Paddle: set the trial on the price in Paddle). The card is first charged when the trial ends unless they cancel. In manual
+(test) mode the trial starts straight away.

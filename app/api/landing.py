@@ -62,7 +62,8 @@ FAQ = [
      "Only your team. The AI runs on our own servers, so conversations aren't sent to outside AI companies, and we never use one "
      "business's conversations to answer another's customers."),
     ("Is there a contract?",
-     "No. Start with a free 14-day trial without a card, then pay monthly or yearly and cancel any time from your dashboard."),
+     "No. Your first 14 days are free. Add a card to start the trial and you won't be charged until it ends. After that you "
+     "pay monthly or yearly and can cancel any time from your dashboard."),
 ]
 
 
@@ -106,7 +107,7 @@ def _pricing_html(plans, labels):
             pm, py = p["price"].get("month") or 0, p["price"].get("year") or 0
             price = (f'<div class="price m"><b>{_money(pm, p["currency"])}</b><span>/month</span></div>'
                      f'<div class="price y"><b>{_money(py, p["currency"])}</b><span>/year</span></div>')
-            cta = f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/admin/#/start">Start free trial</a>'
+            cta = f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/signup">Start free trial</a>'
         cards.append(f'<article class="plan{" hl" if p["highlighted"] else ""}">'
                      f'{"<span class=badge>Most popular</span>" if p["highlighted"] else ""}'
                      f'<h3>{e(p["name"])}</h3><p class="tag">{e(p["tagline"])}</p>{price}{cta}<ul>{feats}</ul></article>')
@@ -115,7 +116,7 @@ def _pricing_html(plans, labels):
   <div class="wrap">
     <p class="eyebrow">Pricing</p>
     <h2 id="pricing-h">Simple plans. Every one starts with a free trial.</h2>
-    <p class="sub">14 days free, no card needed. Cancel any time.</p>
+    <p class="sub">Every plan starts with 14 days free. You're only charged when your trial ends, and you can cancel any time.</p>
     <input type="radio" name="bill" id="bill-m" checked><input type="radio" name="bill" id="bill-y">
     <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div>
     <div class="plans">{"".join(cards)}</div>
@@ -250,7 +251,7 @@ def home():
     plans, labels = _plans()
     title = f"{brand} · AI receptionist for roofing & guttering businesses"
     desc = (f"{brand} answers your website visitors and callers 24/7, takes leads, books inspections and puts emergencies "
-            "straight through to you. Built for roofers and gutter firms in the UK and US. Free 14-day trial.")
+            "straight through to you, for roofing and guttering businesses in the UK and US. 14 days free.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
@@ -270,7 +271,7 @@ def home():
                    '<script src="/landing.js" defer></script>' if demo_key else "")
     demo_cta = ('<button class="btn primary" type="button" data-open-demo>Talk to the assistant</button>'
                 '<p class="hint">Or use the chat button in the corner of this page.</p>' if demo_key
-                else '<a class="btn primary" href="/admin/#/start">Try it on your own website</a>')
+                else '<a class="btn primary" href="/signup">Try it on your own website</a>')
     legal_links = "".join(f'<li><a href="/legal/{s}">{e(n)}</a></li>' for s, n in [
         ("terms", "Terms of Service"), ("privacy", "Privacy Policy"), ("cookies", "Cookie Policy"),
         ("data-deletion", "Data Deletion"), ("cancellation-refunds", "Cancellation & Refunds"), ("acceptable-use", "Acceptable Use")])
@@ -304,20 +305,19 @@ def home():
   <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{e(brand[:1])}</span>{e(brand)}</a>
   <nav class="links" aria-label="Main">
     <a href="#features">Features</a><a href="#how">How it works</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="#faq">FAQ</a>
-    <a class="login" href="/admin/">Log in</a><a class="btn primary sm" href="/admin/#/start">Start free trial</a>
+    <a class="login" href="/login">Log in</a><a class="btn primary sm" href="/signup">Start free trial</a>
   </nav>
 </div></header>
 
 <main id="main">
 <section class="hero"><div class="wrap">
   <div>
-    <p class="pill"><i></i>Built for roofers and gutter firms</p>
     <h1>The receptionist that <span>never misses</span> a roofing job.</h1>
     <p class="lede">{e(brand)} answers your website chats and calls day and night, using only facts from your own business. It books
     inspections, takes leads that are ready to quote, and puts emergencies straight through to you.</p>
-    <div class="ctas"><a class="btn primary" href="/admin/#/start">Start your free trial {_icon('arrow', 18)}</a>
+    <div class="ctas"><a class="btn primary" href="/signup">Start your free trial {_icon('arrow', 18)}</a>
       <a class="btn ghost" href="#try" data-open-demo>Talk to it now</a></div>
-    <ul class="ticks"><li>{_icon('check', 16)}14 days free, no card</li><li>{_icon('check', 16)}Ready in about 10 minutes</li>
+    <ul class="ticks"><li>{_icon('check', 16)}14 days free</li><li>{_icon('check', 16)}Ready in about 10 minutes</li>
       <li>{_icon('check', 16)}UK and US</li></ul>
   </div>
   <div class="stage" aria-label="Example conversation">
@@ -411,7 +411,7 @@ def home():
 <section class="final" aria-labelledby="final-h"><div class="wrap">
   <h2 id="final-h">Stop losing jobs to missed calls.</h2>
   <p class="sub">Set up your AI receptionist in about ten minutes. Free for 14 days.</p>
-  <div class="ctas"><a class="btn primary" href="/admin/#/start">Start your free trial {_icon('arrow', 18)}</a>
+  <div class="ctas"><a class="btn primary" href="/signup">Start your free trial {_icon('arrow', 18)}</a>
     <a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}">Talk to us</a></div>
 </div></section>
 </main>
@@ -421,7 +421,7 @@ def home():
     <div><a class="brand" href="/"><span class="logo" aria-hidden="true">{e(brand[:1])}</span>{e(brand)}</a>
       <p>The AI receptionist for roofing and guttering businesses in the UK and US.</p></div>
     <div><h4>Product</h4><ul><li><a href="#features">Features</a></li><li><a href="#how">How it works</a></li>
-      {'<li><a href="#pricing">Pricing</a></li>' if plans else ''}<li><a href="/admin/">Log in</a></li><li><a href="/admin/#/start">Start free trial</a></li></ul></div>
+      {'<li><a href="#pricing">Pricing</a></li>' if plans else ''}<li><a href="/login">Log in</a></li><li><a href="/signup">Start free trial</a></li></ul></div>
     <div><h4>Legal</h4><ul>{legal_links}</ul></div>
   </div>
   <div class="legal"><span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span><a href="mailto:{e(config.SUPPORT_EMAIL)}">{e(config.SUPPORT_EMAIL)}</a></div>

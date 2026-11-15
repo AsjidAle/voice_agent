@@ -35,6 +35,14 @@ def start_trial(tenant_id, plan_id=plans.TRIAL_PLAN, days=plans.TRIAL_DAYS):
         log_event(tenant_id, "trial.started", details={"plan_id": plan_id, "days": days})
 
 
+def await_card(tenant_id, plan_id=plans.TRIAL_PLAN):
+    """New business with a real payment provider: no plan yet; the trial starts when they add a card."""
+    b = {**empty(), "plan_id": plan_id, "status": "pending"}
+    r = db.tenants.update_one({"_id": tenant_id, "billing": {"$exists": False}}, {"$set": {"billing": b}})
+    if r.modified_count:
+        log_event(tenant_id, "trial.awaiting_card", details={"plan_id": plan_id})
+
+
 def owner_email(tenant_id):
     m = accounts.memberships.find_one({"tenant_id": tenant_id, "role": "owner"}, sort=[("created_at", 1)])
     u = m and accounts.users.find_one({"_id": m["user_id"]}, {"email": 1})
@@ -339,7 +347,8 @@ def owner_view(t):
             "usage": {k: v for k, v in usage(t).items() if k != "since"},
             "credits": credits.view(t["_id"], cur), "discount": d,
             "plans": [plans.public(p) for p in plans.listed(t["_id"])], "feature_labels": plans.FEATURE_LABELS,
-            "can_checkout": prov.configured(), "test_mode": prov.name == "manual"}
+            "can_checkout": prov.configured(), "test_mode": prov.name == "manual",
+            "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending"}
 
 
 def mrr():

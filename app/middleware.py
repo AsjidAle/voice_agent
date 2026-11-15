@@ -77,7 +77,7 @@ class SecurityHeaders:
         extra = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"strict-origin-when-cross-origin")]
         if self.https:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
-        if path.startswith("/admin") or path.startswith("/platform") or path == "/":
+        if path == "/" or path.startswith(("/admin", "/platform", "/app/", "/login", "/signup", "/dashboard")):
             extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
                       (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()"),
                       # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache

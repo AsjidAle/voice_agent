@@ -628,6 +628,23 @@ def provider_status(user=Depends(platform_admin)):
     return providers.status()
 
 
+class ProviderIn(BaseModel):
+    active: str
+
+
+@router.put("/api/platform/billing/provider")
+def switch_provider(body: ProviderIn, user=Depends(platform_admin)):
+    """Switch the provider new checkouts use. Existing subscriptions stay on theirs."""
+    if body.active not in providers.registry():
+        raise HTTPException(422, "Unknown payment provider")
+    if body.active != "manual" and not providers.get(body.active).configured():
+        raise HTTPException(409, "Add this provider's keys on the server first (see the card below).")
+    before = providers.active_name()
+    providers.set_active(body.active)
+    audit(user, "billing.provider", body.active, {"from": before})
+    return providers.status()
+
+
 @router.get("/api/platform/audit")
 def audit_log(limit: int = 100, user=Depends(platform_admin)):
     return out({"entries": list(store.platform_audit.find().sort("at", -1).limit(max(1, min(limit, 1000))))})

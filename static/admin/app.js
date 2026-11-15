@@ -304,12 +304,27 @@
     settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals
   };
 
+  // Addresses: /login and /signup when signed out, /dashboard#/... when signed in (old /admin/ links redirect)
+  var AUTH_PATHS = { "/login": "login", "/signup": "signup" };
+  function pagePath() { return location.pathname.replace(/\/+$/, "") || "/"; }
+  function openDashboard(hash) { location.href = "/dashboard" + (hash || "#/overview"); }
   function route() {
+    var path = pagePath();
+    if (path.indexOf("/admin") === 0) {
+      location.replace((token ? "/dashboard" : (/^#\/start/.test(location.hash) ? "/signup" : "/login")) + location.search
+        + (token && !/^#\/start/.test(location.hash) ? location.hash : ""));
+      return;
+    }
+    if (token && AUTH_PATHS[path]) { openDashboard(); return; }
+    if (!token && !AUTH_PATHS[path]) {
+      if (location.hash && !/^#\/start/.test(location.hash)) store("va_after_login", location.hash);   // come back here after logging in
+      location.replace("/login" + location.search); return;
+    }
     timers.forEach(clearInterval); timers = [];
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || (token ? "overview" : "start");
-    if (!token && name !== "start") name = "start";
+    if (!token) { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
     document.body.classList.toggle("signed-out", !token);
     document.getElementById("top").hidden = !token;
     document.getElementById("nav").hidden = !token;
@@ -384,7 +399,7 @@
   }
   function logout() {
     if (token && token.indexOf("us_") === 0) api("POST", "/api/auth/logout").catch(function () {});
-    token = null; me = null; store(TOKEN_KEY, null); go("start");
+    token = null; me = null; store(TOKEN_KEY, null); location.href = "/login";
   }
   document.getElementById("logout-btn").addEventListener("click", logout);
   document.getElementById("pw-btn").addEventListener("click", function () { changePasswordDialog(false); });
@@ -403,7 +418,7 @@
   })();
 
   function viewStart(args) {
-    var mode = args && args[0] === "signup" ? "signup" : (read(REF_KEY) && !read("va_seen_login") ? "signup" : "login");
+    var mode = args && args[0] === "signup" ? "signup" : "login";
     var card = h("div.auth-card");
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
@@ -420,7 +435,9 @@
         h("a", { href: "/legal" }, "All policies")))));
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
-        return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () { mode = t[0]; draw(); } }, t[1]);
+        return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () {
+          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Start your free trial" : "Log in") + " · Reyoz"; draw();
+        } }, t[1]);
       }));
     }
     function field(id, label, input, help) { return h("div.field", h("label", { for: id }, label, help ? h("span.help", help) : null), input); }
@@ -448,8 +465,9 @@
           store("va_seen_login", "1");
           if (!r.orgs.length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
           return login(r.token).then(function () {
-            if (r.user.must_change_password) changePasswordDialog(true);
-            go("overview");
+            if (r.user.must_change_password) store("va_force_pw", "1");
+            var back = read("va_after_login"); store("va_after_login", null);
+            openDashboard(back || "#/overview");
           });
         }).catch(function (x) { err.show(x.status === 401 ? "That email or password isn't right. Check them and try again." : x.message, x.status === 401 ? [email, pw] : []); pw.select(); }));
       } });
@@ -466,7 +484,7 @@
       var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
-        busy(btn, login(tok.value.trim()).then(function () { go("overview"); })
+        busy(btn, login(tok.value.trim()).then(function () { openDashboard(read("va_after_login") || "#/overview"); store("va_after_login", null); })
           .catch(function (x) { token = null; store(TOKEN_KEY, null); err.show("That key isn't right. It starts with sk_ and was shown when you signed up.", [tok]); }));
       } });
       var err = formError(form);
@@ -489,7 +507,7 @@
         return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
           r === "uk" ? "United Kingdom" : "United States");
       }));
-      var btn = h("button.btn.primary.block", { type: "submit" }, "Build my assistant");
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Create account & start free trial");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
         var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
@@ -497,7 +515,10 @@
           email: email.value, password: pw.value, ref: read(REF_KEY) }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
-            return login(res.session || res.admin_token).then(function () { showBackupKey(res.admin_token); go("progress"); });
+            store("va_backup_key", res.admin_token);   // shown once on the dashboard, then forgotten
+            return login(res.session || res.admin_token).then(function (m) {
+              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : "#/progress");
+            });
           })
           .catch(function (x) {
             if (x.status === 401) { bootWrap.hidden = false; boot.focus(); err.show("Enter the setup code to create a business on this server.", [boot]); return; }
@@ -512,7 +533,7 @@
         field("s-pw", "Password", pw, "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
-        h("p.small.muted.center", "14-day free trial. No card needed to start."),
+        h("p.small.muted.center", "14 days free. You'll add a card next; nothing is charged until your trial ends."),
         h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), "."));
       var err = formError(form);
@@ -787,6 +808,13 @@
     clear(box);
     var k = d.kpis, prevLabel = "vs previous " + d.days + " days";
 
+    if (me && me.billing_status === "pending") {
+      box.appendChild(h("a.card.banner.link.trial-banner", { href: "#/billing/start" },
+        h("div.banner-ic", icon("card", 20)),
+        h("div.grow", h("b", "Add your card to start your free trial"),
+          h("p.muted.small", "Your assistant goes live with your plan's features once your trial starts. Nothing is charged for 14 days.")),
+        icon("arrow")));
+    }
     // website reading in progress or failed: show it first
     var crawl = d.crawl;
     if (!crawl) {
@@ -3553,7 +3581,7 @@
   }
   function showTempPassword(email, pw) {
     var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
-    var text = "Log in at " + location.origin + "/admin/\nEmail: " + email + "\nOne-time password: " + pw;
+    var text = "Log in at " + location.origin + "/login\nEmail: " + email + "\nOne-time password: " + pw;
     body.appendChild(h("div.stack",
       h("h2", { id: "dialog-title", style: "margin-top:0" }, "Invitation ready"),
       h("p", "Send these details to " + email + ". They'll choose their own password when they first log in. The one-time password is shown only now."),
@@ -3579,7 +3607,7 @@
   }
 
   // ---------- Plan & billing ----------
-  var BILL_STATUS = { trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
+  var BILL_STATUS = { pending: ["Add payment details", "warn"], trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
   function money(cents, cur) {
     if (cents == null) return "";
     try { return new Intl.NumberFormat(undefined, { style: "currency", currency: (cur || "gbp").toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100); }
@@ -3603,6 +3631,17 @@
       clear(box);
       var st = BILL_STATUS[b.status] || BILL_STATUS.none, labels = b.feature_labels || {};
       if (b.test_mode) box.appendChild(h("div.notice", icon("alert", 16), h("span", "Test mode: plans switch on straight away and nothing is charged.")));
+      if (b.needs_card) {
+        var ends = new Date(Date.now() + (b.trial_days || 14) * 864e5);
+        box.appendChild(h("section.card.trial-start",
+          h("span.trial-ic", icon("card", 22)),
+          h("div.grow", h("h2", "Start your " + (b.trial_days || 14) + "-day free trial"),
+            h("p", "Choose a plan below and add your card. You won't be charged until your trial ends on ",
+              h("b", ends.toLocaleDateString(undefined, { day: "numeric", month: "long" })), ". Cancel any time before then and you pay nothing."),
+            h("ul.trial-points", h("li", icon("check", 15), "Full access to your plan during the trial"),
+              h("li", icon("check", 15), "Card details are handled securely by our payment provider"),
+              h("li", icon("check", 15), "Change or cancel your plan from this page")))));
+      }
       var daysLeft = b.trial_ends_at ? Math.max(0, Math.ceil((new Date(b.trial_ends_at) - Date.now()) / 864e5)) : null;
       var actions = h("div.row",
         b.provider && b.provider !== "manual" && b.status !== "none" ? h("button.btn", { type: "button", onclick: function (e) {
@@ -3644,14 +3683,14 @@
       }));
       box.appendChild(h("div.plans-head", h("h2", "Plans"), h("div.row", seg, h("div.code-box", codeIn, codeBtn), codeMsg)));
       box.appendChild(h("div.plans", b.plans.map(function (p) {
-        var current = b.plan && b.plan.id === p.id && b.status !== "canceled" && b.status !== "none";
+        var current = b.plan && b.plan.id === p.id && b.status !== "canceled" && b.status !== "none" && b.status !== "pending";
         var price = p.price && p.price[interval];
         var btn = p.contact_sales ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
           : h("button.btn.block" + (p.highlighted && !current ? ".primary" : ""), { type: "button", disabled: current || !b.can_checkout, onclick: function (e) {
             busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
               if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
             }));
-          } }, current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
+          } }, b.needs_card ? "Start free trial" : current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
         return h("article.plan" + (p.highlighted ? ".hl" : "") + (current ? ".current" : ""),
           p.highlighted ? h("span.plan-badge", "Most popular") : null,
           h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
@@ -3792,4 +3831,9 @@
   // ---------- boot ----------
   if (token) refreshMe().catch(function () { /* 401 handled in api() */ });
   route();
+  if (token) {
+    var backup = read("va_backup_key"); store("va_backup_key", null);
+    if (backup) showBackupKey(backup);
+    else if (read("va_force_pw")) { store("va_force_pw", null); changePasswordDialog(true); }
+  }
 })();

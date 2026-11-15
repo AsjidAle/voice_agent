@@ -1143,3 +1143,12 @@ input[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(
 .auth-legal a { color: var(--mut); }
 .legal-note { margin: 0; }
 .legal-note a { color: var(--mut); text-decoration: underline; text-underline-offset: 2px; }
+.trial-start { display: flex; gap: 18px; align-items: flex-start; border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 5%, var(--panel)); }
+.trial-start h2 { margin: 0 0 6px; font-size: 20px; }
+.trial-start p { margin: 0 0 10px; }
+.trial-ic { width: 48px; height: 48px; border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); flex: none; }
+.trial-points { list-style: none; margin: 0; padding: 0; display: flex; gap: 6px 18px; flex-wrap: wrap; font-size: 13.5px; color: var(--mut); }
+.trial-points li { display: flex; gap: 6px; align-items: center; }
+.trial-points .icon { color: var(--ok); }
+.trial-banner { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+@media (max-width: 600px) { .trial-start { flex-direction: column; } }

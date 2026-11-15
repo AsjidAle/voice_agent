@@ -568,7 +568,7 @@
     } },
       h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "R"), h("div", h("h1", "Reyoz admin"), h("p.muted.small", "For the team that runs Reyoz."))),
       msg, field("Email", email), field("Password", pw), h("div.row.end", btn),
-      h("p.muted.small", "Running a roofing business? ", h("a", { href: "/admin/" }, "Go to your dashboard")));
+      h("p.muted.small", "Running a roofing business? ", h("a", { href: "/login" }, "Go to your dashboard")));
     main.appendChild(h("div.pf-login-wrap", form));
     email.focus();
   }
@@ -1265,9 +1265,10 @@
   }
 
   // ---------- billing settings ----------
+  function viewBilling2() { clear(main); viewBilling(); }
   function viewBilling() {
     var box = h("div", h("p.muted", "Loading…"));
-    main.appendChild(h("div", header("Billing settings", "Which payment provider takes the money. Keys are set on the server (environment variables), never here."), box));
+    main.appendChild(h("div", header("Billing settings", "Which payment provider takes the money. Secret keys stay on the server (environment variables), never here."), box));
     api("GET", "/api/platform/billing/provider").then(function (s) {
       clear(box);
       function yes(v) { return v ? h("span.status-pill.ok", "Set") : h("span.status-pill.bad", "Missing"); }
@@ -1282,9 +1283,18 @@
           h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))),
             h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
           webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. Also set a default payment link under Checkout settings.")])));
-      box.appendChild(h("section.card", h("h2", { style: "margin-top:0" }, "Switching provider"),
-        h("p.small", "Set BILLING_PROVIDER to stripe, paddle or manual and restart the server. Businesses already paying keep their provider: their webhooks keep working as long as that provider's webhook secret stays set."),
-        h("p.small.muted", "More in docs/billing.md.")));
+      box.insertBefore(h("section.card",
+        h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
+        h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working."),
+        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["stripe", "Stripe"], ["paddle", "Paddle"], ["manual", "Manual (no payments)"]].map(function (o) {
+          var ready = o[0] === "manual" || P[o[0]].configured;
+          return h("label.pf-opt" + (s.active === o[0] ? ".on" : "") + (ready ? "" : ".off"),
+            h("input", { type: "radio", name: "pf-provider", checked: s.active === o[0], disabled: !ready, onchange: function () {
+              if (!confirm("Switch new sign-ups and checkouts to " + o[1] + "? Existing subscriptions are not moved.")) { viewBilling2(); return; }
+              api("PUT", "/api/platform/billing/provider", { active: o[0] }).then(function () { toast("New checkouts now use " + o[1]); viewBilling2(); }).catch(fail);
+            } }),
+            h("span", h("b", o[1]), h("small.muted", ready ? (s.active === o[0] ? "In use" : "Ready") : "Add its keys on the server first")));
+        }))), box.firstChild);
     }).catch(fail);
     function provCard(key, title, active, configured, kids) {
       return h("section.card.pf-prov" + (key === active ? ".on" : ""), h("div.spread", h("h2", { style: "margin:0" }, title),

@@ -62,3 +62,11 @@ body.pf-out main { margin-left: 0; max-width: none; }
 .token { padding: 10px 12px; background: var(--bg); border: 1px dashed var(--line); border-radius: 8px; word-break: break-all; font-size: 15px; }
 dialog .field { margin-bottom: 10px; }
 dialog { width: min(640px, calc(100vw - 24px)); }
+
+.pf-switch { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin-top: 12px; }
+.pf-opt { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; margin: 0; font-weight: 400; transition: border-color .12s, background-color .12s; }
+.pf-opt:hover { border-color: color-mix(in srgb, var(--mut) 45%, var(--line)); }
+.pf-opt.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, var(--panel)); }
+.pf-opt.off { opacity: .6; cursor: default; }
+.pf-opt span { display: flex; flex-direction: column; }
+.pf-opt input { margin-top: 3px; }

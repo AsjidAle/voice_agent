@@ -18,7 +18,7 @@ import logging
 
 import httpx
 
-from ... import config
+from ... import config, db
 
 log = logging.getLogger(__name__)
 
@@ -69,7 +69,7 @@ class Provider:
 
 
 def success_url(state="done"):
-    return f"{config.PUBLIC_URL}/admin/#/billing/{state}"
+    return f"{config.PUBLIC_URL}/dashboard#/billing/{state}"
 
 
 def http(method, url, *, auth_header, form=None, json=None, params=None):
@@ -95,15 +95,41 @@ def signed(secret, message):
     return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
-def get(name=None):
+def registry():
+    """Every payment provider the platform can use: name -> class. To add one (e.g. Lemon Squeezy), write a
+    module with the Provider interface and list it here; it then appears in the platform admin to switch to."""
     from . import manual, paddle, stripe
-    name = name or config.BILLING_PROVIDER
-    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle}.get(name, manual.Manual)()
+    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle, "manual": manual.Manual}
+
+
+_active_cache = [0.0, None]
+
+
+def active_name():
+    """The provider new checkouts use: chosen in the platform admin (Billing settings), else BILLING_PROVIDER.
+    Businesses already subscribed keep the provider they signed up with (tenant.billing.provider)."""
+    import time
+    if time.time() - _active_cache[0] > 5:
+        doc = db.db.billing_settings.find_one({"_id": "provider"}) or {}
+        _active_cache[:] = [time.time(), doc.get("active")]
+    name = _active_cache[1] or config.BILLING_PROVIDER
+    return name if name in registry() else "manual"
+
+
+def set_active(name):
+    if name not in registry():
+        raise ValueError("Unknown payment provider")
+    db.db.billing_settings.update_one({"_id": "provider"}, {"$set": {"active": name, "updated_at": db.now()}}, upsert=True)
+    _active_cache[:] = [0.0, None]
+
+
+def get(name=None):
+    return registry().get(name or active_name(), registry()["manual"])()
 
 
 def status():
     """For the platform admin: which provider is active and whether its keys are set (booleans only)."""
-    return {"active": config.BILLING_PROVIDER, "providers": {
+    return {"active": active_name(), "from_env": config.BILLING_PROVIDER, "providers": {
         "manual": {"configured": True},
         "stripe": {"configured": get("stripe").configured(), "secret_key": bool(config.STRIPE_SECRET_KEY),
                    "webhook_secret": bool(config.STRIPE_WEBHOOK_SECRET),

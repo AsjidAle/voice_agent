@@ -215,7 +215,8 @@ app.include_router(pages.router)
 app.include_router(landing.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
-app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")
+app.mount("/app", StaticFiles(directory=config.STATIC_DIR / "admin"), name="app")        # dashboard files
+app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")  # old links
 app.mount("/platform", StaticFiles(directory=config.STATIC_DIR / "platform", html=True), name="platform")
 app.mount("/demo", StaticFiles(directory=config.STATIC_DIR / "demo", html=True), name="demo")
 

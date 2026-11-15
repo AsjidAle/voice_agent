@@ -49,7 +49,7 @@ def open_for(conversation_id):
 
 
 def conversation_link(conversation_id):
-    return f"{config.PUBLIC_URL.rstrip('/')}/admin/#/conversations/{conversation_id}"
+    return f"{config.PUBLIC_URL.rstrip('/')}/dashboard#/conversations/{conversation_id}"
 
 
 def _customer(conv):

@@ -62,8 +62,9 @@ responsible for who they invite and what they allow them to do.</li>
 
 <h2 id="plans">3. Trials, plans and payment</h2>
 <ul>
-<li><strong>Free trial.</strong> New accounts start with a free trial. No card is needed and you aren't charged when it
-ends; your account moves to the free fallback until you choose a plan.</li>
+<li><strong>Free trial.</strong> Paid plans start with a 14-day free trial. You add a payment card to start it; it isn't
+charged during the trial. When the trial ends your plan starts automatically and the card is charged for the first billing
+period, unless you cancel before then in Plan &amp; billing.</li>
 <li><strong>Plans.</strong> Each plan includes the features and monthly limits shown on the Plan &amp; billing page at the
 time you subscribe. Enterprise plans are agreed in writing.</li>
 <li><strong>Billing.</strong> Paid plans are billed in advance, monthly or yearly, and renew automatically until cancelled.
@@ -313,14 +314,18 @@ own retention rules. When an account closes we release its phone number and dele
     },
     "cancellation-refunds": {
         "title": "Cancellation & Refund Policy",
-        "description": "Cancel your {brand} plan any time from the dashboard. Free trials need no card, plans run to the end of the "
-                       "paid period, and here is when refunds are given.",
+        "description": "Cancel your {brand} plan any time from the dashboard. How the 14-day free trial works, when your card is first "
+                       "charged, what happens when you cancel, and when refunds are given.",
         "body": """
 <p class="lead">No contracts and no cancellation fees. You can cancel whenever you like from your dashboard.</p>
 
 <h2 id="trial">1. Free trial</h2>
-<p>Trials don't need a card and aren't charged. If you don't choose a plan, your account moves to the free fallback at the end
-of the trial and you keep access to your data.</p>
+<ul>
+<li>Every paid plan starts with 14 days free. You add a payment card to start the trial, and it isn't charged during it.</li>
+<li>When the trial ends, your plan starts automatically and your card is charged for the first month or year.</li>
+<li>Don't want to continue? Cancel in Plan &amp; billing before the trial ends and you won't be charged anything. You keep
+access to your data.</li>
+</ul>
 
 <h2 id="cancel">2. How to cancel</h2>
 <ol>
@@ -469,7 +474,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <body>
 <header class="top"><div class="wrap">
 <a class="brand" href="{e(v['site'])}"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
-<nav aria-label="Main"><a href="/legal">Legal</a><a href="mailto:{e(v['support'])}">Contact</a><a href="/admin/">Log in</a></nav>
+<nav aria-label="Main"><a href="/legal">Legal</a><a href="mailto:{e(v['support'])}">Contact</a><a href="/login">Log in</a></nav>
 </div></header>
 <div class="wrap grid">
 <aside aria-label="Legal pages"><h2>Legal</h2><ul>{nav}</ul></aside>
@@ -528,14 +533,16 @@ for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookie
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 def robots():
     app = config.PUBLIC_URL.rstrip("/")
-    return ("User-agent: *\nAllow: /$\nAllow: /legal\nAllow: /admin/$\nDisallow: /api/\nDisallow: /platform/\nDisallow: /media/\n"
+    return ("User-agent: *\nAllow: /$\nAllow: /legal\nAllow: /login\nAllow: /signup\nDisallow: /dashboard\nDisallow: /admin/\n"
+            "Disallow: /api/\nDisallow: /platform/\nDisallow: /media/\n"
             f"Disallow: /demo/\n\nSitemap: {app}/sitemap.xml\n")
 
 
 @router.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     app = config.PUBLIC_URL.rstrip("/")
-    urls = [(f"{app}/", "weekly", "1.0"), (f"{app}/admin/", "monthly", "0.6"), (f"{app}/legal", "monthly", "0.5")] + \
+    urls = [(f"{app}/", "weekly", "1.0"), (f"{app}/signup", "monthly", "0.8"), (f"{app}/login", "monthly", "0.5"),
+            (f"{app}/legal", "monthly", "0.5")] + \
            [(f"{app}/legal/{s}", "yearly", "0.4") for s in ORDER]
     body = "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{UPDATED.isoformat()}</lastmod><changefreq>{f}</changefreq>"
                    f"<priority>{p}</priority></url>" for u, f, p in urls)
@@ -543,10 +550,32 @@ def sitemap():
                     + body + "</urlset>", media_type="application/xml")
 
 
+APP_PAGES = {   # path -> (title, description, indexable)
+    "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", True),
+    "/signup": ("Start your free trial", "Create your {brand} account and get an AI receptionist for your roofing or guttering business "
+                "in about ten minutes. 14 days free.", True),
+    "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
+}
+
+
+def _app_page(path):
+    """The dashboard's single-page app, with a title, description and canonical URL for this address."""
+    title, desc, index = APP_PAGES[path]
+    brand, app = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/")
+    text = (config.STATIC_DIR / "admin" / "index.html").read_text()
+    text = (text.replace("{{TITLE}}", html.escape(f"{title} · {brand}")).replace("{{DESC}}", html.escape(desc.format(brand=brand)))
+            .replace("{{CANONICAL}}", app + path).replace("{{ROBOTS}}", "index, follow" if index else "noindex, nofollow")
+            .replace("{{APP_URL}}", app).replace("{{BRAND}}", html.escape(brand)))
+    return HTMLResponse(text, headers={"Cache-Control": "no-cache"})
+
+
+for _path in APP_PAGES:
+    router.add_api_route(_path, lambda _p=_path: _app_page(_p), methods=["GET"], include_in_schema=False)
+    router.add_api_route(_path + "/", lambda _p=_path: Response(status_code=301, headers={"Location": _p}),
+                         methods=["GET"], include_in_schema=False)
+
+
 @router.get("/admin/", include_in_schema=False)
 def admin_index():
-    """The dashboard's index.html with absolute canonical and Open Graph URLs (the page itself is static)."""
-    text = (config.STATIC_DIR / "admin" / "index.html").read_text()
-    app = config.PUBLIC_URL.rstrip("/")
-    text = text.replace("{{APP_URL}}", app).replace("{{BRAND}}", config.BRAND_NAME)
-    return HTMLResponse(text, headers={"Cache-Control": "no-cache"})
+    """Old address: the page sends people on to /dashboard (keeping #/... deep links) or /login."""
+    return _app_page("/dashboard")
