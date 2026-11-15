@@ -210,6 +210,10 @@ class _Turn:
             last = next((m["text"] for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent" and m.get("text")), None)
             if last:
                 return _reply(f"Sorry, I'll say that again. {last}", "greeting")
+        last = next((m["text"] for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent" and m.get("text")), "")
+        if re.search(r"anything else (i can|we can|to) help", last, re.I) and (_NO.search(self.text) or _ACK.match(self.text)) \
+                and len(self.text) < 40:   # "no" / "that's all" to "Anything else I can help with?"
+            return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting", actions=[{"type": "end"}] if self.kind == "voice" else [])
         if _ACK.match(self.text):
             return _reply("Sure. What can I help you with: a leak, a quote, or something else?", "greeting")
         trap = self.trap()
@@ -579,6 +583,10 @@ class _Turn:
         pending = st.get("pending")
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
+        if pending in _REFUSABLE and _REFUSE.search(self.text):
+            return self.declined(pending)
+        if pending in _WHY_NEEDED and _WHY.search(self.text):   # "why do you need my number?"
+            return _reply(f"{_WHY_NEEDED[pending]} {self.question(pending)}", "flow")
         if pending == "preferred_time" and st.get("slots"):
             r = self.slot_turn()  # before the question check: "Can we do Tuesday?" is an answer here
             if r:
@@ -594,6 +602,17 @@ class _Turn:
         got = _extract_all(self.text, st["lead"], self.region)
         if pending and pending not in got and not got:
             ok, err = _take_pending(pending, self.text, st, self.region)
+            if not ok:
+                kind, value = self.interpret(pending)
+                if kind == "refuse" and pending in _REFUSABLE:
+                    return self.declined(pending)
+                if kind == "question":
+                    return self.side_question()
+                if kind == "answer":
+                    ok, err = _take_pending(pending, value, st, self.region)
+                    if not ok and pending in ("phone", "postcode", "email"):
+                        got |= {k for k in _extract_all(value, st["lead"], self.region)}
+                        ok = pending in got
             if not ok:
                 st["retries"] = st.get("retries", 0) + 1
                 if st["retries"] <= 1:
@@ -616,6 +635,51 @@ class _Turn:
         elif got:
             prefix = "Thanks."
         return self.next_question(prefix)
+
+    def declined(self, key):
+        """They'd rather not give this detail. Respect it: skip optional ones; for a way to contact them,
+        explain briefly and offer email once; if they'd rather not give any, stop asking."""
+        st, lead = self.state, self.state["lead"]
+        st["retries"] = 0
+        if key in ("phone", "email"):
+            lead[key] = "not given"
+            if key == "phone" and "email" not in lead:
+                st["pending"] = "email"
+                return _reply("No problem. The team needs a way to get back to you, though. "
+                              + self.question("email"), "flow")
+            st.update(flow=None, pending=None)
+            phone = self.fields.get("phone")
+            return _reply("That's fine, I won't take any details. If you'd like the team to help, "
+                          + (f"you can call them on {phone}, or " if phone else "")
+                          + "just tell me here whenever you're ready. Is there anything else I can help with?", "flow")
+        lead[key] = "not given"
+        return self.next_question("No problem.")
+
+    def interpret(self, key):
+        """Ask the local AI what an unclear reply means. -> ("answer", text) | ("refuse"|"question", None) | (None, None).
+        Only used when the rules couldn't read the reply. The answer must be copied from what the customer typed,
+        so the AI can't invent a detail."""
+        if not llm.available():
+            return None, None
+        try:
+            out = llm.chat([
+                {"role": "system", "content": "You help a receptionist understand a customer's reply to one question. "
+                 "Reply with one line only: ANSWER: <the answer, copied exactly from the reply> or REFUSE (they don't "
+                 "want to give it) or QUESTION (they're asking something) or UNCLEAR."},
+                {"role": "user", "content": f"Question: {self.question(key)}\nReply: {self.text[:300]}"}],
+                max_tokens=24, temperature=0, timeout=3)
+        except llm.LLMUnavailable:
+            return None, None
+        out = re.sub(r"<think>.*?</think>", "", out, flags=re.S).strip().splitlines()[0] if out.strip() else ""
+        m = re.match(r"(?i)answer\s*:\s*(.+)", out)
+        if m:
+            value = m.group(1).strip().strip('"\'.')
+            return ("answer", value) if value and value.lower() in self.text.lower() else (None, None)
+        if re.match(r"(?i)refuse", out):
+            return "refuse", None
+        if re.match(r"(?i)question", out):
+            return "question", None
+        return None, None
 
     def side_question(self):
         """A question in the middle of taking details: answer it like a person would, then carry straight on
@@ -740,7 +804,13 @@ class _Turn:
                 text = (f"{thanks} You're booked in for {lead.get('appointment')}. "
                         + (f"The team will call you on {phone} if anything changes." if phone else "See you then."))
             else:
-                text = f"{thanks} I've passed your details to the team" + (f" and they'll call you on {phone}." if phone and self.kind == "chat" else " and they'll call you back.")
+                email = lead.get("email") if lead.get("email") not in (None, "not given", "not sure") else None
+                if phone in ("not given", "not sure"):
+                    phone = None
+                text = f"{thanks} I've passed your details to the team" + (
+                    f" and they'll call you on {phone}." if phone and self.kind == "chat"
+                    else f" and they'll email you at {email}." if not phone and email
+                    else " and they'll call you back." if phone else ".")
             if urgency == "emergency" and self.fields.get("callback_minutes"):
                 text += f" They aim to call back within {pack.placeholder('callback_minutes', self.fields, self.region)}."
         return _reply(f"{prefix} {text}".strip(), path, answer_id=answer_id, actions=actions)
@@ -812,6 +882,21 @@ _EMERGENCY = re.compile(r"\b(water|rain)\b.{0,30}\b(coming|pouring|leaking|dripp
                         r"\bleak(ing)?\b.{0,15}\b(now|right now|badly|everywhere)\b", re.I)
 _ACK = re.compile(r"^\s*(ok(ay)?|alright|all right|right|cool|sure|fine|great|thanks|thank you|cheers|ta|nice|got it|"
                   r"understood|noted|perfect|lovely|brilliant)[\s!.,]*$", re.I)
+# details people may decline; "no" to "Is it an insurance claim?" is an answer, not a refusal
+_REFUSABLE = {"name", "phone", "email", "postcode", "address", "heard_from"}
+_REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather not|rather not|prefer not|i'?d prefer not|"
+                     r"i (would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
+                     r"i'?m not (comfortable|happy)|not comfortable|not sharing|skip|pass|none of your business|"
+                     r"that'?s private|no way)\b", re.I)
+_WHY = re.compile(r"\bwhy\b.{0,25}\b(need|want|ask|do you|is that|that for)\b|\bwhat('?s| is| do you need) (it|that|this) for\b", re.I)
+_WHY_NEEDED = {
+    "name": "It's just so the team knows who they're speaking to.",
+    "phone": "It's only so the team can call you back about the job. We don't use it for anything else.",
+    "email": "It's only so the team can get back to you about the job.",
+    "postcode": "It helps the team check you're in their area and plan the visit.",
+    "address": "It's so the team can find the property when they visit.",
+    "heard_from": "It just helps the business know how people find them. You can skip it.",
+}
 _FIELD_WORDS = {"phone": "phone number", "postcode": "postcode", "email": "email", "name": "name",
                 "storeys": "number of storeys", "property_type": "property type"}
 
@@ -893,6 +978,8 @@ def _take_pending(key, text, st, region):
         return True, ""
     if key == "phone":
         return False, "Sorry, that doesn't look like a full phone number."
+    if key == "email":
+        return False, "Sorry, that doesn't look like an email address."
     if key == "postcode":
         return False, f"Sorry, I didn't catch a valid {pack.vocab(region, 'postcode')}."
     if key == "name":

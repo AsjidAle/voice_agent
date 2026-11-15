@@ -307,6 +307,7 @@ GUARDRAIL_PATTERNS = [
 QUALIFY_FIELDS = [
     {"key": "name", "uk": "Can I take your name, please?", "us": "Can I get your name, please?"},
     {"key": "phone", "uk": "What's the best mobile number to reach you on?", "us": "What's the best cell number to reach you?"},
+    {"key": "email", "uk": "Could I take an email address instead?", "us": "Could I get an email address instead?"},
     {"key": "postcode", "uk": "What's the postcode of the property?", "us": "What's the ZIP code of the property?"},
     {"key": "address", "uk": "And what's the address, so the team can find you?", "us": "And the street address, so the team can find you?"},
     {"key": "job", "uk": "What's the problem, or what job do you need doing?", "us": "What's the problem, or what work do you need done?"},
