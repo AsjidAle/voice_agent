@@ -3584,9 +3584,14 @@
   function comingSoon(box, what) {
     box.appendChild(h("div.card", emptyState("card", what + " is being set up", "This part of your account isn't switched on on this server yet.")));
   }
-  function viewBilling() {
-    var box = h("div"), interval = "month", coupon = null;
+  function viewBilling(args) {
+    var box = h("div"), interval = "month", coupon = null, back = (args || [])[0];
     main.appendChild(h("div", header("Plan & billing", "Your plan, what's included, and how much you've used."), box));
+    if (back === "done") {   // back from checkout; the payment provider's webhook can land a few seconds later
+      toast("Thanks! Your plan is being switched on.");
+      [3000, 8000].forEach(function (ms) { timers.push(setTimeout(function () { load(); refreshMe().catch(function () {}); }, ms)); });
+    } else if (back === "cancelled") toast("Checkout cancelled. Nothing was charged.");
+    if (back) history.replaceState(null, "", "#/billing");
     function load() {
       api("GET", "/api/admin/billing").then(draw).catch(function (e) { clear(box); if (unavailable(e)) comingSoon(box, "Billing"); else fail(e); });
     }
