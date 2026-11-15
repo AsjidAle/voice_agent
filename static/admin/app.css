@@ -51,16 +51,14 @@ p { margin: 0 0 10px; }
 .side { position: fixed; top: var(--top-h); bottom: 0; left: 0; width: var(--side-w); z-index: 30; display: flex; flex-direction: column; background: var(--panel); border-right: 1px solid var(--line); transition: width .18s ease, transform .22s ease; }
 .side-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 10px 10px 12px; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
 .side-h { font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); margin: 18px 12px 6px; white-space: nowrap; }
-.side a, .side-btn { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; margin: 1px 0; border-radius: 8px; color: var(--ink); text-decoration: none; font: inherit; font-size: 14px; border: 0; background: transparent; cursor: pointer; text-align: left; white-space: nowrap; }
-.side a .icon, .side-btn .icon { color: var(--mut); flex: none; }
+.side a { position: relative; display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; margin: 1px 0; border-radius: 8px; color: var(--ink); text-decoration: none; font: inherit; font-size: 14px; border: 0; background: transparent; cursor: pointer; text-align: left; white-space: nowrap; }
+.side a .icon { color: var(--mut); flex: none; }
 .side .lbl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.side a:hover, .side-btn:hover { background: var(--soft); }
-.side a:hover .icon, .side-btn:hover .icon { color: var(--ink); }
+.side a:hover { background: var(--soft); }
+.side a:hover .icon { color: var(--ink); }
 .side a[aria-current="page"] { background: var(--soft); color: var(--accent); font-weight: 600; }
 .side a[aria-current="page"]::before { content: ""; position: absolute; left: -10px; top: 8px; bottom: 8px; width: 3px; border-radius: 0 3px 3px 0; background: var(--accent); }
 .side a[aria-current="page"] .icon { color: var(--accent); }
-.side-foot { flex: none; padding: 8px 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; }
-.side-btn { color: var(--mut); }
 .count:empty { display: none; }
 .count { font-size: 11.5px; font-weight: 600; background: var(--accent); color: var(--accent-ink); border-radius: 999px; padding: 0 7px; min-width: 20px; text-align: center; line-height: 18px; flex: none; }
 main { margin-left: var(--side-w); padding: 24px 28px 40px; min-width: 0; max-width: calc(1180px + var(--side-w)); transition: margin-left .18s ease; }
@@ -75,11 +73,9 @@ body.nav-mini main { margin-left: var(--rail-w); }
 body.nav-mini .side-scroll { padding: 10px 8px; }
 body.nav-mini .side .lbl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 body.nav-mini .side-h { height: 1px; margin: 12px 6px; background: var(--line); font-size: 0; }
-body.nav-mini .side a, body.nav-mini .side-btn { justify-content: center; padding: 10px 0; }
+body.nav-mini .side-scroll a { justify-content: center; padding: 10px 0; }
 body.nav-mini .side a[aria-current="page"]::before { left: -8px; }
-body.nav-mini .side-foot { padding: 8px; }
 body.nav-mini .count { position: absolute; top: 3px; right: 6px; min-width: 16px; padding: 0 4px; font-size: 10px; line-height: 16px; }
-body.nav-mini .collapse-btn .icon { transform: rotate(180deg); }
 body.nav-mini .side [data-tip]:hover::after, body.nav-mini .side [data-tip]:focus-visible::after {
   content: attr(data-tip); position: fixed; left: calc(var(--rail-w) + 6px); transform: translateY(-50%); margin-top: 0;
   background: var(--ink); color: var(--bg); font-size: 12.5px; font-weight: 500; padding: 5px 9px; border-radius: 6px; white-space: nowrap; pointer-events: none; z-index: 50;
@@ -103,7 +99,6 @@ body.nav-mini .side [data-tip]::after { top: var(--y, 0); }
   body.nav-open .side { transform: none; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
   body.nav-open { overflow: hidden; }
   .nav-backdrop { display: block; position: fixed; inset: 0; z-index: 55; background: rgba(10, 12, 16, .45); }
-  .collapse-btn { display: none; }
   main { margin-left: 0; padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) { .side, main { transition: none; } }
@@ -731,3 +726,35 @@ input[type=date] { font: inherit; width: 100%; padding: 7px 10px; border: 1px so
   .tools-phone { display: inline-flex; }
   .tools-phone .range-tools { border-left: 0; margin: 0; padding: 0; }
 }
+
+/* sidebar footer: account card + menu; collapse handle on the edge */
+.side-foot { flex: none; position: relative; padding: 10px; border-top: 1px solid var(--line); }
+.acct { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; cursor: pointer; text-align: left; transition: border-color .15s, background-color .15s; }
+.acct:hover, .acct[aria-expanded="true"] { border-color: color-mix(in srgb, var(--accent) 50%, var(--line)); background: var(--soft); }
+.acct-av { width: 32px; height: 32px; flex: none; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 14px; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); }
+.acct-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.25; }
+.acct-txt b { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-txt small { font-size: 12px; color: var(--mut); }
+.acct-chev { color: var(--mut); flex: none; }
+.acct-menu { position: absolute; left: 10px; right: 10px; bottom: calc(100% - 4px); z-index: 45; padding: 6px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,.16), 0 2px 6px rgba(0,0,0,.06); }
+.acct-head { display: flex; flex-direction: column; padding: 8px 10px 10px; margin-bottom: 4px; border-bottom: 1px solid var(--line); line-height: 1.3; }
+.acct-head b { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-head small { font-size: 12px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acct-menu a, .acct-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: none; color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; text-align: left; }
+.acct-menu a:hover, .acct-menu button:hover, .acct-menu a:focus-visible, .acct-menu button:focus-visible { background: var(--soft); outline: none; }
+.acct-menu .icon { color: var(--mut); }
+.acct-menu .danger, .acct-menu .danger .icon { color: var(--bad); }
+.acct-menu .danger:hover { background: var(--bad-bg); }
+.acct-menu hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; }
+.edge-toggle { position: absolute; top: 18px; right: -13px; z-index: 35; width: 26px; height: 26px; display: grid; place-items: center; padding: 0; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--mut); cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.08); opacity: 0; transition: opacity .15s, color .15s, border-color .15s, transform .18s; }
+.side:hover .edge-toggle, .edge-toggle:focus-visible { opacity: 1; }
+.edge-toggle:hover { color: var(--accent); border-color: var(--accent); }
+body.nav-mini .edge-toggle { transform: rotate(180deg); opacity: 1; }
+body.nav-mini .side-foot { padding: 10px 8px; }
+body.nav-mini .acct { justify-content: center; padding: 6px; border-color: transparent; background: none; }
+body.nav-mini .acct-chev { display: none; }
+body.nav-mini .acct-menu { left: 8px; right: auto; width: 240px; bottom: 6px; left: calc(100% + 8px); }
+@media (hover: none) { .edge-toggle { opacity: 1; } }
+@media (max-width: 760px) { .edge-toggle { display: none; } .acct-menu { left: 10px; right: 10px; } }
+body.nav-mini .acct-menu .lbl { position: static; width: auto; height: auto; overflow: visible; clip: auto; }
+body.nav-mini .side .acct[aria-expanded="true"]::after { display: none; }

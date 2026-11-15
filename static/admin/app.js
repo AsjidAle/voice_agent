@@ -326,7 +326,13 @@
     return api("GET", "/api/admin/me").then(function (data) {
       me = data;
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
-      document.getElementById("side-name").textContent = data.display_name || data.name || "Your business";
+      var bizName = data.display_name || data.name || "Your business";
+      document.getElementById("side-name").textContent = bizName;
+      document.getElementById("acct-name").textContent = bizName;
+      document.getElementById("acct-menu-name").textContent = bizName;
+      document.getElementById("acct-av").textContent = bizName.trim().charAt(0).toUpperCase() || "Y";
+      document.getElementById("acct-sub").textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft";
+      document.getElementById("acct-menu-site").textContent = (data.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
       var kb = document.getElementById("kb-version");
       kb.textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft, not published";
       kb.className = "kb " + (data.kb_version ? "live" : "draft");
@@ -511,7 +517,7 @@
   }
   document.querySelectorAll("#nav [data-ic]").forEach(function (a) {
     a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild);
-    a.setAttribute("data-tip", a.querySelector(".lbl").textContent);   // tooltip in the collapsed rail
+    if (!a.closest(".acct-menu")) a.setAttribute("data-tip", a.querySelector(".lbl").textContent);   // tooltip in the collapsed rail
   });
 
   // ---------- Sidebar: full on desktop, icon rail when collapsed or mid-width, drawer on phones ----------
@@ -525,8 +531,7 @@
     var mini = !phone.matches && (pref ? pref === "1" : window.innerWidth < 1100);
     document.body.classList.toggle("nav-mini", mini);
     collapseBtn.setAttribute("aria-label", mini ? "Expand menu" : "Collapse menu");
-    collapseBtn.setAttribute("data-tip", mini ? "Expand menu" : "Collapse menu");
-    collapseBtn.querySelector(".lbl").textContent = mini ? "Expand" : "Collapse";
+    collapseBtn.title = (mini ? "Expand menu" : "Collapse menu") + " ( [ )";
   }
   function setDrawer(open) {
     document.body.classList.toggle("nav-open", open);
@@ -545,8 +550,29 @@
     if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setDrawer(false); navToggle.focus(); }
   });
   nav.addEventListener("click", function (e) { if (e.target.closest("a") && phone.matches) setDrawer(false); });
-  collapseBtn.addEventListener("click", function () {
-    store(NAV_MINI_KEY, document.body.classList.contains("nav-mini") ? "0" : "1"); applyMini();
+  function toggleMini() { store(NAV_MINI_KEY, document.body.classList.contains("nav-mini") ? "0" : "1"); applyMini(); }
+  collapseBtn.addEventListener("click", toggleMini);
+  document.addEventListener("keydown", function (e) {   // "[" toggles the sidebar, as in Linear or Notion
+    var t = e.target, typing = t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName);
+    if (e.key === "[" && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !phone.matches && token) toggleMini();
+  });
+
+  // account card and its menu
+  var acctBtn = document.getElementById("acct-btn"), acctMenu = document.getElementById("acct-menu");
+  function setAcct(open) {
+    acctMenu.hidden = !open;
+    acctBtn.setAttribute("aria-expanded", String(open));
+    if (open) acctMenu.querySelector("[role=menuitem]").focus();
+  }
+  acctBtn.addEventListener("click", function (e) { e.stopPropagation(); setAcct(acctMenu.hidden); });
+  acctMenu.addEventListener("click", function (e) { if (e.target.closest("[role=menuitem]")) setAcct(false); });
+  document.addEventListener("click", function (e) { if (!acctMenu.hidden && !acctMenu.contains(e.target)) setAcct(false); });
+  acctMenu.addEventListener("keydown", function (e) {
+    var items = Array.prototype.slice.call(acctMenu.querySelectorAll("[role=menuitem]")), i = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.stopPropagation(); setAcct(false); acctBtn.focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault(); items[(i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length].focus();
+    }
   });
   function placeTip(e) {   // the rail's tooltips are position:fixed, so give them this item's height
     var el = e.target.closest && e.target.closest("[data-tip]");
