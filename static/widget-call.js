@@ -142,7 +142,7 @@
     var onEvent = typeof opts.onEvent === "function" ? opts.onEvent : function () {};
     var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
                timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
-               pcm: [], playGen: 0 };
+               pcm: [], playGen: 0, out: null, echo: [], over: 0, warm: 0, ducked: false, duckTimer: null };
 
     // ---------- UI ----------
     container.innerHTML = "";
@@ -299,7 +299,7 @@
         if (gen !== st.playGen || !st.ctx) return;
         var src = st.ctx.createBufferSource();
         src.buffer = buf;
-        src.connect(st.ctx.destination);
+        src.connect(outNode());
         item.src = src;
         src.onended = function () { if (gen === st.playGen) done(item); };
         src.start();
@@ -311,6 +311,42 @@
       st.current = null;
       if (item.id) sendJson({ type: "played", id: item.id });
       playNext();
+      if (!st.current && !st.queue.length) resetTalkOver();
+    }
+
+    function outNode() {
+      if (!st.out) { st.out = st.ctx.createGain(); st.out.connect(st.ctx.destination); }
+      return st.out;
+    }
+
+    // ---------- the caller talking over the agent ----------
+    // Echo cancellation turns the caller down while the agent speaks, so the server alone can miss them.
+    // While audio plays we remember how loud the leftover echo gets; if the mic is clearly louder for
+    // ~120 ms, it's the caller: duck the agent at once and tell the server to listen harder (barge_hint).
+    // The server then stops the audio ("stop_audio"); if it was a false alarm the volume comes back.
+    var TALK = { ratio: 1.8, floor: 0.02, frames: 3, warm: 8, memory: 38, duck: 0.15, restoreMs: 1500 };
+    function resetTalkOver() {
+      st.echo = []; st.over = 0; st.warm = 0;
+      if (st.duckTimer) { clearTimeout(st.duckTimer); st.duckTimer = null; }
+      if (st.out && st.ctx) st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.05);
+      st.ducked = false;
+    }
+    function watchTalkOver(rms) {
+      if (!st.current || st.ducked || st.muted) return;
+      var peak = 0;
+      for (var i = 0; i < st.echo.length; i++) if (st.echo[i] > peak) peak = st.echo[i];
+      st.warm++;
+      if (st.warm > TALK.warm && rms > Math.max(TALK.floor, peak * TALK.ratio)) {
+        if (++st.over < TALK.frames) return;
+        st.ducked = true;
+        st.out.gain.setTargetAtTime(TALK.duck, st.ctx.currentTime, 0.02);
+        sendJson({ type: "barge_hint" });
+        st.duckTimer = setTimeout(function () { if (st.ducked) { st.ducked = false; st.over = 0; st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.1); } }, TALK.restoreMs);
+      } else {
+        st.over = 0;
+        st.echo.push(rms);
+        if (st.echo.length > TALK.memory) st.echo.shift();
+      }
     }
 
     function enqueue(id, url) {
@@ -332,6 +368,7 @@
       st.queue = [];
       if (st.current && st.current.src) { try { st.current.src.stop(); } catch (e) {} }
       st.current = null;
+      resetTalkOver();
     }
 
     // ---------- socket ----------
@@ -425,6 +462,7 @@
       for (var i = 0; i < f32.length; i++) sum += f32[i] * f32[i];
       var rms = Math.sqrt(sum / (f32.length || 1));
       st.level = Math.max(rms, st.level * 0.85);
+      watchTalkOver(rms);
       if (st.muted || !st.ws || st.ws.readyState !== 1) return;
       var out = st.resampler.push(f32);
       for (var k = 0; k < out.length; k++) st.pcm.push(out[k]);

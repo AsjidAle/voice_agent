@@ -7,6 +7,9 @@ Turn-taking: speech starts after START_MS of voiced audio and the turn ends afte
 silence (MAX_UTTERANCE_S cap, blips shorter than MIN_SPEECH_MS are ignored). While the agent's audio is
 playing, the caller must speak for BARGE_MS at the stricter BARGE_THRESHOLD (resists echo leaking past
 the browser's echo cancellation); then the client is told to stop and the speech becomes the next turn.
+Echo cancellation also turns the caller down while the agent talks, so the browser helps: when the mic gets
+clearly louder than the echo it has been hearing, it ducks the agent's audio and sends "barge_hint"; for
+HINT_WINDOW_S the server then accepts speech at HINT_THRESHOLD for HINT_MS, tolerating choppy audio.
 
 Utterances are handled one at a time by a per-call worker, so the brain never sees two turns of one
 conversation at once. A barge-in only cancels the remaining audio of a turn, never the brain call.
@@ -46,6 +49,9 @@ START_MS = _env("CALL_START_MS", 200)
 END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
 MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 300)
 BARGE_MS = _env("CALL_BARGE_MS", 300)
+HINT_THRESHOLD = _env("CALL_HINT_THRESHOLD", 0.5)   # while the browser says the caller is talking over the agent
+HINT_MS = _env("CALL_HINT_MS", 160)
+HINT_WINDOW_S = _env("CALL_HINT_WINDOW_S", 1.5)
 MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
 PREROLL_MS = 300
 FILLER_AFTER_S = _env("CALL_FILLER_AFTER_S", 0.7)
@@ -154,9 +160,11 @@ class Segmenter:
     def _window(self, window, p, playing):
         if not self.in_speech:
             self.preroll = (self.preroll + [window])[-(PREROLL_MS // WINDOW_MS):]
-            thr, need = (BARGE_THRESHOLD, BARGE_MS) if playing else (THRESHOLD, START_MS)
+            thr, need = {"hint": (HINT_THRESHOLD, HINT_MS), True: (BARGE_THRESHOLD, BARGE_MS)}.get(playing, (THRESHOLD, START_MS))
             if p >= thr:
                 self.run_ms += WINDOW_MS
+            elif playing == "hint":
+                self.run_ms = max(0, self.run_ms - WINDOW_MS)   # speech under echo cancellation is choppy
             elif p < thr - 0.15:
                 self.run_ms = 0
             if self.run_ms >= need:
@@ -270,6 +278,7 @@ class Call:
         self.drained.set()
         self.turn = None                # turn whose audio may still be sending/playing
         self.speaking_turn = False      # a turn is still producing audio
+        self.hint_until = 0.0           # browser says the caller is talking over the agent (see barge_hint)
         self.muted = False
         self.ending = False
         self.next_id = 0
@@ -361,6 +370,7 @@ class Call:
             await self.send({"type": "stop_audio"})
         self.outstanding.clear()
         self.speaking_turn = False
+        self.hint_until = 0.0
         self.drained.set()
         await self.set_state("listening")
 
@@ -370,6 +380,8 @@ class Call:
             return
         pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
         playing = bool(self.outstanding)
+        if playing and time.monotonic() < self.hint_until:
+            playing = "hint"
         for ev in segmenter.feed(pcm, playing):
             self.last_activity = time.monotonic()
             self.prompted_at = None
@@ -406,6 +418,8 @@ class Call:
             segmenter.reset()
         elif kind == "hangup":
             self.finish("hangup")
+        elif kind == "barge_hint" and (self.outstanding or self.speaking_turn) and not self.ending:
+            self.hint_until = time.monotonic() + HINT_WINDOW_S
 
     # -- turns --
     async def worker(self):

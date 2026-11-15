@@ -453,7 +453,7 @@
     function draw() {
       clear(card);
       card.appendChild(tabs());
-      (mode === "login" ? drawLogin : mode === "key" ? drawKey : drawSignup)();
+      (mode === "login" ? drawLogin : drawSignup)();
     }
     function drawLogin() {
       var email = h("input", { id: "l-email", type: "email", autocomplete: "username", required: true, placeholder: "you@yourcompany.co.uk" });
@@ -475,24 +475,8 @@
       card.appendChild(form);
       form.append(
         h("h2", "Welcome back"),
-        field("l-email", "Email", email), field("l-pw", "Password", pw), err.el, btn,
-        h("p.small.muted.center", "Have a dashboard key instead? ", h("button.link-btn", { type: "button", onclick: function () { mode = "key"; draw(); } }, "Log in with your key")));
+        field("l-email", "Email", email), field("l-pw", "Password", pw), err.el, btn);
       email.focus();
-    }
-    function drawKey() {
-      var tok = h("input", { type: "password", id: "s-token", placeholder: "sk_...", autocomplete: "current-password" });
-      var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
-      var form = h("form.stack", { onsubmit: function (e) {
-        e.preventDefault();
-        busy(btn, login(tok.value.trim()).then(function () { openDashboard(read("va_after_login") || "#/overview"); store("va_after_login", null); })
-          .catch(function (x) { token = null; store(TOKEN_KEY, null); err.show("That key isn't right. It starts with sk_ and was shown when you signed up.", [tok]); }));
-      } });
-      var err = formError(form);
-      card.appendChild(form);
-      form.append(h("h2", "Log in with your key"),
-        field("s-token", "Dashboard key", tok, "Starts with sk_. You saved it when you signed up."), err.el, btn,
-        h("p.small.muted.center", h("button.link-btn", { type: "button", onclick: function () { mode = "login"; draw(); } }, "Use email and password")));
-      tok.focus();
     }
     function drawSignup() {
       var region = "uk";
@@ -515,7 +499,6 @@
           email: email.value, password: pw.value, ref: read(REF_KEY) }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
-            store("va_backup_key", res.admin_token);   // shown once on the dashboard, then forgotten
             return login(res.session || res.admin_token).then(function (m) {
               openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : "#/progress");
             });
@@ -533,7 +516,7 @@
         field("s-pw", "Password", pw, "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
-        h("p.small.muted.center", "14 days free. You'll add a card next; nothing is charged until your trial ends."),
+        h("p.small.muted.center", "14 days free."),
         h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), "."));
       var err = formError(form);
@@ -542,18 +525,6 @@
       site.focus();
     }
     draw();
-  }
-
-  /** After sign-up: the backup dashboard key, shown once. */
-  function showBackupKey(key) {
-    if (!key) return;
-    var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
-    body.appendChild(h("div.stack",
-      h("h2", { id: "dialog-title", style: "margin-top:0" }, "Your backup key"),
-      h("p", "You'll log in with your email and password. This key is a spare way in if you ever lose them. It's shown only once, so keep it somewhere safe, like a password manager."),
-      h("div.token.mono", key),
-      h("div.row.end", copyBtn(function () { return key; }), h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); } }, "I've saved it"))));
-    if (!dlg.open) dlg.showModal();
   }
 
   function changePasswordDialog(forced) {
@@ -3832,8 +3803,6 @@
   if (token) refreshMe().catch(function () { /* 401 handled in api() */ });
   route();
   if (token) {
-    var backup = read("va_backup_key"); store("va_backup_key", null);
-    if (backup) showBackupKey(backup);
-    else if (read("va_force_pw")) { store("va_force_pw", null); changePasswordDialog(true); }
+    if (read("va_force_pw")) { store("va_force_pw", null); changePasswordDialog(true); }
   }
 })();
