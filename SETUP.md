@@ -71,10 +71,10 @@ Each line should print a version.
 
 ## 2. Get the code
 
-The repository is private, so the person must have access to `AsjidAle/voice_agent` on GitHub. Sign in with `gh auth login` or use a token with **Contents: read** on that repo. Never write the token into a file in the project.
+Ask the person for the repository address. If the repository is private, they need access to it: sign in with `gh auth login`, or use a token with **Contents: read** on that repo. Never write the token into a file in the project.
 
 ```bash
-git clone https://github.com/AsjidAle/voice_agent.git voice-agent
+git clone <repository-url> voice-agent
 cd voice-agent
 ```
 
