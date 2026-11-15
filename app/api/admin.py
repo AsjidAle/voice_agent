@@ -241,7 +241,7 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
 
 
 @router.get("/api/admin/me")
-def me(tenant=Depends(tenant_for_admin)):
+def me(request: Request, tenant=Depends(tenant_for_admin)):
     tid = tenant["_id"]
     counts = {f"answers_{s}": db.answer_bank.count_documents({"tenant_id": tid, "status": s})
               for s in ("suggested", "approved", "hidden")}
@@ -254,8 +254,13 @@ def me(tenant=Depends(tenant_for_admin)):
         review=len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or []),
     )
     host = urlparse(tenant.get("website") or "").hostname or ""
+    from .. import accounts
+    user = accounts.users.find_one({"_id": request.state.user_id}) if request.state.user_id else None
     return {**out(tenant), "display_name": tenant.get("name") or name_from_host(host),
-            "counts": counts, "voices": VOICES}
+            "counts": counts, "voices": VOICES, "role": request.state.role,
+            "user": accounts.public_user(user) if user else None,
+            "orgs": accounts.orgs_for(user["_id"]) if user else [],
+            "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"}))}
 
 
 @router.patch("/api/admin/settings")

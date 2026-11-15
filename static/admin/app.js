@@ -297,7 +297,7 @@
     start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
-    settings: viewSettings
+    settings: viewSettings, team: viewTeam, billing: viewBilling, referrals: viewReferrals
   };
 
   function route() {
@@ -306,6 +306,7 @@
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || (token ? "overview" : "start");
     if (!token && name !== "start") name = "start";
+    document.body.classList.toggle("signed-out", !token);
     document.getElementById("top").hidden = !token;
     document.getElementById("nav").hidden = !token;
     document.querySelectorAll("#nav a").forEach(function (a) {
@@ -315,10 +316,24 @@
       } else a.removeAttribute("aria-current");
     });
     clear(main);
-    (routes[name] || viewOverview)(parts.slice(1));
+    if (OWNER_ONLY[name] && me && me.role && me.role !== "owner") {
+      main.appendChild(h("div", header(OWNER_ONLY[name]), h("div.card", emptyState("lock", "Only the owner can see this",
+        "Ask the business owner if you need something changed here."))));
+    } else (routes[name] || viewOverview)(parts.slice(1));
     main.focus({ preventScroll: true });
   }
+  var OWNER_ONLY = { team: "Team", billing: "Plan & billing", referrals: "Refer a business", security: "Security" };
   window.addEventListener("hashchange", route);
+  var lastWaiting = null;
+  setInterval(function () {
+    if (!token || document.hidden) return;
+    refreshMe().then(function (d) {
+      var n = ((d && d.counts) || {}).handover_waiting || 0;
+      if (lastWaiting !== null && n > lastWaiting) toast("A customer wants to talk to a person. Open Conversations to take over.");
+      lastWaiting = n;
+      document.title = (n ? "(" + n + ") " : "") + "Receptionist dashboard";
+    }).catch(function () {});
+  }, 20000);
   function go(name) { if (location.hash === "#/" + name) route(); else location.hash = "#/" + name; }
 
   function refreshMe() {
@@ -332,7 +347,22 @@
       document.getElementById("acct-menu-name").textContent = bizName;
       document.getElementById("acct-av").textContent = bizName.trim().charAt(0).toUpperCase() || "Y";
       document.getElementById("acct-sub").textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft";
-      document.getElementById("acct-menu-site").textContent = (data.website || "").replace(/^https?:\/\//, "").replace(/\/$/, "");
+      document.getElementById("acct-menu-site").textContent = (data.user ? data.user.email + " · " : "") + humanise(data.role || "owner");
+      document.querySelectorAll("#acct-menu [data-owner]").forEach(function (el) { el.hidden = data.role !== "owner"; });
+      document.getElementById("pw-btn").hidden = !data.user;
+      var orgsBox = clear(document.getElementById("acct-orgs"));
+      if ((data.orgs || []).length > 1) {
+        orgsBox.appendChild(h("div.acct-orgs-h", "Switch business"));
+        data.orgs.forEach(function (o) {
+          orgsBox.appendChild(h("button", { type: "button", role: "menuitem", class: o.tenant_id === data._id ? "on" : "", onclick: function () {
+            if (o.tenant_id === data._id) return;
+            api("POST", "/api/auth/switch", { tenant_id: o.tenant_id }).then(function () { return refreshMe(); })
+              .then(function () { toast("Switched to " + o.name); go("overview"); }).catch(fail);
+          } }, h("span.acct-av.sm", o.name.charAt(0).toUpperCase()), h("span.lbl", o.name), o.tenant_id === data._id ? icon("check", 14) : null));
+        });
+        orgsBox.appendChild(h("hr"));
+      }
+      document.body.setAttribute("data-role", data.role || "owner");
       var kb = document.getElementById("kb-version");
       kb.textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft, not published";
       kb.className = "kb " + (data.kb_version ? "live" : "draft");
@@ -348,8 +378,12 @@
     token = newToken; store(TOKEN_KEY, token);
     return refreshMe();
   }
-  function logout() { token = null; me = null; store(TOKEN_KEY, null); go("start"); }
+  function logout() {
+    if (token && token.indexOf("us_") === 0) api("POST", "/api/auth/logout").catch(function () {});
+    token = null; me = null; store(TOKEN_KEY, null); go("start");
+  }
   document.getElementById("logout-btn").addEventListener("click", logout);
+  document.getElementById("pw-btn").addEventListener("click", function () { changePasswordDialog(false); });
   document.getElementById("publish-btn").addEventListener("click", function (e) { publish(e.currentTarget, false); });
 
   function header(title, sub, actions) {
@@ -357,63 +391,139 @@
       h("div", h("h1", title), sub ? h("p.muted", sub) : null), actions ? h("div.row", actions) : null);
   }
 
-  // ---------- Start ----------
-  function viewStart() {
-    var created = h("div");
-    var region = "uk";
-    var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourroofingcompany.co.uk", required: true, autocomplete: "url" });
-    var name = h("input", { type: "text", id: "s-name", placeholder: "Optional: we'll read it from your site" });
-    var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
-    var bootWrap = h("div.field", { hidden: true }, h("label", { for: "s-boot" }, "Setup code", h("span.help", "Ask whoever runs this server for it.")), boot);
-    var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" },
-      ["uk", "us"].map(function (r) {
-        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk",
-          onchange: function () { region = r; } }), r === "uk" ? "United Kingdom" : "United States");
+  // ---------- Start: log in / create an account ----------
+  var REF_KEY = "va_ref";
+  (function keepReferral() {   // ?ref=CODE survives until sign-up
+    var m = /[?&]ref=([A-Za-z0-9_-]{3,40})/.exec(location.search);
+    if (m) store(REF_KEY, m[1].toUpperCase());
+  })();
+
+  function viewStart(args) {
+    var mode = args && args[0] === "signup" ? "signup" : (read(REF_KEY) && !read("va_seen_login") ? "signup" : "login");
+    var card = h("div.auth-card");
+    var ref = read(REF_KEY);
+    main.appendChild(h("div.auth",
+      h("section.auth-brand",
+        h("div.auth-logo", h("span.logo", "R"), h("b", "Receptionist")),
+        h("h1", "An AI receptionist for your roofing business"),
+        h("p", "It answers customers' questions from your own website, takes leads and books inspections around the clock, and puts emergencies straight through to you."),
+        h("ul.auth-points",
+          ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
+            return h("li", icon("check", 16), t);
+          }))),
+      h("section.auth-main", card)));
+    function tabs() {
+      return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
+        return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () { mode = t[0]; draw(); } }, t[1]);
       }));
-    var submit = h("button.btn.primary", { type: "submit" }, "Build my assistant");
-    var form = h("form.card.stack", { onsubmit: function (e) {
-      e.preventDefault();
-      var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
-      busy(submit, api("POST", "/api/tenants", { website: site.value, name: name.value || null, region: region }, headers)
-        .then(function (res) { form.hidden = true; showToken(created, res); })
-        .catch(function (e) { if (e.status === 401) { bootWrap.hidden = false; boot.focus(); } throw e; }));
-    } },
-      h("h2", { style: "margin-top:0" }, "New business"),
-      h("div.field", h("label", { for: "s-site" }, "Your website", h("span.help", "We'll read it and set up answers about your business.")), site),
-      h("div.field", h("label", { for: "s-name" }, "Business name"), name),
-      h("div.field", h("label", null, "Where are you based?"), radios),
-      bootWrap,
-      h("div.row.end", submit));
-
-    var tok = h("input", { type: "password", id: "s-token", placeholder: "sk_...", autocomplete: "current-password" });
-    var loginBtn = h("button.btn", { type: "submit" }, "Log in");
-    var loginForm = h("form.card.stack", { onsubmit: function (e) {
-      e.preventDefault();
-      busy(loginBtn, login(tok.value.trim()).then(function () { go("overview"); })
-        .catch(function (err) { token = null; store(TOKEN_KEY, null); throw err; }));
-    } },
-      h("h2", { style: "margin-top:0" }, "Already set up?"),
-      h("div.field", h("label", { for: "s-token" }, "Your dashboard key", h("span.help", "Starts with sk_. You saved it when you signed up.")), tok),
-      h("div.row.end", loginBtn));
-
-    main.appendChild(h("div", { style: "max-width:640px" },
-      h("h1", "An AI receptionist for your roofing business"),
-      h("p.muted", "Paste your website. In a few minutes you'll have an assistant that answers your customers' questions, takes leads and puts emergencies through to you."),
-      form, created, loginForm));
-    site.focus();
+    }
+    function field(id, label, input, help) { return h("div.field", h("label", { for: id }, label, help ? h("span.help", help) : null), input); }
+    function draw() {
+      clear(card);
+      card.appendChild(tabs());
+      (mode === "login" ? drawLogin : mode === "key" ? drawKey : drawSignup)();
+    }
+    function drawLogin() {
+      var email = h("input", { id: "l-email", type: "email", autocomplete: "username", required: true, placeholder: "you@yourcompany.co.uk" });
+      var pw = h("input", { id: "l-pw", type: "password", autocomplete: "current-password", required: true });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
+      card.appendChild(h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(btn, api("POST", "/api/auth/login", { email: email.value, password: pw.value }).then(function (r) {
+          store("va_seen_login", "1");
+          if (!r.orgs.length) { toast("Your account isn't part of a business yet. Ask the owner to add you.", true); return; }
+          return login(r.token).then(function () {
+            if (r.user.must_change_password) changePasswordDialog(true);
+            go("overview");
+          });
+        }));
+      } },
+        h("h2", "Welcome back"),
+        field("l-email", "Email", email), field("l-pw", "Password", pw), btn,
+        h("p.small.muted.center", "Have a dashboard key instead? ", h("button.link-btn", { type: "button", onclick: function () { mode = "key"; draw(); } }, "Log in with your key"))));
+      email.focus();
+    }
+    function drawKey() {
+      var tok = h("input", { type: "password", id: "s-token", placeholder: "sk_...", autocomplete: "current-password" });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Log in");
+      card.appendChild(h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(btn, login(tok.value.trim()).then(function () { go("overview"); })
+          .catch(function (err) { token = null; store(TOKEN_KEY, null); throw err; }));
+      } },
+        h("h2", "Log in with your key"),
+        field("s-token", "Dashboard key", tok, "Starts with sk_. You saved it when you signed up."), btn,
+        h("p.small.muted.center", h("button.link-btn", { type: "button", onclick: function () { mode = "login"; draw(); } }, "Use email and password"))));
+      tok.focus();
+    }
+    function drawSignup() {
+      var region = "uk";
+      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourroofingcompany.co.uk", required: true, autocomplete: "url" });
+      var biz = h("input", { type: "text", id: "s-name", placeholder: "Optional: we'll read it from your site" });
+      var you = h("input", { type: "text", id: "s-you", autocomplete: "name", placeholder: "Your name" });
+      var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
+      var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
+      var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
+      var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", boot, "Ask whoever runs this server for it."));
+      var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["uk", "us"].map(function (r) {
+        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
+          r === "uk" ? "United Kingdom" : "United States");
+      }));
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Build my assistant");
+      var form = h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
+        busy(btn, api("POST", "/api/tenants", { website: site.value, name: biz.value || null, region: region, owner_name: you.value || null,
+          email: email.value, password: pw.value, ref: read(REF_KEY) }, headers)
+          .then(function (res) {
+            store(REF_KEY, null); store("va_seen_login", "1");
+            return login(res.session || res.admin_token).then(function () { showBackupKey(res.admin_token); go("progress"); });
+          })
+          .catch(function (err) { if (err.status === 401) { bootWrap.hidden = false; boot.focus(); } throw err; }));
+      } },
+        h("h2", "Create your assistant"),
+        ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
+        field("s-site", "Your website", site, "We'll read it and set up answers about your business."),
+        h("div.grid2.tight", field("s-name", "Business name", biz), field("s-you", "Your name", you)),
+        field("s-email", "Work email", email),
+        field("s-pw", "Password", pw, "At least 10 characters."),
+        h("div.field", h("label", null, "Where are you based?"), radios),
+        bootWrap, btn,
+        h("p.small.muted.center", "14-day free trial. No card needed to start."));
+      card.appendChild(form);
+      site.focus();
+    }
+    draw();
   }
 
-  function showToken(box, res) {
-    var go2 = h("button.btn.primary", { type: "button", onclick: function () {
-      login(res.admin_token).then(function () { go("progress"); }).catch(fail);
-    } }, "I've saved it, continue");
-    box.appendChild(h("div.card.stack",
-      h("h2", { style: "margin-top:0" }, "Save your dashboard key"),
-      h("p", "This is the only time we show it. It's the password to this dashboard. Keep it somewhere safe, like a password manager."),
-      h("div.token.mono", res.admin_token),
-      h("div.row", copyBtn(function () { return res.admin_token; }), go2),
-      res.message ? h("p.muted.small", res.message) : null));
-    go2.focus();
+  /** After sign-up: the backup dashboard key, shown once. */
+  function showBackupKey(key) {
+    if (!key) return;
+    var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
+    body.appendChild(h("div.stack",
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, "Your backup key"),
+      h("p", "You'll log in with your email and password. This key is a spare way in if you ever lose them. It's shown only once, so keep it somewhere safe, like a password manager."),
+      h("div.token.mono", key),
+      h("div.row.end", copyBtn(function () { return key; }), h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); } }, "I've saved it"))));
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function changePasswordDialog(forced) {
+    var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
+    var cur = h("input", { type: "password", id: "pw-cur", autocomplete: "current-password" });
+    var nw = h("input", { type: "password", id: "pw-new", autocomplete: "new-password", minlength: 10, required: true });
+    var btn = h("button.btn.primary", { type: "submit" }, "Save password");
+    body.appendChild(h("form.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function () { toast("Password changed"); dlg.close(); }));
+    } },
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, forced ? "Choose your own password" : "Change password"),
+      forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
+      forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), cur),
+      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters.")), nw),
+      h("div.row.end", forced ? null : h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), btn)));
+    if (!dlg.open) dlg.showModal();
+    (forced ? nw : cur).focus();
   }
 
   // ---------- Progress ----------
@@ -504,6 +614,11 @@
     arrow: "M9 6l6 6-6 6",
     clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
     x: "M6 6l12 12M18 6 6 18",
+    card: "M3 6h18v12H3zM3 10h18M7 15h4",
+    users: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8",
+    gift: "M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
+    lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
+    switch: "M7 7h13l-3-3M17 17H4l3 3",
     search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3",
     download: "M12 4v11M7 10l5 5 5-5M5 20h14",
     back: "M15 18l-6-6 6-6",
@@ -2595,6 +2710,11 @@
       clear(chTabs).appendChild(filterTabs([["all", "All", n("all")], ["chat", "Chat", n("chat")], ["voice", "Voice", n("voice")]], channel, function (t) { channel = t; drawList(); }));
       clear(listBox);
       var rows = convs.filter(matches);
+      var live = rows.filter(function (c) { return handovers[c._id]; });
+      if (live.length) {
+        listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
+        rows = live.concat(rows.filter(function (c) { return !handovers[c._id]; }));
+      }
       if (!rows.length) {
         listBox.appendChild(convs.length ? emptyState("search", "No matches", "Try another search or filter.")
           : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
@@ -2609,8 +2729,10 @@
             h("div.ib-prev", c.preview || "No messages"),
             h("div.ib-badges",
               h("span.muted.small", c.turns + " message" + (c.turns === 1 ? "" : "s")),
+              handovers[c._id] ? h("span.status-pill." + (handovers[c._id].status === "active" ? "violet" : "bad"),
+                handovers[c._id].status === "active" ? "You're chatting" : "Waiting " + ago(handovers[c._id].waiting_since).replace(" ago", "")) : null,
               c.lead_id ? h("span.status-pill.ok", "Lead") : null,
-              handed ? h("span.status-pill.bad", handed + " handed over") : null))));
+              handed && !handovers[c._id] ? h("span.status-pill.muted", handed + " handed over") : null))));
       });
     }
     function openConv(id, push) {
@@ -2634,10 +2756,79 @@
         var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
         detail.appendChild(tx);
         tx.scrollTop = tx.scrollHeight;
+        var ho = handovers[id];
+        if (ho) takeover(ho, tx, name);
       }).catch(fail);
     }
-    api("GET", "/api/admin/conversations").then(function (d) {
-      convs = d.conversations.filter(function (c) { return c.turns > 0; });   // widget opened, customer said nothing
+    var handovers = {};   // conversation_id -> open handover (waiting or active)
+    function loadHandovers() {
+      return Promise.all(["waiting", "active"].map(function (st) { return api("GET", "/api/admin/handover?status=" + st).catch(function () { return { items: [] }; }); }))
+        .then(function (rs) {
+          handovers = {};
+          rs.forEach(function (r) { (r.items || []).forEach(function (it) { handovers[it.conversation_id] = it; }); });
+        });
+    }
+    timers.push(setInterval(function () { if (!document.hidden) loadHandovers().then(drawList); }, 8000));
+
+    /** Live handover: the owner takes over the chat, replies as themselves, then hands back or closes. */
+    function takeover(ho, tx, name) {
+      var bar = h("div.ho-bar"), composer = h("form.ho-compose", { hidden: true }), last = null, poll = null;
+      var input = h("textarea", { rows: 1, placeholder: "Reply to " + (name || "the customer") + "…", "aria-label": "Your reply",
+        onkeydown: function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); composer.requestSubmit(); } } });
+      composer.appendChild(input);
+      composer.appendChild(h("button.tc-send", { type: "submit", "aria-label": "Send", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' }));
+      composer.addEventListener("submit", function (e) {
+        e.preventDefault();
+        var text = input.value.trim(); if (!text) return;
+        input.value = "";
+        api("POST", "/api/admin/handover/" + ho.id + "/message", { text: text }).then(pull).catch(fail);
+      });
+      function act(path, msg) {
+        return api("POST", "/api/admin/handover/" + ho.id + "/" + path).then(function (it) {
+          Object.assign(ho, it || {}); if (path !== "claim") { delete handovers[ho.conversation_id]; stop(); }
+          else handovers[ho.conversation_id] = ho;
+          toast(msg); drawBar(); drawList();
+        }).catch(fail);
+      }
+      function drawBar() {
+        clear(bar);
+        var status = ho.status;
+        bar.className = "ho-bar " + (status === "active" ? "active" : status === "waiting" ? "waiting" : "done");
+        if (status === "waiting") {
+          bar.appendChild(h("div.grow", h("b", (name || "The customer") + " wants to talk to a person"),
+            h("div.small", (ho.reason ? ho.reason + " · " : "") + "waiting " + ago(ho.waiting_since).replace(" ago", ""))));
+          if (ho.customer && ho.customer.phone) bar.appendChild(h("a.btn.sm", { href: "tel:" + ho.customer.phone }, icon("phone", 14), "Call them"));
+          bar.appendChild(h("button.btn.sm.primary", { type: "button", onclick: function () { act("claim", "You're now chatting. The assistant has stopped replying."); } }, "Take over chat"));
+        } else if (status === "active") {
+          bar.appendChild(h("div.grow", h("b", "You're chatting with " + (name || "the customer")), h("div.small", "The assistant won't reply until you hand back.")));
+          bar.appendChild(h("button.btn.sm", { type: "button", onclick: function () { act("release", "Handed back to the assistant"); } }, "Hand back to assistant"));
+          bar.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function () { act("close", "Conversation closed"); } }, "Close"));
+        } else bar.appendChild(h("div.grow", h("b", "Handover ended")));
+        composer.hidden = status !== "active";
+        if (status === "active") { if (!poll) { poll = setInterval(pull, 2500); timers.push(poll); } input.focus(); }
+      }
+      function pull() {
+        api("GET", "/api/admin/handover/" + ho.id + "/messages" + (last ? "?after=" + encodeURIComponent(last) : "")).then(function (r) {
+          (r.messages || []).forEach(function (m) {
+            if (last && m.at <= last) return;
+            var box = tx.querySelector(".tx") || tx.appendChild(h("div.tx"));
+            box.appendChild(h("div.tx-row" + (m.role === "user" ? ".user" : ".agent") + (m.role === "human" ? ".human" : ""),
+              h("div.tx-bubble", m.text), h("div.tx-meta", m.role === "user" ? (name || "Customer") : m.role === "human" ? "You" : "Assistant", " · " + timeOnly(m.at))));
+            last = m.at;
+          });
+          if (r.status && r.status !== ho.status) { ho.status = r.status; drawBar(); }
+          tx.scrollTop = tx.scrollHeight;
+        }).catch(function () {});
+      }
+      function stop() { if (poll) { clearInterval(poll); poll = null; } }
+      last = ho.last_message && ho.last_message.at || null;
+      detail.insertBefore(bar, tx);
+      detail.appendChild(composer);
+      drawBar();
+    }
+    Promise.all([api("GET", "/api/admin/conversations"), loadHandovers()]).then(function (all) {
+      var d = all[0];
+      convs = d.conversations.filter(function (c) { return c.turns > 0 || handovers[c._id]; });   // widget opened, customer said nothing
       drawList();
       if (currentId) openConv(currentId);
       else if (convs[0] && window.innerWidth > 900) openConv(convs[0]._id);
@@ -3240,6 +3431,203 @@
         open),
       stage));
     drawStage();
+  }
+
+  // ---------- Team ----------
+  var ROLE_LABEL = { owner: "Owner", manager: "Manager", rep: "Rep" };
+  function viewTeam() {
+    var box = h("div");
+    main.appendChild(h("div", header("Team", "Who can use this dashboard, and what they can do."), box));
+    function load() { api("GET", "/api/admin/team").then(draw).catch(fail); }
+    function draw(t) {
+      clear(box);
+      if (me && !me.has_login) box.appendChild(ownerLoginCard());
+      var multiSwitch = switchEl("Let other people use this dashboard", t.multi_user, function (e) {
+        var on = e.target.checked;
+        if (on && !confirm("Turn on team members? You'll be able to invite people and choose what each of them can do. Nobody is added until you invite them.")) { e.target.checked = false; return; }
+        api("PUT", "/api/admin/team/settings", { multi_user: on }).then(function (t2) { toast(on ? "Team members turned on" : "Team members turned off"); draw(t2); }).catch(fail);
+      });
+      box.appendChild(h("section.card", h("div.spread", h("div", h("h2", "Team members"),
+        h("p.muted.small", t.multi_user ? "Invite people and pick a role for each. You can change it any time."
+          : "Off by default: most small businesses just need one login. Turn it on when you want to add someone.")), multiSwitch)));
+      if (!t.multi_user) return;
+      var email = h("input", { type: "email", placeholder: "name@yourcompany.co.uk", "aria-label": "Email", required: true });
+      var name = h("input", { type: "text", placeholder: "Name (optional)", "aria-label": "Name" });
+      var role = h("select", { "aria-label": "Role" }, ["rep", "manager", "owner"].map(function (r) { return h("option", { value: r }, ROLE_LABEL[r]); }));
+      var inviteBtn = h("button.btn.primary", { type: "submit" }, "Invite");
+      box.appendChild(h("section.card.table-card",
+        h("form.invite", { onsubmit: function (e) {
+          e.preventDefault();
+          busy(inviteBtn, api("POST", "/api/admin/team/invite", { email: email.value, name: name.value, role: role.value }).then(function (r) {
+            draw(r); if (r.temp_password) showTempPassword(r.email, r.temp_password); else toast(r.message);
+          }));
+        } }, email, name, h("div.tb-select", role), inviteBtn,
+          t.limit ? h("span.muted.small", t.members.length + " of " + t.limit + " users on your plan") : null),
+        h("div.table-wrap", h("table.dt.static",
+          h("thead", h("tr", h("th", "Person"), h("th", "Role"), h("th", "Status"), h("th", "Last login"), h("th", ""))),
+          h("tbody", t.members.map(function (m) {
+            var sel = h("select", { "aria-label": "Role for " + m.email, onchange: function () {
+              api("PATCH", "/api/admin/team/" + m.id, { role: sel.value }).then(function (t2) { toast("Role updated"); draw(t2); }).catch(function (e) { fail(e); load(); });
+            } }, ["owner", "manager", "rep"].map(function (r) { return h("option", { value: r }, ROLE_LABEL[r]); }));
+            sel.value = m.role;
+            var isMe = me && me.user && me.user.id === m.user_id;
+            return h("tr",
+              h("td", h("div.cell-person", avatarEl(m.name || m.email), h("div", h("b", (m.name || m.email.split("@")[0]) + (isMe ? " (you)" : "")), h("span.small.muted", m.email)))),
+              h("td", h("div.tb-select", sel)),
+              h("td", m.pending ? h("span.status-pill.warn", "Invited") : h("span.status-pill.ok", "Active")),
+              h("td.small.muted", m.last_login_at ? ago(m.last_login_at) : "Never"),
+              h("td", { style: "text-align:right" }, isMe ? null : h("button.btn.sm.ghost.danger", { type: "button", onclick: function (e) {
+                if (!confirm("Remove " + m.email + " from this business? They'll lose access straight away.")) return;
+                busy(e.currentTarget, api("DELETE", "/api/admin/team/" + m.id).then(function (t2) { toast("Removed"); draw(t2); }));
+              } }, "Remove")));
+          }))))));
+      box.appendChild(h("section.card", h("h2", "What each role can do"), h("div.roles", Object.keys(t.roles).map(function (r) {
+        return h("div.role-card", h("span.status-pill." + ({ owner: "violet", manager: "info", rep: "muted" })[r], ROLE_LABEL[r]), h("p.small", t.roles[r]));
+      }))));
+    }
+    load();
+  }
+  function showTempPassword(email, pw) {
+    var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
+    var text = "Log in at " + location.origin + "/admin/\nEmail: " + email + "\nOne-time password: " + pw;
+    body.appendChild(h("div.stack",
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, "Invitation ready"),
+      h("p", "Send these details to " + email + ". They'll choose their own password when they first log in. The one-time password is shown only now."),
+      h("pre", text),
+      h("div.row.end", copyBtn(function () { return text; }), h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); } }, "Done"))));
+    if (!dlg.open) dlg.showModal();
+  }
+  function ownerLoginCard() {
+    var email = h("input", { type: "email", id: "ol-email", autocomplete: "email", required: true });
+    var pw = h("input", { type: "password", id: "ol-pw", autocomplete: "new-password", minlength: 10, required: true });
+    var btn = h("button.btn.primary", { type: "submit" }, "Save my login");
+    return h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(btn, api("POST", "/api/admin/account/login", { email: email.value, password: pw.value }).then(function () {
+        toast("Login saved. Use your email and password next time."); return refreshMe();
+      }).then(function () { go("team"); }));
+    } },
+      h("h2", "Log in with email instead of a key"),
+      h("p.muted.small", "You're using your dashboard key. Add an email and password for yourself; the key keeps working as a backup."),
+      h("div.grid2.tight", h("div.field", h("label", { for: "ol-email" }, "Email"), email),
+        h("div.field", h("label", { for: "ol-pw" }, "Password", h("span.help", "At least 10 characters.")), pw)),
+      h("div.row.end", btn));
+  }
+
+  // ---------- Plan & billing ----------
+  var BILL_STATUS = { trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
+  function money(cents, cur) {
+    if (cents == null) return "";
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency: (cur || "gbp").toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100); }
+    catch (e) { return (cents / 100).toFixed(2); }
+  }
+  function comingSoon(box, what) {
+    box.appendChild(h("div.card", emptyState("card", what + " is being set up", "This part of your account isn't switched on on this server yet.")));
+  }
+  function viewBilling() {
+    var box = h("div"), interval = "month", coupon = null;
+    main.appendChild(h("div", header("Plan & billing", "Your plan, what's included, and how much you've used."), box));
+    function load() {
+      api("GET", "/api/admin/billing").then(draw).catch(function (e) { clear(box); if (unavailable(e)) comingSoon(box, "Billing"); else fail(e); });
+    }
+    function draw(b) {
+      clear(box);
+      var st = BILL_STATUS[b.status] || BILL_STATUS.none, labels = b.feature_labels || {};
+      if (b.test_mode) box.appendChild(h("div.notice", icon("alert", 16), h("span", "Test mode: plans switch on straight away and nothing is charged.")));
+      var daysLeft = b.trial_ends_at ? Math.max(0, Math.ceil((new Date(b.trial_ends_at) - Date.now()) / 864e5)) : null;
+      var actions = h("div.row",
+        b.provider && b.provider !== "manual" && b.status !== "none" ? h("button.btn", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/billing/portal").then(function (r) { if (r.url) location.href = r.url; else toast(r.message || "Not available"); }));
+        } }, "Invoices & payment method") : null,
+        b.status === "active" || b.status === "trialing" || b.status === "past_due"
+          ? h("button.btn.ghost", { type: "button", onclick: function (e) {
+            var resume = b.cancel_at_period_end;
+            if (!resume && !confirm("Cancel your plan? It stays active until " + when(b.current_period_end || b.trial_ends_at) + ".")) return;
+            busy(e.currentTarget, api("POST", "/api/admin/billing/" + (resume ? "resume" : "cancel")).then(function (b2) { toast(resume ? "Your plan will continue" : "Your plan will end at the end of this period"); draw(b2); }));
+          } }, b.cancel_at_period_end ? "Keep my plan" : "Cancel plan") : null);
+      box.appendChild(h("div.bill-top",
+        h("section.card.bill-plan",
+          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", (b.plan && b.plan.name) || "No plan")), h("span.status-pill." + st[1], st[0])),
+          b.plan && b.plan.price ? h("p.bill-price", money(b.plan.price[b.interval || "month"], b.plan.currency), h("span.muted", " / " + (b.interval === "year" ? "year" : "month"))) : null,
+          h("p.muted.small", b.status === "trialing" && daysLeft != null ? daysLeft + " day" + (daysLeft === 1 ? "" : "s") + " left in your free trial."
+            : b.cancel_at_period_end ? "Ends on " + when(b.current_period_end) + "."
+            : b.current_period_end ? "Renews on " + when(b.current_period_end) + "." : ""),
+          b.discount ? h("div.discount", icon("gift", 14), h("span", b.discount.description + (b.discount.ends_at ? " · until " + when(b.discount.ends_at) : ""))) : null,
+          actions),
+        h("section.card.bill-usage", h("h3", "This month"), usageBar("Messages", b.usage.messages, b.plan && b.plan.limits.messages_per_month),
+          usageBar("Call minutes", b.usage.call_minutes, b.plan && b.plan.limits.call_minutes_per_month),
+          usageBar("Team members", b.usage.seats, b.plan && b.plan.limits.seats),
+          b.credits && b.credits.balance_cents ? h("div.credit", h("span.muted.small", "Account credit"), h("b", money(b.credits.balance_cents, b.credits.currency))) : null)));
+      // plans
+      var codeIn = h("input", { type: "text", placeholder: "Discount code", "aria-label": "Discount code", value: coupon || "" });
+      var codeMsg = h("span.small");
+      var codeBtn = h("button.btn.sm", { type: "button", onclick: function (e) {
+        if (!codeIn.value.trim()) return codeIn.focus();
+        busy(e.currentTarget, api("POST", "/api/admin/billing/coupon", { code: codeIn.value.trim() }).then(function (r) {
+          coupon = r.valid ? codeIn.value.trim().toUpperCase() : null;
+          codeMsg.textContent = r.valid ? "✓ " + r.description : (r.error || "That code isn't valid");
+          codeMsg.className = "small " + (r.valid ? "ok-text" : "bad-text");
+        }));
+      } }, "Apply");
+      var seg = h("div.seg", { role: "group", "aria-label": "Billing period" }, [["month", "Monthly"], ["year", "Yearly"]].map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(interval === o[0]), onclick: function () { interval = o[0]; draw(b); } }, o[1],
+          o[0] === "year" ? h("span.save", "2 months free") : null);
+      }));
+      box.appendChild(h("div.plans-head", h("h2", "Plans"), h("div.row", seg, h("div.code-box", codeIn, codeBtn), codeMsg)));
+      box.appendChild(h("div.plans", b.plans.map(function (p) {
+        var current = b.plan && b.plan.id === p.id && b.status !== "canceled" && b.status !== "none";
+        var price = p.price && p.price[interval];
+        var btn = p.contact_sales ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
+          : h("button.btn.block" + (p.highlighted && !current ? ".primary" : ""), { type: "button", disabled: current || !b.can_checkout, onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
+              if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
+            }));
+          } }, current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
+        return h("article.plan" + (p.highlighted ? ".hl" : "") + (current ? ".current" : ""),
+          p.highlighted ? h("span.plan-badge", "Most popular") : null,
+          h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
+          h("div.plan-price", p.contact_sales ? h("b", "Custom") : [h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month")]),
+          btn,
+          h("ul.plan-feats", (p.features || []).map(function (f) { return h("li", icon("check", 14), labels[f] || humanise(f)); }),
+            limitLine("messages a month", p.limits.messages_per_month), limitLine("call minutes a month", p.limits.call_minutes_per_month),
+            limitLine(p.limits.seats === 1 ? "user" : "users", p.limits.seats)));
+      })));
+    }
+    function limitLine(what, n) { return n === undefined ? null : h("li.lim", icon("check", 14), (n == null ? "Unlimited " : n.toLocaleString() + " ") + what); }
+    function usageBar(label, used, limit) {
+      var pct = limit ? Math.min(100, Math.round((used || 0) / limit * 100)) : 0;
+      return h("div.meter", h("div.spread", h("span.small", label), h("span.small.muted", (used || 0).toLocaleString() + (limit ? " of " + limit.toLocaleString() : " · unlimited"))),
+        h("div.bar" + (pct >= 90 ? ".hot" : ""), h("i", { style: "width:" + (limit ? pct : 4) + "%" })));
+    }
+    load();
+  }
+
+  // ---------- Referrals ----------
+  var REF_STATUS = { signed_up: ["Signed up", "info"], converted: ["Subscribed", "ok"], rewarded: ["Rewarded", "violet"], void: ["Not eligible", "muted"] };
+  function viewReferrals() {
+    var box = h("div");
+    main.appendChild(h("div", header("Refer a business", "Know another roofer or gutter firm? Share your link and you both benefit."), box));
+    api("GET", "/api/admin/referrals").then(function (r) {
+      var share = "I use this AI receptionist for my business. Try it with my link: " + r.link;
+      box.appendChild(h("section.card.ref-hero",
+        h("div.ref-terms",
+          r.terms.referee ? h("div", h("span.ref-ic", icon("gift", 18)), h("div", h("b", "They get"), h("p", r.terms.referee))) : null,
+          r.terms.referrer ? h("div", h("span.ref-ic", icon("spark", 18)), h("div", h("b", "You get"), h("p", r.terms.referrer))) : null),
+        h("div.ref-link", h("input", { type: "text", readonly: true, value: r.link, "aria-label": "Your referral link", onfocus: function (e) { e.target.select(); } }),
+          copyBtn(function () { return r.link; })),
+        h("div.row", h("span.muted.small", "Your code: "), h("b.mono", r.code), h("span.grow"),
+          h("a.btn.sm", { href: "https://wa.me/?text=" + encodeURIComponent(share), target: "_blank", rel: "noopener" }, "Share on WhatsApp"),
+          h("a.btn.sm", { href: "mailto:?subject=" + encodeURIComponent("An AI receptionist for your business") + "&body=" + encodeURIComponent(share) }, "Email it"))));
+      box.appendChild(kpiRow([["Signed up", r.stats.signed_up, "users"], ["Subscribed", r.stats.converted, "check"], ["Rewarded", r.stats.rewarded, "gift"],
+        ["Your credit", money(r.credits_balance_cents || 0, r.currency), "card", "taken off your next bill"]]));
+      box.appendChild(h("section.card.table-card", h("div.toolbar", h("h2", "Your referrals")),
+        r.referrals.length ? h("div.table-wrap", h("table.dt.static", h("thead", h("tr", h("th", "Business"), h("th", "Status"), h("th", "Signed up"), h("th", "Your reward"))),
+          h("tbody", r.referrals.map(function (x) {
+            var s = REF_STATUS[x.status] || [humanise(x.status), "muted"];
+            return h("tr", h("td", h("b", x.name || "A business")), h("td", h("span.status-pill." + s[1], s[0])), h("td.small.muted", ago(x.signed_up_at)), h("td.small", x.reward || "—"));
+          }))))
+          : emptyState("gift", "No referrals yet", "Share your link. When a business signs up and subscribes, it shows here with your reward.")));
+    }).catch(function (e) { if (unavailable(e)) comingSoon(box, "Referrals"); else fail(e); });
   }
 
   // ---------- Settings ----------
