@@ -45,6 +45,8 @@ p { margin: 0 0 10px; }
 .kb.live { background: var(--ok-bg); color: var(--ok); } .kb.live::before { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 .kb.draft { background: var(--warn-bg); color: var(--warn); } .kb.draft::before { background: var(--warn); }
 .kb:empty { display: none; }
+.kb.live.pending { background: var(--warn-bg); color: var(--warn); } .kb.live.pending::before { background: var(--warn); box-shadow: none; }
+#publish-btn[hidden] { display: none; }
 
 /* sidebar: fixed full-height column; the links scroll, the footer stays put */
 .shell { min-height: calc(100vh - var(--top-h)); }

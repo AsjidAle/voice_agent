@@ -698,6 +698,7 @@
           h("div", h("dt", "Price"), h("dd", b.effective_plan.contact_sales ? "Custom" : money(b.effective_plan.price.month, cur) + " / month")),
           h("div", h("dt", b.effective_status === "trialing" ? "Trial ends" : "Period ends"), h("dd", day(b.effective_status === "trialing" ? b.trial_ends_at : b.current_period_end) + (b.cancel_at_period_end ? " (cancels)" : ""))),
           h("div", h("dt", "Payments"), h("dd", humanise(b.provider || "none") + (b.customer_id ? " · " + b.customer_id : ""))),
+          h("div", h("dt", "Assistant"), h("dd", o.kb_version ? "Published · version " + o.kb_version : "Not published yet")),
           h("div", h("dt", "Discount"), h("dd", b.discount ? b.discount.description.replace(/^Referral: /, "Referral: ") + (b.discount.code !== "REFERRAL" ? " (" + b.discount.code + ")" : "") : "None")),
           h("div", h("dt", "Organisation id"), h("dd.mono.small", o.id))),
         h("div.stat-grid", { style: "margin-top:12px" },

@@ -157,7 +157,7 @@ def _org_row(t, people):
             "status": entitlements.status_of(t), "interval": b.get("interval"), "provider": b.get("provider"),
             "trial_ends_at": b.get("trial_ends_at"), "current_period_end": b.get("current_period_end"),
             "owners": p["owners"], "members": p["members"], "referral_code": t.get("referral_code"),
-            "referred_by_code": t.get("referred_by_code")}
+            "referred_by_code": t.get("referred_by_code"), "kb_version": t.get("kb_version") or 0}
 
 
 @router.get("/api/platform/orgs")

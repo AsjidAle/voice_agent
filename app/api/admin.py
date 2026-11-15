@@ -262,7 +262,18 @@ def me(request: Request, tenant=Depends(tenant_for_admin)):
             "user": accounts.public_user(user) if user else None,
             "orgs": accounts.orgs_for(user["_id"]) if user else [],
             "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"})),
-            "billing_status": _billing_status(tenant)}
+            "billing_status": _billing_status(tenant), "unpublished_changes": unpublished_changes(tenant)}
+
+
+def unpublished_changes(tenant):
+    """Has the profile or the Answer Bank changed since the last publish? (always True before the first one)"""
+    tid = tenant["_id"]
+    last = db.kb_versions.find_one({"tenant_id": tid}, {"published_at": 1}, sort=[("number", -1)])
+    if not tenant.get("kb_version") or not last:
+        return True
+    since = {"$gt": last["published_at"]}
+    return bool(db.profiles.find_one({"_id": tid, "updated_at": since}, {"_id": 1})
+                or db.answer_bank.find_one({"tenant_id": tid, "updated_at": since}, {"_id": 1}))
 
 
 def _billing_status(tenant):

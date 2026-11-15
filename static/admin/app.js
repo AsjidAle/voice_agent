@@ -365,7 +365,7 @@
       document.getElementById("acct-name").textContent = bizName;
       document.getElementById("acct-menu-name").textContent = bizName;
       document.getElementById("acct-av").textContent = bizName.trim().charAt(0).toUpperCase() || "Y";
-      document.getElementById("acct-sub").textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft";
+      document.getElementById("acct-sub").textContent = data.kb_version ? "Live" : "Draft";
       document.getElementById("acct-menu-site").textContent = (data.user ? data.user.email + " · " : "") + humanise(data.role || "owner");
       document.querySelectorAll("#acct-menu [data-owner], #nav [data-owner-nav]").forEach(function (el) { el.hidden = data.role !== "owner"; });
       document.getElementById("pw-btn").hidden = !data.user;
@@ -383,8 +383,13 @@
       }
       document.body.setAttribute("data-role", data.role || "owner");
       var kb = document.getElementById("kb-version");
-      kb.textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft, not published";
-      kb.className = "kb " + (data.kb_version ? "live" : "draft");
+      var pending = !data.kb_version || data.unpublished_changes !== false;
+      kb.textContent = !data.kb_version ? "Draft, not published" : pending ? "Live · changes not published" : "Live";
+      kb.className = "kb " + (!data.kb_version ? "draft" : pending ? "live pending" : "live");
+      kb.title = pending && data.kb_version ? "You've changed your profile or answers since you last published." : "";
+      var pub = document.getElementById("publish-btn");
+      pub.hidden = !pending;
+      pub.textContent = data.kb_version ? "Publish changes" : "Publish";
       document.querySelectorAll("[data-count]").forEach(function (el) {
         var n = (data.counts || {})[el.getAttribute("data-count")];
         el.textContent = n ? String(n) : "";
@@ -873,7 +878,7 @@
     box.appendChild(h("div.ov-grid.even",
       h("section.card", { "aria-labelledby": "kn-h" },
         h("div.card-head", h("h2", { id: "kn-h" }, "What your assistant knows"),
-          h("span.kb " + (kn.kb_version ? "live" : "draft"), kn.kb_version ? "Live · v" + kn.kb_version : "Draft")),
+          h("span.kb " + (kn.kb_version ? "live" : "draft"), kn.kb_version ? "Live" : "Draft")),
         h("div.mini-stats",
           [["Pages read", kn.pages], ["Passages", kn.chunks], ["Approved answers", kn.answers]].map(function (s) {
             return h("div", h("b", String(s[1] || 0)), h("span.muted.small", s[0]));
@@ -4067,7 +4072,7 @@
     busy(btn, api("POST", "/api/admin/publish", { force: force }).then(function (res) {
       var ev = res.eval || {}, body = clear(document.getElementById("dialog-body"));
       var dlg = document.getElementById("dialog");
-      body.appendChild(h("h2", { id: "dialog-title", style: "margin-top:0" }, res.published ? "Published: version " + res.kb_version : "Not published yet"));
+      body.appendChild(h("h2", { id: "dialog-title", style: "margin-top:0" }, res.published ? "Published. Your assistant is live with these changes." : "Not published yet"));
       if (res.message) body.appendChild(h("p", res.message));
       if (ev.skipped) body.appendChild(h("p.muted", "Quality checks aren't available yet, so we published without them."));
       else if (ev.total != null) body.appendChild(h("p", h("b", ev.passed + " of " + ev.total), " test questions answered correctly."));
