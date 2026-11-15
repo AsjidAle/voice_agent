@@ -307,7 +307,10 @@
     document.getElementById("top").hidden = !token;
     document.getElementById("nav").hidden = !token;
     document.querySelectorAll("#nav a").forEach(function (a) {
-      a.getAttribute("href") === "#/" + name ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+      if (a.getAttribute("href") === "#/" + name) {
+        a.setAttribute("aria-current", "page");
+        if (!phone.matches) a.scrollIntoView({ block: "nearest", inline: "nearest" });
+      } else a.removeAttribute("aria-current");
     });
     clear(main);
     (routes[name] || viewOverview)(parts.slice(1));
@@ -321,6 +324,7 @@
     return api("GET", "/api/admin/me").then(function (data) {
       me = data;
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
+      document.getElementById("side-name").textContent = data.display_name || data.name || "Your business";
       var kb = document.getElementById("kb-version");
       kb.textContent = data.kb_version ? "Live · v" + data.kb_version : "Draft, not published";
       kb.className = "kb " + (data.kb_version ? "live" : "draft");
@@ -494,6 +498,8 @@
     x: "M6 6l12 12M18 6 6 18",
     plus: "M12 5v14M5 12h14",
     copy: "M9 9h11v11H9zM5 15H4V4h11v1",
+    logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
+    collapse: "M11 17l-5-5 5-5M18 17l-5-5 5-5",
     spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"
   };
   function icon(name, size) {
@@ -501,7 +507,54 @@
     return h("span.icon", { "aria-hidden": "true", html: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
       + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>' });
   }
-  document.querySelectorAll("#nav a[data-ic]").forEach(function (a) { a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild); });
+  document.querySelectorAll("#nav [data-ic]").forEach(function (a) {
+    a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild);
+    a.setAttribute("data-tip", a.querySelector(".lbl").textContent);   // tooltip in the collapsed rail
+  });
+
+  // ---------- Sidebar: full on desktop, icon rail when collapsed or mid-width, drawer on phones ----------
+  var NAV_MINI_KEY = "va_nav_mini";
+  var nav = document.getElementById("nav"), navToggle = document.getElementById("nav-toggle");
+  var backdrop = document.getElementById("nav-backdrop"), collapseBtn = document.getElementById("nav-collapse");
+  var phone = window.matchMedia("(max-width: 760px)");
+
+  function applyMini() {
+    var pref = read(NAV_MINI_KEY);
+    var mini = !phone.matches && (pref ? pref === "1" : window.innerWidth < 1100);
+    document.body.classList.toggle("nav-mini", mini);
+    collapseBtn.setAttribute("aria-label", mini ? "Expand menu" : "Collapse menu");
+    collapseBtn.setAttribute("data-tip", mini ? "Expand menu" : "Collapse menu");
+    collapseBtn.querySelector(".lbl").textContent = mini ? "Expand" : "Collapse";
+  }
+  function setDrawer(open) {
+    document.body.classList.toggle("nav-open", open);
+    backdrop.hidden = !open;
+    navToggle.setAttribute("aria-expanded", String(open));
+    navToggle.setAttribute("aria-label", open ? "Close menu" : "Open menu");
+    if (open) {
+      var current = nav.querySelector('[aria-current="page"]') || nav.querySelector("a");
+      current.focus({ preventScroll: true });
+    }
+  }
+  navToggle.addEventListener("click", function () { setDrawer(!document.body.classList.contains("nav-open")); });
+  backdrop.addEventListener("click", function () { setDrawer(false); navToggle.focus(); });
+  document.getElementById("nav-close").addEventListener("click", function () { setDrawer(false); navToggle.focus(); });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && document.body.classList.contains("nav-open")) { setDrawer(false); navToggle.focus(); }
+  });
+  nav.addEventListener("click", function (e) { if (e.target.closest("a") && phone.matches) setDrawer(false); });
+  collapseBtn.addEventListener("click", function () {
+    store(NAV_MINI_KEY, document.body.classList.contains("nav-mini") ? "0" : "1"); applyMini();
+  });
+  function placeTip(e) {   // the rail's tooltips are position:fixed, so give them this item's height
+    var el = e.target.closest && e.target.closest("[data-tip]");
+    if (el) { var r = el.getBoundingClientRect(); el.style.setProperty("--y", (r.top + r.height / 2) + "px"); }
+  }
+  nav.addEventListener("mouseover", placeTip);
+  nav.addEventListener("focusin", placeTip);
+  phone.addEventListener("change", function () { setDrawer(false); applyMini(); });
+  window.addEventListener("resize", function () { if (!read(NAV_MINI_KEY)) applyMini(); });
+  applyMini();
 
   // ---------- Overview (dashboard home) ----------
   var OV_DAYS_KEY = "va_ov_days";
