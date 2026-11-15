@@ -19,9 +19,13 @@
     try { var v = localStorage.getItem(STORE + name); return v ? JSON.parse(v) : fallback; }
     catch (e) { return fallback; }
   }
+  // the conversation lives only as long as this page: a reload or a new visit starts a fresh chat
+  var PAGE_ONLY = { conv: 1, history: 1, ho: 1 };
   function save(name, value) {
+    if (PAGE_ONLY[name]) return;
     try { localStorage.setItem(STORE + name, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
+  try { Object.keys(PAGE_ONLY).forEach(function (k) { localStorage.removeItem(STORE + k); }); } catch (e) { /* ignore */ }
   function uid() {
     var a = new Uint8Array(12);
     (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; });
@@ -30,9 +34,9 @@
 
   var state = {
     visitor: load("visitor", null) || uid(),
-    conv: load("conv", null),
-    history: load("history", []),
-    ho: load("ho", null),           // open handover {id, status, number, after, agent, callback}
+    conv: null,
+    history: [],
+    ho: null,                       // open handover {id, status, number, after, agent, callback}
     config: null, open: false, busy: false, recorder: null, audio: null
   };
   save("visitor", state.visitor);
@@ -129,6 +133,12 @@
     "@keyframes p{50%{box-shadow:0 0 0 6px rgba(217,48,37,.25)}}",
     ".ib:disabled{opacity:.5;cursor:default}",
     ".foot{font-size:11px;color:var(--mut);text-align:center;padding:0 0 8px}",
+    ".rc{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.35)}",
+    ".rc-card{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:300px;box-shadow:0 12px 40px var(--sh)}",
+    ".rc-card b{display:block;font-size:16px;margin-bottom:6px}.rc-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.45}",
+    ".rc-row{display:flex;gap:8px;justify-content:flex-end}",
+    ".rc-row button{font:inherit;font-size:14px;border-radius:999px;padding:8px 14px;cursor:pointer;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}",
+    ".rc-row .rc-stay{background:var(--c);color:var(--ct);border-color:var(--c)}",
     ".foot a{color:inherit;text-decoration:underline;text-underline-offset:2px}.foot a:hover{color:var(--fg)}",
     ".sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}",
     // phones: full screen using the real visible height (dvh), clear of the iPhone home bar and notch;
@@ -166,6 +176,49 @@
     a.target = "_blank"; a.rel = "noopener";
     box.appendChild(a);
     return box;
+  }
+
+  // ---------- leaving or reloading the page ----------
+  function inProgress() {
+    return state.call ? "call" : state.history.some(function (m) { return m.role === "user"; }) ? "chat" : null;
+  }
+  // Browsers only allow their own fixed "Leave site?" text here (reload button, closing the tab, leaving)
+  window.addEventListener("beforeunload", function (e) {
+    if (!inProgress()) return;
+    e.preventDefault();
+    e.returnValue = "";
+    return "";
+  });
+  // Reload from the keyboard (F5, Ctrl+R, Cmd+R): we can explain exactly what will happen first
+  window.addEventListener("keydown", function (e) {
+    var reload = e.key === "F5" || ((e.ctrlKey || e.metaKey) && (e.key === "r" || e.key === "R"));
+    var what = reload && inProgress();
+    if (!what || !ui.panel) return;
+    e.preventDefault();
+    confirmReload(what);
+  }, true);
+  function confirmReload(what) {
+    if (ui.confirm) return;
+    var box = el("div", "rc", "");
+    box.setAttribute("role", "alertdialog");
+    box.setAttribute("aria-modal", "true");
+    var card = el("div", "rc-card");
+    card.appendChild(el("b", null, what === "call" ? "Reload and end the call?" : "Reload the page?"));
+    card.appendChild(el("p", null, what === "call"
+      ? "Reloading will disconnect your call and start a new chat."
+      : "Your chat will start fresh. This conversation won't be shown again after the page reloads."));
+    var row = el("div", "rc-row");
+    var stay = el("button", "rc-stay", what === "call" ? "Stay on the call" : "Keep chatting");
+    var go = el("button", "rc-go", "Reload");
+    stay.type = go.type = "button";
+    stay.onclick = function () { box.remove(); ui.confirm = null; };
+    go.onclick = function () { state.call = null; state.history = []; location.reload(); };
+    box.addEventListener("keydown", function (e) { if (e.key === "Escape") stay.onclick(); });
+    row.appendChild(stay); row.appendChild(go); card.appendChild(row); box.appendChild(card);
+    if (!state.open) toggle(true);
+    ui.panel.appendChild(box);
+    ui.confirm = box;
+    stay.focus();
   }
 
   var ui = {};

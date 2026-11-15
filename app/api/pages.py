@@ -177,7 +177,8 @@ calendar and forwarding settings, and phone numbers for alerts and transfers.</l
 address and details of the job.</li>
 <li>Voice: your speech is converted to text to reply to you. On phone numbers, the call is carried by our telephony provider
 (Twilio), and if you leave a voicemail it is recorded and shared with the business.</li>
-<li>A random visitor ID and conversation ID stored in your browser so the chat continues if you reload the page.</li>
+<li>A random visitor ID stored in your browser, used to prevent abuse. The conversation itself isn't stored in your
+browser: reloading or leaving the page starts a fresh chat.</li>
 <li>IP address and the page the widget is on, for security and to stop abuse.</li>
 </ul>
 
@@ -257,10 +258,10 @@ cookie banner is needed for {brand} itself.</p>
 </tbody></table>
 <h2 id="widget">2. In the chat widget on a business's website</h2>
 <table><thead><tr><th>Name</th><th>Type</th><th>Why</th><th>How long</th></tr></thead><tbody>
-<tr><td>Visitor ID</td><td>Local storage</td><td>A random ID so your conversation continues if you reload the page</td><td>Until cleared</td></tr>
-<tr><td>Conversation ID</td><td>Local storage</td><td>Reopens your current conversation</td><td>Until cleared</td></tr>
+<tr><td>Visitor ID</td><td>Local storage</td><td>A random ID used to stop abuse (such as too many messages)</td><td>Until cleared</td></tr>
 </tbody></table>
-<p>The widget doesn't track you across websites and doesn't use the data for advertising.</p>
+<p>The conversation itself isn't kept in your browser: reloading or leaving the page starts a fresh chat. The widget doesn't
+track you across websites and doesn't use the data for advertising.</p>
 <h2 id="third">3. Payment pages</h2>
 <p>When you pay, you go to Stripe's or Paddle's secure checkout, which sets its own cookies for security and fraud prevention
 under their policies.</p>
