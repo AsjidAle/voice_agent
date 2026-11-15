@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, config, db, embed, llm, notify
+from .. import booking, config, db, embed, handover, llm, notify
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve
 
@@ -111,8 +111,16 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     conversation.setdefault("state", _blank_state())
     for k, v in _blank_state().items():
         conversation["state"].setdefault(k, v)
+    # a person on the team has (or is about to take) this conversation: store, don't answer
+    quiet = None if dry_run else handover.visitor_turn(conversation, text)
+    if quiet:
+        _save(conversation, text, quiet, dry_run)
+        return quiet
     t = _Turn(tenant, conversation, text, channel, dry_run)
     reply = t.run()
+    prefix = conversation.pop("_handover_prefix", None)
+    if prefix:
+        reply["text"] = f"{prefix} {reply['text']}"
     _save(conversation, text, reply, dry_run)
     return reply
 
@@ -123,18 +131,24 @@ def _reply(text, path, answer_id=None, sources=None, actions=None, filler=False)
 
 
 def _save(conv, text, reply, dry_run):
+    """Append this turn's messages with $push (not a whole-document replace), so a team member's
+    message written meanwhile (app/handover.py) is never overwritten."""
     now = db.now()
     conv.setdefault("messages", [])
-    conv["messages"].append({"role": "user", "text": text, "at": now})
-    msg = {"role": "agent", "text": reply["text"], "path": reply["path"], "at": now}
-    if reply.get("answer_id"):
-        msg["answer_id"] = reply["answer_id"]
-    if reply.get("sources"):
-        msg["sources"] = reply["sources"]
-    conv["messages"].append(msg)
+    new = [{"role": "user", "text": text, "at": now}]
+    if reply["text"]:  # empty while a person has the conversation
+        msg = {"role": "agent", "text": reply["text"], "path": reply["path"], "at": now}
+        if reply.get("answer_id"):
+            msg["answer_id"] = reply["answer_id"]
+        if reply.get("sources"):
+            msg["sources"] = reply["sources"]
+        new.append(msg)
+    conv["messages"].extend(new)
     conv["updated_at"] = now
     if not dry_run:
-        db.conversations.replace_one({"_id": conv["_id"]}, conv, upsert=True)
+        rest = {k: v for k, v in conv.items() if k not in ("_id", "messages") and not k.startswith("_")}
+        db.conversations.update_one({"_id": conv["_id"]}, {"$set": rest, "$push": {"messages": {"$each": new}}},
+                                    upsert=True)
 
 
 class _Turn:
@@ -412,31 +426,62 @@ class _Turn:
                 return self.forward_reply("Of course, I'll put you through now.", fw)
             if self.state["human_requests"] < 2:
                 return _reply("Sure. What's it about? I may be able to help, or I can take a message for the team.", "flow")
+        elif handover.enabled(self.tenant):
+            fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
+            forwarding.record(self.tenant, self.conv, "human", {**fw, "reason": fw["reason"] + " (chat: handover)"},
+                              self.dry)
+            ho = self.open_handover("human", {**fw, "reason": "Asked for a person"})
+            self.state.update(flow=None, pending=None, offer=None)
+            return _reply(handover.WAITING_LINE, "handover", actions=[handover.action(ho)])
         return self.start_flow("human", "Of course. I'll get someone from the team to call you back.")
+
+    def open_handover(self, intent, fw):
+        """Open (or reuse) this conversation's handover; test mode only pretends."""
+        rules = self.tenant.get("forwarding") or pack.FORWARDING_DEFAULT
+        to = fw.get("to") or forwarding._number(rules, self.fields, "on_call" if intent == "emergency" else "office")
+        to = handover.dial_number(to, self.region) or to
+        if self.dry:
+            return {"_id": None, "status": "waiting", "to_number": to, "created_at": db.now()}
+        ho, _ = handover.start(self.tenant, self.conv, self.channel, fw.get("reason") or intent, to,
+                               urgent=intent == "emergency", fields=self.fields)
+        return ho
 
     def action(self, intent, opening=None, answer_id=None):
         """Emergency, existing job, complaint, sales, hiring: forward (voice) or take details."""
         fw = forwarding.decide(self.tenant, intent, self.conv, fields=self.fields)
+        ho = None
         if self.kind == "chat" and fw["decision"] == "forward":
-            fw = {**fw, "decision": "message", "reason": fw["reason"] + " (chat: callback offered)"}
+            if handover.enabled(self.tenant):  # a person joins the chat; meanwhile the details are taken
+                ho = self.open_handover(intent, fw)
+                fw = {**fw, "reason": fw["reason"] + " (chat: handover)"}
+            else:
+                fw = {**fw, "decision": "message", "reason": fw["reason"] + " (chat: callback offered)"}
         forwarding.record(self.tenant, self.conv, intent, fw, self.dry)
         if opening is None:
             opening = _approved_pack_text(self.tenant["_id"], OPENINGS.get(intent)) or self.default_opening(intent)
+        if ho:
+            r = self.start_flow(intent, f"{opening} {handover.WAITING_LINE_FLOW}", answer_id=answer_id)
+            r["actions"].append(handover.action(ho))
+            return r
         if fw["decision"] == "forward":
             who = "the on-call team" if intent == "emergency" else "the team"
             return self.forward_reply(f"{_first_sentences(opening, 2)} I'm putting you through to {who} now.", fw,
-                                      answer_id=answer_id)
+                                      answer_id=answer_id, intent=intent)
         return self.start_flow(intent, opening, answer_id=answer_id)
 
     def default_opening(self, intent):
         entry = next((e for e in pack.PACK if e["template_key"] == OPENINGS.get(intent)), None)
         return self.fill(entry["answer"]) if entry else "I can help with that."
 
-    def forward_reply(self, text, fw, answer_id=None):
+    def forward_reply(self, text, fw, answer_id=None, intent="human"):
         self.conv["outcome"] = "forwarded"
         action = {"type": "forward", "to": fw["to"], "reason": fw["reason"],
                   "no_answer_seconds": (self.tenant.get("forwarding") or pack.FORWARDING_DEFAULT).get("no_answer_seconds", 20)}
-        return _reply(text, "flow", answer_id=answer_id, actions=[action])
+        actions = [action]
+        # web voice can't dial out, so the team is told and the visitor can tap to call (phone: a real transfer)
+        if self.channel != "phone" and handover.enabled(self.tenant):
+            actions.append(handover.action(self.open_handover(intent, fw)))
+        return _reply(text, "flow", answer_id=answer_id, actions=actions)
 
     # -- qualification flow --
     def start_flow(self, intent, opening, answer_id=None, path="flow"):

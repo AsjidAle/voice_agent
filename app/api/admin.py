@@ -252,6 +252,7 @@ def me(tenant=Depends(tenant_for_admin)):
         leads_new=db.leads.count_documents({"tenant_id": tid, "status": {"$in": [None, "new"]}}),
         conversations=db.conversations.count_documents({"tenant_id": tid}),
         review=len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or []),
+        handover_waiting=db.handovers.count_documents({"tenant_id": tid, "status": "waiting"}),
     )
     host = urlparse(tenant.get("website") or "").hostname or ""
     return {**out(tenant), "display_name": tenant.get("name") or name_from_host(host),

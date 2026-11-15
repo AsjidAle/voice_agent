@@ -97,6 +97,9 @@ from .api import accounts as accounts_api
 from . import accounts
 from .voice import call as call_routes
 from .voice import routes as voice_routes
+from .api import handover as handover_api
+from .api import telephony as telephony_api
+from .voice import twilio as twilio_routes
 
 MEDIA_DIR = config.DATA_DIR / "media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,6 +138,9 @@ app.include_router(voice_settings.router)
 app.include_router(voice_clone.router)
 app.include_router(playground.router)
 app.include_router(accounts_api.router)
+app.include_router(handover_api.router)
+app.include_router(telephony_api.router)
+app.include_router(twilio_routes.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")

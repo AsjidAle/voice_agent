@@ -15,7 +15,8 @@ from . import accounts, db, security
 
 LOCAL_HOSTS = security.LOCAL_HOSTS
 # endpoint name (last path part) -> rate-limit kind
-_KINDS = {"config": "config", "ping": "ping", "chat": "chat", "voice": "voice", "greeting": "greeting"}
+_KINDS = {"config": "config", "ping": "ping", "chat": "chat", "voice": "voice", "greeting": "greeting",
+          "updates": "poll", "release": "chat", "callback": "call"}
 
 
 # (method, path regex, lowest role allowed). First match wins; otherwise GET -> rep, POST -> rep (create),
@@ -32,6 +33,7 @@ ROLE_RULES = [
     ("POST", r"^/api/admin/bookings/[^/]+/cancel$", "manager"),
     ("POST", r"^/api/admin/(branding|voice)(/|$)", "manager"),
     ("POST", r"^/api/admin/handover/", "rep"),
+    ("*", r"^/api/admin/telephony", "owner"),
 ]
 _DEFAULT_ROLE = {"GET": "rep", "HEAD": "rep", "POST": "rep", "PUT": "manager", "PATCH": "manager", "DELETE": "owner"}
 

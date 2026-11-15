@@ -27,6 +27,7 @@ voice_scripts = db.voice_scripts    # reading scripts for voice cloning, 15 min 
 voice_clones = db.voice_clones      # the owner's cloned voice + consent record (app/voice/clone.py)
 usage = db.usage                    # per tenant per day: messages, call_seconds (app/security.py)
 security_events = db.security_events  # blocked / limited requests, aggregated per day
+handovers = db.handovers            # conversations handed to a person on the team (app/handover.py)
 
 
 def now():
@@ -53,6 +54,9 @@ def ensure_indexes():
     jobs.create_index([("tenant_id", ASCENDING), ("started_at", DESCENDING)])
     voice_scripts.create_index("expires_at", expireAfterSeconds=24 * 3600)  # kept a day after expiry
     voice_clones.create_index([("tenant_id", ASCENDING), ("created_at", DESCENDING)])
+    handovers.create_index([("tenant_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)])
+    handovers.create_index("conversation_id", unique=True, partialFilterExpression={"open": True})  # one open each
+    calls.create_index("call_sid", sparse=True)
     # one confirmed booking per start time: two visitors can't grab the same slot
     bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING)], unique=True,
                           partialFilterExpression={"status": "confirmed"})
