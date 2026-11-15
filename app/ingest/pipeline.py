@@ -115,8 +115,9 @@ def _why_unreadable(url):
         if str(e).startswith("Blocked"):
             return f"{host} points to a private or internal network address, so we can't read it."
         if "nodename" in str(e) or "Name or service not known" in str(e) or "getaddrinfo" in str(e):
-            return (f"The address {host} couldn't be found on the internet. Check the spelling "
-                    "(for example .com vs .co.uk), or that the domain hasn't expired.")
+            return (f"We couldn't look up {host} just now. If it opens in your browser, it was probably a "
+                    "temporary network problem: press \"Read my website again\" in a minute. Otherwise check the "
+                    "spelling (for example .com vs .co.uk) and that the domain hasn't expired.")
         return f"{host} refused the connection. The site may be down; try again later."
     except httpx.TimeoutException:
         return f"{host} didn't respond within 15 seconds. The site may be down or very slow; try again later."

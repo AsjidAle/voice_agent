@@ -257,12 +257,21 @@ def check_public_url(url):
         return
     if u.port not in (None, 80, 443, 8080, 8443):
         raise httpx.ConnectError(f"Blocked port: {u.port}")
-    try:
-        infos = socket.getaddrinfo(host, u.port or (443 if u.scheme == "https" else 80), type=socket.SOCK_STREAM)
-    except socket.gaierror as e:
-        raise httpx.ConnectError(f"[Errno 8] nodename nor servname provided, or not known: {host}") from e
+    infos = _resolve(host, u.port or (443 if u.scheme == "https" else 80))
     if not infos or not all(_public_ip(info[4][0]) for info in infos):
         raise httpx.ConnectError(f"Blocked private address: {host}")
+
+
+def _resolve(host, port, tries=3):
+    """getaddrinfo with a couple of retries: one failed DNS lookup (a new domain, a DNS change, a resolver
+    blip) shouldn't make a real website look like it doesn't exist."""
+    for attempt in range(tries):
+        try:
+            return socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as e:
+            if attempt == tries - 1:
+                raise httpx.ConnectError(f"[Errno 8] nodename nor servname provided, or not known: {host}") from e
+            time.sleep(0.5 * 3 ** attempt)   # 0.5 s, then 1.5 s
 
 
 def _guard(request):

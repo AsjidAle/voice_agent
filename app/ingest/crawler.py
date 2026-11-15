@@ -174,12 +174,19 @@ def crawl(start_url, max_pages=None, on_page=None):
     return pages
 
 
-def _fetch(client, url):
-    try:
-        r = client.get(url)
-    except httpx.HTTPError as e:
-        log.info("fetch failed %s: %s", url, e)
-        return None
+def _fetch(client, url, tries=2):
+    for attempt in range(tries):
+        try:
+            r = client.get(url)
+            break
+        except (httpx.ConnectError, httpx.TimeoutException) as e:   # often a passing network or DNS blip
+            log.info("fetch failed %s (attempt %d): %s", url, attempt + 1, e)
+            if attempt == tries - 1:
+                return None
+            time.sleep(2)
+        except httpx.HTTPError as e:
+            log.info("fetch failed %s: %s", url, e)
+            return None
     ctype = r.headers.get("content-type", "")
     if r.status_code != 200 or "html" not in ctype:
         return None
