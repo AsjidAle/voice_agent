@@ -85,6 +85,7 @@ def _run(job_id, tenant_id, max_pages):
         _progress(job_id, "facts", 0, 1)
         found, summary = facts.update_profile(tenant_id, pages, tenant.get("region") or "uk")
         _set_name(tenant, found)
+        prefer_signup_name(tenant)
         _progress(job_id, "facts", 1, 1)
 
         n_chunks = _index(job_id, tenant_id, changed)
@@ -214,6 +215,22 @@ def _rebuild_bank(tenant_id):
         log.exception("Answer Bank rebuild failed for %s", tenant_id)  # the crawl itself still counts
     finally:
         bank.invalidate(tenant_id)
+
+
+def prefer_signup_name(tenant):
+    """The business name the owner typed at sign-up beats a guess from the website's title or slogan
+    (low-confidence crawl/AI value). Owner edits and strong signals (schema.org, og:site_name) are kept."""
+    name = (tenant.get("name") or "").strip()
+    if not name:
+        return False
+    prof = db.profiles.find_one({"_id": tenant["_id"]}, {"fields.business_name": 1, "review": 1}) or {}
+    f = (prof.get("fields") or {}).get("business_name") or {}
+    if f.get("value") == name or f.get("origin") == "owner_edit" or (f.get("value") and (f.get("confidence") or 0) >= 0.8):
+        return False
+    db.profiles.update_one({"_id": tenant["_id"]}, {"$set": {"fields.business_name": {
+        "value": name, "origin": "owner_edit", "pinned": False, "source_url": None, "confidence": 1.0, "updated_at": db.now()}},
+        "$pull": {"review": {"key": "business_name"}}}, upsert=True)
+    return True
 
 
 def _set_name(tenant, found):

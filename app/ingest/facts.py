@@ -513,12 +513,32 @@ def business_name_fact(pages):
     if og and og.get("content", "").strip():
         return _fact(og["content"].strip(), home["url"], 0.8)
     title = home.get("title") or ""
-    parts = [p.strip() for p in re.split(r"\s[|\-–—:]\s", title) if p.strip()]
+    parts = [p.strip() for p in re.split(r"\s[|\-–—:•·]\s", title) if p.strip()]
     if parts:
-        # brand is usually the last part ("Roof Repairs Leeds | Smith Roofing") unless only one
-        name = parts[-1] if len(parts) > 1 and len(parts[-1]) < 40 else parts[0]
-        return _fact(name, home["url"], 0.55)
+        return _fact(max(parts, key=lambda p: _brand_score(p, home["url"], parts)), home["url"], 0.55)
     return None
+
+
+_SLOGAN = re.compile(r"\b(you can trust|trusted|best|leading|number one|#1|no\.? ?1|near me|affordable|professional|"
+                     r"quality|experts?|specialists?|services?|solutions|free (quotes?|estimates?)|call (us|now)|"
+                     r"welcome|home(page)?|official|in [A-Z][a-z]+)\b", re.I)
+
+
+def _brand_score(part, url, parts):
+    """How much a title part looks like the business name rather than a slogan or a page title:
+    it shares the domain's letters ("US Roofing" in joinusroofing.com), is short, has no sales words."""
+    domain = re.sub(r"^www\.", "", (urlparse(url).hostname or "")).split(".")[0]
+    squash = re.sub(r"[^a-z0-9]", "", part.lower())
+    score = 0.0
+    if squash and squash in domain:
+        score += 3
+    elif squash:
+        words = [w for w in re.findall(r"[a-z0-9]+", part.lower()) if len(w) > 2]
+        score += 2 * (sum(w in domain for w in words) / len(words)) if words else 0
+    score -= 2 if _SLOGAN.search(part) else 0
+    score -= max(0, len(part.split()) - 4) * 0.5
+    score += 0.3 if part is parts[-1] and len(parts) > 1 else 0   # brand is often last ("Roof Repairs | Smith Roofing")
+    return score
 
 
 def rule_facts(pages, region="uk"):
