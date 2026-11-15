@@ -1222,18 +1222,19 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 }
 
 /* price ranges: minimum and maximum per service */
-.pr-head, .pr-row { display: grid; grid-template-columns: minmax(140px, 280px) minmax(90px, 170px) auto minmax(90px, 170px); justify-content: start; gap: 10px; align-items: center; }
-.pr-head { font-size: 12px; color: var(--mut); font-weight: 600; margin: 4px 0 2px; }
-.pr-head + .pr-row { border-top: 0; }
-.pr-row { padding: 6px 0; border-top: 1px solid var(--line); }
-.pr-label { font-size: 14px; }
-.pr-to { color: var(--mut); font-size: 13px; }
+.pr-box { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); margin-top: 4px; }
+.pr-head, .pr-row { display: grid; grid-template-columns: minmax(0, 1fr) 150px 18px 150px; gap: 10px; align-items: center; padding: 8px 14px; }
+.pr-head { background: var(--bg); font-size: 12px; color: var(--mut); font-weight: 600; border-bottom: 1px solid var(--line); }
+.pr-row + .pr-row { border-top: 1px solid var(--line); }
+.pr-label { font-size: 14px; min-width: 0; }
+.pr-to { color: var(--mut); font-size: 13px; text-align: center; }
+.pr-box + .help { margin-top: 8px; }
 .cur-input { position: relative; }
 .cur-input .cur { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--mut); font-size: 14px; pointer-events: none; }
 .cur-input input { padding-left: 26px; }
 @media (max-width: 560px) {
   .pr-head { display: none; }
-  .pr-row { grid-template-columns: 1fr auto 1fr; }
+  .pr-row { grid-template-columns: 1fr 18px 1fr; row-gap: 6px; }
   .pr-label { grid-column: 1 / -1; font-weight: 550; }
 }
 

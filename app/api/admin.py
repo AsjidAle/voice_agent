@@ -486,7 +486,8 @@ def schema(region="uk"):
 def get_profile(tenant=Depends(tenant_for_admin)):
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     return {"fields": out(doc.get("fields") or {}), "review": out(doc.get("review") or []),
-            "updated_at": out(doc.get("updated_at")), "schema": schema(tenant.get("region") or "uk")}
+            "updated_at": out(doc.get("updated_at")), "region": tenant.get("region") or "uk",
+            "schema": schema(tenant.get("region") or "uk")}
 
 
 @router.patch("/api/admin/profile")

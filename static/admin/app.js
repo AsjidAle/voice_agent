@@ -957,7 +957,7 @@
     ["Where you work", ["service_area", "service_radius", "outside_area_policy"]],
     ["Hours and emergencies", ["office_hours", "emergency_available", "emergency_hours", "on_call_phone", "callback_minutes"]],
     ["Services", ["services_offered", "services_not_offered", "materials_brands"]],
-    ["Prices and quotes", ["free_estimate", "callout_fee", "price_ranges", "quote_process", "deposit"]],
+    ["Prices and quotes", ["free_estimate", "callout_fee", "quote_process", "deposit", "price_ranges"]],
     ["Timeline", ["lead_time", "job_duration", "weather_policy"]],
     ["Guarantees and credentials", ["warranty_workmanship", "warranty_manufacturer", "credentials", "license_number", "liability_insurance", "insurance_claims_help"]],
     ["Payment and extras", ["finance", "payment_methods", "cleanup_policy", "permits"]]
@@ -1006,7 +1006,7 @@
         });
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
-        else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark);
+        else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
         grid.appendChild(el);
@@ -1020,7 +1020,7 @@
   var MULTILINE_TEXT = { job_duration: "Small repairs: usually the same day\nRe-roof on a 3-bed semi: 3 to 5 days\nFlat garage roof: 1 day" };
 
   // fields that need the full width (sentences, lists); everything else pairs up on wider screens
-  var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, quote_process: 1, lead_time: 1, job_duration: 1,
+  var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, lead_time: 1, job_duration: 1,
     weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
 
   /** Office hours: a day-by-day summary with an "Edit hours" popup (the same weekly editor as online booking). */
@@ -1211,15 +1211,19 @@
     return wrap;
   }
 
-  function pricesField(def, field, offered, services, mark) {
+  function pricesField(def, field, offered, services, mark, region) {
     var prices = Object.assign({}, (field && field.value) || {});
     var keys = (offered && offered.value) || [];
-    var cur = me && me.region === "us" ? "$" : "£";
+    var cur = (region || (me && me.region)) === "us" ? "$" : "£";
     var wrap = h("div.field");
     wrap.appendChild(fieldHead(def, field, uid()));
     var list = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || prices[s.key]; });
     if (!list.length) wrap.appendChild(h("p.muted.small", "Tick the services you offer above and save, then add rough price ranges here."));
-    else wrap.appendChild(h("div.pr-head", h("span"), h("span", "Minimum"), h("span"), h("span", "Maximum")));
+    var table = h("div.pr-box");
+    if (list.length) {
+      wrap.appendChild(table);
+      table.appendChild(h("div.pr-head", h("span", "Service"), h("span", "Minimum"), h("span"), h("span", "Maximum")));
+    }
     list.forEach(function (s) {
       var r = priceRange(prices[s.key]), lo, hi;
       var update = function () {
@@ -1228,16 +1232,16 @@
         if (!prices[s.key]) delete prices[s.key];
         mark(def.key, Object.assign({}, prices), wrap);
       };
-      var money = function (v, label) {
-        return h("input", { type: "text", inputmode: "decimal", value: v, placeholder: "–", "aria-label": s.label + " " + label,
+      var box = function (v, label) {
+        return h("input", { type: "text", inputmode: "decimal", value: v, placeholder: label, "aria-label": s.label + " " + label.toLowerCase(),
           oninput: function (e) { e.target.value = e.target.value.replace(/[^\d.,]/g, ""); update(); } });
       };
-      lo = money(r.min, "minimum"); hi = money(r.max, "maximum");
-      wrap.appendChild(h("div.pr-row", h("span.pr-label", s.label),
+      lo = box(r.min, "Min"); hi = box(r.max, "Max");
+      table.appendChild(h("div.pr-row", h("span.pr-label", s.label),
         h("div.cur-input", h("span.cur", cur), lo), h("span.pr-to", "to"), h("div.cur-input", h("span.cur", cur), hi)));
     });
-    wrap.appendChild(h("p.help", "Your assistant gives these as a guide and says the final price is confirmed after an inspection. "
-      + "If a customer mentions a price or budget outside the range, it gets the team to call them straight away."));
+    wrap.appendChild(h("p.help", "Given as a guide; the assistant always adds that the final price is confirmed after an inspection. "
+      + "If a customer names a price outside the range, it gets the team to call them straight away."));
     return wrap;
   }
 
@@ -1750,7 +1754,7 @@
           notesBox.appendChild(h("div.note", h("p", n.text), h("span.muted.small", dayAndTime(n.at))));
         });
       }
-      var noteIn = h("textarea", { rows: 2, placeholder: "Add a note, e.g. called back, quote sent £4,200…", "aria-label": "New note" });
+      var noteIn = h("textarea", { rows: 2, placeholder: "Add a note, e.g. called back, quote sent " + (me && me.region === "uk" ? "£" : "$") + "4,200…", "aria-label": "New note" });
       var addNote = h("button.btn.sm", { type: "button", onclick: function (e) {
         if (!noteIn.value.trim()) return noteIn.focus();
         busy(e.currentTarget, api("PATCH", "/api/admin/leads/" + l._id, { note: noteIn.value }).then(function (nl) {
