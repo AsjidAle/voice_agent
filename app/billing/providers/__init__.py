@@ -135,6 +135,7 @@ def status():
                    "webhook_secret": bool(config.STRIPE_WEBHOOK_SECRET),
                    "test_keys": (config.STRIPE_SECRET_KEY or "").startswith(("sk_test_", "rk_test_"))},
         "paddle": {"configured": get("paddle").configured(), "api_key": bool(config.PADDLE_API_KEY),
+                   "client_token": bool(config.PADDLE_CLIENT_TOKEN), "pay_page": f"{config.PUBLIC_URL}/pay",
                    "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": config.PADDLE_ENV}},
         "webhook_urls": {"stripe": f"{config.PUBLIC_URL}/api/billing/webhook/stripe",
                          "paddle": f"{config.PUBLIC_URL}/api/billing/webhook/paddle"}}

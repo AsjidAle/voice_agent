@@ -2,7 +2,10 @@
 Logic lives in app/billing; shapes in the HTTP contracts of app/main.py."""
 from typing import Literal
 
+import html
+
 from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
@@ -98,3 +101,26 @@ async def stripe_webhook(request: Request):
 @router.post("/api/billing/webhook/paddle", include_in_schema=False)
 async def paddle_webhook(request: Request):
     return await _webhook("paddle", request)
+
+
+# ---------- Paddle's payment page: Paddle.js opens the checkout for ?_ptxn=<transaction> ----------
+
+@router.get("/pay", include_in_schema=False)
+def pay_page(request: Request):
+    if not request.query_params.get("_ptxn") or not config.PADDLE_CLIENT_TOKEN:
+        return RedirectResponse("/dashboard#/billing", status_code=302)
+    attrs = {"token": config.PADDLE_CLIENT_TOKEN, "env": config.PADDLE_ENV, "done": "/dashboard#/billing/done",
+             "back": "/dashboard#/billing/cancelled"}
+    data = " ".join(f'data-{k}="{html.escape(v)}"' for k, v in attrs.items())
+    return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Secure checkout · {html.escape(config.BRAND_NAME)}</title><link rel="icon" href="data:,">
+<style>body{{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f7f7f5;color:#1c2126;
+display:grid;place-items:center;min-height:100vh}}main{{text-align:center;padding:24px}}a{{color:#2458d6}}
+.spin{{width:28px;height:28px;border:3px solid #dde3ee;border-top-color:#2458d6;border-radius:50%;margin:0 auto 14px;
+animation:s 1s linear infinite}}@keyframes s{{to{{transform:rotate(360deg)}}}}</style></head>
+<body {data}><main><div class="spin" aria-hidden="true"></div><p id="msg">Opening secure checkout…</p>
+<p><a href="/dashboard#/billing">Back to Plan &amp; billing</a></p></main>
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script><script src="/app/pay.js"></script></body></html>""",
+                        headers={"Cache-Control": "no-store"})
+

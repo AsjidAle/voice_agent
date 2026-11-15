@@ -65,6 +65,13 @@ _ADMIN_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-i
               "base-uri 'none'; form-action 'self'; object-src 'none'")
 
 
+# /pay: the admin policy plus Paddle.js and its checkout frame
+_PAY_CSP = ("default-src 'self'; script-src 'self' https://cdn.paddle.com https://*.paddle.com; "
+            "style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: https://*.paddle.com; "
+            "connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; frame-ancestors 'none'; "
+            "base-uri 'none'; form-action 'self'; object-src 'none'")
+
+
 class SecurityHeaders:
     def __init__(self, app):
         self.app = app
@@ -82,6 +89,8 @@ class SecurityHeaders:
                       (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()"),
                       # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
                       (b"cache-control", b"no-cache")]
+        elif path == "/pay":
+            extra += [(b"content-security-policy", _PAY_CSP.encode()), (b"x-frame-options", b"DENY")]
         elif path.startswith("/demo"):
             extra.append((b"content-security-policy", b"frame-ancestors 'self'"))
         elif path.startswith(("/api/admin", "/api/tenants", "/api/platform", "/api/billing")):

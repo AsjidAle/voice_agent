@@ -70,6 +70,7 @@ STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 PADDLE_API_KEY = os.environ.get("PADDLE_API_KEY")
 PADDLE_WEBHOOK_SECRET = os.environ.get("PADDLE_WEBHOOK_SECRET")
+PADDLE_CLIENT_TOKEN = os.environ.get("PADDLE_CLIENT_TOKEN")   # test_... / live_...: for Paddle.js on /pay (safe in a browser)
 PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() == "live" else "sandbox"
 
 DATA_DIR.mkdir(exist_ok=True)

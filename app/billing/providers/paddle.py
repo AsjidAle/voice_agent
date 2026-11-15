@@ -1,7 +1,9 @@
 """Paddle Billing (API v1, JSON over httpx; no SDK). PADDLE_ENV picks sandbox or live.
 
-Checkout: a transaction whose checkout.url is Paddle's hosted checkout (needs a default payment
-link set in Paddle > Checkout settings). Plans without a Paddle price id get a product + price made
+Checkout: a transaction whose checkout.url is our /pay page plus ?_ptxn=<transaction id>; /pay loads
+Paddle.js (PADDLE_CLIENT_TOKEN), which opens the checkout. Paddle still needs a default payment link set in
+Paddle > Checkout > Checkout configuration before it creates transactions, and live checkout only works on an
+approved domain. Plans without a Paddle price id get a product + price made
 on the fly and remembered in plan.provider_auto.paddle.
 Webhook: header `Paddle-Signature: ts=<ts>;h1=<hex>` = HMAC-SHA256(secret, "<ts>:<raw body>"), 5 min tolerance.
 Events used: subscription.* (created, updated, activated, trialing, past_due, paused, resumed, canceled),
@@ -10,11 +12,12 @@ Credits: Paddle has no simple customer balance API, so referral credit stays in 
 """
 import hmac
 import json
+import math
 import time
 from datetime import datetime
 
 from ... import config, db
-from .. import store
+from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, signed
 
 TOLERANCE_S = 300
@@ -32,7 +35,7 @@ class Paddle(Provider):
     name = "paddle"
 
     def configured(self):
-        return bool(config.PADDLE_API_KEY)
+        return bool(config.PADDLE_API_KEY and config.PADDLE_CLIENT_TOKEN)
 
     @property
     def api(self):
@@ -94,8 +97,16 @@ class Paddle(Provider):
 
     def create_checkout(self, tenant, plan, interval, coupon=None):
         b, tid = tenant.get("billing") or {}, tenant["_id"]
-        trial = int(coupon["value"]) if coupon and coupon.get("kind") == "trial_days" else None
+        extra = int(coupon["value"]) if coupon and coupon.get("kind") == "trial_days" else 0
+        trial = extra or None
+        if b.get("status") == "pending":          # card collected now, first charge when the trial ends (as with Stripe)
+            trial = plans.TRIAL_DAYS + extra
+        elif b.get("status") == "trialing" and not b.get("subscription_id") and b.get("trial_ends_at"):
+            left = math.ceil((b["trial_ends_at"] - db.now()).total_seconds() / 86400)
+            if left >= 2:                          # keep the rest of the free trial
+                trial = left + extra
         body = {"items": [{"price_id": self.price_id(plan, interval, trial), "quantity": 1}],
+                "checkout": {"url": f"{config.PUBLIC_URL.rstrip('/')}/pay"},   # our page with Paddle.js
                 "custom_data": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
                                 "coupon_code": (coupon or {}).get("code")}}
         if b.get("customer_id"):
@@ -112,7 +123,8 @@ class Paddle(Provider):
         t = self._call("POST", "/transactions", body)
         url = (t.get("checkout") or {}).get("url")
         if not url:
-            raise ProviderError("Paddle didn't return a checkout link. Set a default payment link in Paddle's checkout settings.")
+            raise ProviderError("Paddle didn't return a checkout link. Set a default payment link in Paddle > Checkout > "
+                                "Checkout configuration, and (live) get this domain approved.")
         return {"url": url}
 
     def change_plan(self, tenant, plan, interval):

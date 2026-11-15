@@ -1293,9 +1293,9 @@
             h("div", h("dt", "STRIPE_WEBHOOK_SECRET"), h("dd", yes(P.stripe.webhook_secret)))),
           webhookBox(s.webhook_urls.stripe, "In Stripe: Developers > Webhooks > Add endpoint. Events: checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed. Copy the signing secret (whsec_...) into STRIPE_WEBHOOK_SECRET.")]),
         provCard("paddle", "Paddle", s.active, P.paddle.configured, [
-          h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))),
+          h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))), h("div", h("dt", "PADDLE_CLIENT_TOKEN"), h("dd", yes(P.paddle.client_token))),
             h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
-          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. Also set a default payment link under Checkout settings.")])));
+          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first). Full steps: docs/billing.md.")])));
       box.insertBefore(h("section.card",
         h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
         h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working."),
