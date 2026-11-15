@@ -1,6 +1,7 @@
 # Accepting crypto payments: plan
 
-Status: **plan only, not built yet.** This document explains how Reyoz can take payments in crypto and, above all, how
+Status: **plan only, not built yet.** Decided: **stablecoins only** (USDT, USDC and the other major stablecoins); no Bitcoin
+or other volatile coins. This document explains how Reyoz can take payments in crypto and, above all, how
 we always know **which business paid**. Part 1 is in plain English. Part 2 is the technical design for whoever builds it,
 written to fit the billing system that already exists ([billing.md](billing.md)).
 
@@ -11,7 +12,7 @@ written to fit the billing system that already exists ([billing.md](billing.md))
 ### The problem
 
 With cards, Stripe or Paddle tells us "business X paid invoice Y". With crypto, money simply arrives in a wallet. If every
-customer sends to **one shared wallet address**, all we see is "0.0021 BTC arrived from address bc1q…", and that address
+customer sends to **one shared wallet address**, all we see is "79 USDT arrived from address TQ3…", and that address
 tells us nothing about who they are. Customers also often pay **from an exchange** (Binance, Coinbase, Kraken…), where the
 sending address belongs to the exchange and is shared by thousands of people.
 
@@ -58,19 +59,43 @@ The options, in short:
 |---|---|---|---|
 | **NOWPayments** | Hosted processor | Hundreds of coins, stablecoins on cheap networks, webhooks, can send funds straight to your own wallet | Fee per payment (around 0.5%, check current pricing) |
 | **Coinbase Commerce** | Hosted processor from Coinbase | Well-known brand, USDC and major coins, simple | Fewer coins; fee per payment (check current pricing) |
-| **BTCPay Server** | Free, open-source software **you run yourself** | No fees to anyone, you hold your own keys, Bitcoin + Lightning built in | You run and update a server; stablecoins need plugins |
+| **BTCPay Server** | Free, open-source software **you run yourself** | No fees to anyone, you hold your own keys | Built around Bitcoin; stablecoins only through plugins, so a weaker fit now that we're stablecoins-only |
 | Cryptomus, OxaPay, CoinPayments | Other hosted processors | Similar features | Check reputation, fees and which countries they serve |
 
-**Recommendation:** start with a **hosted processor (NOWPayments or Coinbase Commerce)**. It needs no blockchain expertise,
-fits our billing code like another Stripe, and you can be live quickly. Later, if crypto volume grows, add **BTCPay Server** to
-cut fees. The design below lets both live side by side.
+**Recommendation: NOWPayments.** Because we're taking many stablecoins on many networks, the processor with the widest
+stablecoin and network list fits best. NOWPayments covers USDT and USDC on all the main networks, plus most other major
+stablecoins. Coinbase Commerce is simpler but focuses on USDC and a few networks. Both need no blockchain expertise and fit our
+billing code like another Stripe. Check the processor's current coin list before launch; the allow-list below is ours, so we
+only show coins the processor supports **and** we've switched on.
 
-### What we accept
+### What we accept: stablecoins only
 
-- **Stablecoins first: USDC and USDT.** £79 is worth £79 tomorrow; Bitcoin's price can move 5% in a day.
-- **On cheap, fast networks:** Base, Polygon, Solana or Tron. Ethereum mainnet fees can be several pounds per payment.
-- **Bitcoin as an option** for customers who want it, ideally through Lightning (instant and near-free) once you're comfortable.
-- The processor can **auto-convert to stablecoins or pounds/dollars** if you don't want to hold volatile coins.
+**Decided: stablecoins only.** A stablecoin is pegged to a normal currency, so £79 paid is still worth about £79 tomorrow.
+
+**Starting allow-list** (switchable per coin and per network in the platform admin):
+
+| Stablecoin | Pegged to | Networks to offer |
+|---|---|---|
+| **USDT** (Tether) | US dollar | Tron (TRC-20), Ethereum, BNB Chain, Polygon, Solana, Arbitrum, TON |
+| **USDC** (Circle) | US dollar | Ethereum, Base, Polygon, Solana, Arbitrum, Optimism, Avalanche |
+| **DAI / USDS** (Sky, formerly MakerDAO) | US dollar | Ethereum, Polygon, Base |
+| **PYUSD** (PayPal USD) | US dollar | Ethereum, Solana |
+| **FDUSD** (First Digital) | US dollar | BNB Chain, Ethereum |
+| **TUSD**, **USDP** | US dollar | Ethereum (on, if the processor supports them) |
+| **EURC** (Circle) | Euro | Ethereum, Base, Solana (for euro customers) |
+
+Rules for "all stablecoins":
+- **Only fiat-backed or well-collateralised stablecoins**, never algorithmic ones. Those can lose their peg overnight, as TerraUSD
+  (UST) did in 2022.
+- **Each coin and network can be switched off in seconds** from the platform admin, e.g. if a coin drifts away from $1 or a
+  network has problems.
+- **Cheapest networks are shown first** (Tron, Base, Polygon, Solana, BNB Chain). Ethereum mainnet is still offered, but labelled
+  "higher network fee".
+- **Our plans are in pounds; most stablecoins are dollars.** Each invoice converts the pound price at the live GBP/USD (or
+  GBP/EUR) rate, locks it for 30 minutes, and records the rate for your accounts. US customers on dollar prices pay the exact
+  amount.
+- **No conversion needed to stay safe from price swings.** You can keep the stablecoins, or have the processor convert payouts to
+  pounds or dollars if you prefer cash in the bank.
 
 ### The big difference from cards: crypto can't be charged automatically
 
@@ -107,18 +132,20 @@ None of this is legal or tax advice; please check with an accountant before laun
 - **Tax:** crypto received is income at its value **in pounds (or dollars) on the day it arrives**. VAT or sales tax on the
   plan still applies, exactly as with card payments. Every crypto invoice stores the fiat value and exchange rate for your
   records.
-- **Rules about who you take money from:** hosted processors screen for sanctioned or stolen funds. If you self-host BTCPay,
-  you're responsible for that yourself.
+- **Rules about who you take money from:** hosted processors screen for sanctioned or stolen funds. If we ever self-host,
+  we'd be responsible for that ourselves.
 - **Your Terms:** the Terms and Refund Policy need a short crypto section covering network fees, rate locks, refunds in the
   same coin, and that renewals aren't automatic.
+- **Stablecoin issuers can freeze coins** (Tether and Circle sometimes freeze addresses linked to crime). Good processors screen
+  incoming funds; keep payouts moving to your own wallet or bank rather than letting large balances sit.
 - **Keys:** Reyoz's servers must **never** hold the private keys that can spend your money. Funds go to your own wallet (a
   hardware wallet or multi-signature wallet for larger amounts); the server only ever needs read-only "watch" access.
 
 ### Decisions needed from you
 
-1. **Processor:** NOWPayments, Coinbase Commerce, or straight to BTCPay Server?
-2. **Coins and networks:** USDC + USDT on which networks? Bitcoin too?
-3. **Keep or convert:** keep the crypto, or auto-convert to stablecoins or pounds/dollars?
+1. **Processor:** NOWPayments (recommended for the widest stablecoin list) or Coinbase Commerce?
+2. ~~Coins and networks~~ **Decided:** stablecoins only, using the allow-list above.
+3. **Keep or convert:** keep the stablecoins in your wallet, or have the processor pay out in pounds/dollars?
 4. **Trial for crypto customers:** (a) pay first period + 14 extra days, or (b) trial first, invoice on day 14?
 5. **Monthly as well as yearly?** Yearly-only keeps reminders down; monthly is easier to start.
 6. **Countries:** any you won't accept crypto from? Processors have their own restricted lists too.
@@ -134,14 +161,13 @@ provider for new checkouts. Crypto becomes another entry in `registry()`, but it
 subscription-based**:
 
 - `crypto_nowpayments` (or `crypto_coinbase`) are hosted processor adapters.
-- `crypto_btcpay` is the self-hosted adapter, added later.
 - Crypto is **offered alongside** the card provider at checkout ("Pay by card" / "Pay with crypto"). It doesn't replace it, so
   the switch in Billing settings stays for cards, and a separate toggle enables crypto.
 
 | Provider method | Crypto behaviour |
 |---|---|
 | `create_checkout(tenant, plan, interval, coupon)` | Create a `billing_invoices` row, then create a processor invoice with `order_id = invoice._id` and our webhook URL; return its hosted pay URL. |
-| `verify_and_parse_webhook(headers, body)` | Verify the processor's signature (NOWPayments: HMAC-SHA512 of the sorted JSON with the IPN secret; Coinbase Commerce: HMAC-SHA256 `X-CC-Webhook-Signature`; BTCPay: HMAC-SHA256 `BTCPay-Sig`). Map statuses to our events. |
+| `verify_and_parse_webhook(headers, body)` | Verify the processor's signature (NOWPayments: HMAC-SHA512 of the sorted JSON with the IPN secret; Coinbase Commerce: HMAC-SHA256 `X-CC-Webhook-Signature`). Map statuses to our events. |
 | `cancel` / `resume` | Local only: there's nothing to stop at the processor. Cancel = no more renewal invoices. |
 | `change_plan` | Upgrade: invoice for the pro-rated difference. Downgrade: from the next period. |
 | `portal_url` | Our own page in the dashboard: invoices, receipts, the "Pay" button for open invoices. |
@@ -158,11 +184,11 @@ subscription-based**:
    as "late" or "credit", see the table in Part 1).
 5. A support lookup by **transaction ID** finds the receiving address, then the invoice, then the business.
 
-Self-built option (only if we leave hosted processors): derive per-invoice addresses with BIP32/BIP84 from a watch-only xpub
-(Bitcoin). On EVM chains (USDC/USDT), use per-invoice deposit addresses created with CREATE2 forwarders that sweep to the
-treasury, or a payment-router contract that tags each payment with the invoice id. The server keeps **no private keys**.
-Watch the chains through our own node or an indexer (e.g. Alchemy or QuickNode webhooks for EVM; Electrum or Esplora for
-Bitcoin). This is considerably more work; that's why we start hosted.
+Self-built option (only if we leave hosted processors): on EVM chains use per-invoice deposit addresses created with CREATE2
+forwarders that sweep to the treasury, or a payment-router contract that tags each payment with the invoice id; on Tron and
+Solana, per-invoice derived addresses or a memo/reference field. The server keeps **no private keys**. Watch the chains
+through an indexer (e.g. Alchemy or QuickNode webhooks). This is considerably more work, and many networks, which is why we
+start hosted.
 
 ### Data model
 
@@ -172,10 +198,11 @@ Bitcoin). This is considerably more work; that's why we start hosted.
 {_id "inv_...", tenant_id, provider "crypto_nowpayments", kind "new"|"renewal"|"upgrade",
  plan_id, interval, period_start, period_end,
  amount_cents, currency "gbp"|"usd", discount_cents, credit_applied_cents,
- pay_currency "usdc", network "base", pay_address, pay_amount "79.000000", rate, rate_locked_until,
+ pay_currency "usdt"|"usdc"|"dai"|..., network "tron"|"base"|..., pay_address, pay_amount "79.000000", rate, rate_locked_until,
  processor_invoice_id, pay_url,
  status "open"|"seen"|"confirming"|"paid"|"underpaid"|"overpaid"|"expired"|"void"|"refunded",
  received_amount, txids [..], confirmations, paid_at, fiat_value_at_receipt_cents,   # for tax records
+ fx_rate_gbp_usd,                                                                     # plan price -> stablecoin amount
  created_at, expires_at, reminders_sent [..]}
 ```
 
@@ -191,8 +218,7 @@ open ──(tx seen in mempool)──► seen ──(N confirmations)──► p
   └──(rate lock passed, nothing received)──► expired   (a payment arriving later is still matched by its address)
 ```
 
-Confirmations to count as paid: decided per network. The processor default is fine to start, e.g. Bitcoin 1–2, Base/Polygon
-a few blocks, Tron 19+ (the processor handles this).
+Confirmations to count as paid: decided per network. The processor default is fine to start (it handles this).
 
 ### Renewals (a small scheduler)
 
@@ -212,7 +238,8 @@ The app needs a background job (it doesn't have one yet; the same job can send t
     ("Waiting for payment… Seen on the network… 2 of 3 confirmations… Paid").
   - Receipts list. Banners for "Renewal due in 7 days" and "Underpaid by 3.20 USDC: send the rest to the same address".
 - **Platform admin:**
-  - A Crypto settings card: processor keys set or missing, accepted coins and networks, tolerance %, grace days, trial rule.
+  - A Crypto settings card: processor keys set or missing, the stablecoin allow-list (on/off per coin and network), tolerance %,
+    grace days, trial rule.
   - All crypto invoices, with filters (underpaid, expired with funds, late).
   - **Lookup by transaction ID or address.**
   - Actions:
@@ -238,11 +265,11 @@ The app needs a background job (it doesn't have one yet; the same job can send t
    billing, webhooks, receipts, platform admin list + lookup + manual actions. Yearly plans first.
 2. **Renewals:** the scheduler, reminders, grace period, monthly crypto plans, underpaid/overpaid handling, credits.
 3. **Legal and tax polish:** crypto sections in Terms and the Refund policy, CSV export of crypto receipts with fiat values.
-4. **Optional:** BTCPay Server adapter (Bitcoin/Lightning, no fees), then more networks as customers ask.
+4. **Optional:** more stablecoins and networks as customers ask; a self-built watcher only if volume makes processor fees matter.
 
 ### Testing before launch
 
-- Use the processor's **sandbox / testnet** (NOWPayments sandbox, BTCPay on testnet, test USDC on Base Sepolia).
+- Use the processor's **sandbox** (NOWPayments sandbox) and test stablecoins on test networks (e.g. test USDC on Base Sepolia).
 - Scenarios:
   - exact pay
   - underpay within and beyond tolerance

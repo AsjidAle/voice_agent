@@ -194,4 +194,4 @@ Paddle: set the trial on the price in Paddle). The card is first charged when th
 ## Crypto payments (planned)
 
 See [crypto-payments.md](crypto-payments.md): one unique payment address per invoice so every payment is matched to its
-business, a hosted processor first (NOWPayments or Coinbase Commerce), invoice-based renewals.
+business, stablecoins only (USDT, USDC and other major stablecoins), NOWPayments first, invoice-based renewals.
