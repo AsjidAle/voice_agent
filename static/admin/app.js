@@ -1015,6 +1015,9 @@
     main.appendChild(h("div.sticky-save", saveNote, saveBtn));
   }
 
+  // text fields that read better as one line per item (saved joined with "; ", which the assistant can say)
+  var MULTILINE_TEXT = { job_duration: "Small repairs: usually the same day\nRe-roof on a 3-bed semi: 3 to 5 days\nFlat garage roof: 1 day" };
+
   // fields that need the full width (sentences, lists); everything else pairs up on wider screens
   var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, outside_area_policy: 1, callout_fee: 1, quote_process: 1, job_duration: 1,
     weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
@@ -1120,6 +1123,7 @@
   function websiteCard() {
     var owner = !me || me.role === "owner";
     var site = h("input", { id: "pf-website", type: "url", value: (me && me.website) || "", autocomplete: "url", disabled: !owner });
+    if (!me) refreshMe().then(function (m) { site.value = (m && m.website) || ""; site.disabled = !!m && m.role !== "owner"; }).catch(function () {});
     var btn = h("button.btn", { type: "button", onclick: function (e) {
       var v = site.value.trim();
       if (!v || v === (me && me.website)) return toast("Enter a different website address", true);
@@ -1157,9 +1161,25 @@
     var id = "pf-" + def.key, value = field ? field.value : null, input;
     var wrap = h("div.field");
     if (def.kind === "bool") {
-      input = h("select", { id: id }, h("option", { value: "" }, "Not set"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
-      input.value = value === true ? "yes" : value === false ? "no" : "";
-      input.addEventListener("change", function () { mark(def.key, input.value || null, wrap); });
+      var cur = value === true ? "yes" : value === false ? "no" : "";
+      input = h("div.yesno", { role: "radiogroup", "aria-label": def.label, id: id });
+      var drawYesNo = function () {
+        clear(input);
+        [["yes", "Yes"], ["no", "No"]].forEach(function (o) {
+          input.appendChild(h("button", { type: "button", role: "radio", "aria-checked": String(cur === o[0]), onclick: function () {
+            cur = cur === o[0] ? "" : o[0];          // click again to clear
+            mark(def.key, cur || null, wrap); drawYesNo();
+          } }, o[1]));
+        });
+        if (!cur) input.appendChild(h("span.small.muted", "Not set"));
+      };
+      drawYesNo();
+    } else if (MULTILINE_TEXT[def.key]) {
+      input = h("textarea", { id: id, rows: 3, placeholder: MULTILINE_TEXT[def.key] });
+      input.value = String(value || "").split(/\s*;\s*/).join("\n");
+      input.addEventListener("input", function () {
+        mark(def.key, input.value.split("\n").map(function (l) { return l.trim(); }).filter(Boolean).join("; "), wrap);
+      });
     } else if (def.kind === "list") {
       input = h("textarea", { id: id, rows: 3, placeholder: "One per line" });
       input.value = Array.isArray(value) ? value.join("\n") : (value || "");
@@ -1173,8 +1193,9 @@
         mark(def.key, obj, wrap);
       });
     } else {
-      var type = /phone/.test(def.key) ? "tel" : /url/.test(def.key) ? "url" : "text";
-      input = h("input", { id: id, type: type });
+      var type = /phone/.test(def.key) ? "tel" : /url/.test(def.key) ? "url" : def.key === "years_in_business" ? "number" : "text";
+      input = h("input", { id: id, type: type, min: type === "number" ? 0 : null, max: type === "number" ? 200 : null,
+        inputmode: type === "number" ? "numeric" : null });
       input.value = value == null ? "" : String(value);
       input.addEventListener("input", function () { mark(def.key, input.value, wrap); });
     }
