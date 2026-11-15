@@ -176,7 +176,7 @@ subscription-based**:
 ### Attribution: the core rule
 
 1. **Every invoice gets its own deposit address**, made by the processor (hosted) or derived by us from an **xpub**
-   (BTCPay / self-built). The address is stored on the invoice **before** it's shown to the customer.
+   (self-built). The address is stored on the invoice **before** it's shown to the customer.
 2. **Every payment is matched by the address it arrived at**, never by sender address, amount, or a note typed by the customer.
 3. The processor's webhook carries our `order_id`; we also check that the **address and amount in the webhook match** what we
    stored. A webhook that doesn't match is logged and ignored.
