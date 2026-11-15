@@ -56,6 +56,13 @@ Calendar & bookings (dashboard)                                           app/ap
     POST    /api/admin/calendar/check  read the owner's busy iCal now
     GET     /api/admin/bookings        POST /api/admin/bookings/{id}/cancel
     GET     /api/calendar/{tenant}/{feed_token}.ics    private feed for Google/Outlook/Apple Calendar
+    PUT     /api/admin/calendar        also {weekly: {"0": [["08:00","12:00"], ...]}} | {use_office_hours: true}
+    POST    /api/admin/calendar/time-off {date, end_date?, all_day, start?, end?, note}   DELETE .../time-off/{id}
+    GET     /api/admin/calendar/agenda?days=14   open hours, time off, bookings, busy events per day
+Test playground (dashboard; test mode: nothing is saved)                  app/api/playground.py
+    GET  /api/admin/test/start         -> {greeting, quick_replies, voice, published}
+    POST /api/admin/test/chat          {session_id?, text, channel} -> {session_id, ms, reply, answer?, sources}
+    POST /api/admin/test/reset         {session_id}      POST /api/admin/test/speak {text} -> {audio_url}
 Live call (hands-free, in the browser)                                    app/voice/call.py
     WS /api/widget/{key}/call?visitor_id=&conversation_id=
       client -> server  binary: PCM16LE mono 16 kHz audio frames (any size, ~20-40 ms)
@@ -85,6 +92,7 @@ from .api import branding
 from .api import calendar as calendar_api
 from .api import voice_settings
 from .api import voice_clone
+from .api import playground
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 
@@ -121,6 +129,7 @@ app.include_router(branding.router)
 app.include_router(calendar_api.router)
 app.include_router(voice_settings.router)
 app.include_router(voice_clone.router)
+app.include_router(playground.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")

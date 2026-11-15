@@ -504,6 +504,9 @@
     arrow: "M9 6l6 6-6 6",
     clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
     x: "M6 6l12 12M18 6 6 18",
+    refresh: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
+    volume: "M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13",
+    edit: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3",
     plus: "M12 5v14M5 12h14",
     copy: "M9 9h11v11H9zM5 15H4V4h11v1",
     logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
@@ -2649,14 +2652,266 @@
   }
 
   // ---------- Test playground ----------
+  var TEST_TAB_KEY = "va_test_tab";
+  var PATHS = {
+    bank: ["Approved answer", "ok", "Your exact approved answer from the Answer Bank. This is the safest kind of reply."],
+    fact: ["From your profile", "ok", "Built from a fact in your Business profile, quoted as written."],
+    llm: ["AI-written", "warn", "Written by AI from your website pages, then checked against them. If it matters, save a fixed answer below so it's always worded your way."],
+    fallback: ["Handed to your team", "bad", "It didn't have an approved answer, so it offered a callback instead of guessing. Add an answer so it can reply next time."],
+    flow: ["Taking details", "info", "Part of the lead or booking questions (name, phone, postcode, a time)."],
+    safety: ["Safety rule", "bad", "Emergency or safety wording. It follows your call forwarding rules and never gives safety advice."],
+    greeting: ["Greeting", "info", "A standard greeting line in your chosen tone."],
+    smalltalk: ["Small talk", "info", "A polite standard line, e.g. thanks or hello."],
+    goodbye: ["Goodbye", "info", "A standard closing line."]
+  };
+  var SCENARIOS = [
+    ["Emergency", "Water is coming through my ceiling right now"],
+    ["Prices", "How much does a new roof cost?"],
+    ["Area", "Do you cover my area?"],
+    ["Booking", "Can I book a roof inspection?"],
+    ["Insurance", "Will you help with an insurance claim?"],
+    ["Guarantee", "Do you give a guarantee on your work?"],
+    ["Gutters", "How much is gutter cleaning?"],
+    ["Off-topic", "Can you service my boiler?"]
+  ];
+  function pathInfo(p) { return PATHS[p] || [humanise(p || "reply"), "info", ""]; }
+
   function viewTest() {
     if (!me) { refreshMe().then(viewTest).catch(fail); return; }
-    var url = "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1";
-    main.appendChild(h("div",
-      header("Test playground", "Talk to your assistant exactly as a customer would. Only approved answers are used.",
-        [h("a.btn", { href: url, target: "_blank", rel: "noopener" }, "Open in a new tab")]),
-      h("iframe.playground", { src: url, title: "Your assistant on a demo page", allow: "microphone; autoplay" }),
-      h("p.muted.small", { style: "margin-top:8px" }, "Tip: approve answers or answer questions, then Publish, and ask again.")));
+    var tab = read(TEST_TAB_KEY) === "preview" ? "preview" : "chat";
+    var body = h("div");
+    var seg = h("div.seg", { role: "tablist", "aria-label": "Playground mode" }, [["chat", "Simulator"], ["preview", "Website preview"]].map(function (t) {
+      return h("button", { type: "button", role: "tab", "aria-pressed": String(t[0] === tab), "aria-selected": String(t[0] === tab), onclick: function () {
+        tab = t[0]; store(TEST_TAB_KEY, tab);
+        seg.querySelectorAll("button").forEach(function (b) { var on = b.textContent === t[1]; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-selected", String(on)); });
+        draw();
+      } }, t[1]);
+    }));
+    main.appendChild(h("div.test-page",
+      h("div.ov-head",
+        h("div", h("h1", "Test playground"),
+          h("p.muted", "Talk to your assistant the way a customer would, and see exactly how each reply was made.")),
+        seg),
+      body));
+    function draw() { clear(body); (tab === "chat" ? testSimulator : testPreview)(body); }
+    draw();
+  }
+
+  function testSimulator(box) {
+    var session = null, selected = null, voiceMode = false, sending = false, turns = [];
+    var msgs = h("div.tc-msgs", { role: "log", "aria-live": "polite", "aria-label": "Test conversation" });
+    var input = h("textarea.tc-input", { rows: 1, placeholder: "Type a message as a customer…", "aria-label": "Message",
+      oninput: grow, onkeydown: function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(input.value); } } });
+    var sendBtn = h("button.tc-send", { type: "submit", "aria-label": "Send", html:
+      '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>' });
+    var chips = h("div.tc-chips");
+    var inspector = h("aside.card.tc-inspect", { "aria-label": "Reply details" });
+    var player = new Audio(), playing = null;
+    cleanups.push(function () { player.pause(); });
+    var modeSeg = h("div.seg.sm", { role: "group", "aria-label": "Channel" }, [["chat", "Chat"], ["voice", "Voice"]].map(function (m) {
+      return h("button", { type: "button", "aria-pressed": String(m[0] === "chat"), onclick: function () {
+        voiceMode = m[0] === "voice";
+        modeSeg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === m[1])); });
+        toast(voiceMode ? "Voice mode: replies are read out, using your phone rules" : "Chat mode");
+      } }, m[1]);
+    }));
+    var resetBtn = h("button.icon-btn", { type: "button", title: "Start a new conversation", "aria-label": "Start a new conversation", onclick: reset }, icon("refresh", 17));
+    var avatar = h("span.tc-av", ((me && me.display_name) || "A").charAt(0).toUpperCase());
+
+    function grow() { input.style.height = "auto"; input.style.height = Math.min(140, input.scrollHeight) + "px"; }
+    function scroll() { msgs.scrollTop = msgs.scrollHeight; }
+
+    function bubbleAgent(t) {
+      var info = pathInfo(t.reply.path);
+      var play = h("button.tc-play", { type: "button", title: "Hear it", "aria-label": "Hear this reply", onclick: function (e) { e.stopPropagation(); speak(t, play); } }, icon("volume", 14));
+      var el = h("div.tc-row.agent",
+        h("div.tc-bubble", { tabindex: "0", role: "button", "aria-pressed": "false", onclick: function () { select(t); },
+          onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(t); } } },
+          h("div.tc-text", t.reply.text),
+          h("div.tc-meta",
+            h("span.path-pill." + info[1], info[0]),
+            t.ms != null ? h("span", t.ms < 1000 ? t.ms + " ms" : (t.ms / 1000).toFixed(1) + " s") : null,
+            h("span.grow"),
+            voiceAvailable ? play : null)));
+      t.el = el; return el;
+    }
+    function bubbleUser(text) { return h("div.tc-row.user", h("div.tc-bubble", h("div.tc-text", text))); }
+
+    function select(t) {
+      selected = t;
+      msgs.querySelectorAll(".tc-row.agent .tc-bubble").forEach(function (b) { b.setAttribute("aria-pressed", "false"); b.classList.remove("sel"); });
+      if (t && t.el) { var b = t.el.querySelector(".tc-bubble"); b.classList.add("sel"); b.setAttribute("aria-pressed", "true"); }
+      drawInspector();
+    }
+
+    function speak(t, btn) {
+      if (playing === t) { player.pause(); playing = null; btn.classList.remove("on"); return; }
+      msgs.querySelectorAll(".tc-play.on").forEach(function (b) { b.classList.remove("on"); });
+      btn.classList.add("on", "wait");
+      (t.audio ? Promise.resolve(t.audio) : api("POST", "/api/admin/test/speak", { text: t.reply.text }).then(function (r) { t.audio = r.audio_url; return t.audio; }))
+        .then(function (url) {
+          btn.classList.remove("wait");
+          player.src = url; playing = t;
+          player.onended = function () { btn.classList.remove("on"); playing = null; };
+          return player.play();
+        }).catch(function (e) { btn.classList.remove("on", "wait"); playing = null; fail(e); });
+    }
+
+    function send(text) {
+      text = (text || "").trim();
+      if (!text || sending) return;
+      sending = true; sendBtn.disabled = true;
+      input.value = ""; grow();
+      msgs.appendChild(bubbleUser(text));
+      var typing = h("div.tc-row.agent", h("div.tc-bubble.typing", { "aria-label": "Assistant is typing" }, h("i"), h("i"), h("i")));
+      msgs.appendChild(typing); scroll();
+      api("POST", "/api/admin/test/chat", { session_id: session, text: text, channel: voiceMode ? "voice" : "chat" }).then(function (r) {
+        session = r.session_id;
+        var t = { asked: text, reply: r.reply, ms: r.ms, answer: r.answer, sources: r.sources || [] };
+        turns.push(t);
+        typing.replaceWith(bubbleAgent(t));
+        scroll(); select(t);
+        if (voiceMode && voiceAvailable) speak(t, t.el.querySelector(".tc-play"));
+      }).catch(function (e) { typing.remove(); fail(e); })
+        .then(function () { sending = false; sendBtn.disabled = false; input.focus(); });
+    }
+
+    function reset() {
+      if (session) api("POST", "/api/admin/test/reset", { session_id: session }).catch(function () {});
+      session = null; turns = []; selected = null; player.pause(); playing = null;
+      clear(msgs); greet(); drawInspector(); input.focus();
+    }
+
+    var greeting = "", voiceAvailable = false;
+    function greet() {
+      msgs.appendChild(bubbleAgent({ asked: null, reply: { text: greeting, path: "greeting" }, ms: null, sources: [] }));
+    }
+
+    function drawInspector() {
+      clear(inspector);
+      if (!selected || !selected.asked) {
+        var counts = {}; turns.forEach(function (t) { var k = pathInfo(t.reply.path)[1]; counts[k] = (counts[k] || 0) + 1; });
+        var groups = [["ok", "Approved or fact"], ["warn", "AI-written"], ["bad", "Handed over"], ["info", "Details, small talk"]];
+        inspector.appendChild(h("div.stack",
+          h("h2", "How it answered"),
+          h("p.muted.small", turns.length ? "Click any reply to see where it came from and improve it."
+            : "Send a message or pick a scenario below. Each reply shows where it came from, so you can fix anything before customers see it."),
+          turns.length ? h("div.tc-summary",
+            h("div.tc-total", h("b", String(turns.length)), h("span.muted.small", turns.length === 1 ? "reply" : "replies")),
+            h("div.tc-bars", groups.map(function (g) {
+              var n = counts[g[0]] || 0;
+              return h("div.tc-bar-row", h("span.small", g[1]), h("span.tc-bar", h("i." + g[0], { style: "width:" + (turns.length ? n / turns.length * 100 : 0) + "%" })), h("b.small", String(n)));
+            }))) : null,
+          h("div.tc-legend", Object.keys(PATHS).filter(function (k) { return ["bank", "fact", "llm", "fallback", "safety"].indexOf(k) !== -1; }).map(function (k) {
+            var p = PATHS[k];
+            return h("div", h("span.path-pill." + p[1], p[0]), h("span.muted.small", p[2]));
+          })),
+          h("p.tc-note", icon("shield", 15), h("span", "Test mode: no leads, bookings, alerts or unanswered questions are saved."))));
+        return;
+      }
+      var t = selected, info = pathInfo(t.reply.path);
+      var qIn = h("input", { type: "text", value: t.asked, "aria-label": "Customer question" });
+      var aIn = h("textarea", { rows: 4, "aria-label": "Your answer" }); aIn.value = t.reply.path === "fallback" ? "" : t.reply.text;
+      aIn.placeholder = "Write the answer you want customers to get…";
+      var saveBtn = h("button.btn.primary.sm", { type: "button", onclick: function (e) {
+        if (!aIn.value.trim()) return toast("Write the answer first", true);
+        busy(e.currentTarget, api("POST", "/api/admin/answers", { questions: [qIn.value.trim() || t.asked], answer: aIn.value.trim(), status: "approved" })
+          .then(function () {
+            improve.hidden = true;
+            toast("Answer saved. Publish to make it live.");
+            refreshMe().catch(function () {});
+          }));
+      } }, "Save as approved answer");
+      var improve = h("div.tc-improve", { hidden: true },
+        h("label.small", "Customer asks"), qIn, h("label.small", "Your answer"), aIn,
+        h("div.row.end", h("button.btn.sm.ghost", { type: "button", onclick: function () { improve.hidden = true; openImprove.hidden = false; } }, "Cancel"), saveBtn));
+      var openImprove = h("button.btn.sm" + (info[1] === "ok" ? "" : ".primary"), { type: "button", onclick: function () { improve.hidden = false; openImprove.hidden = true; aIn.focus(); } },
+        icon("edit", 14), info[1] === "ok" ? "Write a different answer" : "Write a better answer");
+
+      inspector.appendChild(h("div.stack",
+        h("div.spread", h("h2", "How it answered"), h("button.icon-btn", { type: "button", "aria-label": "Close details", onclick: function () { select(null); } }, icon("x", 16))),
+        h("div.tc-verdict." + info[1], h("span.path-pill." + info[1], info[0]), h("p.small", info[2])),
+        h("dl.tc-kv",
+          h("dt", "Customer asked"), h("dd", "“" + t.asked + "”"),
+          h("dt", "Response time"), h("dd", t.ms < 1000 ? t.ms + " ms" : (t.ms / 1000).toFixed(1) + " s",
+            h("span.muted.small", t.ms <= 300 ? " · instant" : t.ms <= 1500 ? " · fast" : " · AI took a moment")),
+          t.answer ? [h("dt", "Matched answer"), h("dd", h("a", { href: "#/answers" }, "“" + t.answer.question + "”"),
+            t.answer.status && t.answer.status !== "approved" ? h("span.badge.warn", { style: "margin-left:6px" }, humanise(t.answer.status)) : null)] : null,
+          (t.reply.actions || []).length ? [h("dt", "Next step"), h("dd", t.reply.actions.map(function (a) { return humanise(a.type || "action"); }).join(", "))] : null),
+        t.sources.length ? h("div", h("h3", "Where it came from"), h("ul.tc-sources", t.sources.map(function (s) {
+          return s.kind === "fact"
+            ? h("li", h("span.src-ic", icon("profile", 14)), h("div", h("b.small", s.label), h("div.small.muted", s.value == null ? "Not set" : s.value)),
+                h("a.small", { href: "#/profile" }, "Edit"))
+            : h("li", h("span.src-ic", icon("globe", 14)), h("div.grow", h("b.small", s.title || s.url), h("div.small.muted.clamp", s.text)),
+                s.url ? h("a.small", { href: s.url, target: "_blank", rel: "noopener" }, "Open") : null);
+        }))) : null,
+        ["flow", "greeting", "smalltalk", "goodbye"].indexOf(t.reply.path) !== -1
+          ? h("p.tc-note", icon("help", 15), h("span", "It's asking for details now, so new questions are read as answers. ",
+              h("button.link-btn", { type: "button", onclick: reset }, "Start a new conversation"), " to test another question."))
+          : h("div", openImprove, improve)));
+    }
+
+    function drawChips(qr) {
+      clear(chips);
+      var seen = {};
+      (qr || []).map(function (q) { return [null, q]; }).concat(SCENARIOS).forEach(function (s) {
+        if (seen[s[1].toLowerCase()]) return; seen[s[1].toLowerCase()] = true;
+        chips.appendChild(h("button.tc-chip", { type: "button", title: s[1], onclick: function () { send(s[1]); } },
+          s[0] ? h("b", s[0]) : null, s[0] ? " " : null, s[1]));
+      });
+    }
+
+    box.appendChild(h("div.tc",
+      h("section.card.tc-chat",
+        h("div.tc-head", avatar, h("div.grow", h("b", (me && me.display_name) || "Your assistant"),
+          h("div.small.muted", h("span.live-dot"), "Test mode · nothing is saved")), modeSeg, resetBtn),
+        msgs,
+        h("div.tc-foot", chips,
+          h("form.tc-compose", { onsubmit: function (e) { e.preventDefault(); send(input.value); } }, input, sendBtn),
+          h("p.tc-hint", "Enter to send · Shift+Enter for a new line"))),
+      inspector));
+
+    api("GET", "/api/admin/test/start").then(function (s) {
+      greeting = s.greeting; voiceAvailable = !!s.voice;
+      if (!s.voice) modeSeg.hidden = true;
+      greet(); drawChips(s.quick_replies);
+    }).catch(fail);
+    drawInspector();
+    input.focus({ preventScroll: true });
+  }
+
+  function testPreview(box) {
+    var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
+    var stage = h("div.tp-stage");
+    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : ""); }
+    function segOf(label, opts, cur, on) {
+      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
+          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === o[1])); });
+          on(o[0]);
+        } }, o[1]);
+      }));
+      return g;
+    }
+    function drawStage() {
+      clear(stage);
+      stage.className = "tp-stage " + device;
+      stage.appendChild(h("div.tp-frame." + device,
+        device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
+        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay" })));
+    }
+    var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
+    box.appendChild(h("div.card.tp",
+      h("div.tp-tools",
+        segOf("Device", [["desktop", "Desktop"], ["phone", "Phone"]], device, function (v) { device = v; store("va_test_device", v); drawStage(); }),
+        segOf("Website colours", [["light", "Light website"], ["dark", "Dark website"]], dark ? "dark" : "light", function (v) {
+          dark = v === "dark"; store("va_test_dark", dark ? "1" : "0"); open.href = url(); drawStage();
+        }),
+        h("span.grow"),
+        h("span.muted.small", "Exactly what visitors see, using your saved branding."),
+        open),
+      stage));
+    drawStage();
   }
 
   // ---------- Settings ----------
