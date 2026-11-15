@@ -62,7 +62,7 @@ class Stripe(Provider):
         set_id = ((plan.get("provider_price_ids") or {}).get("stripe") or {}).get(interval)
         if set_id:
             return set_id
-        amount, cur = plan["price"][interval], plan.get("currency") or "gbp"
+        amount, cur = plan["price"][interval], plan.get("currency") or "usd"
         key = f"{interval}:{amount}:{cur}"
         auto = ((plan.get("provider_auto") or {}).get("stripe") or {}).get(key)
         if auto:
@@ -83,7 +83,7 @@ class Stripe(Provider):
         if kind == "percent":
             d["percent_off"] = value
         elif kind == "amount":
-            d.update(amount_off=int(value), currency=c.get("currency") or plan_currency or "gbp")
+            d.update(amount_off=int(value), currency=c.get("currency") or plan_currency or "usd")
         else:
             return None
         dur = c.get("duration") or "once"

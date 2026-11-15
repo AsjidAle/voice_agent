@@ -63,7 +63,8 @@ def resume(tenant=Depends(tenant_for_admin)):
 @router.get("/api/admin/referrals")
 def get_referrals(tenant=Depends(tenant_for_admin)):
     code = referrals.code_for(tenant)
-    cur = entitlements.plan_of(tenant).get("currency") or "gbp"
+    from ..billing import plans
+    cur = plans.currency_for(tenant)
     rows = list(store.referrals.find({"referrer_tenant_id": tenant["_id"], "status": {"$ne": "void"}})
                 .sort("created_at", -1).limit(200))
     names = {t["_id"]: t.get("name") for t in db.tenants.find(

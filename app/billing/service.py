@@ -117,7 +117,7 @@ def apply_event(provider_name, ev):
         if (ev.get("amount_cents") or 0) > 0 or ev.get("manual"):
             referrals.convert(tid)
         if ev.get("credit_used_cents"):
-            credits.add(tid, -int(ev["credit_used_cents"]), ev.get("currency") or "gbp", "Used on an invoice", push=False)
+            credits.add(tid, -int(ev["credit_used_cents"]), ev.get("currency") or "usd", "Used on an invoice", push=False)
         credits.push_pending(tid)
     log_event(tid, kind, provider_name, {k: v for k, v in ev.items() if k not in ("id", "type") and v is not None}, ev.get("id"))
     entitlements.sync_seats(tid)
@@ -151,7 +151,8 @@ def handle_webhook(provider_name, headers, raw_body):
 
 def checkout(tenant, plan_id, interval, coupon_code=None):
     """-> {"url"} (send the owner to the provider) or {"activated": True}."""
-    plan = plans.get(plan_id)
+    cur = plans.currency_for(tenant)
+    plan = plans.localise(plans.get(plan_id), cur)
     if not plan or plan["_id"] == "free" or not plan.get("active", True) or \
             (plan.get("custom") and plan.get("tenant_id") != tenant["_id"]):
         raise HTTPException(404, "That plan isn't available")
@@ -171,6 +172,8 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
             raise HTTPException(502, str(e))
         log_event(tenant["_id"], "plan.changed", prov.name, {"plan_id": plan_id, "interval": interval})
         return {"activated": True}
+    if not b.get("currency"):   # their currency is fixed from their first checkout
+        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"billing.currency": plan.get("currency") or cur}})
     coupon = None
     if coupon_code:
         try:
@@ -331,7 +334,7 @@ def usage(t):
 def owner_view(t):
     """GET /api/admin/billing."""
     b, plan = t.get("billing") or empty(), entitlements.plan_of(t)
-    cur = plan.get("currency") or "gbp"
+    cur = plans.currency_for(t)
     prov = providers.get()
     st = entitlements.status_of(t)
     shown = {**plans.public(plan), "features": entitlements.features(t), "limits": entitlements.limits(t),
@@ -346,7 +349,7 @@ def owner_view(t):
             "interval": b.get("interval"), "provider": b.get("provider") or prov.name,
             "usage": {k: v for k, v in usage(t).items() if k != "since"},
             "credits": credits.view(t["_id"], cur), "discount": d,
-            "plans": [plans.public(p) for p in plans.listed(t["_id"])], "feature_labels": plans.FEATURE_LABELS,
+            "plans": [plans.public(plans.localise(p, cur)) for p in plans.listed(t["_id"])], "currency": cur, "feature_labels": plans.FEATURE_LABELS,
             "can_checkout": prov.configured(), "test_mode": prov.name == "manual",
             "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending"}
 
@@ -354,14 +357,14 @@ def owner_view(t):
 def mrr():
     """Monthly recurring revenue in cents by currency (active and past_due; yearly / 12)."""
     out, cache = {}, {}
-    for t in db.tenants.find({"billing.status": {"$in": ["active", "past_due"]}}, {"billing": 1}):
+    for t in db.tenants.find({"billing.status": {"$in": ["active", "past_due"]}, "demo": {"$ne": True}}, {"billing": 1, "region": 1}):
         b = t["billing"]
         if b.get("plan_id") not in cache:
             cache[b.get("plan_id")] = plans.get(b.get("plan_id"))
-        p = cache[b.get("plan_id")]
+        p = plans.localise(cache[b.get("plan_id")], plans.currency_for(t))
         if not p or entitlements.status_of(t) not in ("active", "past_due"):
             continue
         amount = p["price"]["year"] / 12 if b.get("interval") == "year" else p["price"]["month"]
-        cur = p.get("currency") or "gbp"
+        cur = p.get("currency") or plans.DEFAULT_CURRENCY
         out[cur] = out.get(cur, 0) + round(amount)
     return out

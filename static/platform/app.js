@@ -61,7 +61,7 @@
   }
   var SYM = { gbp: "£", usd: "$" };
   function money(cents, cur) {
-    var v = (cents || 0) / 100, s = SYM[(cur || "gbp").toLowerCase()] || "";
+    var v = (cents || 0) / 100, s = SYM[(cur || "usd").toLowerCase()] || "";
     return s + (v % 1 ? v.toFixed(2) : v.toLocaleString());
   }
   function toCents(v) { var n = parseFloat(String(v).replace(/[^0-9.]/g, "")); return isNaN(n) ? 0 : Math.round(n * 100); }
@@ -756,11 +756,15 @@
   }
 
   function planFields(p) {
-    p = p || { price: { month: 0, year: 0 }, currency: "gbp", features: [], limits: {} };
+    p = p || { price: { month: 0, year: 0 }, currency: "usd", features: [], limits: {} };
+    var uk = (p.prices || {}).gbp || {};
     var f = {
       name: input("text", p.name || ""), tagline: input("text", p.tagline || ""),
       month: input("text", fromCents(p.price.month), { inputmode: "decimal" }), year: input("text", fromCents(p.price.year), { inputmode: "decimal" }),
-      currency: select([["gbp", "GBP (£)"], ["usd", "USD ($)"]], p.currency || "gbp"), feats: {}, limits: {}
+      currency: select([["usd", "USD ($)"], ["gbp", "GBP (£)"]], p.currency || "usd"),
+      ukMonth: input("text", uk.month ? fromCents(uk.month) : "", { inputmode: "decimal", placeholder: "Same as above" }),
+      ukYear: input("text", uk.year ? fromCents(uk.year) : "", { inputmode: "decimal", placeholder: "Same as above" }),
+      feats: {}, limits: {}
     };
     var labels = (plansCache && plansCache.feature_labels) || {}, limLabels = (plansCache && plansCache.limit_labels) || {};
     var checks = h("div.checks", Object.keys(labels).map(function (k) {
@@ -772,19 +776,26 @@
       f.limits[k] = input("number", v == null ? "" : v, { min: 0, placeholder: "Unlimited" });
       return field(limLabels[k], f.limits[k]);
     }));
+    var ukRow = h("div.pf-grid3", field("UK monthly price (£)", f.ukMonth, "For businesses in the UK"), field("UK yearly price (£)", f.ukYear), h("div"));
+    var ukVis = function () { ukRow.hidden = f.currency.value === "gbp"; };
+    f.currency.addEventListener("change", ukVis); ukVis();
     f.el = [field("Name", f.name), field("Tagline", f.tagline), h("div.pf-grid3", field("Monthly price", f.month), field("Yearly price", f.year), field("Currency", f.currency)),
+      ukRow,
       h("div.field", h("label", "Features"), checks), h("div.field", h("label", "Limits", h("span.help", "Leave empty for unlimited")), lims)];
     f.value = function () {
       var limits = {};
       Object.keys(f.limits).forEach(function (k) { limits[k] = f.limits[k].value === "" ? null : parseInt(f.limits[k].value, 10); });
+      var ukPrice = f.currency.value === "usd" && (f.ukMonth.value || f.ukYear.value)
+        ? { gbp: { month: toCents(f.ukMonth.value || 0), year: toCents(f.ukYear.value || 0) } } : {};
       return { name: f.name.value, tagline: f.tagline.value, price: { month: toCents(f.month.value), year: toCents(f.year.value) }, currency: f.currency.value,
+        prices: ukPrice,
         features: Object.keys(f.feats).filter(function (k) { return f.feats[k].checked; }), limits: limits };
     };
     return f;
   }
   function customPlan(x, act) {
     loadPlans().then(function () {
-      var f = planFields({ name: (x.org.name || "Custom") + " Enterprise", price: { month: 0, year: 0 }, currency: "gbp",
+      var f = planFields({ name: (x.org.name || "Custom") + " Enterprise", price: { month: 0, year: 0 }, currency: "usd",
         features: Object.keys(plansCache.feature_labels), limits: {} });
       dialog("Custom plan for " + (x.org.name || "this organisation"), [h("p.muted.small", "Only this organisation can see and use it. It becomes their plan straight away (active, invoiced by you).")].concat(f.el),
         [["Cancel", "", function (c) { c(); }], ["Create and apply", "primary", function (c, btn) {
@@ -1016,6 +1027,7 @@
               h("div.badges", !p.active ? h("span.badge.bad", "Archived") : null, p.custom ? h("span.badge.warn", "Custom") : null,
                 p.highlighted ? h("span.badge.ok", "Highlighted") : null, p.contact_sales ? h("span.badge", "Contact sales") : null)),
             h("div.pf-price", p.contact_sales ? "Custom pricing" : [h("b", money(p.price.month, cur)), h("span.muted", " / month · " + money(p.price.year, cur) + " / year")]),
+            !p.contact_sales && p.prices && p.prices.gbp ? h("p.small.muted", { style: "margin:2px 0 0" }, "UK: " + money(p.prices.gbp.month, "gbp") + " / month · " + money(p.prices.gbp.year, "gbp") + " / year") : null,
             h("ul.pf-feats", Object.keys(d.feature_labels).map(function (k) {
               var on = p.features.indexOf(k) !== -1;
               return h("li" + (on ? "" : ".no"), icon(on ? "check" : "x", 14), d.feature_labels[k]);
@@ -1063,10 +1075,10 @@
   // ---------- coupons ----------
   var KIND_LABEL = { percent: "Percent off", amount: "Amount off", free_months: "Free months", trial_days: "Longer trial" };
   function couponTermsFields(c) {
-    c = c || { kind: "percent", value: 10, duration: "once", duration_months: 3, currency: "gbp" };
+    c = c || { kind: "percent", value: 10, duration: "once", duration_months: 3, currency: "usd" };
     var kind = select(Object.keys(KIND_LABEL).map(function (k) { return [k, KIND_LABEL[k]]; }), c.kind);
     var value = input("text", c.kind === "amount" ? fromCents(c.value) : c.value, { inputmode: "decimal" });
-    var currency = select([["gbp", "GBP (£)"], ["usd", "USD ($)"]], c.currency || "gbp");
+    var currency = select([["usd", "USD ($)"], ["gbp", "GBP (£)"]], c.currency || "usd");
     var duration = select([["once", "First payment only"], ["repeating", "Several months"], ["forever", "For as long as they subscribe"]], c.duration || "once");
     var months = input("number", c.duration_months || 3, { min: 1, max: 36 });
     var maxR = input("number", c.max_redemptions || "", { min: 1, placeholder: "No limit" });

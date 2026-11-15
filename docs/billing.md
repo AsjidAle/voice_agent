@@ -16,14 +16,22 @@ platform UI [static/platform/](../static/platform/). Collection shapes are in [a
 ## Plans and entitlements
 
 Plans live in the `plans` collection and are seeded on startup **only when it's empty**; after that the
-platform admin edits them (Plans screen). Defaults (GBP, pence):
+platform admin edits them (Plans screen). Prices are in **US dollars by default**, with a UK price in pounds
+(`plan.prices.gbp`) for businesses in the UK:
 
-| Plan | Month | Year | Features | Seats |
+| Plan | Month (US / UK) | Year (US / UK) | Features | Seats |
 |---|---|---|---|---|
-| Starter | £29 | £290 | chat, booking | 1 |
-| Pro (highlighted) | £79 | £790 | chat, voice_replies, booking, human_handover, custom_branding, team | 3 |
-| Business | £199 | £1,990 | Pro + live_calls, phone_number, voice_clone | 10 |
+| Starter | $39 / £29 | $390 / £290 | chat, booking | 1 |
+| Pro (highlighted) | $99 / £79 | $990 / £790 | chat, voice_replies, booking, human_handover, custom_branding, team | 3 |
+| Business | $249 / £199 | $2,490 / £1,990 | Pro + live_calls, phone_number, voice_clone | 10 |
 | Enterprise | contact sales | | everything, unlimited | ∞ |
+
+**Currency:** `plans.currency_for(tenant)` is pounds for UK businesses (sign-up region) and dollars for everyone else;
+it's fixed in `billing.currency` at their first checkout so bills never switch currency. `plans.localise(plan,
+currency)` returns the plan priced in that currency; Stripe/Paddle prices are created per currency automatically, or
+set them per currency in `provider_price_ids_by_currency`. The landing page shows pounds to UK visitors (Cloudflare's
+`CF-IPCountry`, else an `en-GB` browser) and dollars to everyone else. Plans seeded in pounds before this change
+are migrated on startup (dollars become the main price, pounds the UK price).
 
 New businesses get a **14-day trial of Pro** (`plans.TRIAL_PLAN`, `plans.TRIAL_DAYS`). On startup, businesses
 created before billing existed get the same trial.

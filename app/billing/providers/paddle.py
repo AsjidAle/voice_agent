@@ -47,7 +47,7 @@ class Paddle(Provider):
         set_id = ((plan.get("provider_price_ids") or {}).get("paddle") or {}).get(interval)
         if set_id and not trial_days:
             return set_id
-        amount, cur = plan["price"][interval], (plan.get("currency") or "gbp").upper()
+        amount, cur = plan["price"][interval], (plan.get("currency") or "usd").upper()
         auto = (plan.get("provider_auto") or {}).get("paddle") or {}
         key = f"{interval}:{amount}:{cur}:{trial_days or 0}"
         if auto.get(key):
@@ -74,7 +74,7 @@ class Paddle(Provider):
         if kind in ("percent", "free_months"):
             body.update(type="percentage", amount=str(100 if kind == "free_months" else value))
         else:
-            body.update(type="flat", amount=str(int(value)), currency_code=(c.get("currency") or currency or "gbp").upper())
+            body.update(type="flat", amount=str(int(value)), currency_code=(c.get("currency") or currency or "usd").upper())
         months = int(value) if kind == "free_months" else int(c.get("duration_months") or 1)
         dur = "repeating" if kind == "free_months" and months > 1 else ("once" if kind == "free_months" else c.get("duration") or "once")
         body["recur"] = dur != "once"

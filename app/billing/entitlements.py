@@ -70,7 +70,8 @@ def plan_of(tenant):
     """The plan doc in force (plans.FREE_PLAN when nothing is paid for)."""
     if status_of(tenant) not in PAID:
         return plans_mod.FREE_PLAN
-    return _plan(billing_of(tenant).get("plan_id")) or plans_mod.FREE_PLAN
+    plan = _plan(billing_of(tenant).get("plan_id")) or plans_mod.FREE_PLAN
+    return plans_mod.localise(plan, plans_mod.currency_for(tenant))
 
 
 def features(tenant):

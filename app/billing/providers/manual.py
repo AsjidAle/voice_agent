@@ -27,7 +27,7 @@ class Manual(Provider):
             ev["status"], ev["trial_ends_at"] = "trialing", now + timedelta(days=int(coupon["value"]))
             ev["current_period_end"] = ev["trial_ends_at"]
         pay = {"id": db.new_id("man"), "type": "payment.succeeded", "raw_type": "manual.payment", "tenant_id": tid,
-               "amount_cents": discounted(price, coupon), "currency": plan.get("currency") or "gbp", "manual": True}
+               "amount_cents": discounted(price, coupon), "currency": plan.get("currency") or "usd", "manual": True}
         return {"events": [ev] if ev["status"] == "trialing" else [ev, pay]}
 
     def change_plan(self, tenant, plan, interval):

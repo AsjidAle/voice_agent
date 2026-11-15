@@ -24,8 +24,8 @@ class CouponError(Exception):
     pass
 
 
-def money(cents, currency="gbp"):
-    sym = {"gbp": "£", "usd": "$"}.get((currency or "gbp").lower(), "")
+def money(cents, currency="usd"):
+    sym = {"gbp": "£", "usd": "$"}.get((currency or "usd").lower(), "")
     cents = int(cents or 0)
     return f"{sym}{cents // 100}" if cents % 100 == 0 else f"{sym}{cents / 100:.2f}"
 
@@ -78,7 +78,7 @@ def clean(body, partial=False):
         if k in body:
             out[k] = (body[k] or "").strip()[:200]
     if "currency" in body or not partial:
-        out["currency"] = body.get("currency") if body.get("currency") in ("gbp", "usd") else "gbp"
+        out["currency"] = body.get("currency") if body.get("currency") in ("gbp", "usd") else "usd"
     if "duration" in body or not partial:
         out["duration"] = body.get("duration") if body.get("duration") in DURATIONS else "once"
     if "duration_months" in body or not partial:
@@ -191,7 +191,7 @@ def validate(code, tenant, plan=None):
     if plan is not None:
         if c.get("plan_ids") and plan["_id"] not in c["plan_ids"]:
             raise CouponError("That code doesn't work with this plan")
-        if c["kind"] == "amount" and (c.get("currency") or "gbp") != (plan.get("currency") or "gbp"):
+        if c["kind"] == "amount" and (c.get("currency") or "usd") != (plan.get("currency") or "usd"):
             raise CouponError("That code is for a different currency")
     return c
 

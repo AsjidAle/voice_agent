@@ -8,7 +8,7 @@ import html
 import json
 from datetime import date
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
 from .. import config
@@ -77,10 +77,19 @@ def _money(cents, cur):
     return f"{sym}{cents / 100:,.0f}" if cents % 100 == 0 else f"{sym}{cents / 100:,.2f}"
 
 
-def _plans():
+def _visitor_currency(request):
+    """Dollars by default; pounds for UK visitors (Cloudflare's country header, else a UK browser language)."""
+    country = (request.headers.get("cf-ipcountry") or "").upper()
+    if country:
+        return "gbp" if country == "GB" else "usd"
+    lang = (request.headers.get("accept-language") or "").lower()
+    return "gbp" if lang.startswith("en-gb") else "usd"
+
+
+def _plans(currency):
     try:
         from ..billing import plans as P
-        return [P.public(p) for p in P.listed()], P.FEATURE_LABELS
+        return [P.public(P.localise(p, currency)) for p in P.listed()], P.FEATURE_LABELS
     except Exception:     # billing not installed: the page still works without prices
         return [], {}
 
@@ -246,9 +255,9 @@ footer .wrap{grid-template-columns:1fr}.demo{padding:28px 22px;border-radius:18p
 
 
 @router.get("/", response_class=HTMLResponse, include_in_schema=False)
-def home():
+def home(request: Request):
     brand, app, site = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/"), config.BRAND_URL
-    plans, labels = _plans()
+    plans, labels = _plans(_visitor_currency(request))
     title = f"{brand} · AI receptionist for roofing & guttering businesses"
     desc = (f"{brand} answers your website visitors and callers 24/7, takes leads, books inspections and puts emergencies "
             "straight through to you, for roofing and guttering businesses in the UK and US. 14 days free.")
@@ -429,7 +438,7 @@ def home():
 {demo_script}
 </body>
 </html>"""
-    return HTMLResponse(page)
+    return HTMLResponse(page, headers={"Vary": "Accept-Language, CF-IPCountry"})   # prices differ by country
 
 
 LANDING_JS = """(function () {

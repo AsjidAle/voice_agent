@@ -26,21 +26,28 @@ TRIAL_PLAN = "pro"
 TRIAL_DAYS = 14
 
 # Used when there's no paid plan (trial over, cancelled): the chat keeps working, nothing else.
+# Prices are in US dollars by default; a plan can also have prices in other currencies (prices: {"gbp": {...}}),
+# used for businesses in that region (currency_for). A business's currency is fixed when it subscribes.
+DEFAULT_CURRENCY = "usd"
+CURRENCIES = ("usd", "gbp")
+REGION_CURRENCY = {"uk": "gbp", "us": "usd"}
+
 FREE_PLAN = {"_id": "free", "name": "Free", "tagline": "Website chat only", "price": {"month": 0, "year": 0},
-             "currency": "gbp", "features": ["chat"],
+             "currency": "usd", "features": ["chat"],
              "limits": {"messages_per_month": 100, "call_minutes_per_month": 0, "seats": 1, "websites": 1},
              "highlighted": False, "contact_sales": False, "custom": False, "active": True, "sort": -1}
 
 _PRO = ["chat", "voice_replies", "booking", "human_handover", "custom_branding", "team"]
 DEFAULTS = [
     {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
-     "price": {"month": 2900, "year": 29000}, "features": ["chat", "booking"],
+     "price": {"month": 3900, "year": 39000}, "prices": {"gbp": {"month": 2900, "year": 29000}}, "features": ["chat", "booking"],
      "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1}, "sort": 1},
     {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
-     "price": {"month": 7900, "year": 79000}, "features": _PRO, "highlighted": True,
+     "price": {"month": 9900, "year": 99000}, "prices": {"gbp": {"month": 7900, "year": 79000}}, "features": _PRO, "highlighted": True,
      "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
-     "price": {"month": 19900, "year": 199000}, "features": _PRO + ["live_calls", "phone_number", "voice_clone"],
+     "price": {"month": 24900, "year": 249000}, "prices": {"gbp": {"month": 19900, "year": 199000}},
+     "features": _PRO + ["live_calls", "phone_number", "voice_clone"],
      "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
      "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
@@ -50,12 +57,46 @@ DEFAULTS = [
 
 def _complete(p):
     """Fill every field of a plan doc with its default."""
-    return {"tagline": "", "currency": "gbp", "highlighted": False, "contact_sales": False, "custom": False,
+    return {"tagline": "", "currency": DEFAULT_CURRENCY, "prices": {}, "highlighted": False, "contact_sales": False, "custom": False,
             "active": True, "sort": 99, "tenant_id": None, "provider_price_ids": {"stripe": {}, "paddle": {}}, **p,
             "limits": {k: (p.get("limits") or {}).get(k) for k in LIMIT_KEYS}}
 
 
+def currency_for(tenant):
+    """The currency a business sees and pays in: fixed once it has subscribed (billing.currency), otherwise
+    pounds for UK businesses and dollars for everyone else."""
+    fixed = ((tenant or {}).get("billing") or {}).get("currency")
+    if fixed in CURRENCIES:
+        return fixed
+    return REGION_CURRENCY.get((tenant or {}).get("region") or "", DEFAULT_CURRENCY)
+
+
+def localise(plan, currency):
+    """The plan priced in `currency` when it has a price there; otherwise unchanged (its own currency)."""
+    if not plan or not currency or currency == (plan.get("currency") or DEFAULT_CURRENCY):
+        return plan
+    local = (plan.get("prices") or {}).get(currency)
+    if not local:
+        return plan
+    ids = (plan.get("provider_price_ids_by_currency") or {}).get(currency) or {"stripe": {}, "paddle": {}}
+    return {**plan, "price": dict(local), "currency": currency, "provider_price_ids": ids}
+
+
+def _migrate_currency():
+    """Plans seeded when pounds were the default: dollars become the main price, pounds the UK price."""
+    for d in DEFAULTS:
+        p = store.plans.find_one({"_id": d["_id"]})
+        if p and d.get("contact_sales") and (p.get("currency") or "gbp") == "gbp" and not p["price"]["month"]:
+            store.plans.update_one({"_id": d["_id"]}, {"$set": {"currency": "usd"}})   # custom price: just the label
+        if p and (p.get("currency") or "gbp") == "gbp" and not p.get("prices") and d["price"]["month"]:
+            store.plans.update_one({"_id": d["_id"]}, {"$set": {
+                "currency": "usd", "price": d["price"], "prices": {"gbp": p["price"]},
+                "provider_price_ids_by_currency": {"gbp": p.get("provider_price_ids") or {"stripe": {}, "paddle": {}}},
+                "provider_price_ids": {"stripe": {}, "paddle": {}}, "updated_at": db.now()}})
+
+
 def seed_defaults():
+    _migrate_currency()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])
@@ -75,7 +116,7 @@ def listed(tenant_id=None):
 
 def public(p):
     return {"id": p["_id"], "name": p["name"], "tagline": p.get("tagline") or "", "price": p["price"],
-            "currency": p.get("currency") or "gbp", "features": [f for f in p.get("features") or [] if f in FEATURE_LABELS],
+            "currency": p.get("currency") or DEFAULT_CURRENCY, "prices": p.get("prices") or {}, "features": [f for f in p.get("features") or [] if f in FEATURE_LABELS],
             "limits": {k: (p.get("limits") or {}).get(k) for k in LIMIT_KEYS},
             "highlighted": bool(p.get("highlighted")), "contact_sales": bool(p.get("contact_sales"))}
 
@@ -106,9 +147,18 @@ def clean(body, partial=False):
         if min(out["price"].values()) < 0:
             raise HTTPException(422, "Prices can't be negative")
     if "currency" in body:
-        if body["currency"] not in ("gbp", "usd"):
-            raise HTTPException(422, "Currency must be gbp or usd")
+        if body["currency"] not in CURRENCIES:
+            raise HTTPException(422, "Currency must be usd or gbp")
         out["currency"] = body["currency"]
+    if "prices" in body and isinstance(body["prices"], dict):   # optional prices in other currencies
+        out["prices"] = {}
+        for cur, pr in body["prices"].items():
+            if cur not in CURRENCIES or not isinstance(pr, dict) or not (pr.get("month") or pr.get("year")):
+                continue
+            try:
+                out["prices"][cur] = {"month": int(pr.get("month") or 0), "year": int(pr.get("year") or 0)}
+            except (TypeError, ValueError):
+                raise HTTPException(422, "Prices are whole numbers of pence or cents")
     if "features" in body:
         bad = [f for f in body["features"] or [] if f not in FEATURE_LABELS]
         if bad:

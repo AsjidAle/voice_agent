@@ -114,7 +114,7 @@ def referee_discount(terms):
     return d
 
 
-def referee_text(r, currency="gbp"):
+def referee_text(r, currency="usd"):
     months = int(r.get("months") or 1)
     if r["kind"] == "free_months":
         return f"{int(r['value'])} month{'s' if int(r['value']) != 1 else ''} free"
@@ -122,7 +122,7 @@ def referee_text(r, currency="gbp"):
     return f"{off} {'the first month' if months == 1 else f'for {months} months'}"
 
 
-def referrer_text(r, currency="gbp"):
+def referrer_text(r, currency="usd"):
     if r["kind"] == "credit_amount":
         return f"{money(r['value'], currency)} credit"
     if r["kind"] == "free_months":
@@ -130,7 +130,7 @@ def referrer_text(r, currency="gbp"):
     return f"{r['value']:g}% off your next invoice"
 
 
-def describe(terms, currency="gbp"):
+def describe(terms, currency="usd"):
     """-> {"referee": str, "referrer": str} in plain English, for the owner's referral page."""
     if not terms.get("enabled"):
         return {"referee": "The referral program is paused at the moment.", "referrer": "No rewards right now."}
@@ -220,7 +220,7 @@ def reward(r, force=False):
     if plan["_id"] == "free":
         referee = db.tenants.find_one({"_id": r["referee_tenant_id"]}) or {}
         plan = entitlements.plan_of(referee)
-    cur = plan.get("currency") or "gbp"
+    cur = plan.get("currency") or "usd"
     interval = (referrer.get("billing") or {}).get("interval") or "month"
     if side["kind"] == "credit_amount":
         amount = int(side["value"])
