@@ -405,16 +405,12 @@
     main.appendChild(h("div.auth",
       h("section.auth-brand",
         h("div.auth-logo", h("span.logo", "R"), h("b", "Receptionist")),
-        h("div.auth-copy",
-          h("h1", "An AI receptionist for your roofing business"),
-          h("p", "It answers customers' questions from your own website, takes leads and books inspections around the clock, and puts emergencies straight through to you."),
-          h("div.auth-demo", { "aria-hidden": "true" },
-            h("div.d-head", h("span.d-dot"), "Your website chat · 9:42 pm"),
-            h("div.d-msg.c", "Water's coming through the ceiling after the storm. Can someone come out?"),
-            h("div.d-msg.a", "Sorry to hear that. Please keep away from any wet electrics. I'm alerting the on-call roofer now. What's your postcode?"),
-            h("div.d-msg.c", "LS6 2AB"),
-            h("span.d-chip", icon("check", 13), "Urgent lead sent to you by text"))),
-        h("div.auth-foot", "Answers only from facts you approve · Chat, voice and calls · Works on any website")),
+        h("h1", "An AI receptionist for your roofing business"),
+        h("p", "It answers customers' questions from your own website, takes leads and books inspections around the clock, and puts emergencies straight through to you."),
+        h("ul.auth-points",
+          ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
+            return h("li", icon("check", 16), t);
+          }))),
       h("section.auth-main", card)));
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
