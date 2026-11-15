@@ -72,6 +72,40 @@ Live call (hands-free, in the browser)                                    app/vo
                         {"type": "audio", "id", "url", "last": bool}   one per sentence, play in order
                         {"type": "stop_audio"}   caller barged in: stop and drop queued audio now
                         {"type": "end", "reason"} | {"type": "busy", "text", "url"} | {"type": "error", "message"}
+                        {"type": "transfer", "number": "+44...", "mode": "tap_to_call"|"callback", "handover_id"}
+                          sent before {"type": "end", "reason": "forwarded"}: show a big tap-to-call button;
+                          "callback": Twilio can ring the team then the caller (widget POSTs .../callback)
+Handover to a person (docs/handover.md)                                   app/handover.py, app/api/handover.py
+  Owner (any role; Bearer token)
+    GET  /api/admin/handover?status=waiting|active|closed   (no status: waiting + active)
+         -> {items: [Item], counts: {waiting, active}}
+         Item = {id, conversation_id, channel, status, reason, urgent, to_number, customer: {name, phone},
+                 last_message: {role, text, at, path?}|None, waiting_since, claimed_at, claimed_by_name,
+                 closed_at, closed_reason}
+    POST /api/admin/handover/{id}/claim     -> Item  (409 if someone else has it; the owner may take over)
+    POST /api/admin/handover/{id}/message   {text} -> {message: {role: "human", text, at, name}}  (claims if waiting)
+    POST /api/admin/handover/{id}/release   -> Item  back to the assistant ("I'm back..." is sent)
+    POST /api/admin/handover/{id}/close     -> Item
+    GET  /api/admin/handover/{id}/messages?after=<iso> -> {messages: [{role: "user"|"agent"|"human", text, at,
+                                                           path?, name?}], status}
+    GET  /api/admin/me                      counts.handover_waiting
+  Widget (session header; ?visitor_id must own the conversation)
+    GET  /api/widget/{key}/conversation/{id}/updates?visitor_id=&after=<iso>   rate-limit kind "poll"
+         -> {status: "waiting"|"active"|"closed"|None, handover: {id, status, number, agent ("Sam from X"),
+             callback: bool}|None, messages: [team messages + "released" lines after `after`], now}
+    POST /api/widget/{key}/conversation/{id}/release   {visitor_id} -> {status: "closed", message|None}
+    POST /api/widget/{key}/conversation/{id}/callback  {visitor_id} -> {ok, text}   Twilio bridge: rings the
+         team, then the customer's number from the chat (never from the request); once per handover
+  Chat Reply actions: {"type": "handover", "id", "status", "number", "since", "agent"}; Reply.path "handover"
+  with text "" while a person has the conversation (nothing to show)
+Phone numbers (Twilio, optional; TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN)   app/voice/twilio.py, app/api/telephony.py
+    GET|PUT /api/admin/telephony  (owner) {phone_number: "+44...", enabled} -> {configured, enabled, phone_number,
+            provider, webhook_url, status_callback_url, feature}
+    POST /api/twilio/voice         signed webhook (A call comes in)   -> TwiML <Connect><Stream>
+    WS   /api/twilio/stream/{tenant}   Twilio Media Streams (8 kHz mu-law JSON frames), token in customParameters
+    POST /api/twilio/dial-status   signed <Dial action>: no answer -> voicemail <Record>
+    POST /api/twilio/recording     signed <Record action>: voicemail link to the owner
+    POST /api/twilio/status        signed status callback: call duration / end on the Calls page
     /widget-call.js    window.VoiceAgentCall.start({base, key, visitorId, conversationId, session, container,
                        onEvent}) -> {hangup()};  (WS url carries ?session=) renders the call screen into `container` (shadow DOM)
 Static
@@ -97,6 +131,9 @@ from .api import accounts as accounts_api
 from . import accounts
 from .voice import call as call_routes
 from .voice import routes as voice_routes
+from .api import handover as handover_api
+from .api import telephony as telephony_api
+from .voice import twilio as twilio_routes
 
 MEDIA_DIR = config.DATA_DIR / "media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -135,6 +172,9 @@ app.include_router(voice_settings.router)
 app.include_router(voice_clone.router)
 app.include_router(playground.router)
 app.include_router(accounts_api.router)
+app.include_router(handover_api.router)
+app.include_router(telephony_api.router)
+app.include_router(twilio_routes.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")

@@ -187,6 +187,7 @@ limiter = Limiter()
 LIMITS = {
     "config": (30, 2000), "ping": (10, 2000), "chat": (20, 1200), "voice": (12, 600),
     "greeting": (20, 1000), "call": (4, 120),
+    "poll": (40, 6000),   # handover updates: the widget asks every ~2.5 s, only while a person is involved
 }
 
 

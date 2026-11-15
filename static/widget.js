@@ -32,6 +32,7 @@
     visitor: load("visitor", null) || uid(),
     conv: load("conv", null),
     history: load("history", []),
+    ho: load("ho", null),           // open handover {id, status, number, after, agent, callback}
     config: null, open: false, busy: false, recorder: null, audio: null
   };
   save("visitor", state.visitor);
@@ -98,6 +99,17 @@
     ".m.agent{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px}",
     ".m.user{background:var(--c);color:var(--ct);align-self:flex-end;border-bottom-right-radius:4px}",
     ".m.err{background:var(--err-bg);color:var(--err-fg);align-self:flex-start}",
+    ".m.human{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px;border-left:3px solid var(--c)}",
+    ".m .who{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:2px}",
+    // handover to a person: waiting / joined banner above the input
+    ".ho{border-top:1px solid var(--bd);padding:10px 12px;display:flex;flex-direction:column;gap:8px;font-size:13px;background:var(--bub)}",
+    ".ho[hidden]{display:none}",
+    ".ho p{margin:0;display:flex;align-items:center;gap:8px;font-weight:600}",
+    ".ho .dots{flex:none}",
+    ".ho .row{display:flex;gap:6px;flex-wrap:wrap}",
+    ".ho a.tel,.ho button{border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--c)}",
+    ".ho a.tel{background:var(--c);color:var(--ct)}.ho a.tel svg{width:16px;height:16px}",
+    ".ho button{background:transparent;color:var(--fg)}",
     ".note{align-self:center;font-size:12px;color:var(--mut);background:var(--bub);padding:4px 10px;border-radius:999px}",
     ".chips{display:flex;flex-wrap:wrap;gap:6px}",
     ".chip{border:1px solid var(--c);color:var(--c);background:transparent;border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer}",
@@ -202,7 +214,9 @@
     form.appendChild(ui.send);
 
     ui.status = el("div", "sr"); ui.status.setAttribute("aria-live", "assertive");
-    ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(form);
+    ui.ho = el("div", "ho"); ui.ho.hidden = true;
+    ui.ho.setAttribute("role", "status"); ui.ho.setAttribute("aria-live", "polite");
+    ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
     ui.panel.appendChild(el("div", "foot", "Virtual assistant · answers may be checked by the team"));
     ui.panel.appendChild(ui.status);
     wrap.appendChild(ui.panel); wrap.appendChild(ui.launch);
@@ -300,6 +314,10 @@
     if (evt.type === "ready" && evt.conversation_id) { state.conv = evt.conversation_id; save("conv", state.conv); }
     else if (evt.type === "user" && evt.text) addMsg("user", evt.text);
     else if (evt.type === "agent" && evt.text) addMsg("agent", evt.text);
+    else if (evt.type === "transfer") {
+      startHandover({ id: evt.handover_id, status: "waiting", number: evt.number, callback: evt.mode === "callback" });
+    }
+    else if (evt.type === "request_callback") requestCallback();
     else if (evt.type === "closed") { endCall(); addNote("Call ended"); }
   }
 
@@ -320,16 +338,19 @@
     ui.launch.innerHTML = open ? ICON.close : launcherIcon();
     ui.launch.setAttribute("aria-label", open ? "Close chat" : "Open chat");
     if (open) { ui.input.focus(); scroll(); } else { ui.launch.focus(); }
+    if (state.ho) schedulePoll(open ? 0 : null);  // poll faster while the chat is open
   }
 
   function scroll() { ui.log.scrollTop = ui.log.scrollHeight; }
 
   // ---------- messages ----------
-  function addMsg(role, text, keep) {
-    var n = el("div", "m " + role, text);
+  function addMsg(role, text, keep, name) {
+    var n = el("div", "m " + role);
+    if (role === "human") n.appendChild(el("span", "who", name || "The team"));
+    n.appendChild(document.createTextNode(text));
     ui.log.appendChild(n); scroll();
-    if (keep !== false && (role === "user" || role === "agent")) {
-      state.history.push({ role: role, text: text });
+    if (keep !== false && (role === "user" || role === "agent" || role === "human")) {
+      state.history.push(role === "human" ? { role: role, text: text, name: name } : { role: role, text: text });
       state.history = state.history.slice(-30);
       save("history", state.history);
     }
@@ -340,7 +361,7 @@
   function renderHistory() {
     addMsg("agent", state.config.greeting || "Hi! How can I help?", false);
     if (state.history.length) {
-      state.history.forEach(function (m) { addMsg(m.role, m.text, false); });
+      state.history.forEach(function (m) { addMsg(m.role, m.text, false, m.name); });
     } else {
       renderChips(state.config.quick_replies || []);
     }
@@ -377,8 +398,11 @@
     if (res.conversation_id) { state.conv = res.conversation_id; save("conv", state.conv); }
     var reply = res.reply || {};
     if (reply.text) addMsg("agent", reply.text);
-    (reply.actions || []).forEach(function (a) {
-      if (a.type === "forward") addNote("Connecting you to the team…");
+    var acts = reply.actions || [];
+    var ho = acts.filter(function (a) { return a.type === "handover"; })[0];
+    if (ho) startHandover(ho);
+    acts.forEach(function (a) {
+      if (a.type === "forward" && !ho) addNote("Connecting you to the team…");
       else if (a.type === "lead_saved") addNote("Thanks — the team has your details.");
       else if (a.type === "end") addNote("Conversation ended");
     });
@@ -412,6 +436,121 @@
       .then(showReply)
       .catch(function (e) { showError(e, function () { doChat(text); }); })
       .then(function () { setBusy(false); });
+  }
+
+  // ---------- handover to a person (polls only while one is waiting or active) ----------
+  var POLL_MS = 2500, POLL_CLOSED_MS = 10000;
+
+  function startHandover(a) {
+    var ho = state.ho && state.ho.id === a.id ? state.ho : { id: a.id, after: a.since || null };
+    ho.status = a.status || ho.status || "waiting";
+    if (a.number) ho.number = a.number;
+    if (a.callback != null) ho.callback = a.callback;
+    if (a.agent) ho.agent = a.agent;
+    state.ho = ho; save("ho", ho);
+    renderHandover();
+    schedulePoll(0);
+  }
+
+  function personName(first) {  // "Sam from AntiAqua"
+    var biz = state.config.name;
+    return first ? first + (biz ? " from " + biz : "") : (biz ? biz + " team" : "The team");
+  }
+
+  function telLink(number) {
+    var a = el("a", "tel"); a.href = "tel:" + number.replace(/[^\d+]/g, "");
+    a.innerHTML = ICON.phone; a.appendChild(document.createTextNode("Call " + localNumber(number)));
+    return a;
+  }
+
+  function localNumber(n) {  // "+441234567890" -> "01234 567890", "+12125550100" -> "(212) 555-0100"
+    var m = /^\+44(\d{4})(\d{6})$/.exec(n) || /^\+44(\d{3,4})(\d{6,7})$/.exec(n);
+    if (m) return "0" + m[1] + " " + m[2];
+    m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(n);
+    return m ? "(" + m[1] + ") " + m[2] + "-" + m[3] : n;
+  }
+
+  function renderHandover() {
+    var ho = state.ho;
+    ui.ho.innerHTML = "";
+    if (!ho || ho.status === "closed") { ui.ho.hidden = true; return; }
+    ui.ho.hidden = false;
+    var p = el("p");
+    if (ho.status === "active") {
+      p.textContent = (ho.agent || "Someone from the team") + " has joined the chat";
+      ui.ho.appendChild(p);
+      return;
+    }
+    var dots = el("span", "dots"); dots.innerHTML = "<i></i><i></i><i></i>";
+    p.appendChild(dots); p.appendChild(document.createTextNode("Connecting you to the team…"));
+    var row = el("div", "row");
+    if (ho.number) row.appendChild(telLink(ho.number));
+    if (ho.callback) {
+      var cb = el("button", null, "Call me now"); cb.type = "button";
+      cb.addEventListener("click", requestCallback);
+      row.appendChild(cb);
+    }
+    var keep = el("button", null, "Keep chatting with the assistant"); keep.type = "button";
+    keep.addEventListener("click", releaseHandover);
+    row.appendChild(keep);
+    ui.ho.appendChild(p); ui.ho.appendChild(row);
+  }
+
+  function schedulePoll(ms) {
+    clearTimeout(state.pollTimer);
+    if (!state.ho || state.ho.status === "closed" || !state.conv) return;
+    state.pollTimer = setTimeout(poll, ms == null ? (state.open ? POLL_MS : POLL_CLOSED_MS) : ms);
+  }
+
+  function poll() {
+    var ho = state.ho;
+    if (!ho) return;
+    var q = "?visitor_id=" + encodeURIComponent(state.visitor) + (ho.after ? "&after=" + encodeURIComponent(ho.after) : "");
+    req("/conversation/" + encodeURIComponent(state.conv) + "/updates" + q, {}, 15000).then(function (res) {
+      if (state.ho !== ho) return;
+      (res.messages || []).forEach(function (m) {
+        if (m.role === "human") addMsg("human", m.text, true, personName(m.name));
+        else if (m.role === "agent") addMsg("agent", m.text);
+        ho.after = m.at;
+      });
+      var h = res.handover;
+      if (!h || h.id !== ho.id) { endHandover(); return; }
+      var changed = h.status !== ho.status || h.agent !== ho.agent || h.callback !== ho.callback;
+      ho.status = h.status; ho.agent = h.agent; ho.number = h.number || ho.number; ho.callback = h.callback;
+      save("ho", ho);
+      if (h.status === "closed") { endHandover(); return; }
+      if (changed) renderHandover();
+      schedulePoll();
+    }).catch(function (e) {
+      if (e && e.status === 404) { endHandover(); return; }
+      schedulePoll(POLL_CLOSED_MS);  // network trouble: try again more slowly
+    });
+  }
+
+  function endHandover() {
+    clearTimeout(state.pollTimer);
+    state.ho = null; save("ho", null);
+    renderHandover();
+  }
+
+  function releaseHandover() {
+    var ho = state.ho;
+    if (!ho) return;
+    endHandover();
+    postJSON("/conversation/" + encodeURIComponent(state.conv) + "/release", { visitor_id: state.visitor })
+      .then(function (res) { if (res.message) addMsg("agent", res.message.text); })
+      .catch(function () { addMsg("agent", "No problem, I'm still here. What can I help with?", false); });
+    ui.input.focus();
+  }
+
+  function requestCallback() {
+    if (!state.conv) return;
+    postJSON("/conversation/" + encodeURIComponent(state.conv) + "/callback", { visitor_id: state.visitor })
+      .then(function (res) {
+        addNote(res.text || "We're calling you now.");
+        if (state.ho) { state.ho.callback = false; save("ho", state.ho); renderHandover(); }
+      })
+      .catch(function (e) { addNote(e.message || "We couldn't start the call. Please tap Call instead."); });
   }
 
   // ---------- voice: push-to-talk ----------
@@ -530,12 +669,13 @@
       build(state.config);
       if (script.getAttribute("data-open") === "true") toggle(true);
       if (state.config.voice_enabled) loadFiller();
+      if (state.ho) { renderHandover(); schedulePoll(0); }  // a person may have replied while the page was away
       if (!script.hasAttribute("data-no-ping")) {
         postJSON("/ping", { page: location.href }).catch(function () { /* optional */ });
       }
       window.VoiceAgent = { open: function () { toggle(true); }, close: function () { toggle(false); },
         reset: function () {
-          state.conv = null; state.history = []; save("conv", null); save("history", []);
+          state.conv = null; state.history = []; save("conv", null); save("history", []); endHandover();
           ui.log.innerHTML = ""; ui.chips = null; renderHistory();
         } };
     }).catch(function (e) {

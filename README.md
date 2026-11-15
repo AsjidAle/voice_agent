@@ -344,6 +344,8 @@ Targets (CPU only), measured from the end of the user's speech to the first audi
 - Speed up end-of-turn detection by using the smart-turn model instead of a long silence timeout (saves 300–500 ms)
 
 ### 6.4 Phone calls and call forwarding
+> **Built (v0.1):** handover to a person in chat and browser calls, plus optional Twilio numbers (inbound calls answered by the assistant, `<Dial>` transfers with voicemail fallback, and a "call me now" bridge). Setup, webhook URLs, env vars and costs are in [docs/handover.md](docs/handover.md). The LiveKit SIP plan below is the longer-term option.
+
 - Buy a number per tenant from a SIP trunk (Telnyx or Twilio). This is the one part that can't be free, at about $1/month per number plus about $0.01/min. Or the owner forwards their existing number to us.
 - LiveKit SIP connects the call to the same voice agent.
 - **Forwarding rules** (set by the owner):

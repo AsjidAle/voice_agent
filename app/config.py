@@ -37,6 +37,10 @@ STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v3")
 SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented yet, log-only
 
+# Phone numbers (app/voice/twilio.py, docs/handover.md). Unset: no phone calls; everything else works.
+TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
+TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
+
 # Live calls are premium; while testing every plan gets them. Set to 0 to require plan == "premium".
 CALL_FOR_ALL_PLANS = os.environ.get("CALL_FOR_ALL_PLANS", "1") == "1"
 

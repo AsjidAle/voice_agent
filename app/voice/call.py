@@ -24,7 +24,7 @@ import soundfile as sf
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
-from .. import db, security
+from .. import db, handover, security
 from . import audio_cache, phone, stt, tts
 from . import routes as voice_routes
 
@@ -56,6 +56,7 @@ REPEAT_MIN_MS = 600     # an empty transcript only gets "say that again" if they
 PLAYED_TIMEOUT_S = 30   # never wait longer than this for the client to report playback
 
 STILL_THERE = "Are you still there?"
+TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
 TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
 
 _active = 0  # open calls; only touched on the event loop
@@ -280,6 +281,8 @@ class Call:
         self.forwarded = False
         self.done = asyncio.Event()
         self.state = None
+        self.max_s = MAX_CALL_S
+        self.channel = "voice"          # brain channel; "phone" for Twilio calls (app/voice/twilio.py)
 
     # -- sending --
     async def send(self, msg):
@@ -461,7 +464,7 @@ class Call:
     async def brain(self, transcript):
         from ..brain.respond import respond
         try:
-            return await run_in_threadpool(respond, self.tenant, self.conv, transcript, "voice")
+            return await run_in_threadpool(respond, self.tenant, self.conv, transcript, self.channel)
         except Exception:
             traceback.print_exc()  # the caller hears the fallback rather than silence
             text, _ = self.fixed("fallback")
@@ -490,8 +493,19 @@ class Call:
             await self.play(url, turn, last=last and i == len(parts) - 1)
 
     async def forward(self, action, turn):
-        """No phone bridge in a browser call: the brain's line was said, take a message, say callback."""
+        """No phone bridge in a browser call. With a handover (app/handover.py) the widget gets a big
+        tap-to-call button (plus "call me now" when Twilio can bridge); otherwise take a message."""
         self.forwarded = True
+        ho = await run_in_threadpool(handover.open_for, self.conv["_id"])
+        if ho and ho.get("to_number"):
+            from . import twilio
+            phone_ok = bool((ho.get("customer") or {}).get("phone")) and twilio.ready(self.tenant)
+            await self.send({"type": "transfer", "number": ho["to_number"], "handover_id": ho["_id"],
+                             "mode": "callback" if phone_ok else "tap_to_call"})
+            await run_in_threadpool(_mark_handover, self.tenant, self.conv)
+            await self.play(await self.audio_url(TRANSFER_LINE), turn)
+            self.speaking_turn = False
+            return await self.end("forwarded")
         await run_in_threadpool(phone.execute_forward, self.tenant, self.conv, action)
         await self.say_fixed("callback", turn)
         self.speaking_turn = False
@@ -504,7 +518,7 @@ class Call:
             now = time.monotonic()
             if self.ending:
                 continue
-            if now - self.started >= MAX_CALL_S:
+            if now - self.started >= self.max_s:
                 self.ending = True
                 await self.play(await self.audio_url(TIME_LIMIT))
                 await self.end("time_limit")
@@ -525,6 +539,14 @@ class Call:
         audio_cache.ensure_fixed(self.tenant)
         self.conv.setdefault("messages", []).append({"role": "agent", "text": text, "path": "greeting",
                                                      "at": db.now()})
+
+
+def _mark_handover(tenant, conv):
+    """The brain logged the forward decision; note how it was carried out (Calls page: Forwarded)."""
+    latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conv["_id"]}, sort=[("at", -1)])
+    if latest:
+        db.forward_events.update_one({"_id": latest["_id"]}, {"$set": {"executed_at": db.now(), "via": "handover"}})
+    db.conversations.update_one({"_id": conv["_id"]}, {"$set": {"outcome": "forwarded", "updated_at": db.now()}})
 
 
 def _open_conversation(tenant, conversation_id, visitor_id):
