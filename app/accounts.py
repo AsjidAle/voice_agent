@@ -1,0 +1,167 @@
+"""People and organizations: users, their memberships of businesses (tenants) with a role, login
+sessions, and the platform admins who run the SaaS.
+
+A business (tenant) is an organization. Small teams are the norm, so a business starts with just its
+owner; adding more people is switched on by the owner (tenant.team.multi_user), never automatically.
+
+Roles, highest first:
+  owner    everything, and the only role that can delete
+  manager  create and update
+  rep      create only (plus working their leads: notes)
+The legacy dashboard key (sk_...) acts as the owner, so existing businesses keep working.
+
+Collections (see also app/models.py):
+  users        {_id "u_...", email (lowercase, unique), name, password_hash, platform_admin: bool,
+                created_at, last_login_at, disabled: bool}
+  memberships  {_id "m_...", tenant_id, user_id, role, created_at, invited_by}  unique (tenant_id, user_id)
+  sessions     {_id sha256(token), user_id, tenant_id|None, created_at, expires_at}   token "us_..."
+"""
+import hashlib
+import hmac
+import os
+import re
+import secrets
+from datetime import timedelta
+
+from fastapi import HTTPException
+
+from . import db
+
+ROLES = ("rep", "manager", "owner")          # low -> high
+SESSION_DAYS = 30
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+users = db.db.users
+memberships = db.db.memberships
+sessions = db.db.sessions
+
+
+def ensure_indexes():
+    users.create_index("email", unique=True)
+    memberships.create_index([("tenant_id", 1), ("user_id", 1)], unique=True)
+    memberships.create_index("user_id")
+    sessions.create_index("expires_at", expireAfterSeconds=0)
+
+
+def role_at_least(role, needed):
+    return ROLES.index(role) >= ROLES.index(needed)
+
+
+# ---------- passwords ----------
+
+def hash_password(password):
+    salt = os.urandom(16)
+    dk = hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
+    return f"scrypt${salt.hex()}${dk.hex()}"
+
+
+def check_password(password, stored):
+    try:
+        _, salt, dk = (stored or "").split("$")
+        got = hashlib.scrypt(password.encode(), salt=bytes.fromhex(salt), n=2 ** 14, r=8, p=1, dklen=32)
+        return hmac.compare_digest(got.hex(), dk)
+    except (ValueError, TypeError):
+        return False
+
+
+def check_new_password(password):
+    if len(password or "") < 10:
+        raise HTTPException(422, "Use at least 10 characters for the password")
+
+
+def normal_email(email):
+    email = (email or "").strip().lower()
+    if not EMAIL_RE.match(email):
+        raise HTTPException(422, "Enter a valid email address")
+    return email
+
+
+# ---------- users and memberships ----------
+
+def create_user(email, password=None, name="", platform_admin=False):
+    """-> user doc. A user created without a password gets a one-time password the caller shows once
+    (there may be no email server); it's returned as user["temp_password"] and not stored in clear."""
+    email = normal_email(email)
+    if users.find_one({"email": email}):
+        raise HTTPException(409, "There's already an account with that email")
+    temp = None
+    if password is None:
+        temp = "-".join(secrets.token_urlsafe(4) for _ in range(3))
+        password = temp
+    else:
+        check_new_password(password)
+    doc = {"_id": db.new_id("u"), "email": email, "name": (name or "").strip()[:80],
+           "password_hash": hash_password(password), "platform_admin": bool(platform_admin),
+           "must_change_password": temp is not None, "created_at": db.now(), "last_login_at": None, "disabled": False}
+    users.insert_one(doc)
+    if temp:
+        doc["temp_password"] = temp
+    return doc
+
+
+def add_member(tenant_id, user_id, role, invited_by=None):
+    if role not in ROLES:
+        raise HTTPException(422, "Unknown role")
+    doc = {"_id": db.new_id("m"), "tenant_id": tenant_id, "user_id": user_id, "role": role,
+           "created_at": db.now(), "invited_by": invited_by}
+    try:
+        memberships.insert_one(doc)
+    except Exception:
+        raise HTTPException(409, "That person is already in this business")
+    return doc
+
+
+def orgs_for(user_id):
+    """-> [{tenant_id, name, role}] for the businesses this user belongs to."""
+    ms = list(memberships.find({"user_id": user_id}))
+    names = {t["_id"]: t.get("name") for t in db.tenants.find({"_id": {"$in": [m["tenant_id"] for m in ms]}}, {"name": 1})}
+    return [{"tenant_id": m["tenant_id"], "name": names.get(m["tenant_id"]) or "Business", "role": m["role"]}
+            for m in ms if m["tenant_id"] in names]
+
+
+def public_user(u):
+    return {"id": u["_id"], "email": u["email"], "name": u.get("name") or "", "platform_admin": bool(u.get("platform_admin")),
+            "must_change_password": bool(u.get("must_change_password"))}
+
+
+# ---------- sessions ----------
+
+def new_session(user_id, tenant_id=None):
+    token = "us_" + secrets.token_urlsafe(32)
+    sessions.insert_one({"_id": hashlib.sha256(token.encode()).hexdigest(), "user_id": user_id, "tenant_id": tenant_id,
+                         "created_at": db.now(), "expires_at": db.now() + timedelta(days=SESSION_DAYS)})
+    return token
+
+
+def session_for(token):
+    if not token or not token.startswith("us_"):
+        return None
+    s = sessions.find_one({"_id": hashlib.sha256(token.encode()).hexdigest()})
+    if not s or s["expires_at"] < db.now():
+        return None
+    return s
+
+
+def end_session(token):
+    if token and token.startswith("us_"):
+        sessions.delete_one({"_id": hashlib.sha256(token.encode()).hexdigest()})
+
+
+def end_all_sessions(user_id):
+    sessions.delete_many({"user_id": user_id})
+
+
+# ---------- platform admins ----------
+
+def bootstrap_platform_admin():
+    """Create (or promote) the platform admin from PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD on startup."""
+    email, password = os.environ.get("PLATFORM_ADMIN_EMAIL"), os.environ.get("PLATFORM_ADMIN_PASSWORD")
+    if not email or not password:
+        return
+    email = email.strip().lower()
+    u = users.find_one({"email": email})
+    if u:
+        if not u.get("platform_admin"):
+            users.update_one({"_id": u["_id"]}, {"$set": {"platform_admin": True}})
+    else:
+        create_user(email, password, name="Platform admin", platform_admin=True)

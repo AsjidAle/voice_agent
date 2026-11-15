@@ -136,6 +136,10 @@ class TenantIn(BaseModel):
     website: str
     name: str | None = None
     region: Literal["uk", "us"] = "uk"
+    email: str | None = PField(None, max_length=200)      # optional: the owner's login (else the sk_ key only)
+    password: str | None = PField(None, max_length=200)
+    owner_name: str | None = PField(None, max_length=80)
+    ref: str | None = PField(None, max_length=40)          # referral code from a ?ref= link
 
 
 class StrictMode(BaseModel):
@@ -210,9 +214,29 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
         "kb_version": 0,
         "created_at": db.now(),
     }
+    from .. import accounts
+    owner = None
+    if body.email or body.password:   # check before creating anything, so a bad email doesn't leave a half sign-up
+        email = accounts.normal_email(body.email)
+        accounts.check_new_password(body.password or "")
+        if accounts.users.find_one({"email": email}):
+            raise HTTPException(409, "There's already an account with that email. Log in, then add a business.")
+    if body.ref:
+        tenant["referred_by_code"] = body.ref.strip().upper()[:40]
     db.tenants.insert_one(tenant)
+    session = None
+    if body.email:
+        owner = accounts.create_user(body.email, body.password, name=body.owner_name or "")
+        accounts.add_member(tenant["_id"], owner["_id"], "owner")
+        session = accounts.new_session(owner["_id"], tenant["_id"])
+    billing = _try_import("app.billing.hooks")
+    if billing and hasattr(billing, "on_tenant_created"):
+        try:
+            billing.on_tenant_created(tenant)   # trial plan, referral attribution
+        except Exception:
+            log.exception("billing hook failed for %s", tenant["_id"])
     job_id, message = start_job(tenant["_id"], "start_crawl")
-    return {"tenant_id": tenant["_id"], "admin_token": admin_token,
+    return {"tenant_id": tenant["_id"], "admin_token": admin_token, "session": session,
             "public_key": tenant["public_key"], "job_id": job_id, "message": message}
 
 
@@ -651,14 +675,16 @@ def list_leads(tenant=Depends(tenant_for_admin)):
 
 
 @router.patch("/api/admin/leads/{lead_id}")
-def update_lead(lead_id: str, body: LeadPatch, tenant=Depends(tenant_for_admin)):
+def update_lead(lead_id: str, body: LeadPatch, request: Request, tenant=Depends(tenant_for_admin)):
     """Move a lead along the pipeline and/or add a note (kept with who-said-when, newest last)."""
     owned(db.leads, lead_id, tenant)
+    if body.status and getattr(request.state, "role", "owner") == "rep":
+        raise HTTPException(403, "Ask a manager or the owner to change a lead's status.")
     change = {}
     if body.status:
         change["$set"] = {"status": body.status, "status_at": db.now()}
     if body.note and body.note.strip():
-        change["$push"] = {"notes": {"text": body.note.strip(), "at": db.now()}}
+        change["$push"] = {"notes": {"text": body.note.strip(), "at": db.now(), "by": getattr(request.state, "user_id", None)}}
     if change:
         db.leads.update_one({"_id": lead_id}, change)
     lead = db.leads.find_one({"_id": lead_id})

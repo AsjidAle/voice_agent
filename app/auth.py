@@ -2,24 +2,88 @@
 
 Widget: public key in the path + an allowed Origin + per-IP rate limit; everything except /config
 also needs the session token /config handed out (header X-VA-Session).
-Dashboard: the owner's admin token as a bearer token, checked against its stored hash.
+Dashboard: a bearer token, either a user session ("us_...", app/accounts.py) for the business the
+session is switched to, or the business's legacy dashboard key ("sk_...", acts as the owner).
+Every dashboard request is then checked against the caller's role (ROLE_RULES below).
+Platform admin (the SaaS operator): a user session whose user has platform_admin set.
 """
+import re
+
 from fastapi import Header, HTTPException, Request
 
-from . import db, security
+from . import accounts, db, security
 
 LOCAL_HOSTS = security.LOCAL_HOSTS
 # endpoint name (last path part) -> rate-limit kind
 _KINDS = {"config": "config", "ping": "ping", "chat": "chat", "voice": "voice", "greeting": "greeting"}
 
 
+# (method, path regex, lowest role allowed). First match wins; otherwise GET -> rep, POST -> rep (create),
+# PUT/PATCH -> manager (update), DELETE -> owner. Keep owner-only things here explicitly.
+ROLE_RULES = [
+    ("*", r"^/api/admin/(team|billing|keys|security|referrals?)(/|$)", "owner"),
+    ("POST", r"^/api/admin/billing/(checkout|portal)$", "owner"),
+    ("*", r"^/api/admin/voice/clone", "owner"),
+    ("PATCH", r"^/api/admin/settings$", "owner"),
+    ("PUT", r"^/api/admin/security$", "owner"),
+    ("PATCH", r"^/api/admin/leads/[^/]+$", "rep"),          # reps work their leads; status changes checked in the handler
+    ("POST", r"^/api/admin/(publish|crawl|recrawl|answers/approve-pack|verify)$", "manager"),
+    ("POST", r"^/api/admin/unanswered/(dismiss|[^/]+/(dismiss|reopen))$", "manager"),
+    ("POST", r"^/api/admin/bookings/[^/]+/cancel$", "manager"),
+    ("POST", r"^/api/admin/(branding|voice)(/|$)", "manager"),
+    ("POST", r"^/api/admin/handover/", "rep"),
+]
+_DEFAULT_ROLE = {"GET": "rep", "HEAD": "rep", "POST": "rep", "PUT": "manager", "PATCH": "manager", "DELETE": "owner"}
+
+
+def needed_role(method, path):
+    for m, pattern, role in ROLE_RULES:
+        if (m == "*" or m == method) and re.search(pattern, path):
+            return role
+    return _DEFAULT_ROLE.get(method, "owner")
+
+
 def tenant_for_admin(request: Request, authorization: str = Header(default="")):
     token = authorization.removeprefix("Bearer ").strip()
-    tenant = db.tenants.find_one({"admin_token_hash": security.hash_token(token)}) if token.startswith("sk_") else None
+    tenant, role, user_id = None, None, None
+    if token.startswith("sk_"):
+        tenant, role = db.tenants.find_one({"admin_token_hash": security.hash_token(token)}), "owner"
+    elif token.startswith("us_"):
+        s = accounts.session_for(token)
+        if s and s.get("tenant_id"):
+            m = accounts.memberships.find_one({"tenant_id": s["tenant_id"], "user_id": s["user_id"]})
+            if m:
+                tenant, role, user_id = db.tenants.find_one({"_id": s["tenant_id"]}), m["role"], s["user_id"]
     if not tenant:
         security.check_login_attempts(security.client_ip(request))
-        raise HTTPException(401, "Invalid or missing admin token")
+        raise HTTPException(401, "Please log in again")
+    if tenant.get("suspended"):
+        raise HTTPException(403, "This account is suspended. Contact support.")
+    need = needed_role(request.method, request.url.path)
+    if not accounts.role_at_least(role, need):
+        raise HTTPException(403, {"owner": "Only the business owner can do this.",
+                                  "manager": "Ask a manager or the owner to do this."}[need])
+    request.state.role, request.state.user_id = role, user_id
     return tenant
+
+
+def user_for_session(request: Request, authorization: str = Header(default="")):
+    """Any logged-in user (no business needed): account and org switching endpoints."""
+    s = accounts.session_for(authorization.removeprefix("Bearer ").strip())
+    u = s and accounts.users.find_one({"_id": s["user_id"]})
+    if not u or u.get("disabled"):
+        security.check_login_attempts(security.client_ip(request))
+        raise HTTPException(401, "Please log in again")
+    request.state.session = s
+    return u
+
+
+def platform_admin(request: Request, authorization: str = Header(default="")):
+    """The SaaS operator: a logged-in user with platform_admin set."""
+    u = user_for_session(request, authorization)
+    if not u.get("platform_admin"):
+        raise HTTPException(403, "Platform admins only")
+    return u
 
 
 def tenant_for_widget(request: Request, key: str):
