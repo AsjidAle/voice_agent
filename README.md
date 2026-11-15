@@ -8,30 +8,19 @@ A business pastes its website URL. We build a knowledge base from the site, the 
 
 ---
 
-## Run it locally (v0.1)
+## Run it locally
 
-> **New machine?** Follow [SETUP.md](SETUP.md). It covers requirements, installs, model downloads and running it in production.
+Follow **[SETUP.md](SETUP.md)**: system tools, the code, the local AI models (speech, speech to text, LLM, search, optional voice cloning), MongoDB, configuration, and checks for each step. It is written so a person or an AI assistant can follow it step by step on a fresh machine.
+
+Short version, once the tools and models are installed:
 
 ```bash
-cd voice-agent
-uv venv --python 3.11 .venv && uv pip install --python .venv/bin/python -r pyproject.toml
-docker start aiig-mongo                                   # MongoDB on :27017 (database: voice_agent)
-
-# Optional: the local LLM. Without it the agent runs in strict mode (Answer Bank, facts, fallback).
-brew install llama.cpp
-hf download unsloth/Qwen3-1.7B-GGUF Qwen3-1.7B-Q4_K_M.gguf --local-dir models/llm
-llama-server -m models/llm/Qwen3-1.7B-Q4_K_M.gguf --port 8081 -c 4096 -t 8 -ngl 0 --reasoning-budget 0 --alias qwen3-4b &
-# -t = physical cores; -ngl 0 keeps it on CPU like the SaaS servers. Qwen3-4B-Instruct-2507 is the
-# higher-quality option at ~2x the latency.
-
-# Voice models: Kokoro ONNX files go in models/ (see app/config.py); Parakeet downloads on first use.
-# Voice cloning: models/openvoice/ov_*.onnx (made by scripts/export_openvoice.py); watermark: uv pip install -e ".[watermark]"
-.venv/bin/uvicorn app.main:app --port 3200
+docker start voice-agent-mongo
+nohup llama-server -m models/llm/Qwen3-1.7B-Q4_K_M.gguf --port 8081 -c 4096 -t 8 -ngl 0 --reasoning-budget 0 --alias qwen3-4b > llama.log 2>&1 &
+.venv/bin/uvicorn app.main:app --port 3200 --env-file .env
 ```
 
-1. Open http://localhost:3200/admin/, paste a roofing or guttering website and pick UK or US. Copy the admin token it shows you, because it's only shown once.
-2. Wait for the crawl. Then go through **Business profile** and its review items, approve the **Answer Bank** (Approve all), and press **Publish**. Publishing runs the 30-case eval and pre-records the voice answers.
-3. Try it at http://localhost:3200/demo/?key=pk_..., or paste the snippet from **Install** into a page.
+Then sign up a business at http://localhost:3200/signup, open the dashboard at http://localhost:3200/dashboard and the platform admin at http://localhost:3200/platform/.
 
 | Folder | What's in it |
 |---|---|
