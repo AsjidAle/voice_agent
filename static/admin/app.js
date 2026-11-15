@@ -1161,19 +1161,9 @@
     var id = "pf-" + def.key, value = field ? field.value : null, input;
     var wrap = h("div.field");
     if (def.kind === "bool") {
-      var cur = value === true ? "yes" : value === false ? "no" : "";
-      input = h("div.yesno", { role: "radiogroup", "aria-label": def.label, id: id });
-      var drawYesNo = function () {
-        clear(input);
-        [["yes", "Yes"], ["no", "No"]].forEach(function (o) {
-          input.appendChild(h("button", { type: "button", role: "radio", "aria-checked": String(cur === o[0]), onclick: function () {
-            cur = cur === o[0] ? "" : o[0];          // click again to clear
-            mark(def.key, cur || null, wrap); drawYesNo();
-          } }, o[1]));
-        });
-        if (!cur) input.appendChild(h("span.small.muted", "Not set"));
-      };
-      drawYesNo();
+      input = h("select", { id: id }, h("option", { value: "" }, "Not set"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
+      input.value = value === true ? "yes" : value === false ? "no" : "";
+      input.addEventListener("change", function () { mark(def.key, input.value || null, wrap); });
     } else if (MULTILINE_TEXT[def.key]) {
       input = h("textarea", { id: id, rows: 3, placeholder: MULTILINE_TEXT[def.key] });
       input.value = String(value || "").split(/\s*;\s*/).join("\n");

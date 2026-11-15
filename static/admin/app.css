@@ -1184,13 +1184,6 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 /* profile rows: boxes line up even when only one field in a row has a hint */
 .pf-grid { align-items: stretch; }
 .pf-grid > .field { display: flex; flex-direction: column; }
-.pf-grid > .field > input, .pf-grid > .field > textarea, .pf-grid > .field > .rs, .pf-grid > .field > .yesno, .pf-grid > .field > .hours-sum { margin-top: auto; }
+.pf-grid > .field > input, .pf-grid > .field > textarea, .pf-grid > .field > .rs, .pf-grid > .field > .hours-sum { margin-top: auto; }
 /* the dropdown's own search box never gets the text-input frame */
 .rs .rs-input, .rs .rs-input:hover, .rs .rs-input:focus { border: 0 !important; box-shadow: none !important; background: transparent !important; outline: none; }
-/* Yes / No choice */
-.yesno { display: flex; gap: 6px; align-items: center; }
-.yesno button { font: inherit; font-size: 14px; min-width: 72px; padding: 8px 16px; border-radius: 8px; border: 1px solid color-mix(in srgb, var(--mut) 40%, var(--line)); background: var(--panel); color: var(--ink); cursor: pointer; transition: background-color .12s, border-color .12s; }
-.yesno button:hover { border-color: color-mix(in srgb, var(--mut) 60%, var(--line)); }
-.yesno button[aria-checked="true"] { background: var(--soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
-.yesno .small { margin-left: 6px; }
-.dirty .yesno button[aria-checked="true"] { border-color: var(--accent); }
