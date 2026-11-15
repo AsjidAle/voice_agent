@@ -602,7 +602,12 @@
 
   function viewOverview() {
     var box = h("div", h("p.muted", "Loading…"));
-    main.appendChild(h("div.ovp", header("Overview", "The last 30 days across every business."), box));
+    var hr = new Date().getHours(), hello = hr < 12 ? "Good morning" : hr < 18 ? "Good afternoon" : "Good evening";
+    var who = me && (me.name || (me.email || "").split("@")[0]);
+    main.appendChild(h("div.ovp", h("div.ov-hero",
+      h("div", h("h1", hello + (who ? ", " + who.charAt(0).toUpperCase() + who.slice(1) : "")),
+        h("p.muted", new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) + " · the last 30 days across every business")),
+      h("span.live-pill", h("i"), "Live data")), box));
     Promise.all([api("GET", "/api/platform/overview"), api("GET", "/api/platform/insights")]).then(function (res) {
       var d = res[0], x = res[1], r = x.revenue, cmp = x.compare;
       clear(box);
@@ -614,18 +619,23 @@
             " before real customers use this server."),
           h("span.sys-go", "Open checklist →")));
       }
+      var convSeries = x.activity.map(function (a) { return a.conversations; }), leadSeries = x.activity.map(function (a) { return a.leads; });
       box.appendChild(h("div.ov-kpis", [
-        stat("Monthly revenue", cur(r.mrr_cents), null, cur(r.arr_cents) + " a year"),
-        stat("Paying", String(r.paying), cmp.new_paying ? h("span.dchip.up", "+" + cmp.new_paying) : null, "businesses"),
-        stat("On trial", String(d.counts.trialing || 0), null, "businesses"),
-        stat("Sign-ups", String(cmp.signups[0]), delta(cmp.signups[0], cmp.signups[1]), "vs last month"),
-        stat("Conversations", cmp.conversations[0].toLocaleString(), delta(cmp.conversations[0], cmp.conversations[1]), "vs last month"),
-        stat("Leads", cmp.leads[0].toLocaleString(), delta(cmp.leads[0], cmp.leads[1]), "vs last month")
+        stat("Monthly revenue", cur(r.mrr_cents), null, cur(r.arr_cents) + " a year", "money", "t1"),
+        stat("Paying", String(r.paying), cmp.new_paying ? h("span.dchip.up", "+" + cmp.new_paying + " this month") : null,
+          r.paying ? cur(r.arpa_cents) + " each" : "nobody yet", "check", "t2"),
+        stat("On trial", String(d.counts.trialing || 0), null, "free trials running", "clock", "t3"),
+        stat("Sign-ups", String(cmp.signups[0]), delta(cmp.signups[0], cmp.signups[1]), "vs last month", "org", "t4",
+          x.signups_weekly.map(function (w) { return w.signups; })),
+        stat("Conversations", cmp.conversations[0].toLocaleString(), delta(cmp.conversations[0], cmp.conversations[1]), "vs last month", "spark", "t5", convSeries),
+        stat("Leads", cmp.leads[0].toLocaleString(), delta(cmp.leads[0], cmp.leads[1]), "vs last month", "users", "t6", leadSeries)
       ]));
-      box.appendChild(h("div.ov-main", customersCard(x.customers), h("div.ov-side", todoCard(x), funnelCard(x.funnel))));
-      box.appendChild(h("div.ov-grid.even",
-        h("section.card", h("div.spread", h("h2.ch", "Conversations per day"), h("span.small.muted", cmp.conversations[0] + " in 30 days")), dayBars(x.activity)),
-        h("section.card", h("div.spread", h("h2.ch", "Sign-ups per week"), h("span.small.muted", "last 8 weeks")), weekBars(x.signups_weekly))));
+      var charts = h("div.ov-charts",
+        h("section.card.chart-card", h("div.spread", h("div", h("h2.ch", "Conversations"), h("p.muted.small.ch-sub", "Per day, all businesses")),
+          h("div.ch-big", h("b", cmp.conversations[0].toLocaleString()), delta(cmp.conversations[0], cmp.conversations[1]))), dayArea(x.activity)),
+        h("section.card.chart-card", h("div.spread", h("div", h("h2.ch", "Sign-ups"), h("p.muted.small.ch-sub", "Per week, last 8 weeks")),
+          h("div.ch-big", h("b", String(cmp.signups[0])), delta(cmp.signups[0], cmp.signups[1]))), weekArea(x.signups_weekly)));
+      box.appendChild(h("div.ov-main", h("div.ov-left", customersCard(x.customers), charts), h("div.ov-side", todoCard(x), funnelCard(x.funnel))));
     }).catch(fail);
   }
 
@@ -673,8 +683,85 @@
     }).catch(fail);
   }
 
-  function stat(label, value, chip, foot) {
-    return h("div.kpi.stat", h("span.muted.small", label), h("div.kpi-val", value), h("div.stat-foot", chip, h("span.muted.small", foot)));
+  function stat(label, value, chip, foot, ic, tone, series) {
+    return h("div.stat." + tone,
+      h("div.stat-top", h("span.stat-ic", icon(ic, 16)), h("span.stat-lbl", label)),
+      h("div.stat-val", value),
+      h("div.stat-foot", chip, h("span.muted.small", foot)),
+      series && series.some(function (v) { return v; }) ? h("div.stat-spark", { html: miniArea(series) }) : null);
+  }
+  var gradN = 0;
+  /** Smooth path through points (monotone-ish cubic) for area charts. */
+  function smooth(pts) {
+    if (pts.length < 2) return "M" + pts[0][0] + "," + pts[0][1];
+    var d = "M" + pts[0][0] + "," + pts[0][1];
+    for (var i = 0; i < pts.length - 1; i++) {
+      var p0 = pts[Math.max(0, i - 1)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Math.min(pts.length - 1, i + 2)];
+      var c1x = p1[0] + (p2[0] - p0[0]) / 6, c1y = p1[1] + (p2[1] - p0[1]) / 6, c2x = p2[0] - (p3[0] - p1[0]) / 6, c2y = p2[1] - (p3[1] - p1[1]) / 6;
+      var lo = Math.min(p1[1], p2[1]), hi = Math.max(p1[1], p2[1]);   // no overshoot between two points
+      c1y = Math.min(hi, Math.max(lo, c1y)); c2y = Math.min(hi, Math.max(lo, c2y));
+      d += "C" + c1x.toFixed(1) + "," + c1y.toFixed(1) + " " + c2x.toFixed(1) + "," + c2y.toFixed(1) + " " + p2[0].toFixed(1) + "," + p2[1].toFixed(1);
+    }
+    return d;
+  }
+  function miniArea(vals) {
+    var W = 120, H = 34, max = Math.max(1, Math.max.apply(null, vals)), id = "mg" + (++gradN);
+    var pts = vals.map(function (v, i) { return [i / (vals.length - 1) * W, H - 2 - v / max * (H - 6)]; });
+    var line = smooth(pts);
+    return '<svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>'
+      + '<path d="' + line + 'L' + W + ',' + H + 'L0,' + H + 'Z" fill="url(#' + id + ')"/><path d="' + line + '" fill="none" stroke="currentColor" stroke-width="1.6" vector-effect="non-scaling-stroke"/></svg>';
+  }
+  /** Area chart with a hover crosshair, dot and tooltip. series: [{value, label, tip, aria}] */
+  function area(series, opts) {
+    opts = opts || {};
+    var W = opts.w || 600, H = opts.h || 200, padL = 30, padB = 22, padT = 10, id = "ag" + (++gradN);
+    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s.value; })));
+    var step = max <= 4 ? 1 : Math.ceil(max / 4), top = step * Math.ceil(max / step), n = series.length;
+    var X = function (i) { return padL + (n === 1 ? (W - padL) / 2 : i / (n - 1) * (W - padL - 6)); };
+    var Y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
+    var pts = series.map(function (s, i) { return [X(i), Y(s.value)]; }), line = smooth(pts);
+    var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg area" aria-hidden="true"><defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="var(--viz)" stop-opacity=".30"/><stop offset="1" stop-color="var(--viz)" stop-opacity="0"/></linearGradient></defs>';
+    for (var g = 0; g <= top; g += step) svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + Y(g) + '" y2="' + Y(g) + '" class="grid"/>'
+      + '<text x="' + (padL - 8) + '" y="' + (Y(g) + 4) + '" class="axis" text-anchor="end">' + g + '</text>';
+    series.forEach(function (s, i) { if (s.label) svg += '<text x="' + X(i) + '" y="' + (H - 5) + '" class="axis" text-anchor="middle">' + s.label + '</text>'; });
+    svg += '<path d="' + line + 'L' + X(n - 1) + ',' + (H - padB) + 'L' + X(0) + ',' + (H - padB) + 'Z" fill="url(#' + id + ')"/>'
+      + '<path d="' + line + '" class="aline"/><line class="xhair" x1="0" x2="0" y1="' + padT + '" y2="' + (H - padB) + '" visibility="hidden"/>'
+      + '<circle class="adot" r="4.5" cx="0" cy="0" visibility="hidden"/></svg>';
+    var tip = h("div.tip", { hidden: true }), hit = h("div.chart-hit"), wrap = h("div.chart", { html: svg }, hit, tip);
+    series.forEach(function (s, i) {
+      var left = i === 0 ? 0 : (X(i) + X(i - 1)) / 2, right = i === n - 1 ? W : (X(i) + X(i + 1)) / 2;
+      hit.appendChild(h("span", { style: "left:" + (left / W * 100) + "%;width:" + ((right - left) / W * 100) + "%", tabindex: "0", "aria-label": s.aria,
+        onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide }));
+      function show() {
+        var el = wrap.querySelector("svg"), xh = el.querySelector(".xhair"), dot = el.querySelector(".adot");
+        xh.setAttribute("x1", X(i)); xh.setAttribute("x2", X(i)); xh.setAttribute("visibility", "visible");
+        dot.setAttribute("cx", X(i)); dot.setAttribute("cy", Y(s.value)); dot.setAttribute("visibility", "visible");
+        clear(tip).appendChild(s.tip); tip.hidden = false; tip.style.left = Math.min(85, Math.max(15, X(i) / W * 100)) + "%";
+      }
+      function hide() {
+        var el = wrap.querySelector("svg"); el.querySelector(".xhair").setAttribute("visibility", "hidden");
+        el.querySelector(".adot").setAttribute("visibility", "hidden"); tip.hidden = true;
+      }
+    });
+    return wrap;
+  }
+  function dayArea(days) {
+    return area(days.map(function (d, i) {
+      var dt = new Date(d.day + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+      return { value: d.conversations, label: (i % 10 === 0 && i < days.length - 6) || i === days.length - 1 ? dt.toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "",
+        aria: lbl + ": " + d.conversations + " conversations, " + d.leads + " leads",
+        tip: h("div", h("b", lbl), h("div", d.conversations + " conversation" + (d.conversations === 1 ? "" : "s")),
+          h("div.muted", d.leads + " lead" + (d.leads === 1 ? "" : "s") + " · " + d.calls + " call" + (d.calls === 1 ? "" : "s"))) };
+    }), { w: 380, h: 190 });
+  }
+  function weekArea(weeks) {
+    return area(weeks.map(function (w) {
+      var dt = new Date(w.week + "T00:00:00"), lbl = dt.toLocaleDateString(undefined, { day: "numeric", month: "short" });
+      return { value: w.signups, label: lbl, aria: "Week of " + lbl + ": " + w.signups + " sign-ups",
+        tip: h("div", h("b", "Week of " + lbl), h("div", w.signups + " sign-up" + (w.signups === 1 ? "" : "s"))) };
+    }).map(function (x, i, all) { if (i % 2 && i !== all.length - 1) x.label = ""; return x; }), { w: 380, h: 190 });
   }
   function delta(now, prev) {
     if (!prev) return now ? h("span.dchip.up", "new") : h("span.dchip", "–");
@@ -703,8 +790,9 @@
         var steps = [["email", "Email confirmed"], ["website", "Website read"], ["published", "Published"], ["used", "Used by a customer"], ["paying", "Paying"]];
         var done = steps.filter(function (s) { return c.steps[s[0]]; }).length;
         return { item: c, cells: [
-          h("div", h("b", c.org), h("div.small.muted", (c.plan ? c.plan + " · " : "") + humanise(c.status === "none" ? "no plan" : c.status))),
-          h("div.hcell", h("span.hpill." + c.health.tone, c.health.label), h("div.small.muted.hreason", c.health.reason)),
+          h("div.cust", h("span.cav.h" + (hashN(c.org) % 6), (c.org || "?").charAt(0).toUpperCase()),
+            h("div", h("b", c.org), h("div.small.muted", (c.plan ? c.plan + " · " : "") + humanise(c.status === "none" ? "no plan" : c.status)))),
+          h("div.hcell", h("span.hpill." + c.health.tone, h("i"), c.health.label), h("div.small.muted.hreason", c.health.reason)),
           h("div.steps", { title: steps.map(function (s) { return (c.steps[s[0]] ? "✓ " : "✗ ") + s[1]; }).join("\n"),
             "aria-label": done + " of 5 setup steps done" }, steps.map(function (s) { return h("i" + (c.steps[s[0]] ? ".on" : "")); }),
             null),
@@ -717,6 +805,7 @@
     return h("section.card.table-card.health-card", h("div.card-head.pf-pad", h("h2.ch", "Customer health"), tabs), body);
   }
 
+  function hashN(s) { var n = 0; for (var i = 0; i < (s || "").length; i++) n = (n * 31 + s.charCodeAt(i)) >>> 0; return n; }
   function spark(vals) {
     var max = Math.max(1, Math.max.apply(null, vals)), W = 84, H = 24, bw = W / vals.length;
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" class="spark" aria-hidden="true">';
