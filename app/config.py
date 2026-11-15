@@ -50,4 +50,13 @@ PUBLIC_SIGNUP = os.environ.get("PUBLIC_SIGNUP", "1" if DEV_MODE else "0") == "1"
 
 ADMIN_BOOTSTRAP_TOKEN = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")  # required to create tenants when PUBLIC_SIGNUP is off
 
+# Billing (app/billing, docs/billing.md). manual = no payments: plans activate straight away (local
+# testing, enterprise invoicing). Keys are read here only and never logged or returned.
+BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "manual").strip().lower()   # stripe | paddle | manual
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
+PADDLE_API_KEY = os.environ.get("PADDLE_API_KEY")
+PADDLE_WEBHOOK_SECRET = os.environ.get("PADDLE_WEBHOOK_SECRET")
+PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() == "live" else "sandbox"
+
 DATA_DIR.mkdir(exist_ok=True)

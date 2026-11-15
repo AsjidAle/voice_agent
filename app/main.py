@@ -94,7 +94,9 @@ from .api import voice_settings
 from .api import voice_clone
 from .api import playground
 from .api import accounts as accounts_api
-from . import accounts
+from .api import billing as billing_api
+from .api import platform as platform_api
+from . import accounts, billing
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 
@@ -108,6 +110,7 @@ async def lifespan(_app):
     db.ensure_indexes()
     accounts.ensure_indexes()
     accounts.bootstrap_platform_admin()
+    billing.setup()   # indexes, default plans, a trial for businesses made before billing
     # jobs run in this process's threads, so any still "running" died with the last process
     # (v0.1 runs one app process; a job queue with heartbeats replaces this when it scales out)
     db.jobs.update_many({"status": {"$in": ["queued", "running"]}},
@@ -135,9 +138,12 @@ app.include_router(voice_settings.router)
 app.include_router(voice_clone.router)
 app.include_router(playground.router)
 app.include_router(accounts_api.router)
+app.include_router(billing_api.router)
+app.include_router(platform_api.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")
+app.mount("/platform", StaticFiles(directory=config.STATIC_DIR / "platform", html=True), name="platform")
 app.mount("/demo", StaticFiles(directory=config.STATIC_DIR / "demo", html=True), name="demo")
 
 

@@ -77,14 +77,14 @@ class SecurityHeaders:
         extra = [(b"x-content-type-options", b"nosniff"), (b"referrer-policy", b"strict-origin-when-cross-origin")]
         if self.https:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
-        if path.startswith("/admin") or path == "/":
+        if path.startswith("/admin") or path.startswith("/platform") or path == "/":
             extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
                       (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()"),
                       # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
                       (b"cache-control", b"no-cache")]
         elif path.startswith("/demo"):
             extra.append((b"content-security-policy", b"frame-ancestors 'self'"))
-        elif path.startswith("/api/admin") or path.startswith("/api/tenants"):
+        elif path.startswith(("/api/admin", "/api/tenants", "/api/platform", "/api/billing")):
             extra.append((b"cache-control", b"no-store"))
 
         async def send_with_headers(message):
