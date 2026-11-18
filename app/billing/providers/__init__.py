@@ -56,6 +56,14 @@ class Provider:
     def resume(self, tenant):
         raise NotImplementedError
 
+    def pause(self, tenant, starts_at, resumes_at):
+        """Stop billing from starts_at (the end of the paid period) until resumes_at, then carry on. -> [Event]"""
+        raise NotImplementedError
+
+    def unpause(self, tenant):
+        """Restart now (or drop a pause that hasn't started yet). -> [Event]"""
+        raise NotImplementedError
+
     def verify_and_parse_webhook(self, headers, raw_body):
         """-> [Event]. Raises WebhookError when the signature is missing, wrong or too old."""
         raise WebhookError("This provider has no webhooks")

@@ -21,7 +21,7 @@ from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, signed
 
 TOLERANCE_S = 300
-STATUS = {"active": "active", "trialing": "trialing", "past_due": "past_due", "paused": "canceled", "canceled": "canceled"}
+STATUS = {"active": "active", "trialing": "trialing", "past_due": "past_due", "paused": "paused", "canceled": "canceled"}
 
 
 def _dt(v):
@@ -143,7 +143,26 @@ class Paddle(Provider):
         data = self._call("POST", f"/customers/{b['customer_id']}/portal-sessions", body)
         return ((data.get("urls") or {}).get("general") or {}).get("overview")
 
+    def pause(self, tenant, starts_at, resumes_at):
+        sid = tenant["billing"]["subscription_id"]
+        self._call("POST", f"/subscriptions/{sid}/pause",
+                   {"effective_from": "next_billing_period", "resume_at": resumes_at.strftime("%Y-%m-%dT%H:%M:%SZ")})
+        return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.pause", "tenant_id": tenant["_id"],
+                 "pause": {"starts_at": starts_at, "resumes_at": resumes_at}}]
+
+    def unpause(self, tenant):
+        b = tenant["billing"]
+        p = b.get("pause") or {}
+        if p.get("starts_at") and p["starts_at"] > db.now():
+            self._call("PATCH", f"/subscriptions/{b['subscription_id']}", {"scheduled_change": None})   # not started yet
+        else:
+            self._call("POST", f"/subscriptions/{b['subscription_id']}/resume", {"effective_from": "immediately"})
+        return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.unpause",
+                 "tenant_id": tenant["_id"], "pause": None}]
+
     def cancel(self, tenant):
+        if (tenant["billing"].get("pause") or {}).get("starts_at"):
+            self.unpause(tenant)     # Paddle allows one scheduled change at a time
         self._call("POST", f"/subscriptions/{tenant['billing']['subscription_id']}/cancel", {"effective_from": "next_billing_period"})
         return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.cancel",
                  "tenant_id": tenant["_id"], "cancel_at_period_end": True}]

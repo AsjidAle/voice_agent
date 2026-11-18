@@ -332,7 +332,11 @@ access to your data.</li>
 <ol>
 <li>Log in as the account owner.</li>
 <li>Open <strong>Plan &amp; billing</strong> and choose <strong>Cancel plan</strong>.</li>
+<li>Tell us why (one click), then confirm. That's it.</li>
 </ol>
+<p>Only need a break? Choose <strong>Pause plan</strong> instead. You can pause a paid plan for 1, 2 or 3 months from the end of
+the period you've paid for. You're not charged while it's paused, your answers, leads and settings are kept, and it restarts
+on its own (or choose <strong>Restart now</strong> any time).</p>
 <p>Your plan stays active until the end of the period you've paid for, then it won't renew. Changed your mind? Choose
 <strong>Keep my plan</strong> any time before that date. Enterprise plans are cancelled under their written agreement.</p>
 
@@ -397,38 +401,66 @@ contact the emergency services when there's danger to life.</p>
 ORDER = ["terms", "privacy", "cookies", "data-deletion", "cancellation-refunds", "acceptable-use"]
 
 CSS = """
-:root{--bg:#f7f7f5;--panel:#fff;--ink:#1c2126;--mut:#5f6873;--line:#e3e5e8;--accent:#2458d6;color-scheme:light dark}
-@media (prefers-color-scheme:dark){:root{--bg:#121417;--panel:#1b1e22;--ink:#e7e9ec;--mut:#9aa3ad;--line:#2d3238;--accent:#6d97ff}}
-*{box-sizing:border-box}body{margin:0;font:16px/1.65 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+:root{--bg:#060b1d;--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--accent:#7fb0ff;--glow:rgba(59,130,246,.45);color-scheme:dark}
+*{box-sizing:border-box}html{background:var(--bg)}
+body{margin:0;font:16px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
 a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
-.top{background:var(--panel);border-bottom:1px solid var(--line)}
-.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;color:var(--ink);text-decoration:none;font-size:17px}
-.logo{width:32px;height:32px;border-radius:9px;background:#2458d6;color:#fff;display:grid;place-items:center;font-size:15px}
-.top nav a{color:var(--mut);text-decoration:none;font-size:14px;margin-left:18px}.top nav a:hover{color:var(--ink)}
-.grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:40px;padding:40px 0 64px}
-aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
-aside ul{list-style:none;margin:0;padding:0;position:sticky;top:20px}
-aside li a{display:block;padding:7px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14.5px}
-aside li a:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
-aside li a[aria-current=page]{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);font-weight:600}
-article{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:36px 44px;min-width:0}
-.crumbs{font-size:13px;color:var(--mut);margin-bottom:10px}.crumbs a{color:var(--mut)}
-h1{font-size:34px;line-height:1.15;letter-spacing:-.02em;margin:0 0 6px}
-.updated{color:var(--mut);font-size:14px;margin:0 0 24px}
-.lead{font-size:17.5px}
-h2{font-size:20px;margin:34px 0 10px;scroll-margin-top:20px}h3{font-size:16px;margin:20px 0 6px}
+.wrap{padding:0 clamp(16px,3.5vw,72px)}
+/* header: same as the landing page */
+.top{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:21px;color:#fff;text-decoration:none;letter-spacing:-.02em}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:800;font-style:italic;box-shadow:0 6px 18px -6px var(--glow)}
+.links{display:flex;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
+.cta{display:flex;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:13.5px;padding:8px 18px;border-radius:999px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
+.btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}
+.btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}
+/* page head */
+.phead{padding:clamp(48px,6vw,80px) 0 clamp(28px,3vw,40px);border-bottom:1px solid var(--line);
+ background:radial-gradient(700px 300px at 85% 0,rgba(59,130,246,.14),rgba(59,130,246,0) 70%)}
+.crumbs{font-size:13.5px;color:var(--mut);margin-bottom:16px}.crumbs a{color:var(--mut);text-decoration:none}.crumbs a:hover{color:#fff}
+.kicker{font-size:14px;font-weight:500;color:#7fb0ff;margin:0 0 12px}
+h1{font-size:clamp(34px,4vw,56px);line-height:1.06;letter-spacing:-.035em;font-weight:650;margin:0 0 14px;color:#fff}
+.updated{color:var(--mut);font-size:14.5px;margin:0}
+/* body: sticky contents + document */
+.grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(28px,4vw,64px);padding-top:clamp(36px,4vw,56px);padding-bottom:clamp(64px,7vw,104px)}
+aside h2{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 12px}
+aside .side{position:sticky;top:96px}
+aside ul{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+aside li a{display:block;padding:8px 14px;margin-left:-1px;border-left:2px solid transparent;color:var(--ink2);text-decoration:none;font-size:14.5px}
+aside li a:hover{color:#fff}
+aside li a[aria-current=page]{border-left-color:#3b82f6;color:#fff;font-weight:600}
+aside .help{margin-top:28px;padding:18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:14px;color:var(--ink2)}
+aside .help b{display:block;color:#fff;margin-bottom:4px}
+article{min-width:0;padding:clamp(24px,3vw,48px);border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));color:var(--ink2)}
+article>*{max-width:820px}
+.lead{font-size:18px;color:var(--ink)}
+article h2{font-size:22px;font-weight:600;letter-spacing:-.01em;color:#fff;margin:40px 0 12px;scroll-margin-top:96px}
+article h2:first-child{margin-top:0}
+article h3{font-size:17px;color:#fff;margin:24px 0 8px}
+article strong,article b{color:var(--ink)}
 ul,ol{padding-left:22px}li{margin:6px 0}
-table{width:100%;border-collapse:collapse;font-size:14.5px;margin:10px 0}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--mut)}
-.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:20px}
-.cards a{display:block;padding:18px;border:1px solid var(--line);border-radius:12px;text-decoration:none;color:var(--ink);background:var(--bg)}
-.cards a:hover{border-color:color-mix(in srgb,var(--mut) 45%,var(--line))}.cards b{display:block;margin-bottom:4px}.cards span{color:var(--mut);font-size:14px}
-footer{border-top:1px solid var(--line);background:var(--panel);font-size:14px;color:var(--mut)}
-footer .wrap{display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between;padding:22px 20px}footer a{color:var(--mut)}
-@media (max-width:800px){.grid{grid-template-columns:1fr;gap:16px;padding:20px 0 40px}aside ul{position:static;display:flex;flex-wrap:wrap;gap:4px}
-article{padding:22px 18px}h1{font-size:27px}.top nav a:not(:last-child){display:none}}
+table{width:100%;max-width:none;border-collapse:collapse;font-size:14.5px;margin:14px 0}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:24px;max-width:none}
+.cards a{display:flex;flex-direction:column;padding:24px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink2);
+ background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));transition:border-color .2s,background .2s}
+.cards a:hover{border-color:rgba(255,255,255,.18);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012))}
+.cards b{display:block;color:#fff;font-size:17px;font-weight:600;margin-bottom:6px}.cards span{font-size:14.5px;line-height:1.55}
+.cards a::after{content:"Read →";margin-top:16px;font-size:13.5px;font-weight:600;color:#7fb0ff}
+/* footer: same as the landing page */
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:13.5px}
+footer .row{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-top:26px;padding-bottom:16px}
+footer .left{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+footer nav{display:flex;gap:30px;flex-wrap:wrap}footer a{color:var(--ink2);text-decoration:none}footer a:hover{color:#fff}
+footer .legal{display:flex;gap:22px;flex-wrap:wrap;padding-bottom:26px;font-size:12.5px}footer .legal a{color:var(--mut)}
+:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
+@media (max-width:960px){.links{display:none}.grid{grid-template-columns:1fr}aside .side{position:static}
+ aside ul{display:flex;flex-wrap:wrap;gap:6px;border:0}aside li a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;margin:0}
+ aside li a[aria-current=page]{border-color:#3b82f6;background:rgba(59,130,246,.12)}aside .help{display:none}}
+@media (max-width:620px){.cta .ghost{display:none}article{padding:22px 18px;border-radius:16px}}
 """
 
 
@@ -474,22 +506,31 @@ def _layout(slug, title, description, body_html, v, crumbs):
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="{e(v['site'])}"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
-<nav aria-label="Main"><a href="/legal">Legal</a><a href="mailto:{e(v['support'])}">Contact</a><a href="/login">Log in</a></nav>
+<a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
+<nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a></nav>
+<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Start free trial</a></div>
 </div></header>
-<div class="wrap grid">
-<aside aria-label="Legal pages"><h2>Legal</h2><ul>{nav}</ul></aside>
-<main><article>
+<main>
+<section class="phead"><div class="wrap">
 <nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>
+<p class="kicker">Legal</p>
 <h1>{e(title)}</h1>
 <p class="updated">Last updated {e(v['updated_text'])}</p>
+</div></section>
+<div class="wrap grid">
+<aside aria-label="Legal pages"><div class="side"><h2>Policies</h2><ul>{nav}</ul>
+<div class="help"><b>Questions?</b>Email <a href="mailto:{e(v['support'])}">{e(v['support'])}</a> and a person will reply.</div></div></aside>
+<article>
 {body_html}
-</article></main>
+</article>
 </div>
-<footer><div class="wrap">
-<span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span>
-<span>{" · ".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</span>
-</div></footer>
+</main>
+<footer>
+<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
+<span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span></div>
+<nav aria-label="Footer"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
+</footer>
 </body>
 </html>"""
 
@@ -553,7 +594,7 @@ def sitemap():
 
 APP_PAGES = {   # path -> (title, description, indexable)
     "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", True),
-    "/signup": ("Start your free trial", "Create your {brand} account and get an AI receptionist for your roofing or guttering business "
+    "/signup": ("Start your free trial", "Create your {brand} account and get an AI receptionist for your business "
                 "in about ten minutes. 14 days free.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
     "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),

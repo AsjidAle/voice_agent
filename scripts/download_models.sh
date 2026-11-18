@@ -45,7 +45,7 @@ if [[ " $* " == *" --with-clone "* ]]; then
   fi
 fi
 
-# Speech to text (Parakeet TDT 0.6B v3, int8), voice activity (Silero) and embeddings (bge-small):
+# Speech to text (Parakeet TDT 0.6B v2, int8), voice activity (Silero) and embeddings (bge-small):
 # loading them once caches them in ~/.cache
 VOICE_WARM=0 "$PY" - <<'EOF'
 import onnx_asr

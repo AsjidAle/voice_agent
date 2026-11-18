@@ -106,4 +106,6 @@ def ensure_in_background():
             ensure()
         except Exception:
             log.exception("Couldn't prepare the demo assistant")
+        from . import site_snapshot
+        site_snapshot.refresh()       # the landing page's snapshot needs the demo assistant's key
     threading.Thread(target=run, name="demo-setup", daemon=True).start()

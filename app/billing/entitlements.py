@@ -58,6 +58,12 @@ def status_of(tenant):
     the end of its period once that's passed, count as over."""
     b = billing_of(tenant)
     st, now = b.get("status") or "none", db.now()
+    p = b.get("pause") or {}
+    if p.get("starts_at") and p.get("resumes_at") and st in PAID + ("paused",):
+        if p["starts_at"] <= now < p["resumes_at"]:
+            return "paused"          # nothing billed, nothing but the basic chat until it restarts
+        if now >= p["resumes_at"] and st == "paused":
+            return "active"          # restarted on schedule (the provider's webhook confirms)
     if st == "trialing" and not b.get("subscription_id") and b.get("trial_ends_at") and b["trial_ends_at"] < now:
         return "none"
     if st in PAID and b.get("cancel_at_period_end") and (b.get("provider") or "manual") == "manual" \

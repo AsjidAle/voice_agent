@@ -64,7 +64,7 @@
       return;
     }
     var s = document.createElement("script");
-    s.src = "/widget.js";
+    s.src = "/widget.js?v=" + Date.now();   // always the latest widget while trying it out
     s.async = true;
     s.setAttribute("data-agent", key);
     s.setAttribute("data-no-ping", "");   // trying it here shouldn't count as installed

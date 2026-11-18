@@ -28,6 +28,7 @@ voice_clones = db.voice_clones      # the owner's cloned voice + consent record 
 usage = db.usage                    # per tenant per day: messages, call_seconds (app/security.py)
 security_events = db.security_events  # blocked / limited requests, aggregated per day
 handovers = db.handovers            # conversations handed to a person on the team (app/handover.py)
+platform_settings = db.platform_settings  # platform-wide rules set in /platform/, e.g. "questions" (app/questions.py)
 
 
 def now():

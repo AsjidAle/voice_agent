@@ -133,7 +133,7 @@ def owned(coll, item_id, tenant):
 # ---------- request models ----------
 
 class TenantIn(BaseModel):
-    website: str
+    website: str | None = None          # optional: they can add it later in Settings, and it's read then
     name: str | None = None
     region: Literal["uk", "us"] = "uk"
     email: str | None = PField(None, max_length=200)      # optional: the owner's login (else the sk_ key only)
@@ -194,13 +194,18 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
     if need_code and not (config.ADMIN_BOOTSTRAP_TOKEN and secrets.compare_digest(
             x_bootstrap_token, config.ADMIN_BOOTSTRAP_TOKEN)):
         raise HTTPException(401, "Invalid bootstrap token")
-    website, host = normalise_website(body.website)
+    if (body.website or "").strip():
+        website, host = normalise_website(body.website)
+    else:
+        website, host = None, None
+        if not (body.name or "").strip():
+            raise HTTPException(422, "Add your business name, or your website so we can read it for you")
     admin_token, admin_hash = security.new_admin_token()
     tenant = {
         "_id": db.new_id("t"),
         "name": (body.name or "").strip() or None,   # None lets the crawl fill in the real name
         "website": website,
-        "domains": domains_for(host),
+        "domains": domains_for(host) if host else [],
         "region": body.region,
         "vertical": "roofing_guttering",
         "public_key": "pk_" + secrets.token_urlsafe(18),
@@ -237,7 +242,10 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
             billing.on_tenant_created(tenant)   # trial plan, referral attribution
         except Exception:
             log.exception("billing hook failed for %s", tenant["_id"])
-    job_id, message = start_job(tenant["_id"], "start_crawl")
+    if website:
+        job_id, message = start_job(tenant["_id"], "start_crawl")
+    else:
+        job_id, message = None, "Add your website in Settings whenever you're ready and we'll read it."
     return {"tenant_id": tenant["_id"], "admin_token": admin_token, "session": session,
             "public_key": tenant["public_key"], "job_id": job_id, "message": message}
 
@@ -253,7 +261,8 @@ def me(request: Request, tenant=Depends(tenant_for_admin)):
         leads=db.leads.count_documents({"tenant_id": tid}),
         leads_new=db.leads.count_documents({"tenant_id": tid, "status": {"$in": [None, "new"]}}),
         conversations=db.conversations.count_documents({"tenant_id": tid}),
-        review=len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or []),
+        review=len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or [])
+        + len(_questions().knowledge_status(tenant)["missing"]),   # plus required facts not filled in yet
         handover_waiting=db.handovers.count_documents({"tenant_id": tid, "status": "waiting"}),
     )
     host = urlparse(tenant.get("website") or "").hostname or ""
@@ -414,7 +423,8 @@ def overview(days: int = 7, tenant=Depends(tenant_for_admin)):
     numbers = ((tenant.get("forwarding") or {}).get("numbers") or {})
     seen = db.conversations.find_one({"tenant_id": tid, "channel": {"$in": ["chat", "voice", "web_call"]}}, {"_id": 1})
     checklist = [
-        {"key": "website", "label": "Read your website", "done": pages > 0, "href": "#/progress"},
+        {"key": "website", "label": "Read your website" if tenant.get("website") else "Add your website",
+         "done": pages > 0, "href": "#/progress" if tenant.get("website") else "#/settings"},
         {"key": "profile", "label": "Check your business profile", "done": pages > 0 and review == 0, "href": "#/profile",
          "note": f"{review} to review" if review else None},
         {"key": "answers", "label": "Approve your answers", "href": "#/answers",
@@ -516,9 +526,12 @@ def schema(region="uk"):
 @router.get("/api/admin/profile")
 def get_profile(tenant=Depends(tenant_for_admin)):
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
+    from .. import questions
+    values = {k: (v or {}).get("value") for k, v in (doc.get("fields") or {}).items()}
     return {"fields": out(doc.get("fields") or {}), "review": out(doc.get("review") or []),
             "updated_at": out(doc.get("updated_at")), "region": tenant.get("region") or "uk",
-            "schema": schema(tenant.get("region") or "uk")}
+            "schema": schema(tenant.get("region") or "uk"),
+            "knowledge": questions.knowledge_status(tenant, values)}   # mandatory facts and which are missing
 
 
 @router.patch("/api/admin/profile")
@@ -901,6 +914,12 @@ def run_eval(tenant_id):
 @router.post("/api/admin/publish")
 def publish(body: PublishIn | None = None, tenant=Depends(tenant_for_admin)):
     tid = tenant["_id"]
+    from .. import questions
+    missing = questions.knowledge_status(tenant)["missing"]
+    if missing:   # never overridable: these are the facts the assistant would otherwise have to guess
+        return {"published": False, "blocked": True, "missing": missing, "kb_version": tenant.get("kb_version", 0),
+                "message": "Fill in these required details in your Business profile first, so your assistant "
+                           "never has to guess them: " + ", ".join(m["label"] for m in missing) + "."}
     ev = run_eval(tid)
     force = bool(body and body.force)
     if ev.get("error") and not force:
@@ -961,3 +980,24 @@ def verify(tenant=Depends(tenant_for_admin)):
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"verified": True}})
     msg = None if ok else "We couldn't find the meta tag on your home page yet."
     return {"verified": ok or bool(tenant.get("verified")), "message": msg}
+
+
+# ---------- caller questions (app/questions.py) ----------
+
+def _questions():
+    from .. import questions
+    return questions
+
+@router.get("/api/admin/questions")
+def get_questions(tenant=Depends(tenant_for_admin)):
+    from .. import questions
+    return questions.caller_view(tenant)
+
+
+@router.put("/api/admin/questions")
+def put_questions(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+    from .. import questions
+    try:
+        return questions.save_tenant(tenant, body.get("caller"), body.get("custom"))
+    except ValueError as e:
+        raise HTTPException(422, str(e))

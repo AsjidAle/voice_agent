@@ -34,13 +34,16 @@ EMBED_MODEL = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 BANK_MATCH_MIN = float(os.environ.get("BANK_MATCH_MIN", "0.86"))   # Answer Bank: strong match
 CHUNK_MATCH_MIN = float(os.environ.get("CHUNK_MATCH_MIN", "0.62"))  # below this, don't ask the LLM
 
-CRAWL_MAX_PAGES = int(os.environ.get("CRAWL_MAX_PAGES", "150"))
+# Read the whole site; this is only a safety cap so a huge site (or a link trap) can't crawl forever.
+CRAWL_MAX_PAGES = int(os.environ.get("CRAWL_MAX_PAGES", "1000"))
 CRAWL_DELAY_S = float(os.environ.get("CRAWL_DELAY_S", "0.5"))
 CRAWL_USER_AGENT = os.environ.get("CRAWL_USER_AGENT", "VoiceAgentBot/0.1 (+site owner requested this crawl)")
 
 KOKORO_MODEL = MODELS_DIR / "kokoro-v1.0.onnx"
 KOKORO_VOICES = MODELS_DIR / "voices-v1.0.bin"
-STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v3")
+# English-only v2: more accurate on names and postcodes than multilingual v3, and never drifts into another
+# language on noise. Set STT_MODEL=nemo-parakeet-tdt-0.6b-v3 for non-English businesses.
+STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v2")
 
 # Notifications. Unset means log-only (the message is stored in `outbox` and printed).
 SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587

@@ -112,7 +112,7 @@ The script is safe to re-run: files already present are skipped. What it fetches
 | Kokoro-82M (ONNX) + voices | Text to speech | 340 MB | `models/kokoro-v1.0.onnx`, `models/voices-v1.0.bin` | Apache-2.0 |
 | Qwen3-1.7B Q4_K_M (GGUF) | AI answers (default LLM) | 1.1 GB | `models/llm/` | Apache-2.0 |
 | Qwen3-4B-Instruct-2507 Q4_K_M | Optional bigger LLM | 2.5 GB | `models/llm/` | Apache-2.0 |
-| Parakeet TDT 0.6B v3 (int8 ONNX) | Speech to text | ~700 MB | `~/.cache` | CC-BY-4.0 |
+| Parakeet TDT 0.6B v2 (int8 ONNX, English) | Speech to text | ~700 MB | `~/.cache` | CC-BY-4.0 |
 | Silero VAD | Detects when callers speak | 2 MB | `~/.cache` | MIT |
 | bge-small-en-v1.5 | Search / matching questions | 130 MB | `~/.cache` | MIT |
 | OpenVoice v2 converter (ONNX) | Optional voice cloning | 130 MB | `models/openvoice/` | MIT |

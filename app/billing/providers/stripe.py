@@ -18,7 +18,7 @@ from . import Provider, ProviderError, WebhookError, http, signed, success_url
 API = "https://api.stripe.com/v1"
 TOLERANCE_S = 300
 STATUS = {"trialing": "trialing", "active": "active", "past_due": "past_due", "unpaid": "past_due",
-          "canceled": "canceled", "incomplete_expired": "canceled", "paused": "canceled"}
+          "canceled": "canceled", "incomplete_expired": "canceled", "paused": "paused"}
 
 
 def form(data, prefix=""):
@@ -157,6 +157,18 @@ class Stripe(Provider):
         self._call("POST", f"/subscriptions/{tenant['billing']['subscription_id']}", {"cancel_at_period_end": on})
         return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.cancel" if on else "local.resume",
                  "tenant_id": tenant["_id"], "cancel_at_period_end": on}]
+
+    def pause(self, tenant, starts_at, resumes_at):
+        # invoices are voided until resumes_at; the period already paid for carries on until starts_at
+        self._call("POST", f"/subscriptions/{tenant['billing']['subscription_id']}",
+                   {"pause_collection": {"behavior": "void", "resumes_at": int(resumes_at.timestamp())}})
+        return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.pause", "tenant_id": tenant["_id"],
+                 "pause": {"starts_at": starts_at, "resumes_at": resumes_at}}]
+
+    def unpause(self, tenant):
+        self._call("POST", f"/subscriptions/{tenant['billing']['subscription_id']}", {"pause_collection": ""})
+        return [{"id": db.new_id("local"), "type": "subscription.updated", "raw_type": "local.unpause",
+                 "tenant_id": tenant["_id"], "pause": None}]
 
     def cancel(self, tenant):
         return self._set_cancel(tenant, True)

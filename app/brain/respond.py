@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, config, db, embed, handover, llm, notify
+from .. import booking, config, db, embed, handover, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
 
@@ -57,10 +57,13 @@ _NO = re.compile(r"^\s*(no|nope|nah|not (now|really|yet)|no thanks?|i'?m (ok|goo
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
 _CANCEL = re.compile(r"\b(cancel|stop|never ?mind|forget it|start again|not interested)\b", re.I)
 # "sorry?", "what?", "say that again": they didn't catch the question, so ask it again
-_REPEAT = re.compile(r"^\s*(sorry|pardon( me)?|what|eh|huh|come again|say (that|it) again|repeat( that)?( please)?|"
-                     r"(sorry,? )?i didn'?t (catch|hear|get) (that|you|it))[\s?!.,]*(please)?[\s?!.]*$", re.I)
+_REPEAT_PFX = r"(sorry|pardon( me)?|excuse me|what|eh|huh)"
+_REPEAT_ASK = (r"(what( was that| did you (just )?say)|come again|(can|could|would) you (please )?(say|repeat) (that|it)"
+               r"( again)?( for me)?|say (that|it) again|say again|repeat( that| it)?|"
+               r"i didn'?t (catch|hear|get|understand) (that|you|it|what you said))")
+_REPEAT = re.compile(rf"^\s*(({_REPEAT_PFX}[\s,?!.]*)?{_REPEAT_ASK}|{_REPEAT_PFX})[\s?!.,]*(please)?[\s?!.]*$", re.I)
 # words that are never someone's name (answers like "sorry", "ok", "yes", "hello" to "Can I take your name?")
-_NOT_A_NAME = {"sorry", "pardon", "what", "why", "who", "huh", "eh", "hello", "hi", "hey", "hiya", "ok", "okay", "yes",
+_NOT_A_NAME = {"name", "names", "named", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "sorry", "pardon", "what", "why", "who", "huh", "eh", "hello", "hi", "hey", "hiya", "ok", "okay", "yes",
                "yeah", "yep", "no", "nope", "nah", "thanks", "thank", "please", "sure", "fine", "cool", "hmm", "um",
                "uh", "er", "erm", "nothing", "none", "maybe", "idk", "lol", "test", "testing", "asap", "now", "quote",
                "leak", "help", "urgent", "roof", "gutter", "gutters", "why?", "anyone", "someone", "here"}
@@ -888,7 +891,8 @@ class _Turn:
         if pending in _REFUSABLE and _REFUSE.search(self.text):
             return self.declined(pending)
         if pending in _WHY_NEEDED and _WHY.search(self.text):   # "why do you need my number?"
-            return _reply(f"{_WHY_NEEDED[pending]} {self.question(pending)}", "flow")
+            skip = "" if self.required(pending) or pending not in ("heard_from",) else " You can skip it."
+            return _reply(f"{_WHY_NEEDED[pending]}{skip} {self.question(pending)}", "flow")
         if pending == "preferred_time" and st.get("slots"):
             r = self.slot_turn()  # before the question check: "Can we do Tuesday?" is an answer here
             if r:
@@ -929,6 +933,11 @@ class _Turn:
                 # keep what they said and move on (but never store a non-answer as their name)
                 st["lead"][pending] = "not sure" if pending == "name" else self.text[:80]
             got.add(pending)
+        if pending in got and st["lead"].get(pending) == "not sure" and pending not in _NOT_SURE_OK and self.required(pending) \
+                and pending not in st.setdefault("pressed", []):
+            st["pressed"].append(pending)                  # required: say why and ask once more, then accept it
+            del st["lead"][pending]
+            return _reply(f"{self.why_needed(pending)} {self.question(pending)}", "flow")
         st["retries"] = 0
         if "postcode" in got:
             status, what = pack.area_status(st["lead"]["postcode"], self.fields.get("service_area"), self.region)
@@ -961,8 +970,18 @@ class _Turn:
             return _reply("That's fine, I won't take any details. If you'd like the team to help, "
                           + (f"you can call them on {phone}, or " if phone else "")
                           + "just tell me here whenever you're ready. Is there anything else I can help with?", "flow")
+        if self.required(key) and key not in st.setdefault("pressed", []):
+            st["pressed"].append(key)
+            return _reply(f"{self.why_needed(key)} {self.question(key)}", "flow")
         lead[key] = "not given"
         return self.next_question("No problem.")
+
+    def required(self, key):
+        """Must we press for this one? Lead details follow the business's settings (app/questions.py)."""
+        return (self.state.get("kind") or "lead") == "lead" and questions.is_required(self.tenant, key, self.kind == "voice")
+
+    def why_needed(self, key):
+        return _WHY_NEEDED.get(key) or "The team will need that to help you properly."
 
     def interpret(self, key):
         """Ask the local AI what an unclear reply means. -> ("answer", text) | ("refuse"|"question", None) | (None, None).
@@ -1014,6 +1033,8 @@ class _Turn:
         return None
 
     def question(self, key):
+        if key.startswith(questions.CUSTOM_PREFIX):          # the business's own question (app/questions.py)
+            return questions.custom_text(self.tenant, key) or "Is there anything else the team should know?"
         spec = next(q for q in pack.QUALIFY_FIELDS if q["key"] == key)
         if key == "job" and self.state.get("kind") == "message":
             return "And what would you like me to pass on?"
@@ -1021,9 +1042,10 @@ class _Turn:
 
     def next_question(self, prefix="", path="flow", answer_id=None):
         st = self.state
-        needed = pack.QUALIFY_SETS[st.get("kind") or "lead"]
-        if st.get("kind") == "lead" and self.kind == "voice":
-            needed = [k for k in needed if k not in ("heard_from", "storeys")]  # keep calls short
+        if (st.get("kind") or "lead") == "lead":   # the platform's rules + this business's choices (app/questions.py)
+            needed = [k for k, _ in questions.lead_questions(self.tenant, voice=self.kind == "voice")]
+        else:                                      # emergencies and messages keep their short fixed sets
+            needed = pack.QUALIFY_SETS[st["kind"]]
         for key in needed:
             if key == "address" and st["lead"].get("postcode") and self.kind == "chat" and st["kind"] != "emergency":
                 continue
@@ -1148,6 +1170,7 @@ class _Turn:
             return lead_id
         doc = {"_id": lead_id, "tenant_id": self.tenant["_id"], "conversation_id": self.conv["_id"],
                "channel": self.channel, "fields": dict(lead), "urgency": urgency, "summary": summary,
+               "questions": {k: questions.custom_text(self.tenant, k) for k in lead if k.startswith(questions.CUSTOM_PREFIX)},
                "created_at": db.now(), "notified_at": None}
         db.leads.insert_one(doc)
         self.conv["lead_id"], self.conv["outcome"] = lead_id, "lead"
@@ -1159,7 +1182,7 @@ class _Turn:
     def notify(self, subject, summary, lead, sms=True, urgent=False):
         if self.dry:
             return
-        body = summary + "\n\n" + "\n".join(f"{k}: {v}" for k, v in lead.items()) + \
+        body = summary + "\n\n" + "\n".join(f"{k}: {v}" for k, v in questions.lead_labels(self.tenant, lead).items()) + \
             f"\n\nConversation: {self.conv['_id']} ({self.channel})"
         notify.send(self.tenant, "email", self.fields.get("email"), subject, body)
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")
@@ -1202,6 +1225,7 @@ def _outside_only(text):
 _ACK = re.compile(r"^\s*(ok(ay)?|alright|all right|right|cool|sure|fine|great|thanks|thank you|cheers|ta|nice|got it|"
                   r"understood|noted|perfect|lovely|brilliant)[\s!.,]*$", re.I)
 # details people may decline; "no" to "Is it an insurance claim?" is an answer, not a refusal
+_NOT_SURE_OK = {"insurance"}   # questions that offer "not sure" as an answer: never pressed for more
 _REFUSABLE = {"name", "phone", "email", "postcode", "address", "heard_from"}
 _REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather not|rather not|prefer not|i'?d prefer not|"
                      r"i (would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
@@ -1214,7 +1238,7 @@ _WHY_NEEDED = {
     "email": "It's only so the team can get back to you about the job.",
     "postcode": "It helps the team check you're in their area and plan the visit.",
     "address": "It's so the team can find the property when they visit.",
-    "heard_from": "It just helps the business know how people find them. You can skip it.",
+    "heard_from": "It just helps the business know how people find them.",
 }
 _FIELD_WORDS = {"phone": "phone number", "postcode": "postcode", "email": "email", "name": "name",
                 "storeys": "number of storeys", "property_type": "property type"}

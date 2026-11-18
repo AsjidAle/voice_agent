@@ -88,15 +88,20 @@
     ".wrap.left .launch{right:auto;left:20px}.wrap.left .panel{right:auto;left:20px}",
     ".logo{width:34px;height:34px;flex:none;border-radius:8px;object-fit:contain;background:#fff;padding:2px}",
     ".callov{position:absolute;inset:0;z-index:2;background:var(--bg)}",
-    "button:focus-visible,input:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}",
+    // focus shows in the business's own colour (no browser/yellow outline); still clearly visible for keyboard users
+    "button:focus-visible{outline:2px solid var(--c);outline-offset:2px}",
+    "input:focus,input:focus-visible{outline:none}",
     ".panel{position:fixed;right:20px;bottom:92px;width:370px;max-width:calc(100vw - 40px);height:560px;max-height:calc(100vh - 120px);background:var(--bg);border:1px solid var(--bd);border-radius:16px;box-shadow:0 12px 40px var(--sh);display:flex;flex-direction:column;overflow:hidden;transition:opacity .15s,transform .15s}",
     ".panel[hidden]{display:none}",
     ".head{background:var(--c);color:var(--ct);padding:14px 16px;display:flex;align-items:center;gap:10px}",
     ".head b{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis}",
     ".head small{display:block;font-weight:400;opacity:.85;font-size:12px}",
     ".x{flex:none;background:transparent;border:0;color:var(--ct);cursor:pointer;padding:6px;border-radius:6px;display:flex}",
-    ".x.call{border:1.5px solid currentColor;border-radius:999px;padding:5px 10px;gap:5px;align-items:center;font-size:13px;font-weight:600}",
-    ".x.call svg{width:16px;height:16px}",
+    // Call: a soft frosted pill that sits in the header (no outline ring)
+    ".x.call{height:32px;border:0;border-radius:999px;padding:0 13px 0 5px;gap:7px;align-items:center;font-size:13px;font-weight:600;letter-spacing:.01em;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background .15s}",
+    ".x.call:hover{background:rgba(255,255,255,.26)}",
+    ".x.call svg{width:14px;height:14px;box-sizing:content-box;padding:6px;border-radius:50%;background:var(--ct);color:var(--c)}",
+    ".x:not(.call):hover{background:rgba(255,255,255,.14)}",
     ".x svg{width:20px;height:20px}",
     ".log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45}",
     ".m{max-width:85%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}",
@@ -121,20 +126,35 @@
     // dark brand colours (navy, black) vanish on a dark panel: keep the brand on the border only
     ".wrap.dark .chip{color:var(--fg)}",
     "@media (prefers-color-scheme:dark){.wrap.auto .chip{color:var(--fg)}}",
+    ".m.user.live .dots i{background:currentColor}.m.user.live.finishing{opacity:.8}",
+    ".caret{display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-2px;background:currentColor;animation:b 1s infinite}",
     ".dots{display:inline-flex;gap:4px}.dots i{width:6px;height:6px;border-radius:50%;background:var(--mut);animation:b 1s infinite}",
     ".dots i:nth-child(2){animation-delay:.15s}.dots i:nth-child(3){animation-delay:.3s}",
     "@keyframes b{0%,80%,100%{opacity:.3}40%{opacity:1}}",
     ".bar{display:flex;gap:6px;padding:10px;border-top:1px solid var(--bd);align-items:center}",
-    ".bar input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:999px;padding:10px 14px;font-size:15px}",
+    ".bar input{flex:1;min-width:0;border:1px solid var(--bd);background:var(--bg);color:var(--fg);border-radius:999px;padding:10px 14px;font-size:15px;transition:border-color .15s,box-shadow .15s;-webkit-appearance:none;appearance:none}",
+    ".bar input::placeholder{color:var(--mut);opacity:1}",
+    ".bar input:hover{border-color:color-mix(in srgb,var(--c) 45%,var(--bd))}",
+    ".bar input:focus{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}",
     ".ib{width:40px;height:40px;flex:none;border-radius:50%;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;background:var(--bub);color:var(--fg)}",
     ".ib.send{background:var(--c);color:var(--ct)}",
     ".ib svg{width:20px;height:20px}",
-    ".ib[aria-pressed=true]{background:#d93025;color:#fff;animation:p 1.2s infinite}",
+    // recording: the mic becomes the send button; the input turns into a recording bar
+    ".ib[aria-pressed=true]{background:var(--c);color:var(--ct)}",
+    ".recbar{flex:1;min-width:0;display:none;align-items:center;gap:10px;height:42px;padding:0 12px 0 5px;border-radius:999px;background:var(--bub)}",
+    ".bar.rec .recbar{display:flex}.bar.rec input,.bar.rec .send{display:none}",
+    ".rb-x{width:32px;height:32px;flex:none;border:0;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;background:transparent;color:var(--mut)}",
+    ".rb-x:hover{background:color-mix(in srgb,var(--fg) 8%,transparent);color:var(--fg)}.rb-x svg{width:18px;height:18px}",
+    ".rb-dot{width:8px;height:8px;flex:none;border-radius:50%;background:#e5484d;animation:b 1.4s infinite}",
+    ".rb-t{flex:none;font-size:13px;font-variant-numeric:tabular-nums;color:var(--fg);min-width:32px}",
+    ".rb-w{flex:1;min-width:0;height:26px;display:flex;align-items:center;justify-content:flex-end;gap:2px;overflow:hidden}",
+    ".rb-w i{flex:none;width:3px;height:4px;border-radius:2px;background:var(--c);opacity:.85;transition:height .08s linear}",
+    ".m.user.live.waiting{opacity:.7;font-style:italic}",
     "@keyframes p{50%{box-shadow:0 0 0 6px rgba(217,48,37,.25)}}",
     ".ib:disabled{opacity:.5;cursor:default}",
     ".foot{font-size:11px;color:var(--mut);text-align:center;padding:0 0 8px}",
-    ".rc{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.35)}",
-    ".rc-card{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:14px;padding:18px;max-width:300px;box-shadow:0 12px 40px var(--sh)}",
+    ".rc{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,12,24,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}",
+    ".rc-card{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(0,0,0,.45)}",
     ".rc-card b{display:block;font-size:16px;margin-bottom:6px}.rc-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.45}",
     ".rc-row{display:flex;gap:8px;justify-content:flex-end}",
     ".rc-row button{font:inherit;font-size:14px;border-radius:999px;padding:8px 14px;cursor:pointer;border:1px solid var(--bd);background:var(--bg);color:var(--fg)}",
@@ -215,8 +235,7 @@
     go.onclick = function () { state.call = null; state.history = []; location.reload(); };
     box.addEventListener("keydown", function (e) { if (e.key === "Escape") stay.onclick(); });
     row.appendChild(stay); row.appendChild(go); card.appendChild(row); box.appendChild(card);
-    if (!state.open) toggle(true);
-    ui.panel.appendChild(box);
+    ui.panel.parentNode.appendChild(box);   // over the whole page, not inside the chat panel
     ui.confirm = box;
     stay.focus();
   }
@@ -273,7 +292,17 @@
       ui.mic = el("button", "ib"); ui.mic.type = "button"; ui.mic.innerHTML = ICON.mic;
       ui.mic.setAttribute("aria-label", "Talk: press to start, press again to send");
       ui.mic.setAttribute("aria-pressed", "false");
+      ui.recbar = el("div", "recbar");
+      ui.recX = el("button", "rb-x"); ui.recX.type = "button"; ui.recX.innerHTML = ICON.close || "×";
+      ui.recX.setAttribute("aria-label", "Cancel recording");
+      ui.recT = el("span", "rb-t", "0:00");
+      ui.recW = el("span", "rb-w");
+      for (var bi = 0; bi < 32; bi++) ui.recW.appendChild(el("i"));
+      ui.recbar.appendChild(ui.recX); ui.recbar.appendChild(el("span", "rb-dot")); ui.recbar.appendChild(ui.recT); ui.recbar.appendChild(ui.recW);
+      ui.recX.addEventListener("click", function () { stopRec(true); });
+      form.appendChild(ui.recbar);
       form.appendChild(ui.mic);
+      ui.form = form;
     }
     ui.send = el("button", "ib send"); ui.send.type = "submit";
     ui.send.setAttribute("aria-label", "Send"); ui.send.innerHTML = ICON.send;
@@ -291,7 +320,10 @@
 
     ui.launch.addEventListener("click", function () { toggle(!state.open); });
     ui.close.addEventListener("click", function () { toggle(false); });
-    ui.panel.addEventListener("keydown", function (e) { if (e.key === "Escape") toggle(false); });
+    ui.panel.addEventListener("keydown", function (e) {
+      if (e.key !== "Escape") return;
+      if (state.recorder) { e.stopPropagation(); stopRec(true); } else toggle(false);
+    });
     form.addEventListener("submit", function (e) { e.preventDefault(); sendText(ui.input.value); });
     if (ui.mic) bindMic(ui.mic);
     if (ui.call) ui.call.addEventListener("click", startCall);
@@ -453,11 +485,11 @@
     } else if (!on && ui.typing) { ui.typing.remove(); ui.typing = null; }
   }
 
-  function setBusy(on) {
+  function setBusy(on, quiet) {
     state.busy = on;
     ui.send.disabled = on;
     if (ui.mic && !state.recorder) ui.mic.disabled = on;
-    typing(on);
+    typing(on && !quiet);   // quiet: busy with the visitor's own voice message, so no "assistant typing" dots
   }
 
   function showReply(res) {
@@ -652,60 +684,138 @@
     navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
       var mime = pickMime();
       var rec = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
-      var parts = [];
-      rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+      var parts = [], type = rec.mimeType || mime || "audio/webm";
+      liveStart();
+      rec.ondataavailable = function (e) {
+        if (e.data && e.data.size) parts.push(e.data);
+        if (state.recorder === rec) liveUpdate(new Blob(parts, { type: type }));
+      };
       rec.onstop = function () {
         stream.getTracks().forEach(function (t) { t.stop(); });
-        var blob = new Blob(parts, { type: rec.mimeType || mime || "audio/webm" });
-        if (blob.size > 1000) sendVoice(blob); else ui.status.textContent = "Recording too short";
+        recUI(false);
+        if (rec._cancel) { liveEnd(); ui.status.textContent = "Recording cancelled"; return; }
+        var blob = new Blob(parts, { type: type });
+        if (blob.size > 1000) sendVoice(blob);
+        else { liveEnd(); ui.status.textContent = "Recording too short"; }
       };
       state.recorder = rec;
-      rec.start();
+      rec.start(500);           // a chunk every half second, so the words appear while they're spoken
+      recUI(true, stream);
       ui.mic.setAttribute("aria-pressed", "true");
       ui.status.textContent = "Listening. Press the mic again to send.";
       state.recTimer = setTimeout(stopRec, 30000);
     }).catch(function () {
+      liveEnd();
       addNote("Microphone not available. You can type instead.");
     });
   }
 
-  function stopRec() {
+  // The visitor's own bubble, filled in as they talk: dots until the first words arrive.
+  function liveStart() {
+    liveEnd();
+    ui.live = el("div", "m user live waiting", "Listening…");
+    ui.live.setAttribute("aria-live", "polite");
+    ui.log.appendChild(ui.live); scroll();
+    state.liveSeq = (state.liveSeq || 0) + 1;
+    state.liveBusy = false;
+  }
+  function liveText(text) {
+    if (!ui.live) return;
+    ui.live.classList.remove("waiting");
+    ui.live.textContent = text;
+    var c = el("span", "caret"); ui.live.appendChild(c);
+    scroll();
+  }
+  function liveUpdate(blob) {
+    if (state.liveBusy || !ui.live || blob.size < 600) return;
+    state.liveBusy = true;
+    var seq = state.liveSeq, ext = /ogg/.test(blob.type) ? "ogg" : /mp4/.test(blob.type) ? "m4a" : "webm";
+    var fd = new FormData(); fd.append("audio", blob, "speech." + ext);
+    req("/transcribe/live", { method: "POST", body: fd }, 8000).then(function (res) {
+      var t = ((res && res.transcript) || "").trim();
+      if (t && seq === state.liveSeq && state.recorder) liveText(t);
+    }).catch(function () {}).then(function () { if (seq === state.liveSeq) state.liveBusy = false; });
+  }
+  function liveEnd() { if (ui.live) { ui.live.remove(); ui.live = null; } state.liveSeq = (state.liveSeq || 0) + 1; }
+
+  function stopRec(cancel) {
     clearTimeout(state.recTimer);
     var rec = state.recorder;
     state.recorder = null;
     if (ui.mic) ui.mic.setAttribute("aria-pressed", "false");
-    if (rec && rec.state !== "inactive") rec.stop();
+    if (rec) rec._cancel = !!cancel;
+    if (rec && rec.state !== "inactive") rec.stop(); else recUI(false);
   }
 
+  // Recording bar: timer + a live level meter from the microphone (no audio leaves for this part).
+  function recUI(on, stream) {
+    var r = state.recui || {};
+    if (r.tick) clearInterval(r.tick);
+    if (r.raf) cancelAnimationFrame(r.raf);
+    if (r.ctx) { try { r.ctx.close(); } catch (e) { /* ignore */ } }
+    state.recui = null;
+    if (!ui.form) return;
+    ui.form.classList.toggle("rec", !!on);
+    ui.mic.innerHTML = on ? ICON.send : ICON.mic;
+    ui.mic.setAttribute("aria-label", on ? "Send voice message" : "Talk: press to start, press again to send");
+    if (!on) { if (!ui.input.disabled) ui.input.focus({ preventScroll: true }); return; }
+    var started = Date.now(), bars = ui.recW.children;
+    for (var i = 0; i < bars.length; i++) bars[i].style.height = "4px";
+    r = state.recui = {};
+    ui.recT.textContent = "0:00";
+    r.tick = setInterval(function () {
+      var sec = Math.floor((Date.now() - started) / 1000);
+      ui.recT.textContent = Math.floor(sec / 60) + ":" + ("0" + (sec % 60)).slice(-2);
+    }, 250);
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      r.ctx = new AC();
+      var an = r.ctx.createAnalyser(); an.fftSize = 512;
+      r.ctx.createMediaStreamSource(stream).connect(an);
+      var buf = new Uint8Array(an.fftSize), last = 0;
+      (function draw(t) {
+        r.raf = requestAnimationFrame(draw);
+        if (t - last < 70) return;           // ~14 updates a second: a calm, readable meter
+        last = t;
+        an.getByteTimeDomainData(buf);
+        var peak = 0;
+        for (var k = 0; k < buf.length; k++) peak = Math.max(peak, Math.abs(buf[k] - 128));
+        var h = Math.max(4, Math.min(26, 4 + peak / 128 * 60));
+        // shift the bars left and add the newest level on the right
+        for (var j = 0; j < bars.length - 1; j++) bars[j].style.height = bars[j + 1].style.height;
+        bars[bars.length - 1].style.height = h + "px";
+      })(0);
+    } catch (e) { /* no meter: the timer still shows it's recording */ }
+  }
+
+  // A voice message in the chat: we turn it into text, show it at once as the visitor's message, then
+  // send it like typed text. The reply is text only; spoken replies are for calls (the Call button).
   function sendVoice(blob) {
     var ext = /ogg/.test(blob.type) ? "ogg" : /mp4/.test(blob.type) ? "m4a" : "webm";
     var fd = new FormData();
     fd.append("audio", blob, "speech." + ext);
-    if (state.conv) fd.append("conversation_id", state.conv);
-    fd.append("visitor_id", state.visitor);
-    setBusy(true);
-    // a slow reply (new answer being spoken) gets the pre-recorded filler so there's no silence
-    var filler = null;
-    var fillerTimer = state.fillerUrl ? setTimeout(function () {
-      filler = new Audio(state.fillerUrl);
-      state.audio = filler;
-      filler.play().catch(function () {});
-    }, 700) : null;
-    req("/voice", { method: "POST", body: fd }, 60000).then(function (res) {
-      clearTimeout(fillerTimer);
-      typing(false);
-      if (res.transcript) addMsg("user", res.transcript);
-      showReply(res);
-      var urls = [abs(res.audio_url)].filter(Boolean);
-      if (filler && state.audio === filler && !filler.ended) {
-        filler.onended = function () { if (state.audio === filler) playQueue(urls); };
-      } else {
-        playQueue(urls);
+    clearChips();
+    setBusy(true, true);
+    if (!ui.live) liveStart();
+    state.liveSeq++;                      // ignore any live result still in flight
+    ui.live.classList.add("finishing");
+    if (ui.live.classList.contains("waiting")) ui.live.innerHTML = '<span class="dots"><i></i><i></i><i></i></span>';
+    else { var cr = ui.live.querySelector(".caret"); if (cr) cr.remove(); }
+    req("/transcribe", { method: "POST", body: fd }, 30000).then(function (res) {
+      var text = ((res && res.transcript) || "").trim();
+      liveEnd();
+      if (!text) {
+        addNote("Sorry, I didn't catch that. Try again, or type your message.");
+        setBusy(false);
+        return;
       }
+      addMsg("user", text);               // your words first...
+      doChat(text);                       // ...then the assistant's dots and its reply (text only)
     }).catch(function (e) {
-      clearTimeout(fillerTimer);
+      liveEnd();
+      setBusy(false);
       showError(e, function () { sendVoice(blob); });
-    }).then(function () { setBusy(false); });
+    });
   }
 
   function loadFiller() {

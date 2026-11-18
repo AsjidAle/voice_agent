@@ -8,7 +8,7 @@ from typing import Any, Literal
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import accounts, config, db, security
+from .. import accounts, config, db, security, site_snapshot
 from ..auth import platform_admin
 from ..billing import coupons, credits, entitlements, plans, providers, referrals, service, store
 from .admin import VOICES, default_forwarding, domains_for, normalise_website, out, start_job
@@ -741,6 +741,7 @@ def list_plans(user=Depends(platform_admin)):
 def create_plan(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
     p = plans.create(body, tenant_id=body.get("tenant_id") or None)
     audit(user, "plan.create", p["_id"], {"name": p["name"], "price": p["price"]})
+    site_snapshot.refresh()   # the landing page shows prices from the snapshot
     return out(_plan_row(p))
 
 
@@ -760,6 +761,7 @@ def update_plan(plan_id: str, body: dict[str, Any] = Body(...), user=Depends(pla
         for t in db.tenants.find({"billing.plan_id": plan_id}, {"_id": 1}):
             entitlements.sync_seats(t["_id"])
     audit(user, "plan.update", plan_id, {k: v for k, v in fields.items()})
+    site_snapshot.refresh()   # the landing page shows prices from the snapshot
     return out(_plan_row(store.plans.find_one({"_id": plan_id})))
 
 
@@ -772,10 +774,12 @@ def delete_plan(plan_id: str, user=Depends(platform_admin)):
     if plans.in_use(plan_id) or store.billing_events.find_one({"details.plan_id": plan_id}):
         store.plans.update_one({"_id": plan_id}, {"$set": {"active": False, "updated_at": db.now()}})
         audit(user, "plan.archive", plan_id)
+        site_snapshot.refresh()   # the landing page shows prices from the snapshot
         return {"archived": True}
     store.plans.delete_one({"_id": plan_id})
     entitlements.invalidate(plan_id=plan_id)
     audit(user, "plan.delete", plan_id)
+    site_snapshot.refresh()   # the landing page shows prices from the snapshot
     return {"deleted": True}
 
 
@@ -955,3 +959,27 @@ def audit_log(limit: int = 100, user=Depends(platform_admin)):
 @router.get("/api/platform/events")
 def billing_events(request: Request, limit: int = 100, user=Depends(platform_admin)):
     return out({"events": list(store.billing_events.find().sort("at", -1).limit(max(1, min(limit, 1000))))})
+
+
+# ---------- questions (app/questions.py) ----------
+
+@router.get("/api/platform/questions")
+def get_questions(user=Depends(platform_admin)):
+    from .. import questions
+    from ..industry.fields import field_text
+    p = questions.policy()
+    return out({
+        "caller": [{"key": k, "text": questions.builtin_text(k), "status": s} for k, s in p["caller"].items()],
+        "knowledge": [{"key": k, "label": field_text(k, "uk")[0], "status": s} for k, s in p["knowledge"].items()],
+        "locked": ["name", "phone"], "updated_at": p["updated_at"]})
+
+
+@router.put("/api/platform/questions")
+def put_questions(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    from .. import questions
+    try:
+        questions.save_policy(body.get("caller"), body.get("knowledge"), user["_id"])
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    audit(user, "questions.update", "questions", {"caller": body.get("caller"), "knowledge": body.get("knowledge")})
+    return get_questions(user)

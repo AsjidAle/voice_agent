@@ -86,9 +86,10 @@ class SecurityHeaders:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         if path == "/" or path.startswith(("/admin", "/platform", "/app/", "/login", "/signup", "/reset", "/dashboard")):
             extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
-                      (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()"),
-                      # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
-                      (b"cache-control", b"no-cache")]
+                      (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()")]
+            if path != "/":   # the landing page sets its own short public cache (app/api/landing.py)
+                # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
+                extra.append((b"cache-control", b"no-cache"))
         elif path == "/pay":
             extra += [(b"content-security-policy", _PAY_CSP.encode()), (b"x-frame-options", b"DENY")]
         elif path.startswith("/demo"):

@@ -44,6 +44,23 @@ class Manual(Provider):
         return [{"id": db.new_id("man"), "type": "subscription.updated", "raw_type": "manual.resume",
                  "tenant_id": tenant["_id"], "cancel_at_period_end": False}]
 
+    def pause(self, tenant, starts_at, resumes_at):
+        b = tenant.get("billing") or {}
+        # the paid period carries on after the pause: it renews `resumes_at - starts_at` later than it would have
+        end = b.get("current_period_end")
+        return [{"id": db.new_id("man"), "type": "subscription.updated", "raw_type": "manual.pause", "tenant_id": tenant["_id"],
+                 "pause": {"starts_at": starts_at, "resumes_at": resumes_at},
+                 "current_period_end": (end + (resumes_at - starts_at)) if end else None}]
+
+    def unpause(self, tenant):
+        b = tenant.get("billing") or {}
+        p, now, end = b.get("pause") or {}, db.now(), b.get("current_period_end")
+        ev = {"id": db.new_id("man"), "type": "subscription.updated", "raw_type": "manual.unpause", "tenant_id": tenant["_id"], "pause": None}
+        if p.get("starts_at") and end:     # give back the unused part of the pause
+            unused = p["resumes_at"] - max(now, p["starts_at"])
+            ev["current_period_end"] = end - unused
+        return [ev]
+
 
 def discounted(price, coupon):
     """First payment after a coupon / referral discount."""

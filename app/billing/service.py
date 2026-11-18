@@ -1,9 +1,10 @@
 """Changes to tenant.billing: trials, checkout, cancel/resume, provider events, manual plan changes,
 and the owner's billing view (GET /api/admin/billing).
 
-tenant.billing = {plan_id, status trialing|active|past_due|canceled|none, provider, customer_id,
+tenant.billing = {plan_id, status trialing|active|past_due|paused|canceled|none, provider, customer_id,
                   subscription_id, interval, current_period_end, trial_ends_at, trial_started_at,
-                  cancel_at_period_end, discount {code, description, ends_at}|None, overrides, last_payment_at}
+                  cancel_at_period_end, discount {code, description, ends_at}|None, overrides, last_payment_at,
+                  pause {starts_at, resumes_at}|None, cancel_feedback {reason, details, at}}
 """
 import logging
 from datetime import timedelta
@@ -88,6 +89,8 @@ def apply_event(provider_name, ev):
         for k in _EVENT_FIELDS:
             if ev.get(k) is not None:
                 sets[f"billing.{k}"] = ev[k]
+        if "pause" in ev:
+            sets["billing.pause"] = ev["pause"]
         if ev.get("plan_id") and not plans.get(ev["plan_id"]):
             sets.pop("billing.plan_id")
     if kind == "checkout.completed":
@@ -215,6 +218,65 @@ def portal(tenant):
     except providers.ProviderError as e:
         raise HTTPException(502, str(e))
     return {"url": url} if url else {"message": "You can manage payment details here once you've chosen a plan."}
+
+
+PAUSE_MONTHS = (1, 2, 3)
+
+
+def current_pause(b):
+    """The pause that's coming up or running now (a finished one counts as nothing)."""
+    p = (b or {}).get("pause") or None
+    return p if p and p.get("resumes_at") and p["resumes_at"] > db.now() else None
+CANCEL_REASONS = ("too_expensive", "not_enough_use", "seasonal", "wrong_answers", "missing_feature", "switching", "other")
+
+
+def pause(tenant, months):
+    """Pause from the end of the paid period for `months`, then carry on automatically."""
+    b = tenant.get("billing") or empty()
+    st = entitlements.status_of(tenant)
+    if st not in ("active", "past_due"):
+        raise HTTPException(409, "Only a running paid plan can be paused" if st != "trialing"
+                            else "You're on a free trial, so there's nothing to pause. You can cancel at no cost.")
+    if months not in PAUSE_MONTHS:
+        raise HTTPException(422, "Pause for 1, 2 or 3 months")
+    if current_pause(b):
+        raise HTTPException(409, "Your plan is already set to pause")
+    if b.get("cancel_at_period_end"):
+        raise HTTPException(409, "Your plan is set to end. Keep it first, then pause it.")
+    now = db.now()
+    starts = b.get("current_period_end") if b.get("current_period_end") and b["current_period_end"] > now else now
+    resumes = starts + timedelta(days=30 * months)
+    prov = providers.get(b.get("provider") or "manual") if b.get("subscription_id") else providers.get("manual")
+    try:
+        events = prov.pause(tenant, starts, resumes)
+    except providers.ProviderError as e:
+        raise HTTPException(502, str(e))
+    except NotImplementedError:
+        raise HTTPException(409, "Pausing isn't available with this payment provider")
+    apply_events(prov.name if b.get("subscription_id") else (b.get("provider") or "manual"), events)
+    log_event(tenant["_id"], "plan.paused", b.get("provider"), {"months": months, "starts_at": starts, "resumes_at": resumes})
+
+
+def unpause(tenant):
+    b = tenant.get("billing") or empty()
+    if not current_pause(b):
+        raise HTTPException(409, "Your plan isn't paused")
+    prov = providers.get(b.get("provider") or "manual") if b.get("subscription_id") else providers.get("manual")
+    try:
+        events = prov.unpause(tenant)
+    except providers.ProviderError as e:
+        raise HTTPException(502, str(e))
+    apply_events(prov.name if b.get("subscription_id") else (b.get("provider") or "manual"), events)
+    log_event(tenant["_id"], "plan.unpaused", b.get("provider"))
+
+
+def cancel_feedback(tenant, reason, details):
+    """Why they're leaving (asked in the cancel steps). Kept on the business and in the billing log."""
+    if reason not in CANCEL_REASONS:
+        reason = "other"
+    fb = {"reason": reason, "details": (details or "").strip()[:1000] or None, "at": db.now()}
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"billing.cancel_feedback": fb}})
+    log_event(tenant["_id"], "cancel.feedback", None, {"reason": reason, "details": fb["details"]})
 
 
 def cancel(tenant):
@@ -351,7 +413,9 @@ def owner_view(t):
             "credits": credits.view(t["_id"], cur), "discount": d,
             "plans": [plans.public(plans.localise(p, cur)) for p in plans.listed(t["_id"])], "currency": cur, "feature_labels": plans.FEATURE_LABELS,
             "can_checkout": prov.configured(), "test_mode": prov.name == "manual",
-            "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending"}
+            "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending",
+            "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
+            "pause_months": list(PAUSE_MONTHS)}
 
 
 def mrr():

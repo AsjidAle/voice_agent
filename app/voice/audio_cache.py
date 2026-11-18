@@ -124,6 +124,35 @@ def ensure_fixed(tenant):
     threading.Thread(target=run, daemon=True, name=f"fixed-audio-{tenant['_id']}").start()
 
 
+# Short lines the brain puts in front of / between sentences in the details flow (app/brain/respond.py).
+_CALL_ACKS = ["Thanks.", "No problem.", "Great.", "Thanks, I'll pass that on.", "I can help with that.",
+              "Let me take a few details so the team can get back to you.", "And what would you like me to pass on?"]
+
+
+def call_lines(tenant):
+    """Sentences a live call strings together: on a call an answer usually has the next question added
+    ("Yes, we do flat roofing. What's the best mobile number to reach you on?"), which no whole-answer
+    recording matches. So every approved answer sentence by sentence, the details-flow questions and short
+    acknowledgements are recorded one by one (app/voice/call.py speak() uses per-sentence files)."""
+    pack, region = _pack(), tenant.get("region") or "uk"
+    lines = list(_CALL_ACKS)
+    if pack:
+        lines += [q.get(region) or q["uk"] for q in pack.QUALIFY_FIELDS]
+    for a in db.answer_bank.find({"tenant_id": tenant["_id"], "status": "approved"}, {"answer": 1}):
+        lines += tts._SENTENCE.split((a.get("answer") or "").strip())
+    return list(dict.fromkeys(s.strip() for s in lines if s and s.strip()))
+
+
+def record_call_lines(tenant):
+    """Synchronously record any missing call lines. -> number recorded."""
+    voice, n = tts.voice_for(tenant), 0
+    for t in call_lines(tenant):
+        if not tts.media_path(tenant["_id"], voice, t).exists():
+            tts.save(tenant["_id"], voice, t)
+            n += 1
+    return n
+
+
 def record_bank(tenant_id):
     """Start a background job that pre-records the tenant's approved answers. -> job_id."""
     job_id = db.new_id("j")
@@ -173,6 +202,8 @@ def _run_bank(job_id, tenant_id):
         _progress(job_id, len(answers), total, "areas")
         for line in _area_lines(tenant):
             tts.save(tenant_id, voice, line)
+        _progress(job_id, len(answers), total, "call lines")
+        record_call_lines(tenant)
         db.jobs.update_one({"_id": job_id}, {"$set": {
             "status": "done", "progress": {"done": total, "total": total, "stage": "done"},
             "message": f"Recorded {len(answers)} answers in {voice}", "finished_at": db.now()}})

@@ -179,6 +179,8 @@ async def lifespan(_app):
     accounts.bootstrap_platform_admin()
     billing.setup()   # indexes, default plans, a trial for businesses made before billing
     demo.ensure_in_background()   # the home page's live demo assistant
+    from . import site_snapshot
+    site_snapshot.refresh_in_background()   # landing page data, served without database reads
     # jobs run in this process's threads, so any still "running" died with the last process
     # (v0.1 runs one app process; a job queue with heartbeats replaces this when it scales out)
     db.jobs.update_many({"status": {"$in": ["queued", "running"]}},
@@ -219,6 +221,7 @@ app.mount("/app", StaticFiles(directory=config.STATIC_DIR / "admin"), name="app"
 app.mount("/admin", StaticFiles(directory=config.STATIC_DIR / "admin", html=True), name="admin")  # old links
 app.mount("/platform", StaticFiles(directory=config.STATIC_DIR / "platform", html=True), name="platform")
 app.mount("/demo", StaticFiles(directory=config.STATIC_DIR / "demo", html=True), name="demo")
+app.mount("/site", StaticFiles(directory=config.STATIC_DIR / "site"), name="site")   # landing page images (static/site/hero.jpg)
 
 
 @app.get("/widget.js", include_in_schema=False)

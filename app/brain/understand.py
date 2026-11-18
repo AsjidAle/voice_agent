@@ -182,7 +182,7 @@ def split(text):
 
 # ---------- small reply classifiers ----------
 
-_NAME_STOP = {"i", "im", "i'm", "ive", "have", "has", "had", "a", "an", "the", "question", "questions", "you", "your", "we",
+_NAME_STOP = {"name", "names", "named", "i", "im", "i'm", "ive", "have", "has", "had", "a", "an", "the", "question", "questions", "you", "your", "we",
               "they", "he", "she", "it", "did", "does", "do", "is", "are", "was", "were", "what", "why", "when", "where",
               "how", "who", "need", "want", "wanted", "can", "could", "would", "will", "about", "with", "for", "from",
               "my", "our", "their", "neighbour", "neighbor", "says", "said", "bad", "roof", "gutter",

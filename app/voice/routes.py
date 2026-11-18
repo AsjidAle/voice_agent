@@ -8,7 +8,7 @@ import os
 import threading
 import traceback
 
-from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 import anyio
 
@@ -37,6 +37,16 @@ def _warm():
             mod.warm()
         except Exception:
             traceback.print_exc()
+    # backfill per-sentence recordings for tenants published before call lines existed (quick when up to date)
+    try:
+        from ..brain import bank
+        for tenant in db.tenants.find({}):
+            bank.match(tenant["_id"], "warm up")   # load the answer index now, not on the first caller's question
+            n = audio_cache.record_call_lines(tenant)
+            if n:
+                print(f"[voice] recorded {n} call lines for {tenant['_id']}")
+    except Exception:
+        traceback.print_exc()
 
 
 def start_warm():
@@ -96,6 +106,39 @@ def _fixed(tenant, name):
     voice = tts.voice_for(tenant)
     text = next((t for t in texts if tts.url_for(tenant["_id"], voice, t) == url), texts[0])
     return text, url
+
+
+@router.post("/api/widget/{key}/transcribe/live")
+async def transcribe_live(key: str, request: Request, audio: UploadFile = File(...)):
+    """The words so far, while the visitor is still recording (sent about once a second). Best effort:
+    when the server is busy it returns nothing and the final transcript fills in."""
+    tenant_for_widget(request, key)
+    data = await audio.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        return {"transcript": ""}
+    try:
+        transcript = await _cpu(stt.transcribe, data, audio.content_type or "")
+    except (Busy, ValueError):
+        transcript = ""
+    return {"transcript": transcript or ""}
+
+
+@router.post("/api/widget/{key}/transcribe")
+async def transcribe_only(key: str, request: Request, audio: UploadFile = File(...)):
+    """A voice *message* in the chat: speech to text only. The widget shows the words straight away as the
+    visitor's message, then sends them through /chat like typed text, so the reply comes back as text.
+    (Spoken replies belong to calls.) Not counted as a message here: the /chat that follows is."""
+    tenant_for_widget(request, key)
+    data = await audio.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        return {"transcript": ""}
+    try:
+        transcript = await _cpu(stt.transcribe, data, audio.content_type or "")
+    except Busy:
+        raise HTTPException(503, "We're very busy right now. Please type your message instead.")
+    except ValueError:
+        transcript = ""
+    return {"transcript": transcript or ""}
 
 
 @router.post("/api/widget/{key}/voice")

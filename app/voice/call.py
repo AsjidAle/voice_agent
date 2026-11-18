@@ -15,9 +15,11 @@ Utterances are handled one at a time by a per-call worker, so the brain never se
 conversation at once. A barge-in only cancels the remaining audio of a turn, never the brain call.
 """
 import asyncio
+import collections
 import io
 import json
 import os
+import re
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
@@ -53,8 +55,16 @@ HINT_THRESHOLD = _env("CALL_HINT_THRESHOLD", 0.5)   # while the browser says the
 HINT_MS = _env("CALL_HINT_MS", 160)
 HINT_WINDOW_S = _env("CALL_HINT_WINDOW_S", 1.5)
 MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
-PREROLL_MS = 300
-FILLER_AFTER_S = _env("CALL_FILLER_AFTER_S", 0.7)
+# Loudness gate against background voices (TV, people in the room), which the VAD rightly hears as speech:
+# a window only counts as the caller if it is NOISE_FLOOR_X times (6 dB) louder than the room's background talk and at least
+# VOICE_RATIO of the caller's own speaking level (learnt as they talk; 0.3 = about 10 dB quieter).
+NOISE_FLOOR_X = _env("CALL_NOISE_FLOOR_X", 2.0)
+VOICE_RATIO = _env("CALL_VOICE_RATIO", 0.3)
+BACKGROUND_GAIN = _env("CALL_BACKGROUND_GAIN", 0.25)
+NOISE_FLOOR_CAP = _env("CALL_NOISE_FLOOR_CAP", 0.025)   # ~ -32 dBFS: the background estimate never goes above this
+PREROLL_MS = 600        # a barge-in is only confirmed after BARGE_MS of confident speech: keep what came before it
+SPECULATE_MS = _env("CALL_SPECULATE_MS", 250)       # start speech-to-text this far into a pause, before the turn ends
+FILLER_AFTER_S = _env("CALL_FILLER_AFTER_S", 1.5)   # "one moment" only for genuinely slow (AI) answers
 IDLE_PROMPT_S = _env("CALL_IDLE_PROMPT_S", 120.0)
 IDLE_HANGUP_S = _env("CALL_IDLE_HANGUP_S", 15.0)
 MAX_CALL_S = _env("CALL_MAX_S", 900.0)
@@ -129,14 +139,61 @@ class EnergyStream:
 # ---------- turn segmentation ----------
 
 
+class LevelGate:
+    """Tells the caller's voice from background speech by loudness: the person on the call is close to the mic,
+    a TV or other people are further away and quieter. The room's level is a high percentile of the last few seconds
+    of the mic while the caller isn't talking (background talk has gaps between words, so a low percentile would
+    only measure the hiss), learnt during the agent's turns too; the caller's speaking level is learnt from windows
+    already judged to be them."""
+
+    MIN_RMS = 0.002        # ~ -54 dBFS: below this nothing counts, whatever the VAD says
+    HISTORY = 190          # windows (6 s) of the room
+    PERCENTILE = 80        # the background's talking level, not the gaps between its words
+    WARMUP = 16            # windows (0.5 s) of room before anything counts (the greeting covers this)
+
+    def __init__(self):
+        self.floor = 0.003
+        self.voice = None
+        self.room = collections.deque(maxlen=self.HISTORY)
+        self.n = 0
+        self.loud = True          # last window's verdict (Segmenter turns quiet stretches down for speech-to-text)
+
+    def threshold(self, playing):
+        thr = max(self.MIN_RMS, self.floor * NOISE_FLOOR_X)
+        if self.voice and not playing:   # while the agent talks, echo cancellation turns the caller down: floor only
+            thr = max(thr, self.voice * VOICE_RATIO)
+        return thr
+
+    def check(self, rms, p, in_speech, playing):
+        """-> the VAD probability, or 0 when the window is too quiet to be the caller."""
+        if not in_speech:
+            self.room.append(rms)
+            self.n += 1
+        if self.n % 8 == 0 and len(self.room) >= self.WARMUP:
+            # capped, so the caller's own voice can never be learnt as "background" and lock them out
+            cap = min(NOISE_FLOOR_CAP, self.voice * 0.4) if self.voice else NOISE_FLOOR_CAP
+            self.floor = min(float(np.percentile(self.room, self.PERCENTILE)), cap)
+        if len(self.room) < self.WARMUP:
+            self.loud = True
+            return 0.0
+        loud = rms >= self.threshold(playing)
+        if loud and in_speech and not playing and p >= THRESHOLD:
+            self.voice = rms if self.voice is None else 0.97 * self.voice + 0.03 * rms
+        self.loud = loud
+        return p if loud else 0.0
+
+
 class Segmenter:
     """Feeds 32 ms windows of probabilities through a small state machine.
 
-    feed() returns a list of events: ("start", barge: bool) when speech is confirmed and
-    ("end", pcm float32, speech_ms) when the turn is over (blips are dropped silently)."""
+    feed() returns a list of events: ("start", barge: bool) when speech is confirmed,
+    ("pause", pcm so far) SPECULATE_MS into a silence (so speech-to-text can start early) and
+    ("end", pcm float32, speech_ms, paused) when the turn is over (blips are dropped silently). `paused` is True
+    when no speech came after the last "pause", so the early transcript covers the whole turn."""
 
     def __init__(self, vad):
         self.vad = vad
+        self.gate = LevelGate()
         self.buf = np.zeros(0, dtype=np.float32)
         self.preroll = []
         self.reset()
@@ -144,13 +201,18 @@ class Segmenter:
     def reset(self):
         self.in_speech, self.run_ms, self.silence_ms, self.speech_ms = False, 0, 0, 0
         self.audio = []
+        self.paused = False
 
     def feed(self, pcm, playing):
         self.buf = np.concatenate([self.buf, pcm])
         events = []
         while len(self.buf) >= WINDOW:
             window, self.buf = self.buf[:WINDOW], self.buf[WINDOW:]
-            ev = self._window(window, self.vad.prob(window), playing)
+            rms = float(np.sqrt((window ** 2).mean()))
+            p = self.gate.check(rms, self.vad.prob(window), self.in_speech, playing)
+            # inside a turn, stretches too quiet to be the caller are mostly background talk: turn them down
+            # (-12 dB) so speech-to-text hears the caller, not the TV, between their words
+            ev = self._window(window if self.gate.loud else window * BACKGROUND_GAIN, p, playing)
             if ev:
                 events.append(ev)
                 if ev[0] == "start":
@@ -176,13 +238,40 @@ class Segmenter:
         if p >= THRESHOLD:
             self.speech_ms += WINDOW_MS
             self.silence_ms = 0
+            self.paused = False             # they carried on: an early transcript no longer covers the turn
         elif p < THRESHOLD - 0.15:
             self.silence_ms += WINDOW_MS
         if self.silence_ms >= END_SILENCE_MS or len(self.audio) * WINDOW_MS >= MAX_UTTERANCE_S * 1000:
-            pcm, speech_ms = np.concatenate(self.audio), self.speech_ms
+            pcm, speech_ms, paused = np.concatenate(self.audio), self.speech_ms, self.paused
             self.reset()
-            return ("end", pcm, speech_ms) if speech_ms >= MIN_SPEECH_MS else None
+            return ("end", pcm, speech_ms, paused) if speech_ms >= MIN_SPEECH_MS else None
+        if (self.silence_ms >= SPECULATE_MS and not self.paused and self.speech_ms >= MIN_SPEECH_MS
+                and SPECULATE_MS < END_SILENCE_MS):
+            self.paused = True
+            return ("pause", np.concatenate(self.audio))
         return None
+
+
+_CLAUSE = re.compile(r"(?<=[,;:—–])\s+")
+CLAUSE_MIN_WORDS = 3
+
+
+def _clauses(sentence):
+    """A long sentence split at its commas/dashes ("Overflowing gutters are usually blocked with leaves or moss," /
+    "or have dropped out of line."). Kokoro takes ~0.25 s per second of speech, so the first piece is ready in about
+    half the time and the rest is made while it plays. Short sentences and tiny pieces stay whole."""
+    raw = _CLAUSE.split(sentence)
+    if len(sentence.split()) < 2 * CLAUSE_MIN_WORDS + 2 or any(len(p.split()) <= 2 for p in raw[1:-1]):
+        return [sentence]           # short, or a list ("Leeds, Bradford, Wakefield and York"): keep its flow
+    out = []
+    for piece in raw:
+        if out and len(out[-1].split()) < CLAUSE_MIN_WORDS:
+            out[-1] = f"{out[-1]} {piece}"
+        else:
+            out.append(piece)
+    if len(out) > 1 and len(out[-1].split()) < CLAUSE_MIN_WORDS:
+        out[-2:] = [f"{out[-2]} {out[-1]}"]
+    return out
 
 
 def _wav16k(pcm):
@@ -292,6 +381,8 @@ class Call:
         self.state = None
         self.max_s = MAX_CALL_S
         self.channel = "voice"          # brain channel; "phone" for Twilio calls (app/voice/twilio.py)
+        self.segmenter = None           # set by receiver(); handle() checks if the caller is mid-sentence
+        self.early = None               # speech-to-text started during the caller's pause (Segmenter "pause")
 
     # -- sending --
     async def send(self, msg):
@@ -385,13 +476,19 @@ class Call:
         for ev in segmenter.feed(pcm, playing):
             self.last_activity = time.monotonic()
             self.prompted_at = None
-            if ev[0] == "start" and (self.speaking_turn or self.outstanding):
+            # Speech while the agent is still thinking (nothing heard yet) is the caller carrying on after a pause:
+            # handle() joins it to the turn. Only talking over audio that has started is a barge-in.
+            started = self.turn is not None and self.turn.first_audio_at is not None
+            if ev[0] == "start" and (self.outstanding or (self.speaking_turn and started)):
                 await self.barge_in()
+            elif ev[0] == "pause":
+                self.early = asyncio.ensure_future(self.transcribe(ev[1]))
             elif ev[0] == "end":
-                await self.utterances.put((ev[1], ev[2], time.monotonic()))
+                early, self.early = (self.early if ev[3] else None), None
+                await self.utterances.put((ev[1], ev[2], time.monotonic(), early))
 
     async def receiver(self):
-        segmenter = Segmenter(SileroStream(_silero_session()) if _silero_session() else EnergyStream())
+        segmenter = self.segmenter = Segmenter(SileroStream(_silero_session()) if _silero_session() else EnergyStream())
         try:
             while not self.done.is_set():
                 msg = await self.ws.receive()
@@ -424,11 +521,11 @@ class Call:
     # -- turns --
     async def worker(self):
         while not self.done.is_set():
-            pcm, speech_ms, ended_at = await self.utterances.get()
+            pcm, speech_ms, ended_at, early = await self.utterances.get()
             if self.ending:
                 continue
             try:
-                await self.handle(pcm, speech_ms, ended_at)
+                await self.handle(pcm, speech_ms, ended_at, early)
             except Exception:
                 traceback.print_exc()
                 await self.send({"type": "error", "message": "Something went wrong with that turn."})
@@ -436,17 +533,28 @@ class Call:
                 self.speaking_turn = False
                 self._maybe_drained()
 
-    async def handle(self, pcm, speech_ms, ended_at):
+    async def handle(self, pcm, speech_ms, ended_at, early=None):
         turn = self.turn = _Turn(ended_at)
         self.speaking_turn = True
         await self.set_state("thinking")
         filler = asyncio.ensure_future(self.filler_after(turn))
         try:
             t0 = time.monotonic()
-            try:
-                transcript = await _cpu(stt.transcribe, _wav16k(pcm), "audio/wav")
-            except ValueError:
-                transcript = ""
+            transcript = await early if early is not None else await self.transcribe(pcm)
+            # A pause mid-sentence ends the turn early ("I need someone to look at my..." / "...gutters").
+            # If they carried on before hearing anything back, wait for the rest and hear it as one turn.
+            while True:
+                more = await self.rest_of_turn(turn)
+                if more is None:
+                    break
+                pcm, speech_ms = np.concatenate([pcm, more[0]]), speech_ms + more[1]
+                ended_at = turn.ended_at = more[2]
+                await self.set_state("thinking")
+                transcript = await self.transcribe(pcm)
+            if turn.cancelled.is_set() and turn.first_audio_at is not None:
+                # only a filler had played and they talked over it: nothing was answered yet, so carry on
+                turn.cancelled, turn.first_audio_at = asyncio.Event(), None
+                self.speaking_turn = True
             t_stt = time.monotonic()
             if not transcript:
                 filler.cancel()
@@ -475,6 +583,24 @@ class Call:
         finally:
             filler.cancel()
 
+    async def transcribe(self, pcm):
+        try:
+            return await _cpu(stt.transcribe, _wav16k(pcm), "audio/wav")
+        except ValueError:
+            return ""
+
+    async def rest_of_turn(self, turn):
+        """-> (pcm, speech_ms, ended_at) of speech the caller started before the reply began, or None."""
+        seg = self.segmenter
+        if turn.first_audio_at is not None and not turn.cancelled.is_set():
+            return None                         # they've started hearing the reply
+        if seg is not None and seg.in_speech and self.utterances.empty():
+            await self.set_state("listening")
+            deadline = time.monotonic() + MAX_UTTERANCE_S + 1
+            while seg.in_speech and self.utterances.empty() and time.monotonic() < deadline and not self.done.is_set():
+                await asyncio.sleep(0.03)
+        return None if self.utterances.empty() else self.utterances.get_nowait()
+
     async def brain(self, transcript):
         from ..brain.respond import respond
         try:
@@ -486,8 +612,10 @@ class Call:
 
     async def filler_after(self, turn):
         await asyncio.sleep(FILLER_AFTER_S)
+        while self.segmenter is not None and self.segmenter.in_speech and not turn.cancelled.is_set():
+            await asyncio.sleep(0.1)             # they're still talking: never "one moment" over them
         if turn.first_audio_at is None and not turn.cancelled.is_set():
-                    await self.say_fixed("filler", turn, last=False)
+            await self.say_fixed("filler", turn, last=False)
 
     async def speak(self, text, turn, last=True, filler=None):
         """Sentence by sentence, so the first one plays while the rest are synthesized."""
@@ -496,6 +624,8 @@ class Call:
         whole = tts.cached_audio(tid, text, voice=self.voice) if len(parts) > 1 else None
         if whole and not all(tts.media_path(tid, self.voice, s).exists() for s in parts):
             parts = [text]  # recorded before per-sentence caching: one file is quicker than synthesizing
+        # sentences that aren't recorded yet go in clause-sized pieces, so the first is ready sooner
+        parts = [p for s in parts for p in ([s] if tts.cached_audio(tid, s, voice=self.voice) else _clauses(s))]
         for i, sentence in enumerate(parts):
             if turn.cancelled.is_set() or self.done.is_set():
                 return

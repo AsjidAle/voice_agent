@@ -156,7 +156,7 @@ The services are in Python because every ML library we need is Python-first. The
 | LLM alternative | Gemma 3 4B | llama.cpp, CPU | Gemma terms (commercial OK) |
 | Embeddings | **bge-m3** (multilingual) or bge-small-en-v1.5 | CPU | MIT |
 | Reranker | bge-reranker-v2-m3 | CPU | Apache 2.0 |
-| Speech-to-text | **Parakeet TDT 0.6B v3** or faster-whisper small | CPU | CC-BY-4.0 / MIT |
+| Speech-to-text | **Parakeet TDT 0.6B v2** (English; v3 for other languages) or faster-whisper small | CPU | CC-BY-4.0 / MIT |
 | Text-to-speech | **Kokoro-82M** (ONNX) | CPU | Apache 2.0 |
 | Voice cloning (owner's own voice) | Kokoro + **OpenVoice v2** tone colour converter (ONNX), Perth watermark | CPU | MIT / MIT |
 | Voice activity | Silero VAD | CPU | MIT |

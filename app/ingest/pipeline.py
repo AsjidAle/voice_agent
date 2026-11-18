@@ -74,7 +74,7 @@ def _run(job_id, tenant_id, max_pages):
         tenant = db.tenants.find_one({"_id": tenant_id})
         if not tenant or not tenant.get("website"):
             return _finish(job_id, "error", "This business has no website address set.")
-        _progress(job_id, "crawling", 0, max_pages or config.CRAWL_MAX_PAGES)
+        _progress(job_id, "crawling", 0, 0)   # nothing found yet; the total grows as pages are discovered
         raw = crawler.crawl(tenant["website"], max_pages,
                             on_page=lambda d, t: _progress(job_id, "crawling", d, t))
         if not raw:

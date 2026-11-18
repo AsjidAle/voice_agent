@@ -131,7 +131,8 @@ def _title(html):
 
 
 def crawl(start_url, max_pages=None, on_page=None):
-    """Crawl one site. `on_page(n_done, n_known)` is called after each fetch for progress."""
+    """Crawl one site. `on_page(n_done, n_found)` is called after each fetch for progress: pages read so far,
+    and pages found so far (read + still to visit), which grows as new links turn up."""
     max_pages = max_pages or config.CRAWL_MAX_PAGES
     if "://" not in start_url:
         start_url = "https://" + start_url
@@ -171,6 +172,8 @@ def crawl(start_url, max_pages=None, on_page=None):
                 push(link, depth + 1)
             if on_page:
                 on_page(len(pages), min(max_pages, len(pages) + len(queue)))
+        if on_page and pages:
+            on_page(len(pages), len(pages))   # done: links that were broken or blocked aren't counted as pages
     return pages
 
 

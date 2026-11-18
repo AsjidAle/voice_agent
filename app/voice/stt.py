@@ -1,4 +1,4 @@
-"""Speech to text on CPU: Parakeet TDT 0.6B v3 (onnx-asr, int8), any browser audio format.
+"""Speech to text on CPU: Parakeet TDT 0.6B v2 (English; v3 multilingual via STT_MODEL) (onnx-asr, int8), any browser audio format.
 
 Browser audio (webm/opus, ogg, mp4, wav) is decoded to 16 kHz mono with ffmpeg through pipes, then
 leading/trailing silence is trimmed so the model only sees speech.

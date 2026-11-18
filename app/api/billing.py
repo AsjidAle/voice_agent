@@ -23,6 +23,15 @@ class CheckoutIn(BaseModel):
     coupon: str | None = Field(None, max_length=60)
 
 
+class CancelIn(BaseModel):
+    reason: str | None = Field(None, max_length=40)
+    details: str | None = Field(None, max_length=1000)
+
+
+class PauseIn(BaseModel):
+    months: int = 1
+
+
 class CouponIn(BaseModel):
     code: str = Field(max_length=60)
 
@@ -52,8 +61,22 @@ def check_coupon(body: CouponIn, tenant=Depends(tenant_for_admin)):
 
 
 @router.post("/api/admin/billing/cancel")
-def cancel(tenant=Depends(tenant_for_admin)):
+def cancel(body: CancelIn | None = None, tenant=Depends(tenant_for_admin)):
     service.cancel(tenant)
+    if body and body.reason:
+        service.cancel_feedback(tenant, body.reason, body.details)
+    return out(service.owner_view(_fresh(tenant)))
+
+
+@router.post("/api/admin/billing/pause")
+def pause(body: PauseIn, tenant=Depends(tenant_for_admin)):
+    service.pause(tenant, body.months)
+    return out(service.owner_view(_fresh(tenant)))
+
+
+@router.post("/api/admin/billing/unpause")
+def unpause(tenant=Depends(tenant_for_admin)):
+    service.unpause(tenant)
     return out(service.owner_view(_fresh(tenant)))
 
 

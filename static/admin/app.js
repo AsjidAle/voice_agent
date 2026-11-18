@@ -323,7 +323,7 @@
     start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
-    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals
+    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions
   };
 
   // Addresses: /login and /signup when signed out, /dashboard#/... when signed in (old /admin/ links redirect)
@@ -477,8 +477,9 @@
     main.appendChild(h("div.auth",
       h("section.auth-brand",
         h("div.auth-logo", h("span.logo", "R"), h("b", "Reyoz")),
-        h("h1", "An AI receptionist for your roofing business"),
-        h("p", "It answers customers' questions from your own website, takes leads and books inspections around the clock, and puts emergencies straight through to you."),
+        h("p.auth-kicker", "The AI receptionist for busy businesses"),
+        h("h1", "You're with a customer. ", h("span", "We'll answer the phone.")),
+        h("p", "It answers customers' questions from your own website, takes leads and books appointments around the clock, and puts emergencies straight through to you."),
         h("ul.auth-points",
           ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
             return h("li", icon("check", 16), t);
@@ -632,8 +633,8 @@
     }
     function drawSignup() {
       var region = "uk";
-      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourroofingcompany.co.uk", required: true, autocomplete: "url" });
-      var biz = h("input", { type: "text", id: "s-name", placeholder: "Optional: we'll read it from your site" });
+      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourbusiness.co.uk", autocomplete: "url" });
+      var biz = h("input", { type: "text", id: "s-name", placeholder: "e.g. Hartley Roofing" });
       var you = h("input", { type: "text", id: "s-you", autocomplete: "name", placeholder: "Your name" });
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
@@ -646,23 +647,25 @@
       var btn = h("button.btn.primary.block", { type: "submit" }, "Create account & start free trial");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
+        if (!site.value.trim() && !biz.value.trim()) { err.show("Add your business name, or your website so we can read it for you.", [biz]); biz.focus(); return; }
         var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
         busy(btn, api("POST", "/api/tenants", { website: site.value, name: biz.value || null, region: region, owner_name: you.value || null,
           email: email.value, password: pw.value, ref: read(REF_KEY) }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
-              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : "#/progress");
+              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : res.job_id ? "#/progress" : "#/overview");
             });
           })
           .catch(function (x) {
+            if (/business name/i.test(x.message || "")) { err.show(x.message, [biz]); biz.focus(); return; }
             if (x.status === 401) { bootWrap.hidden = false; boot.focus(); err.show("Enter the setup code to create a business on this server.", [boot]); return; }
             err.show(x.message, x.status === 409 ? [email] : /password/i.test(x.message) ? [pw] : /website|address/i.test(x.message) ? [site] : []);
           }));
       } },
         h("h2", "Create your assistant"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
-        field("s-site", "Your website", site, "We'll read it and set up answers about your business."),
+        field("s-site", h("span", "Your website ", h("span.opt", "optional")), site, "We'll read it and set up answers for you. No website yet? Add it later from Settings."),
         h("div.grid2.tight", field("s-name", "Business name", biz), field("s-you", "Your name", you)),
         field("s-email", "Work email", email),
         field("s-pw", "Password", pw, "At least 10 characters."),
@@ -705,6 +708,16 @@
     ["answers", "Writing starter answers"]
   ];
 
+  /** " (12 of 37 found)" while visiting pages (the total grows as links turn up), " (3 of 10)" for the other steps. */
+  function progressCount(p) {
+    p = p || {};
+    if (p.stage === "crawling") {
+      if (!p.total) return p.done ? " (" + p.done + " so far)" : " (looking for pages…)";
+      return " (" + p.done + " of " + p.total + " found)";
+    }
+    return p.total ? " (" + p.done + " of " + p.total + ")" : "";
+  }
+
   function viewProgress() {
     var box = h("div");
     main.appendChild(h("div", header("Website reading", "We read your website to learn your services, area, hours and prices. "
@@ -743,7 +756,7 @@
     var steps = h("ol.steps", STAGES.map(function (s, i) {
       var cls = finished || i < idx ? "done" : i === idx ? (failed ? "err" : "now") : "";
       var label = s[1];
-      if (i === idx && !finished && !failed && p.total) label += " (" + p.done + " of " + p.total + ")";
+      if (i === idx && !finished && !failed) label += progressCount(p);
       return h("li", { class: cls }, h("span.ic", { "aria-hidden": "true" }, cls === "done" ? "✓" : cls === "err" ? "!" : ""), label);
     }));
     var pct = finished ? 100 : Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
@@ -952,7 +965,7 @@
       box.appendChild(h("a.card.banner.link", { href: "#/progress" },
         h("div.banner-ic.spin", icon("spark", 20)),
         h("div.grow", h("b", "Reading your website · " + pct + "%"),
-          h("p.muted.small", idx >= 0 ? STAGES[idx][1] + (p.total ? " (" + p.done + " of " + p.total + ")" : "") : "Starting…"),
+          h("p.muted.small", idx >= 0 ? STAGES[idx][1] + progressCount(p) : "Starting…"),
           h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" }))),
         icon("arrow")));
     } else if (crawl.status === "error") {
@@ -1139,6 +1152,17 @@
     });
 
     main.appendChild(header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."));
+    var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
+    know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
+    if (know.missing.length) main.appendChild(h("section.card.req-banner", { role: "status" },
+      h("h2", { style: "margin-top:0" }, icon("alert", 18), know.missing.length + " required detail" + (know.missing.length > 1 ? "s" : "") + " missing"),
+      h("p.small", "Your assistant needs these to answer callers without guessing. You can publish once they're filled in."),
+      h("ul.req-list", know.missing.map(function (m) {
+        return h("li", h("a", { href: "#/profile", onclick: function (e) {
+          e.preventDefault(); var el = document.getElementById("pf-" + m.key);
+          if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { el.focus({ preventScroll: true }); }, 400); }
+        } }, m.label));
+      }))));
     if ((data.review || []).length) main.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
@@ -1161,6 +1185,11 @@
         else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
+        if (know.policy[key] === "mandatory") {
+          var lab = el.querySelector("label");
+          if (lab) lab.appendChild(h("span.req-badge" + (missingKeys[key] ? ".missing" : ""), missingKeys[key] ? "Required · missing" : "Required"));
+          if (missingKeys[key]) el.classList.add("req-missing");
+        }
         grid.appendChild(el);
       });
       main.appendChild(card);
@@ -1993,7 +2022,7 @@
       body.appendChild(h("div.dr-section", h("h3", "Details"), h("dl.dgrid", keys.map(function (k) {
         var v = f[k];
         var dd = k === "phone" ? h("a", { href: "tel:" + v }, v) : k === "email" ? h("a", { href: "mailto:" + v }, v) : show(v);
-        return h("div", h("dt", LEAD_FIELD_LABELS[k] || humanise(k)), h("dd", dd));
+        return h("div", h("dt", LEAD_FIELD_LABELS[k] || (l.questions || {})[k] || humanise(k)), h("dd", dd));
       }))));
       var notesBox = h("div.notes");
       function drawNotes() {
@@ -3928,7 +3957,7 @@
   function testPreview(box) {
     var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
     var stage = h("div.tp-stage");
-    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : ""); }
+    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : "&light=1"); }   // always explicit, so the dashboard's own theme never leaks in
     function segOf(label, opts, cur, on) {
       var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
         return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
@@ -3943,7 +3972,7 @@
       stage.className = "tp-stage " + device;
       stage.appendChild(h("div.tp-frame." + device,
         device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
-        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay" })));
+        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay", style: "color-scheme:" + (dark ? "dark" : "light") })));
     }
     var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
     box.appendChild(h("div.card.tp",
@@ -4074,7 +4103,7 @@
   }
 
   // ---------- Plan & billing ----------
-  var BILL_STATUS = { pending: ["Add payment details", "warn"], trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
+  var BILL_STATUS = { pending: ["Add payment details", "warn"], trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], paused: ["Paused", "warn"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
   function money(cents, cur) {
     if (cents == null) return "";
     try { return new Intl.NumberFormat(undefined, { style: "currency", currency: (cur || "gbp").toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100); }
@@ -4083,6 +4112,181 @@
   function comingSoon(box, what) {
     box.appendChild(h("div.card", emptyState("card", what + " is being set up", "This part of your account isn't switched on on this server yet.")));
   }
+  // ---------- pause, and the cancel steps ----------
+  // Cancelling is always 3 short steps at most (why → an offer that fits → confirm), with "Continue to cancel"
+  // visible at every step. Clicking outside or pressing Esc just closes it; nothing changes until they confirm.
+  function day(d) { return d ? new Date(d).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : ""; }
+  var CANCEL_REASONS = [
+    ["too_expensive", "It costs too much right now"], ["not_enough_use", "I'm not getting enough calls or chats"],
+    ["seasonal", "It's a quiet time of year"], ["wrong_answers", "It gave answers I wasn't happy with"],
+    ["missing_feature", "It's missing something I need"], ["switching", "I'm moving to another tool"], ["other", "Something else"]];
+
+  function flowDialog() {
+    var dlg = document.getElementById("dialog"), body = clear(document.getElementById("dialog-body"));
+    dlg.classList.add("flow");
+    function outside(e) { if (e.target === dlg) dlg.close(); }
+    function closed() { dlg.removeEventListener("click", outside); dlg.removeEventListener("close", closed); dlg.classList.remove("flow"); }
+    dlg.addEventListener("click", outside);
+    dlg.addEventListener("close", closed);
+    if (!dlg.open) dlg.showModal();
+    return { dlg: dlg, body: body };
+  }
+  function monthsPicker(months, cur, on) {
+    var g = h("div.seg.pause-len", { role: "radiogroup", "aria-label": "How long" }, months.map(function (m) {
+      return h("button", { type: "button", role: "radio", "aria-checked": String(m === cur), onclick: function () {
+        g.querySelectorAll("button").forEach(function (x, i) { x.setAttribute("aria-checked", String(months[i] === m)); }); on(m);
+      } }, m + (m === 1 ? " month" : " months"));
+    }));
+    return g;
+  }
+  function pauseOffer(b, done, dlg, compact) {
+    var months = b.pause_months || [1, 2, 3], m = months[0];
+    var start = b.current_period_end && new Date(b.current_period_end) > new Date() ? new Date(b.current_period_end) : new Date();
+    var info = h("p.small.muted");
+    function upd() { info.textContent = "Pauses on " + day(start.toISOString()) + ", restarts on " + day(new Date(+start + m * 30 * 864e5).toISOString()) + "."; }
+    upd();
+    var go = h("button.btn.primary", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/billing/pause", { months: m }).then(function (b2) {
+        dlg.close(); toast("Your plan will pause on " + day(start.toISOString()) + ". Nothing is charged while it's paused."); done(b2);
+      }));
+    } }, "Pause my plan");
+    return h("div.offer" + (compact ? ".compact" : ""),
+      h("div.offer-ic", icon("clock", 18)),
+      h("div.grow",
+        h("b", compact ? "Or take a break" : "Take a break instead"),
+        h("p.small", "Pause for up to 3 months. You're not charged while it's paused, and your answers, leads and settings stay just as they are. It switches back on by itself."),
+        monthsPicker(months, m, function (v) { m = v; upd(); }), info,
+        h("div.row", go)));
+  }
+
+  /** Plan settings (the gear on the plan card): billing details, pause (recommended) and, last, ending the plan. */
+  function managePlan(b, done) {
+    var f = flowDialog();
+    var canCancel = !b.cancel_at_period_end && !b.pause && (b.status === "active" || b.status === "trialing" || b.status === "past_due");
+    f.body.appendChild(h("div.stack.manage",
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, "Plan settings"),
+      h("div.mp-row", h("div.grow", h("b", (b.plan && b.plan.name) || "Your plan"),
+        h("span.small.muted", b.pause ? "Paused until " + day(b.pause.resumes_at)
+          : b.cancel_at_period_end ? "Ends on " + day(b.current_period_end)
+          : b.status === "trialing" ? "Free trial until " + day(b.trial_ends_at)
+          : b.current_period_end ? "Renews on " + day(b.current_period_end) + (b.interval === "year" ? " · billed yearly" : " · billed monthly") : "")),
+        b.provider && b.provider !== "manual" ? h("button.btn.sm", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/billing/portal").then(function (r) { if (r.url) location.href = r.url; else toast(r.message || "Not available"); }));
+        } }, "Invoices & payment") : null),
+      b.can_pause ? h("div.mp-row.rec", h("div.offer-ic", icon("clock", 18)), h("div.grow",
+          h("b", "Pause your plan ", h("span.rec-tag", "Recommended")),
+          h("span.small.muted", "Take 1 to 3 months off. Nothing is charged, nothing is deleted, and it switches back on by itself.")),
+        h("button.btn.primary.sm", { type: "button", onclick: function () { pauseDialog(b, done); } }, "Pause")) : null,
+      canCancel ? h("div.mp-row.end-zone", h("div.grow",
+          h("b", "End your plan"),
+          h("span.small.muted", "We recommend pausing instead, so you can come back and see how it's doing without setting anything up again.")),
+        h("button.btn.sm.ghost.danger", { type: "button", onclick: function () { cancelFlow(b, done); } }, "Cancel plan")) : null,
+      h("div.row.end", h("button.btn.ghost", { type: "button", onclick: function () { f.dlg.close(); } }, "Close"))));
+  }
+
+  function pauseDialog(b, done) {
+    var f = flowDialog(), months = b.pause_months || [1, 2, 3], m = months[0], step = 1;
+    var start = b.current_period_end && new Date(b.current_period_end) > new Date() ? new Date(b.current_period_end) : new Date();
+    function back() { return new Date(+start + m * 30 * 864e5); }
+    function draw() {
+      clear(f.body);
+      var box = h("div.stack", h("div.flow-steps", [1, 2].map(function (n) { return h("i", { class: n <= step ? "on" : "" }); }), h("span.small.muted", "Step " + step + " of 2")));
+      if (step === 1) {
+        var info = h("p.small.muted");
+        function upd() { info.textContent = "Pauses on " + day(start) + ", back on " + day(back()) + "."; }
+        upd();
+        box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "How long do you need?"));
+        box.appendChild(h("p.small", "Your plan keeps running until the end of what you've paid for, then takes a break."));
+        box.appendChild(monthsPicker(months, m, function (v) { m = v; upd(); }));
+        box.appendChild(info);
+        box.appendChild(h("div.row.flow-foot", h("button.btn.ghost", { type: "button", onclick: function () { f.dlg.close(); } }, "Not now"), h("span.grow"),
+          h("button.btn.primary", { type: "button", onclick: function () { step = 2; draw(); } }, "Continue")));
+      } else {
+        box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "Pause for " + m + (m === 1 ? " month?" : " months?")));
+        box.appendChild(h("ul.flow-facts",
+          h("li", icon("check", 15), h("span", "Everything keeps working until ", h("b", day(start)), ".")),
+          h("li", icon("clock", 15), h("span", "From then until ", h("b", day(back())), ", you're not charged and only website chat keeps answering.")),
+          h("li", icon("shield", 15), h("span", "Your answers, leads, settings and phone number are kept.")),
+          h("li", icon("refresh", 15), h("span", "It switches back on by itself on ", h("b", day(back())), ", or restart it sooner from this page."))));
+        box.appendChild(h("div.row.flow-foot", h("button.btn.ghost", { type: "button", onclick: function () { step = 1; draw(); } }, "Back"), h("span.grow"),
+          h("button.btn.primary", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/billing/pause", { months: m }).then(function (b2) {
+              f.dlg.close(); toast("Your plan will pause on " + day(start) + "."); done(b2);
+            }));
+          } }, "Confirm pause")));
+      }
+      f.body.appendChild(box);
+    }
+    draw();
+  }
+
+  function cancelFlow(b, done) {
+    var f = flowDialog(), step = 1, reason = null, details = "";
+    var ends = day(b.current_period_end || b.trial_ends_at), u = b.usage || {};
+    function steps() {
+      return h("div.flow-steps", [1, 2, 3].map(function (n) { return h("i", { class: n <= step ? "on" : "" }); }),
+        h("span.small.muted", "Step " + step + " of 3"));
+    }
+    function keep() { return h("button.btn.ghost", { type: "button", onclick: function () { f.dlg.close(); toast("Glad you're staying"); } }, "Keep my plan"); }
+    function draw() {
+      clear(f.body);
+      var box = h("div.stack", steps());
+      if (step === 1) {
+        var cont = h("button.btn", { type: "button", disabled: !reason, onclick: function () { step = 2; draw(); } }, "Continue");
+        box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "Before you go, can we ask why?"));
+        box.appendChild(h("p.muted.small", "Pick the closest one. It helps us make Reyoz better."));
+        box.appendChild(h("div.reasons", { role: "radiogroup", "aria-label": "Reason" }, CANCEL_REASONS.map(function (r) {
+          return h("label.reason", h("input", { type: "radio", name: "cancel-reason", value: r[0], checked: reason === r[0], onchange: function () {
+            reason = r[0]; cont.disabled = false;
+          } }), h("span", r[1]));
+        })));
+        box.appendChild(h("div.row.flow-foot", keep(), h("span.grow"), cont));
+      } else if (step === 2) {
+        var txt = h("textarea", { rows: 3, placeholder: reason === "missing_feature" ? "What do you need it to do?" : "Anything else we should know? (optional)", maxlength: 1000 });
+        txt.value = details; txt.addEventListener("input", function () { details = txt.value; });
+        box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "We recommend pausing, not cancelling"));
+        if (u.messages || u.call_minutes) box.appendChild(h("div.mp-stat", icon("chat", 16), h("span", "This period your assistant has answered ",
+          h("b", (u.messages || 0).toLocaleString() + " messages"), u.call_minutes ? h("span", " and ", h("b", u.call_minutes + " call minutes")) : null,
+          ". Cancelling stops the calls, bookings and alerts.")));
+        if (reason === "wrong_answers") {
+          box.appendChild(h("div.offer.compact", h("div.offer-ic", icon("book", 18)), h("div.grow",
+            h("b", "Every answer can be changed"),
+            h("p.small", "Set the exact wording in the Answer Bank, and see what it couldn't answer in Unanswered. It only ever uses answers you approve."),
+            h("div.row", h("a.btn.sm", { href: "#/answers", onclick: function () { f.dlg.close(); } }, "Open Answer Bank"),
+              h("a.btn.sm", { href: "#/unanswered", onclick: function () { f.dlg.close(); } }, "See unanswered")))));
+        }
+        if (b.can_pause) box.appendChild(h("div.offer", h("div.offer-ic", icon("clock", 18)), h("div.grow",
+          h("b", "Pause instead ", h("span.rec-tag", "Recommended")),
+          h("p.small", "Take 1 to 3 months off. You're not charged, nothing is deleted, and when it's back on you can see how it's doing with no setting up."),
+          h("div.row", h("button.btn.primary", { type: "button", onclick: function () { pauseDialog(b, done); } }, "Pause my plan")))));
+        if (b.status === "trialing") box.appendChild(h("p.small.muted", "You're on a free trial, so cancelling costs nothing."));
+        box.appendChild(h("div.field", h("label", null, reason === "missing_feature" ? "What's missing?" : "Anything else? ", h("span.help", "We read every one.")), txt));
+        box.appendChild(h("div.row.flow-foot", keep(), h("span.grow"),
+          h("button.btn", { type: "button", onclick: function () { step = 3; draw(); } }, "Continue to cancel")));
+      } else {
+        var word = "CANCEL";
+        var typed = h("input", { type: "text", autocomplete: "off", spellcheck: "false", "aria-label": "Type " + word + " to confirm", placeholder: word });
+        var go = h("button.btn.danger-solid", { type: "button", disabled: true, onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/billing/cancel", { reason: reason, details: details || null }).then(function (b2) {
+            f.dlg.close(); toast("Your plan will end on " + ends + ". You can keep it any time before then."); done(b2);
+          }));
+        } }, "Cancel my plan");
+        typed.addEventListener("input", function () { go.disabled = typed.value.trim().toUpperCase() !== word; });
+        box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "Cancel your plan?"));
+        box.appendChild(h("ul.flow-facts",
+          h("li", icon("check", 15), h("span", "Everything keeps working until ", h("b", ends), ". You won't be charged again.")),
+          h("li", icon("x", 15), h("span", "After that, calls, bookings, alerts and your phone line stop. Website chat keeps answering.")),
+          h("li", icon("shield", 15), h("span", "Your answers, leads and settings are kept, so you can restart any time.")),
+          b.can_pause ? h("li", icon("clock", 15), h("span", "Not sure? ", h("a", { href: "#", onclick: function (e) { e.preventDefault(); pauseDialog(b, done); } }, "Pause instead"), ", and decide later.")) : null));
+        box.appendChild(h("div.field", h("label", null, "Type ", h("b", word), " to confirm"), typed));
+        box.appendChild(h("div.row.flow-foot", keep(), h("span.grow"), go));
+        setTimeout(function () { typed.focus(); }, 30);
+      }
+      f.body.appendChild(box);
+    }
+    draw();
+  }
+
   function viewBilling(args) {
     var box = h("div"), interval = "month", coupon = null, back = (args || [])[0];
     main.appendChild(h("div", header("Plan & billing", "Your plan, what's included, and how much you've used."), box));
@@ -4114,19 +4318,29 @@
         b.provider && b.provider !== "manual" && b.status !== "none" ? h("button.btn", { type: "button", onclick: function (e) {
           busy(e.currentTarget, api("POST", "/api/admin/billing/portal").then(function (r) { if (r.url) location.href = r.url; else toast(r.message || "Not available"); }));
         } }, "Invoices & payment method") : null,
-        b.status === "active" || b.status === "trialing" || b.status === "past_due"
-          ? h("button.btn.ghost", { type: "button", onclick: function (e) {
-            var resume = b.cancel_at_period_end;
-            if (!resume && !confirm("Cancel your plan? It stays active until " + when(b.current_period_end || b.trial_ends_at) + ".")) return;
-            busy(e.currentTarget, api("POST", "/api/admin/billing/" + (resume ? "resume" : "cancel")).then(function (b2) { toast(resume ? "Your plan will continue" : "Your plan will end at the end of this period"); draw(b2); }));
-          } }, b.cancel_at_period_end ? "Keep my plan" : "Cancel plan") : null);
+        b.pause ? h("button.btn.primary", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/admin/billing/unpause").then(function (b2) {
+            toast(new Date(b.pause.starts_at) > new Date() ? "Pause cancelled. Your plan carries on as normal." : "Welcome back! Your plan is running again."); draw(b2);
+          }));
+        } }, new Date(b.pause.starts_at) > new Date() ? "Don't pause" : "Restart now") : null,
+        b.cancel_at_period_end && (b.status === "active" || b.status === "trialing" || b.status === "past_due")
+          ? h("button.btn.primary", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/billing/resume").then(function (b2) { toast("Your plan will continue"); draw(b2); }));
+          } }, "Keep my plan") : null,
+        null);
       box.appendChild(h("div.bill-top",
         h("section.card.bill-plan",
-          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", (b.plan && b.plan.name) || "No plan")), h("span.status-pill." + st[1], st[0])),
+          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", (b.plan && b.plan.name) || "No plan")),
+            h("div.row", h("span.status-pill." + st[1], st[0]),
+              (b.status === "active" || b.status === "trialing" || b.status === "past_due" || b.status === "paused")
+                ? h("button.icon-btn.manage-plan", { type: "button", "aria-label": "Manage plan", title: "Manage plan", onclick: function () { managePlan(b, draw); } }, icon("gear", 18)) : null)),
           b.plan && b.plan.price ? h("p.bill-price", money(b.plan.price[b.interval || "month"], b.plan.currency), h("span.muted", " / " + (b.interval === "year" ? "year" : "month"))) : null,
-          h("p.muted.small", b.status === "trialing" && daysLeft != null ? daysLeft + " day" + (daysLeft === 1 ? "" : "s") + " left in your free trial."
-            : b.cancel_at_period_end ? "Ends on " + when(b.current_period_end) + "."
-            : b.current_period_end ? "Renews on " + when(b.current_period_end) + "." : ""),
+          h("p.muted.small", b.pause ? (new Date(b.pause.starts_at) > new Date()
+              ? "Pauses on " + day(b.pause.starts_at) + " and restarts on " + day(b.pause.resumes_at) + ". Nothing is charged while paused."
+              : "Paused until " + day(b.pause.resumes_at) + ". It restarts on its own, or restart now. Nothing is charged while paused.")
+            : b.status === "trialing" && daysLeft != null ? daysLeft + " day" + (daysLeft === 1 ? "" : "s") + " left in your free trial."
+            : b.cancel_at_period_end ? "Ends on " + day(b.current_period_end) + "."
+            : b.current_period_end ? "Renews on " + day(b.current_period_end) + "." : ""),
           b.discount ? h("div.discount", icon("gift", 14), h("span", b.discount.description + (b.discount.ends_at ? " · until " + when(b.discount.ends_at) : ""))) : null,
           actions),
         h("section.card.bill-usage", h("h3", "This month"), usageBar("Messages", b.usage.messages, b.plan && b.plan.limits.messages_per_month),
@@ -4216,8 +4430,6 @@
       var region = t.region || "uk";
       var save = h("button.btn.primary", { type: "submit" }, "Save settings");
       main.appendChild(h("div", header("Settings"),
-        h("p.muted.small", "Your business name and website are in ", h("a", { href: "#/profile" }, "Business profile"),
-          "; the websites your assistant works on are in ", h("a", { href: "#/security" }, "Security"), "."),
         h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(save, api("PATCH", "/api/admin/settings", { region: region, strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
@@ -4230,9 +4442,47 @@
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
           h("div.row.end", save)),
+        appearanceCard(),
         t.user ? passwordCard(t.user) : null,
         h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
     }).catch(fail);
+  }
+
+  /** Appearance: Dark (default), Light or follow the device. Picking one previews it; Save keeps it on this device.
+   *  Leaving the page without saving goes back to the saved choice. */
+  function appearanceCard() {
+    var saved = read("va_theme") || "dark", cur = saved;
+    function preview(kind) {
+      function pane(k) { return h("span.thp." + k, h("span.thp-side", h("i"), h("i"), h("i"), h("i")), h("span.thp-main", h("i"), h("i"), h("i"))); }
+      return kind === "system" ? h("span.thp.s", pane("l"), pane("d")) : pane(kind === "light" ? "l" : "d");
+    }
+    var opts = [["dark", "Dark", "Matches the website (default)"], ["light", "Light", "Always light"], ["system", "System", "Follows your device"]];
+    var save = h("button.btn.primary", { type: "button", disabled: true, onclick: function () {
+      store("va_theme", cur === "dark" ? null : cur);
+      saved = cur; save.disabled = true; note.textContent = "";
+      toast(opts.filter(function (o) { return o[0] === cur; })[0][1] + " appearance saved");
+    } }, "Save appearance");
+    var note = h("span.small.muted");
+    var btns = opts.map(function (o) {
+      return h("button.theme-opt", { type: "button", role: "radio", "aria-checked": String(cur === o[0]), "aria-label": o[1] + ": " + o[2],
+        onclick: function () {
+          cur = o[0]; applyTheme(cur);
+          btns.forEach(function (b, i) { b.setAttribute("aria-checked", String(opts[i][0] === cur)); });
+          save.disabled = cur === saved;
+          note.textContent = cur === saved ? "" : "Previewing. Save to keep it.";
+        } },
+        preview(o[0]), h("b", o[1], h("i")), h("span.small.muted", { style: "padding:0 4px 2px" }, o[2]));
+    });
+    function revert() { window.removeEventListener("hashchange", revert); if (cur !== saved) applyTheme(saved); }
+    window.addEventListener("hashchange", revert);
+    return h("section.card.stack", h("h2", { style: "margin-top:0" }, "Appearance"),
+      h("p.muted.small", "Choose how the dashboard looks on this device."),
+      h("div.theme-pick", { role: "radiogroup", "aria-label": "Theme" }, btns),
+      h("div.row.end", note, save));
+  }
+  function applyTheme(t) {
+    if (t === "light" || t === "dark") document.documentElement.setAttribute("data-theme", t);
+    else document.documentElement.removeAttribute("data-theme");
   }
 
   /** Change password in place: current password, then the new one twice. */
@@ -4277,12 +4527,94 @@
     return box;
   }
 
+  // ---------- Caller questions (app/questions.py) ----------
+  function viewQuestions() {
+    api("GET", "/api/admin/questions").then(renderQuestions).catch(fail);
+  }
+
+  function renderQuestions(d) {
+    clear(main);
+    var caller = {}, custom = JSON.parse(JSON.stringify(d.custom || []));
+    var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save questions");
+    var note = h("span.muted.small", "No changes");
+    function changed() { saveBtn.disabled = false; note.textContent = "Unsaved changes"; }
+    function seg(label, opts, cur, on) {
+      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), "data-v": o[0], onclick: function () {
+          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === o[0])); });
+          on(o[0]);
+        } }, o[1]);
+      }));
+      return g;
+    }
+    main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
+
+    var rows = d.builtin.filter(function (q) { return q.policy !== "off"; }).map(function (q) {
+      var state = { on: q.on, required: q.required };
+      if (q.policy === "mandatory") {
+        return h("div.cq-row", h("div.cq-text", h("b", "“" + q.text + "”"), h("span.small.muted", "Always asked")),
+          h("span.req-badge", { title: "Set for every business so leads always have the basics" }, "Mandatory"));
+      }
+      var reqSeg = seg("Required or skippable", [["skippable", "Skippable"], ["required", "Required"]], state.required ? "required" : "skippable", function (v) {
+        state.required = v === "required"; caller[q.key] = { on: state.on, required: state.required }; changed();
+      });
+      reqSeg.hidden = !state.on;
+      var hint = h("span.small.muted", !q.calls && !state.required ? "Chat only: skipped on calls unless required" : "Optional");
+      return h("div.cq-row", h("div.cq-text", h("b", "“" + q.text + "”"), hint),
+        h("div.cq-ctl", reqSeg, switchEl("Ask this", state.on, function (e) {
+          state.on = e.target.checked; reqSeg.hidden = !state.on; caller[q.key] = { on: state.on, required: state.required }; changed();
+        })));
+    });
+    main.appendChild(h("section.card", h("h2", { style: "margin-top:0" }, "Standard questions"),
+      h("p.small.muted", "Required: if the caller isn't sure, your assistant explains why it's needed and asks once more. Skippable: it moves straight on."),
+      h("div.cq-list", rows)));
+
+    var list = h("div.cq-list");
+    var addBtn = h("button.btn", { type: "button" }, icon("plus", 15), "Add a question");
+    function drawCustom() {
+      clear(list);
+      if (!custom.length) list.appendChild(h("p.small.muted", "None yet. For example: “Is there safe parking at the property?”"));
+      custom.forEach(function (c, i) {
+        var inp = h("input", { type: "text", value: c.text, maxlength: 200, placeholder: "Type your question", "aria-label": "Question " + (i + 1),
+          oninput: function () { c.text = inp.value; changed(); } });
+        list.appendChild(h("div.cq-row",
+          h("div.cq-text.grow", inp),
+          h("div.cq-ctl",
+            seg("Required or skippable", [["skippable", "Skippable"], ["required", "Required"]], c.required ? "required" : "skippable", function (v) { c.required = v === "required"; changed(); }),
+            switchEl("Ask this", c.on !== false, function (e) { c.on = e.target.checked; changed(); }),
+            h("button.icon-btn", { type: "button", "aria-label": "Remove this question", onclick: function () { custom.splice(i, 1); changed(); drawCustom(); } }, icon("x", 15)))));
+      });
+      addBtn.disabled = custom.length >= (d.max_custom || 10);
+    }
+    addBtn.addEventListener("click", function () {
+      custom.push({ text: "", required: false, on: true }); changed(); drawCustom();
+      var inputs = list.querySelectorAll("input[type=text]"); if (inputs.length) inputs[inputs.length - 1].focus();
+    });
+    drawCustom();
+    main.appendChild(h("section.card", h("div.spread", h("h2", { style: "margin:0" }, "Your own questions"), addBtn),
+      h("p.small.muted", "Asked after the standard questions, before the time that suits them. Answers appear on the lead. Up to " + (d.max_custom || 10) + "."), list));
+
+    saveBtn.addEventListener("click", function () {
+      busy(saveBtn, api("PUT", "/api/admin/questions", { caller: caller, custom: custom }).then(function (nd) {
+        toast("Questions saved. Your assistant uses them from the next conversation."); renderQuestions(nd);
+      }));
+    });
+    main.appendChild(h("div.sticky-save", note, saveBtn));
+  }
+
   // ---------- Publish ----------
   function publish(btn, force) {
     busy(btn, api("POST", "/api/admin/publish", { force: force }).then(function (res) {
       var ev = res.eval || {}, body = clear(document.getElementById("dialog-body"));
       var dlg = document.getElementById("dialog");
       body.appendChild(h("h2", { id: "dialog-title", style: "margin-top:0" }, res.published ? "Published. Your assistant is live with these changes." : "Not published yet"));
+      if (res.blocked) {
+        body.appendChild(h("p", "Your assistant needs these details before it can go live, so it never has to guess them:"));
+        body.appendChild(h("ul", (res.missing || []).map(function (m) { return h("li", m.label); })));
+        body.appendChild(h("div.row.end", h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); location.hash = "#/profile"; } }, "Fill them in")));
+        dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
+        return;
+      }
       if (res.message) body.appendChild(h("p", res.message));
       if (ev.skipped) body.appendChild(h("p.muted", "Quality checks aren't available yet, so we published without them."));
       else if (ev.total != null) body.appendChild(h("p", h("b", ev.passed + " of " + ev.total), " test questions answered correctly."));

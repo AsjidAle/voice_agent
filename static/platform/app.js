@@ -506,7 +506,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions };
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -1597,6 +1597,56 @@
     }
     function webhookBox(url, help) {
       return h("div.field", { style: "margin-top:12px" }, h("label", "Webhook URL"), h("div.row", h("code.pf-url", url), copyBtn(function () { return url; })), h("p.small.muted", { style: "margin-top:6px" }, help));
+    }
+  }
+
+  // ---------- questions (app/questions.py) ----------
+  /** Which details every business's assistant must collect, and which facts every business must fill in. */
+  function viewQuestions() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("Questions", "Rules for every business. Mandatory items can't be switched off by a business; optional ones are each business's choice."), box));
+    api("GET", "/api/platform/questions").then(draw).catch(fail);
+    function seg(label, opts, cur, locked, on) {
+      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), disabled: locked && o[0] !== cur, onclick: function () {
+          if (locked) return;
+          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === o[0])); });
+          on(o[0]);
+        }, "data-v": o[0] }, o[1]);
+      }));
+      return g;
+    }
+    function draw(d) {
+      clear(box);
+      var caller = {}, knowledge = {}, dirty = false;
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save rules");
+      var note = h("span.small.muted", d.updated_at ? "Last saved " + ago(d.updated_at) : "Using the defaults");
+      function changed() { dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; }
+      var locked = {}; (d.locked || []).forEach(function (k) { locked[k] = 1; });
+      box.appendChild(h("section.card",
+        h("h2", { style: "margin-top:0" }, "Caller questions"),
+        h("p.small.muted", "What the assistant asks when it takes a lead's details. Mandatory: always asked and pressed for once if the caller is unsure. Optional: each business turns it on or off and decides if it's required. Off: never asked. Emergencies always use a short fixed set."),
+        h("div.pq-list", d.caller.map(function (q) {
+          return h("div.pq-row", h("div", h("b", humanise(q.key)), h("p.small.muted", "“" + q.text + "”")),
+            seg(humanise(q.key), [["mandatory", "Mandatory"], ["optional", "Optional"], ["off", "Off"]], q.status, locked[q.key],
+              function (v) { caller[q.key] = v; changed(); }),
+            locked[q.key] ? h("span.small.muted.pq-why", "Always mandatory: the team needs a way to call back") : null);
+        }))));
+      box.appendChild(h("section.card",
+        h("h2", { style: "margin-top:0" }, "Business facts"),
+        h("p.small.muted", "Mandatory facts must be filled in before a business can publish, so its assistant never has to guess them. Optional facts are used when the business adds them."),
+        h("div.pq-list.two", d.knowledge.map(function (f) {
+          return h("div.pq-row", h("b", f.label),
+            seg(f.label, [["mandatory", "Mandatory"], ["optional", "Optional"]], f.status, false, function (v) { knowledge[f.key] = v; changed(); }));
+        }))));
+      box.appendChild(h("div.sticky-save", note, save));
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/platform/questions", { caller: caller, knowledge: knowledge }).then(function (nd) {
+          toast("Question rules saved for every business"); draw(nd);
+        }));
+      });
+      window.onbeforeunload = function () { return dirty ? "" : undefined; };
+      cleanups.push(function () { window.onbeforeunload = null; });
     }
   }
 
