@@ -1648,3 +1648,7 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .bp-stage { height: 580px; }
 .bp-panel { top: 16px; bottom: 84px; display: flex; flex-direction: column; }
 .bp-log { flex: 1; overflow: hidden; }
+
+/* price ranges: keep the currency sign clear of the typed number (the theme's input padding was overriding it) */
+.cur-input > input[type=text] { padding-left: 30px; width: 100%; }
+.cur-input .cur { left: 13px; line-height: 1; }
