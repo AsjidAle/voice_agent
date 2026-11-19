@@ -161,7 +161,7 @@ from .api import landing
 from .api import accounts as accounts_api
 from .api import billing as billing_api
 from .api import platform as platform_api
-from . import accounts, billing, demo
+from . import accounts, billing, demo, notify
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 from .api import handover as handover_api
@@ -191,7 +191,9 @@ async def lifespan(_app):
                                   "message": "Interrupted because the server restarted. Please press "
                                              "\"Read my website again\"."}})
     voice_routes.start_warm()
+    notify.start()     # the mail worker: emails are sent here, never inside a request
     yield
+    notify.stop()
 
 
 app = FastAPI(title="Voice Agent", lifespan=lifespan)

@@ -59,6 +59,7 @@ def ensure_indexes():
     handovers.create_index([("tenant_id", ASCENDING), ("status", ASCENDING), ("created_at", DESCENDING)])
     handovers.create_index("conversation_id", unique=True, partialFilterExpression={"open": True})  # one open each
     calls.create_index("call_sid", sparse=True)
+    outbox.create_index([("status", ASCENDING), ("next_at", ASCENDING)])   # the mail worker's queue
     # one confirmed booking per start time: two visitors can't grab the same slot
     bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING)], unique=True,
                           partialFilterExpression={"status": "confirmed"})

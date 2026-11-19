@@ -205,6 +205,12 @@ def system_checks():
     if mail_on:
         add("smtp_fail", "Email", email_fail == 0, "No failed emails", f"{email_fail} emails failed in the last 7 days." if email_fail
             else "Nothing failed in the last 7 days.", "Check the SMTP login and the sender address.", "warn")
+        stuck = db.outbox.count_documents({"channel": "email", "status": {"$in": ["queued", "sending"]},
+                                           "at": {"$lt": db.now() - timedelta(minutes=10)}})
+        add("mail_queue", "Email", stuck == 0, "Emails leave the queue",
+            f"{stuck} emails have waited over 10 minutes (being retried, or no mail worker is running)." if stuck
+            else "The mail worker is keeping up.",
+            "Check the server log for [mail] lines. With MAIL_WORKER=external, start the worker: python -m app.notify", "warn")
     add("provider", "Payments", active != "manual", "A payment provider is switched on",
         f"New businesses pay through {active.title()}." if active != "manual" else "Manual mode: plans switch on without anyone paying.",
         "Set up Paddle or Stripe (docs/billing.md), then choose it in Billing settings.", "warn")

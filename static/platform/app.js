@@ -590,7 +590,10 @@
       busy(btn, api("POST", "/api/auth/password", { current: "", new: pw.value }).then(function () {
         me.must_change_password = false; toast("Password saved"); route();
       }));
-    } }, h("h1", "Choose your password"), h("p.muted", "You logged in with a one-time password. Choose your own to continue (at least 10 characters)."),
+    } }, h("h1", me.password_reason === "leaked" ? "Time for a new password" : "Choose your password"),
+      h("p.muted", me.password_reason === "leaked"
+        ? "Your password has appeared in a data breach on another website. Choose a new one to continue (at least 10 characters, not one that has leaked online)."
+        : "You logged in with a one-time password. Choose your own to continue (at least 10 characters)."),
       field("New password", pw), field("New password again", pw2), h("div.row.end", btn))));
     pw.focus();
   }

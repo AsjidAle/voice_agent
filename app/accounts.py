@@ -68,9 +68,28 @@ def check_password(password, stored):
         return False
 
 
+LEAKED_MESSAGE = ("This password has appeared in a data breach, so attackers try it first. "
+                  "Choose a different one: three or four unrelated words work well.")
+
+
 def check_new_password(password):
     if len(password or "") < 10:
         raise HTTPException(422, "Use at least 10 characters for the password")
+    if len(password) > 128:
+        raise HTTPException(422, "Use at most 128 characters for the password")
+    from . import password_filter
+    if password_filter.is_leaked(password):
+        raise HTTPException(422, LEAKED_MESSAGE)
+
+
+def flag_if_leaked(u, password):
+    """At login: a correct password that has since shown up in breach lists must be changed before going on.
+    -> the user doc as it now is."""
+    from . import password_filter
+    if u.get("must_change_password") or not password_filter.is_leaked(password):
+        return u
+    users.update_one({"_id": u["_id"]}, {"$set": {"must_change_password": True, "password_reason": "leaked"}})
+    return {**u, "must_change_password": True, "password_reason": "leaked"}
 
 
 def normal_email(email):
@@ -125,7 +144,9 @@ def orgs_for(user_id):
 
 def public_user(u):
     return {"id": u["_id"], "email": u["email"], "name": u.get("name") or "", "platform_admin": bool(u.get("platform_admin")),
-            "must_change_password": bool(u.get("must_change_password")), "email_verified": email_verified(u)}
+            "must_change_password": bool(u.get("must_change_password")),
+            "password_reason": (u.get("password_reason") or "temporary") if u.get("must_change_password") else None,
+            "email_verified": email_verified(u)}
 
 
 # ---------- confirming the email (new sign-ups) ----------
@@ -210,4 +231,7 @@ def bootstrap_platform_admin():
         if not u.get("platform_admin"):
             users.update_one({"_id": u["_id"]}, {"$set": {"platform_admin": True}})
     else:
-        create_user(email, password, name="Platform admin", platform_admin=True)
+        try:
+            create_user(email, password, name="Platform admin", platform_admin=True)
+        except HTTPException as e:   # e.g. a leaked or short PLATFORM_ADMIN_PASSWORD: don't stop the app
+            print(f"[accounts] platform admin not created: {e.detail} Set a different PLATFORM_ADMIN_PASSWORD and restart.")

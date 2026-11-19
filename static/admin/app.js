@@ -389,6 +389,11 @@
       me = data;
       impersonationBar(data);
       if (unverified() !== wasUnverified) setTimeout(route);   // show or leave "Confirm your email"
+      // a required password change survives a reload (not while a platform admin is viewing as them)
+      var u = data.user;
+      if (u && u.must_change_password && !data.impersonated_by && !document.getElementById("dialog").open) {
+        store("va_force_pw", null); changePasswordDialog(u.password_reason || "temporary");
+      }
       document.getElementById("biz-name").textContent = data.display_name || data.name || "Your business";
       var bizName = data.display_name || data.name || "Your business";
       document.getElementById("side-name").textContent = bizName;
@@ -542,8 +547,7 @@
           store("va_seen_login", "1");
           if (!r.orgs.length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
           return login(r.token).then(function () {
-            if (r.user.must_change_password) store("va_force_pw", "1");
-            var back = read("va_after_login"); store("va_after_login", null);
+                        var back = read("va_after_login"); store("va_after_login", null);
             openDashboard(back || "#/overview");
           });
         }).catch(function (x) { err.show(x.status === 401 ? "That email or password isn't right. Check them and try again." : x.message, x.status === 401 ? [email, pw] : []); pw.select(); }));
@@ -701,19 +705,28 @@
     draw();
   }
 
+  /** forced: false (the person chose to), "temporary" (logged in with a one-time password) or
+   *  "leaked" (their password has since appeared in a data breach): forced ones can't be dismissed. */
   function changePasswordDialog(forced) {
     var body = clear(document.getElementById("dialog-body")), dlg = document.getElementById("dialog");
+    var leaked = forced === "leaked";
+    var done = false;
+    // Esc or a click outside can't skip a required change: the browser may close the dialog anyway, so reopen it
+    dlg.oncancel = forced ? function (e) { e.preventDefault(); } : null;
+    dlg.onclose = forced ? function () { if (!done) setTimeout(function () { if (!dlg.open) { dlg.showModal(); nw.focus(); } }); } : null;
     var cur = h("input", { type: "password", id: "pw-cur", autocomplete: "current-password" });
     var nw = h("input", { type: "password", id: "pw-new", autocomplete: "new-password", minlength: 10, required: true });
     var btn = h("button.btn.primary", { type: "submit" }, "Save password");
     body.appendChild(h("form.stack", { onsubmit: function (e) {
       e.preventDefault();
-      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function () { toast("Password changed"); dlg.close(); }));
+      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function () { done = true; dlg.oncancel = dlg.onclose = null; toast("Password changed"); dlg.close(); }));
     } },
-      h("h2", { id: "dialog-title", style: "margin-top:0" }, forced ? "Choose your own password" : "Change password"),
-      forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, leaked ? "Time for a new password" : forced ? "Choose your own password" : "Change password"),
+      leaked ? h("p.muted", "Your password has appeared in a data breach on another website, so attackers may try it here. "
+        + "Choose a new one to keep using your account.")
+        : forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
       forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), cur),
-      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters.")), nw),
+      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), nw),
       h("div.row.end", forced ? null : h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), btn)));
     if (!dlg.open) dlg.showModal();
     (forced ? nw : cur).focus();
@@ -4935,7 +4948,6 @@
   // ---------- boot ----------
   if (token) refreshMe().catch(function () { /* 401 handled in api() */ });
   route();
-  if (token) {
-    if (read("va_force_pw")) { store("va_force_pw", null); changePasswordDialog(true); }
-  }
+  // (a required password change is shown by refreshMe, from the account itself)
+  store("va_force_pw", null);
 })();

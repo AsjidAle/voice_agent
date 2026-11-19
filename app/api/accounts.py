@@ -77,6 +77,7 @@ def login(body: LoginIn, request: Request):
     if not u or u.get("disabled") or not accounts.check_password(body.password, u.get("password_hash")):
         security.check_login_attempts(ip)          # counts towards the per-IP lockout
         raise HTTPException(401, "Wrong email or password")
+    u = accounts.flag_if_leaked(u, body.password)   # leaked since it was chosen: change it before going on
     orgs = accounts.orgs_for(u["_id"])
     tenant_id = orgs[0]["tenant_id"] if orgs else None
     accounts.users.update_one({"_id": u["_id"]}, {"$set": {"last_login_at": db.now()}})
@@ -111,8 +112,10 @@ def change_password(body: PasswordIn, request: Request, user=Depends(user_for_se
     if not user.get("must_change_password") and not accounts.check_password(body.current, user.get("password_hash")):
         raise HTTPException(403, "Your current password isn't right")
     accounts.check_new_password(body.new)
+    if accounts.check_password(body.new, user.get("password_hash")):
+        raise HTTPException(422, "Choose a password you haven't used here before")
     accounts.users.update_one({"_id": user["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.new),
-                                                             "must_change_password": False}})
+                                                             "must_change_password": False}, "$unset": {"password_reason": ""}})
     return {"ok": True}
 
 
@@ -184,7 +187,8 @@ def reset_password(body: ResetIn, request: Request):
     accounts.check_new_password(body.password)
     accounts.users.update_one({"_id": u["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.password),
                                                           "must_change_password": False, "last_login_at": db.now(),
-                                                          "email_verified": True}})   # the link proved the address
+                                                          "email_verified": True},   # the link proved the address
+                                                 "$unset": {"password_reason": ""}})
     accounts.end_all_sessions(u["_id"])
     orgs = accounts.orgs_for(u["_id"])
     tenant_id = orgs[0]["tenant_id"] if orgs else None
@@ -217,7 +221,7 @@ def _team(tenant):
     us = {u["_id"]: u for u in accounts.users.find({"_id": {"$in": [m["user_id"] for m in ms]}})}
     members = [{"id": m["_id"], "user_id": m["user_id"], "email": us[m["user_id"]]["email"], "name": us[m["user_id"]].get("name") or "",
                 "role": m["role"], "joined_at": m["created_at"], "last_login_at": us[m["user_id"]].get("last_login_at"),
-                "pending": bool(us[m["user_id"]].get("must_change_password"))} for m in ms if m["user_id"] in us]
+                "pending": bool(us[m["user_id"]].get("must_change_password")) and us[m["user_id"]].get("password_reason") != "leaked"} for m in ms if m["user_id"] in us]
     order = {"owner": 0, "manager": 1, "rep": 2}
     members.sort(key=lambda x: (order[x["role"]], x["email"]))
     team = tenant.get("team") or {}
