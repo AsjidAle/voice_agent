@@ -320,10 +320,13 @@
 
   // ---------- routing ----------
   var routes = {
-    start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
+    start: viewStart, overview: viewOverview, progress: function () { location.replace("#/overview"); }, profile: viewProfile, answers: viewAnswers,
     unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
-    forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity, voice: viewVoice,
-    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions
+    forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity,
+    voice: function () { location.replace("#/assistant/voice"); },
+    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions,
+    assistant: viewAssistant,
+    identity: function () { location.replace("#/assistant/identity"); }
   };
 
   // Addresses: /login and /signup when signed out, /dashboard#/... when signed in (old /admin/ links redirect)
@@ -458,9 +461,26 @@
   });
   document.getElementById("publish-btn").addEventListener("click", function (e) { publish(e.currentTarget, false); });
 
+  var inTab = false;   // a screen shown as a tab of another (Your assistant): the page already has the title
   function header(title, sub, actions) {
     return h("div.spread", { style: "margin-bottom:14px" },
-      h("div", h("h1", title), sub ? h("p.muted", sub) : null), actions ? h("div.row", actions) : null);
+      h("div", inTab ? null : h("h1", title), sub ? h("p.muted", sub) : null), actions ? h("div.row", actions) : null);
+  }
+
+  /** Your assistant: who it is (Identity) and how it sounds (Voice & tone), as two tabs of one screen. */
+  function viewAssistant(args) {
+    var tab = (args || [])[0] === "voice" ? "voice" : "identity";
+    main.appendChild(h("div.asst-head",
+      h("h1", "Your assistant"), h("p.muted", "Who your assistant is, and how it sounds and words things.")));
+    main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Your assistant" },
+      [["identity", "Identity"], ["voice", "Voice & tone"]].map(function (t) {
+        return h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab),
+          onclick: function () { if (t[0] !== tab) location.hash = "#/assistant/" + t[0]; } }, t[1]);
+      })));
+    main.classList.add("asst-page");
+    cleanups.push(function () { main.classList.remove("asst-page"); });
+    inTab = true;
+    try { (tab === "voice" ? viewVoice : viewIdentity)(); } finally { inTab = false; }
   }
 
   // ---------- Start: log in / create an account ----------
@@ -579,8 +599,8 @@
         e.preventDefault();
         busy(btn, api("POST", "/api/auth/verify-email", { code: code.value }).then(function () {
           me.user.email_verified = true; toast("Email confirmed");
-          if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/progress");
-          else if (!location.hash || /^#\/start/.test(location.hash)) location.hash = "#/progress";
+          if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/overview");
+          else if (!location.hash || /^#\/start/.test(location.hash)) location.hash = "#/overview";
           else route();
         }).catch(function (x) { err.show(x.message, [code]); code.select(); }));
       } },
@@ -654,7 +674,7 @@
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
-              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : res.job_id ? "#/progress" : "#/overview");
+              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : "#/overview");
             });
           })
           .catch(function (x) {
@@ -735,18 +755,30 @@
     timers.push(setInterval(poll, 2000));
   }
 
-  function renderProgress(box, data, again) {
+  function renderProgress(box, data, again, opts) {
+    opts = opts || {};
     clear(box);
     var job = (data.jobs || []).filter(function (j) { return j.kind === "crawl"; })[0];
+    var site = me && me.website;
+    var head = opts.title ? h("div.spread.web-head",
+      h("div", h("h2", { style: "margin:0" }, "Your website"),
+        site ? h("a.small.muted", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https?:\/\//, "")) : null),
+      job && (job.status === "done" || job.status === "error") ? again : null) : null;
+    if (!site) {
+      box.appendChild(h("div.card.stack", head,
+        h("p", "Add your website and we'll read it to fill in your services, area, hours and prices for you."),
+        h("div.row", h("a.btn.primary", { href: "#/profile" }, "Add my website"), h("a.btn", { href: "#/profile" }, "Fill in my profile by hand"))));
+      return;
+    }
     var c = data.counts || {};
     var stats = h("div.stats",
       [["pages", "Pages read"], ["chunks", "Passages"], ["facts", "Facts found"], ["answers", "Answers ready"]].map(function (s) {
         return h("div.stat", h("b", String(c[s[0]] || 0)), h("span.muted.small", s[1]));
       }));
     if (!job) {
-      box.appendChild(h("div.card.stack", h("p", "We haven't read your website yet."), stats,
+      box.appendChild(h("div.card.stack", head, h("p", "We haven't read your website yet. It takes a few minutes and fills in your profile and starter answers."), stats,
         h("div.row", h("button.btn.primary", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); }));
+          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); if (opts.onStart) opts.onStart(); }));
         } }, "Read my website"), h("a.btn", { href: "#/profile" }, "Fill in my profile by hand"))));
       return;
     }
@@ -760,7 +792,7 @@
       return h("li", { class: cls }, h("span.ic", { "aria-hidden": "true" }, cls === "done" ? "✓" : cls === "err" ? "!" : ""), label);
     }));
     var pct = finished ? 100 : Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
-    box.appendChild(h("div.card.stack",
+    box.appendChild(h("div.card.stack", head,
       failed ? h("div.alert.bad", { role: "alert" },
         h("b", "We couldn't read your website."), " ", job.message || "",
         h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. "
@@ -769,9 +801,12 @@
       steps, stats,
       job.message && !failed ? h("p.muted", job.message) : null,
       finished ? h("div.row", h("a.btn.primary", { href: "#/profile" }, "Check your business profile"),
-        h("a.btn", { href: "#/answers" }, "Review answers"), again) : null,
-      failed ? h("div.row", again, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
-    if (finished || failed) { timers.forEach(clearInterval); timers = []; refreshMe().catch(function () {}); }
+        h("a.btn", { href: "#/answers" }, "Review answers"), opts.title ? null : again) : null,
+      failed ? h("div.row", opts.title ? null : again, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
+    if (finished || failed) {
+      if (opts.onEnd) opts.onEnd(); else { timers.forEach(clearInterval); timers = []; }
+      refreshMe().catch(function () {});
+    }
   }
 
   // ---------- Icons (stroke, 24px grid) ----------
@@ -909,10 +944,26 @@
         h("div.row", seg, h("a.btn", { href: "#/test" }, icon("play", 15), "Try it"))),
       body));
 
+    // "Your website": what used to be the Website reading page. Refreshes every 2 s only while a read is running.
+    var web = h("div.ov-web"), webTimer = null;
+    var webAgain = h("button.btn.sm", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/recrawl").then(function (r) { toast(r.message || "Reading your website again"); webWatch(); }));
+    } }, "Read my website again");
+    function webStop() { if (webTimer) { clearInterval(webTimer); timers = timers.filter(function (t) { return t !== webTimer; }); webTimer = null; } }
+    function webPoll() {
+      return (me ? Promise.resolve(me) : refreshMe()).then(function () { return api("GET", "/api/admin/jobs"); }).then(function (data) {
+        renderProgress(web, data, webAgain, { title: true, onEnd: webStop, onStart: webWatch });
+        var j = (data.jobs || []).filter(function (x) { return x.kind === "crawl"; })[0];
+        if (j && (j.status === "running" || j.status === "queued")) webWatch();
+      }).catch(function () {});
+    }
+    function webWatch() { if (!webTimer) { webTimer = setInterval(webPoll, 2000); timers.push(webTimer); } webPoll(); }
+    webPoll();
+
     var inflight = false;
     function load() {
       if (inflight) return; inflight = true;
-      api("GET", "/api/admin/overview?days=" + days).then(function (d) { renderOverview(body, d); })
+      api("GET", "/api/admin/overview?days=" + days).then(function (d) { renderOverview(body, d, web); })
         .catch(fail).then(function () { inflight = false; });
     }
     load();
@@ -939,7 +990,7 @@
     return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
 
-  function renderOverview(box, d) {
+  function renderOverview(box, d, web) {
     clear(box);
     var k = d.kpis, prevLabel = "vs previous " + d.days + " days";
 
@@ -950,30 +1001,9 @@
           h("p.muted.small", "Your assistant goes live with your plan's features once your trial starts. Nothing is charged for 14 days.")),
         icon("arrow")));
     }
-    // website reading in progress or failed: show it first
-    var crawl = d.crawl;
-    if (!crawl) {
-      box.appendChild(h("div.card.banner",
-        h("div.banner-ic", icon("globe", 20)),
-        h("div.grow", h("b", "Let's read your website"), h("p.muted.small", "It takes a few minutes and fills in your profile and starter answers.")),
-        h("button.btn.primary", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); go("progress"); }));
-        } }, "Read my website")));
-    } else if (crawl.status === "running" || crawl.status === "queued") {
-      var p = crawl.progress || {}, idx = STAGES.findIndex(function (s) { return s[0] === p.stage; });
-      var pct = Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
-      box.appendChild(h("a.card.banner.link", { href: "#/progress" },
-        h("div.banner-ic.spin", icon("spark", 20)),
-        h("div.grow", h("b", "Reading your website · " + pct + "%"),
-          h("p.muted.small", idx >= 0 ? STAGES[idx][1] + progressCount(p) : "Starting…"),
-          h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" }))),
-        icon("arrow")));
-    } else if (crawl.status === "error") {
-      box.appendChild(h("a.card.banner.bad.link", { href: "#/progress" },
-        h("div.banner-ic", icon("alert", 20)),
-        h("div.grow", h("b", "We couldn't read your website"), h("p.small", crawl.message || "Open for details and try again.")),
-        icon("arrow")));
-    }
+    // your website: at the top until it has been read, at the bottom after that
+    var crawl = d.crawl, webFirst = !crawl || crawl.status !== "done";
+    if (web && webFirst) box.appendChild(web);
 
     // setup checklist, until everything is done
     var list = d.checklist || [], done = list.filter(function (c) { return c.done; }).length;
@@ -1045,12 +1075,13 @@
           })),
         h("p.muted.small", { style: "margin:12px 0 0" },
           crawl && crawl.finished_at ? "Website last read " + ago(crawl.finished_at) + ". " : "",
-          h("a", { href: "#/progress" }, "Read it again"))),
+          h("a", { href: "#/overview" }, "Read it again"))),
       h("section.card", { "aria-labelledby": "uq-h" },
         h("div.card-head", h("h2", { id: "uq-h" }, "Questions it couldn't answer"), h("a.small", { href: "#/unanswered" }, "Answer them")),
         d.unanswered.length ? h("ul.qlist", d.unanswered.map(function (q) {
           return h("li", h("span.grow", "“" + q.question + "”"), h("span.badge", q.count + "×"));
         })) : h("p.muted.small", "Nothing waiting. When a customer asks something it doesn't know, it lands here so you can add the answer."))));
+    if (web && !webFirst) box.appendChild(web);
   }
 
   /** Circular progress for the setup checklist. */
@@ -1119,7 +1150,7 @@
   // ---------- Business profile ----------
   var GROUPS = [
     ["Basics", ["business_name", "phone", "email", "reviews_url", "years_in_business", "address"]],
-    ["Where you work", ["service_area", "service_radius", "outside_area_policy"]],
+    ["Where you work", ["base_location", "service_area", "areas_excluded", "service_radius", "outside_area_action", "outside_area_policy"]],
     ["Hours and emergencies", ["office_hours", "emergency_available", "emergency_hours", "on_call_phone", "callback_minutes"]],
     ["Services", ["services_offered", "services_not_offered", "materials_brands"]],
     ["Prices and quotes", ["free_estimate", "callout_fee", "quote_process", "deposit", "price_ranges"]],
@@ -1147,22 +1178,15 @@
     }
     saveBtn.addEventListener("click", function () {
       busy(saveBtn, api("PATCH", "/api/admin/profile", edits).then(function (res) {
-        toast("Saved. Your answers were updated."); renderProfile(res); refreshMe();
+        toast((res.notes && res.notes.length) ? "Saved. " + res.notes.slice(0, 3).join(" ") : "Saved. Your answers were updated.");
+        renderProfile(res); refreshMe();
       }));
     });
 
     main.appendChild(header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."));
     var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
     know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
-    if (know.missing.length) main.appendChild(h("section.card.req-banner", { role: "status" },
-      h("h2", { style: "margin-top:0" }, icon("alert", 18), know.missing.length + " required detail" + (know.missing.length > 1 ? "s" : "") + " missing"),
-      h("p.small", "Your assistant needs these to answer callers without guessing. You can publish once they're filled in."),
-      h("ul.req-list", know.missing.map(function (m) {
-        return h("li", h("a", { href: "#/profile", onclick: function (e) {
-          e.preventDefault(); var el = document.getElementById("pf-" + m.key);
-          if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { el.focus({ preventScroll: true }); }, 400); }
-        } }, m.label));
-      }))));
+    // missing required facts are flagged on the fields themselves ("Required" + "Not set"), no banner on top
     if ((data.review || []).length) main.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
@@ -1172,6 +1196,7 @@
 
     main.appendChild(websiteCard());
     groups.forEach(function (g) {
+      if (g[0] === "Where you work") { main.appendChild(areaCard(fields, know, missingKeys, mark, data.region, function () { return Object.keys(edits).length; })); return; }
       var grid = h("div.pf-grid");
       var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]), grid);
       g[1].forEach(function (key) {
@@ -1195,6 +1220,117 @@
       main.appendChild(card);
     });
     main.appendChild(h("div.sticky-save", saveNote, saveBtn));
+  }
+
+  /** "Where you work": the area in a shape the assistant can't misread. Your base, the places and postcodes
+   *  you cover (tags), the ones you don't, a radius (number + unit), what to do outside the area, and a tester
+   *  that shows the assistant's exact reply. */
+  function areaCard(fields, know, missingKeys, mark, region, unsaved) {
+    var us = region === "us", val = function (k) { return (fields[k] || {}).value; };
+    var card = h("section.card.area-card", h("h2", { style: "margin-top:0" }, "Where you work"),
+      h("p.small.muted", { style: "margin:-4px 0 18px" }, "Your assistant uses this to answer “Do you cover…?”. Clear entries mean it never has to guess."));
+    function badge(key, lab) {        // next to the label's name, before its help text
+      if (know.policy[key] === "mandatory") lab.insertBefore(h("span.req-badge" + (missingKeys[key] ? ".missing" : ""), missingKeys[key] ? "Required · missing" : "Required"), lab.querySelector(".help"));
+      return lab;
+    }
+    function isCode(t) { return us ? /^\d{3,5}$/.test(t) : /^[A-Za-z]{1,2}(\d[A-Za-z\d]?)?$/.test(t.trim()); }
+
+    function tags(key, placeholder) {
+      var items = (val(key) || []).slice(), wrap = h("div.field.area-tags"), box = h("div.tags");
+      var input = h("input", { type: "text", id: "pf-" + key, placeholder: placeholder, "aria-label": placeholder });
+      function changed() { mark(key, items.slice(), wrap); draw(); }
+      function add(raw) {
+        String(raw || "").split(/\s*[,;\n]\s*/).forEach(function (t) {
+          t = t.trim(); if (!t) return;
+          if (!items.some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) items.push(isCode(t) ? t.toUpperCase() : t);
+        });
+        input.value = ""; changed();
+      }
+      function draw() {
+        clear(box);
+        items.forEach(function (t, i) {
+          box.appendChild(h("span.tag" + (isCode(t) ? ".code" : ""), h("em", isCode(t) ? (us ? "ZIP" : "Postcode") : "Place"), t,
+            h("button", { type: "button", "aria-label": "Remove " + t, onclick: function () { items.splice(i, 1); changed(); input.focus(); } }, "×")));
+        });
+        box.appendChild(input);
+      }
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(input.value); }
+        else if (e.key === "Backspace" && !input.value && items.length) { items.pop(); changed(); }
+      });
+      input.addEventListener("paste", function (e) { var t = (e.clipboardData || window.clipboardData).getData("text"); if (/[,;\n]/.test(t)) { e.preventDefault(); add(t); } });
+      input.addEventListener("blur", function () { if (input.value.trim()) add(input.value); });
+      box.addEventListener("click", function (e) { if (e.target === box) input.focus(); });
+      draw();
+      return { wrap: wrap, box: box };
+    }
+
+    // your base
+    var base = h("input", { type: "text", id: "pf-base_location", value: val("base_location") || "", placeholder: us ? "e.g. Dallas 75201" : "e.g. Leeds LS6" });
+    var baseWrap = h("div.field", badge("base_location", h("label", { for: "pf-base_location" }, "Your base", h("span.help", "The town and " + (us ? "ZIP code" : "postcode") + " you work from."))), base);
+    base.addEventListener("input", function () { mark("base_location", base.value, baseWrap); radiusChanged(); });
+
+    // covered / not covered
+    var cov = tags("service_area", us ? "Type a town, county or ZIP and press Enter" : "Type a town, county or postcode area (LS, LS6) and press Enter");
+    cov.wrap.appendChild(badge("service_area", h("label", { for: "pf-service_area" }, "Areas you cover",
+      h("span.help", us ? "One place per tag. Use ZIP prefixes like 752 to cover a whole area." : "One place per tag. Postcode areas like LS cover every district in them; LS6 covers just that district. Ranges like LS1-LS12 work too."))));
+    cov.wrap.appendChild(cov.box);
+    var exc = tags("areas_excluded", us ? "e.g. a town or ZIP you don't go to" : "e.g. Bradford city centre, BD1");
+    exc.wrap.appendChild(h("label", { for: "pf-areas_excluded" }, "Areas you don't cover", h("span.help", "Optional. Checked first, so these are always turned down, even inside your radius.")));
+    exc.wrap.appendChild(exc.box);
+
+    // radius
+    var rp = (function (t) { var m = /(\d+(?:\.\d+)?)\s*(miles?|mi|km)/i.exec(t || ""); return m ? { n: m[1], u: /^k/i.test(m[2]) ? "km" : "miles" } : { n: "", u: us ? "miles" : "miles" }; })(val("service_radius"));
+    var rn = h("input", { type: "number", min: "0", max: "500", step: "1", id: "pf-service_radius", value: rp.n, placeholder: "e.g. 25" });
+    var ru = h("select", { "aria-label": "Unit" }, [["miles", "miles"], ["km", "km"]].map(function (o) { return h("option", { value: o[0] }, o[1]); })); ru.value = rp.u;
+    var rFrom = h("span.small.muted");
+    var rWrap = h("div.field", h("label", { for: "pf-service_radius" }, "How far you travel", h("span.help", "Optional. For places not on your list, your assistant mentions it and offers to take details so your team can confirm.")),
+      h("div.radius-row", rn, ru, rFrom));
+    function baseTown() { return (base.value || "").replace(us ? /\s*\d{5}.*$/ : /\s*[A-Za-z]{1,2}\d[\dA-Za-z]?(\s*\d[A-Za-z]{2})?\s*$/, "").trim(); }
+    function radiusChanged(fromInput) {
+      rFrom.textContent = baseTown() ? "from " + baseTown() : "from your base";
+      if (fromInput !== false && (rn.value || val("service_radius"))) mark("service_radius", rn.value ? rn.value + " " + ru.value + (baseTown() ? " from " + baseTown() : "") : "", rWrap);
+    }
+    rn.addEventListener("input", function () { radiusChanged(); }); ru.addEventListener("change", function () { radiusChanged(); });
+    radiusChanged(false);
+
+    // outside the area
+    var act = val("outside_area_action") || "take_details";
+    var msg = h("textarea", { id: "pf-outside_area_policy", rows: 2, maxlength: 300 });
+    msg.value = val("outside_area_policy") || "";
+    function placeholderFor(a) { return a === "decline" ? "e.g. We can usually recommend a trusted roofer nearer to you." : "e.g. Leave your details and we'll let you know if we can fit you in."; }
+    msg.placeholder = placeholderFor(act);
+    var oWrap = h("div.field");
+    var seg = h("div.seg", { role: "group", "aria-label": "Outside your area" }, [["take_details", "Take their details anyway"], ["decline", "Politely say no"]].map(function (o) {
+      return h("button", { type: "button", "aria-pressed": String(o[0] === act), "data-v": o[0], onclick: function () {
+        act = o[0]; seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === act)); });
+        msg.placeholder = placeholderFor(act); mark("outside_area_action", act, oWrap);
+      } }, o[1]);
+    }));
+    msg.addEventListener("input", function () { mark("outside_area_policy", msg.value, oWrap); });
+    oWrap.appendChild(h("label", null, "If someone's outside your area", h("span.help", "What your assistant does, and what it adds in its own words.")));
+    oWrap.appendChild(seg); oWrap.appendChild(msg);
+
+    // tester
+    var tq = h("input", { type: "text", placeholder: us ? "Try a town or ZIP, e.g. Plano or 75024" : "Try a town or postcode, e.g. Otley or LS6 2AB", "aria-label": "Town or postcode to check" });
+    var tOut = h("div.area-reply", { "aria-live": "polite" });
+    var tBtn = h("button.btn", { type: "submit" }, "Check");
+    var tester = h("form.area-test", { onsubmit: function (e) {
+      e.preventDefault(); if (!tq.value.trim()) return tq.focus();
+      busy(tBtn, api("POST", "/api/admin/profile/area-check", { place: tq.value }).then(function (r) {
+        clear(tOut);
+        tOut.appendChild(h("div.ar-q", "“Do you cover " + r.place + "?”"));
+        tOut.appendChild(h("div.ar-a", r.reply));
+        if (unsaved()) tOut.appendChild(h("p.small.muted", { style: "margin:6px 0 0" }, "This uses your saved details. Save first to test your changes."));
+      }));
+    } }, h("label", null, "Test it", h("span.help", "See exactly what your assistant says.")), h("div.row", tq, tBtn), tOut);
+
+    card.appendChild(h("div.area-grid", baseWrap, rWrap));
+    card.appendChild(cov.wrap);
+    card.appendChild(exc.wrap);
+    card.appendChild(oWrap);
+    card.appendChild(tester);
+    return card;
   }
 
   // text fields that read better as one line per item (saved joined with "; ", which the assistant can say)
@@ -1312,7 +1448,7 @@
       if (!confirm("Read " + v + " instead? Pages and details found on your old website are replaced. "
         + "Anything you edited yourself is kept.")) return;
       busy(e.currentTarget, api("PATCH", "/api/admin/settings", { website: v }).then(function () {
-        toast("Reading your new website"); refreshMe().catch(function () {}); go("progress");
+        toast("Reading your new website"); refreshMe().catch(function () {}); go("overview");
       }));
     } }, "Use this website");
     return h("section.card",
@@ -1321,7 +1457,7 @@
         h("span.help", owner ? "Changed address or a typo? Enter the right one and we'll read it again."
           : "Only the business owner can change this.")),
         h("div.site-row", site, owner ? btn : null)),
-      h("p.small.muted", { style: "margin:0" }, h("a", { href: "#/progress" }, "Read my website again"), " to pick up recent changes."));
+      h("p.small.muted", { style: "margin:0" }, h("a", { href: "#/overview" }, "Read my website again"), " to pick up recent changes."));
   }
 
   function badges(field) {
@@ -1547,30 +1683,53 @@
     return String(v);
   }
 
+  /** "Check what we read on your website": each item shows what we read, the sentence it came from (with the
+   *  value highlighted) and a link that opens the page at that exact spot. No sentence, no link. */
   function reviewList(items, byKey) {
-    var card = h("section.card.review", h("h2", { style: "margin-top:0" }, "Please check these (" + items.length + ")"));
+    var card = h("section.card.review",
+      h("h2", { style: "margin:0" }, "Check what we read on your website (" + items.length + ")"),
+      h("p.small.muted", { style: "margin:4px 0 6px" }, "Your assistant uses these to answer customers, so a quick check keeps every answer accurate."));
+    function spot(url, quote) {     // a link that scrolls to and highlights the sentence (text fragment)
+      var words = quote.replace(/…/g, "").trim().split(/\s+/);
+      var enc = function (t) { return encodeURIComponent(t).replace(/-/g, "%2D").replace(/,/g, "%2C"); };
+      var frag = words.length > 10 ? enc(words.slice(0, 5).join(" ")) + "," + enc(words.slice(-4).join(" ")) : enc(words.join(" "));
+      return url.split("#")[0] + "#:~:text=" + frag;
+    }
+    function quoteEl(r) {
+      var q = r.quote, m = r.match || (typeof r.crawled_value === "string" ? r.crawled_value : "");
+      var body = h("span");
+      var i = m ? q.toLowerCase().indexOf(m.toLowerCase()) : -1;
+      if (i >= 0) { body.appendChild(document.createTextNode("“" + q.slice(0, i))); body.appendChild(h("mark", q.slice(i, i + m.length))); body.appendChild(document.createTextNode(q.slice(i + m.length) + "”")); }
+      else body.textContent = "“" + q + "”";
+      var page = r.source_url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+      return h("blockquote.rv-quote", body,
+        h("cite", h("span", page), h("a", { href: spot(r.source_url, q), target: "_blank", rel: "noopener" }, "Show me on the page ", icon("arrow", 13))));
+    }
     items.forEach(function (r) {
       var label = (byKey[r.key] || {}).label || humanise(r.key);
-      var resolve = function (keep) {
+      var resolve = function (keep, msg) {
         return function (e) {
           busy(e.currentTarget, api("POST", "/api/admin/profile/review/" + encodeURIComponent(r.key), { keep: keep })
-            .then(function (res) { toast("Saved"); renderProfile(res); refreshMe(); }));
+            .then(function (res) { toast(msg); renderProfile(res); refreshMe(); }));
         };
       };
-      var text = r.kind === "conflict"
-        ? ["Your website now says ", h("b", show(r.crawled_value)), ", your profile says ", h("b", show(r.current_value)), ". Which is right?"]
-        : ["We found ", h("b", show(r.crawled_value != null ? r.crawled_value : r.current_value)), " but we're not sure it's right."];
-      card.appendChild(h("div", { style: "padding:10px 0;border-top:1px solid var(--line)" },
-        h("h3", label), h("p", text),
-        r.source_url ? h("p.small", h("a", { href: r.source_url, target: "_blank", rel: "noopener" }, "See the page")) : null,
-        h("div.row", r.kind === "conflict"
-          ? [h("button.btn.sm", { type: "button", onclick: resolve("crawled") }, "Use the website's"),
-             h("button.btn.sm", { type: "button", onclick: resolve("current") }, "Keep mine")]
-          : [h("button.btn.sm.primary", { type: "button", onclick: resolve("crawled") }, "Yes, that's right"),
-             h("button.btn.sm", { type: "button", onclick: function () {
-               var input = document.getElementById("pf-" + r.key);
-               if (input) { input.scrollIntoView({ block: "center" }); input.focus(); }
-             } }, "Change it")])));
+      var edit = function () {
+        var input = document.getElementById("pf-" + r.key);
+        if (input) { input.scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(function () { input.focus({ preventScroll: true }); }, 350); }
+      };
+      var conflict = r.kind === "conflict";
+      var text = conflict
+        ? ["Your website says ", h("b", show(r.crawled_value)), ", but your profile says ", h("b", show(r.current_value)), ". Which should your assistant use?"]
+        : ["We read ", h("b", show(r.crawled_value != null ? r.crawled_value : r.current_value)), " on your website. Is that right?"];
+      card.appendChild(h("div.rv-item",
+        h("div.rv-top", h("b", label), h("span.rv-tag" + (conflict ? ".warn" : ""), conflict ? "Changed on your website" : "From your website")),
+        h("p.rv-text", text),
+        r.quote && r.source_url ? quoteEl(r) : null,
+        h("div.row", conflict
+          ? [h("button.btn.sm.primary", { type: "button", onclick: resolve("crawled", "Updated to match your website") }, "Use the website's"),
+             h("button.btn.sm", { type: "button", onclick: resolve("current", "Kept yours") }, "Keep mine")]
+          : [h("button.btn.sm.primary", { type: "button", onclick: resolve("crawled", "Confirmed") }, "Yes, that's right"),
+             h("button.btn.sm", { type: "button", onclick: edit }, "No, change it")])));
     });
     return card;
   }
@@ -3553,6 +3712,79 @@
     return ratio(hex, "#ffffff") >= ratio(hex, "#111111") ? "#ffffff" : "#111111";
   }
 
+  /** Logo editor: the logo inside the round badge. Zoom (slider, wheel/pinch), drag to move, Fit / Fill,
+   *  and a background (white, transparent or the brand colour). Exports a 512×512 image; outside the circle
+   *  is trimmed off. done(blob) uploads it. */
+  function logoEditor(src, brand, done) {
+    var dlg = document.getElementById("dialog"), body = clear(document.getElementById("dialog-body"));
+    var S = 300, OUT = 512, img = new Image(), z = 1, base = 1, x = 0, y = 0, bg = "white", drag = null;
+    var cv = h("canvas.le-canvas", { width: S * 2, height: S * 2, "aria-label": "Logo preview. Drag to move it." });
+    var ctx = cv.getContext("2d");
+    var zoom = h("input", { type: "range", min: "0.3", max: "4", step: "0.01", value: "1", "aria-label": "Zoom" });
+    function paint(c, size) {
+      var k = size / S, g = c.getContext("2d");
+      g.clearRect(0, 0, size, size);
+      g.save(); g.beginPath(); g.arc(size / 2, size / 2, size / 2, 0, Math.PI * 2); g.clip();
+      if (bg !== "none") { g.fillStyle = bg === "brand" ? brand : "#fff"; g.fillRect(0, 0, size, size); }
+      var s = base * z * k, w = img.width * s, hh = img.height * s;
+      g.drawImage(img, size / 2 - w / 2 + x * k, size / 2 - hh / 2 + y * k, w, hh);
+      g.restore();
+    }
+    function draw() { paint(cv, S * 2); }
+    function setZoom(v) { z = Math.max(0.3, Math.min(4, v)); zoom.value = String(z); draw(); }
+    zoom.addEventListener("input", function () { setZoom(+zoom.value); });
+    cv.addEventListener("pointerdown", function (e) { drag = { px: e.clientX, py: e.clientY, x: x, y: y }; cv.setPointerCapture(e.pointerId); cv.classList.add("grabbing"); });
+    cv.addEventListener("pointermove", function (e) {
+      if (!drag) return;
+      var r = S / cv.getBoundingClientRect().width;
+      x = drag.x + (e.clientX - drag.px) * r; y = drag.y + (e.clientY - drag.py) * r; draw();
+    });
+    cv.addEventListener("pointerup", function () { drag = null; cv.classList.remove("grabbing"); });
+    cv.addEventListener("wheel", function (e) { e.preventDefault(); setZoom(z * (e.deltaY < 0 ? 1.06 : 1 / 1.06)); }, { passive: false });
+    cv.tabIndex = 0;
+    cv.addEventListener("keydown", function (e) {
+      var step = e.shiftKey ? 10 : 2, m = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key];
+      if (m) { e.preventDefault(); x += m[0]; y += m[1]; draw(); }
+      if (e.key === "+" || e.key === "=") setZoom(z * 1.06);
+      if (e.key === "-") setZoom(z / 1.06);
+    });
+    function fit() { x = 0; y = 0; setZoom(1); }
+    var fill = function () {};   // set once the image has loaded
+    var bgSeg = h("div.seg.sm", { role: "group", "aria-label": "Background" }, [["white", "White"], ["none", "Transparent"], ["brand", "Brand colour"]].map(function (o) {
+      return h("button", { type: "button", "aria-pressed": String(o[0] === bg), "data-v": o[0], onclick: function () {
+        bg = o[0]; bgSeg.querySelectorAll("button").forEach(function (bt) { bt.setAttribute("aria-pressed", String(bt.dataset.v === bg)); }); draw();
+      } }, o[1]);
+    }));
+    var save = h("button.btn.primary", { type: "button" }, "Save logo");
+    save.addEventListener("click", function () {
+      var out = h("canvas", { width: OUT, height: OUT });
+      paint(out, OUT);
+      out.toBlob(function (blob) {
+        if (!blob) return toast("Couldn't prepare the logo. Try another image.", true);
+        var go = function (bl) { busy(save, done(bl).then(function () { dlg.close(); })); };
+        if (blob.size <= 1000 * 1000) return go(blob);
+        out.toBlob(function (w) { go(w); }, "image/webp", 0.9);   // big photos: a smaller file
+      }, "image/png");
+    });
+    body.appendChild(h("div.stack.le",
+      h("h2", { id: "dialog-title", style: "margin-top:0" }, "Position your logo"),
+      h("p.small.muted", "Drag to move it, and zoom to fit it nicely inside the circle. Anything outside the circle is trimmed."),
+      h("div.le-stage", cv),
+      h("div.le-zoom", h("span.small.muted", "Zoom"), zoom,
+        h("button.btn.sm", { type: "button", onclick: function () { fit(); } }, "Fit"), h("button.btn.sm", { type: "button", onclick: function () { fill(); } }, "Fill")),
+      h("div.field", h("label", null, "Background"), bgSeg),
+      h("div.row.end", h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), save)));
+    img.onload = function () {
+      base = (S * 0.68) / Math.max(img.width, img.height);   // "Fit": the whole logo inside the circle with a margin
+      fill = function () { x = 0; y = 0; setZoom((S / Math.min(img.width, img.height)) / base); };   // "Fill": the circle fully covered
+      draw();
+    };
+    img.onerror = function () { toast("That image couldn't be opened.", true); dlg.close(); };
+    img.src = src;
+    if (!dlg.open) dlg.showModal();
+    setTimeout(function () { cv.focus(); }, 50);
+  }
+
   function upload(path, file) {
     var fd = new FormData(); fd.append("file", file);
     return fetch(path, { method: "POST", headers: token ? { Authorization: "Bearer " + token } : {}, body: fd })
@@ -3595,7 +3827,7 @@
       draw();
     }
 
-    var name = h("input", { type: "text", id: ids.name, value: b.assistant_name || "", maxlength: 40, placeholder: bizName });
+    var name = h("input", { type: "text", id: ids.name, value: b.assistant_name || "", maxlength: 40, placeholder: "e.g. Ava" });
     name.addEventListener("input", function () { b.assistant_name = name.value; draw(); });
 
     var found = h("ul.small.found", { "aria-live": "polite" });
@@ -3612,19 +3844,26 @@
     } }, "Get colours and logo from my website");
 
     // logo
-    var logoBox = h("div.logo-box");
+    var logoBox = h("div.logo-pick");
     var file = h("input", { type: "file", id: ids.file, accept: "image/png,image/jpeg,image/webp", class: "sr-only" });
     var uploadBtn = h("label.btn", { for: ids.file }, "Upload logo");
+    function sendLogo(blob) {
+      uploadBtn.setAttribute("aria-disabled", "true");
+      return upload("/api/admin/branding/logo", new File([blob], "logo.png", { type: blob.type || "image/png" })).then(function (r) {
+        b.logo_url = r.logo_url; saved.logo_url = r.logo_url;
+        drawLogo(); draw(); toast("Logo saved");
+      }).catch(fail).then(function () { uploadBtn.removeAttribute("aria-disabled"); });
+    }
     file.addEventListener("change", function () {
       var f = file.files[0]; file.value = "";
       if (!f) return;
-      if (f.size > 1024 * 1024) return toast("That image is over 1 MB. Please use a smaller one.", true);
-      uploadBtn.setAttribute("aria-disabled", "true");
-      upload("/api/admin/branding/logo", f).then(function (r) {
-        b.logo_url = r.logo_url; saved.logo_url = r.logo_url;
-        drawLogo(); draw(); toast("Logo uploaded");
-      }).catch(fail).then(function () { uploadBtn.removeAttribute("aria-disabled"); });
+      if (!/^image\/(png|jpeg|webp)$/.test(f.type)) return toast("Please choose a PNG, JPG or WEBP image.", true);
+      if (f.size > 10 * 1024 * 1024) return toast("That image is over 10 MB. Please use a smaller one.", true);
+      var rd = new FileReader();
+      rd.onload = function () { logoEditor(rd.result, b.color, sendLogo); };
+      rd.readAsDataURL(f);
     });
+    var adjustBtn = h("button.btn", { type: "button", onclick: function () { if (b.logo_url) logoEditor(b.logo_url, b.color, sendLogo); } }, "Adjust");
     var removeBtn = h("button.btn.danger", { type: "button", onclick: function (e) {
       busy(e.currentTarget, api("DELETE", "/api/admin/branding/logo").then(function () {
         b.logo_url = null; saved.logo_url = null;
@@ -3634,10 +3873,18 @@
     } }, "Remove");
     function drawLogo() {
       clear(logoBox);
-      logoBox.appendChild(b.logo_url
-        ? h("img", { src: b.logo_url, alt: "Your logo" })
-        : h("span.muted.small", "No logo yet"));
+      logoBox.classList.toggle("has-logo", !!b.logo_url);
+      if (b.logo_url) {
+        logoBox.appendChild(h("figure.lp-tile.white", h("img", { src: b.logo_url, alt: "Your logo on white" }), h("figcaption", "On white")));
+        logoBox.appendChild(h("figure.lp-tile.brand", h("img", { src: b.logo_url, alt: "Your logo on your brand colour" }), h("figcaption", "On your colour")));
+      } else {
+        logoBox.appendChild(h("label.lp-empty", { for: ids.file },
+          h("span.lp-ic", { "aria-hidden": "true" }, icon("brush", 20)),
+          h("b", "No logo yet"), h("span", "PNG, JPG or WEBP, up to 1 MB")));
+      }
+      uploadBtn.textContent = b.logo_url ? "Replace" : "Upload logo";
       removeBtn.hidden = !b.logo_url;
+      adjustBtn.hidden = !b.logo_url;
       launcherRadios.logo.disabled = !b.logo_url;
       if (!b.logo_url && b.launcher === "logo") { b.launcher = "icon"; }
       launcherRadios.icon.checked = b.launcher !== "logo";
@@ -3672,9 +3919,9 @@
         h("span.help", "We look at your home page for your brand colour and logo. Nothing changes until you save.")),
         h("div.row", detectBtn), found),
       h("div.field", h("label", { for: ids.color }, "Brand colour", hexHelp), h("div.row", picker, hex)),
-      h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 1 MB. A square or wide logo on a plain background works best.")),
-        h("div.row", logoBox, file, uploadBtn, removeBtn)),
-      h("div.field", h("label", { for: ids.name }, "Assistant name", h("span.help", "Shown at the top of the chat. Leave empty to use your business name.")), name),
+      h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 10 MB. After choosing it you can zoom, move and trim it to fit the round badge.")),
+        h("div.lp-row", logoBox, h("div.lp-actions", file, adjustBtn, uploadBtn, removeBtn))),
+      h("div.field", h("label", { for: ids.name }, "Assistant name", h("span.help", "Shown in the chat header and used when customers ask its name. It's the same name as on ", h("a", { href: "#/assistant/identity" }, "Your assistant"), ".")), name),
       h("div.field", h("label", null, "Chat button"), launcher.row),
       h("div.field", h("label", null, "Button position"), position.row),
       h("div.field", h("label", null, "Light or dark", h("span.help",
@@ -3689,7 +3936,8 @@
       launch: h("div.bp-launch")
     };
     var close = h("span.bp-x", { html: CLOSE_ICON });
-    pv.head.appendChild(pv.logo); pv.head.appendChild(h("div.bp-title", pv.title, h("small", "Virtual assistant, replies instantly"))); pv.head.appendChild(close);
+    pv.sub = h("small");
+    pv.head.appendChild(pv.logo); pv.head.appendChild(h("div.bp-title", pv.title, pv.sub)); pv.head.appendChild(close);
     var panel = h("div.bp-panel", pv.head,
       h("div.bp-log", h("div.bp-m.bp-agent", "Hi! How can I help with your roof or gutters today?"), pv.user,
         h("div.bp-m.bp-agent", "Yes, quotes are free and there's no obligation.")),
@@ -3700,9 +3948,11 @@
     function draw() {
       var c = b.color, tc = b.text_color || textColorFor(c);
       pv.stage.style.setProperty("--c", c); pv.stage.style.setProperty("--tc", tc);
-      logoBox.style.background = c;   // logos are often white-on-colour, so show them on the brand colour
+      logoBox.style.setProperty("--brand", c);   // the "On your colour" preview
       pv.stage.classList.toggle("left", b.position === "left");
-      pv.title.textContent = (b.assistant_name || "").trim() || bizName;
+      pv.title.textContent = bizName;
+      pv.sub.textContent = (b.assistant_name || "").trim();
+      pv.sub.hidden = !pv.sub.textContent;
       pv.logo.hidden = !b.logo_url;
       if (b.logo_url) pv.logo.src = b.logo_url;
       clear(pv.launch);
@@ -4525,6 +4775,52 @@
       });
     }).catch(fail);
     return box;
+  }
+
+  // ---------- Assistant identity (app/identity.py) ----------
+  /** Who the assistant says it is. The business fills in what the platform leaves to it (like its name);
+   *  the rest is the same for every business and shown here so the owner knows how it will answer. */
+  function viewIdentity() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("Assistant identity", "How your assistant talks about itself. This is separate from your business profile: it's who the assistant is, not what your business does."), box));
+    api("GET", "/api/admin/identity").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var vals = {}, dirty = false;
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
+      var note = h("span.small.muted", "No changes");
+      if (d.yours.length) {
+        box.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "Yours to set"),
+          d.yours.map(function (it) {
+            var inp;
+            if (it.choices && it.choices.length) {
+              inp = h("select", { id: "idn-" + it.key }, it.choices.map(function (c) { return h("option", { value: c }, c); }));
+              inp.value = it.value || it.default || it.choices[0];
+              if (!it.value) vals[it.key] = inp.value;
+            } else {
+              inp = h("input", { type: "text", id: "idn-" + it.key, value: it.value || "", placeholder: it.default ? "Default: " + it.default : "", maxlength: 200 });
+            }
+            inp.addEventListener(it.choices && it.choices.length ? "change" : "input", function () { vals[it.key] = inp.value; dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; });
+            var lab = h("label", { for: "idn-" + it.key }, it.label,
+              it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null,
+              it.hint ? h("span.help", it.hint) : null);
+            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"),
+              it.key === "assistant_name" ? h("p.small.muted", { style: "margin:4px 0 0" }, "Shared with ", h("a", { href: "#/branding" }, "Branding"), ": changing it here changes it there too.") : null);
+          })));
+      }
+      box.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "How it answers about itself"),
+        h("p.small.muted", "These are set for every business so assistants are always honest about being an AI. Ask your provider if one should change."),
+        h("div.idn-fixed", d.platform.map(function (it) {
+          return h("div.idn-row", h("b", "“" + it.example + "”"), h("span", it.answer));
+        }))));
+      if (d.yours.length) box.appendChild(h("div.sticky-save", note, save));
+      save.addEventListener("click", function () {
+        var all = {}; d.yours.forEach(function (it) { all[it.key] = it.key in vals ? vals[it.key] : (it.value || ""); });
+        busy(save, api("PUT", "/api/admin/identity", { values: all }).then(function (nd) {
+          toast("Saved. Your assistant will introduce itself this way."); dirty = false; draw(nd); refreshMe().catch(function () {});
+        }));
+      });
+    }
   }
 
   // ---------- Caller questions (app/questions.py) ----------

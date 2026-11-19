@@ -94,7 +94,11 @@ def tone_of(tenant):
 
 def tone_line(tenant, name):
     """The tenant's tone version of a fixed line (greeting is a {kind: text} dict, filler a list)."""
-    return TONES[tone_of(tenant)].get(name) or _BASE_LINES[name]
+    line = TONES[tone_of(tenant)].get(name) or _BASE_LINES[name]
+    if name == "greeting" and isinstance(line, dict):
+        from .. import identity      # "I'm the virtual assistant" -> "I'm Ava, the virtual assistant"
+        line = {k: identity.greeting(tenant, v) for k, v in line.items()}
+    return line
 
 
 QUICK_REPLIES = ["I have a leak", "Get a {v_quote}", "Gutter cleaning", "Do you cover my area?"]
@@ -824,9 +828,74 @@ def covers(entry, terms):
     return all(any(re.search(r"\b" + re.escape(s), hay) for s in _TERM_SYNONYMS[t]) for t in terms)
 
 
-def area_status(text, service_area, region):
-    """-> ("in"|"out"|"unknown", matched area or place asked about). Postcode/ZIP prefix or town name."""
-    areas = [a for a in (service_area or []) if str(a).strip()]
+_AREA_FILLER = re.compile(r"\b(?:and|&)?\s*(?:the\s+)?(?:surrounding|nearby|neighbouring|neighboring)(?:\s+(?:areas?|towns?|villages?))?\b|"
+                          r"\b(?:areas?|district|region|and\s+beyond|etc\.?)\s*$|^\s*(?:all\s+(?:of\s+)?|the\s+|greater\s+(?=london\b))", re.I)
+_RADIUS_IN = re.compile(r"(\d+(?:\.\d+)?)\s*(miles?|mi|km|kilomet(?:re|er)s?)\b", re.I)
+
+
+def normalise_areas(items, region):
+    """Owner or website input -> clean, de-duplicated entries the assistant can match. Splits pasted lists
+    ("Leeds, Bradford and York"), drops filler ("Leeds and surrounding areas" -> "Leeds"), upper-cases postcode
+    areas / districts (ls6 -> LS6), expands ranges (LS1-LS5), and leaves out distances ("25 miles"), which
+    belong in the radius. -> (areas, notes) where notes are plain-English remarks about what was changed."""
+    out, notes, seen = [], [], set()
+    raw = []
+    for it in items or []:
+        raw += re.split(r"\s*[,;\n/]\s*|\s+(?:and|&)\s+(?=[A-Za-z])", str(it or ""))
+    for v in raw:
+        v = re.sub(r"\s+", " ", v).strip(" .-–")
+        if not v:
+            continue
+        if _RADIUS_IN.search(v):
+            notes.append(f"“{v}” looks like a distance, so it's better as your radius than as a place.")
+            continue
+        cleaned = _AREA_FILLER.sub("", v).strip(" .-–")
+        if cleaned and cleaned.lower() != v.lower():
+            notes.append(f"“{v}” saved as “{cleaned}”.")
+        v = cleaned
+        if not v:
+            continue
+        m = re.fullmatch(r"([A-Za-z]{1,2})(\d{1,2})\s*(?:-|–|to)\s*(?:\1)?(\d{1,2})", v, re.I) if region != "us" else None
+        if m and int(m.group(2)) < int(m.group(3)) <= int(m.group(2)) + 60:
+            codes = [f"{m.group(1).upper()}{n}" for n in range(int(m.group(2)), int(m.group(3)) + 1)]
+            notes.append(f"“{v}” expanded to {codes[0]} to {codes[-1]}.")
+        elif is_area_code(v, region):
+            codes = [v.upper().replace(" ", "")]
+        else:
+            codes = [v if any(c.isupper() for c in v[1:]) or not v.islower() else v.title()]
+        for c in codes:
+            if c.lower() not in seen:
+                seen.add(c.lower())
+                out.append(c)
+    return out[:300], notes
+
+
+def radius_parts(text):
+    """'25 miles from Leeds' -> (25.0, 'miles', 'Leeds'); missing parts are None."""
+    t = str(text or "")
+    m = _RADIUS_IN.search(t)
+    base = re.search(r"\b(?:from|of|around)\s+([A-Z][\w' -]+?)\s*(?:\.|$|,)", t)
+    unit = None
+    if m:
+        unit = "km" if m.group(2).lower().startswith("k") else "miles"
+    return (float(m.group(1)) if m else None, unit, base.group(1).strip() if base else None)
+
+
+def area_status(text, service_area, region, excluded=None):
+    """-> ("in"|"out"|"excluded"|"out_unlisted"|"unknown", matched area or place asked about).
+    Areas you don't cover are checked first; then postcode/ZIP prefixes and town names."""
+    areas = normalise_areas(service_area or [], region)[0]
+    excl = normalise_areas(excluded or [], region)[0]
+    if excl:
+        pc = find_postcode(text, region)
+        low = text.lower()
+        for a in excl:
+            if is_area_code(a, region) and pc:
+                outward = pc.split()[0]
+                if (region == "us" and pc.startswith(a)) or outward == a or (a.isalpha() and re.fullmatch(a + r"\d[A-Z\d]?", outward)):
+                    return "excluded", a
+            elif not is_area_code(a, region) and re.search(r"\b" + re.escape(a.lower()) + r"\b", low):
+                return "excluded", a
     if not areas:
         return "unknown", None
     pc = find_postcode(text, region)

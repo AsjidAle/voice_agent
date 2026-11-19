@@ -4,6 +4,7 @@ Modules written alongside this one (ingest, brain, voice) are imported inside th
 use them, so the dashboard keeps working while one of them is missing or broken.
 """
 import copy
+import re
 import logging
 import secrets
 from datetime import datetime, timedelta
@@ -424,7 +425,7 @@ def overview(days: int = 7, tenant=Depends(tenant_for_admin)):
     seen = db.conversations.find_one({"tenant_id": tid, "channel": {"$in": ["chat", "voice", "web_call"]}}, {"_id": 1})
     checklist = [
         {"key": "website", "label": "Read your website" if tenant.get("website") else "Add your website",
-         "done": pages > 0, "href": "#/progress" if tenant.get("website") else "#/settings"},
+         "done": pages > 0, "href": "#/overview" if tenant.get("website") else "#/profile"},
         {"key": "profile", "label": "Check your business profile", "done": pages > 0 and review == 0, "href": "#/profile",
          "note": f"{review} to review" if review else None},
         {"key": "answers", "label": "Approve your answers", "href": "#/answers",
@@ -478,6 +479,10 @@ def recrawl(tenant=Depends(tenant_for_admin)):
 
 # ---------- profile ----------
 
+import contextvars
+_REGION = contextvars.ContextVar("region", default="uk")
+
+
 def coerce(key, value):
     """Owner input -> stored value for the field's kind."""
     kind = PROFILE_FIELDS[key][1]
@@ -489,6 +494,15 @@ def coerce(key, value):
         if isinstance(value, str):
             return {"yes": True, "true": True, "no": False, "false": False}.get(value.strip().lower())
         return bool(value)
+    if key == "outside_area_action":
+        v = str(value).strip()
+        if v not in ("take_details", "decline"):
+            raise HTTPException(422, "Choose whether to take their details anyway or politely say no")
+        return v
+    if key in ("service_area", "areas_excluded"):      # tidy: split lists, drop "and surrounding areas", LS1-LS5 ...
+        from ..industry.roofing_guttering import normalise_areas
+        items = value if isinstance(value, list) else str(value).replace("\n", ",").split(",")
+        return normalise_areas(items, _REGION.get() or "uk")[0] or None
     if kind == "list":
         if isinstance(value, str):
             value = value.replace("\n", ",").split(",")
@@ -542,6 +556,13 @@ def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_ad
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     fields = doc.get("fields") or {}
     updates = {}
+    _REGION.set(tenant.get("region") or "uk")
+    notes = []
+    from ..industry.roofing_guttering import normalise_areas
+    for key in ("service_area", "areas_excluded"):
+        if body.get(key):
+            items = body[key] if isinstance(body[key], list) else str(body[key]).replace("\n", ",").split(",")
+            notes += normalise_areas(items, tenant.get("region") or "uk")[1]
     for key, value in body.items():
         old = fields.get(key) or {}
         updates[f"fields.{key}"] = owner_field(coerce(key, value), old.get("source_url"))
@@ -551,7 +572,19 @@ def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_ad
          "$pull": {"review": {"key": {"$in": list(body)}}}},   # an edit settles any open review
         upsert=True)
     rebuilt = refresh_bank(tenant["_id"])
-    return {**get_profile(tenant), "rebuilt": rebuilt}
+    return {**get_profile(tenant), "rebuilt": rebuilt, "notes": notes[:8]}
+
+
+@router.post("/api/admin/profile/area-check")
+def area_check(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+    """'What will my assistant say if someone asks about X?' Uses the saved profile, saves nothing."""
+    place = re.sub(r"\s+", " ", str(body.get("place") or "")).strip()[:80]
+    if not place:
+        raise HTTPException(422, "Type a town or postcode to check")
+    from ..brain import respond as R
+    conv = {"_id": "area-check", "state": R._blank_state(), "messages": []}
+    reply = R.respond(tenant, conv, f"Do you cover {place}?", "chat", dry_run=True)
+    return {"place": place, "reply": reply.get("text"), "path": reply.get("path")}
 
 
 @router.post("/api/admin/profile/review/{key}")
@@ -915,11 +948,16 @@ def run_eval(tenant_id):
 def publish(body: PublishIn | None = None, tenant=Depends(tenant_for_admin)):
     tid = tenant["_id"]
     from .. import questions
+    from .. import identity
     missing = questions.knowledge_status(tenant)["missing"]
     if missing:   # never overridable: these are the facts the assistant would otherwise have to guess
         return {"published": False, "blocked": True, "missing": missing, "kb_version": tenant.get("kb_version", 0),
                 "message": "Fill in these required details in your Business profile first, so your assistant "
                            "never has to guess them: " + ", ".join(m["label"] for m in missing) + "."}
+    who = identity.missing(tenant)
+    if who:       # the platform made these identity items required (Assistant identity screen)
+        return {"published": False, "blocked": True, "missing": who, "kb_version": tenant.get("kb_version", 0),
+                "message": "Fill in your assistant's identity first: " + ", ".join(m["label"] for m in who) + "."}
     ev = run_eval(tid)
     force = bool(body and body.force)
     if ev.get("error") and not force:
@@ -987,6 +1025,21 @@ def verify(tenant=Depends(tenant_for_admin)):
 def _questions():
     from .. import questions
     return questions
+
+@router.get("/api/admin/identity")
+def get_identity(tenant=Depends(tenant_for_admin)):
+    from .. import identity
+    return identity.business_view(tenant)
+
+
+@router.put("/api/admin/identity")
+def put_identity(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+    from .. import identity
+    try:
+        return identity.save_values(tenant, body.get("values"))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
 
 @router.get("/api/admin/questions")
 def get_questions(tenant=Depends(tenant_for_admin)):

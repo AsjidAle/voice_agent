@@ -38,7 +38,7 @@ def _date():
 PAGES = {
     "terms": {
         "title": "Terms of Service",
-        "description": "The terms for using {brand}, the AI receptionist for roofing and guttering businesses: accounts, plans, "
+        "description": "The terms for using {brand}, the AI receptionist for businesses: accounts, plans, "
                        "billing, acceptable use, AI answers, liability and how either side can end the agreement.",
         "body": """
 <p class="lead">These terms are the agreement between {entity} ("{brand}", "we", "us") and the business that creates an
@@ -548,8 +548,8 @@ def legal_index():
     v = _values()
     cards = "".join(f'<a href="/legal/{s}"><b>{html.escape(PAGES[s]["title"])}</b><span>{html.escape(_fill(PAGES[s]["description"], v))}</span></a>'
                     for s in ORDER)
-    body = (f'<p class="lead">The terms and policies for using {html.escape(v["brand"])}, the AI receptionist for roofing and guttering '
-            f'businesses. Questions? Email <a href="mailto:{html.escape(v["support"])}">{html.escape(v["support"])}</a>.</p><div class="cards">{cards}</div>')
+    body = (f'<p class="lead">The terms and policies for using {html.escape(v["brand"])}, the AI receptionist for businesses. '
+            f'Questions? Email <a href="mailto:{html.escape(v["support"])}">{html.escape(v["support"])}</a>.</p><div class="cards">{cards}</div>')
     desc = f"{v['brand']} legal centre: terms of service, privacy policy, cookies, data deletion, cancellation and refunds, and acceptable use."
     return _layout("", "Legal", desc, body, v, [("Home", v["site"]), ("Legal", f"{v['app']}/legal")])
 

@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, config, db, embed, handover, llm, notify, questions
+from .. import booking, config, db, embed, handover, identity, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
 
@@ -83,6 +83,8 @@ _SERVICE_INTENT = {"reroof": "quote_reroof", "storm_insurance": "insurance", "gu
                    "gutter_repair": "gutter_install_guards", "downpipes": "gutter_install_guards", "roof_repair": "repair"}
 # questions answered from the profile even before the owner approves the matching starter answer
 _CONTACT_FACTS = [
+    ("business_name", r"\b(business|company|firm)('?s)? name\b|\bname of (your|the) (business|company|firm)\b|\bwhat are you (guys )?called\b|\bwho are you guys\b",
+     "We're {business_name}."),
     ("phone", r"\b(phone|telephone|contact|mobile) (number|no)\b|\bnumber (to|can i|do i) (call|ring)\b|\bhow (can|do) i (call|ring|phone)\b|\bwhat'?s your number\b",
      "You can call us on {phone}."),
     ("email", r"\be-?mail\b", "You can email us at {email}."),
@@ -278,6 +280,11 @@ class _Turn:
         if understand.meta_question(self.text):     # "I have a question": let them ask it
             self.state["await_q"] = True
             return _reply("Of course, go ahead. What would you like to know?", "greeting")
+        # about the assistant itself, never the business's knowledge. Only the caller's own words count: the AI's
+        # restatement in rethink() can drop "company" ("what does your company do?" -> "what do you do?")
+        item = None if self.state.get("_rethinking") else identity.match(self.text)
+        if item:
+            return self.identity_reply(item)
         if self.state.get("flow") == "qualify":
             return self.flow_turn()
         self.state.pop("await_q", None)
@@ -484,10 +491,19 @@ class _Turn:
             return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting",
                           actions=[{"type": "end"}] if self.kind == "voice" else [])
         if re.search(r"robot|bot|real|human|\bai\b", self.text, re.I):
-            name = self.fields.get("business_name")
-            who = f"{name}'s virtual assistant" if name else "a virtual assistant"
-            return _reply(f"I'm {who}. I can answer questions, take your details or get the team to call you.", "greeting")
+            item = next((i for i in identity.policy()["items"] if i["key"] == "is_ai" and i["on"]), None)
+            if item:
+                return self.identity_reply(item)
         return _reply(self.fill(pack.tone_line(self.tenant, "smalltalk")), "greeting")
+
+    def identity_reply(self, item):
+        """The assistant answering about itself (app/identity.py). Mid-way through taking details, it answers
+        and then asks the question it was on again."""
+        text = identity.render(item, self.tenant, business_name=self.fields.get("business_name"))
+        pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
+        if pending:
+            text = f"{text} {self.question(pending)}"
+        return _reply(text, "identity", sources=[f"identity.{item['key']}"])
 
     def offer_turn(self):
         offer = self.state.get("offer")
@@ -633,23 +649,48 @@ class _Turn:
         return self.start_flow("quote", f"{line} I'll get them to call you straight away.")
 
     def area_fact(self):
-        areas = self.fields.get("service_area") or []
-        status, what = pack.area_status(self.text, areas, self.region)
-        policy = self.fields.get("outside_area_policy")
+        """'Do you cover X?' from the structured area: not covered first, then the list, then the radius.
+        Outside the area, the owner's choice decides: take details anyway, or politely say no."""
+        f = self.fields
+        areas = pack.normalise_areas(f.get("service_area") or [], self.region)[0]
+        status, what = pack.area_status(self.text, areas, self.region, f.get("areas_excluded"))
+        policy = (f.get("outside_area_policy") or "").strip()
+        decline = f.get("outside_area_action") == "decline"
+        miles, unit, base = pack.radius_parts(f.get("service_radius"))
+        base = base or (f.get("base_location") or "").strip() or None
+        reach = f"{miles:g} {unit} of {base}" if miles and base else f"{miles:g} {unit}" if miles else None
+        src = ["service_area", "areas_excluded", "service_radius", "outside_area_policy"]
         if status == "in":
             self.state["offer"] = "quote"
-            return self.fact_reply(self.fill(f"Yes, we cover {what}. Would you like me to arrange a {{v_quote}}?"),
-                                   ["service_area"])
-        if status == "out":
-            return self.fact_reply(policy or f"Sorry, it looks like {what} is outside the area we cover.",
-                                   ["service_area", "outside_area_policy"])
-        if status == "out_unlisted":
-            towns = [a for a in areas if not pack.is_area_code(a, self.region)] or areas
-            listed = pack.join_list(towns[:6]) + (" and a few more" if len(towns) > 6 else "")
-            tail = policy or "I can take your details and the team will confirm."
+            return self.fact_reply(self.fill(f"Yes, we cover {what}. Would you like me to arrange a {{v_quote}}?"), ["service_area"])
+        if status == "excluded":           # the owner's "don't cover" list: always a clear no
+            tail = policy if decline else "Is there anything else I can help with?"
+            return self.fact_reply(f"Sorry, we don't cover {what}. {tail}".strip(), src)
+        if status == "out" and decline:
+            return self.fact_reply(f"Sorry, it looks like {what} is outside the area we cover. {policy}".strip(), src)
+        if status == "unknown" and what and pack.find_postcode(what, self.region) \
+                and not any(pack.is_area_code(a, self.region) for a in areas):
+            # a postcode, but the area is listed as towns only: we can't tell where it is, so ask (never refuse)
             self.state["offer"] = "quote"
-            return self.fact_reply(f"I don't see {what} on our list: we cover {listed}. {tail}",
-                                   ["service_area", "outside_area_policy"])
+            return self.fact_reply(self.fill("Which town or village is that in? I'll check whether we cover it."), src)
+        if status in ("out", "out_unlisted", "unknown") and what:
+            towns = [a for a in areas if not pack.is_area_code(a, self.region)]
+            listed = (" We mainly cover " + pack.join_list(towns[:6]) + (" and nearby" if len(towns) > 6 else "") + ".") if towns else ""
+            if reach and not decline:   # not on the list, but it may still be in range
+                self.state["offer"] = "quote"
+                return self.fact_reply(self.fill(f"We work within about {reach}.{listed} If you share your {{v_postcode}} and "
+                                                 f"details, the team will confirm whether {what} is in range."), src)
+            if decline:
+                return self.fact_reply(f"Sorry, {what} isn't in the area we cover.{listed} {policy}".strip(), src)
+            self.state["offer"] = "quote"
+            tail = policy or "I can take your details and the team will confirm."
+            return self.fact_reply(f"I don't see {what} on our list.{listed} {tail}".strip(), src)
+        if reach or areas:
+            self.state["offer"] = "quote"
+            towns = [a for a in areas if not pack.is_area_code(a, self.region)]
+            where = pack.join_list(towns[:6]) if towns else None
+            text = ("We cover " + (where or "") + (f", within about {reach}" if reach and where else f"about {reach}" if reach else "") + ".")
+            return self.fact_reply(self.fill(text + " What's your {v_postcode}? I can check for you."), src)
         self.state["offer"] = "quote"
         return self.fallback(self.fill("I'll need the team to confirm that. Would you like me to take your details?"))
 
@@ -671,6 +712,7 @@ class _Turn:
         ctx = "\n".join(f"[{i + 1}] {_clip(p['text'])}" for i, p in enumerate(passages))
         # tone goes in the user turn, so the shared system prompt stays identical (llama.cpp prompt cache)
         style = pack.TONES[pack.tone_of(self.tenant)]["llm"]
+        style += f" You are {identity.intro(self.tenant, self.fields.get('business_name'))}, an AI assistant: never claim to be a person or the owner."
         try:
             out = llm.chat([{"role": "system", "content": SYSTEM_PROMPT},
                             {"role": "user", "content": f"PASSAGES:\n{ctx}\n\nSTYLE: {style}\nQUESTION: {self.text}"}],
@@ -940,8 +982,11 @@ class _Turn:
             return _reply(f"{self.why_needed(pending)} {self.question(pending)}", "flow")
         st["retries"] = 0
         if "postcode" in got:
-            status, what = pack.area_status(st["lead"]["postcode"], self.fields.get("service_area"), self.region)
-            if status == "out":
+            status, what = pack.area_status(st["lead"]["postcode"], self.fields.get("service_area"), self.region,
+                                            self.fields.get("areas_excluded"))
+            take_anyway = self.fields.get("outside_area_action") != "decline" and status == "out" \
+                and pack.radius_parts(self.fields.get("service_radius"))[0]
+            if status == "excluded" or (status == "out" and not take_anyway):
                 st.update(flow=None, pending=None)
                 policy = self.fields.get("outside_area_policy")
                 return _reply(policy or f"Sorry, it looks like {what} is outside the area we cover, so we can't help "

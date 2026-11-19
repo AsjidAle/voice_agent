@@ -40,13 +40,13 @@ FREE_PLAN = {"_id": "free", "name": "Free", "tagline": "Website chat only", "pri
 _PRO = ["chat", "voice_replies", "booking", "human_handover", "custom_branding", "team"]
 DEFAULTS = [
     {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
-     "price": {"month": 3900, "year": 39000}, "prices": {"gbp": {"month": 2900, "year": 29000}}, "features": ["chat", "booking"],
+     "price": {"month": 12900, "year": 129000}, "prices": {"gbp": {"month": 9900, "year": 99000}}, "features": ["chat", "booking"],
      "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1}, "sort": 1},
     {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
-     "price": {"month": 9900, "year": 99000}, "prices": {"gbp": {"month": 7900, "year": 79000}}, "features": _PRO, "highlighted": True,
+     "price": {"month": 34900, "year": 349000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
      "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
-     "price": {"month": 24900, "year": 249000}, "prices": {"gbp": {"month": 19900, "year": 199000}},
+     "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
      "features": _PRO + ["live_calls", "phone_number", "voice_clone"],
      "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",

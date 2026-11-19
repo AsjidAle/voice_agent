@@ -247,3 +247,45 @@ li.bad .sys-ic { background: var(--bad-bg); color: var(--bad); }
 .pq-row .seg button:disabled{opacity:.45;cursor:not-allowed}
 .pq-why{flex-basis:100%;margin-top:-6px}
 @media (max-width:760px){.pq-list.two{grid-template-columns:1fr}}
+
+/* assistant identity */
+.idn-list{display:flex;flex-direction:column;gap:12px;margin:12px 0}
+.idn-item.off{opacity:.55}
+.idn-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.idn-pv{margin:4px 0 0;padding:10px 12px;border-radius:10px;background:var(--info-bg);font-size:13.5px}
+@media (max-width:900px){.idn-grid{grid-template-columns:1fr}}
+
+/* platform admin login: the landing page's look (navy, glow, glass card) */
+.pf-login-wrap { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 24px; overflow: auto;
+  background: radial-gradient(900px 520px at 50% -10%, rgba(59,130,246,.22), transparent 65%), radial-gradient(700px 420px at 100% 100%, rgba(99,102,241,.14), transparent 70%), #060b1d;
+  color: #eef2fb; color-scheme: dark; }
+.pf-glow { position: absolute; width: 520px; height: 520px; left: 50%; top: 50%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(59,130,246,.18), transparent); filter: blur(20px); pointer-events: none; }
+.pf-login { position: relative; width: min(440px, 100%); padding: 34px 32px 28px; border-radius: 22px;
+  background: linear-gradient(180deg, rgba(20,31,66,.9), rgba(11,18,42,.92)); border: 1px solid rgba(255,255,255,.1);
+  box-shadow: 0 50px 100px -40px #000, inset 0 1px 0 rgba(255,255,255,.06); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.pf-login-head { display: flex; gap: 10px; align-items: center; margin-bottom: 26px; }
+.pf-login-head b { font-size: 19px; font-weight: 750; letter-spacing: -.02em; color: #fff; }
+.pf-login-head .logo { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-style: italic; font-weight: 800; color: #fff;
+  background: linear-gradient(135deg, #3b82f6, #4f46e5); box-shadow: 0 8px 22px -6px rgba(59,130,246,.7); }
+.pf-kicker { margin: 0 0 6px; font-size: 13px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: #7fb0ff; }
+.pf-login h1 { margin: 0; font-size: 32px; line-height: 1.1; letter-spacing: -.035em; font-weight: 700;
+  background: linear-gradient(180deg, #fff 40%, #c9dbff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pf-sub { margin: 8px 0 18px; font-size: 14.5px; line-height: 1.55; color: #a9b4cf; }
+.pf-login label { color: #dbe3f5; font-weight: 600; }
+.pf-login input { padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: #fff; }
+.pf-login input:hover { border-color: rgba(127,176,255,.3); }
+.pf-login input:focus { outline: none; border-color: #3b82f6; background: rgba(59,130,246,.06); box-shadow: 0 0 0 3px rgba(59,130,246,.2); }
+.pf-login input:-webkit-autofill { -webkit-text-fill-color: #fff; -webkit-box-shadow: 0 0 0 40px #101a3c inset; caret-color: #fff; }
+.pf-login .btn.primary.block { width: 100%; display: inline-flex; justify-content: center; align-items: center; gap: 8px; margin-top: 6px; padding: 13px 18px; border: 0; border-radius: 999px;
+  font-size: 15.5px; font-weight: 650; color: #fff; background: linear-gradient(180deg, #4b8dff, #2563eb); box-shadow: 0 12px 28px -10px rgba(37,99,235,.9), inset 0 1px 0 rgba(255,255,255,.2); }
+.pf-login .btn.primary.block:hover { filter: brightness(1.07); }
+.pf-login .alert.bad { background: rgba(255,138,128,.1); color: #ffb4ab; border-color: rgba(255,138,128,.3); }
+.pf-foot { margin: 18px 0 0; padding-top: 16px; border-top: 1px solid rgba(255,255,255,.08); font-size: 13px; color: #8f9bba; text-align: center; }
+.pf-foot a { color: #9cc1ff; }
+
+/* dark (the landing page's navy): colour tints that were picked for a white page */
+:root[data-theme="dark"] .cav.h0 { background: rgba(99,102,241,.2); color: #c7d2fe; } :root[data-theme="dark"] .cav.h1 { background: rgba(34,197,94,.16); color: #86efac; }
+:root[data-theme="dark"] .cav.h2 { background: rgba(245,158,11,.16); color: #fcd34d; } :root[data-theme="dark"] .cav.h3 { background: rgba(236,72,153,.16); color: #f9a8d4; }
+:root[data-theme="dark"] .cav.h4 { background: rgba(6,182,212,.16); color: #67e8f9; } :root[data-theme="dark"] .cav.h5 { background: rgba(139,92,246,.18); color: #c4b5fd; }
+:root[data-theme="dark"] .stat.t2 .stat-ic { color: #67e8f9; }

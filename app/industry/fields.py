@@ -31,8 +31,11 @@ PROFILE_FIELDS = {
     "reviews_url":           ("Reviews link", "text", False, "Google, Trustpilot, Checkatrade..."),
     "years_in_business":     ("Years in business", "text", True, "e.g. 15"),
     "address":               ("Address", "text", True, ""),
+    "base_location":         ("Your base", "text", True, "The town and postcode you work from, e.g. Leeds LS6"),
     "service_area":          ("Areas covered", "list", True, "Towns, counties or postcode districts"),
+    "areas_excluded":        ("Areas you don't cover", "list", True, "Places or postcodes to turn down, even if they're nearby"),
     "service_radius":        ("Radius from base", "text", True, "e.g. 25 miles from Leeds"),
+    "outside_area_action":   ("If someone's outside your area", "text", False, "take_details or decline"),
     "outside_area_policy":   ("Outside the area", "text", False, "What to tell people outside your area"),
     "office_hours":          ("Office hours", "text", True, "e.g. Mon–Fri 8am–5pm, Sat 9am–1pm"),
     "emergency_available":   ("Emergency call-outs", "bool", True, ""),
@@ -65,6 +68,8 @@ PROFILE_FIELDS = {
 # US wording for the owner's screen (label, help); PROFILE_FIELDS holds the UK wording
 US_FIELD_TEXT = {
     "service_area":        ("Areas covered", "Towns, counties or ZIP codes"),
+    "base_location":       ("Your base", "The town and ZIP code you work from, e.g. Dallas 75201"),
+    "areas_excluded":      ("Areas you don't cover", "Places or ZIP codes to turn down, even if they're nearby"),
     "service_radius":      ("Radius from base", "e.g. 25 miles from Dallas"),
     "callout_fee":         ("Service call / inspection fee", ""),
     "free_estimate":       ("Free estimates", ""),

@@ -1,0 +1,292 @@
+"""The assistant's own identity: who it is, as opposed to what it knows about the business.
+
+Callers ask the assistant about itself ("what's your name?", "are you a bot?", "who made you?", "is this
+recorded?"). Those answers must never come from the business's website or profile, and the assistant must
+never present itself as the owner or as a person. So identity is its own layer, checked before any
+business knowledge:
+
+- Platform rules (platform admin, /platform/#/identity), stored in platform_settings {_id: "identity"}:
+    items: [{key, label, asks: [how callers ask it], answer, source, required, default, on, custom}]
+  source "platform": the answer is the platform's, the same for every business.
+  source "business": each business gives the value ({value} in the answer); `required` means it must be
+  filled in before the business can publish; `default` is used until it is.
+- Each business's values (dashboard, /dashboard#/identity), stored on the tenant as identity.values.
+
+Answers are templates: {me} ("Ava, the virtual assistant for Hartley Roofing" / "the virtual assistant for
+Hartley Roofing"), {assistant_name}, {business_name}, {platform}, {value}, and any other item's key.
+"""
+import re
+import secrets
+
+import numpy as np
+
+from . import config, db, embed
+
+SOURCES = ("platform", "business")
+MAX_ITEMS = 40
+MAX_ASKS = 12
+MAX_TEXT = 400
+MATCH_MIN = 0.82       # cosine to the closest example question
+MATCH_MIN_SHORT = 0.88  # for very short messages ("who's this?"), which are easy to over-match
+
+# What a new platform starts with. Questions about the business ("what does your company do?") are NOT
+# here: they belong to the business's knowledge.
+DEFAULT_ITEMS = [
+    {"key": "assistant_name", "label": "Assistant's name", "source": "business", "required": False, "default": "",
+     "hint": "Leave blank to be just “the virtual assistant”.",
+     "asks": ["What's your name?", "What is your name?", "Do you have a name?", "Who am I talking to?",
+              "Who am I speaking with?", "Who is this?", "What should I call you?"],
+     "answer": "I'm {me}. How can I help?"},
+    {"key": "is_ai", "label": "Are you a person or an AI?", "source": "platform",
+     "asks": ["Are you a bot?", "Are you a real person?", "Am I talking to a human?", "Are you AI?", "Are you a robot?",
+              "Is this an automated message?", "Are you a computer?", "Is this a real person?"],
+     "answer": "I'm an AI, not a person. I'm {me}, and I can answer questions, take your details or get someone from the team to call you."},
+    {"key": "who_are_you", "label": "Who are you?", "source": "platform",
+     "asks": ["Who are you?", "What are you?", "Introduce yourself", "Tell me about yourself"],
+     "answer": "I'm {me}. I answer questions about {business_name}, take your details and arrange call-backs or visits."},
+    {"key": "capabilities", "label": "What can you do?", "source": "platform",
+     "asks": ["What can you do?", "What can you help me with?", "How can you help me?", "What are you able to do?"],
+     "answer": "I can answer questions about {business_name}'s services, prices and areas, take your details for a quote, book a visit, or get the team to call you."},
+    {"key": "maker", "label": "Who made you?", "source": "platform",
+     "asks": ["Who made you?", "Who built you?", "Who created you?", "What software are you?", "Which company made this bot?",
+              "Are you ChatGPT?"],
+     "answer": "I'm an AI receptionist made by {platform}, set up for {business_name}."},
+    {"key": "privacy", "label": "Privacy and recording", "source": "platform",
+     "asks": ["Are you recording this?", "Is this call recorded?", "What do you do with my information?", "Is my data safe?",
+              "Who can see this conversation?", "Do you store my details?"],
+     "answer": "This conversation is saved so {business_name}'s team can follow up with you. Your details are only used to help with your enquiry."},
+    {"key": "memory", "label": "Do you remember me?", "source": "platform",
+     "asks": ["Do you remember me?", "Will you remember this?", "Have we spoken before?", "Do you remember our last chat?"],
+     "answer": "I don't remember earlier conversations, but if you leave your details now, the team will have them."},
+    {"key": "availability", "label": "When are you available?", "source": "platform",
+     "asks": ["Are you available 24/7?", "Are you always here?", "Do you ever sleep?", "Are you open all night?", "Can I message you any time?"],
+     "answer": "I'm here 24/7, so you can message or call any time. If you need a person, I can get the team to call you back."},
+    {"key": "languages", "label": "Languages", "source": "business", "required": False, "default": "English",
+     "hint": "The languages your assistant replies in.",
+     "choices": ["English", "English and Spanish", "English and French", "English and German", "English and Portuguese",
+                 "English and Polish", "English and Urdu", "English and Arabic"],
+     "asks": ["Do you speak Spanish?", "What languages do you speak?", "Can you talk in another language?", "Do you speak French?"],
+     "answer": "I can chat in {value}."},
+]
+DEFAULT_KEYS = {i["key"] for i in DEFAULT_ITEMS}
+
+# Words that make "you" mean the business, not the assistant: "what does your company do?", "are you guys insured?"
+_BUSINESS_YOU = re.compile(r"\b(compan(y|ies)|business|firm|team|guys|you all|y'?all|you lot|your (staff|workers|roofers|crew|"
+                           r"engineers|website|office|shop|store|clinic|surgery|practice)|insured|licen[cs]ed|price|cost|quote|"
+                           r"open|hours|located|based|address|cover|area|service|services|offer|warrant|guarantee)\b", re.I)
+# "What do you do?" / "what do you sell?" to a business's assistant means the business
+_ABOUT_BUSINESS = re.compile(r"\bwhat (do|does) (you|u) (do|sell|make|offer|fix|cover|specialise|specialize)\b|\bwhat kind of (work|jobs)\b", re.I)
+_TO_ME = re.compile(r"\b(you|your|yourself|u|ur|this|who am i|who('?s| is) (this|there|that))\b", re.I)
+
+_cache = {"version": None, "items": None, "vecs": None}
+
+
+def _fresh(item):
+    out = {"label": "", "asks": [], "answer": "", "source": "platform", "required": False, "default": "", "hint": "", "choices": [],
+           "on": True, "custom": item.get("key") not in DEFAULT_KEYS}
+    out.update(item)
+    return out
+
+
+def policy():
+    """-> {"items": [...], "updated_at"}: the saved rules, or the defaults."""
+    doc = db.platform_settings.find_one({"_id": "identity"}) or {}
+    items = doc.get("items") or DEFAULT_ITEMS
+    return {"items": [_fresh(i) for i in items], "updated_at": doc.get("updated_at")}
+
+
+def _clean_item(raw, seen):
+    key = re.sub(r"[^a-z0-9_]", "", str(raw.get("key") or "").lower())[:40] or "q_" + secrets.token_hex(3)
+    if key in seen:
+        raise ValueError(f"Two items use the key “{key}”")
+    seen.add(key)
+    label = re.sub(r"\s+", " ", str(raw.get("label") or "")).strip()[:120]
+    answer = re.sub(r"[ \t]+", " ", str(raw.get("answer") or "")).strip()[:MAX_TEXT]
+    asks = []
+    for a in raw.get("asks") or []:
+        a = re.sub(r"\s+", " ", str(a)).strip()[:160]
+        if a and a.lower() not in {x.lower() for x in asks}:
+            asks.append(a)
+    if not label:
+        raise ValueError("Every item needs a name")
+    if not answer:
+        raise ValueError(f"“{label}” needs an answer")
+    if not asks:
+        raise ValueError(f"“{label}” needs at least one way callers ask it")
+    if len(asks) > MAX_ASKS:
+        raise ValueError(f"“{label}”: up to {MAX_ASKS} example questions")
+    source = raw.get("source") if raw.get("source") in SOURCES else "platform"
+    if source == "business" and "{value}" not in answer and "{" + key + "}" not in answer and key != "assistant_name":
+        raise ValueError(f"“{label}” is filled in by each business, so its answer needs {{value}} where their answer goes")
+    choices = []
+    for c in raw.get("choices") or []:
+        c = re.sub(r"\s+", " ", str(c)).strip()[:80]
+        if c and c not in choices:
+            choices.append(c)
+    if len(choices) > 30:
+        raise ValueError(f"“{label}”: up to 30 choices")
+    return {"key": key, "label": label, "asks": asks, "answer": answer, "source": source, "choices": choices if source == "business" else [],
+            "required": bool(raw.get("required")) and source == "business",
+            "default": str(raw.get("default") or "").strip()[:200], "hint": str(raw.get("hint") or "").strip()[:200],
+            "on": raw.get("on", True) is not False, "custom": key not in DEFAULT_KEYS}
+
+
+def save_policy(items, user_id=None):
+    """Validate and store the platform's identity items. Raises ValueError with a plain reason."""
+    if not isinstance(items, list) or not items:
+        raise ValueError("Add at least one item")
+    if len(items) > MAX_ITEMS:
+        raise ValueError(f"Up to {MAX_ITEMS} items")
+    seen = set()
+    clean = [_clean_item(i or {}, seen) for i in items]
+    if not any(i["key"] == "is_ai" and i["on"] for i in clean):
+        raise ValueError("Keep “Are you a person or an AI?” switched on: callers must always be able to find out they're talking to an AI")
+    db.platform_settings.update_one({"_id": "identity"}, {"$set": {"items": clean, "updated_at": db.now(), "updated_by": user_id}},
+                                    upsert=True)
+    _cache["version"] = None
+    return policy()
+
+
+def reset_policy():
+    db.platform_settings.delete_one({"_id": "identity"})
+    _cache["version"] = None
+    return policy()
+
+
+# ---------- a business's values ----------
+
+def tenant_values(tenant):
+    return ((tenant or {}).get("identity") or {}).get("values") or {}
+
+
+def business_view(tenant):
+    """What the dashboard's Assistant identity screen shows: the items each business fills in, and the
+    platform's own answers (read-only) so the owner sees how their assistant will reply."""
+    vals, items = tenant_values(tenant), [i for i in policy()["items"] if i["on"]]
+    vals = {**vals, "assistant_name": assistant_name(tenant)} if any(i["key"] == "assistant_name" for i in items) else vals
+    yours = [{"key": i["key"], "label": i["label"], "hint": i["hint"], "required": i["required"], "default": i["default"], "choices": i.get("choices") or [],
+              "value": vals.get(i["key"], ""), "example": i["asks"][0], "answer": render(i, tenant)}
+             for i in items if i["source"] == "business"]
+    fixed = [{"key": i["key"], "label": i["label"], "example": i["asks"][0], "answer": render(i, tenant)}
+             for i in items if i["source"] == "platform"]
+    return {"yours": yours, "platform": fixed, "missing": missing(tenant)}
+
+
+def save_values(tenant, values):
+    allowed = {i["key"]: i for i in policy()["items"] if i["source"] == "business"}
+    clean = {}
+    for k, v in (values or {}).items():
+        if k not in allowed:
+            raise ValueError(f"Unknown item: {k}")
+        v = re.sub(r"\s+", " ", str(v or "")).strip()
+        if v and allowed[k].get("choices") and v not in allowed[k]["choices"]:
+            raise ValueError(f"Pick “{allowed[k]['label']}” from the list")
+        if len(v) > 200:
+            raise ValueError(f"“{allowed[k]['label']}” can be up to 200 characters")
+        if k == "assistant_name" and v and not NAME_RE.fullmatch(v):
+            raise ValueError("The assistant's name can only use letters, spaces, apostrophes and hyphens (up to 40)")
+        clean[k] = v
+    sets = {"identity.values": clean, "identity.updated_at": db.now()}
+    if "assistant_name" in clean:
+        sets["branding.assistant_name"] = clean["assistant_name"] or None     # Branding shows the same name
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": sets})
+    return business_view({**tenant, "identity": {"values": clean}})
+
+
+def missing(tenant):
+    """Required identity items this business hasn't filled in yet. -> [{"key", "label"}]"""
+    vals = tenant_values(tenant)
+    return [{"key": i["key"], "label": i["label"]} for i in policy()["items"]
+            if i["on"] and i["source"] == "business" and i["required"] and not (vals.get(i["key"]) or "").strip()]
+
+
+# ---------- speaking as the assistant ----------
+
+NAME_RE = re.compile(r"[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ .'-]{0,39}")
+
+
+def assistant_name(tenant):
+    """The assistant's name: one value shared by Your assistant › Identity and Branding."""
+    item = next((i for i in policy()["items"] if i["key"] == "assistant_name" and i["on"]), None)
+    if not item:
+        return ""
+    vals = tenant_values(tenant)
+    if "assistant_name" in vals:
+        return (vals.get("assistant_name") or item["default"] or "").strip()
+    return (((tenant or {}).get("branding") or {}).get("assistant_name") or item["default"] or "").strip()   # set on Branding before
+
+
+def set_assistant_name(tenant_id, name):
+    """Save the name in both places it's shown. Raises ValueError for a name that isn't a name."""
+    name = re.sub(r"\s+", " ", str(name or "")).strip()
+    if name and not NAME_RE.fullmatch(name):
+        raise ValueError("The assistant's name can only use letters, spaces, apostrophes and hyphens (up to 40)")
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"identity.values.assistant_name": name, "branding.assistant_name": name or None,
+                                                        "identity.updated_at": db.now()}})
+    return name
+
+
+def intro(tenant, business_name=None):
+    """'Ava, the virtual assistant for Hartley Roofing' / 'the virtual assistant for Hartley Roofing'."""
+    name, biz = assistant_name(tenant), business_name or (tenant or {}).get("name")
+    role = f"the virtual assistant for {biz}" if biz else "the virtual assistant"
+    return f"{name}, {role}" if name else role
+
+
+def _value(item, tenant):
+    if item["source"] != "business":
+        return ""
+    return (tenant_values(tenant).get(item["key"]) or item["default"] or "").strip()
+
+
+def render(item, tenant, business_name=None):
+    """The item's answer for this business, with every placeholder filled (blank ones dropped tidily)."""
+    biz = business_name or (tenant or {}).get("name") or "the business"
+    by_key = {i["key"]: _value(i, tenant) for i in policy()["items"]}
+    vals = {**by_key, "me": intro(tenant, business_name), "assistant_name": assistant_name(tenant), "business_name": biz,
+            "platform": config.BRAND_NAME, "value": _value(item, tenant)}
+    text = re.sub(r"\{([a-z_]+)\}", lambda m: vals.get(m.group(1), m.group(0)), item["answer"])
+    text = re.sub(r"\{[a-z_]+\}", "", text)
+    return re.sub(r"\s+([.,!?])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
+
+
+def greeting(tenant, text):
+    """Put the assistant's name into a greeting: "I'm the virtual assistant" -> "I'm Ava, the virtual assistant"."""
+    name = assistant_name(tenant)
+    if not name or not text:
+        return text
+    return re.sub(r"\bI'm the virtual assistant\b", f"I'm {name}, the virtual assistant", text)
+
+
+def _index():
+    """(items, matrix of example-question vectors, owner row per vector), rebuilt when the rules change."""
+    pol = policy()
+    version = str(pol.get("updated_at"))
+    if _cache["version"] != version:
+        items = [i for i in pol["items"] if i["on"]]
+        asks = [(n, a) for n, i in enumerate(items) for a in i["asks"]]
+        vecs = embed.embed([a for _, a in asks]) if asks else None
+        _cache.update(version=version, items=items, vecs=(np.array(vecs) if vecs is not None and len(asks) else None),
+                      owners=[n for n, _ in asks], asks=[a.lower().rstrip("?!. ") for _, a in asks])
+    return _cache
+
+
+def match(text, vec=None):
+    """-> the identity item this message asks about, or None. Questions about the business ('what does your
+    company do?', 'are you insured?') are left to the business's knowledge."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    if not t or len(t) > 160 or not _TO_ME.search(t) or _BUSINESS_YOU.search(t) or _ABOUT_BUSINESS.search(t):
+        return None
+    idx = _index()
+    if not idx["items"]:
+        return None
+    low = t.lower().rstrip("?!. ")
+    if low in idx["asks"]:
+        return idx["items"][idx["owners"][idx["asks"].index(low)]]
+    if idx["vecs"] is None:
+        return None
+    v = np.asarray(vec if vec is not None else embed.embed_one(t))
+    sims = idx["vecs"] @ v / (np.linalg.norm(idx["vecs"], axis=1) * (np.linalg.norm(v) or 1))
+    best = int(np.argmax(sims))
+    need = MATCH_MIN_SHORT if len(low.split()) <= 3 else MATCH_MIN
+    return idx["items"][idx["owners"][best]] if sims[best] >= need else None

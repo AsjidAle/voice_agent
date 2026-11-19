@@ -963,6 +963,34 @@ def billing_events(request: Request, limit: int = 100, user=Depends(platform_adm
 
 # ---------- questions (app/questions.py) ----------
 
+# ---------- the assistant's identity (app/identity.py) ----------
+
+@router.get("/api/platform/identity")
+def get_identity(user=Depends(platform_admin)):
+    from .. import identity
+    p = identity.policy()
+    return out({**p, "is_default": p["updated_at"] is None, "placeholders": ["{me}", "{assistant_name}", "{business_name}", "{platform}", "{value}"]})
+
+
+@router.put("/api/platform/identity")
+def put_identity(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    from .. import identity
+    try:
+        identity.save_policy(body.get("items"), user["_id"])
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    audit(user, "identity.update", "identity", {"items": [i.get("key") for i in body.get("items") or []]})
+    return get_identity(user)
+
+
+@router.post("/api/platform/identity/reset")
+def reset_identity(user=Depends(platform_admin)):
+    from .. import identity
+    identity.reset_policy()
+    audit(user, "identity.reset", "identity", {})
+    return get_identity(user)
+
+
 @router.get("/api/platform/questions")
 def get_questions(user=Depends(platform_admin)):
     from .. import questions

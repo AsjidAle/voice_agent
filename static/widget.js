@@ -84,9 +84,10 @@
     ".launch{position:fixed;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;border:0;background:var(--c);color:var(--ct);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transition:transform .15s;overflow:hidden;padding:0}",
     ".launch:hover{transform:scale(1.06)}",
     ".launch svg{width:28px;height:28px}",
-    ".launch img{width:100%;height:100%;object-fit:cover;background:#fff}",
+    // a logo on the chat button: fitted inside the circle on white, never cropped
+    ".launch img{width:100%;height:100%;object-fit:contain;background:#fff;padding:9px;border-radius:50%;box-sizing:border-box}",
     ".wrap.left .launch{right:auto;left:20px}.wrap.left .panel{right:auto;left:20px}",
-    ".logo{width:34px;height:34px;flex:none;border-radius:8px;object-fit:contain;background:#fff;padding:2px}",
+    ".logo{width:36px;height:36px;flex:none;border-radius:50%;object-fit:contain;background:#fff;padding:5px;box-sizing:border-box;box-shadow:0 0 0 2px rgba(255,255,255,.35)}",
     ".callov{position:absolute;inset:0;z-index:2;background:var(--bg)}",
     // focus shows in the business's own colour (no browser/yellow outline); still clearly visible for keyboard users
     "button:focus-visible{outline:2px solid var(--c);outline-offset:2px}",
@@ -267,8 +268,8 @@
       logo.onerror = function () { logo.remove(); };
       head.appendChild(logo);
     }
-    var title = el("b", null, who || "Chat with us");
-    title.appendChild(el("small", null, "Virtual assistant, replies instantly"));
+    var title = el("b", null, cfg.name || who || "Chat with us");
+    if (brand.assistant_name) title.appendChild(el("small", null, brand.assistant_name));
     head.appendChild(title);
     if (cfg.call_enabled && navigator.mediaDevices && window.WebSocket) {
       ui.call = el("button", "x call"); ui.call.type = "button";

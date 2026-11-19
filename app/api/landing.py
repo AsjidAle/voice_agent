@@ -140,7 +140,8 @@ def _pricing_html(plans, labels):
         feats = "".join(f"<li>{_icon('check', 15)}{e(x)}</li>" for x in extras) + feats
         if p["contact_sales"]:
             price = '<div class="price"><b>Custom</b></div>'
-            cta = f'<a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}?subject=Enterprise%20plan">Talk to sales</a>'
+            cta = (f'<a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}?subject=Enterprise%20plan">Talk to us {_icon("arrow", 16)}</a>'
+                   '<p class="pnote">Priced around your branches and volume.</p>')
         else:
             pm, py = p["price"].get("month") or 0, p["price"].get("year") or 0
             full = pm * 12
@@ -150,7 +151,8 @@ def _pricing_html(plans, labels):
                     f'<span> · {_money(round(py / 12), p["currency"])}/month</span></p>' if saving else "")
             price = (f'<div class="price pm"><b>{_money(pm, p["currency"])}</b><span>/month</span></div>'
                      f'<div class="price py">{was}<b>{_money(py, p["currency"])}</b><span>/year</span></div>{save}')
-            cta = f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/signup">Start free trial</a>'
+            cta = (f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/signup?plan={e(p["id"])}">'
+                   f'Get {e(p["name"])} {_icon("arrow", 16)}</a><p class="pnote"><span class="pm">14 days free, then monthly.</span><span class="py">14 days free, then yearly.</span> Cancel anytime.</p>')
         cards.append(f'<article class="plan{" hl" if p["highlighted"] else ""}">'
                      f'{"<span class=badge>Most popular</span>" if p["highlighted"] else ""}'
                      f'<h3>{e(p["name"])}</h3><p class="tag">{e(p["tagline"])}</p>{price}<ul>{feats}</ul>{cta}</article>')
@@ -1335,6 +1337,12 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .f-fine span{display:inline-flex;align-items:center;gap:8px}
 .f-fine span::before{content:"";width:14px;height:1px;background:rgba(127,176,255,.5)}
 @media (prefers-reduced-motion:reduce){.rings i{animation:none;opacity:.5}.rings i:nth-child(1){transform:scale(.4)}.rings i:nth-child(2){transform:scale(.65)}.rings i:nth-child(3){transform:scale(.9)}}
+
+/* plan card call to action: name the plan, put the trial in quiet small print */
+.plan .btn{gap:8px}
+.pnote{margin:10px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
+.pnote .py{display:none}
+#bill-y:checked ~ .pricing .pnote .pm{display:none}#bill-y:checked ~ .pricing .pnote .py{display:inline}
 """
 
 SCENE = """<div class="scene" aria-hidden="true"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMaxYMid slice">

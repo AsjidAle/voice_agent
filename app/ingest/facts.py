@@ -724,7 +724,53 @@ def _push_review(tenant_id, key, kind, f, current, at):
             "source_url": f["source_url"], "at": at}
     if f.get("quote"):
         item["quote"] = f["quote"]
+    if f.get("match"):
+        item["match"] = f["match"]
     db.profiles.update_one({"_id": tenant_id}, {"$push": {"review": item}, "$set": {"updated_at": at}})
+
+
+# Where yes/no facts come from: the words that made us say "yes".
+_EVIDENCE = {
+    "emergency_available": r"24\s*/\s*7|24[\s-]hours?|emergenc\w*",
+    "emergency_hours": r"24\s*/\s*7|24[\s-]hours?",
+    "free_estimate": r"free\s+(?:no[\s-]obligation\s+)?(?:written\s+)?(?:quote|quotation|estimate|survey|inspection|assessment)s?|no[\s-]obligation",
+}
+
+
+def _sentence_around(text, start, end, limit=220):
+    """The sentence (or line) holding text[start:end], trimmed to `limit` characters around the match."""
+    left = max(text.rfind(c, 0, start) for c in ".!?\n")
+    right = [i for i in (text.find(c, end) for c in ".!?\n") if i != -1]
+    a, b = left + 1, (min(right) + 1) if right else len(text)
+    sent = text[a:b].strip()
+    if len(sent) > limit:                      # long line: keep a window around the match
+        m = start - a
+        lo = max(0, m - limit // 2)
+        sent = ("…" if lo else "") + sent[lo:lo + limit].strip() + ("…" if lo + limit < len(sent) else "")
+    return sent
+
+
+def _add_evidence(found, pages):
+    """Give each found fact the sentence on its source page that it came from (fact["quote"]), so the owner
+    can see exactly where we read it. Facts we can't pin to a sentence keep no quote (and get no link)."""
+    by_url = {p["url"]: p for p in pages}
+    for key, f in found.items():
+        if f.get("quote") or not f.get("source_url") or f["source_url"] not in by_url:
+            continue
+        text = _full_text(by_url[f["source_url"]])
+        v = f.get("value")
+        if key in _EVIDENCE:
+            pat = _EVIDENCE[key]
+        elif isinstance(v, str) and len(v.strip()) >= 3:
+            pat = re.escape(v.strip()[:60]).replace("\\ ", r"\s+")
+        elif isinstance(v, list) and v and isinstance(v[0], str):
+            pat = re.escape(v[0][:60]).replace("\\ ", r"\s+")
+        else:
+            continue
+        m = re.search(pat, text, re.I)
+        if m:
+            f["quote"] = _sentence_around(text, m.start(), m.end())
+            f["match"] = m.group(0)
 
 
 def update_profile(tenant_id, pages, region="uk", use_llm=True):
@@ -737,4 +783,5 @@ def update_profile(tenant_id, pages, region="uk", use_llm=True):
                 found.setdefault(k, f)
         except Exception:
             log.exception("LLM facts failed")
+    _add_evidence(found, pages)
     return found, merge(tenant_id, found)

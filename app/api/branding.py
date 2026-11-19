@@ -93,6 +93,8 @@ def branding_of(tenant):
     b = {**DEFAULTS, **(tenant.get("branding") or {})}
     b["color"] = normalise_color(b.get("color")) or DEFAULTS["color"]
     b["text_color"] = text_color_for(b["color"])
+    from .. import identity                       # one name for Branding and Your assistant › Identity
+    b["assistant_name"] = identity.assistant_name(tenant) or None
     return {k: b.get(k) for k in _KEYS}
 
 
@@ -225,6 +227,11 @@ def put_branding(body: BrandingIn, tenant=Depends(tenant_for_admin)):
             if not path or not path.is_file():
                 raise HTTPException(422, "That logo isn't available any more. Please upload it again.")
     launcher = body.launcher if logo else "icon"
+    from .. import identity
+    try:
+        identity.set_assistant_name(tid, body.assistant_name)
+    except ValueError as e:
+        raise HTTPException(422, str(e))
     branding = {"color": body.color, "text_color": text_color_for(body.color), "logo_url": logo,
                 "assistant_name": (body.assistant_name or "").strip() or None,
                 "launcher": launcher, "position": body.position, "theme": body.theme}

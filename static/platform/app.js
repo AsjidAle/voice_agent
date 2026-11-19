@@ -506,7 +506,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity };
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -556,23 +556,26 @@
     var email = input("email", "", { autocomplete: "username", required: true, id: "l-email" });
     var pw = input("password", "", { autocomplete: "current-password", required: true, id: "l-pw" });
     var msg = h("div.alert.bad", { role: "alert", hidden: true });
-    var btn = h("button.btn.primary", { type: "submit" }, "Log in");
-    var form = h("form.card.stack.pf-login", { onsubmit: function (e) {
+    var btn = h("button.btn.primary.block", { type: "submit" }, "Log in", icon("arrow", 16));
+    var form = h("form.stack.pf-login", { onsubmit: function (e) {
       e.preventDefault(); msg.hidden = true;
       btn.disabled = true;
       api("POST", "/api/auth/login", { email: email.value, password: pw.value }).then(function (r) {
         if (!r.user.platform_admin) {
           token = r.token; api("POST", "/api/auth/logout").catch(function () {}); token = null;
-          throw new Error("This account isn't a platform admin. Business owners log in at /admin/.");
+          throw new Error("This account isn't a platform admin. Business owners log in at /login.");
         }
         token = r.token; store(TOKEN_KEY, token); setMe(r.user); loadProvider();
         if (!location.hash || location.hash === "#/") location.hash = "#/overview"; else route();
       }).catch(function (err) { msg.textContent = err.message; msg.hidden = false; }).then(function () { btn.disabled = false; });
     } },
-      h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "R"), h("div", h("h1", "Reyoz admin"), h("p.muted.small", "For the team that runs Reyoz."))),
-      msg, field("Email", email), field("Password", pw), h("div.row.end", btn),
-      h("p.muted.small", "Running a roofing business? ", h("a", { href: "/login" }, "Go to your dashboard")));
-    main.appendChild(h("div.pf-login-wrap", form));
+      h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "R"), h("b", "Reyoz")),
+      h("p.pf-kicker", "Platform admin"),
+      h("h1", "Welcome back."),
+      h("p.pf-sub", "Sign in to run the platform: businesses, plans, billing and the assistant's identity."),
+      msg, field("Email", email), field("Password", pw), btn,
+      h("p.pf-foot", "Looking for your business account? ", h("a", { href: "/login" }, "Log in to your dashboard")));
+    main.appendChild(h("div.pf-login-wrap", h("div.pf-glow", { "aria-hidden": "true" }), form));
     email.focus();
   }
   function viewChangePassword() {
@@ -1643,6 +1646,99 @@
       save.addEventListener("click", function () {
         busy(save, api("PUT", "/api/platform/questions", { caller: caller, knowledge: knowledge }).then(function (nd) {
           toast("Question rules saved for every business"); draw(nd);
+        }));
+      });
+      window.onbeforeunload = function () { return dirty ? "" : undefined; };
+      cleanups.push(function () { window.onbeforeunload = null; });
+    }
+  }
+
+  // ---------- the assistant's identity (app/identity.py) ----------
+  /** Who the assistant is, for every business: its name, that it's an AI, who made it, privacy and so on.
+   *  Each item: how callers ask it, the answer, and whether the platform answers it or each business fills it in. */
+  function viewIdentity() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("Assistant identity", "How the assistant talks about itself, for every business. These answers come before anything it knows about the business, so it never mixes up who it is with what the business does."), box));
+    api("GET", "/api/platform/identity").then(draw).catch(fail);
+    var SAMPLE = { business_name: "Hartley Roofing", assistant_name: "Ava", platform: "Reyoz" };
+
+    function draw(d) {
+      clear(box);
+      var items = JSON.parse(JSON.stringify(d.items)), dirty = false;
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save identity");
+      var note = h("span.small.muted", d.is_default ? "Using the defaults" : "Last saved " + ago(d.updated_at));
+      var list = h("div.idn-list");
+      function changed() { dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; }
+      function preview(it) {
+        var name = (items.filter(function (x) { return x.key === "assistant_name" && x.on; })[0] || {}).source === "business" ? SAMPLE.assistant_name : "";
+        var me = (name ? name + ", " : "") + "the virtual assistant for " + SAMPLE.business_name;
+        var vals = { me: me, assistant_name: name, business_name: SAMPLE.business_name, platform: SAMPLE.platform,
+          value: it.source === "business" ? (it.default || "…their answer…") : "" };
+        items.forEach(function (x) { if (x.source === "business" && !(x.key in vals)) vals[x.key] = x.default || ""; });
+        return (it.answer || "").replace(/\{([a-z_]+)\}/g, function (m, k) { return k in vals ? vals[k] : m; }).replace(/\s{2,}/g, " ");
+      }
+      function row(it, n) {
+        var pv = h("p.idn-pv");
+        function upd() { pv.textContent = "“" + preview(it) + "”"; }
+        var asks = h("textarea", { rows: 3, placeholder: "One per line, e.g. What's your name?" });
+        asks.value = (it.asks || []).join("\n");
+        asks.addEventListener("input", function () { it.asks = asks.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); changed(); });
+        var ans = h("textarea", { rows: 2 }); ans.value = it.answer || "";
+        ans.addEventListener("input", function () { it.answer = ans.value; upd(); changed(); });
+        var label = input("text", it.label, { "aria-label": "Name" });
+        label.addEventListener("input", function () { it.label = label.value; changed(); });
+        var dflt = input("text", it.default || "", { placeholder: "Used until the business fills it in" });
+        dflt.addEventListener("input", function () { it.default = dflt.value; upd(); changed(); });
+        var hint = input("text", it.hint || "", { placeholder: "Shown to the business, e.g. what to write" });
+        hint.addEventListener("input", function () { it.hint = hint.value; changed(); });
+        var choices = h("textarea", { rows: 3, placeholder: "Leave empty for a free text box" });
+        choices.value = (it.choices || []).join("\n");
+        choices.addEventListener("input", function () { it.choices = choices.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); changed(); });
+        var bizBox = h("div.stack", h("div.grid2.tight", field("Default", dflt), field("Help for the business", hint)),
+          field("Choices for a dropdown", choices, "One per line. With choices, the business picks from a list instead of typing."));
+        var req = switchEl("Required before a business can publish", it.required, function (e) { it.required = e.target.checked; changed(); });
+        var bizOnly = h("div.stack", bizBox, req);
+        bizOnly.hidden = it.source !== "business";
+        var src = h("div.seg.sm", { role: "group", "aria-label": "Who answers" }, [["platform", "Platform answers"], ["business", "Each business fills it in"]].map(function (o) {
+          return h("button", { type: "button", "aria-pressed": String(it.source === o[0]), "data-v": o[0], onclick: function () {
+            it.source = o[0]; if (o[0] !== "business") it.required = false;
+            src.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === it.source)); });
+            bizOnly.hidden = it.source !== "business"; upd(); changed();
+          } }, o[1]);
+        }));
+        var on = switchEl("On", it.on !== false, function (e) { it.on = e.target.checked; card.classList.toggle("off", !it.on); changed(); });
+        var del = it.custom ? h("button.btn.sm.ghost", { type: "button", onclick: function () {
+          if (!confirm("Remove “" + (it.label || "this item") + "”?")) return;
+          items.splice(items.indexOf(it), 1); changed(); drawList();
+        } }, "Remove") : null;
+        var card = h("section.card.idn-item" + (it.on === false ? ".off" : ""),
+          h("div.spread", h("div.grow", field("What it's about", label)), h("div.row", on, del)),
+          h("div.idn-grid",
+            field("How callers ask it", asks, "One question per line. Similar wordings are understood too."),
+            h("div", field("The assistant's answer", ans, it.source === "business" ? "Put {value} where the business's answer goes." : "Placeholders: {me}, {business_name}, {assistant_name}, {platform}."),
+              h("span.small.muted", "Preview for a sample business:"), pv)),
+          h("div.field", h("label", null, "Who answers"), src),
+          bizOnly);
+        upd();
+        return card;
+      }
+      function drawList() { clear(list); items.forEach(function (it, n) { list.appendChild(row(it, n)); }); }
+      drawList();
+      var add = h("button.btn", { type: "button", onclick: function () {
+        items.push({ key: "", label: "New item", asks: [], answer: "", source: "platform", required: false, default: "", hint: "", on: true, custom: true });
+        changed(); drawList(); list.lastChild.scrollIntoView({ behavior: "smooth", block: "center" });
+      } }, icon("plus", 15), "Add an item");
+      var reset = h("button.btn.ghost", { type: "button", onclick: function (e) {
+        if (!confirm("Go back to the default identity for every business? Your changes here are lost.")) return;
+        busy(e.currentTarget, api("POST", "/api/platform/identity/reset").then(function (nd) { toast("Back to the defaults"); dirty = false; draw(nd); }));
+      } }, "Reset to defaults");
+      box.appendChild(h("div.notice", icon("alert", 16), h("span", "Callers can always find out they're talking to an AI: “Are you a person or an AI?” can be reworded but not switched off.")));
+      box.appendChild(list);
+      box.appendChild(h("div.row", add, h("span.grow"), reset));
+      box.appendChild(h("div.sticky-save", note, save));
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/platform/identity", { items: items }).then(function (nd) {
+          toast("Identity saved for every business"); dirty = false; draw(nd);
         }));
       });
       window.onbeforeunload = function () { return dirty ? "" : undefined; };
