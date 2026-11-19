@@ -157,6 +157,8 @@ from .api import voice_settings
 from .api import voice_clone
 from .api import playground
 from .api import pages
+from .api import guides
+from . import indexnow
 from .api import landing
 from .api import accounts as accounts_api
 from .api import billing as billing_api
@@ -192,6 +194,7 @@ async def lifespan(_app):
                                              "\"Read my website again\"."}})
     voice_routes.start_warm()
     notify.start()     # the mail worker: emails are sent here, never inside a request
+    indexnow.submit_in_background()   # tell Bing & co. about changed pages
     yield
     notify.stop()
 
@@ -220,6 +223,8 @@ app.include_router(twilio_routes.router)
 app.include_router(billing_api.router)
 app.include_router(platform_api.router)
 app.include_router(pages.router)
+app.include_router(guides.router)
+app.include_router(indexnow.router)
 app.include_router(landing.router)
 
 app.mount("/media", StaticFiles(directory=MEDIA_DIR), name="media")

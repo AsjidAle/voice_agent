@@ -12,7 +12,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from .. import config
+from .. import config, seo_content
 
 router = APIRouter()
 e = html.escape
@@ -417,6 +417,7 @@ footer{border-top:1px solid var(--line);margin-top:56px;color:var(--mut);font-si
 footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-top:26px;padding-bottom:16px}
 footer .left{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
 footer nav{display:flex;gap:30px;flex-wrap:wrap}footer a{color:var(--ink2);text-decoration:none}footer a:hover{color:#fff}
+.trades{margin:28px 0 0;color:var(--mut);font-size:15px}.trades a{color:#7fb0ff;text-decoration:none}.trades a:hover{text-decoration:underline}
 footer .wrap.legal{display:flex;justify-content:flex-start;gap:22px;flex-wrap:wrap;padding-top:0;padding-bottom:26px;font-size:12.5px}footer .legal a{color:var(--mut)}
 :focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
 @media (max-width:1100px){.cases,.sec-grid{grid-template-columns:1fr 1fr}.tools{grid-template-columns:1fr 1fr}.feats{grid-template-columns:1fr 1fr}.studio{grid-template-columns:1fr;padding:32px}.app{border-radius:14px;grid-template-columns:150px 1fr}}
@@ -1532,9 +1533,10 @@ def home(request: Request):
 def _render_home(currency, snap):
     brand, app, site = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/"), config.BRAND_URL
     plans, labels = _plans(currency)
-    title = f"{brand} · AI receptionist that answers your calls and website chats"
-    desc = (f"{brand} answers your website visitors and callers 24/7, takes leads, books inspections and puts emergencies "
-            "straight through to you. Built first for roofing and guttering businesses in the UK and US. 30% off your first month.")
+    title = f"{brand} · AI receptionist & 24/7 answering service for small businesses"
+    desc = (f"{brand} is an AI receptionist and 24/7 answering service: it answers your calls and website chats, takes "
+            "leads, books appointments and puts emergencies straight through to you, so you never miss a call. "
+            "30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
@@ -1605,7 +1607,7 @@ def _render_home(currency, snap):
 <header class="nav"><div class="wrap">
   <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
   <nav class="links" aria-label="Main">
-    <a href="#features">Product {_icon('down', 14)}</a><a href="#cases">Solutions {_icon('down', 14)}</a><a href="#faq">Resources {_icon('down', 14)}</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
+    <a href="#features">Product {_icon('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
   </nav>
   <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {_icon('arrow', 15)}</a></div>
 </div></header>
@@ -1615,7 +1617,7 @@ def _render_home(currency, snap):
   <div>
     <p class="kicker">The AI receptionist for busy businesses</p>
     <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
-    <p class="lede">{e(brand)} picks up your website chats and calls while you're working. It quotes from your own prices, books appointments into your diary and puts emergencies straight through to you.</p>
+    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your diary and puts emergencies straight through to you.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
@@ -1778,6 +1780,7 @@ def _render_home(currency, snap):
     <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait.</p></div>
   </div>
   {cases_html}
+  <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
 </div></section>
 
 <section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
@@ -1995,8 +1998,9 @@ def _render_home(currency, snap):
   <div class="wrap">
     <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
       <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span></div>
-    <nav aria-label="Footer"><a href="#features">Product</a><a href="#cases">Solutions</a><a href="#faq">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
+    <nav aria-label="Footer"><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="#faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>
+  <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}</div>
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>
     <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation &amp; Refunds</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
 </footer>

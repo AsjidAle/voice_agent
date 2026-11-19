@@ -114,6 +114,9 @@ def main():
     save("legal/index.html", to_static(get("/legal")))
     for slug in pages.ORDER:
         save(f"legal/{slug}.html", to_static(get(f"/legal/{slug}")))
+    from app.api.guides import all_urls
+    for path, _, _, _ in all_urls():     # industry pages, comparisons and the blog
+        save(path.lstrip("/") + ".html", to_static(get(path)))
     js = get("/landing.js")
     save("landing.js", js)
     for f in (config.STATIC_DIR / "site").glob("*"):
@@ -123,9 +126,9 @@ def main():
             print(f"  site/{f.name}")
 
     save("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {site}/sitemap.xml\n")
-    urls = [f"{site}/", f"{site}/uk/", f"{site}/legal/"] + [f"{site}/legal/{s}" for s in pages.ORDER]
+    entries = [(p, d) for p, d, _, _ in pages.sitemap_entries()] + [("/uk/", pages.UPDATED)]
     save("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-         + "".join(f"<url><loc>{u}</loc></url>" for u in urls) + "</urlset>")
+         + "".join(f"<url><loc>{site}{p}</loc><lastmod>{d.isoformat()}</lastmod></url>" for p, d in entries) + "</urlset>")
     # Cloudflare Pages / Netlify: cache assets for a year (their URLs carry ?v=), pages briefly
     save("_headers", "/landing.js\n  Cache-Control: public, max-age=31536000, immutable\n"
                      "/site/*\n  Cache-Control: public, max-age=31536000, immutable\n"

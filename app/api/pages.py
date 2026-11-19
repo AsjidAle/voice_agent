@@ -509,7 +509,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <body>
 <header class="top"><div class="wrap">
 <a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
-<nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a></nav>
+<nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a></nav>
 <div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
 </div></header>
 <main>
@@ -530,7 +530,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span></div>
-<nav aria-label="Footer"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
 </footer>
 </body>
@@ -576,26 +576,32 @@ for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookie
 
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 def robots():
+    """Everything public is crawlable; only the signed-in app and its API are kept out."""
     app = config.PUBLIC_URL.rstrip("/")
-    return ("User-agent: *\nAllow: /$\nAllow: /legal\nAllow: /login\nAllow: /signup\nDisallow: /dashboard\nDisallow: /admin/\n"
-            "Disallow: /api/\nDisallow: /platform/\nDisallow: /media/\n"
-            f"Disallow: /demo/\n\nSitemap: {app}/sitemap.xml\n")
+    return ("User-agent: *\nDisallow: /dashboard\nDisallow: /admin/\nDisallow: /api/\nDisallow: /platform/\n"
+            "Disallow: /media/\nDisallow: /demo/\nDisallow: /pay\n"
+            f"\nSitemap: {app}/sitemap.xml\n")
+
+
+def sitemap_entries():
+    """[(path, lastmod, changefreq, priority)]: the pages worth finding in search (not log-in or sign-up)."""
+    from .. import seo_content
+    from .guides import all_urls
+    return ([("/", seo_content.HOME_UPDATED, "weekly", "1.0")] + all_urls()
+            + [("/legal", UPDATED, "yearly", "0.3")] + [(f"/legal/{s}", UPDATED, "yearly", "0.3") for s in ORDER])
 
 
 @router.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     app = config.PUBLIC_URL.rstrip("/")
-    urls = [(f"{app}/", "weekly", "1.0"), (f"{app}/signup", "monthly", "0.8"), (f"{app}/login", "monthly", "0.5"),
-            (f"{app}/legal", "monthly", "0.5")] + \
-           [(f"{app}/legal/{s}", "yearly", "0.4") for s in ORDER]
-    body = "".join(f"<url><loc>{html.escape(u)}</loc><lastmod>{UPDATED.isoformat()}</lastmod><changefreq>{f}</changefreq>"
-                   f"<priority>{p}</priority></url>" for u, f, p in urls)
+    body = "".join(f"<url><loc>{html.escape(app + p)}</loc><lastmod>{d.isoformat()}</lastmod><changefreq>{f}</changefreq>"
+                   f"<priority>{pr}</priority></url>" for p, d, f, pr in sitemap_entries())
     return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                     + body + "</urlset>", media_type="application/xml")
 
 
 APP_PAGES = {   # path -> (title, description, indexable)
-    "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", True),
+    "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", False),
     "/signup": ("Get started", "Create your {brand} account and set up an AI receptionist for your business. "
                 "Test it free, then go live with 30% off your first month.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
