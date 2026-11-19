@@ -2,7 +2,8 @@
 every message is stored in `outbox` so the dashboard can show it either way."""
 import smtplib
 from email.message import EmailMessage
-from urllib.parse import urlparse
+from email.utils import formataddr
+from urllib.parse import unquote, urlparse
 
 from . import config, db
 
@@ -24,11 +25,17 @@ def send(tenant, channel, to, subject, body):
 
 def _smtp(to, subject, body):
     u = urlparse(config.SMTP_URL)
+    user, password = unquote(u.username or ""), unquote(u.password or "")
     msg = EmailMessage()
-    msg["From"], msg["To"], msg["Subject"] = u.username, to, subject
+    # the sender must be an address the mail service has verified (Brevo's SMTP login is not one)
+    sender = config.SMTP_FROM or user
+    msg["From"] = formataddr((config.BRAND_NAME, sender)) if config.SMTP_FROM else sender
+    msg["To"], msg["Subject"] = to, subject
+    if config.SUPPORT_EMAIL:
+        msg["Reply-To"] = config.SUPPORT_EMAIL
     msg.set_content(body)
     with smtplib.SMTP(u.hostname, u.port or 587, timeout=10) as s:
         s.starttls()
-        if u.username:
-            s.login(u.username, u.password or "")
+        if user:
+            s.login(user, password)
         s.send_message(msg)

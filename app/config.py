@@ -46,7 +46,8 @@ KOKORO_VOICES = MODELS_DIR / "voices-v1.0.bin"
 STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v2")
 
 # Notifications. Unset means log-only (the message is stored in `outbox` and printed).
-SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587
+SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587 (encode @ in the login as %40)
+SMTP_FROM = os.environ.get("SMTP_FROM", "")    # verified sender address, e.g. hello@reyoz.com
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented yet, log-only
 
 # Phone numbers (app/voice/twilio.py, docs/handover.md). Unset: no phone calls; everything else works.
