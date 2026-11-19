@@ -37,11 +37,21 @@ def start_trial(tenant_id, plan_id=plans.TRIAL_PLAN, days=plans.TRIAL_DAYS):
 
 
 def await_card(tenant_id, plan_id=plans.TRIAL_PLAN):
-    """New business with a real payment provider: no plan yet; the trial starts when they add a card."""
+    """New business: no plan yet. They can set up and test; the assistant goes live once they pay."""
     b = {**empty(), "plan_id": plan_id, "status": "pending"}
     r = db.tenants.update_one({"_id": tenant_id, "billing": {"$exists": False}}, {"$set": {"billing": b}})
     if r.modified_count:
-        log_event(tenant_id, "trial.awaiting_card", details={"plan_id": plan_id})
+        log_event(tenant_id, "billing.awaiting_payment", details={"plan_id": plan_id})
+
+
+def intro_offer(tenant, interval):
+    """The first-month discount, when this business can still have it: monthly, and never paid before."""
+    b = tenant.get("billing") or {}
+    if interval != "month" or b.get("last_payment_at") or b.get("subscription_id") or b.get("intro_used_at"):
+        return None
+    if b.get("status") not in (None, "none", "pending"):
+        return None
+    return dict(plans.INTRO_OFFER)
 
 
 def owner_email(tenant_id):
@@ -96,7 +106,10 @@ def apply_event(provider_name, ev):
     if kind == "checkout.completed":
         code = ev.get("coupon_code")
         end = ev.get("current_period_end") or b.get("current_period_end")
-        if code == "REFERRAL":
+        if code == plans.INTRO_OFFER["code"]:
+            sets["billing.discount"] = coupons.summary(plans.INTRO_OFFER, end)
+            sets["billing.intro_used_at"] = db.now()
+        elif code == "REFERRAL":
             d = referrals.pending_discount(tid)
             if d:
                 sets["billing.discount"] = coupons.summary(d, end)
@@ -183,8 +196,8 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
             coupon = coupons.validate(coupon_code, tenant, plan)
         except coupons.CouponError as e:
             raise HTTPException(422, str(e))
-    else:
-        coupon = referrals.pending_discount(tenant["_id"])
+    else:   # a referral discount if they have one, otherwise the first-month offer
+        coupon = referrals.pending_discount(tenant["_id"]) or intro_offer(tenant, interval)
     try:
         res = prov.create_checkout({**tenant, "_owner_email": owner_email(tenant["_id"])}, plan, interval, coupon)
     except providers.ProviderError as e:
@@ -414,6 +427,8 @@ def owner_view(t):
             "plans": [plans.public(plans.localise(p, cur)) for p in plans.listed(t["_id"])], "currency": cur, "feature_labels": plans.FEATURE_LABELS,
             "can_checkout": prov.configured(), "test_mode": prov.name == "manual",
             "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending",
+            "live": entitlements.can_go_live(t),
+            "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,
             "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
             "pause_months": list(PAUSE_MONTHS)}
 

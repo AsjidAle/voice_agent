@@ -515,7 +515,7 @@
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () {
-          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Start your free trial" : "Log in") + " · Reyoz"; draw();
+          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Create your account" : "Log in") + " · Reyoz"; draw();
         } }, t[1]);
       }));
     }
@@ -609,7 +609,7 @@
         }).catch(function (x) { err.show(x.message, [code]); code.select(); }));
       } },
         h("h2", "Confirm your email"),
-        h("p.muted", "We've sent a 6-digit code to ", h("b", email), ". Enter it to start your free trial."),
+        h("p.muted", "We've sent a 6-digit code to ", h("b", email), ". Enter it to finish creating your account."),
         field("v-code", "Code", code));
       var err = formError(form);
       form.append(err.el, btn,
@@ -668,7 +668,7 @@
         return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
           r === "uk" ? "United Kingdom" : "United States");
       }));
-      var btn = h("button.btn.primary.block", { type: "submit" }, "Create account & start free trial");
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Create account");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
         if (!site.value.trim() && !biz.value.trim()) { err.show("Add your business name, or your website so we can read it for you.", [biz]); biz.focus(); return; }
@@ -1010,8 +1010,8 @@
     if (me && me.billing_status === "pending") {
       box.appendChild(h("a.card.banner.link.trial-banner", { href: "#/billing/start" },
         h("div.banner-ic", icon("card", 20)),
-        h("div.grow", h("b", "Add your card to start your free trial"),
-          h("p.muted.small", "Your assistant goes live with your plan's features once your trial starts. Nothing is charged for 14 days.")),
+        h("div.grow", h("b", "Your assistant isn't live on your website yet"),
+          h("p.muted.small", "Set it up and test it here for free. Choose a plan when you're ready to put it live: your first month is 30% off.")),
         icon("arrow")));
     }
     // your website: at the top until it has been read, at the bottom after that
@@ -4366,7 +4366,7 @@
   }
 
   // ---------- Plan & billing ----------
-  var BILL_STATUS = { pending: ["Add payment details", "warn"], trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], paused: ["Paused", "warn"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
+  var BILL_STATUS = { pending: ["Not live yet", "warn"], trialing: ["Free trial", "info"], active: ["Active", "ok"], past_due: ["Payment due", "bad"], paused: ["Paused", "warn"], canceled: ["Cancelled", "muted"], none: ["No plan", "muted"] };
   function money(cents, cur) {
     if (cents == null) return "";
     try { return new Intl.NumberFormat(undefined, { style: "currency", currency: (cur || "gbp").toUpperCase(), maximumFractionDigits: cents % 100 ? 2 : 0 }).format(cents / 100); }
@@ -4566,15 +4566,15 @@
       var st = BILL_STATUS[b.status] || BILL_STATUS.none, labels = b.feature_labels || {};
       if (b.test_mode) box.appendChild(h("div.notice", icon("alert", 16), h("span", "Test mode: plans switch on straight away and nothing is charged.")));
       if (b.needs_card) {
-        var ends = new Date(Date.now() + (b.trial_days || 14) * 864e5);
         box.appendChild(h("section.card.trial-start",
-          h("span.trial-ic", icon("card", 22)),
-          h("div.grow", h("h2", "Start your " + (b.trial_days || 14) + "-day free trial"),
-            h("p", "Choose a plan below and add your card. You won't be charged until your trial ends on ",
-              h("b", ends.toLocaleDateString(undefined, { day: "numeric", month: "long" })), ". Cancel any time before then and you pay nothing."),
-            h("ul.trial-points", h("li", icon("check", 15), "Full access to your plan during the trial"),
+          h("span.trial-ic", icon(b.intro_offer ? "gift" : "card", 22)),
+          h("div.grow", h("h2", b.intro_offer ? "Go live with 30% off your first month" : "Put your assistant live"),
+            h("p", "Choose a plan below. Your assistant starts answering on your website as soon as your payment goes through. "
+              + "Until then you can keep testing it for free in the Test playground."),
+            h("ul.trial-points",
+              b.intro_offer ? h("li", icon("check", 15), "30% off your first monthly payment, then the normal price") : null,
               h("li", icon("check", 15), "Card details are handled securely by our payment provider"),
-              h("li", icon("check", 15), "Change or cancel your plan from this page")))));
+              h("li", icon("check", 15), "Change, pause or cancel your plan from this page")))));
       }
       var daysLeft = b.trial_ends_at ? Math.max(0, Math.ceil((new Date(b.trial_ends_at) - Date.now()) / 864e5)) : null;
       var actions = h("div.row",
@@ -4593,11 +4593,12 @@
         null);
       box.appendChild(h("div.bill-top",
         h("section.card.bill-plan",
-          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", (b.plan && b.plan.name) || "No plan")),
+          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", b.needs_card ? "No plan yet" : (b.plan && b.plan.name) || "No plan")),
             h("div.row", h("span.status-pill." + st[1], st[0]),
               (b.status === "active" || b.status === "trialing" || b.status === "past_due" || b.status === "paused")
                 ? h("button.icon-btn.manage-plan", { type: "button", "aria-label": "Manage plan", title: "Manage plan", onclick: function () { managePlan(b, draw); } }, icon("gear", 18)) : null)),
-          b.plan && b.plan.price ? h("p.bill-price", money(b.plan.price[b.interval || "month"], b.plan.currency), h("span.muted", " / " + (b.interval === "year" ? "year" : "month"))) : null,
+          b.needs_card ? h("p.muted.small", "You're testing for free. Choose a plan below to put your assistant live on your website.") : null,
+          !b.needs_card && b.plan && b.plan.price ? h("p.bill-price", money(b.plan.price[b.interval || "month"], b.plan.currency), h("span.muted", " / " + (b.interval === "year" ? "year" : "month"))) : null,
           h("p.muted.small", b.pause ? (new Date(b.pause.starts_at) > new Date()
               ? "Pauses on " + day(b.pause.starts_at) + " and restarts on " + day(b.pause.resumes_at) + ". Nothing is charged while paused."
               : "Paused until " + day(b.pause.resumes_at) + ". It restarts on its own, or restart now. Nothing is charged while paused.")
@@ -4634,14 +4635,15 @@
             busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
               if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
             }));
-          } }, b.needs_card ? "Start free trial" : current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
+          } }, b.needs_card ? "Choose " + p.name : current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
         return h("article.plan" + (p.highlighted ? ".hl" : "") + (current ? ".current" : ""),
           p.highlighted ? h("span.plan-badge", "Most popular") : null,
           h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
           h("div.plan-price", p.contact_sales ? h("b", "Custom") : [
             interval === "year" && p.price && p.price.month * 12 > price ? h("s.plan-was", { "aria-label": "was " + money(p.price.month * 12, p.currency) }, money(p.price.month * 12, p.currency)) : null,
             h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month"),
-            interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null]),
+            interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null,
+            b.intro_offer && interval === "month" && price && !coupon ? h("span.plan-save", "First month " + money(Math.round(price * 0.7), p.currency)) : null]),
           btn,
           h("ul.plan-feats", (p.features || []).map(function (f) { return h("li", icon("check", 14), labels[f] || humanise(f)); }),
             limitLine("messages a month", p.limits.messages_per_month), limitLine("call minutes a month", p.limits.call_minutes_per_month),

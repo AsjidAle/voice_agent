@@ -60,11 +60,12 @@ responsible for who they invite and what they allow them to do.</li>
 <li>Tell us straight away at <a href="mailto:{support}">{support}</a> if you think someone else has access to your account.</li>
 </ul>
 
-<h2 id="plans">3. Trials, plans and payment</h2>
+<h2 id="plans">3. Plans and payment</h2>
 <ul>
-<li><strong>Free trial.</strong> Paid plans start with a 14-day free trial. You add a payment card to start it; it isn't
-charged during the trial. When the trial ends your plan starts automatically and the card is charged for the first billing
-period, unless you cancel before then in Plan &amp; billing.</li>
+<li><strong>Before you pay.</strong> You can set up your assistant and test it in your dashboard without paying. It answers on
+your own website, and by phone, once you choose a paid plan.</li>
+<li><strong>First-month discount.</strong> Your first monthly payment is 30% off, once per business. It doesn't apply to yearly
+plans, and it isn't combined with other discount or referral codes (the code you use replaces it).</li>
 <li><strong>Plans.</strong> Each plan includes the features and monthly limits shown on the Plan &amp; billing page at the
 time you subscribe. Enterprise plans are agreed in writing.</li>
 <li><strong>Billing.</strong> Paid plans are billed in advance, monthly or yearly, and renew automatically until cancelled.
@@ -315,17 +316,17 @@ own retention rules. When an account closes we release its phone number and dele
     },
     "cancellation-refunds": {
         "title": "Cancellation & Refund Policy",
-        "description": "Cancel your {brand} plan any time from the dashboard. How the 14-day free trial works, when your card is first "
-                       "charged, what happens when you cancel, and when refunds are given.",
+        "description": "Cancel your {brand} plan any time from the dashboard. When your card is first charged, the first-month "
+                       "discount, what happens when you cancel, and when refunds are given.",
         "body": """
 <p class="lead">No contracts and no cancellation fees. You can cancel whenever you like from your dashboard.</p>
 
-<h2 id="trial">1. Free trial</h2>
+<h2 id="trial">1. Before you pay, and your first payment</h2>
 <ul>
-<li>Every paid plan starts with 14 days free. You add a payment card to start the trial, and it isn't charged during it.</li>
-<li>When the trial ends, your plan starts automatically and your card is charged for the first month or year.</li>
-<li>Don't want to continue? Cancel in Plan &amp; billing before the trial ends and you won't be charged anything. You keep
-access to your data.</li>
+<li>Setting up and testing your assistant in the dashboard is free. Nothing is charged until you choose a plan.</li>
+<li>When you choose a plan, your card is charged for the first month or year straight away, and your assistant goes live.</li>
+<li>Your first monthly payment is 30% off (once per business, not on yearly plans, and not combined with other codes).</li>
+<li>Businesses that started a free trial before we stopped offering them keep it until it ends.</li>
 </ul>
 
 <h2 id="cancel">2. How to cancel</h2>
@@ -508,7 +509,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <header class="top"><div class="wrap">
 <a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
 <nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a></nav>
-<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Start free trial</a></div>
+<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
 </div></header>
 <main>
 <section class="phead"><div class="wrap">
@@ -594,8 +595,8 @@ def sitemap():
 
 APP_PAGES = {   # path -> (title, description, indexable)
     "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", True),
-    "/signup": ("Start your free trial", "Create your {brand} account and get an AI receptionist for your business "
-                "in about ten minutes. 14 days free.", True),
+    "/signup": ("Get started", "Create your {brand} account and set up an AI receptionist for your business. "
+                "Test it free, then go live with 30% off your first month.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
     "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),
 }

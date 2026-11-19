@@ -406,7 +406,7 @@
   document.getElementById("logout-btn").addEventListener("click", function () { api("POST", "/api/auth/logout").catch(function () {}); logout(); });
 
   // ---------- shared pieces ----------
-  var STATUS = { trialing: ["Trial", "info"], active: ["Active", "ok"], past_due: ["Past due", "warn"], canceled: ["Cancelled", "bad"], none: ["No plan", "muted"] };
+  var STATUS = { pending: ["Not live yet", "warn"], trialing: ["Trial", "info"], active: ["Active", "ok"], past_due: ["Past due", "warn"], canceled: ["Cancelled", "bad"], none: ["No plan", "muted"] };
   function statusPill(st) { var s = STATUS[st] || [humanise(st), "muted"]; return h("span.status-pill." + s[1], s[0]); }
   var REF_STATUS = { signed_up: ["Signed up", "info"], converted: ["Converted", "violet"], rewarded: ["Rewarded", "ok"], void: ["Void", "muted"] };
   function refPill(st) { var s = REF_STATUS[st] || [humanise(st), "muted"]; return h("span.status-pill." + s[1], s[0]); }
@@ -600,7 +600,7 @@
 
   // ---------- overview ----------
   var ATTN = {   // kind -> [group label, icon]
-    past_due: ["Payment failed", "alert"], trial_ending: ["Trial ending", "clock"], no_card: ["No card yet", "card"],
+    past_due: ["Payment failed", "alert"], trial_ending: ["Trial ending", "clock"], no_card: ["Hasn't paid yet", "card"],
     crawl_failed: ["Website couldn't be read", "alert"], not_published: ["Stuck in setup", "clock"],
     not_installed: ["Not on their website yet", "spark"], gone_quiet: ["Gone quiet", "alert"],
     unanswered: ["Questions waiting", "list"], near_limit: ["Near their plan limit", "money"], unverified: ["Email not confirmed", "users"]
@@ -912,7 +912,7 @@
         .then(function (d) { rows = d.orgs; total = d.total; draw(); }).catch(fail);
     }
     function draw() {
-      clear(tabsBox).appendChild(filterTabs([["", "All"], ["trialing", "Trial"], ["active", "Active"], ["past_due", "Past due"], ["canceled", "Cancelled"], ["none", "No plan"]],
+      clear(tabsBox).appendChild(filterTabs([["", "All"], ["pending", "Not live yet"], ["trialing", "Trial"], ["active", "Active"], ["past_due", "Past due"], ["canceled", "Cancelled"], ["none", "No plan"]],
         status, function (s) { status = s; load(); }));
       clear(tableBox);
       if (!rows.length) return tableBox.appendChild(emptyState("search", "No organisations match", "Try another search or filter."));
@@ -935,7 +935,7 @@
     var name = input("text", "", { id: uid() }), site = input("url", "", { placeholder: "www.example.co.uk" });
     var email = input("email", ""), owner = input("text", "");
     var region = select([["uk", "United Kingdom"], ["us", "United States"]], "uk");
-    var planSel = select([["", "Free trial of Pro (default)"]], "");
+    var planSel = select([["", "None yet: they set up, then pay to go live (default)"]], "");
     loadPlans().then(function (d) { d.plans.filter(function (p) { return p.active && !p.custom && !p.contact_sales; }).forEach(function (p) { planSel.appendChild(h("option", { value: p.id }, p.name + " (active, no payment)")); }); });
     dialog("New organisation", [field("Business name", name), field("Website", site, "Optional. Leave it blank and we won't read anything yet."),
       field("Region", region), field("Owner's email", email, "They get a one-time password if they're new."), field("Owner's name", owner), field("Plan", planSel)],
@@ -1325,7 +1325,8 @@
             h("div.spread", h("span.small.muted", p.in_use + " organisation" + (p.in_use === 1 ? "" : "s") + (p.custom ? " · id " + p.id : "")),
               h("button.btn.sm", { type: "button", onclick: function () { editPlan(p); } }, icon("edit", 14), "Edit"))));
         });
-        if (d.trial) grid.appendChild(h("p.muted.small", "New businesses get a " + d.trial.days + "-day trial of " + ((d.plans.filter(function (p) { return p.id === d.trial.plan_id; })[0] || {}).name || d.trial.plan_id) + "."));
+        grid.appendChild(h("p.muted.small", "New businesses don't get a free trial: they set up and test for free, and pay to go live. "
+          + (d.intro_offer ? "At checkout they get " + d.intro_offer.charAt(0).toLowerCase() + d.intro_offer.slice(1) + " (monthly plans)." : "")));
       }).catch(fail);
     }
     function editPlan(p) {

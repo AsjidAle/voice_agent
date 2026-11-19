@@ -61,13 +61,18 @@ def request_host(origin, referer=None):
     return ""
 
 
+def own_host():
+    """The app's own host name (its dashboard and test playground)."""
+    return (urlparse(config.PUBLIC_URL).hostname or "").lower()
+
+
 def origin_allowed(tenant, host):
     if not host:
         return False
     s = settings(tenant)
     if host in LOCAL_HOSTS:
         return bool(s["allow_localhost"])
-    if host == (urlparse(config.PUBLIC_URL).hostname or "").lower():
+    if host == own_host():
         return True  # our own dashboard playground and demo page
     domains = [d.lower() for d in tenant.get("domains") or []]
     if host in domains:

@@ -31,13 +31,14 @@ def ensure_indexes():
 
 
 def setup():
-    """On startup: indexes, default plans (only into an empty collection), and a trial for any
-    business created before billing existed."""
+    """On startup: indexes, default plans (only into an empty collection), and billing (awaiting payment)
+    for any business created before billing existed."""
     from . import plans, service
     ensure_indexes()
     plans.seed_defaults()
-    for t in db.tenants.find({"billing": {"$exists": False}}, {"_id": 1}):
-        service.start_trial(t["_id"])
+    for t in db.tenants.find({"billing": {"$exists": False}}, {"_id": 1, "demo": 1}):
+        if not t.get("demo"):
+            service.await_card(t["_id"])
 
 
 def log_event(tenant_id, kind, provider=None, details=None, event_id=None):

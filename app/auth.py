@@ -106,6 +106,12 @@ def tenant_for_widget(request: Request, key: str):
     kind = _KINDS.get(path.rstrip("/").rsplit("/", 1)[-1], "config")
     security.rate_limit(tenant, kind, ip, path)
     host = security.check_origin(tenant, request.headers.get("origin"), request.headers.get("referer"), ip, path)
+    # Not live before the first payment: it answers in our dashboard (test playground) and on localhost,
+    # not on the business's own website. /ping still works, so the dashboard can see it's been installed.
+    if host not in security.LOCAL_HOSTS and host != security.own_host() and not path.rstrip("/").endswith("/ping"):
+        from .billing import entitlements
+        if not entitlements.can_go_live(tenant):
+            raise HTTPException(402, "This assistant isn't live yet: the business needs to choose a plan.")
     if kind != "config":
         security.check_session(tenant, host, request.headers.get("x-va-session"), ip, path)
     request.state.page_host = host

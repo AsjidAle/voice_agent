@@ -17,7 +17,7 @@ import time
 from datetime import datetime
 
 from ... import config, db
-from .. import plans, store
+from .. import store
 from . import Provider, ProviderError, WebhookError, http, signed
 
 TOLERANCE_S = 300
@@ -99,9 +99,7 @@ class Paddle(Provider):
         b, tid = tenant.get("billing") or {}, tenant["_id"]
         extra = int(coupon["value"]) if coupon and coupon.get("kind") == "trial_days" else 0
         trial = extra or None
-        if b.get("status") == "pending":          # card collected now, first charge when the trial ends (as with Stripe)
-            trial = plans.TRIAL_DAYS + extra
-        elif b.get("status") == "trialing" and not b.get("subscription_id") and b.get("trial_ends_at"):
+        if b.get("status") == "trialing" and not b.get("subscription_id") and b.get("trial_ends_at"):
             left = math.ceil((b["trial_ends_at"] - db.now()).total_seconds() / 86400)
             if left >= 2:                          # keep the rest of the free trial
                 trial = left + extra

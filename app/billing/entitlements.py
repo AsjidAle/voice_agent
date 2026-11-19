@@ -72,6 +72,19 @@ def status_of(tenant):
     return st
 
 
+def can_go_live(tenant):
+    """May the assistant answer on the business's own website (and phone)? Not before they've paid:
+    until then they set up and test in the dashboard. Businesses that paid and then cancelled or paused
+    keep the basic chat (plans.FREE_PLAN), as before; earlier free trials keep working until they end."""
+    if tenant.get("demo"):
+        return True
+    st = status_of(tenant)
+    if st in PAID or st == "paused":
+        return True
+    b = billing_of(tenant)
+    return st in ("none", "canceled") and bool(b.get("last_payment_at") or b.get("subscription_id"))
+
+
 def plan_of(tenant):
     """The plan doc in force (plans.FREE_PLAN when nothing is paid for)."""
     if status_of(tenant) not in PAID:

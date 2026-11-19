@@ -73,6 +73,7 @@ def main():
                       lambda m: f'<a class="{m.group(1)}" href="{demo}">{m.group(2)}Book a demo', html)
         html = re.sub(r'\s*data-open-demo', "", html)
         html = html.replace("Start free trial", "Get early access").replace("Start your free trial", "Get early access")
+        html = re.sub(r'>Get started(\s*<)', r'>Get early access\1', html)
         html = re.sub(r'>Try it free(\s*<)', r'>Get early access\1', html)
         html = html.replace("The chat in the corner is the real thing, set up for a demo roofing business. Ask it what a customer would.",
                             "See it answer real customer questions for a business like yours, in a short demo.")

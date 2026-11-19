@@ -83,8 +83,8 @@ FAQ = [
      "Only your team. The AI runs on our own servers, so conversations aren't sent to outside AI companies, and we never use one "
      "business's conversations to answer another's customers."),
     ("Is there a contract?",
-     "No. Your first 14 days are free. Add a card to start the trial and you won't be charged until it ends. After that you "
-     "pay monthly or yearly and can cancel any time from your dashboard."),
+     "No. Set up your assistant and test it on your own business for free. When you're happy, choose a plan to put it live: "
+     "your first month is 30% off. After that you pay monthly or yearly and can cancel any time from your dashboard."),
 ]
 
 
@@ -153,7 +153,7 @@ def _pricing_html(plans, labels):
             price = (f'<div class="price pm"><b>{_money(pm, p["currency"])}</b><span>/month</span></div>'
                      f'<div class="price py">{was}<b>{_money(py, p["currency"])}</b><span>/year</span></div>{save}')
             cta = (f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/signup?plan={e(p["id"])}">'
-                   f'Get {e(p["name"])} {_icon("arrow", 16)}</a><p class="pnote"><span class="pm">14 days free, then monthly.</span><span class="py">14 days free, then yearly.</span> Cancel anytime.</p>')
+                   f'Get {e(p["name"])} {_icon("arrow", 16)}</a><p class="pnote"><span class="pm">30% off your first month.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>')
         cards.append(f'<article class="plan{" hl" if p["highlighted"] else ""}">'
                      f'{"<span class=badge>Most popular</span>" if p["highlighted"] else ""}'
                      f'<h3>{e(p["name"])}</h3><p class="tag">{e(p["tagline"])}</p>{price}<ul>{feats}</ul>{cta}</article>')
@@ -163,7 +163,7 @@ def _pricing_html(plans, labels):
     <input type="radio" name="bill" id="bill-m" checked aria-label="Monthly billing"><input type="radio" name="bill" id="bill-y" aria-label="Yearly billing">
     <div class="pricing">
       <div class="shead">
-        <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan. Try it free for 14 days.</h2></div>
+        <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan. 30% off your first month.</h2></div>
         <div><p class="sub">No setup fee. Change plan or cancel whenever you like.</p>
           <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div></div>
       </div>
@@ -1339,7 +1339,7 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .f-fine span::before{content:"";width:14px;height:1px;background:rgba(127,176,255,.5)}
 @media (prefers-reduced-motion:reduce){.rings i{animation:none;opacity:.5}.rings i:nth-child(1){transform:scale(.4)}.rings i:nth-child(2){transform:scale(.65)}.rings i:nth-child(3){transform:scale(.9)}}
 
-/* plan card call to action: name the plan, put the trial in quiet small print */
+/* plan card call to action: name the plan, put the first-month offer in quiet small print */
 .plan .btn{gap:8px}
 .pnote{margin:10px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
 .pnote .py{display:none}
@@ -1530,7 +1530,7 @@ def _render_home(currency, snap):
     plans, labels = _plans(currency)
     title = f"{brand} · AI receptionist that answers your calls and website chats"
     desc = (f"{brand} answers your website visitors and callers 24/7, takes leads, books inspections and puts emergencies "
-            "straight through to you. Built first for roofing and guttering businesses in the UK and US. 14 days free.")
+            "straight through to you. Built first for roofing and guttering businesses in the UK and US. 30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
@@ -1559,11 +1559,11 @@ def _render_home(currency, snap):
     scene = (f'<div class="scene photo" aria-hidden="true" style="background-image:url(/site/{photo})"></div>' if photo else SCENE)
 
     hero_chat = _widget(f"{brand} Assistant", brand[:1], (
-        '<div class="urow"><div class="m c">Do you offer a free trial?</div><span class="me" aria-hidden="true">SJ</span></div>'
-        f'<div class="row"><span class="bot">{initial}</span><div class="m a">Yes! You can start a 14-day free trial with full '
-        'access to your plan\'s features. Cancel any time.</div></div>'
+        '<div class="urow"><div class="m c">Can I try it before I pay?</div><span class="me" aria-hidden="true">SJ</span></div>'
+        f'<div class="row"><span class="bot">{initial}</span><div class="m a">Yes! Set it up and test it on your own business for free. '
+        'When you put it live, your first month is 30% off. Cancel any time.</div></div>'
         f'<a class="bookd" href="/signup" style="text-decoration:none;color:inherit"><span class="ic">{_icon("gift", 18)}</span>'
-        f'<div><b>Start your free trial</b><small>Get set up in minutes</small></div>{_icon("arrow", 16)}</a>'))
+        f'<div><b>Get started</b><small>30% off your first month</small></div>{_icon("arrow", 16)}</a>'))
     preview = (f'<div class="row"><span class="bot">{initial}</span><div class="m a">Hi, you\'re through to Hartley Roofing. How can I help?</div></div>'
                '<div class="typing"><span>••</span><span>•••</span></div>')
     side = "".join(f'<span class="{"on" if n == "Agents" else ""}">{_icon(i, 15)}{n}</span>' for i, n in [
@@ -1602,7 +1602,7 @@ def _render_home(currency, snap):
   <nav class="links" aria-label="Main">
     <a href="#features">Product {_icon('down', 14)}</a><a href="#cases">Solutions {_icon('down', 14)}</a><a href="#faq">Resources {_icon('down', 14)}</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
   </nav>
-  <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Start free trial {_icon('arrow', 15)}</a></div>
+  <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {_icon('arrow', 15)}</a></div>
 </div></header>
 
 <main id="main">
@@ -1611,8 +1611,8 @@ def _render_home(currency, snap):
     <p class="kicker">The AI receptionist for busy businesses</p>
     <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
     <p class="lede">{e(brand)} picks up your website chats and calls while you're working. It quotes from your own prices, books appointments into your diary and puts emergencies straight through to you.</p>
-    <div class="ctas"><a class="btn primary" href="/signup">Start free trial {_icon('arrow', 18)}</a>{talk}</div>
-    <ul class="ticks"><li>{_icon('check', 17)}14 days free</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
+    <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
+    <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
   </div>
   <div class="h-art" aria-label="Example conversation">
@@ -1685,7 +1685,7 @@ def _render_home(currency, snap):
       <li data-step="1"><span class="n">2</span><div><h3>Check what it will say</h3><p>Go through its answers, fill any gaps and decide what it asks every customer.</p><small>As long as you like</small></div></li>
       <li data-step="2"><span class="n">3</span><div><h3>Add it to your website</h3><p>It's one line of code. If someone else looks after your site, send it to them.</p><small>About a minute</small></div></li>
     </ol>
-    <a class="btn primary" href="/signup">Start your free trial {_icon('arrow', 17)}</a>
+    <a class="btn primary" href="/signup">Get started {_icon('arrow', 17)}</a>
   </div>
   <div class="stage">
 <div class="setup panel on" data-step="0" aria-hidden="true"><div class="edge" data-n="1" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -1733,7 +1733,7 @@ def _render_home(currency, snap):
     <p class="kicker">Your dashboard</p>
     <h2 id="product-h">Everything it says, you can see and change.</h2>
     <p class="sub">Edit its answers, choose the questions it asks and try it yourself before it goes anywhere near a customer.</p>
-    <a class="btn ghost" href="/signup">Start your free trial {_icon('arrow', 17)}</a>
+    <a class="btn ghost" href="/signup">Get started {_icon('arrow', 17)}</a>
   </div>
   <div class="app" aria-hidden="true">
     <div class="app-side"><div class="who"><i>{initial}</i></div><div class="org">Hartley Roofing {_icon('down', 12)}</div>{side}</div>
@@ -1979,10 +1979,10 @@ def _render_home(currency, snap):
   <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
   <p class="f-eyebrow">Tonight, a customer will ring after you've closed.</p>
   <h2 id="final-h">Be the one who answers.</h2>
-  <p class="f-sub">Try {e(brand)} free for 14 days. It's live in about ten minutes, and if it isn't earning its keep, cancel.</p>
-  <div class="f-ctas"><a class="btn primary" href="/signup">Start free trial {_icon('arrow', 18)}</a>
+  <p class="f-sub">Set {e(brand)} up and test it free. Put it live with 30% off your first month, and if it isn't earning its keep, cancel.</p>
+  <div class="f-ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>
     <a class="btn ghost" href="#" data-open-demo>{_icon('chat', 17)} Try the assistant</a></div>
-  <p class="f-fine"><span>14-day free trial</span><span>No setup fee</span><span>Cancel any time</span></p>
+  <p class="f-fine"><span>30% off your first month</span><span>No setup fee</span><span>Cancel any time</span></p>
 </div></div></section>
 </main>
 

@@ -347,7 +347,7 @@ def insights(user=Depends(platform_admin)):
             add("warn", "trial_ending", f"Trial ends {'today' if left == 0 else f'in {left} day' + ('s' if left > 1 else '')}"
                 + ("" if b.get("subscription_id") else " and no card added yet") + ". A good moment to check in.")
         if b.get("status") == "pending" and age >= 2:
-            add("warn", "no_card", f"Signed up {age} days ago but hasn't added a card, so the trial hasn't started.")
+            add("warn", "no_card", f"Signed up {age} days ago but hasn't chosen a plan, so their assistant isn't live yet.")
         if owner and not accounts.email_verified(owner) and age >= 1:
             add("info", "unverified", f"Hasn't confirmed their email ({owner.get('email')}) after {age} day{'s' if age != 1 else ''}.")
         if crawl.get("status") == "error":
@@ -742,7 +742,8 @@ def _plan_row(p):
 def list_plans(user=Depends(platform_admin)):
     rows = list(store.plans.find().sort([("custom", 1), ("sort", 1), ("price.month", 1)]))
     return out({"plans": [_plan_row(p) for p in rows], "feature_labels": plans.FEATURE_LABELS,
-                "limit_labels": plans.LIMIT_LABELS, "trial": {"plan_id": plans.TRIAL_PLAN, "days": plans.TRIAL_DAYS}})
+                "limit_labels": plans.LIMIT_LABELS, "trial": {"plan_id": plans.TRIAL_PLAN, "days": plans.TRIAL_DAYS},
+                "intro_offer": plans.INTRO_OFFER["description"]})
 
 
 @router.post("/api/platform/plans")
