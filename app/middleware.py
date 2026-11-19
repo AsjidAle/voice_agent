@@ -102,3 +102,25 @@ class SecurityHeaders:
                 message["headers"] = list(message.get("headers") or []) + extra
             await send(message)
         await self.app(scope, receive, send_with_headers)
+
+
+class HeadAsGet:
+    """Answer HEAD like GET, without the body. FastAPI routes only declare GET, so HEAD got 405, and many
+    crawlers, SEO checkers, uptime monitors and link previews send HEAD first and give up on a 405."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "HEAD":
+            return await self.app(scope, receive, send)
+        scope = {**scope, "method": "GET"}
+
+        async def send_headers_only(message):
+            if message["type"] == "http.response.body":
+                if not message.get("more_body"):
+                    await send({"type": "http.response.body", "body": b"", "more_body": False})
+                return
+            await send(message)    # status and headers (Content-Length stays that of the GET body)
+
+        await self.app(scope, receive, send_headers_only)

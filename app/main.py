@@ -150,7 +150,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db, security
 from .api import admin, widget
-from .middleware import SecurityHeaders, WidgetCORS
+from .middleware import HeadAsGet, SecurityHeaders, WidgetCORS
 from .api import branding
 from .api import calendar as calendar_api
 from .api import voice_settings
@@ -202,6 +202,7 @@ app = FastAPI(title="Voice Agent", lifespan=lifespan)
 # the origin, session and rate limits are enforced again per request in auth.tenant_for_widget.
 app.add_middleware(WidgetCORS)
 app.add_middleware(SecurityHeaders)
+app.add_middleware(HeadAsGet)          # outermost: HEAD gets the GET answer, minus the body
 
 app.include_router(widget.router)
 app.include_router(voice_routes.router)
