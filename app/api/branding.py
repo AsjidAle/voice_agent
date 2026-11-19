@@ -165,7 +165,11 @@ def store_logo(tenant_id, data):
     folder = brand_dir(tenant_id)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)
-    return f"/media/{tenant_id}/brand/{name}"
+    url = f"/media/{tenant_id}/brand/{name}"
+    # a copy in the database: hosts with a throwaway disk (free tiers) wipe files on every restart
+    from bson import Binary
+    db.media_files.update_one({"_id": url}, {"$set": {"tenant_id": tenant_id, "data": Binary(data), "at": db.now()}}, upsert=True)
+    return url
 
 
 def logo_path(tenant_id, url):
@@ -186,6 +190,21 @@ def prune_logos(tenant_id, keep_url):
     for f in folder.iterdir():
         if f.is_file() and f != keep:
             f.unlink(missing_ok=True)
+    db.media_files.delete_many({"tenant_id": tenant_id, "_id": {"$regex": "^/media/[^/]+/brand/", "$ne": keep_url or ""}})
+
+
+def restore_media():
+    """On startup: put back any logo whose file is missing (the database keeps a copy of each)."""
+    n = 0
+    for doc in db.media_files.find({}):
+        rel = doc["_id"].removeprefix("/media/")
+        path = MEDIA_DIR / rel
+        if ".." in rel or path.exists():
+            continue
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(bytes(doc["data"]))
+        n += 1
+    return n
 
 
 # ---------- request models ----------

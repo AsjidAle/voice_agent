@@ -141,6 +141,7 @@ Static
     widget.js <script> attributes: data-agent (public key, required), data-open (start open),
     data-no-ping (don't record an install, used by the demo page)
 """
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -177,9 +178,11 @@ async def lifespan(_app):
     db.ensure_indexes()
     accounts.ensure_indexes()
     accounts.bootstrap_platform_admin()
+    branding.restore_media()   # logos kept in the database survive hosts that wipe the disk on restart
     billing.setup()   # indexes, default plans, a trial for businesses made before billing
-    demo.ensure_in_background()   # the home page's live demo assistant
     from . import site_snapshot
+    if os.environ.get("DEMO_ENABLED", "1") == "1":   # 0 on web-only hosting: the static site has no live demo
+        demo.ensure_in_background()   # the home page's live demo assistant
     site_snapshot.refresh_in_background()   # landing page data, served without database reads
     # jobs run in this process's threads, so any still "running" died with the last process
     # (v0.1 runs one app process; a job queue with heartbeats replaces this when it scales out)

@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "dist"), help="output folder (default: dist/)")
     ap.add_argument("--cta-url", default="", help="early-access form URL (default: an email to SUPPORT_EMAIL)")
     ap.add_argument("--demo-url", default="", help="booking link for demos, e.g. a Calendly page (default: an email)")
+    ap.add_argument("--app-url", default="", help="where the app runs, e.g. https://app.reyoz.com: sign-up, sign-in and plan "
+                                                  "buttons then go there instead of to early-access emails")
     args = ap.parse_args()
 
     site = args.site_url.rstrip("/")
@@ -53,9 +55,16 @@ def main():
         plan = m.group(1)
         return f'href="{args.cta_url or mail(f"Early access: {plan.title()} plan")}"'
 
+    app_url = args.app_url.rstrip("/")
+
     def to_static(html):
-        """App links -> contact actions; drop the demo widget."""
+        """App links -> the app (with --app-url) or contact actions; drop the demo widget."""
         html = re.sub(r'<script src="/widget\.js[^"]*"[^>]*></script>', "", html)
+        if app_url:     # the app is live: real sign-up and sign-in, on the app's own address
+            html = re.sub(r'href="/(signup|login|dashboard)', rf'href="{app_url}/\1', html)
+            html = re.sub(r'<a class="(btn[^"]*)" href="#(?:top)?" data-open-demo>(.*?)(Try the demo|Try calling it|Try it now|Try the assistant)',
+                          lambda m: f'<a class="{m.group(1)}" href="{demo}">{m.group(2)}Book a demo', html)
+            return re.sub(r'\s*data-open-demo', "", html)
         html = re.sub(r'<a class="btn ghost[^"]*" href="/login">Sign in</a>', "", html)
         html = re.sub(r'href="/signup\?plan=([a-z0-9_-]+)"', plan_link, html)
         html = html.replace('href="/signup"', f'href="{early}"').replace('href="/login"', f'href="{early}"')
@@ -120,7 +129,7 @@ def main():
     save("_headers", "/landing.js\n  Cache-Control: public, max-age=31536000, immutable\n"
                      "/site/*\n  Cache-Control: public, max-age=31536000, immutable\n"
                      "/*\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: strict-origin-when-cross-origin\n")
-    left = [p for p in out.rglob("*.html") if re.search(r'href="/(signup|login|dashboard)', p.read_text())]
+    left = [p for p in out.rglob("*.html") if re.search(r'href="/(signup|login|dashboard)"', p.read_text())]
     print("Done." + (f" Still linking to the app: {', '.join(str(p) for p in left)}" if left else " No links to the app left."))
 
 

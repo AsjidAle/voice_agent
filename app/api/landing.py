@@ -4,6 +4,7 @@ No JavaScript is needed to read it (pricing switches monthly/yearly with CSS). T
 (app/demo.py, created automatically) loads on the page so visitors can try it themselves.
 Prices come from the live plans (app/billing), so the page never disagrees with checkout.
 """
+import os
 import html
 import json
 from datetime import date
@@ -1506,6 +1507,10 @@ def _cases_html(initial):
 def home(request: Request):
     """Served from memory: the page only changes when the snapshot does, so it's rendered once per currency
     per snapshot version. No database access per request (see app/site_snapshot.py)."""
+    site = os.environ.get("SITE_URL", "").rstrip("/")
+    if site and site != config.PUBLIC_URL.rstrip("/"):     # app on its own address (app.reyoz.com): the site lives elsewhere
+        from fastapi.responses import RedirectResponse
+        return RedirectResponse(site + "/", status_code=302)
     from .. import site_snapshot
     currency = _visitor_currency(request)
     snap = site_snapshot.get()

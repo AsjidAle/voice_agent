@@ -29,6 +29,7 @@ usage = db.usage                    # per tenant per day: messages, call_seconds
 security_events = db.security_events  # blocked / limited requests, aggregated per day
 handovers = db.handovers            # conversations handed to a person on the team (app/handover.py)
 platform_settings = db.platform_settings  # platform-wide rules set in /platform/, e.g. "questions" (app/questions.py)
+media_files = db.media_files  # copies of uploaded logos, restored to disk on startup (app/api/branding.py)
 
 
 def now():

@@ -1,0 +1,54 @@
+# Render Blueprint: the app (sign-up, log in, dashboard, platform admin, website chat) on Render's free
+# web service, with the database on MongoDB Atlas (free M0). The public website is the static export on
+# Cloudflare Pages (scripts/export_static.py). Web-only: no local AI model, voice or calls; those need a
+# bigger server later (see SETUP.md).
+#
+# Render: New > Blueprint > pick this repository. Fill in the values marked sync: false when asked.
+services:
+  - type: web
+    name: reyoz-app
+    runtime: python
+    plan: free
+    region: frankfurt            # nearest to UK/EU customers; use oregon/ohio/virginia for the US
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      # web-only: skip loading voice models at startup, no demo business, no local AI model
+      - key: VOICE_WARM
+        value: "0"
+      - key: DEMO_ENABLED
+        value: "0"
+      - key: LLM_URL
+        value: http://127.0.0.1:9/v1
+      - key: DEV_MODE
+        value: "0"
+      - key: TRUST_PROXY
+        value: "1"
+      - key: PUBLIC_SIGNUP
+        value: "1"
+      # addresses
+      - key: PUBLIC_URL               # e.g. https://app.reyoz.com
+        sync: false
+      - key: SITE_URL                 # e.g. https://reyoz.com (app's home page sends visitors there)
+        sync: false
+      - key: BRAND_URL                # e.g. https://reyoz.com
+        sync: false
+      - key: SUPPORT_EMAIL
+        sync: false
+      # secrets
+      - key: MONGO_URI                # mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net
+        sync: false
+      - key: MONGO_DB
+        value: voice_agent
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: PLATFORM_ADMIN_EMAIL
+        sync: false
+      - key: PLATFORM_ADMIN_PASSWORD
+        sync: false
+      - key: SMTP_URL                 # e.g. smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587
+        sync: false

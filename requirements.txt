@@ -1,0 +1,15 @@
+# Generated from pyproject.toml for hosts that install with pip (Render). Keep in step with it.
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pymongo>=4.8
+httpx>=0.27
+trafilatura>=1.12
+beautifulsoup4>=4.12
+lxml>=5
+fastembed>=0.4
+numpy>=1.26
+kokoro-onnx>=0.4
+onnx-asr[cpu,hub]>=0.6
+soundfile>=0.12
+python-multipart>=0.0.9
+pydantic>=2.7
