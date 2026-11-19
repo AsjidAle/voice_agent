@@ -197,10 +197,12 @@ def system_checks():
         f"{fails} failed website reads in the last 7 days." if fails else "No failed reads in the last 7 days.",
         "Open the businesses marked Stuck: most failures are blocked or misspelt websites.", "warn")
     email_fail = db.outbox.count_documents({"status": "error", "at": {"$gte": d7}})
-    add("smtp", "Email", bool(config.SMTP_URL), "Emails are sent",
-        "SMTP is set up." if config.SMTP_URL else "SMTP_URL isn't set: sign-up codes, password resets and lead alerts only reach the server log.",
-        "Set SMTP_URL=smtp://user:password@host:587 in .env and restart.")
-    if config.SMTP_URL:
+    mail_on = bool(config.BREVO_API_KEY or config.SMTP_URL)
+    add("smtp", "Email", mail_on, "Emails are sent",
+        ("Sending through Brevo's API." if config.BREVO_API_KEY else "SMTP is set up.") if mail_on
+        else "Email isn't set up: sign-up codes, password resets and lead alerts only reach the server log.",
+        "Set BREVO_API_KEY and SMTP_FROM (or SMTP_URL) and restart.")
+    if mail_on:
         add("smtp_fail", "Email", email_fail == 0, "No failed emails", f"{email_fail} emails failed in the last 7 days." if email_fail
             else "Nothing failed in the last 7 days.", "Check the SMTP login and the sender address.", "warn")
     add("provider", "Payments", active != "manual", "A payment provider is switched on",
@@ -420,7 +422,7 @@ def insights(user=Depends(platform_admin)):
     from .. import llm
     health = {"llm": llm.available(),
               "email_failed_7d": db.outbox.count_documents({"status": "error", "at": {"$gte": d7}}),
-              "emails_logged_only": not config.SMTP_URL,
+              "emails_logged_only": not (config.BREVO_API_KEY or config.SMTP_URL),
               "crawl_errors_7d": db.jobs.count_documents({"kind": "crawl", "status": "error", "started_at": {"$gte": d7}}),
               "blocked_requests_7d": sum(e.get("count", 0) for e in db.security_events.find({"last_at": {"$gte": d7}}, {"count": 1}))}
     checks = system_checks()

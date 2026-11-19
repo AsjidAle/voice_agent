@@ -52,5 +52,7 @@ services:
         sync: false
       - key: SMTP_URL                 # e.g. smtp://LOGIN:SMTP_KEY@smtp-relay.brevo.com:587 (write @ in LOGIN as %40)
         sync: false
+      - key: BREVO_API_KEY            # xkeysib-... (Brevo > SMTP & API > API keys); Render's free plan blocks mail ports
+        sync: false
       - key: SMTP_FROM                # a sender address verified in Brevo, e.g. hello@yourdomain.com
         sync: false
