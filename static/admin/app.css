@@ -1656,3 +1656,10 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 /* the Reyoz mark: always-on ring on the site's gradient tile */
 .logo { background: linear-gradient(135deg, #60a5fa, #2563eb 55%, #4f46e5); }
 .logo svg { width: 100%; height: 100%; display: block; }
+
+/* first load: a quiet loader until we know who's signed in */
+.boot-load { min-height: 70vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; }
+.boot-load .btn { min-width: 160px; }
+.boot-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent, #3b82f6); animation: boot-spin .8s linear infinite; }
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } }

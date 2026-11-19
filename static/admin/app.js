@@ -344,7 +344,11 @@
         + (token && !/^#\/start/.test(location.hash) ? location.hash : ""));
       return;
     }
-    if (token && AUTH_PATHS[path] && path !== "/reset") { openDashboard(); return; }
+    // Signed in, but who as isn't known yet (first load, or a saved login on /login): draw nothing but a
+    // loader until /api/admin/me answers, so the dashboard never flashes up before "Confirm your email",
+    // and a stale saved login never bounces /login to the dashboard and back.
+    if (token && !me && path !== "/reset") { bootScreen(); return; }
+    if (token && AUTH_PATHS[path] && path !== "/reset") { openDashboard(unverified() ? "#/start/verify" : undefined); return; }
     if (!token && !AUTH_PATHS[path]) {
       if (location.hash && !/^#\/start/.test(location.hash)) store("va_after_login", location.hash);   // come back here after logging in
       location.replace("/login" + location.search); return;
@@ -355,6 +359,7 @@
     var name = parts[0] || (token ? "overview" : "start");
     if (!token || path === "/reset") { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
     else if (unverified()) { name = "start"; parts = ["start", "verify"]; }
+    else if (name === "start") { location.replace("#/overview"); return; }   // signed in and confirmed: nothing to do there
     var out = !token || name === "start";
     document.body.classList.toggle("signed-out", out);
     document.getElementById("top").hidden = out;
@@ -389,10 +394,10 @@
   function refreshMe() {
     if (!token) return Promise.resolve(null);
     return api("GET", "/api/admin/me").then(function (data) {
-      var wasUnverified = unverified();
+      var hadMe = !!me, wasUnverified = unverified();
       me = data;
       impersonationBar(data);
-      if (unverified() !== wasUnverified) setTimeout(route);   // show or leave "Confirm your email"
+      if (hadMe && unverified() !== wasUnverified) setTimeout(route);   // show or leave "Confirm your email"
       // a required password change survives a reload (not while a platform admin is viewing as them)
       var u = data.user;
       if (u && u.must_change_password && !data.impersonated_by && !document.getElementById("dialog").open) {
@@ -551,8 +556,8 @@
           store("va_seen_login", "1");
           if (!r.orgs.length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
           return login(r.token).then(function () {
-                        var back = read("va_after_login"); store("va_after_login", null);
-            openDashboard(back || "#/overview");
+            var back = read("va_after_login"); store("va_after_login", null);
+            openDashboard(unverified() ? "#/start/verify" : back || "#/overview");
           });
         }).catch(function (x) { err.show(x.status === 401 ? "That email or password isn't right. Check them and try again." : x.message, x.status === 401 ? [email, pw] : []); pw.select(); }));
       } });
@@ -608,7 +613,7 @@
         busy(btn, api("POST", "/api/auth/verify-email", { code: code.value }).then(function () {
           me.user.email_verified = true; toast("Email confirmed");
           if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/overview");
-          else if (!location.hash || /^#\/start/.test(location.hash)) location.hash = "#/overview";
+          else if (!location.hash || /^#\/start/.test(location.hash)) location.replace("#/overview");
           else route();
         }).catch(function (x) { err.show(x.message, [code]); code.select(); }));
       } },
@@ -682,7 +687,7 @@
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
-              openDashboard(m && m.billing_status === "pending" ? "#/billing/start" : "#/overview");
+              openDashboard(m && m.user && m.user.email_verified === false ? "#/start/verify" : "#/overview");
             });
           })
           .catch(function (x) {
@@ -4952,8 +4957,23 @@
   }
 
   // ---------- boot ----------
-  if (token) refreshMe().catch(function () { /* 401 handled in api() */ });
-  route();
+  /** Shown while we find out who's signed in: no sidebar, no dashboard, nothing that could flash and vanish. */
+  function bootScreen(problem) {
+    document.body.classList.add("signed-out");
+    document.getElementById("top").hidden = true;
+    document.getElementById("nav").hidden = true;
+    clear(main).appendChild(problem
+      ? h("div.boot-load", h("p", problem), h("button.btn.primary", { type: "button", onclick: function () { location.reload(); } }, "Try again"),
+        h("button.btn.ghost", { type: "button", onclick: function () { logout(); } }, "Log out"))
+      : h("div.boot-load", { role: "status", "aria-live": "polite" }, h("span.boot-spin", { "aria-hidden": "true" }), h("p.muted", "Loading…")));
+  }
+  if (token) {
+    bootScreen();
+    refreshMe().then(function () { route(); }, function (e) {
+      if (!token || (e && e.status === 401)) { token = null; me = null; store(TOKEN_KEY, null); route(); return; }   // login expired
+      bootScreen("We couldn't reach Reyoz. Check your connection and try again.");   // offline, or the server is waking up
+    });
+  } else route();
   // (a required password change is shown by refreshMe, from the account itself)
   store("va_force_pw", null);
 })();
