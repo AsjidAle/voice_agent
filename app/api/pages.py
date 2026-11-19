@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from .. import config
+from .landing import LOGO_SVG
 
 router = APIRouter()
 
@@ -411,7 +412,7 @@ a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
 .top{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .top .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:21px;color:#fff;text-decoration:none;letter-spacing:-.02em}
-.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:800;font-style:italic;box-shadow:0 6px 18px -6px var(--glow)}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px -6px var(--glow)}.logo svg{width:100%;height:100%;display:block}
 .links{display:flex;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
 .cta{display:flex;gap:10px}
 .btn{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:13.5px;padding:8px 18px;border-radius:999px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
@@ -501,13 +502,13 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="{e(full_title)}">
 <meta name="twitter:description" content="{e(description)}">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/site/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
 <body>
 <header class="top"><div class="wrap">
-<a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
+<a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a></nav>
 <div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
 </div></header>
@@ -527,7 +528,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 </div>
 </main>
 <footer>
-<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{e(v['brand'][:1])}</span>{e(v['brand'])}</a>
+<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span></div>
 <nav aria-label="Footer"><a href="/#features">Product</a><a href="/#cases">Solutions</a><a href="/#faq">Resources</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>

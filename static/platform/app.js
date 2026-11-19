@@ -9,6 +9,10 @@
   var cleanups = [];
 
   // ---------- utilities (same as the owner dashboard) ----------
+  /** The Reyoz mark (static/site/reyoz-mark.svg): white ring and live dot on .logo's gradient tile. */
+  var LOGO_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="#fff"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>';
+  function logoMark() { var s = h("span.logo", { "aria-hidden": "true" }); s.innerHTML = LOGO_SVG; return s; }
+
   function store(key, value) {
     try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (e) { /* ignore */ }
   }
@@ -569,7 +573,7 @@
         if (!location.hash || location.hash === "#/") location.hash = "#/overview"; else route();
       }).catch(function (err) { msg.textContent = err.message; msg.hidden = false; }).then(function () { btn.disabled = false; });
     } },
-      h("div.pf-login-head", h("span.logo", { "aria-hidden": "true" }, "R"), h("b", "Reyoz")),
+      h("div.pf-login-head", logoMark(), h("b", "Reyoz")),
       h("p.pf-kicker", "Platform admin"),
       h("h1", "Welcome back."),
       h("p.pf-sub", "Sign in to run the platform: businesses, plans, billing and the assistant's identity."),

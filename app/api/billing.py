@@ -137,7 +137,7 @@ def pay_page(request: Request):
     data = " ".join(f'data-{k}="{html.escape(v)}"' for k, v in attrs.items())
     return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
-<title>Secure checkout · {html.escape(config.BRAND_NAME)}</title><link rel="icon" href="data:,">
+<title>Secure checkout · {html.escape(config.BRAND_NAME)}</title><link rel="icon" href="/site/favicon.svg" type="image/svg+xml">
 <style>body{{margin:0;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;background:#f7f7f5;color:#1c2126;
 display:grid;place-items:center;min-height:100vh}}main{{text-align:center;padding:24px}}a{{color:#2458d6}}
 .spin{{width:28px;height:28px;border:3px solid #dde3ee;border-top-color:#2458d6;border-radius:50%;margin:0 auto 14px;

@@ -83,7 +83,7 @@
     "@media (prefers-color-scheme:dark){.wrap.auto{--bg:#16191d;--fg:#e8eaed;--mut:#9aa3ad;--bub:#23272d;--bd:#2f353c;--err-bg:#3a1d1d;--err-fg:#f4b4b4;--sh:rgba(0,0,0,.6);color-scheme:dark}}",
     ".launch{position:fixed;right:20px;bottom:20px;width:60px;height:60px;border-radius:50%;border:0;background:var(--c);color:var(--ct);cursor:pointer;box-shadow:0 6px 20px rgba(0,0,0,.25);display:flex;align-items:center;justify-content:center;transition:transform .15s;overflow:hidden;padding:0}",
     ".launch:hover{transform:scale(1.06)}",
-    ".launch svg{width:28px;height:28px}",
+    ".launch svg{width:28px;height:28px}.launch svg.mk{width:46px;height:46px}",
     // a logo on the chat button: fitted inside the circle on white, never cropped
     ".launch img{width:100%;height:100%;object-fit:contain;background:#fff;padding:9px;border-radius:50%;box-sizing:border-box}",
     ".wrap.left .launch{right:auto;left:20px}.wrap.left .panel{right:auto;left:20px}",
@@ -173,6 +173,8 @@
   ].join("\n");
 
   var ICON = {
+    // the Reyoz mark: an always-on ring with a green live dot (follows the launcher's text colour)
+    mark: '<svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>',
     close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     mic: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/></svg>',
@@ -375,7 +377,7 @@
       var img = el("img"); img.src = abs(b.logo_url); img.alt = "";
       return img.outerHTML;
     }
-    return ICON.chat;
+    return ICON.mark;
   }
 
   // ---------- live call (code loaded on first use from /widget-call.js) ----------

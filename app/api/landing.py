@@ -88,6 +88,10 @@ FAQ = [
 ]
 
 
+# the Reyoz mark: an always-on ring with a green live dot (static/site/reyoz-mark.svg); the tile is .logo's background
+LOGO_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="#fff"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>'
+
+
 def _icon(name, size=22):
     return (f'<svg width="{size}" height="{size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
             f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{ICONS[name]}"/></svg>')
@@ -184,7 +188,7 @@ main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px
 .nav{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:21px;color:#fff;text-decoration:none;letter-spacing:-.02em}
-.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:800;font-style:italic;box-shadow:0 6px 18px -6px var(--glow)}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px -6px var(--glow)}.logo svg{width:100%;height:100%;display:block}
 .links{display:flex;align-items:center;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
 .nav-cta{display:flex;gap:10px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
@@ -1585,12 +1589,13 @@ def _render_home(currency, snap):
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(app)}/">
 <meta property="og:locale" content="en_GB">
-<meta name="twitter:card" content="summary_large_image">
+<meta property="og:image" content="{e(app)}/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(app)}/site/og.png">
 <meta name="twitter:title" content="{e(title)}">
 <meta name="twitter:description" content="{e(desc)}">
 <meta name="theme-color" content="#060b1d">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/site/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
@@ -1598,7 +1603,7 @@ def _render_home(currency, snap):
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="icg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs></svg>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="wrap">
-  <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{initial}</span>{e(brand)}</a>
+  <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
   <nav class="links" aria-label="Main">
     <a href="#features">Product {_icon('down', 14)}</a><a href="#cases">Solutions {_icon('down', 14)}</a><a href="#faq">Resources {_icon('down', 14)}</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
   </nav>
@@ -1826,7 +1831,7 @@ def _render_home(currency, snap):
       <div class="sms">Emergency at LS6 2AB: water coming in. Linda, <span style="white-space:nowrap">07700 900456</span></div><small>For emergencies and handovers</small></div>
     <div class="node n7"><span class="nh">{_icon('chart', 15)} Your dashboard</span>
       <div class="dash"><p><b>Sam Jones</b><span>Gutter repair</span><em>New</em></p><p><b>Linda Hart</b><span>Leak</span><em class="done">Called back</em></p></div><small>Every chat, call and lead in one place</small></div>
-    <div class="core"><span class="logo">{initial}</span><b>{e(brand)}</b><small>answering 24/7</small></div>
+    <div class="core"><span class="logo" aria-hidden="true">{LOGO_SVG}</span><b>{e(brand)}</b><small>answering 24/7</small></div>
     <div class="node n3"><span class="nh">{_icon('chat', 15)} Email alerts</span>
       <div class="inbox"><p class="ib-top"><span>{e(brand)}</span><em>9:44 pm</em></p><b>New lead: Sam Jones</b><span>LS6 2AB · Gutter repair · this week</span></div><small>Every lead, with the details already taken</small></div>
     <div class="node n4"><span class="nh">{_icon('phone', 15)} Your mobile</span>
@@ -1988,7 +1993,7 @@ def _render_home(currency, snap):
 
 <footer>
   <div class="wrap">
-    <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{initial}</span>{e(brand)}</a>
+    <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
       <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span></div>
     <nav aria-label="Footer"><a href="#features">Product</a><a href="#cases">Solutions</a><a href="#faq">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>

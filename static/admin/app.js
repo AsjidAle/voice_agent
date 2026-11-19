@@ -8,6 +8,10 @@
   var timers = [];        // cleared on every route change
 
   // ---------- utilities ----------
+  /** The Reyoz mark (static/site/reyoz-mark.svg): white ring and live dot on .logo's gradient tile. */
+  var LOGO_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><path fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="#fff"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>';
+  function logoMark() { var s = h("span.logo", { "aria-hidden": "true" }); s.innerHTML = LOGO_SVG; return s; }
+
   function store(key, value) {
     try { value == null ? localStorage.removeItem(key) : localStorage.setItem(key, value); } catch (e) { /* ignore */ }
   }
@@ -501,7 +505,7 @@
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
       h("section.auth-brand",
-        h("div.auth-logo", h("span.logo", "R"), h("b", "Reyoz")),
+        h("div.auth-logo", logoMark(), h("b", "Reyoz")),
         h("p.auth-kicker", "The AI receptionist for busy businesses"),
         h("h1", "You're with a customer. ", h("span", "We'll answer the phone.")),
         h("p", "It answers customers' questions from your own website, takes leads and books appointments around the clock, and puts emergencies straight through to you."),

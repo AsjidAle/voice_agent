@@ -289,3 +289,7 @@ li.bad .sys-ic { background: var(--bad-bg); color: var(--bad); }
 :root[data-theme="dark"] .cav.h2 { background: rgba(245,158,11,.16); color: #fcd34d; } :root[data-theme="dark"] .cav.h3 { background: rgba(236,72,153,.16); color: #f9a8d4; }
 :root[data-theme="dark"] .cav.h4 { background: rgba(6,182,212,.16); color: #67e8f9; } :root[data-theme="dark"] .cav.h5 { background: rgba(139,92,246,.18); color: #c4b5fd; }
 :root[data-theme="dark"] .stat.t2 .stat-ic { color: #67e8f9; }
+
+/* the Reyoz mark: always-on ring on the site's gradient tile */
+.logo { background: linear-gradient(135deg, #60a5fa, #2563eb 55%, #4f46e5); }
+.logo svg { width: 100%; height: 100%; display: block; }
