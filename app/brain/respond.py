@@ -120,6 +120,16 @@ _WANT_VISIT = re.compile(r"\b(i'?d like|i would like|i want|i need|we need|we'?d
                          r"can (you|someone) (come|send someone)|looking for|i'?m after|please (book|arrange|send))\b.{0,30}?"
                          r"\b(a |an )?(quote|estimate|quotation|price for (a|an|my|the|some)|someone to (come|look|have a look|check)|visit|survey|"
                          r"inspection|appointment|booking|to book)\b", re.I)
+# "what else?" / "tell me some of the plenty more" right after a shortened service list
+_MORE_SERVICES = re.compile(r"\b(plenty more|what else|the (rest|others)|other (services|things|ones|work|jobs)|more of (them|those|your services)|"
+                            r"anything else you (do|offer)|what more|rest of (them|your services|the list)|full list|everything you do)\b", re.I)
+# a bare "leak": is it happening now (an emergency) or one that needs fixing?
+_BARE_LEAK = re.compile(r"^\W*((i'?ve |i have |we'?ve |we have )?(got )?(a |an )?|there'?s a |it'?s a )?(roof )?(leak|leaking|leaky roof|leaking roof|roof leak)\W*$", re.I)
+# questions about the team's size: not in the profile, so say so plainly
+_TEAM_SIZE = re.compile(r"\b(size of (your|the) (team|company|business|firm|crew)|how (big|large) is (your|the) (team|company|business|firm|crew)|"
+                        r"how many (people|staff|employees|workers|roofers|engineers|men|guys|vans) (work|are there|do you (have|employ))|team size)\b", re.I)
+# hesitation words that speech recognition writes out ("how much uh the size...")
+_HESITATION = re.compile(r"(?<![\w'])(uh+|um+|uhm+|erm+|er|ah+|hmm+)(?![\w'])[,.]?\s*", re.I)
 _PRICEY = re.compile(r"\b(how much|cost|price|prices|charge|fee|quote)\b", re.I)
 # the words a caller uses back: "your statuses" is speech recognition mishearing "your services"
 _HEARD_SERVICES = re.compile(r"\b(your|the|our) (statuses|status|servers|surfaces|service is|services is|serve ices)\b", re.I)
@@ -140,6 +150,9 @@ def _hear_fix(text, business_name):
     only when it's a close match AND shares a real word with it, so ordinary sentences are never touched."""
     from difflib import SequenceMatcher
     text = _HEARD_SERVICES.sub(lambda m: m.group(1) + " services", text)
+    stripped = re.sub(r"\s{2,}", " ", _HESITATION.sub("", text)).strip()
+    if re.search(r"[A-Za-z]{2,}", stripped):         # "uh" on its own stays: that's hesitation, handled as such
+        text = stripped
     name = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9' ]", " ", (business_name or "").replace("&", " and "))).strip()
     words = [w for w in name.split() if w.lower() not in ("ltd", "limited", "llc", "inc", "co")]
     if len(words) < 2:
@@ -285,8 +298,10 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     prefix = conversation.pop("_handover_prefix", None)
     if prefix:
         reply["text"] = f"{prefix} {reply['text']}"
+    if reply.get("path") != "fallback":
+        st["fallbacks"] = 0
     reply["text"] = _vary(reply, conversation, tenant.get("name") or "")
-    if not st.get("flow"):
+    if not st.get("flow") and reply.get("path") != "fallback":
         reply["text"] = _ease_offers(reply["text"], conversation)
     reply["text"] = _tidy(reply["text"])
     _remember_topic(st, t.text)
@@ -471,6 +486,11 @@ class _Turn:
         if fact:
             return fact
         if intent in pack.LEAD_INTENTS:
+            if intent != "emergency" and _QUESTION.search(self.text) and not understand.service_in(self.text):
+                # "Can you do thatched roofs?": not one of their services, so check rather than promise
+                self.state["offer"] = intent
+                return _reply("I'm not sure that's something we do, so I won't promise anything. I can ask the team to call "
+                              "you back and confirm. Would you like that?", "fallback")
             return self.start_flow(intent, "I can help with that. Let me take a few details so the team can get back to you.")
         return self.knowledge(intent)
 
@@ -623,6 +643,14 @@ class _Turn:
         t = self.text.strip()
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
         again = (" " + self.question(pending)) if pending else ""
+        if self.state.pop("leak_check", None) and not pending:        # answer to "Is water coming in right now?"
+            if _YES.search(t) or re.search(r"\b(now|right now|coming in|pouring|dripping|getting in)\b", t, re.I):
+                return self.action("emergency")
+            if _NO.search(t) or re.search(r"\b(old|not now|stopped|when it rains|fix|repair)\b", t, re.I):
+                return self.start_flow("repair", "No problem, we can get that fixed.")
+        if not pending and _BARE_LEAK.match(t):
+            self.state["leak_check"] = True
+            return _reply("Sorry to hear that. Is water coming in right now?", "flow")
         if _HEAR_ME.match(t):
             yes = "Yes, I can hear you." if self.kind == "voice" else "Yes, I'm here."
             return _reply(yes + (again or " How can I help?"), "greeting")
@@ -641,6 +669,13 @@ class _Turn:
             r = self.where_based()
             if r:
                 return r
+        if _MORE_SERVICES.search(t) and self.state.get("services_rest"):
+            rest = self.state.pop("services_rest")
+            listed = ", ".join(rest[:-1]) + " and " + rest[-1] if len(rest) > 1 else rest[0]
+            return _reply(f"We also do {listed}. Is there one you need help with?", "fact", sources=["profile.services_offered"])
+        if _TEAM_SIZE.search(t):
+            return _reply("I don't have the exact size of the team to hand, I'm afraid. They can tell you themselves if you'd "
+                          "like a call back. Is there anything else I can help with?", "fact")
         biz = (self.fields.get("business_name") or self.tenant.get("name") or "").strip()
         named = bool(biz) and re.search(r"\b(tell me|know|hear|more)\b.{0,25}\babout\b", t, re.I) \
             and re.sub(r"[^a-z]", "", biz.lower().split("&")[0].replace(" and ", " "))[:10] in re.sub(r"[^a-z]", "", t.lower())
@@ -670,6 +705,7 @@ class _Turn:
                 pick.append(i)
         pick += [n for n in range(len(names)) if n not in pick]
         chosen = [names[n] for n in sorted(pick[:most])]
+        self.state["services_rest"] = [names[n] for n in sorted(pick[most:])]
         return ", ".join(chosen) + ", and plenty more"
 
     def base_place(self):
@@ -997,6 +1033,11 @@ class _Turn:
         return r
 
     def fallback(self, text=None):
+        words = re.findall(r"[A-Za-z']+", self.text)
+        if not text and not self.state.get("_rethinking") and len(words) <= 2 and "?" not in self.text \
+                and not understand.service_in(self.text):
+            return _reply("Sorry, I didn't quite catch that. Could you say it again?" if self.kind == "voice"
+                          else "Sorry, I'm not sure what you mean. Could you tell me a bit more about what you need?", "greeting")
         if not text and not self.state.get("_rethinking"):
             r = self.rethink()
             if r:
@@ -1018,8 +1059,9 @@ class _Turn:
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
             if fw["decision"] == "forward":
                 return self.forward_reply("Let me put you through to someone who can help.", fw)
-        return self.start_flow("human", "Sorry, I can't answer that one, but I can get the team to call you back.",
-                               path="fallback")
+        self.state["offer"] = "human"           # "yes" starts taking details; anything else is answered as normal
+        return _reply("Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me "
+                      "about prices, the areas we cover or booking a visit. Would you like a call back?", "fallback")
 
     def log_unanswered(self):
         if self.dry or len(self.text) < 4:

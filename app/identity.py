@@ -81,6 +81,10 @@ _IS_AI_Q = re.compile(r"\b(talking|speaking|chatting) (to|with) (a |an )?(machin
                       r"\bare (you|u) (a |an )?(machine|computer|real|human|person|bot|robot|automated|recorded|recording)\b|"
                       r"\bis (this|that|it) (a |an )?(machine|computer|recording|bot|robot|real person|human|person|automated)\b|"
                       r"\bhuman or (a )?(machine|bot|robot|ai|computer)\b", re.I)
+# "What is this?", "who am I speaking to?": the caller wants to know what they've reached
+_WHAT_IS_THIS = re.compile(r"^\W*((hey|hi|hello|um|erm|so|sorry|ok(ay)?)\W+)*(what('?s| is) (this|that)( thing)?|"
+                           r"what am i (talking|speaking|chatting) (to|with)|who am i (talking|speaking|chatting) (to|with)|"
+                           r"who('?s| is) (this|that)( speaking| talking)?|who('?s| is) there)\W*$", re.I)
 # (plain "is this AI?" is left to the normal matching, so a business's own approved answer to it still wins)
 _TO_ME = re.compile(r"\b(you|your|yourself|u|ur|this|who am i|who('?s| is) (this|there|that))\b", re.I)
 
@@ -281,6 +285,11 @@ def match(text, vec=None):
     """-> the identity item this message asks about, or None. Questions about the business ('what does your
     company do?', 'are you insured?') are left to the business's knowledge."""
     t = re.sub(r"\s+", " ", (text or "").strip())
+    if t and _WHAT_IS_THIS.match(t):
+        items = _index()["items"]
+        hit = next((i for i in items if i["key"] == "who_are_you"), None) or next((i for i in items if i["key"] == "assistant_name"), None)
+        if hit:
+            return hit
     if t and len(t) <= 160 and _IS_AI_Q.search(t):
         hit = next((i for i in _index()["items"] if i["key"] == "is_ai"), None)
         if hit:
