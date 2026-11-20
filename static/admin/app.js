@@ -329,7 +329,7 @@
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity,
     voice: function () { location.replace("#/assistant/voice"); },
     settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions,
-    assistant: viewAssistant, facts: viewFacts,
+    assistant: viewAssistant, facts: function () { location.replace("#/profile/facts"); },
     identity: function () { location.replace("#/assistant/identity"); }
   };
 
@@ -1198,12 +1198,56 @@
   ];
   var ORIGIN = { crawl: ["From your website", ""], llm: ["Suggested by AI", "warn"], owner_edit: ["Set by you", "ok"] };
 
-  function viewProfile() {
+  var profileBox = null;
+
+  /** Business profile: core business facts (Profile) and extra questions (More about you), as two tabs of one screen. */
+  function viewProfile(args) {
+    var tab = (args || [])[0] === "facts" || (args || [])[0] === "more" ? "facts" : "profile";
+    main.appendChild(h("div.asst-head",
+      h("h1", "Business profile"),
+      h("p.muted", "Everything your assistant knows about your business, from core details to custom questions.")));
+    main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Business profile" },
+      [["profile", "Business profile"], ["facts", "More about you"]].map(function (t) {
+        return h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab),
+          onclick: function () {
+            if (t[0] !== tab) {
+              if (window.onbeforeunload && window.onbeforeunload() !== undefined) {
+                if (!confirm("You have unsaved changes. Discard them?")) return;
+              }
+              location.hash = t[0] === "profile" ? "#/profile" : "#/profile/" + t[0];
+            }
+          } }, t[1]);
+      })));
+    main.classList.add("asst-page");
+    cleanups.push(function () { main.classList.remove("asst-page"); });
+    inTab = true;
+    try {
+      if (tab === "facts") {
+        viewFacts();
+      } else {
+        loadProfile();
+      }
+    } finally {
+      inTab = false;
+    }
+  }
+
+  function loadProfile() {
+    if (profileBox && profileBox.isConnected) {
+      clear(profileBox).appendChild(h("p.muted", "Loading…"));
+    } else {
+      profileBox = h("div.pf-content");
+      main.appendChild(h("div",
+        header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."),
+        profileBox));
+      profileBox.appendChild(h("p.muted", "Loading…"));
+    }
     api("GET", "/api/admin/profile").then(function (data) { renderProfile(data); }).catch(fail);
   }
 
   function renderProfile(data) {
-    clear(main);
+    var target = (profileBox && profileBox.isConnected) ? profileBox : main;
+    clear(target);
     var fields = data.fields || {}, schema = data.schema, edits = {};
     var byKey = {}; schema.fields.forEach(function (f) { byKey[f.key] = f; });
     var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
@@ -1214,6 +1258,9 @@
       var n = Object.keys(edits).length;
       saveBtn.disabled = false; saveNote.textContent = n + " unsaved change" + (n > 1 ? "s" : "");
     }
+    window.onbeforeunload = function () { return Object.keys(edits).length ? "" : undefined; };
+    cleanups.push(function () { window.onbeforeunload = null; });
+
     saveBtn.addEventListener("click", function () {
       busy(saveBtn, api("PATCH", "/api/admin/profile", edits).then(function (res) {
         toast((res.notes && res.notes.length) ? "Saved. " + res.notes.slice(0, 3).join(" ") : "Saved. Your answers were updated.");
@@ -1221,27 +1268,26 @@
       }));
     });
 
-    main.appendChild(header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."));
     var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
     know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
     // missing required facts are flagged on the fields themselves ("Required" + "Not set"), no banner on top
-    if ((data.review || []).length) main.appendChild(reviewList(data.review, byKey));
+    if ((data.review || []).length) target.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
     GROUPS.forEach(function (g) { g[1].forEach(function (k) { grouped[k] = true; }); });
     var others = schema.fields.filter(function (f) { return !grouped[f.key]; }).map(function (f) { return f.key; });
     var groups = others.length ? GROUPS.concat([["Other", others]]) : GROUPS;
 
-    main.appendChild(websiteCard());
+    target.appendChild(websiteCard());
     groups.forEach(function (g) {
-      if (g[0] === "Where you work") { main.appendChild(areaCard(fields, know, missingKeys, mark, data.region, function () { return Object.keys(edits).length; })); return; }
+      if (g[0] === "Where you work") { target.appendChild(areaCard(fields, know, missingKeys, mark, data.region, function () { return Object.keys(edits).length; })); return; }
       var grid = h("div.pf-grid");
       var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]), grid);
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
         var el;
         if (key === "office_hours") el = hoursField(byKey[key], fields[key], function () {
-          if (!Object.keys(edits).length) viewProfile();       // fresh badges and review list
+          if (!Object.keys(edits).length) loadProfile();       // fresh badges and review list
         });
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
@@ -1255,9 +1301,9 @@
         }
         grid.appendChild(el);
       });
-      main.appendChild(card);
+      target.appendChild(card);
     });
-    main.appendChild(h("div.sticky-save", saveNote, saveBtn));
+    target.appendChild(h("div.sticky-save", saveNote, saveBtn));
   }
 
   /** "Where you work": the area in a shape the assistant can't misread. Your base, the places and postcodes
