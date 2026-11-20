@@ -335,6 +335,21 @@
 
   // Addresses: /login and /signup when signed out, /dashboard#/... when signed in (old /admin/ links redirect)
   var AUTH_PATHS = { "/login": "login", "/signup": "signup", "/reset": "reset" };
+  // the plan and billing period picked on the pricing page (/signup?plan=pro&interval=year), kept through sign-up
+  // and email confirmation so the Plans screen opens on that choice
+  (function () {
+    try {
+      var q = new URLSearchParams(location.search), plan = q.get("plan");
+      if (plan && /^[\w-]{1,40}$/.test(plan)) sessionStorage.setItem("va_plan_pick", JSON.stringify({ plan: plan, interval: q.get("interval") === "year" ? "year" : "month" }));
+    } catch (e) { /* storage blocked: the Plans screen just starts on monthly */ }
+  })();
+  function planPick(clear) {
+    try {
+      var v = JSON.parse(sessionStorage.getItem("va_plan_pick") || "null");
+      if (clear) sessionStorage.removeItem("va_plan_pick");
+      return v;
+    } catch (e) { return null; }
+  }
   function pagePath() { return location.pathname.replace(/\/+$/, "") || "/"; }
   function openDashboard(hash) { location.href = "/dashboard" + (hash || "#/overview"); }
   function route() {
@@ -3466,6 +3481,7 @@
               handovers[c._id] ? h("span.status-pill." + (handovers[c._id].status === "active" ? "violet" : "bad"),
                 handovers[c._id].status === "active" ? "You're chatting" : "Waiting " + ago(handovers[c._id].waiting_since).replace(" ago", "")) : null,
               c.lead_id ? h("span.status-pill.ok", "Lead") : null,
+              c.privacy_request ? h("span.status-pill.bad", "Deletion requested") : null,
               handed && !handovers[c._id] ? h("span.status-pill.muted", handed + " handed over") : null))));
       });
     }
@@ -3484,9 +3500,24 @@
           h("span.ib-av.lg", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 17)),
           h("div.grow", h("h2", name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")),
             h("div.muted.small", dayAndTime(c.created_at) + " · " + (function (n) { return n + " message" + (n === 1 ? "" : "s") + " from the customer"; })(msgs.filter(function (m) { return m.role === "user"; }).length))),
-          c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null));
+          c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null,
+          (!me || me.role !== "rep") ? h("button.btn.sm.ghost", { type: "button", onclick: function () { deleteConv(); } }, "Delete") : null));
         if (Object.keys(counts).length) detail.appendChild(h("div.ib-paths", h("span.muted.small", "Replies:"),
           Object.keys(counts).map(function (k) { return h("span.path-pill." + counts[k][0], k + " · " + counts[k][1]); })));
+        function deleteConv() {
+          if (!confirm("Delete this conversation for good? Its lead, notifications and the customer's details on any booking are removed too. This can't be undone.")) return;
+          api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/delete").then(function () {
+            convs = convs.filter(function (x) { return x._id !== id; });
+            currentId = null; shell.classList.remove("show-detail");
+            clear(detail).appendChild(emptyState("chat", "Conversation deleted", "Let the customer know it's done."));
+            drawList(); toast("Conversation deleted");
+          }).catch(fail);
+        }
+        var pr = c.privacy_request;
+        if (pr && pr.status === "open") detail.appendChild(h("div.ho-bar.waiting",
+          h("div.grow", h("b", "The customer asked for their details to be deleted"),
+            h("div.small", "“" + (pr.said || "") + "” · " + ago(pr.at))),
+          h("button.btn.sm.primary", { type: "button", onclick: deleteConv }, "Delete conversation")));
         var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
         detail.appendChild(tx);
         tx.scrollTop = tx.scrollHeight;
@@ -4561,7 +4592,7 @@
   }
 
   function viewBilling(args) {
-    var box = h("div"), interval = "month", coupon = null, back = (args || [])[0];
+    var pick = planPick(), box = h("div"), interval = pick && pick.interval === "year" ? "year" : "month", coupon = null, back = (args || [])[0];
     main.appendChild(h("div", header("Plan & billing", "Your plan, what's included, and how much you've used."), box));
     if (back === "done") {   // back from checkout; the payment provider's webhook can land a few seconds later
       toast("Thanks! Your plan is being switched on.");
@@ -4642,12 +4673,14 @@
         var price = p.price && p.price[interval];
         var btn = p.contact_sales ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
           : h("button.btn.block" + (p.highlighted && !current ? ".primary" : ""), { type: "button", disabled: current || !b.can_checkout, onclick: function (e) {
+            planPick(true);
             busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
               if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
             }));
           } }, b.needs_card ? "Choose " + p.name : current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
-        return h("article.plan" + (p.highlighted ? ".hl" : "") + (current ? ".current" : ""),
-          p.highlighted ? h("span.plan-badge", "Most popular") : null,
+        var picked = pick && pick.plan === p.id && !current;
+        return h("article.plan" + (p.highlighted || picked ? ".hl" : "") + (current ? ".current" : ""),
+          picked ? h("span.plan-badge", "Your pick") : p.highlighted ? h("span.plan-badge", "Most popular") : null,
           h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
           h("div.plan-price", p.contact_sales ? h("b", "Custom") : [
             interval === "year" && p.price && p.price.month * 12 > price ? h("s.plan-was", { "aria-label": "was " + money(p.price.month * 12, p.currency) }, money(p.price.month * 12, p.currency)) : null,

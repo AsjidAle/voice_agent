@@ -116,7 +116,10 @@ def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
     now = (now or datetime.now(timezone.utc)).astimezone(tz)
     earliest = max(now + timedelta(hours=s["notice_hours"]), (after or now).astimezone(tz))
     length, gap = timedelta(minutes=s["slot_minutes"]), timedelta(minutes=s["buffer_minutes"])
-    taken = _taken(tenant, now, now + timedelta(days=s["days_ahead"] + 1))
+    try:
+        taken = _taken(tenant, now, now + timedelta(days=s["days_ahead"] + 1))
+    except CalendarUnavailable:
+        return []          # availability unknown: offer nothing; the team arranges a time with the customer
     hours, out = _hours(tenant, fields), []
     for d in range(s["days_ahead"] + 1):
         day = (now + timedelta(days=d)).date()
@@ -143,8 +146,8 @@ def _taken(tenant, start, end):
         {"tenant_id": tenant["_id"], "status": "confirmed", "end": {"$gt": start}, "start": {"$lt": end}})]
     out += [(a, b, False) for a, b, _ in time_off_blocks(tenant, start, end)]
     url = settings(tenant)["busy_ics_url"]
-    if url:
-        out += [(a, b, False) for a, b in busy_from_ics(url) if b > start and a < end]
+    if url:   # strict: an unreadable calendar raises CalendarUnavailable, so no time is offered as free by mistake
+        out += [(a, b, False) for a, b in busy_from_ics(url, tz=tenant_tz(tenant), strict=True) if b > start and a < end]
     return out
 
 
@@ -159,7 +162,7 @@ def agenda(tenant, fields=None, days=14):
     bookings = list(db.bookings.find({"tenant_id": tenant["_id"], "status": "confirmed",
                                       "end": {"$gt": start}, "start": {"$lt": end}}))
     off = time_off_blocks(tenant, start, end)
-    busy = [(a, b) for a, b in busy_from_ics(s["busy_ics_url"]) if b > start and a < end] if s["busy_ics_url"] else []
+    busy = [(a, b) for a, b in busy_from_ics(s["busy_ics_url"], tz=tz) if b > start and a < end] if s["busy_ics_url"] else []
     fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
     out = []
     for i in range(days):
@@ -188,64 +191,151 @@ def agenda(tenant, fields=None, days=14):
 
 # ---------- the owner's calendar (iCal in) ----------
 
-_ics_cache = {}
+_ics_cache = {}     # (url, tz) -> {"checked": t, "events": [...] | None, "good_at": t | None, "error": str | None}
 _ics_lock = threading.Lock()
+STALE_OK_S = 6 * 3600          # after a failed fetch, the last good copy is still trusted this long
+EXPAND_DAYS = 180              # recurring events are expanded this far ahead
 
 
-def busy_from_ics(url, ttl=300):
-    """Busy (start, end) pairs from an iCal url, cached for ttl seconds. Failures count as no events.
-    Recurring events (RRULE) are only blocked on their first date in v0.1."""
+class CalendarUnavailable(Exception):
+    """The owner's busy calendar couldn't be read and there's no recent good copy: availability is unknown."""
+
+
+def busy_from_ics(url, ttl=300, tz=timezone.utc, strict=False):
+    """Busy (start, end) pairs from an iCal url, cached for ttl seconds, recurring events expanded. When the calendar
+    can't be read, the last good copy is used for up to STALE_OK_S; after that availability is unknown: strict=True
+    raises CalendarUnavailable (booking fails closed: no slot is offered or confirmed), otherwise [] (dashboard views)."""
+    key, now = (url, str(tz)), time.time()
     with _ics_lock:
-        hit = _ics_cache.get(url)
-        if hit and time.time() - hit[0] < ttl:
-            return hit[1]
+        hit = _ics_cache.get(key)
+    if not (hit and now - hit["checked"] < ttl):
+        try:
+            r = security.safe_get(url, timeout=8, headers={"User-Agent": config.CRAWL_USER_AGENT})
+            r.raise_for_status()
+            hit = {"checked": now, "events": parse_ics(r.text, tz), "good_at": now, "error": None}
+        except (httpx.HTTPError, ValueError) as e:
+            log.warning("busy calendar unreadable (%s): %s", url[:60], e)
+            prev = hit or {}
+            fresh_enough = prev.get("good_at") and now - prev["good_at"] < STALE_OK_S
+            hit = {"checked": now, "events": prev.get("events") if fresh_enough else None,
+                   "good_at": prev.get("good_at") if fresh_enough else None, "error": str(e)[:200]}
+        with _ics_lock:
+            _ics_cache[key] = hit
+    if hit["events"] is None:
+        if strict:
+            raise CalendarUnavailable(hit.get("error") or "calendar unreadable")
+        return []
+    return hit["events"]
+
+
+def calendar_check(url, tz=timezone.utc):
+    """-> (events, error message or None), reading the calendar now (for the dashboard's "test" button)."""
+    with _ics_lock:
+        _ics_cache.pop((url, str(tz)), None)
     try:
-        r = security.safe_get(url, timeout=8, headers={"User-Agent": config.CRAWL_USER_AGENT})
-        r.raise_for_status()
-        events = parse_ics(r.text)
-    except (httpx.HTTPError, ValueError) as e:
-        log.warning("busy calendar unreadable (%s): %s", url[:60], e)
-        events = []
-    with _ics_lock:
-        _ics_cache[url] = (time.time(), events)
-    return events
+        return busy_from_ics(url, tz=tz, strict=True), None
+    except CalendarUnavailable as e:
+        return [], str(e)
 
 
-def parse_ics(text):
-    """Minimal VEVENT reader: DTSTART/DTEND as UTC, TZID or all-day dates; skips cancelled/free events."""
-    lines = re.sub(r"\r?\n[ \t]", "", text).splitlines()  # unfold
+def _ics_lines(text):
+    return re.sub(r"\r?\n[ \t]", "", text).splitlines()      # unfold continued lines
+
+
+def parse_ics(text, tz=timezone.utc, start=None, end=None):
+    """VEVENTs -> busy (start, end) pairs between start and end (default: a day ago to EXPAND_DAYS ahead). Handles
+    DTSTART/DTEND/DURATION in UTC, TZID or as all-day dates (in `tz`, the business's timezone), RRULE (COUNT, UNTIL,
+    INTERVAL, BYDAY…), RDATE, EXDATE and moved/cancelled single occurrences (RECURRENCE-ID). Cancelled and "free"
+    (TRANSPARENT) events don't block time. Recurrences are expanded in their own timezone, so a 9am weekly meeting
+    stays at 9am across clock changes."""
+    start = start or datetime.now(timezone.utc) - timedelta(days=1)
+    end = end or datetime.now(timezone.utc) + timedelta(days=EXPAND_DAYS)
     events, ev = [], None
-    for line in lines:
+    for line in _ics_lines(text):
         if line == "BEGIN:VEVENT":
-            ev = {}
+            ev = {"exdates": [], "rdates": []}
         elif line == "END:VEVENT" and ev is not None:
-            if ev.get("start") and ev.get("status") != "CANCELLED" and ev.get("transp") != "TRANSPARENT":
-                events.append((ev["start"], ev.get("end") or ev["start"] + timedelta(hours=1)))
+            if ev.get("start"):
+                events.append(ev)
             ev = None
         elif ev is not None and ":" in line:
             name, value = line.split(":", 1)
-            key, *params = name.split(";")
-            if key in ("DTSTART", "DTEND"):
-                ev["start" if key == "DTSTART" else "end"] = _ics_time(value, params)
+            key, *params = name.upper().split(";")
+            if key in ("DTSTART", "DTEND", "RECURRENCE-ID"):
+                ev[{"DTSTART": "start", "DTEND": "end", "RECURRENCE-ID": "recurrence_id"}[key]] = _ics_time(value, params, tz)
+                if key == "DTSTART":
+                    ev["all_day"] = _is_date(value, params)
+            elif key == "DURATION":
+                ev["duration"] = _ics_duration(value)
+            elif key == "RRULE":
+                ev["rrule"] = value.strip()
+            elif key in ("EXDATE", "RDATE"):
+                ev["exdates" if key == "EXDATE" else "rdates"] += [_ics_time(v, params, tz) for v in value.split(",") if v.strip()]
+            elif key == "UID":
+                ev["uid"] = value.strip()
             elif key == "STATUS":
                 ev["status"] = value.strip().upper()
             elif key == "TRANSP":
                 ev["transp"] = value.strip().upper()
-    return events
+    moved = {}                                   # uid -> starts of occurrences replaced or cancelled by their own VEVENT
+    for e in events:
+        if e.get("recurrence_id") and e.get("uid"):
+            moved.setdefault(e["uid"], set()).add(e["recurrence_id"])
+    out = []
+    for e in events:
+        if e.get("status") == "CANCELLED" or e.get("transp") == "TRANSPARENT":
+            continue
+        length = (e["end"] - e["start"]) if e.get("end") else e.get("duration") or (timedelta(days=1) if e.get("all_day") else timedelta(hours=1))
+        skip = set(e["exdates"]) | (moved.get(e.get("uid"), set()) if not e.get("recurrence_id") else set())
+        for s in _occurrences(e, start - length, end):
+            if s not in skip:
+                out.append((s.astimezone(timezone.utc), (s + length).astimezone(timezone.utc)))
+    return sorted(set(out))
 
 
-def _ics_time(value, params):
+def _occurrences(e, start, end):
+    """Start times of one VEVENT (expanded when it repeats) that fall in [start, end)."""
+    first = e["start"]
+    if not e.get("rrule") or e.get("recurrence_id"):
+        times = [first] + e["rdates"]
+    else:
+        from dateutil.rrule import rrulestr
+        rule = e["rrule"]
+        if first.tzinfo is not None:   # dateutil wants UNTIL in UTC when DTSTART has a timezone
+            rule = re.sub(r"UNTIL=(\d{8})(;|$)", r"UNTIL=\1T235959Z\2", rule)
+            rule = re.sub(r"UNTIL=(\d{8}T\d{6})(;|$)", r"UNTIL=\1Z\2", rule)
+        try:
+            times = list(rrulestr(rule, dtstart=first).between(start, end, inc=True)) + e["rdates"]
+        except (ValueError, TypeError) as err:
+            log.warning("unreadable RRULE %r: %s", e["rrule"][:80], err)
+            times = [first] + e["rdates"]          # block at least the first one
+    return [t for t in times if start <= t < end]
+
+
+def _is_date(value, params):
+    return "VALUE=DATE" in params or bool(re.fullmatch(r"\d{8}", value.strip()))
+
+
+def _ics_duration(value):
+    m = re.fullmatch(r"([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?", value.strip())
+    if not m:
+        return None
+    w, d, h, mi, s = (int(x or 0) for x in m.groups()[1:])
+    return timedelta(weeks=w, days=d, hours=h, minutes=mi, seconds=s)
+
+
+def _ics_time(value, params, tz=timezone.utc):
     value = value.strip()
-    if "VALUE=DATE" in params or re.fullmatch(r"\d{8}", value):
-        return datetime.strptime(value[:8], "%Y%m%d").replace(tzinfo=timezone.utc)
-    tzid = next((p.split("=", 1)[1] for p in params if p.startswith("TZID=")), None)
+    if _is_date(value, params):                 # all-day: midnight where the business is
+        return datetime.strptime(value[:8], "%Y%m%d").replace(tzinfo=tz)
+    tzid = next((p.split("=", 1)[1].strip('"') for p in params if p.startswith("TZID=")), None)
     t = datetime.strptime(value.rstrip("Z")[:15], "%Y%m%dT%H%M%S")
     if value.endswith("Z"):
         return t.replace(tzinfo=timezone.utc)
     try:
-        return t.replace(tzinfo=ZoneInfo(tzid)) if tzid else t.replace(tzinfo=timezone.utc)
+        return t.replace(tzinfo=ZoneInfo(tzid)) if tzid else t.replace(tzinfo=tz)   # "floating" time: the business's
     except Exception:
-        return t.replace(tzinfo=timezone.utc)
+        return t.replace(tzinfo=tz)
 
 
 # ---------- bookings ----------
@@ -255,7 +345,11 @@ def book(tenant, start, customer, conversation_id=None, lead_id=None, channel=No
     s = settings(tenant)
     end = start + timedelta(minutes=s["slot_minutes"])
     gap = timedelta(minutes=s["buffer_minutes"])
-    if any(start < b + gap and a - gap < end for a, b, _ in _taken(tenant, start - timedelta(days=1), end + timedelta(days=1))):
+    try:
+        taken = _taken(tenant, start - timedelta(days=1), end + timedelta(days=1))
+    except CalendarUnavailable:
+        return None        # can't check the owner's calendar right now: never confirm a time we can't check
+    if any(start < b + gap and a - gap < end for a, b, _ in taken):
         return None
     doc = {"_id": db.new_id("b"), "tenant_id": tenant["_id"], "title": s["title"],
            "start": start.astimezone(timezone.utc), "end": end.astimezone(timezone.utc),

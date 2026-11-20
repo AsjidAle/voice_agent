@@ -27,11 +27,14 @@ def run(tenant, default_channel="chat"):
         conv["messages"] = []
         problems, prev = [], None
         for turn in check["turns"]:
-            r = respond(tenant, conv, turn["say"], ch, dry_run=True)
+            before = len(conv["messages"])
+            r = respond(tenant, conv, turn["say"], ch, dry_run=True)   # records the turn itself, exactly as in production
             text, path = r.get("text", ""), r.get("path")
-            conv["messages"] += [{"role": "user", "text": turn["say"]}, {"role": "agent", "text": text}]
+            added = len(conv["messages"]) - before
             low = text.lower()
             why = []
+            if added != (2 if text else 1):
+                why.append(f"history grew by {added} messages, expected {2 if text else 1}")
             if path in turn.get("not_path", []):
                 why.append(f"went to {path}")
             if turn.get("path") and path not in turn["path"]:

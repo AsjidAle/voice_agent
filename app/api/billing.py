@@ -111,6 +111,8 @@ async def _webhook(name, request):
         n = await run_in_threadpool(service.handle_webhook, name, request.headers, raw)
     except providers.WebhookError as e:
         raise HTTPException(400, str(e))
+    except service.RetryLater as e:     # the same event is being applied right now: the provider sends it again later
+        raise HTTPException(503, str(e))
     except ValueError:
         raise HTTPException(400, "Invalid JSON")
     return {"ok": True, "applied": n}

@@ -30,6 +30,7 @@ security_events = db.security_events  # blocked / limited requests, aggregated p
 handovers = db.handovers            # conversations handed to a person on the team (app/handover.py)
 platform_settings = db.platform_settings  # platform-wide rules set in /platform/, e.g. "questions" (app/questions.py)
 media_files = db.media_files  # copies of uploaded logos, restored to disk on startup (app/api/branding.py)
+call_leases = db.call_leases  # live call slots + promised minutes per tenant, claimed atomically (app/security.py)
 
 
 def now():

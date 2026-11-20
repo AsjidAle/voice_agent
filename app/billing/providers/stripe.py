@@ -199,7 +199,8 @@ class Stripe(Provider):
 def parse(event):
     """Stripe event JSON -> [normalised Event] (unknown types -> [])."""
     t, o = event.get("type") or "", (event.get("data") or {}).get("object") or {}
-    base = {"id": event.get("id"), "raw_type": t}
+    base = {"id": event.get("id"), "raw_type": t,     # occurred_at: lets late, out-of-order deliveries be spotted
+            "occurred_at": datetime.fromtimestamp(event["created"], timezone.utc) if isinstance(event.get("created"), (int, float)) else None}
     meta = o.get("metadata") or {}
     if t == "checkout.session.completed":
         return [{**base, "type": "checkout.completed", "tenant_id": o.get("client_reference_id") or meta.get("tenant_id"),

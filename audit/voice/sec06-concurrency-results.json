@@ -1,0 +1,98 @@
+{
+  "sequential_test": {
+    "client1": {
+      "type": "ready",
+      "conversation_id": "c_zashZUJoEPbI"
+    },
+    "client2": {
+      "type": "error",
+      "message": "All our lines are busy. Please try again in a few minutes."
+    },
+    "client2_close_code": 4403
+  },
+  "race_trials": [
+    {
+      "trial": 1,
+      "client1": {
+        "status": "ready",
+        "msg": {
+          "type": "ready",
+          "conversation_id": "c_t813hx5Qr13"
+        },
+        "connected_at": 1795138931.276138
+      },
+      "client2": {
+        "status": "error",
+        "msg": {
+          "type": "error",
+          "message": "All our lines are busy. Please try again in a few minutes."
+        },
+        "connected_at": 1795138931.266814
+      },
+      "both_ready": false
+    },
+    {
+      "trial": 2,
+      "client1": {
+        "status": "ready",
+        "msg": {
+          "type": "ready",
+          "conversation_id": "c_NilNzmwLi"
+        },
+        "connected_at": 1795138932.685971
+      },
+      "client2": {
+        "status": "ready",
+        "msg": {
+          "type": "ready",
+          "conversation_id": "c_6hNWGLSfM8I3"
+        },
+        "connected_at": 1795138932.7125492
+      },
+      "both_ready": true
+    },
+    {
+      "trial": 3,
+      "client1": {
+        "status": "ready",
+        "msg": {
+          "type": "ready",
+          "conversation_id": "c_oXXQJtBaFnzQ"
+        },
+        "connected_at": 1795138934.122854
+      },
+      "client2": {
+        "status": "ready",
+        "msg": {
+          "type": "ready",
+          "conversation_id": "c_cUicbBOaMV"
+        },
+        "connected_at": 1795138934.166272
+      },
+      "both_ready": true
+    }
+  ],
+  "isolation_test": {
+    "tenant_demo": {
+      "status": "connected",
+      "msg": {
+        "type": "ready",
+        "conversation_id": "c_0bjAoGtkxzjE"
+      }
+    },
+    "tenant_2": {
+      "status": "connected",
+      "msg": {
+        "type": "ready",
+        "conversation_id": "c_N8B5GchhDXuY"
+      }
+    },
+    "call_3_at_limit": {
+      "status": "error",
+      "msg": {
+        "type": "error",
+        "message": "All our lines are busy. Please try again in a few minutes."
+      }
+    }
+  }
+}

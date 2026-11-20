@@ -83,6 +83,11 @@ def _find(ev):
     return None
 
 
+def _utc(dt):
+    from datetime import timezone
+    return (dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)) if dt else None
+
+
 def apply_event(provider_name, ev):
     """Apply one normalised provider event (providers/__init__.py) to tenant.billing. -> tenant_id or None."""
     t = _find(ev)
@@ -94,7 +99,15 @@ def apply_event(provider_name, ev):
     if kind != "checkout.completed" and ev.get("subscription_id") and cur_sub and ev["subscription_id"] != cur_sub:
         log_event(tid, "ignored." + kind, provider_name, {"subscription_id": ev["subscription_id"]}, ev.get("id"))
         return tid     # about an older subscription
+    # providers don't promise order: an event older than the last one applied must not undo a newer state
+    at, last = _utc(ev.get("occurred_at")), _utc(b.get("last_event_at"))
+    stale = bool(at and last and at < last)
+    if stale and kind in ("subscription.updated", "subscription.canceled", "payment.failed"):
+        log_event(tid, "ignored.stale." + kind, provider_name, {"occurred_at": at, "last_event_at": last}, ev.get("id"))
+        return tid
     sets = {"billing.provider": provider_name}
+    if at and not stale:
+        sets["billing.last_event_at"] = at
     if kind in ("checkout.completed", "subscription.updated"):
         for k in _EVENT_FIELDS:
             if ev.get(k) is not None:
@@ -124,7 +137,7 @@ def apply_event(provider_name, ev):
         sets.update({"billing.status": "canceled", "billing.cancel_at_period_end": False, "billing.discount": None})
     elif kind == "payment.succeeded":
         sets["billing.last_payment_at"] = db.now()
-        if b.get("status") in ("past_due", "none", "canceled"):
+        if b.get("status") in ("past_due", "none", "canceled") and not stale:
             sets["billing.status"] = "active"
     elif kind == "payment.failed":
         sets["billing.status"] = "past_due"
@@ -132,8 +145,9 @@ def apply_event(provider_name, ev):
     if kind == "payment.succeeded":
         if (ev.get("amount_cents") or 0) > 0 or ev.get("manual"):
             referrals.convert(tid)
-        if ev.get("credit_used_cents"):
-            credits.add(tid, -int(ev["credit_used_cents"]), ev.get("currency") or "usd", "Used on an invoice", push=False)
+        if ev.get("credit_used_cents"):     # keyed by the event: a repeat can never take the credit twice
+            credits.add(tid, -int(ev["credit_used_cents"]), ev.get("currency") or "usd", "Used on an invoice", push=False,
+                        key=f"{provider_name}:{ev.get('id')}:credit_used")
         credits.push_pending(tid)
     log_event(tid, kind, provider_name, {k: v for k, v in ev.items() if k not in ("id", "type") and v is not None}, ev.get("id"))
     entitlements.sync_seats(tid)
@@ -145,21 +159,56 @@ def apply_events(provider_name, events):
         apply_event(provider_name, ev)
 
 
+class RetryLater(Exception):
+    """Another worker is applying this very event now; the provider should deliver it again later."""
+
+
+CLAIM_STALE_S = 600     # a claim this old was left by a worker that died mid-event: it may be taken over
+
+
+def _claim(key, ev):
+    """Claim an event before applying it (insert-first on its unique id), so two deliveries arriving together can
+    never both apply it. -> "mine" | "done" | "busy"."""
+    from pymongo.errors import DuplicateKeyError
+    now = db.now()
+    try:
+        store.webhook_events.insert_one({"_id": key, "type": ev.get("raw_type"), "status": "processing", "claimed_at": now, "at": now})
+        return "mine"
+    except DuplicateKeyError:
+        pass
+    took = store.webhook_events.update_one({"_id": key, "status": "processing", "claimed_at": {"$lt": now - timedelta(seconds=CLAIM_STALE_S)}},
+                                           {"$set": {"claimed_at": now}})
+    if took.modified_count:
+        return "mine"
+    doc = store.webhook_events.find_one({"_id": key}, {"status": 1}) or {}
+    return "busy" if doc.get("status") == "processing" else "done"     # older receipts have no status: done
+
+
 def handle_webhook(provider_name, headers, raw_body):
-    """Verify, then apply each event once (processed ids kept in webhook_events). -> count applied."""
+    """Verify, then apply each event exactly once. Each event is claimed first (webhook_events, unique id) and marked
+    done after; a failure releases the claim so the provider's retry applies it. -> count applied."""
     prov = providers.get(provider_name)
     events = prov.verify_and_parse_webhook(headers, raw_body)
-    n = 0
+    n, busy = 0, False
     for ev in events:
-        key = f"{provider_name}:{ev.get('id')}"
-        if not ev.get("id") or store.webhook_events.find_one({"_id": key}):
+        if not ev.get("id"):
             continue
-        apply_event(provider_name, ev)
+        key = f"{provider_name}:{ev['id']}"
+        claim = _claim(key, ev)
+        if claim == "busy":
+            busy = True
+            continue
+        if claim == "done":
+            continue
         try:
-            store.webhook_events.insert_one({"_id": key, "type": ev.get("raw_type"), "at": db.now()})
+            apply_event(provider_name, ev)
         except Exception:
-            pass    # a retry processed it at the same moment; events are safe to apply twice
+            store.webhook_events.delete_one({"_id": key, "status": "processing"})
+            raise
+        store.webhook_events.update_one({"_id": key}, {"$set": {"status": "done", "done_at": db.now()}})
         n += 1
+    if busy:
+        raise RetryLater("This event is being processed. Please retry.")
     return n
 
 

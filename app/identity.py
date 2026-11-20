@@ -28,6 +28,9 @@ MAX_ASKS = 12
 MAX_TEXT = 400
 MATCH_MIN = 0.82       # cosine to the closest example question
 MATCH_MIN_SHORT = 0.88  # for very short messages ("who's this?"), which are easy to over-match
+# what the whole pipeline (speech recognition -> answers -> voice) really handles; a choice outside this list would
+# make the assistant promise a language it then can't read or speak
+SUPPORTED_LANGUAGES = ["English"]
 
 # What a new platform starts with. Questions about the business ("what does your company do?") are NOT
 # here: they belong to the business's knowledge.
@@ -63,9 +66,9 @@ DEFAULT_ITEMS = [
      "asks": ["Are you available 24/7?", "Are you always here?", "Do you ever sleep?", "Are you open all night?", "Can I message you any time?"],
      "answer": "I'm here 24/7, so you can message or call any time. If you need a person, I can get the team to call you back."},
     {"key": "languages", "label": "Languages", "source": "business", "required": False, "default": "English",
-     "hint": "The languages your assistant replies in.",
-     "choices": ["English", "English and Spanish", "English and French", "English and German", "English and Portuguese",
-                 "English and Polish", "English and Urdu", "English and Arabic"],
+     "hint": "The languages your assistant replies in. Speech recognition, answers and voices are English-only for now, "
+             "so the assistant never claims a language it can't use.",
+     "choices": SUPPORTED_LANGUAGES,
      "asks": ["Do you speak Spanish?", "What languages do you speak?", "Can you talk in another language?", "Do you speak French?",
               "Can you speak other languages?", "Do you speak Urdu?", "Can we talk in Arabic?", "Do you speak any other languages?"],
      "answer": "I can chat in {value}."},
@@ -91,7 +94,7 @@ _LANG_Q = re.compile(r"\b(speak|talk|chat|converse|communicate|understand|reply|
 _LANG_THING = re.compile(r"\b(" + _LANGUAGES + r")\s+(slates?|tiles?|doors?|windows?|drains?|roofs?|style|bond|gutters?|pantiles?|"
                          r"clay|stone|oak|polish(ing)?)\b", re.I)    # "Welsh slate", "Spanish tiles": roofing, not languages
 _IS_AI_Q = re.compile(r"\b(talking|speaking|chatting) (to|with) (a |an )?(machine|computer|robot|bot|real (person|human)|human|person|recording)\b|"
-                      r"\bare (you|u) (a |an )?(machine|computer|real|human|person|bot|robot|automated|recorded|recording)\b|"
+                      r"\bare (you|u) (a |an )?(machine|computer|real|human|person|bot|robot|automated|recorded message|a recording)\b|"
                       r"\bis (this|that|it) (a |an )?(machine|computer|recording|bot|robot|real person|human|person|automated)\b|"
                       r"\bhuman or (a )?(machine|bot|robot|ai|computer)\b", re.I)
 # "What is this?", "who am I speaking to?": the caller wants to know what they've reached
@@ -100,6 +103,40 @@ _WHAT_IS_THIS = re.compile(r"^\W*((hey|hi|hello|um|erm|so|sorry|ok(ay)?)\W+)*(wh
                            r"who('?s| is) (this|that)( speaking| talking)?|who('?s| is) there)\W*$", re.I)
 # (plain "is this AI?" is left to the normal matching, so a business's own approved answer to it still wins)
 _TO_ME = re.compile(r"\b(you|your|yourself|u|ur|this|who am i|who('?s| is) (this|there|that))\b", re.I)
+# "Are you recording this?", "is this call recorded?": the privacy answer, not "I'm an AI"
+_RECORDING_Q = re.compile(r"\b(are|r) (you|u) (recording|saving|storing|keeping)\b|\b(is|was) (this|the|our|my) (call|conversation|chat)\b"
+                          r".{0,12}\b(recorded|saved|stored|monitored)\b|\b(is|are) (this|it|you) (being )?(recorded|monitored)\b|"
+                          r"\brecord(ing)? (this|the|our|my) (call|conversation|chat)\b", re.I)
+# what a caller needs to know about who they've reached, asked several ways at once ("Are you Reyoz or a roofing company?
+# What can I ask you about?"): each part answered, in this order
+_ASKS = [
+    ("who_are_you", re.compile(r"\bwho are (you|u)\b|\bare (you|u) (a|the|an) [\w\s&']{0,30}(company|business|firm|roofer|roofers)\b|"
+                               r"\bare (you|u) (the )?(owner|boss|manager|director|founder|staff|an employee)\b|"
+                               r"\bwho (do|does) (you|this) (work for|represent)\b|\bwhich (company|business) (is this|are you)\b", re.I)),
+    ("maker", re.compile(r"\b(who|which company|what company) (made|built|created|runs|powers|is behind|owns) (you|this)\b|"
+                         r"\b(made|built|powered) by\b|\b(what|which) (ai|model|language model|llm|software)\b|\b(large )?language model\b|"
+                         r"\b(openai|anthropic|chatgpt|gpt-?\d?|claude|gemini|llama|qwen)\b|\b(model|software) (is )?(being )?used\b|"
+                         r"\b(ai|receptionist|chat ?bot) software\b", re.I)),
+    ("capabilities", re.compile(r"\bwhat (can|could|should) (i|we) (ask|say)\b|\bwhat can (you|u) (do|help)\b|"
+                                r"\bwhat (are you|you'?re) (for|able to do)\b|\bhow (can|do) (you|u) help\b", re.I)),
+    ("privacy", _RECORDING_Q),
+    ("is_ai", _IS_AI_Q),
+]
+
+
+def match_all(text):
+    """-> every identity item a message asks about, when it asks about the assistant at all ([] otherwise). Mentioning
+    the platform by name ("are you Reyoz?") is a question about who made it."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    if not t or len(t) > 240:
+        return []
+    items = {i["key"]: i for i in _index()["items"]}
+    keys = [k for k, rx in _ASKS if rx.search(t)]
+    if config.BRAND_NAME and re.search(rf"\b{re.escape(config.BRAND_NAME)}\b", t, re.I) and "maker" not in keys:
+        keys.insert(1 if keys[:1] == ["who_are_you"] else 0, "maker")
+        if "who_are_you" not in keys and re.search(r"\bor\b", t, re.I):     # "are you Reyoz or the roofing company?"
+            keys.insert(0, "who_are_you")
+    return [items[k] for k in dict.fromkeys(keys) if k in items]
 
 _cache = {"version": None, "items": None, "vecs": None}
 
@@ -108,6 +145,8 @@ def _fresh(item):
     out = {"label": "", "asks": [], "answer": "", "source": "platform", "required": False, "default": "", "hint": "", "choices": [],
            "on": True, "custom": item.get("key") not in DEFAULT_KEYS}
     out.update(item)
+    if out.get("key") == "languages":           # saved rules may still list languages the pipeline can't handle
+        out["choices"] = list(SUPPORTED_LANGUAGES)
     return out
 
 
@@ -259,7 +298,10 @@ def intro(tenant, business_name=None):
 def _value(item, tenant):
     if item["source"] != "business":
         return ""
-    return (tenant_values(tenant).get(item["key"]) or item["default"] or "").strip()
+    value = (tenant_values(tenant).get(item["key"]) or item["default"] or "").strip()
+    if item["key"] == "languages" and value not in SUPPORTED_LANGUAGES:
+        return SUPPORTED_LANGUAGES[0]            # a choice saved before languages were limited to what really works
+    return value
 
 
 def render(item, tenant, business_name=None):
@@ -305,6 +347,10 @@ def match(text, vec=None):
             return hit
     if t and len(t) <= 160 and _LANG_Q.search(t) and not _LANG_THING.search(t):
         hit = next((i for i in _index()["items"] if i["key"] == "languages"), None)
+        if hit:
+            return hit
+    if t and len(t) <= 160 and _RECORDING_Q.search(t):
+        hit = next((i for i in _index()["items"] if i["key"] == "privacy"), None)
         if hit:
             return hit
     if t and len(t) <= 160 and _IS_AI_Q.search(t):

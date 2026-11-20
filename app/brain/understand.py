@@ -67,14 +67,60 @@ def normalise(text):
     return re.sub(r"\s+", " ", " ".join(out)).strip() or text
 
 
+_DIGIT_WORDS = {"zero": "0", "oh": "0", "o": "0", "nought": "0", "one": "1", "two": "2", "three": "3", "four": "4",
+                "five": "5", "six": "6", "seven": "7", "eight": "8", "nine": "9"}
+
+
+def spoken_digits(text):
+    """Numbers read out digit by digit, as speech recognition writes them ("zero three zero four nine…",
+    "oh seven seven double oh nine…") -> "03049…". Only runs of four or more digit words are joined, so
+    "one or two" and "two storey" are left alone."""
+    toks = re.findall(r"\S+", text or "")
+    out, run = [], []
+
+    def flush():
+        digits = "".join(d for _, d in run)
+        if len(digits.lstrip("+")) >= 4:
+            out.append(digits + (run[-1][0][len(run[-1][0].rstrip(".,?!")):] if run else ""))
+        else:
+            out.extend(w for w, _ in run)
+        run.clear()
+    i = 0
+    while i < len(toks):
+        w = toks[i]
+        low = w.lower().strip(".,?!")
+        mult = {"double": 2, "triple": 3}.get(low)
+        nxt = toks[i + 1].lower().strip(".,?!") if i + 1 < len(toks) else ""
+        if mult and nxt in _DIGIT_WORDS:
+            run.append((toks[i + 1], _DIGIT_WORDS[nxt] * mult))
+            i += 2
+            continue
+        if low in ("plus", "+") and not run and (nxt in _DIGIT_WORDS or nxt.isdigit()):   # "plus nine two…" = +92…
+            flush()
+            run.append((w, "+"))
+            i += 1
+            continue
+        if low in _DIGIT_WORDS or (low.isdigit() and (run or len(low) == 1)):
+            run.append((w, _DIGIT_WORDS.get(low, low)))
+        else:
+            flush()
+            out.append(w)
+        i += 1
+    flush()
+    return " ".join(out) if out else text
+
+
 def gibberish(text):
-    """Nothing we could read: emoji or punctuation only, or keyboard mash ("asdfghjkl", "jjjjj")."""
+    """Nothing we could read: emoji or punctuation only, or keyboard mash ("asdfghjkl", "jjjjj"). Letters of any
+    alphabet count as words (Urdu, Arabic, Chinese, Hindi…): those are a language, not noise."""
     t = (text or "").strip()
     if not t:
         return True
-    letters = re.sub(r"[^A-Za-z]", "", t)
-    if not letters and not re.search(r"\d", t):
+    if not re.search(r"[^\W\d_]", t) and not re.search(r"\d", t):
         return True                                     # emoji / punctuation only
+    letters = re.sub(r"[^A-Za-z]", "", t)
+    if not letters:
+        return False                                    # another alphabet: foreign_language() deals with it
     words = re.findall(r"[A-Za-z]+", t)
     if len(words) == 1 and len(letters) >= 5:
         w = letters.lower()
@@ -82,6 +128,104 @@ def gibberish(text):
                 any(row in w for row in ("asdf", "sdfg", "dfgh", "fghj", "ghjk", "hjkl", "qwer", "wert", "erty", "zxcv", "xcvb")):
             return True
     return False
+
+
+# ---------- language: the assistant reads and speaks English only ----------
+
+_SCRIPTS = [("Arabic or Urdu", "؀-ۿݐ-ݿﭐ-﷿ﹰ-﻿"), ("Hindi", "ऀ-ॿ"),
+            ("Bengali", "ঀ-৿"), ("Punjabi", "਀-੿"), ("Gujarati", "઀-૿"), ("Tamil", "஀-௿"),
+            ("Chinese", "一-鿿㐀-䶿"), ("Japanese", "぀-ヿ"), ("Korean", "가-힯"),
+            ("Russian or Ukrainian", "Ѐ-ӿ"), ("Greek", "Ͱ-Ͽ"), ("Hebrew", "֐-׿"), ("Thai", "฀-๿")]
+# everyday words that only show up in other languages written in the Latin alphabet
+_FOREIGN_WORDS = {
+    "Spanish": {"hola", "quiero", "cuánto", "cuanto", "cuesta", "necesito", "por", "favor", "gracias", "usted", "puede", "tejado",
+                "canalones", "limpiar", "hablar", "persona", "los", "las", "una", "el", "es", "está", "mi", "qué", "sí"},
+    "French": {"bonjour", "je", "voudrais", "vous", "votre", "vos", "merci", "combien", "parler", "une", "personne", "toit", "les",
+               "est", "pour", "avec", "oui", "s'il", "plaît", "horaires", "connaître", "suis", "nous"},
+    "German": {"hallo", "ich", "möchte", "sie", "bitte", "danke", "wie", "viel", "kostet", "dach", "dachrinne", "sprechen",
+               "mit", "einer", "nicht", "und", "ist", "das"},
+    "Portuguese": {"olá", "quero", "quanto", "custa", "obrigado", "obrigada", "você", "telhado", "falar", "pessoa", "não", "uma"},
+    "Polish": {"dzień", "dobry", "chcę", "ile", "kosztuje", "dach", "dziękuję", "proszę", "rozmawiać", "osobą", "jest", "nie"},
+    "Italian": {"ciao", "buongiorno", "vorrei", "quanto", "costa", "grazie", "tetto", "parlare", "persona", "per", "sono"},
+}
+_ENGLISH_WORDS = {"the", "is", "are", "you", "your", "my", "do", "can", "how", "what", "much", "need", "want", "and", "i",
+                  "a", "to", "for", "of", "roof", "gutter", "gutters", "please", "hello", "hi", "it", "we", "this", "that"}
+
+
+def foreign_language(text):
+    """-> the language a message is written in when it isn't English (a best guess, for an honest reply), else None."""
+    t = text or ""
+    letters = re.findall(r"[^\W\d_]", t)
+    if not letters:
+        return None
+    for name, rng in _SCRIPTS:
+        if len(re.findall(f"[{rng}]", t)) >= max(2, len(letters) // 2):
+            return name
+    words = re.findall(r"[^\W\d_][^\W\d_']*", t.lower())
+    if len(words) < 2 or sum(w in _ENGLISH_WORDS for w in words) >= 2:
+        return None
+    best = max(_FOREIGN_WORDS, key=lambda k: sum(w in _FOREIGN_WORDS[k] for w in words))
+    hits = sum(w in _FOREIGN_WORDS[best] for w in words)
+    return best if hits >= 2 and hits * 3 >= len(words) else None
+
+
+# ---------- work the business doesn't do ----------
+
+# other trades people ask a roofer about. Named on their own (no roofing word that would make it a roof job), they
+# are not ours: "do you repair boilers?" must not become "yes, we do roof repairs".
+_OTHER_TRADES = re.compile(
+    r"\b(boilers?|plumb(ing|er|ers)|central heating|radiators?|heat pumps?|air con(ditioning)?|electrician|electrics|rewir\w*|"
+    r"kitchens?|bathrooms?|showers?|toilets?|driveways?|patios?|fenc(e|es|ing)|decking|landscap\w*|garden(ing)?|plaster\w*|"
+    r"decorat\w*|painting|carpets?|flooring|damp[- ]?proof\w*|pest control|septic|"
+    r"windows? cleaning|double glazing|upvc windows|front doors?|garage doors?|loft conversions?|extensions?|swimming pools?)\b", re.I)
+_GENERIC_WORDS = {"roof", "roofs", "roofing", "work", "works", "service", "services", "installation", "installations",
+                  "install", "installing", "repair", "repairs", "panel", "panels", "job", "jobs", "system", "systems", "fitting"}
+
+
+def other_trade(text):
+    """-> the other trade named ('boilers'), when nothing in the message is roofing or guttering work."""
+    m = _OTHER_TRADES.search(text or "")
+    if not m or _specific_service(text):
+        return None
+    return m.group(0).lower()
+
+
+def excluded_in(text, not_offered):
+    """-> the business's "services NOT offered" entries this message names (["solar panels"]), most specific first.
+    "solar panels" matches "solar panel installation"; "commercial roofing" matches "commercial roofs"."""
+    items = not_offered if isinstance(not_offered, list) else [x.strip() for x in str(not_offered or "").split(",")]
+    low, hits = (text or "").lower(), []
+    for item in items:
+        words = re.findall(r"[^\W\d_]{3,}", str(item or "").lower())
+        if not words:
+            continue
+        key = [w for w in words if w not in _GENERIC_WORDS] or words
+        if len(key) == 1 and len(key[0]) <= 4 and key != words:
+            key = words                                 # "flat roofing": "flat" alone could be where they live
+        if all(re.search(rf"\b{re.escape(w[:max(4, len(w) - 3)])}", low) for w in key):
+            hits.append(str(item).strip())
+    return hits
+
+
+_NEGATED_CLAUSE = re.compile(r"^\W*(no,?\s*)?(i|we)\s+(do not|don'?t|dont|do\s+n'?t)\s+(want|need|require)\b"
+                             r"(?!\s+(to|you to)\s+(give|share|say|tell|provide|hand))[^.?!]*[.?!,]?\s*", re.I)
+
+
+def drop_negated(text):
+    """'I don't want a quote or a callback. What are your opening hours?' -> 'What are your opening hours?': what they
+    say they don't want shouldn't steer the answer. Only when something else is left to answer."""
+    t = (text or "").strip()
+    sentences = [s for s in re.split(r"(?<=[.!?])\s+", t) if s]
+    if len(sentences) < 2:
+        return t
+    kept = [s for s in sentences if not _NEGATED_CLAUSE.match(s)]
+    return " ".join(kept) if kept and len(kept) < len(sentences) else t
+
+
+def declines_contact(text):
+    """'I don't want a quote / a callback / you to call me': stop offering them."""
+    return bool(re.search(r"\b(do not|don'?t|dont|no)\b.{0,12}\b(want|need)?\b.{0,12}\b(quote|callback|call ?back|call me|"
+                          r"calls?|anyone to call|you to call|to be called)\b", text or "", re.I))
 
 
 # ---------- topic: which service, and what about it ----------
@@ -96,18 +240,31 @@ _ASPECTS = [
 _REFERS = re.compile(r"^\s*(and|also|what about|how about|same for|plus|then)\b|\b(it|that|this|them|those|one)\b", re.I)
 
 
-def service_in(text):
+_EXTRA = {"reroof": ["new roof", "whole roof", "roof replacement", "re-roof", "reroof"],
+          "gutter_cleaning": ["clean my gutter", "gutter clean", "clear my gutter", "gutters cleaned"],
+          "roof_repair": ["roof repair", "repair", "fix", "leak", "tiles", "slates", "shingles"]}
+
+
+def _specific_service(text):
+    """A service named by its own words ("gutter cleaning", "chimney"), not just "repair" / "fix"."""
     low = (text or "").lower()
     if re.search(r"\b(clean|clear|unblock|empty)\w* (out )?(my |the |our )?gutters?\b|\bgutters? (cleaned|cleared|unblocked)\b|"
                  r"\bgutters? (need|needs|want|wants) (a )?(clean|cleaning|clearing|clear out|unblocking)\b", low):
         return "gutter_cleaning"
-    extra = {"reroof": ["new roof", "whole roof", "roof replacement", "re-roof", "reroof"],
-             "gutter_cleaning": ["clean my gutter", "gutter clean", "clear my gutter", "gutters cleaned"],
-             "roof_repair": ["roof repair", "repair", "fix", "leak", "tiles", "slates", "shingles"]}
     for svc, (_label, _cat, kws) in pack.SERVICES.items():
-        if any(k in low for k in kws + [x for x in extra.get(svc, []) if " " in x]):
+        if any(k in low for k in kws + [x for x in _EXTRA.get(svc, []) if " " in x]):
             return svc
-    for svc, kws in extra.items():
+    return None
+
+
+def service_in(text):
+    svc = _specific_service(text)
+    if svc:
+        return svc
+    if _OTHER_TRADES.search(text or ""):     # "repair my boiler": the repair isn't a roof repair
+        return None
+    low = (text or "").lower()
+    for svc, kws in _EXTRA.items():
         if any(k in low for k in kws):
             return svc
     return None
@@ -138,6 +295,8 @@ def resolve(text, topic):
         return text
     if not refers and not (aspect in ("price", "duration", "lead_time", "warranty") and not svc) and not (svc and not aspect):
         return text
+    if not svc and _own_subject(text):
+        return text       # "Do you charge VAT?", "Does that include scaffolding?": a new question, not the last service again
     svc = svc or topic.get("service")
     aspect = aspect or (topic.get("aspect") if (now["service"] or _REFERS.search(text)) else None)
     if not svc or not aspect or (svc, aspect) == (now["service"], now["aspect"]):
@@ -145,6 +304,21 @@ def resolve(text, topic):
     if aspect == "offer" and now["aspect"] is None and not now["service"]:
         return text
     return question_for(svc, aspect) or text
+
+
+_FOLLOW_UP_WORDS = {"how", "much", "price", "prices", "cost", "costs", "charge", "charges", "rate", "rates", "expensive",
+                     "cheap", "quote", "long", "take", "takes", "last", "lasts", "job", "work", "soon", "quickly", "fast",
+                     "start", "come", "fit", "warranty", "guarantee", "guaranteed", "offer", "provide", "install", "clean",
+                     "repair", "fix", "handle", "cover", "roughly", "approximately", "about", "would", "will", "usually",
+                     "typically", "normally", "what", "and", "same", "one", "that", "this", "those", "them", "it", "else",
+                     "other", "again", "too", "also", "for", "then", "though", "does", "doing", "done", "costing"}
+
+
+def _own_subject(text):
+    """Does a short follow-up bring its own subject ("VAT", "scaffolding")? Then it isn't "the same again"."""
+    words = [w for w in re.findall(r"[a-z']{3,}", (text or "").lower())
+             if w not in _FOLLOW_UP_WORDS and w not in _NAME_STOP and not w.endswith("'s")]
+    return bool(words)
 
 
 _SHORT = {"reroof": "a new roof", "roof_repair": "a roof repair", "storm_insurance": "storm damage repairs",
@@ -167,15 +341,21 @@ _Q_START = r"(?:how|what|when|where|do|does|can|could|is|are|will|would|who|whic
 
 
 def split(text):
-    """-> the separate questions, or [text] when it's one. At most two; each must read like a question."""
+    """-> the separate questions, or [text] when it's one. Up to three ("Are you a human, what are your hours, and
+    how much is gutter cleaning?"); each must read like a question."""
     t = (text or "").strip()
     parts = [p.strip() for p in re.split(r"\?\s+(?=\w)", t) if p.strip()]
-    if len(parts) < 2:
-        m = re.search(rf"^(.{{8,}}?)\s*(?:,\s*)?\band\s+(?=(?:also\s+)?{_Q_START}\b)(.{{8,}})$", t, re.I)
-        parts = [m.group(1), m.group(2)] if m else [t]
-    parts = [re.sub(r"(?i)^(and|also|plus|oh and)[,\s]+", "", p.rstrip("?").strip()) + "?" for p in parts[:2]]
-    if len(parts) == 2 and all(len(p.split()) >= 3 for p in parts) and re.match(rf"(?i)(also\s+)?{_Q_START}\b", parts[1]) \
-            and (topic_of(parts[0])["aspect"] or topic_of(parts[0])["service"] or re.search(r"(?i)\b(cover|open|hours)\b", parts[0])):
+    if len(parts) < 2:      # "…, what are your hours, and how much…" / "… and do you cover Leeds?"
+        parts = [p.strip() for p in re.split(rf"\s*(?:,\s*(?:and\s+)?|\s+and\s+)(?=(?:also\s+)?{_Q_START}\b)", t, flags=re.I)
+                 if p.strip()]
+    parts = [re.sub(r"(?i)^(and|also|plus|oh and)[,\s]+", "", p.rstrip("?").strip()) + "?" for p in parts[:3]]
+    if len(parts) < 2 or not all(len(p.split()) >= 3 for p in parts):
+        return [t]
+    if not all(re.match(rf"(?i)(also\s+)?{_Q_START}\b", p) for p in parts[1:]):
+        return [t]
+    first = parts[0]
+    if topic_of(first)["aspect"] or topic_of(first)["service"] or re.search(r"(?i)\b(cover|open|hours|based|human|person|bot|ai)\b", first) \
+            or (len(parts) == 3 and re.match(rf"(?i){_Q_START}\b", first)):
         return parts
     return [t]
 
@@ -202,11 +382,15 @@ def looks_like_name(text):
     words = body.split()
     if not 0 < len(words) <= 4 or "?" in t:
         return None
-    if not all(re.fullmatch(r"[A-Za-z][A-Za-z'.-]*", w) for w in words):
+    if not all(NAME_WORD.fullmatch(w) for w in words):
         return None
     if any(w.lower().strip(".'") in _NAME_STOP for w in words):
         return None
     return " ".join(w[:1].upper() + w[1:] for w in words)
+
+
+# a word of a name in any alphabet: "José", "García", "O'Neil", "Anne-Marie", "李明", "محمد"
+NAME_WORD = re.compile(r"[^\W\d_](?:[^\W\d_]|[.'’-](?=[^\W\d_]))*\.?")
 
 
 _BYE = re.compile(r"^\s*(ok(ay)?[\s,!.]*)?(thanks?( you)?|cheers|ta)?[\s,!.]*(bye|goodbye|good bye|see (you|ya)|that'?s (all|it)|"

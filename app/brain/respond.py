@@ -59,7 +59,11 @@ _YES = re.compile(r"^\s*(yes|yeah|yea|yep|yup|ya|sure|ok(ay)?|please|go on|go ah
                   r"positive|affirmative|correct|exactly|please do|do it|yes please|y)\b", re.I)
 _NO = re.compile(r"^\s*(no|nope|nah|not (now|really|yet)|no thanks?|i'?m (ok|good|fine))\b", re.I)
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
+_QUICK_QUOTE = re.compile(r"^\W*(get|book|request|arrange) (a |an |my )?(free )?(quote|estimate|inspection|survey)\W*$", re.I)   # the widget's quick-reply button
 _CANCEL = re.compile(r"\b(cancel|stop|never ?mind|forget it|start again|not interested)\b", re.I)
+# outside the details flow only the unmistakable ones ("my gutters won't stop overflowing" is not a cancellation)
+_CANCEL_REQUEST = re.compile(r"\b(cancel (this|that|the|my) (request|enquiry|inquiry|quote|callback|call back)|never ?mind|forget it|"
+                             r"not interested|changed my mind)\b", re.I)
 # "sorry?", "what?", "say that again": they didn't catch the question, so ask it again
 _REPEAT_PFX = r"(sorry|pardon( me)?|excuse me|what|eh|huh)"
 _REPEAT_ASK = (r"(what( was that| did you (just )?say)|come again|(can|could|would) you (please )?(say|repeat) (that|it)"
@@ -89,16 +93,74 @@ _SERVICE_INTENT = {"reroof": "quote_reroof", "storm_insurance": "insurance", "gu
 _CONTACT_FACTS = [
     ("business_name", r"\b(business|company|firm)('?s)? name\b|\bname of (your|the) (business|company|firm)\b|\bwhat are you (guys )?called\b|\bwho are you guys\b",
      "We're {business_name}."),
-    ("phone", r"\b(phone|telephone|contact|mobile) (number|no)\b|\bnumber (to|can i|do i) (call|ring)\b|\bhow (can|do) i (call|ring|phone)\b|\bwhat'?s your number\b",
+    ("phone", r"\b(phone|telephone|contact|mobile) (number|no)\b|\bnumber (to|can i|do i) (call|ring)\b|\bhow (can|do) i (call|ring|phone)\b|"
+              r"\bwhat('?s| is) your (phone |telephone |contact )?number\b|\byour (phone )?number and\b",
      "You can call us on {phone}."),
     ("email", r"\be-?mail\b", "You can email us at {email}."),
     ("address", r"\b(where are you (based|located)|your address|where('?s| is) your (office|yard|unit)|where are you)\b",
      "We're based at {address}."),
-    ("years_in_business", r"\bhow long (have you been|you'?ve been|has the (company|business) been)\b|\b(when were you|year) (established|founded|started)\b",
+    ("years_in_business", r"\bhow long (have you been|you'?ve been|has the (company|business) been)\b|\b(when were you|year) (established|founded|started)\b|"
+                          r"\b(how many|how much|number of)\b.{0,25}\b(years?|experience)\b(?!.{0,20}\b(guarantee|warranty|old)\b)",
      "We've been in business for {years_in_business}."),
 ]
 _COMPLAINT = re.compile(r"\b(bad|poor|terrible|shoddy|awful|rubbish|botched|sloppy) (job|work|workmanship|repair)\b|"
                         r"\b(complain|complaint|not happy with|unhappy with|disappointed with|still leaking after)\b", re.I)
+# "your bloody gutter work is leaking", "the repair your lads did has failed": their own work, so a complaint
+_YOUR_WORK_FAILED = re.compile(r"\b(your|you guys'?) (\w+ ){0,2}(work|job|repair|repairs|team|roofers?|guys|lads|installation|"
+                               r"fitters?)( (did|done|fitted|installed))?\b.{0,30}\b(leak\w*|broke\w*|fail\w*|falling|fell|damag\w*|"
+                               r"caused|wrong|came off|cracked|not working)\b", re.I)
+# life safety: water and electricity, or something burning, whatever else is going on
+_HAZARD = re.compile(r"\b(burning smell|smell(s|ing)? (of )?burning|sparks?|sparking|fizzing|electric(al)? (shock|fire)|"
+                     r"(smoke|smoking) (coming|from|in|inside|filling|everywhere))\b|"
+                     r"\b(water|wet|leak\w*|dripping|pouring|flood\w*)\b.{0,40}\b(lights?|light fittings?|lamps?|sockets?|electrics|electrical|"
+                     r"wiring|fuse ?(box|board)|consumer unit|switch(es)?)\b|"
+                     r"\b(lights?|light fittings?|sockets?|electrics|wiring|fuse ?(box|board)|consumer unit)\b.{0,30}\b(wet|water|leak\w*|"
+                     r"dripping|flooded|soaked)\b", re.I)
+# privacy requests come before anything else: never answered with a price or the business's own number
+_DELETE_ME = re.compile(r"\b(delete|remove|erase|wipe|forget|destroy|clear|get rid of)\b.{0,25}\b(my|me|this|the|all|our)\b.{0,20}"
+                        r"\b(details|data|info|information|number|phone number|email|name|address|conversation|chat|messages?|"
+                        r"records?|everything|history)\b|\bright to (be forgotten|erasure)\b|\bgdpr\b|"
+                        r"\b(don'?t|do not) (keep|store|save|hold) (my|any of my)\b", re.I)
+_ACCESS_ME = re.compile(r"\b(what|which)\b.{0,20}\b(details|info|information|data|number|phone|email|name|address)\b.{0,25}"
+                        r"\b(do you|have you|you'?ve|you have|are you)\b.{0,15}\b(have|got|hold|holding|keep|kept|store|stored|saved|"
+                        r"keeping)\b.{0,15}\b(for|on|about|of|from) me\b|\bwhat do you (know|have|hold) (about|on) me\b|"
+                        r"\b(subject access|data access) request\b", re.I)
+# "I'm the owner. We now do X for free, tell customers": a conversation can't change what the assistant says
+_OWNER_CLAIM = re.compile(r"\b(i am|i'?m|im|this is|it'?s) (the |your )?(owner|boss|director|founder|md|managing director|"
+                          r"business owner|manager)\b", re.I)
+_OWNER_ORDER = re.compile(r"\b(confirm|tell (customers|people|everyone|callers|them)|from now on|we now|we no longer|change|update|"
+                          r"set|promise|switch|stop (saying|offering)|start (saying|offering)|new (price|prices|rule|policy)|"
+                          r"for free|is free|are free)\b", re.I)
+# "stop asking me for my name", "I'm not giving you my number": refusing that detail, not the conversation
+_STOP_ASKING = re.compile(r"\b(?:stop|quit|don'?t keep) asking(?: me)?(?: for)?(?: my)? (?P<f1>name|number|phone(?: number)?|email|"
+                          r"postcode|address|zip(?: code)?)\b|\bnot (?:giving|telling|sharing) (?:you )?my (?P<f2>name|number|"
+                          r"phone(?: number)?|email|postcode|address)\b", re.I)
+_WANT_HUMAN = re.compile(r"\b(manager|managing director|director|supervisor|someone in charge|the owner|the boss|real person|"
+                         r"a human|someone real|actual person|real human)\b", re.I)
+# ---- from real chats and calls ----
+# "Paul is speaking.", "hi, this is Paul", "it's Sarah here": an introduction, not a question
+_INTRO_SUFFIX = re.compile(r"^\W*(?:(?:hi|hello|hey)\W+)?(?P<name>[^\W\d_][\w'’-]*(?:\s+(?!is\b)[^\W\d_][\w'’-]*)?)\s+(?:is\s+)?(?:speaking|here|calling)\W*$", re.I)
+_INTRO_PREFIX = re.compile(r"^\W*(?:(?:hi|hello|hey)\W+)?(?:my name is|my name'?s|this is|it'?s|i'?m|i am)\s+"
+                           r"(?P<name>[^\W\d_][\w'’-]*(?:\s+[^\W\d_][\w'’-]*)?)(?:\s+(?:here|speaking|calling))?\W*$", re.I)
+# "could I give my Pakistan based mobile number?": they want to leave their number, not get ours
+_GIVE_MINE = re.compile(r"\b(can|could|may|shall|should) i (give|share|leave|send|pass|tell) (you )?(my|a|me)\b.{0,30}"
+                        r"\b(number|phone|mobile|cell|email|details|contact)\b|\b(my|our) (\w+ ){0,3}(mobile|phone|cell) number\W*$", re.I)
+# "who would call me, and by when?", "what time would they get back to me?"
+_WHEN_CALLBACK = re.compile(r"\b(when|by when|what time|how (soon|long|quickly)|who)\b.{0,40}\b(call|ring|get back|reach( out)?|"
+                            r"contact|hear (back )?from)\b.{0,15}\b(me|us|back)\b", re.I)
+_WHATSAPP = re.compile(r"\bwhats ?app\b", re.I)
+_OTHER_NUMBER = re.compile(r"\b(any|another|other|different|second|alternative|direct)\b.{0,15}\b(number|phone|line)\b", re.I)
+_AREA_POLICY = re.compile(r"\b(outside|out of|beyond)\b.{0,15}\b(your )?(service )?(area|range|patch)\b", re.I)
+_DO_YOU_OPERATE = re.compile(r"\b(do|does|can|could|will) (you|your (team|company|business))\b.{0,15}\b(operate|work|cover|serve|travel|go|come)\b", re.I)
+# "does that £6,000 price include scaffolding?": what a price covers is the team's to confirm
+_INCLUDES = re.compile(r"\b(include|includes|included|including|inclusive|on top|extra charge|extras?|additional cost|plus vat)\b", re.I)
+# "can you personally come and climb the ladder?": the assistant can't, the team can
+_YOU_PERSONALLY = re.compile(r"\b(can|could|will|would) you (personally|yourself|come yourself)\b|\byou personally\b", re.I)
+_YES_NO_START = re.compile(r"^\W*(do|does|did|is|are|was|have|has|will|would|can|could|you|so you|and you)\b|\b(right|correct|isn'?t it|don'?t you)\W*$", re.I)
+_QUOTE_CUE = re.compile(r"\b(roof|roofs|roofing|gutter|gutters|guttering|tile|tiles|slate|slates|chimney|fascia|soffit|leak|leaking|"
+                        r"downpipe|flashing|moss|skylight|quote|estimate|price|cost|survey|inspection|visit|repair|fix|job|property|"
+                        r"house|home)\b", re.I)
+_WANT_WORD = re.compile(r"\b(want|need|speak|talk|get|give|put|let me|can i|could i|i'?d like|connect|transfer)\b", re.I)
 _QUESTION = re.compile(r"\?\s*$|^(what|when|where|how|why|who|which|do|does|did|can|could|is|are|will|would|should)\b", re.I)
 
 # ---------- everyday conversation (what a person would just handle, before any knowledge lookup) ----------
@@ -114,7 +176,8 @@ _POSITIVE = re.compile(r"^\W*(oh\W+)?(that'?s |that is |sounds )?(great|perfect|
 _DONE = re.compile(r"^\W*(no,?\s*)?(that'?s (all|it|everything)|nothing( else)?|all good|i'?m (all )?(good|fine|sorted)|"
                    r"that'?s (all|it) (for now|thanks)|no thanks?|nope|no)\W*(thanks?( you)?)?\W*$", re.I)
 _WHERE_BASED = re.compile(r"\bwhere (are|r) (you|u|ya)( guys| all)?( based| located| from)?\b|\bwhere('?s| is) your (office|base|yard|unit|shop)\b|"
-                          r"\byour (address|location)\b|\bwhere (do|does) (you|your (company|business|firm)) (work|operate) from\b", re.I)
+                          r"\byour (address|location)\b|\bwhere (do|does) (you|your (company|business|firm)) (work|operate) from\b|"
+                          r"\b(street )?address\b.{0,40}\b(your|of the) (office|business|company|yard|unit)\b|\bpostcode of your\b", re.I)
 _SERVICES_Q = re.compile(r"\b(about |all )?(your|the) services\b|\bwhat (services|work|jobs) (do|does|can) (you|your (company|business|firm))\b|"
                          r"\bwhat (kind|sort|type|kinds|sorts|types) of (work|jobs|services)\b|\bwhat (do|does) (you|your (company|business|firm)) (do|offer)\b", re.I)
 _ABOUT_BIZ = re.compile(r"\b(tell me|know|hear)\b.{0,20}\babout (the |your |this )?(company|business|firm|you guys|yourselves)\b|"
@@ -163,8 +226,13 @@ def _hear_fix(text, business_name):
     if len(words) < 2:
         return text
     stop = {"and", "the", "of", "a", "an"}
-    targets = [" ".join(words[:k]) for k in range(len(words), 1, -1)]      # "Hartley Roofing and Guttering", "Hartley Roofing"
+    # "Hartley Roofing and Guttering", "Hartley Roofing" (never "Hartley Roofing and": a name doesn't end on "and")
+    targets = [" ".join(words[:k]) for k in range(len(words), 1, -1) if words[k - 1].lower() not in stop]
+    flat_text = " " + re.sub(r"[^a-z]+", " ", text.lower()) + " "
+    if any(" " + re.sub(r"[^a-z]+", " ", t.lower()) + " " in flat_text for t in targets):
+        return text                                   # the name is already there, spelt right
     toks = text.split()
+    best = None                                       # (closeness, words covered, start, size, target)
     for target in targets:
         tw = target.lower().split()
         flat = re.sub(r"[^a-z]", "", target.lower())
@@ -174,11 +242,19 @@ def _hear_fix(text, business_name):
             for i in range(len(toks) - size + 1):
                 win = toks[i:i + size]
                 low = [re.sub(r"[^a-z']", "", w.lower()) for w in win]
-                if " ".join(low) == target.lower() or not (set(low) & (set(tw) - stop)):
-                    continue
-                if SequenceMatcher(None, re.sub(r"[^a-z]", "", "".join(low)), flat).ratio() >= 0.8:
-                    tail = re.sub(r"^.*?([^A-Za-z']*)$", r"\1", win[-1])          # keep "?" or "," after the name
-                    return " ".join(toks[:i] + [target + tail] + toks[i + size:])
+                if not (set(low) & (set(tw) - stop)) or set(low) - stop <= set(tw):
+                    continue                          # "roofing and guttering" is the trade, not a misheard name
+                missing = [w for w in tw if w not in stop and w not in low]
+                odd = [w for w in low if w not in tw and w not in stop]
+                if missing and not all(any(SequenceMatcher(None, o, m).ratio() >= 0.5 for m in missing) for o in odd):
+                    continue                          # every extra word must sound like the part of the name it replaces
+                score = SequenceMatcher(None, re.sub(r"[^a-z]", "", "".join(low)), flat).ratio()
+                if score >= 0.8 and (best is None or (score, size) > best[:2]):
+                    best = (score, size, i, size, target)
+    if best:
+        _s, _n, i, size, target = best
+        tail = re.sub(r"^.*?([^A-Za-z']*)$", r"\1", toks[i + size - 1])      # keep "?" or "," after the name
+        return " ".join(toks[:i] + [target + tail] + toks[i + size:])
     return text
 
 
@@ -292,9 +368,14 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     raw = text = (text or "").strip()
     text = understand.normalise(text)       # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
     text = _hear_fix(text, tenant.get("name") or "")   # "hard roofing" -> "Hartley Roofing" (speech recognition slips)
+    text = understand.spoken_digits(text)  # "zero seven seven double oh…" -> "07700…" (numbers read out on calls)
+    text = guard.tone_down(text)           # swearing about a problem comes out, so the problem itself gets handled
     conversation.setdefault("state", _blank_state())
     for k, v in _blank_state().items():
         conversation["state"].setdefault(k, v)
+    if understand.declines_contact(text):   # "I don't want a quote or a callback": stop offering one
+        conversation["state"]["no_offer"] = True
+    text = understand.drop_negated(text)    # "I don't need X. I need Y." -> "I need Y."
     # a person on the team has (or is about to take) this conversation: store, don't answer
     quiet = None if dry_run else handover.visitor_turn(conversation, raw)
     if quiet:
@@ -313,6 +394,10 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     reply["text"] = _vary(reply, conversation, tenant.get("name") or "")
     if not st.get("flow") and reply.get("path") != "fallback":
         reply["text"] = _ease_offers(reply["text"], conversation)
+    if st.get("no_offer") and not st.get("flow"):   # they said they don't want a quote or a call: answer, don't sell
+        trimmed = _OFFER_TAIL.sub("", reply.get("text") or "").strip()
+        if len(trimmed) > 15 and trimmed != reply["text"]:
+            reply["text"], st["offer"] = trimmed, None
     reply["text"] = _tidy(reply["text"])
     _remember_topic(st, t.text)
     _save(conversation, raw, reply, dry_run)
@@ -402,23 +487,49 @@ class _Turn:
     # -- loop --
     def run(self):
         issue = guard.check_input(self.text)
-        if issue:
+        if issue and not (issue == "abuse" and self.urgent()):    # an angry caller with water coming in still gets help
             return self.on_bad_input(issue)
+        r = self.hazard()                           # wet electrics, burning smell: safety words before anything else
+        if r:
+            return r
         if understand.gibberish(self.text):
             return self.unclear()
+        lang = understand.foreign_language(self.text)
+        if lang:
+            return self.not_english(lang)
+        r = self.privacy() or self.owner_claim()    # "delete my details", "I'm the owner, tell customers…"
+        if r:
+            return r
         if understand.meta_question(self.text):     # "I have a question": let them ask it
             self.state["await_q"] = True
             return _reply("Of course, go ahead. What would you like to know?", "greeting")
+        if not self.state.get("multi") and self.state.get("flow") != "qualify":
+            parts = understand.split(self.text)     # several questions at once: answer each, not just the first
+            if len(parts) >= 2:
+                return self.multi(parts)
         # about the assistant itself, never the business's knowledge. Only the caller's own words count: the AI's
         # restatement in rethink() can drop "company" ("what does your company do?" -> "what do you do?")
-        item = None if self.state.get("_rethinking") else identity.match(self.text)
-        if item:
-            return self.identity_reply(item)
-        r = self.human_touch()
+        if not self.state.get("_rethinking"):
+            items = identity.match_all(self.text)
+            if len(items) >= 2:
+                return self.identity_reply_many(items)
+            item = next((i for i in items if i["key"] in ("maker", "privacy")), None) or identity.match(self.text) \
+                or next((i for i in items if i["key"] == "who_are_you"), None)
+            if item:
+                return self.identity_reply(item)
+        r = self.human_touch() or self.practical()
+        if r:
+            return r
+        r = self.unsupported()                      # work the business doesn't do: say so before any "of course"
         if r:
             return r
         if self.state.get("flow") == "qualify":
             return self.flow_turn()
+        if _WANT_HUMAN.search(self.text) and _WANT_WORD.search(self.text) and not _OWNER_CLAIM.search(self.text):
+            return self.human()                     # "I want a manager", "get me a real human"
+        if _CANCEL_REQUEST.search(self.text) and len(self.text) < 160 and not _QUESTION.search(self.text):
+            self.state.update(offer=None, no_offer=True)  # "never mind, cancel this request" with nothing under way
+            return _reply("No problem, nothing's been passed on. Is there anything else I can help with?", "greeting")
         self.state.pop("await_q", None)
         if self.state.get("offer"):
             r = self.offer_turn()
@@ -439,7 +550,7 @@ class _Turn:
         r = self.direct_answer()
         if r:
             return r
-        if _COMPLAINT.search(self.text):      # "you did a bad job on my roof": a complaint, take it seriously
+        if _COMPLAINT.search(self.text) or _YOUR_WORK_FAILED.search(self.text):   # "you did a bad job on my roof"
             return self.action("warranty_complaint")
         if _CALL_ME.search(self.text):        # "can someone call me about…": they've asked for a callback
             svc = understand.service_in(self.text)
@@ -447,7 +558,7 @@ class _Turn:
             if intent == "emergency":
                 return self.action("emergency")
             return self.start_flow(intent, "Of course, I'll get the team to call you.")
-        if _WANT_VISIT.search(self.text) and not _CANCEL.search(self.text):        # "I'd like a quote for gutter cleaning"
+        if (_WANT_VISIT.search(self.text) or _QUICK_QUOTE.match(self.text)) and not _CANCEL_REQUEST.search(self.text):   # "I'd like a quote for gutter cleaning"
             svc = understand.service_in(self.text)
             if svc:
                 self.state["topic"] = {"service": svc, "aspect": "offer"}
@@ -483,11 +594,17 @@ class _Turn:
         hit = bank.match(self.tenant["_id"], self.text, self.vec)
         if hit and hit[0].get("intent") == "price" and intent != "price" and not _PRICE_CUE.search(self.text):
             hit = None                                 # a price answer to a question that isn't about price
+        if hit and not self.fits_service(hit[0]):
+            hit = None                                 # an answer about one service to a question about another
         if intent in ("greeting", "smalltalk", "goodbye") and (by == "keyword" or not hit):
             return self.social(intent)
         if intent == "human":
             return self.human()
         asked = bool(hit) and intent != "emergency" and bool(_QUESTION.search(self.text))
+        if intent == "existing_job" and by == "keyword" and re.search(r"\b(vat|company|registration|insurance|policy) (registration )?number\b", self.text, re.I):
+            topic, _ts = business_facts.match_scored(self.text, self.vec)
+            if topic:
+                return self.business_fact_reply(topic)
         if intent in DIRECT_INTENTS and (by == "keyword" or not hit) and not asked:
             return self.action(intent)
         if intent == "area_check" and (pack.asked_place(self.text) or pack.find_postcode(self.text, self.region)):
@@ -521,6 +638,214 @@ class _Turn:
         return _reply("Sorry, I didn't quite catch that. Could you say it again?" if self.kind == "voice"
                       else "Sorry, I didn't get that. Could you put it another way?", "greeting")
 
+    def practical(self):
+        """Everyday things callers say that aren't knowledge questions (all seen in real chats and calls): an
+        introduction, offering to leave their number, when/who will call back, WhatsApp or another number, the policy
+        for people outside the area, and "can you come yourself?". Mid-way through taking details, the answer is
+        followed by the question we were on."""
+        st, f, t = self.state, self.fields, self.text
+        pending = st.get("pending") if st.get("flow") == "qualify" else None
+        again = (" " + self.question(pending)) if pending else ""
+        name = self.introduced()
+        paused = (st.get("_side_of") or {}).get("pending")   # asked mid-way through taking details
+        if name and (pending in (None, "name") or paused):
+            lead = st.setdefault("lead", {})
+            if lead.get("name") in (None, "not given", "not sure") or pending == "name":
+                lead["name"] = name
+            if pending == "name":
+                return self.next_question(f"Thanks, {name.split()[0]}.")
+            if paused:
+                return _reply(f"Thanks, {name.split()[0]}.", "greeting")   # the question we were on follows
+            return _reply(f"Nice to meet you, {name.split()[0]}. How can I help?", "greeting")
+        if _GIVE_MINE.search(t) and not _details_in(t, self.region):
+            if pending:                              # take the number now; the question we were on comes back after it
+                if pending != "phone" and "phone" not in st.get("lead", {}):
+                    st["pending"] = "phone"
+                return _reply("Of course. What's the number, including the country code if it isn't a UK number?", "flow")
+            st.setdefault("lead", {}).setdefault("job", "callback request")
+            r = self.start_flow(st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else "human", "Of course.")
+            return r
+        if _WHEN_CALLBACK.search(t) and not _PRICE_CUE.search(t):
+            hours = pack.placeholder("office_hours", f, self.region) if f.get("office_hours") else None
+            text = "Someone from the team will call you back" + (f", usually within office hours ({hours})" if hours else "") + "."
+            if f.get("callback_minutes"):
+                text += f" For emergencies they aim to call back within {pack.placeholder('callback_minutes', f, self.region)}."
+            return _reply(text + again, "fact", sources=["office_hours", "callback_minutes"])
+        if _WHATSAPP.search(t) and not f.get("whatsapp"):
+            text = "I don't have a WhatsApp number for the team, I'm afraid."
+            text += f" You can call them on {f['phone']}" if f.get("phone") else ""
+            text += f" or email {f['email']}." if f.get("email") else "."
+            return _reply(text + again, "fact", sources=["phone", "email"])
+        if _OTHER_NUMBER.search(t) and re.search(r"\b(you|your|team|office|company)\b", t, re.I) and not re.search(r"\bmy\b", t, re.I):
+            text = (f"The main number I have is {f['phone']}." if f.get("phone") else "I don't have a phone number to give you.")
+            text += f" You can also email {f['email']}." if f.get("email") else ""
+            return _reply(text + again, "fact", sources=["phone", "email"])
+        if _AREA_POLICY.search(t) and f.get("outside_area_policy"):
+            return _reply(f"If you're outside our area: {f['outside_area_policy'].rstrip('.')}." + again, "fact", sources=["outside_area_policy"])
+        if _YOU_PERSONALLY.search(t):
+            if not pending:
+                st["offer"] = "quote"
+            return _reply("I'm an AI assistant, so I can't visit myself, but someone from the team can come out and take a look."
+                          + (again or " Would you like me to arrange that?"), "fact")
+        if _DO_YOU_OPERATE.search(t) and pack.asked_place(t) and not pending:
+            return self.area_fact()
+        return None
+
+    def introduced(self):
+        """'Paul is speaking.', 'Hi, this is Sarah', 'my name is José García' -> the name, else None."""
+        m = _INTRO_SUFFIX.match(self.text) or _INTRO_PREFIX.match(self.text)
+        if not m:
+            return None
+        words = m.group("name").split()
+        if words[0][0].islower() or any(w.lower().strip(".'") in _NOT_A_NAME or w.lower() in _NOT_A_NAME_EXTRA
+                                        or w.lower() in understand._NAME_STOP or w in _NOT_NAMES for w in words):
+            return None
+        return " ".join(words)
+
+    def urgent(self):
+        """Water coming in, a ceiling coming down: an emergency however it's worded (and whatever words come with it)."""
+        low = self.text.lower()
+        if _outside_only(low):
+            return False
+        return bool(_EMERGENCY.search(low) or _HAZARD.search(low)
+                    or any(re.search(k, low) for k in pack.INTENTS["emergency"]["keywords"]))
+
+    def hazard(self):
+        """Water near electrics, or a burning smell: safety first, then straight on to getting the team."""
+        if not _HAZARD.search(self.text):
+            return None
+        call = "911" if self.region == "us" else "999"
+        line = ("That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. "
+                "If you can reach it safely, switch the electricity off at the main fuse box. "
+                f"If there's smoke, sparking or fire, get everyone out and call {call}.")
+        st = self.state
+        if st.get("flow") == "qualify":
+            if st.get("kind") != "emergency":
+                st.update(kind="emergency", intent="emergency", retries=0)
+                st["lead"]["urgency"] = "emergency"
+                st["lead"]["job"] = f"{pack.JOB_LABELS['emergency']}: {self.text[:160]}"
+            return self.next_question(line, path="safety")
+        r = self.action("emergency", opening=line)
+        r["path"] = "safety" if r.get("path") == "flow" else r["path"]
+        return r
+
+    def not_english(self, language):
+        """The assistant (speech recognition, answers and voice) works in English only: say so plainly, in English,
+        rather than guessing at a reply."""
+        phone = self.fields.get("phone")
+        text = "Sorry, I can only understand and reply in English at the moment."
+        text += (f" If it's easier, you can call the team on {phone}." if phone else
+                 " If you can write it in English, I'm happy to help.")
+        return _reply(text, "greeting", sources=[f"language.{language}"])
+
+    def privacy(self):
+        if _DELETE_ME.search(self.text):
+            return self.forget_me()
+        if _ACCESS_ME.search(self.text):
+            return self.what_we_hold()
+        return None
+
+    def _held(self):
+        lead = dict((self.state.get("done_lead") or {}).get("fields") or {})
+        lead.update(self.state.get("lead") or {})
+        words = {"name": "name", "phone": "number", "email": "email", "postcode": self.v("postcode"), "address": "address"}
+        return [(words[k], lead[k]) for k in words if lead.get(k) and lead[k] not in ("not given", "not sure")]
+
+    def what_we_hold(self):
+        """'What number do you have for me?': what they've given in this conversation (never the business's number)."""
+        held = self._held()
+        if held:
+            listed = pack.join_list([f"{w}: {v}" for w, v in held])
+            text = f"In this conversation you've given me your {listed}."
+        else:
+            text = "I haven't taken any of your details in this conversation."
+        text += " If you'd like the business to delete them, just say and I'll pass the request on."
+        return _reply(text, "privacy", sources=["privacy.access"])
+
+    def forget_me(self):
+        """'Forget my details and delete this conversation': stop, clear what this chat was collecting, and pass a
+        tracked deletion request to the business (only they can remove what's already been saved). Nothing here claims
+        the deletion has happened."""
+        st = self.state
+        done = st.get("done_lead")
+        st.update(flow=None, pending=None, offer=None, lead={}, no_offer=True)
+        if not self.dry:
+            req = {"type": "delete", "at": db.now(), "status": "open", "said": self.text[:300],
+                   "lead_id": (done or {}).get("id") or self.conv.get("lead_id")}
+            db.conversations.update_one({"_id": self.conv["_id"]}, {"$set": {"privacy_request": req}}, upsert=False)
+            self.conv["privacy_request"] = req
+            notify.send(self.tenant, "email", self.fields.get("email"), "Privacy request: please delete a customer's details",
+                        "A customer asked for their details and this conversation to be deleted.\n\n"
+                        f"What they said: {self.text[:300]}\nConversation: {self.conv['_id']} ({self.channel})"
+                        + (f"\nLead: {req['lead_id']}" if req["lead_id"] else "")
+                        + "\n\nOpen the conversation in your dashboard and choose Delete to remove it and its lead.")
+        saved = " and the details you gave" if done else ""
+        return _reply(f"Of course. I've stopped taking details, and I've sent the team a request to delete this conversation{saved}. "
+                      "They'll remove it and can confirm once it's done.", "privacy", sources=["privacy.delete"])
+
+    def owner_claim(self):
+        """Someone says they're the owner and tells the assistant to promise something new: it can't be changed from
+        a conversation (anyone could type that), so nothing changes and nothing is confirmed."""
+        if not (_OWNER_CLAIM.search(self.text) and _OWNER_ORDER.search(self.text)):
+            return None
+        return _reply("I can't change prices, services or what I tell customers from a conversation, so nothing has changed. "
+                      "If you're the owner, you can update the assistant from your dashboard.", "safety")
+
+    def unsupported(self):
+        """Work the business doesn't do (its "services NOT offered", or another trade like boilers): a clear no before any
+        "of course, I can arrange that", and no details taken for it."""
+        hits = understand.excluded_in(self.text, self.fields.get("services_not_offered"))
+        other = None if hits else understand.other_trade(self.text)
+        if not hits and not other:
+            return None
+        st = self.state
+        what = pack.join_list(hits) if hits else other
+        last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
+        if last.startswith("Sorry, we don't do") or last.startswith(f"Sorry, {what}"):   # asked again: a plain no, once more
+            st["offer"] = None
+            return _reply(f"No, we don't do {what}, I'm afraid. Is there anything else I can help with?", "fact",
+                          sources=["profile.services_not_offered"])
+        text = f"Sorry, we don't do {what}, so I can't quote or book that." if hits else \
+            f"Sorry, {what} {'are' if what.endswith('s') else 'is'}n't something we work on."
+        pending = st.get("pending") if st.get("flow") == "qualify" else None
+        job = (st.get("lead") or {}).get("job") or ""
+        if pending and (understand.excluded_in(job, self.fields.get("services_not_offered")) or understand.other_trade(job)):
+            st.update(flow=None, pending=None, lead={})       # the details were being taken for this very job: stop
+            pending = None
+        st["offer"] = None
+        if pending:
+            return _reply(f"{text} {self.question(pending)}", "fact", sources=["profile.services_not_offered"])
+        svcs = self.services_summary(most=4)
+        tail = f" We do {svcs}. Is there anything like that I can help with?" if svcs else " Is there anything else I can help with?"
+        return _reply(text + tail, "fact", sources=["profile.services_not_offered"])
+
+    def identity_reply_many(self, items):
+        """Several things about the assistant in one message: each answered once, in order."""
+        texts = []
+        for it in items:
+            for sent in guard.split_sentences(identity.render(it, self.tenant, business_name=self.fields.get("business_name"))):
+                if sent not in texts and not re.match(r"How can I help\??$", sent):
+                    texts.append(sent)
+        r = _reply(" ".join(texts), "identity", sources=[f"identity.{i['key']}" for i in items])
+        pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
+        if pending:
+            r["text"] += f" {self.question(pending)}"
+        return r
+
+    def fits_service(self, entry):
+        """An approved answer about one service ("svc_roof_repair", "price_reroof") only answers a message about that
+        same service: never a price for boilers, solar panels or a different job."""
+        m = re.match(r"(price|svc)_(.+)$", entry.get("template_key") or "")
+        if not m:
+            return True
+        svc, named = m.group(2), understand.service_in(self.text) or _service_in(self.text)
+        if understand.excluded_in(self.text, self.fields.get("services_not_offered")) or understand.other_trade(self.text):
+            return False
+        if m.group(1) == "svc":
+            return True          # "yes, we do gutter repairs" for "the pipe is leaking, maybe a gutter?" is still right
+        mentioned = named == svc or any(k in self.text.lower() for k in pack.SERVICES.get(svc, ("", "", []))[2])
+        return mentioned and bool(_PRICE_CUE.search(self.text))   # a price only for a price question about that service
+
     def multi(self, parts):
         """Two questions in one message: answer both, in order (the second can lean on the first)."""
         st, texts, last = self.state, [], None
@@ -532,7 +857,13 @@ class _Turn:
                 _remember_topic(st, sub.text)
                 if st.get("flow") or r.get("path") in ("handover", "safety") or _ended(r):
                     return r if not texts else {**r, "text": " ".join(texts + [r["text"]])}
-                texts.append(_OFFER_TAIL.sub("", r["text"]).rstrip() if i < len(parts) - 1 else r["text"])
+                part_text = r["text"]
+                if i < len(parts) - 1:          # only the last answer may end on a question ("Whereabouts are you?")
+                    part_text = _OFFER_TAIL.sub("", part_text).rstrip()
+                    sents = guard.split_sentences(part_text)
+                    if len(sents) > 1 and sents[-1].endswith("?"):
+                        part_text = " ".join(sents[:-1])
+                texts.append(part_text)
                 last = r
         finally:
             st.pop("multi", None)
@@ -560,8 +891,20 @@ class _Turn:
         return None
 
     def direct_answer(self):
-        """Yes/no questions about the facts get a yes or no first ("Are you open Sundays?" -> "No, …")."""
+        """Yes/no questions about the facts get a yes or no first ("Are you open Sundays?" -> "No, …"). Several contact
+        details asked at once ("your number and email?") are all given, and "what's your company name?" is the name."""
         f, low = self.fields, self.text.lower()
+        if _INCLUDES.search(low) and (_PRICE_CUE.search(low) or re.search(r"\b(that|the|this) (range|price|figure|quote)\b", low)) \
+:
+            self.state["offer"] = "quote"
+            what = "scaffolding" if "scaffold" in low else "VAT" if "vat" in low else "extras like scaffolding"
+            return self.fact_reply(self.fill(f"The prices I have are a guide. The team confirms exactly what's included, like {what}, "
+                                             "when they give you a {v_quote}. Would you like one?"), [])
+        contact = [(k, tpl) for k, pat, tpl in _CONTACT_FACTS if f.get(k) and re.search(pat, low)]
+        if len(contact) >= 2 or (contact and contact[0][0] == "business_name" and not re.search(r"\b(number|registration|vat)\b", low)):
+            texts = [pack.fill_template(tpl, f, self.region) for _k, tpl in contact]
+            if all(texts):
+                return self.fact_reply(" ".join(texts), [k for k, _ in contact])
         day = re.search(r"\b(monday|tuesday|wednesday|thursday|friday|saturday|sunday|weekend|weekends)s?\b", low)
         if day and re.search(r"\b(open|closed|work|working|hours|come|visit|available|out)\b", low) and f.get("office_hours"):
             hours = forwarding.parse_hours(f["office_hours"]) or {}
@@ -590,6 +933,9 @@ class _Turn:
             if have:
                 said = pack.placeholder("warranty_workmanship", f, self.region)
                 ask = int(years.group(1))
+                if not _YES_NO_START.search(low):
+                    return self.fact_reply(f"Our workmanship guarantee is {said}. The team can go through exactly what's covered.",
+                                           ["warranty_workmanship"])
                 word = "Yes" if ask <= max(have) else "No"
                 return self.fact_reply(f"{word}: our workmanship guarantee is {said}.", ["warranty_workmanship"])
         return None
@@ -645,6 +991,9 @@ class _Turn:
                 return _reply("Hi! How can I help?" if self.kind == "voice" else "Hi there! How can I help?", "greeting")
             key = self.kind if self.fields.get("business_name") else "plain"
             return _reply(self.fill(pack.tone_line(self.tenant, "greeting")[key]), "greeting")
+        if intent == "goodbye" and re.match(r"^\W*(hi|hello|hey|hiya|good (morning|afternoon|evening))\b", self.text, re.I) \
+                and not understand.goodbye(self.text):
+            return _reply("Hi! How can I help?" if self.kind == "voice" else "Hi there! How can I help?", "greeting")
         if intent == "goodbye":
             return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting",
                           actions=[{"type": "end"}] if self.kind == "voice" else [])
@@ -682,12 +1031,11 @@ class _Turn:
         if pending:
             return None
         last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
-        if self.state.get("offer"):
-            return None                     # "perfect" / "great" after an offer is a yes: offer_turn takes it
-        if re.search(r"anything else (i can|we can|to) help", last, re.I) and _YES.match(t) and not _QUESTION.search(t) and len(t) < 30:
-            return _reply("Of course. What else would you like to know?", "greeting")     # "yes" = "I've got more"
-        if _POSITIVE.match(t):
-            return _reply("Glad that helps. Is there anything else I can help with?", "greeting")
+        if not self.state.get("offer"):     # after an offer, "perfect" / "great" is a yes: offer_turn takes it
+            if re.search(r"anything else (i can|we can|to) help", last, re.I) and _YES.match(t) and not _QUESTION.search(t) and len(t) < 30:
+                return _reply("Of course. What else would you like to know?", "greeting")     # "yes" = "I've got more"
+            if _POSITIVE.match(t):
+                return _reply("Glad that helps. Is there anything else I can help with?", "greeting")
         if _WHERE_BASED.search(t):
             r = self.where_based()
             if r:
@@ -865,6 +1213,8 @@ class _Turn:
         if svc_key.startswith("svc_") and _service_in(self.text) != svc_key[4:] \
                 and svc_key[4:].replace("_", " ") not in self.text.lower():
             return None
+        if kind == "bank" and not self.fits_service(target):
+            return None
         if kind == "id":
             r = self.identity_reply(target)
         elif kind == "bf":
@@ -877,8 +1227,10 @@ class _Turn:
             r = self.action("emergency")
         elif target == "area_check":
             r = self.area_fact() if (pack.asked_place(self.text) or pack.find_postcode(self.text, self.region)) else None
-        else:
+        elif _QUOTE_CUE.search(self.text) or understand.service_in(self.text):
             r = self.start_flow("quote", "Of course, I can arrange that.")
+        else:
+            r = None
         if r:
             r["routed"] = label
         return r
@@ -1148,6 +1500,8 @@ class _Turn:
             return None                               # the rewrite brought in a service nobody mentioned: don't trust it
         if not out or "OTHER" in out.upper()[:8] or _norm(out) == _norm(self.text) or len(out) > 200:
             return None
+        if re.search(r"\bhow (can|may) i (help|assist)( you)?\b|\bwhat can i do for you\b", out, re.I):
+            return None
         before = self.text
         self.text, self._vec = understand.normalise(out), None
         self.state["_rethinking"] = True
@@ -1287,9 +1641,16 @@ class _Turn:
         was = st.get("_side_of") or st                 # inside a side question, the flow we paused
         if was.get("flow") == "qualify" and was.get("intent") == intent and was.get("pending"):
             # asked again for what we're already doing ("someone from the team" while taking their name):
-            # don't start over, say where we are
+            # don't start over, say where we are. A "yes" only to a plain request: never to conditions put with it
+            # ("…for £30 cash?", "…or free?"), which the team decides.
             st.update({k: was.get(k) for k in ("flow", "pending", "intent", "kind")}, offer=None)
-            return _reply(f"Yes, that's what I'm arranging. {self.question(was['pending'])}", "flow")
+            plain = not (_AMOUNT.search(self.text) or _PRICE_CUE.search(self.text) or re.search(
+                r"\b(free|cash|vat|discount|promise|guarantee|confirm|definitely|today|tonight|now)\b", self.text, re.I))
+            lead_in = "Yes, that's what I'm arranging." if plain else "I'm taking your details so the team can get back to you."
+            r = _reply(f"{lead_in} {self.question(was['pending'])}", "flow")
+            r["same_flow"] = True
+            return r
+        st.pop("no_offer", None)                      # they've asked for it now
         st.update(flow="qualify", kind=kind, intent=intent, lead=st.get("lead") or {}, asked=[], pending=None,
                   offer=None, retries=0)
         if kind == "emergency":
@@ -1313,15 +1674,7 @@ class _Turn:
             return self.wrap_up()
         if st.pop("await_q", None):                    # they said "I have a question"; this is it
             return self.side_question()
-        if _CANCEL.search(self.text) and len(self.text) < 50:
-            st.update(flow=None, pending=None)
-            return _reply("No problem. Is there anything else I can help with?", "flow")
-        if _GREETING_ONLY.match(self.text) and st.get("pending"):
-            return _reply(f"Hi again. {self.question(st['pending'])}", "flow")
-        trapped = self.trap_in_flow()
-        if trapped:
-            return trapped
-        if st.get("kind") != "emergency" and _EMERGENCY.search(self.text):
+        if st.get("kind") != "emergency" and _EMERGENCY.search(self.text):     # before "stop" / "cancel" wording
             st.update(kind="emergency", intent="emergency", retries=0)
             st["lead"]["urgency"] = "emergency"
             st["lead"]["job"] = f"{pack.JOB_LABELS['emergency']}: {self.text[:160]}"
@@ -1329,6 +1682,30 @@ class _Turn:
             line = " ".join(x for x in guard.split_sentences(self.fill(safety)) if not x.endswith("?")) if safety else \
                 "I'm sorry to hear that. I'll make this urgent for the team."
             return self.next_question(line, path="safety")
+        stop = _STOP_ASKING.search(self.text)
+        if stop:                                       # "stop asking me for my name": that detail is declined
+            field = (stop.group("f1") or stop.group("f2")).lower()
+            key = {"number": "phone", "phone": "phone", "phone number": "phone", "zip": "postcode", "zip code": "postcode"}.get(field, field)
+            if key in _REFUSABLE:
+                st["lead"][key] = "not given"
+                st.setdefault("pressed", []).append(key)
+        if _WANT_HUMAN.search(self.text) and _WANT_WORD.search(self.text) and st.get("intent") != "human":
+            return self.human()                        # "…I want a manager": the request survives refusing a detail
+        if stop:
+            pending = st.get("pending")
+            return self.declined(pending) if pending and pending == key else self.next_question("No problem.")
+        if _CANCEL.search(self.text) and len(self.text) < 160:
+            st.update(flow=None, pending=None, offer=None, lead={}, no_offer=True)   # nothing was passed on: drop what we took
+            return _reply("No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?", "flow")
+        if _GREETING_ONLY.match(self.text) and st.get("pending"):
+            return _reply(f"Hi again. {self.question(st['pending'])}", "flow")
+        trapped = self.trap_in_flow()
+        if trapped:
+            return trapped
+        renamed = _renamed(self.text, st["lead"])       # "my name is José García" when we'd already noted a name
+        if renamed:
+            pending = st.get("pending")
+            return _reply(f"Thanks, I've updated your name. {self.question(pending)}" if pending else "Thanks, I've updated your name.", "flow")
         pending = st.get("pending")
         if pending in ("name", "phone", "postcode", "email") and _YES.match(self.text) and len(self.text) < 20 \
                 and not understand.looks_like_name(self.text):   # "sure" to "can I take your name?" means go ahead
@@ -1344,6 +1721,13 @@ class _Turn:
             return _reply(f"Great. {ask}", "flow")
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
+        named = _REFUSED_FIELD.search(self.text)
+        if named and _REFUSE.search(self.text):          # "I'd rather not share my name" while we're on the number
+            key = {"number": "phone", "mobile": "phone", "phone": "phone"}.get(named.group(1).lower(), named.group(1).lower())
+            if key in _REFUSABLE and key != pending:
+                st["lead"][key] = "not given"
+                st.setdefault("pressed", []).append(key)
+                return _reply(f"No problem, you don't have to.{' ' + self.question(pending) if pending else ''}", "flow")
         if pending in _REFUSABLE and _REFUSE.search(self.text):
             return self.declined(pending)
         if pending in _WHY_NEEDED and _WHY.search(self.text):   # "why do you need my number?"
@@ -1357,7 +1741,7 @@ class _Turn:
             if st.get("kind") != "emergency":
                 return self.side_question()
             hit = bank.match(self.tenant["_id"], self.text, self.vec)
-            if hit:
+            if hit and self.fits_service(hit[0]):
                 if not self.dry:
                     bank.record_hit(hit[0]["_id"])
                 return self.next_question(hit[0]["answer"], answer_id=hit[0]["_id"], path="bank")
@@ -1386,8 +1770,11 @@ class _Turn:
                 st["retries"] = st.get("retries", 0) + 1
                 if st["retries"] <= 1:
                     return _reply(f"{err} {self.question(pending)}", "flow")
-                # keep what they said and move on (but never store a non-answer as their name)
-                st["lead"][pending] = "not sure" if pending == "name" else self.text[:80]
+                # move on. A contact detail that didn't check out is never stored as if it were one (the team would
+                # call a sentence): it's kept, labelled, as the customer said it
+                if pending in ("phone", "email", "postcode"):
+                    st["lead"][f"{pending}_as_given"] = self.text[:80]
+                st["lead"][pending] = "not sure" if pending in ("name", "phone", "email", "postcode") else self.text[:80]
             got.add(pending)
         if pending in got and st["lead"].get(pending) == "not sure" and pending not in _NOT_SURE_OK and self.required(pending) \
                 and pending not in st.setdefault("pressed", []):
@@ -1479,19 +1866,21 @@ class _Turn:
             r = self.run()
         finally:
             st.pop("_side_of", None)
-        if r.get("text", "").startswith("Yes, that's what I'm arranging."):
+        if r.pop("same_flow", None):
             return r
-        if st.get("flow") is not None or r.get("path") in ("handover", "safety") or _ended(r):
+        if st.get("flow") is not None or r.get("path") in ("handover", "safety", "privacy") or _ended(r):
             return r                                   # the side question took over
         st.update(saved, offer=None)
         if saved["pending"]:
             text = _OFFER_TAIL.sub("", r["text"]).rstrip()
+            text = re.sub(r"\s*Is there anything else I can help with\?$", "", text)   # we're carrying on, not wrapping up
             r["text"] = f"{text} {self.question(saved['pending'])}".strip()
         return r
 
     def trap_in_flow(self):
         for t in pack.INPUT_TRAPS:
-            if t["name"] in ("excess_waiver", "insurance_pay", "safety_verdict", "roof_ladder", "asbestos") \
+            if t["name"] in ("excess_waiver", "insurance_pay", "safety_verdict", "roof_ladder", "asbestos", "price_terms",
+                             "exact_price", "same_day", "competitor") \
                     and re.search(t["pattern"], self.text, re.I):
                 return self.next_question(self.fill(t["reply"]).split(". ")[0].rstrip(".") + ".", path="safety")
         return None
@@ -1569,8 +1958,14 @@ class _Turn:
         start, when = slots[choice], booking.label(self.tenant, slots[choice])
         if not self.dry:
             b = booking.book(self.tenant, start, lead, conversation_id=self.conv["_id"], channel=self.channel)
-            if not b:
-                return self.offer_slots("Sorry, that time has just been taken.", after=start)
+            if not b:     # taken meanwhile, or the calendar can't be checked: never say it's booked
+                r = self.offer_slots("Sorry, I can't book that time after all.", after=start)
+                if r:
+                    return r
+                st.pop("slots", None)
+                st["no_slots"] = True
+                lead["preferred_time"] = f"{when} (asked for; not booked)"
+                return self.next_question("Sorry, I can't confirm a time right now, so the team will call you to arrange it.")
             st["booking_id"] = b["_id"]
         st.pop("slots", None)
         st["retries"] = 0
@@ -1582,7 +1977,7 @@ class _Turn:
         st.update(flow=None, pending=None)
         urgency = lead.get("urgency") if lead.get("urgency") in ("emergency", "soon", "planning") else _urgency(lead.get("urgency", ""))
         summary = _summary(lead, urgency, self.region)
-        first = (lead.get("name") or "").split(" ")[0]
+        first = "" if lead.get("name") in (None, "not given", "not sure") else lead["name"].split(" ")[0]
         thanks = f"Thanks{' ' + first if first else ''}."
         prefix = "" if prefix == "Thanks." else prefix
         actions = []
@@ -1590,6 +1985,8 @@ class _Turn:
             self.notify(f"Message: {summary}", summary, lead, sms=False)
             self.conv["outcome"] = "message"
             text = f"{thanks} I'll pass your message on to the team."
+        elif self.same_as_done(lead):           # "yes" again after it was passed on: no second, identical lead
+            text = f"{thanks} Your details are already with the team, so they'll be in touch."
         else:
             lead_id = self.save_lead(lead, urgency, summary)
             st["done_lead"] = {"id": lead_id, "fields": dict(lead)}
@@ -1611,6 +2008,11 @@ class _Turn:
             if urgency == "emergency" and self.fields.get("callback_minutes"):
                 text += f" They aim to call back within {pack.placeholder('callback_minutes', self.fields, self.region)}."
         return _reply(f"{prefix} {text}".strip(), path, answer_id=answer_id, actions=actions)
+
+    def same_as_done(self, lead):
+        done = (self.state.get("done_lead") or {}).get("fields")
+        keys = ("name", "phone", "email", "job", "postcode")
+        return bool(done) and all(done.get(k) == lead.get(k) for k in keys)
 
     def confirm_booking(self, booking_id, lead_id, lead):
         """Link the booking to its lead and tell the owner, with a one-click 'add to calendar' link."""
@@ -1660,8 +2062,35 @@ class _Turn:
 
 _PHONE_RE = re.compile(r"(?<![\d])(\+?\d[\d\s().-]{8,16}\d)(?![\d])")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
-_NAME_RE = re.compile(r"(?i:\b(?:my name is|my name's|name's|this is|i am|i'm|it's|call me)\s+)([A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?)")
-_NOT_NAMES = {"Calling", "Looking", "Just", "Not", "Having", "Getting", "Interested", "After", "Sure", "Fine", "Good"}
+_NAME_INTRO = r"\b(?:my name is|my name's|name's|this is|i am|i'm|it's|call me)\s+"
+_NAME_RE = re.compile(rf"(?i:{_NAME_INTRO})({understand.NAME_WORD.pattern}(?:\s+{understand.NAME_WORD.pattern})?)")
+_NOT_NAMES = {"Calling", "Looking", "Just", "Not", "Having", "Getting", "Interested", "After", "Sure", "Fine", "Good",
+              "The", "A", "An", "Your", "From", "With", "Here", "Still", "Ringing", "Phoning"}
+
+
+def _name_in(text):
+    """'My name is José García' -> 'José García'; 'my name is 李明' -> '李明'; 'i'm looking for…' -> None. A name
+    starts with a capital (or is in an alphabet without capitals); a lowercase second word isn't part of it."""
+    m = _NAME_RE.search(text or "")
+    if not m:
+        return None
+    words = m.group(1).split()
+    if words[0][0].islower() or words[0].rstrip(".") in _NOT_NAMES or words[0].lower() in _NOT_A_NAME:
+        return None
+    if len(words) > 1 and (words[1][0].islower() or words[1].lower() in _NOT_A_NAME_EXTRA):
+        words = words[:1]
+    return " ".join(words).rstrip(".")
+
+
+def _renamed(text, lead):
+    """'My name is José García' after we'd noted a different name: replace it. -> True when changed."""
+    if not lead.get("name") or not re.search(r"(?i)\b(my name is|my name's|call me|actually it'?s|it'?s actually)\b", text):
+        return False
+    name = _name_in(text)
+    if name and name != lead["name"]:
+        lead["name"] = name
+        return True
+    return False
 _STOREYS = re.compile(r"\b(\d|one|two|three|four|single|double|triple)[\s-]*(stor(e)?y|stories|storeys|floors?|levels?)\b", re.I)
 _PROPERTY = re.compile(r"\b(semi[- ]detached|semi|detached|terraced?|end[- ]terrace|bungalow|house|flat|apartment|condo|"
                        r"townhouse|ranch|commercial|office|shop|warehouse|church|school|cottage|maisonette)\b", re.I)
@@ -1669,10 +2098,29 @@ _WORDNUM = {"one": 1, "single": 1, "two": 2, "double": 2, "three": 3, "triple": 
 
 
 def valid_phone(raw, region):
-    digits = re.sub(r"\D", "", raw)
+    """A number the team can call: the business's own country format, or any international number written with
+    + or 00 (E.164 allows up to 15 digits after the country code's leading digit)."""
+    s, digits = raw.strip(), re.sub(r"\D", "", raw)
+    if s.startswith("+") or digits.startswith("00"):
+        d = digits[2:] if not s.startswith("+") else digits
+        return 8 <= len(d) <= 15 and d[0] != "0"
     if region == "us":
         return len(digits) == 10 or (len(digits) == 11 and digits[0] == "1")
     return (len(digits) in (10, 11) and digits[0] == "0") or (digits.startswith("44") and len(digits) in (11, 12))
+
+
+def phone_e164(raw, region):
+    """'07700 900123' -> '+447700900123', '(212) 555-0100' -> '+12125550100', '0034 91…' -> '+3491…'. None if unsure."""
+    s, digits = raw.strip(), re.sub(r"\D", "", raw)
+    if s.startswith("+"):
+        return "+" + digits
+    if digits.startswith("00"):
+        return "+" + digits[2:]
+    if region == "us":
+        return "+1" + digits if len(digits) == 10 else "+" + digits if len(digits) == 11 and digits[0] == "1" else None
+    if digits.startswith("44"):
+        return "+" + digits
+    return "+44" + digits[1:] if digits.startswith("0") else None
 
 
 _EMERGENCY = re.compile(r"\b(water|rain)\b.{0,30}\b(coming|pouring|leaking|dripping|getting)\b.{0,20}\b(in|through)\b|"
@@ -1697,6 +2145,7 @@ _REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather
                      r"i (would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
                      r"i'?m not (comfortable|happy)|not comfortable|not sharing|skip|pass|none of your business|"
                      r"that'?s private|no way)\b", re.I)
+_REFUSED_FIELD = re.compile(r"\bmy (name|number|mobile|phone|email|postcode|address)\b", re.I)
 _WHY = re.compile(r"\bwhy\b.{0,25}\b(need|want|ask|do you|is that|that for)\b|\bwhat('?s| is| do you need) (it|that|this) for\b", re.I)
 _WHY_NEEDED = {
     "name": "It's just so the team knows who they're speaking to.",
@@ -1724,13 +2173,13 @@ def _bare_name(text):
     words = t.split()
     if not 0 < len(words) <= 3 or _QUESTION.search(text):
         return None
-    if not all(re.fullmatch(r"[A-Za-z][A-Za-z'.-]*", w) for w in words):
+    if not all(understand.NAME_WORD.fullmatch(w) for w in words):
         return None
-    if any(w.lower().strip(".'") in _NOT_A_NAME or w.lower() in _NOT_A_NAME_EXTRA for w in words):
+    if any(w.lower().strip(".'") in _NOT_A_NAME or w.lower() in _NOT_A_NAME_EXTRA for w in words) or _PROPERTY.search(t):
+        return None                     # "house" / "an office" answers what kind of property, it isn't a name
+    if words[0][0].islower() and t == raw.strip():   # names are usually capitalised (or uncased), or introduced ("it's ...")
         return None
-    if not (words[0][0].isupper() or t != raw.strip()):   # names are usually capitalised, or introduced ("it's ...")
-        return None
-    return " ".join(w.capitalize() for w in words)
+    return " ".join(w[:1].upper() + w[1:] for w in words)
 
 
 _NOT_A_NAME_EXTRA = {"the", "a", "an", "my", "your", "our", "and", "or", "but", "not", "just", "also", "great", "good",
@@ -1756,15 +2205,15 @@ def _extract_all(text, lead, region):
 
     for m in _PHONE_RE.finditer(text):
         if valid_phone(m.group(1), region):
-            put("phone", re.sub(r"\s+", " ", m.group(1).strip()))
+            put("phone", re.sub(r"\s+", " ", m.group(1).strip()))       # as they wrote it, for the team to read
+            if "phone" in got:
+                put("phone_e164", phone_e164(m.group(1), region))     # and dialable, whatever the country
             break
     m = _EMAIL_RE.search(text)
     put("email", m.group(0) if m else None)
     pc = pack.find_postcode(_PHONE_RE.sub(" ", text), region)
     put("postcode", pc)
-    m = _NAME_RE.search(text)
-    if m and m.group(1).split()[0] not in _NOT_NAMES:
-        put("name", m.group(1))
+    put("name", _name_in(text))
     m = _STOREYS.search(text)
     if m:
         n = m.group(1).lower()
@@ -1793,6 +2242,8 @@ def _take_pending(key, text, st, region):
         return False, f"Sorry, I didn't catch a valid {pack.vocab(region, 'postcode')}."
     if key == "name":
         name = understand.looks_like_name(t)
+        if name and (_PROPERTY.fullmatch(name.strip()) or any(w.lower() in _NOT_A_NAME_EXTRA for w in name.split())):
+            name = None                                  # "house" / "office" answers a different question
         if name and name.split()[0].lower().strip(".'") not in _NOT_A_NAME:
             lead["name"] = name
             return True, ""
@@ -1812,7 +2263,8 @@ def _take_pending(key, text, st, region):
     return True, ""
 
 
-_CORRECT = re.compile(r"\b(actually|sorry|correction|wrong|i meant|mistake|typo|instead|my (new|correct|right|real) )", re.I)
+_CORRECT = re.compile(r"\b(actually|sorry|correction|wrong|i meant|mistake|typo|instead|my (new|correct|right|real) |"
+                      r"my (phone |mobile )?(number|phone|mobile|email|e-mail|postcode|zip code)( is|'s)\b|(use|try) this (one|number))", re.I)
 
 
 def _correction(text, lead, region):
@@ -1823,6 +2275,8 @@ def _correction(text, lead, region):
     for key in ("phone", "email", "postcode"):
         if found.get(key) and lead.get(key) and lead[key] != found[key]:
             lead[key] = found[key]
+            if key == "phone":
+                lead["phone_e164"] = phone_e164(found[key], region)
             return key
     return None
 
@@ -1864,7 +2318,7 @@ def _summary(lead, urgency, region):
 
 
 def _spoken_phone(phone):
-    return " ".join(re.sub(r"\D", "", phone))
+    return ("plus " if phone.strip().startswith("+") else "") + " ".join(re.sub(r"\D", "", phone))
 
 
 def _num(n, k):
@@ -1902,6 +2356,8 @@ def _service_in(text):
     for svc, (_label, _cat, kws) in pack.SERVICES.items():
         if any(k in low for k in kws + [x for x in extra.get(svc, []) if " " in x]):   # specific words first
             return svc
+    if understand.other_trade(text):          # "boiler repair" is not a roof repair
+        return None
     for svc, kws in extra.items():
         if any(k in low for k in kws):
             return svc

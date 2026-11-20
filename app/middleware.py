@@ -32,6 +32,54 @@ def _header(scope, name):
     return None
 
 
+class BodyLimit:
+    """Refuse oversized request bodies while they arrive, not after they've been read into memory or spooled:
+    a Content-Length over the limit gets 413 at once, and a body that streams past it is cut off."""
+    LIMITS = [("/api/billing/webhook/", 1024 * 1024), ("/api/admin/voice/clone", 26 * 1024 * 1024),
+              ("/api/widget/", 6 * 1024 * 1024), ("/api/twilio/", 1024 * 1024)]
+    DEFAULT = 8 * 1024 * 1024
+
+    def __init__(self, app):
+        self.app = app
+
+    def _limit(self, path):
+        return next((n for prefix, n in self.LIMITS if path.startswith(prefix)), self.DEFAULT)
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] in ("GET", "HEAD", "OPTIONS"):
+            return await self.app(scope, receive, send)
+        limit = self._limit(scope["path"])
+        length = _header(scope, b"content-length")
+        if length and length.isdigit() and int(length) > limit:
+            return await _too_large(send)
+        seen = 0
+
+        async def counted():
+            nonlocal seen
+            message = await receive()
+            if message["type"] == "http.request":
+                seen += len(message.get("body") or b"")
+                if seen > limit:
+                    raise _TooLarge()
+            return message
+        try:
+            await self.app(scope, counted, send)
+        except _TooLarge:
+            try:
+                await _too_large(send)
+            except RuntimeError:
+                pass             # a response had already started
+
+
+class _TooLarge(Exception):
+    pass
+
+
+async def _too_large(send):
+    await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json")]})
+    await send({"type": "http.response.body", "body": b'{"detail":"Too large"}'})
+
+
 class WidgetCORS:
     def __init__(self, app):
         self.app = app

@@ -8,10 +8,12 @@ Cloned voices (app/voice/clone.py) use the spec "clone:<id>" / "clone:<id>~<pct>
 DATA_DIR/media/<tenant>/<clone id>/ so deleting a clone deletes all of its recordings.
 """
 import hashlib
+import hmac
 import io
 import os
 import re
 import threading
+import time
 
 import numpy as np
 import onnxruntime as rt
@@ -175,6 +177,132 @@ def save(tenant_id, voice, text):
             sf.write(buf, np.concatenate(pieces[:-1]), 24000, format="WAV", subtype="PCM_16")
             _write(path, buf.getvalue())
     return url_for(tenant_id, voice, text)
+
+
+# ---------- private audio: replies that carry a customer's own details ----------
+# Shared answers ("We do roof repairs.") are cached under the public /media mount with content-derived names: anyone
+# may replay them. A reply that reads back a customer's name, number, email, postcode or booking must not be: it is
+# stored outside /media, in that conversation's own folder, under a name derived from a server secret, and is served
+# only through a signed link that expires (PRIVATE_LINK_S). Files are deleted after PRIVATE_HOURS, or with the
+# conversation.
+PRIVATE_DIR = config.DATA_DIR / "media_private"
+_PRIVATE_URL = re.compile(r"^/api/widget/[^/]+/audio/(.+)$")   # under /api/widget: the business's own CORS rules
+PRIVATE_LINK_S = 30 * 60
+PRIVATE_HOURS = 24
+_EMAILISH = re.compile(r"[\w.+-]+@[\w-]+(\.[\w-]+)+")
+
+
+def _master():
+    from .. import security
+    return security._master()
+
+
+def is_personal(text, lead=None):
+    """Does this text read back details a customer gave? (Their own words, not the business's.)"""
+    if not text:
+        return False
+    if _EMAILISH.search(text):
+        return True
+    low, digits = text.lower(), re.sub(r"\D", "", text)
+    for key in ("name", "phone", "email", "postcode", "address", "appointment"):
+        v = str((lead or {}).get(key) or "").strip()
+        if not v or v in ("not given", "not sure") or len(v) < 3:
+            continue
+        if v.lower() in low:
+            return True
+        d = re.sub(r"\D", "", v)
+        if key == "phone" and len(d) >= 7 and d[-7:] in digits:
+            return True
+    return False
+
+
+def _private_name(tenant_id, conv_id, voice, text):
+    mac = hmac.new(_master(), f"{tenant_id}|{conv_id}|{voice}|{text.strip()}".encode(), hashlib.sha256)
+    return mac.hexdigest()[:32]
+
+
+def _sign(rel, exp):
+    return hmac.new(_master(), f"{rel}|{exp}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def private_url(public_key, rel):
+    exp = int(time.time()) + PRIVATE_LINK_S
+    return f"/api/widget/{public_key}/audio/{rel}?e={exp}&s={_sign(rel, exp)}"
+
+
+def check_private(rel, exp, sig):
+    """-> the file for a signed private link, or None (bad signature, expired, or gone)."""
+    try:
+        exp = int(exp)
+    except (TypeError, ValueError):
+        return None
+    if exp < time.time() or not hmac.compare_digest(_sign(rel, exp), str(sig or "")):
+        return None
+    path = (PRIVATE_DIR / rel).resolve()
+    if not str(path).startswith(str(PRIVATE_DIR.resolve()) + os.sep) or not path.exists():
+        return None
+    return path
+
+
+def save_private(tenant, conv_id, voice, text):
+    """Synthesize a personal reply into the conversation's private folder. Sentences without personal details
+    still come from (and go to) the shared cache, so only the new parts are synthesized. -> signed url."""
+    tenant_id = tenant["_id"]
+    conv_id = re.sub(r"[^A-Za-z0-9_]", "", str(conv_id or "none"))[:40]
+    rel = f"{tenant_id}/{conv_id}/{_private_name(tenant_id, conv_id, voice, text)}.wav"
+    path = PRIVATE_DIR / rel
+    if not path.exists():
+        parts = [s for s in _SENTENCE.split(text.strip()) if s.strip()] or [text]
+        gap = np.zeros(int(0.18 * 24000), dtype=np.int16)
+        pieces = []
+        for s in parts:
+            if is_personal(s) or _PERSONALISH.search(s):
+                samples, _ = sf.read(io.BytesIO(synthesize(s, voice)), dtype="int16")
+            else:
+                samples = _sentence_samples(tenant_id, voice, s)
+            pieces += [samples, gap]
+        buf = io.BytesIO()
+        sf.write(buf, np.concatenate(pieces[:-1]), 24000, format="WAV", subtype="PCM_16")
+        _write(path, buf.getvalue())
+    return private_url(tenant["public_key"], rel)
+
+
+_PERSONALISH = re.compile(r"\d|\b(thanks|thank you),? [A-Z]", re.I)   # a sentence of a personal reply with a number or a name
+
+
+def path_for_url(url):
+    """The file behind an audio url this server made (public or private). Raises ValueError for anything else."""
+    bare = (url or "").split("?", 1)[0]
+    m = _PRIVATE_URL.match(bare)
+    root, rel = (PRIVATE_DIR, m.group(1)) if m else (MEDIA_DIR, bare.removeprefix("/media/")) if bare.startswith("/media/") else (None, None)
+    if root is not None:
+        path = (root / rel).resolve()
+        if str(path).startswith(str(root.resolve()) + os.sep):
+            return path
+    raise ValueError("not an audio file of ours")
+
+
+def delete_private(tenant_id, conv_id=None):
+    """Remove a conversation's private audio (or a whole business's)."""
+    import shutil
+    root = PRIVATE_DIR / tenant_id / (re.sub(r"[^A-Za-z0-9_]", "", conv_id) if conv_id else "")
+    if root.exists() and str(root.resolve()).startswith(str(PRIVATE_DIR.resolve())):
+        shutil.rmtree(root, ignore_errors=True)
+
+
+def sweep_private(hours=PRIVATE_HOURS):
+    """Delete private audio older than `hours` (retention). -> files removed."""
+    if not PRIVATE_DIR.exists():
+        return 0
+    cutoff, n = time.time() - hours * 3600, 0
+    for f in PRIVATE_DIR.rglob("*.wav"):
+        try:
+            if f.stat().st_mtime < cutoff:
+                f.unlink()
+                n += 1
+        except OSError:
+            pass
+    return n
 
 
 def warm():

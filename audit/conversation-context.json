@@ -1,0 +1,92 @@
+{
+  "tenant": {
+    "_id": "t_reyoz_demo",
+    "name": "Hartley Roofing & Guttering",
+    "region": "uk",
+    "strict_mode": {
+      "chat": false,
+      "voice": true
+    },
+    "identity": {
+      "updated_at": "2026-11-20 00:00:34.875000+00:00",
+      "values": {
+        "assistant_name": "",
+        "languages": "English"
+      }
+    }
+  },
+  "profile": {
+    "business_name": "Hartley Roofing & Guttering",
+    "phone": "0113 496 0000",
+    "email": "hello@example.com",
+    "years_in_business": "18",
+    "service_area": [
+      "Leeds",
+      "Bradford",
+      "Wakefield",
+      "Harrogate",
+      "York",
+      "Huddersfield",
+      "Halifax"
+    ],
+    "service_radius": "30 miles from Leeds",
+    "outside_area_policy": "We can usually recommend a trusted roofer nearer to you.",
+    "office_hours": "Mon-Fri 8am-5pm, Sat 9am-12pm",
+    "emergency_available": true,
+    "emergency_hours": "24/7",
+    "on_call_phone": "07700 900000",
+    "callback_minutes": "30",
+    "services_offered": [
+      "roof_repair",
+      "reroof",
+      "storm_insurance",
+      "flat_roofing",
+      "roofline",
+      "chimney",
+      "skylights",
+      "roof_inspection",
+      "roof_cleaning",
+      "gutter_cleaning",
+      "gutter_repair",
+      "gutter_install",
+      "gutter_guards",
+      "downpipes"
+    ],
+    "services_not_offered": [
+      "solar panels",
+      "commercial roofing"
+    ],
+    "materials_brands": [
+      "Marley",
+      "Redland",
+      "natural slate",
+      "Firestone EPDM",
+      "seamless aluminium gutters"
+    ],
+    "free_estimate": true,
+    "callout_fee": "No call-out fee for quotes. Emergency call-outs are \u00a395, taken off the repair if you go ahead.",
+    "price_ranges": {
+      "gutter_cleaning": "\u00a380 to \u00a3150 for a typical semi",
+      "roof_repair": "\u00a3150 to \u00a3450 for most small repairs",
+      "reroof": "\u00a36,000 to \u00a312,000 for a semi, depending on materials",
+      "flat_roofing": "from \u00a31,200 for a single garage roof"
+    },
+    "quote_process": "We visit, check the roof (with a drone if needed) and send a written quote within 48 hours.",
+    "deposit": "No deposit for repairs; 20% for new roofs.",
+    "lead_time": "Repairs within a week, new roofs usually 3 to 5 weeks.",
+    "job_duration": "Most re-roofs take 2 to 4 days.",
+    "weather_policy": "We don't strip roofs in rain or high winds; we'll rebook at no cost.",
+    "warranty_workmanship": "10 years on new roofs and 1 year on repairs",
+    "warranty_manufacturer": "up to 25 years on roofing materials",
+    "credentials": [
+      "NFRC member",
+      "TrustMark",
+      "Checkatrade"
+    ],
+    "liability_insurance": "\u00a35 million public liability",
+    "insurance_claims_help": "We provide photos and a written report for your insurer and can deal with them directly.",
+    "finance": "Spread the cost over 12 months interest-free on jobs over \u00a31,000.",
+    "payment_methods": "Card, bank transfer or cash",
+    "cleanup_policy": "We leave the site tidy and run a magnet sweep for nails."
+  }
+}

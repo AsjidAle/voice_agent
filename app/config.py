@@ -63,6 +63,10 @@ DEV_MODE = os.environ.get("DEV_MODE", "1" if PUBLIC_URL.startswith("http://local
 ALLOW_LOCALHOST = os.environ.get("ALLOW_LOCALHOST", "1" if DEV_MODE else "0") == "1"  # widget on localhost pages
 ALLOW_PRIVATE_FETCH = os.environ.get("ALLOW_PRIVATE_FETCH", "0") == "1"  # let the crawler reach private IPs (never in prod)
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # read the client IP from X-Forwarded-For (behind Caddy/nginx)
+# behind a CDN that always sets its own client-IP header (Cloudflare: cf-connecting-ip), name it here; otherwise the
+# rightmost X-Forwarded-For hop that isn't private or in TRUSTED_PROXIES (comma-separated CIDRs) is the client
+CLIENT_IP_HEADER = os.environ.get("CLIENT_IP_HEADER", "").strip().lower()
+TRUSTED_PROXIES = [x for x in os.environ.get("TRUSTED_PROXIES", "").split(",") if x.strip()]
 SESSION_SECRET = os.environ.get("SESSION_SECRET")         # unset: random, kept in DATA_DIR/.session_secret
 PUBLIC_SIGNUP = os.environ.get("PUBLIC_SIGNUP", "1" if DEV_MODE else "0") == "1"  # off: sign-up needs ADMIN_BOOTSTRAP_TOKEN
 

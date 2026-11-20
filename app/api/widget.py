@@ -63,7 +63,16 @@ def widget_config(request: Request, tenant=Depends(tenant_for_widget)):
             "session_hours": security.SESSION_HOURS,
             "powered_by": powered_by(tenant),
             # hours a chat survives a page reload in this visitor's browser (0 = a reload starts a new chat)
-            "chat_memory_hours": _memory_hours(tenant)}
+            "chat_memory_hours": _memory_hours(tenant),
+            # a line above the chat: the platform's demo is a sample business, and says so before the first message
+            "notice": demo_notice(tenant)}
+
+
+def demo_notice(tenant):
+    if not tenant.get("demo"):
+        return None
+    return (f"Demo: {tenant.get('name') or 'this business'} is a sample roofing company, answered by {config.BRAND_NAME}'s "
+            "AI receptionist. Ask it what a customer would: prices, areas, booking a visit, a leak.")
 
 
 def _memory_hours(tenant):

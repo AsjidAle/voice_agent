@@ -22,7 +22,7 @@ import secrets
 import socket
 import threading
 import time
-from datetime import timedelta
+from datetime import timedelta, timezone
 from urllib.parse import urlparse
 
 import httpx
@@ -197,12 +197,34 @@ LIMITS = {
 }
 
 
+def _trusted_proxy(ip):
+    """A hop we put in front of the app ourselves: private/loopback addresses, or TRUSTED_PROXIES (CIDRs)."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return False
+    if a.is_private or a.is_loopback:
+        return True
+    return any(a in ipaddress.ip_network(n.strip(), strict=False) for n in config.TRUSTED_PROXIES if n.strip())
+
+
 def client_ip(request):
-    if config.TRUST_PROXY:
-        fwd = request.headers.get("x-forwarded-for", "")
-        if fwd:
-            return fwd.split(",")[0].strip()
-    return request.client.host if request.client else "?"
+    """The visitor's address for rate limits. Behind a proxy (TRUST_PROXY=1), either a header the edge always
+    overwrites (CLIENT_IP_HEADER, e.g. cf-connecting-ip), or X-Forwarded-For read from the right: each proxy appends
+    the address it saw, so the last hop that isn't one of ours is the client. The leftmost entry is whatever the client
+    typed and is never trusted."""
+    peer = request.client.host if request.client else "?"
+    if not config.TRUST_PROXY:
+        return peer
+    if config.CLIENT_IP_HEADER:
+        v = (request.headers.get(config.CLIENT_IP_HEADER) or "").strip()
+        if v:
+            return v
+    hops = [h.strip() for h in (request.headers.get("x-forwarded-for") or "").split(",") if h.strip()]
+    for hop in reversed(hops):
+        if not _trusted_proxy(hop):
+            return hop
+    return hops[0] if hops else peer
 
 
 def rate_limit(tenant, kind, ip, path):
@@ -240,6 +262,49 @@ def call_minutes_left(tenant):
 def add_call_seconds(tenant_id, seconds):
     db.usage.update_one({"_id": f"{tenant_id}:{_day()}"},
                         {"$inc": {"call_seconds": int(seconds)}, "$setOnInsert": {"tenant_id": tenant_id}}, upsert=True)
+
+
+# ---------- 3b. call slots and minutes, claimed atomically (browser and phone calls, any number of workers) ----------
+# call_leases {_id: tenant_id, v: version, leases: [{id, started_at, ends_by, expires_at}]}. A call claims a lease with a
+# compare-and-set on v, so two calls arriving together can never both take the last slot or the same minutes. A lease
+# lasts until the call's own time limit (+ a margin), so one left by a crashed worker frees itself.
+LEASE_MARGIN_S = 120
+MIN_CALL_S = 30
+
+
+def reserve_call(tenant, lease_id, max_s):
+    """-> (seconds this call may last, None) or (0, "busy" | "minutes"). The seconds already promised to the
+    business's other live calls are set aside, so a one-minute balance can't fund several long calls."""
+    from pymongo.errors import DuplicateKeyError
+    tid, cap = tenant["_id"], settings(tenant)["calls_at_once"]
+    for _ in range(8):
+        now = db.now()
+        doc = db.call_leases.find_one({"_id": tid}) or {"v": 0, "leases": [], "_new": True}
+        live = [lease for lease in doc.get("leases") or [] if _aware(lease["expires_at"]) > now]
+        if len(live) >= cap:
+            return 0, "busy"
+        promised = sum(max(0.0, (_aware(lease["ends_by"]) - now).total_seconds()) for lease in live)
+        allow = min(float(max_s), call_minutes_left(tenant) * 60 - promised)
+        if allow < MIN_CALL_S:
+            return 0, "minutes"
+        lease = {"id": lease_id, "started_at": now, "ends_by": now + timedelta(seconds=allow),
+                 "expires_at": now + timedelta(seconds=allow + LEASE_MARGIN_S)}
+        try:
+            res = db.call_leases.update_one({"_id": tid, "v": doc.get("v", 0)},
+                                            {"$set": {"leases": live + [lease]}, "$inc": {"v": 1}}, upsert=bool(doc.get("_new")))
+        except DuplicateKeyError:          # another call created the document first: read it again
+            continue
+        if res.modified_count or res.upserted_id is not None:
+            return allow, None
+    return 0, "busy"                       # lost the race repeatedly: treat as busy rather than over-admit
+
+
+def release_call(tenant_id, lease_id):
+    db.call_leases.update_one({"_id": tenant_id}, {"$pull": {"leases": {"id": lease_id}}, "$inc": {"v": 1}})
+
+
+def _aware(dt):
+    return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
 
 
 # ---------- 4. safe outbound fetching ----------
@@ -284,11 +349,51 @@ def _guard(request):
     check_public_url(str(request.url))
 
 
+class _PinnedBackend:
+    """httpcore network backend that resolves the host itself, refuses it unless every address is public, and then
+    connects to that very address. Checking a name and letting the HTTP library look it up again would leave a gap
+    (DNS rebinding: public on the check, private on the connect). TLS still verifies the certificate against the
+    host name, because httpcore sends the original host as SNI after the TCP connect, and the Host header is unchanged."""
+
+    def __init__(self):
+        import httpcore
+        self._inner = httpcore.SyncBackend()
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        import httpcore
+        if config.ALLOW_PRIVATE_FETCH:
+            return self._inner.connect_tcp(host, port, timeout, local_address, socket_options)
+        try:
+            infos = _resolve(host, port)
+        except httpx.ConnectError as e:
+            raise httpcore.ConnectError(str(e)) from e
+        addrs = [info[4][0] for info in infos]
+        if not addrs or not all(_public_ip(a) for a in addrs):
+            raise httpcore.ConnectError(f"Blocked private address: {host}")
+        last = None
+        for addr in dict.fromkeys(addrs):              # the checked addresses only, in resolver order
+            try:
+                return self._inner.connect_tcp(addr, port, timeout, local_address, socket_options)
+            except (httpcore.ConnectError, httpcore.ConnectTimeout) as e:
+                last = e
+        raise last
+
+    def connect_unix_socket(self, *a, **k):
+        import httpcore
+        raise httpcore.ConnectError("Unix sockets are not allowed")
+
+    def sleep(self, seconds):
+        return self._inner.sleep(seconds)
+
+
 def safe_client(**kwargs):
-    """httpx.Client that checks every request, redirects included, against check_public_url."""
+    """httpx.Client that checks every request, redirects included, against check_public_url, and connects only to
+    the addresses it checked (_PinnedBackend). Proxies from the environment are ignored: they would connect for us."""
     hooks = kwargs.pop("event_hooks", {})
     hooks["request"] = list(hooks.get("request", [])) + [_guard]
-    return httpx.Client(event_hooks=hooks, **kwargs)
+    transport = httpx.HTTPTransport(retries=0)
+    transport._pool._network_backend = _PinnedBackend()
+    return httpx.Client(event_hooks=hooks, transport=transport, trust_env=False, **kwargs)
 
 
 def safe_get(url, **kwargs):

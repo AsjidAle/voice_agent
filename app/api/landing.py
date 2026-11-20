@@ -21,9 +21,9 @@ FEATURES = [
     ("chat", "Answers the usual questions", "Prices, areas, guarantees, opening hours. All from details you've signed off."),
     ("lead", "Gets the details you need", "Name, number, postcode and what they need, so you can ring back ready to help."),
     ("cal", "Books appointments", "Offers the free slots in your calendar and books the visit, inspection or appointment the customer picks."),
-    ("alert", "Spots an emergency", "Something urgent at midnight, like a roof leak, gets calm advice and goes straight through to your on-call phone."),
+    ("alert", "Spots an emergency", "Something urgent at midnight, like a roof leak, gets calm safety advice and is flagged to you at once, or put through to your on-call phone when a phone number is connected."),
     ("palette", "Looks like your business", "Your colours, your logo and your name on the chat. You pick the voice it speaks in too."),
-    ("shield", "Doesn't make things up", "If the answer isn't in what you've approved, it says so and takes a message instead."),
+    ("shield", "Sticks to what you've approved", "Prices, guarantees and promises only come from details you've approved. If it isn't sure, it says so and takes a message instead."),
 ]
 WORKS_WITH = ["WordPress", "Wix", "Squarespace", "Shopify", "Webflow", "Google Tag Manager"]
 ICONS = {
@@ -65,8 +65,10 @@ ICONS = {
 }
 FAQ = [
     ("Will it make up prices or promises?",
-     "No. It only answers from your approved answers and the facts in your business profile. If it doesn't know, it says so and "
-     "offers to have your team call back, and the question lands in your dashboard so you can add the answer once."),
+     "It's built not to. Prices, guarantees and promises only ever come from your approved answers and business profile, and it "
+     "won't agree discounts or take on work you don't do. If it doesn't know, it says so and offers to have your team call back, and "
+     "the question lands in your dashboard so you can add the answer once. Like any assistant it can sometimes misread a question, "
+     "so every conversation is there for you to check."),
     ("How long does it take to set up?",
      "About ten minutes. Paste your website, check the business profile and starter answers it writes, then add one line of code "
      "to your site (or send it to whoever looks after your website)."),
@@ -74,8 +76,8 @@ FAQ = [
      "Yes. It works on WordPress, Wix, Squarespace, Shopify and any site where you can add a script tag. Your colours and logo are "
      "picked up automatically, and it looks right on phones."),
     ("Can customers talk to a real person?",
-     "Yes, whenever they ask. You see it straight away in your dashboard and can take over the chat yourself, or calls are put through to "
-     "your phone using your own forwarding rules."),
+     "Yes, whenever they ask. You see it straight away in your dashboard and can take over the chat yourself. With a phone number "
+     "connected, calls are put through to your phone using your own forwarding rules; otherwise it takes a message and you call them back."),
     ("What happens with emergencies at night?",
      "It recognises what counts as urgent in your line of work, like a leak or storm damage for a roofer, gives simple safety advice, takes the details and marks it urgent. You get an "
      "instant email, and with a phone number connected the call is put straight through to your on-call phone."),
@@ -156,8 +158,9 @@ def _pricing_html(plans, labels):
                     f'<span> · {_money(round(py / 12), p["currency"])}/month</span></p>' if saving else "")
             price = (f'<div class="price pm"><b>{_money(pm, p["currency"])}</b><span>/month</span></div>'
                      f'<div class="price py">{was}<b>{_money(py, p["currency"])}</b><span>/year</span></div>{save}')
-            cta = (f'<a class="btn {"primary" if p["highlighted"] else "ghost"}" href="/signup?plan={e(p["id"])}">'
-                   f'Get {e(p["name"])} {_icon("arrow", 16)}</a><p class="pnote"><span class="pm">30% off your first month.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>')
+            kind = "primary" if p["highlighted"] else "ghost"     # one link per billing period: the choice survives sign-up
+            cta = (f'<a class="btn {kind} plink pm" href="/signup?plan={e(p["id"])}&amp;interval=month">Get {e(p["name"])} {_icon("arrow", 16)}</a>'
+                   f'<a class="btn {kind} plink py" href="/signup?plan={e(p["id"])}&amp;interval=year">Get {e(p["name"])} yearly {_icon("arrow", 16)}</a><p class="pnote"><span class="pm">30% off your first month.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>')
         cards.append(f'<article class="plan{" hl" if p["highlighted"] else ""}">'
                      f'{"<span class=badge>Most popular</span>" if p["highlighted"] else ""}'
                      f'<h3>{e(p["name"])}</h3><p class="tag">{e(p["tagline"])}</p>{price}<ul>{feats}</ul>{cta}</article>')
@@ -191,6 +194,13 @@ main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px
 .logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px -6px var(--glow)}.logo svg{width:100%;height:100%;display:block}
 .links{display:flex;align-items:center;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
 .nav-cta{display:flex;gap:10px}
+/* phone-sized screens: the links and Sign in move into a menu (no script needed: <details>) */
+.mmenu{display:none;position:relative}.mmenu>summary{list-style:none;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line2);color:#fff;cursor:pointer}.mmenu>summary::-webkit-details-marker{display:none}
+.mmenu .mm-close{display:none}.mmenu[open] .mm-close{display:inline}.mmenu[open] .mm-open{display:none}
+.mm-panel{position:fixed;left:16px;right:16px;top:78px;display:flex;flex-direction:column;padding:10px;border-radius:16px;background:#0b1230;border:1px solid var(--line2);box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.mm-panel>a{padding:14px 12px;border-radius:10px;color:#e6ebf7;text-decoration:none;font-size:16px;font-weight:500}.mm-panel>a:hover{background:rgba(255,255,255,.05)}
+.mm-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.mm-cta .btn{justify-content:center}
+@media (max-width:960px){.mmenu{display:block}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
 .btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}.btn.primary:hover{box-shadow:0 14px 36px -10px rgba(59,130,246,.7),inset 0 1px 0 rgba(255,255,255,.25);transform:translateY(-1px)}
 .btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}.btn.ghost:hover{background:rgba(255,255,255,.08)}
@@ -344,6 +354,7 @@ h2{font-size:clamp(28px,3vw,40px);line-height:1.15;letter-spacing:-.03em;margin:
 #bill-y:checked~.pricing label[for=bill-y] em{color:#2563eb}
 #bill-m:focus-visible~.pricing label[for=bill-m],#bill-y:focus-visible~.pricing label[for=bill-y]{outline:3px solid var(--p);outline-offset:2px}
 .price.py{display:none}#bill-y:checked~.pricing .price.py{display:flex}#bill-y:checked~.pricing .price.pm{display:none}
+.plink.py{display:none}#bill-y:checked~.pricing .plink.py{display:inline-flex}#bill-y:checked~.pricing .plink.pm{display:none}
 .plans{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
 .plan{position:relative;background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column}
 .plan.hl{border:1px solid rgba(96,165,250,.7);background:linear-gradient(180deg,rgba(59,130,246,.14),rgba(59,130,246,.03));box-shadow:0 0 0 1px rgba(96,165,250,.25),0 30px 60px -30px var(--glow)}
@@ -1068,66 +1079,10 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .stmt .hl{background:linear-gradient(180deg,#fff 25%,#9cc1ff);-webkit-background-clip:text;background-clip:text;color:transparent;font-weight:600}
 .stmt-sub{max-width:620px;margin:28px auto 0;text-align:center;font-size:17px;line-height:1.6;color:#8f9bba}
 
-/* ===== tools alternatives (review only) ===== */
-.opt{border-top:1px solid var(--line)}
-.optlabel{display:inline-block;margin:0 0 40px;padding:6px 12px;border:1px dashed rgba(127,176,255,.4);border-radius:6px;font:600 12px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.04em;color:#7fb0ff}
+/* staggered reveal (the comparison table) */
 [data-reveal] [style*="--i"]{opacity:0;transform:translateY(14px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:calc(var(--i)*140ms)}
 [data-reveal].in [style*="--i"]{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){[data-reveal] [style*="--i"]{opacity:1;transform:none;transition:none}}
-
-/* A: a timeline of one enquiry */
-.ta-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:64px;align-items:end;margin-bottom:56px}
-.ta-head .sub{margin:0 0 18px}
-.ta-track{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:24px;position:relative}
-.ta-track::before{content:"";position:absolute;left:0;right:0;top:40px;height:1px;background:var(--line2)}
-.ta-track::after{content:"";position:absolute;left:0;top:40px;height:1px;width:100%;background:linear-gradient(90deg,#7fb0ff,rgba(127,176,255,.25));transform:scaleX(0);transform-origin:left;transition:transform 1.4s cubic-bezier(.2,.7,.2,1)}
-.ta-track.in::after{transform:scaleX(1)}
-.ta-track li{position:relative;padding-top:58px}
-.ta-track li::before{content:"";position:absolute;left:0;top:36px;width:9px;height:9px;background:#0a1129;border:1px solid #7fb0ff;transform:rotate(45deg)}
-.ta-t{position:absolute;top:0;left:0;font-size:13px;font-variant-numeric:tabular-nums;color:#8fa0c4;letter-spacing:.02em}
-.ta-where{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#fff;margin-bottom:14px}.ta-where svg{color:#7fb0ff}
-.ta-card{min-height:92px;padding:16px 18px;border-radius:14px;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.02));border:1px solid var(--line)}
-.ta-card b{display:block;color:#fff;font-size:14px;margin-bottom:4px}.ta-card span{font-size:13px;color:#a9b4cf;line-height:1.5}
-.ta-bub{margin:0;font-size:14px;line-height:1.5;color:#dbe3f5}
-.ta-mail{background:#fff;border-color:#fff}.ta-mail b{color:#0d1530}.ta-mail span{color:#6c7590}
-.ta-evt{border-left:2px solid #3b82f6;border-radius:4px 14px 14px 4px;background:rgba(37,99,235,.14)}
-.ta-track small{display:block;margin-top:12px;font-size:12.5px;color:#7d88a6}
-
-/* B: the owner's lock screen */
-.tb{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px;align-items:center}
-.tb .optlabel{grid-column:1/-1;justify-self:start;margin-bottom:0}
-.tb-list{margin:32px 0 0;display:flex;flex-direction:column}
-.tb-list>div{display:grid;grid-template-columns:150px 1fr;gap:20px;padding:16px 0;border-top:1px solid var(--line)}
-.tb-list>div:last-child{border-bottom:1px solid var(--line)}
-.tb-list dt{font-size:14px;font-weight:600;color:#fff}.tb-list dd{margin:0;font-size:14.5px;line-height:1.55;color:#a9b4cf}
-.tb-stage{position:relative;display:flex;justify-content:center;padding:20px 0}
-.tb-stage::before{content:"";position:absolute;inset:8% 10%;background:radial-gradient(closest-side,rgba(59,130,246,.28),rgba(59,130,246,0));filter:blur(10px)}
-.tb-phone{position:relative;width:min(340px,100%);aspect-ratio:9/18.5;padding:12px;border-radius:52px;background:linear-gradient(160deg,#2a3352,#0c1226 40%,#1a2240);box-shadow:0 0 0 1px rgba(255,255,255,.12),0 50px 100px -40px #000}
-.tb-screen{height:100%;border-radius:42px;padding:64px 14px 14px;overflow:hidden;
- background:radial-gradient(120% 70% at 20% 0,#3a4f8f,rgba(58,79,143,0) 60%),radial-gradient(90% 60% at 100% 100%,#5b3f86,rgba(91,63,134,0) 60%),#0d1430}
-.tb-date{margin:0;text-align:center;font-size:15px;font-weight:500;color:rgba(255,255,255,.8)}
-.tb-time{margin:0 0 30px;text-align:center;font-size:76px;line-height:1;font-weight:600;letter-spacing:-.03em;color:#fff}
-.tb-n{position:relative;margin-top:8px;padding:12px 14px;border-radius:20px;background:rgba(255,255,255,.14);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.08)}
-.tb-app{display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:rgba(255,255,255,.7);margin-bottom:5px}
-.tb-n em{position:absolute;top:12px;right:14px;font-style:normal;font-size:11.5px;color:rgba(255,255,255,.55)}
-.tb-n b{display:block;font-size:14px;color:#fff}.tb-n span:last-child{font-size:13px;color:rgba(255,255,255,.78)}
-
-/* C: the real connections screen */
-.tc{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:64px;align-items:center}
-.tc .optlabel{grid-column:1/-1;justify-self:start;margin-bottom:0}
-.tc-panel{border-radius:20px;background:linear-gradient(180deg,#0f1838,#0b1230);border:1px solid var(--line2);box-shadow:0 50px 100px -50px #000;padding:8px 26px 22px}
-.tc-top{display:flex;justify-content:space-between;align-items:baseline;padding:20px 0 18px;border-bottom:1px solid var(--line)}
-.tc-top b{font-size:17px;color:#fff;font-weight:600}.tc-top span{font-size:13px;color:#8fa0c4}
-.tc-row{display:grid;grid-template-columns:40px 1fr auto 44px;gap:16px;align-items:center;padding:18px 0;border-bottom:1px solid var(--line)}
-.tc-ic{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;background:rgba(127,176,255,.08);border:1px solid rgba(127,176,255,.18);color:#9cc1ff}
-.tc-row b{display:block;font-size:14.5px;color:#fff;font-weight:600}.tc-row div span{font-size:13px;color:#8f9bba}
-.tc-row em{font-style:normal;font-size:12.5px;color:#c6d4f5;padding:5px 10px;border-radius:7px;background:rgba(255,255,255,.05);border:1px solid var(--line);white-space:nowrap}
-.tc-sw{position:relative;width:40px;height:24px;border-radius:12px;background:#2563eb;justify-self:end}
-.tc-sw::after{content:"";position:absolute;top:3px;left:19px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.4)}
-.tc-foot{margin:18px 0 0;font-size:13px;color:#7d88a6}
-
-@media (max-width:1100px){.ta-head,.tb,.tc{grid-template-columns:1fr;gap:40px}.ta-track{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:40px}.ta-track::before,.ta-track::after{display:none}}
-@media (max-width:640px){.ta-track{grid-template-columns:1fr}.tb-list>div{grid-template-columns:1fr;gap:4px}.tc-row{grid-template-columns:36px 1fr 44px}.tc-row em{display:none}.tc-panel{padding:4px 18px 18px}}
 
 /* tools: original section flipped (diagram left, words right) */
 .hubwrap.flip{grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:72px}
@@ -1138,60 +1093,6 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .flip .core{align-self:center;padding:24px 30px}
 .flip .mail span{white-space:nowrap}
 @media (max-width:1100px){.hubwrap.flip{grid-template-columns:1fr}.hubwrap.flip .hubtext{order:-1}}
-
-/* option A v2: richer cards, a line that travels and lights each stop */
-.ta-track{counter-reset:none}
-.ta-track::after{transition:transform 2.2s cubic-bezier(.45,.05,.25,1)}
-.ta-track li::before{transition:background .4s,box-shadow .4s;transition-delay:calc(var(--i)*550ms + 150ms)}
-.ta-track.in li::before{background:#7fb0ff;box-shadow:0 0 0 5px rgba(127,176,255,.12)}
-[data-reveal].ta-track [style*="--i"]{transition-delay:calc(var(--i)*550ms + 150ms);transition-duration:.9s}
-.ta-card{min-height:200px;padding:18px;border-radius:16px;display:flex;flex-direction:column;
- background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.02));border:1px solid var(--line2);box-shadow:0 30px 60px -40px #000}
-.ta-web .ta-url{margin:-4px 0 14px;padding:6px 10px;border-radius:8px;background:rgba(255,255,255,.05);font-size:11.5px;color:#8f9bba;letter-spacing:.01em}
-.ta-q,.ta-a{margin:0;font-size:13px;line-height:1.45;padding:9px 12px;border-radius:12px;max-width:92%}
-.ta-q{align-self:flex-end;background:#2563eb;color:#fff;border-bottom-right-radius:4px}
-.ta-a{margin-top:8px;background:rgba(255,255,255,.07);color:#dbe3f5;border-bottom-left-radius:4px}
-.ta-mail{background:#fff;border-color:#fff;color:#0d1530}
-.ta-subj{margin:0 0 12px;padding-bottom:11px;border-bottom:1px solid #eef1f7;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.ta-subj b{font-size:14px;color:#0d1530;margin:0}.ta-subj em{font-style:normal;font-size:11.5px;color:#8a93ab}
-.ta-mail dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:7px 14px;font-size:12.5px}
-.ta-mail dt{color:#8a93ab}.ta-mail dd{margin:0;color:#0d1530;font-weight:500}
-.ta-cal{padding:14px 16px}
-.ta-days{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-bottom:12px}
-.ta-days span{text-align:center;font-size:11.5px;padding:5px 0;border-radius:7px;color:#8f9bba}
-.ta-days span.on{background:rgba(127,176,255,.14);color:#fff;font-weight:600}
-.ta-slot{display:grid;grid-template-columns:34px 1fr;gap:10px;align-items:center;min-height:30px;border-top:1px solid var(--line)}
-.ta-slot span{font-size:11px;color:#6f7a98}.ta-slot i{display:block}
-.ta-evt{margin:6px 0;padding:8px 10px;border-radius:4px 10px 10px 4px;border-left:2px solid #3b82f6;background:rgba(37,99,235,.2)}
-.ta-evt b{display:block;font-size:12.5px;margin:0;color:#fff}.ta-evt em{font-style:normal;font-size:11.5px;color:#c6d4f5}
-.ta-ring{text-align:center;justify-content:center;background:linear-gradient(180deg,#1a2347,#0e1532)}
-.ta-from{margin:0 0 6px;font-size:11.5px;color:#8fa0c4;letter-spacing:.02em}
-.ta-ring>b{font-size:19px;font-weight:600;letter-spacing:-.01em;margin:0}
-.ta-why{margin:6px 0 16px;font-size:12.5px;color:#c6d4f5;line-height:1.45}
-.ta-acts{margin:auto 0 0;display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.ta-acts span{font-size:12.5px;font-weight:600;padding:8px 0;border-radius:999px;background:rgba(255,255,255,.07);color:#c6d4f5}
-.ta-acts span.go{background:#fff;color:#0d1530}
-.ta-sum{margin:56px 0 0;padding-top:28px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 14px;font-size:16px;color:#a9b4cf}
-.ta-sum b{font-size:clamp(26px,2.4vw,34px);font-weight:600;letter-spacing:-.03em;background:linear-gradient(180deg,#fff 25%,#9cc1ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-
-/* option A2: arrow-shaped breadcrumb across the top, arrows between the cards */
-.ta2::before,.ta2::after{display:none}
-.ta2 li{padding-top:0}.ta2 li::before{display:none}
-.crumb{position:relative;z-index:1;display:flex;flex-direction:column;gap:3px;width:calc(100% + 38px);margin-bottom:18px;padding:12px 34px 12px 34px;
- clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%,18px 50%);
- background:rgba(255,255,255,.045);transition:background .6s ease;transition-delay:calc(var(--i)*550ms + 150ms)}
-.ta2 li:first-child .crumb{padding-left:18px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 50%,calc(100% - 18px) 100%,0 100%)}
-.ta2 li:last-child .crumb{width:100%;clip-path:polygon(0 0,100% 0,100% 100%,0 100%,18px 50%)}
-.crumb em{font-style:normal;font-size:12px;color:#8fa0c4;font-variant-numeric:tabular-nums;transition:color .6s;transition-delay:inherit}
-.crumb>span{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:600;color:#c6d0e6;transition:color .6s;transition-delay:inherit}
-.crumb svg{color:#7fb0ff}
-.ta2.in .crumb{background:linear-gradient(90deg,rgba(37,99,235,.42),rgba(59,130,246,.22))}
-.ta2.in .crumb em{color:#c6d4f5}.ta2.in .crumb>span{color:#fff}
-.ta2 .ta-card{position:relative}
-.ta-go{position:absolute;z-index:2;top:50%;right:-25px;width:26px;height:26px;margin-top:-13px;display:grid;place-items:center;border-radius:50%;
- background:#0b1229;border:1px solid rgba(127,176,255,.45);color:#9cc1ff}
-@media (max-width:1100px){.crumb,.ta2 li:last-child .crumb{width:100%}.ta-go{display:none}}
-
 
 /* no guesswork: voicemail vs us, with our column lifted out as one card */
 .accwrap{grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:72px;align-items:center}
@@ -1403,7 +1304,7 @@ def _widget(name, initial, body, footer_hint="Type a message…", cls="widget", 
 # "Handles the calls you actually get": each scenario is a short real exchange, what the assistant did behind the
 # scenes (each step appears just after the message at its index), and the result.
 CASES = [
-    dict(dot="red", tag="Emergency", cap=('A leak at 11:42 pm.', 'Calmed, checked, and put straight through to your on-call roofer.'), channel="Call", when="11:42 pm", quote="Water's coming through the bedroom ceiling.",
+    dict(dot="red", tag="Emergency", cap=('A leak at 11:42 pm.', 'Calmed, checked, and put through to your on-call roofer (with a phone number connected).'), channel="Call", when="11:42 pm", quote="Water's coming through the bedroom ceiling.",
          msgs=[("c", "Water's coming through the bedroom ceiling."),
                ("a", "I'm sorry, that sounds stressful. Keep away from any wet electrics and put a bucket under the drip. What's your postcode?"),
                ("c", "LS6 2AB."),
@@ -1535,7 +1436,7 @@ def _render_home(currency, snap):
     plans, labels = _plans(currency)
     title = f"{brand} · AI receptionist & 24/7 answering service for small businesses"
     desc = (f"{brand} is an AI receptionist and 24/7 answering service: it answers your calls and website chats, takes "
-            "leads, books appointments and puts emergencies straight through to you, so you never miss a call. "
+            "leads, books appointments and gets emergencies to you straight away, so you never miss a call. "
             "30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
@@ -1556,7 +1457,7 @@ def _render_home(currency, snap):
     works = "".join(f"<li>{_icon('window', 20)}{e(n)}</li>" for n in WORKS_WITH)
     demo_key = snap.get("demo_key")
     demo_script = ((f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(demo_key)}" data-no-ping async></script>' if demo_key else "")
-                   + '<script src="/landing.js?v=20" defer></script>')
+                   + '<script src="/landing.js?v=21" defer></script>')
     talk = (f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>' if demo_key
             else f'<a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}">Talk to us</a>')
     initial = e(brand[:1])
@@ -1610,6 +1511,11 @@ def _render_home(currency, snap):
     <a href="#features">Product {_icon('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
   </nav>
   <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {_icon('arrow', 15)}</a></div>
+  <details class="mmenu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="mm-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mm-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
+    <nav class="mm-panel" aria-label="Menu">
+      <a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="#faq">FAQ</a>
+      <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {_icon('arrow', 16)}</a></div>
+    </nav></details>
 </div></header>
 
 <main id="main">
@@ -1617,7 +1523,7 @@ def _render_home(currency, snap):
   <div>
     <p class="kicker">The AI receptionist for busy businesses</p>
     <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
-    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your diary and puts emergencies straight through to you.</p>
+    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your diary and gets emergencies to you straight away.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
@@ -1658,7 +1564,7 @@ def _render_home(currency, snap):
     <div class="fx-side left">
       <div class="note"><b>Answers the usual questions</b><p>Prices, areas, guarantees and opening hours, straight from details you've signed off.</p></div>
       <div class="note"><b>Books inspections</b><p>Offers the real free slots in your calendar and books the one they pick.</p></div>
-      <div class="note"><b>Doesn't make things up</b><p>If it isn't in your answers, it says so and takes a message instead.</p></div>
+      <div class="note"><b>Sticks to what you've approved</b><p>If it isn't in your answers, it says so and takes a message instead.</p></div>
     </div>
     <div class="fx-chat" aria-hidden="true">
       <div class="fc-h"><span class="av">H</span><div><b>Hartley Roofing</b><small>Replies straight away</small></div></div>
@@ -1776,8 +1682,8 @@ def _render_home(currency, snap):
 
 <section id="cases" class="sec" aria-labelledby="cases-h"><div class="wrap">
   <div class="shead">
-    <div><p class="kicker">Real calls</p><h2 id="cases-h">Handles the calls you actually get.</h2></div>
-    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait.</p></div>
+    <div><p class="kicker">Example calls</p><h2 id="cases-h">Handles the calls you actually get.</h2></div>
+    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for a sample roofing business; try the live demo to see real replies.</p></div>
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
@@ -1817,7 +1723,7 @@ def _render_home(currency, snap):
 </div></section>
 
 <section id="stats" class="band" aria-label="At a glance"><div class="wrap">
-  <p class="stmt"><span class="w">It</span> <span class="w">answers</span> <span class="w hl">24/7,</span> <span class="w">replies</span> <span class="w">in</span> <span class="w hl">under</span> <span class="w hl">a</span> <span class="w hl">second,</span> <span class="w">and</span> <span class="w">you</span> <span class="w">can</span> <span class="w">have</span> <span class="w">it</span> <span class="w">live</span> <span class="w">in</span> <span class="w hl">10</span> <span class="w hl">minutes.</span></p>
+  <p class="stmt"><span class="w">It</span> <span class="w">answers</span> <span class="w hl">24/7,</span> <span class="w">replies</span> <span class="w">to</span> <span class="w">most</span> <span class="w">questions</span> <span class="w">in</span> <span class="w hl">under</span> <span class="w hl">a</span> <span class="w hl">second,</span> <span class="w">and</span> <span class="w">you</span> <span class="w">can</span> <span class="w">have</span> <span class="w">it</span> <span class="w">live</span> <span class="w">in</span> <span class="w hl">10</span> <span class="w hl">minutes.</span></p>
   <p class="stmt-sub">Every answer comes from details you've approved. No setup fee, no contract.</p>
 </div></section>
 
@@ -1859,86 +1765,6 @@ def _render_home(currency, snap):
     </tbody></table></div>
 </div></section>
 
-<section id="tools-a2" class="sec opt" aria-labelledby="tools-a2-h"><div class="wrap">
-  <div class="ta-head">
-    <div>
-      <p class="kicker">Works with your tools</p>
-      <h2 id="tools-a2-h">One enquiry. Everywhere you already work.</h2>
-    </div>
-    <p class="sub">No new systems to learn. Follow one message left on your website at 9:42 on a Tuesday night, while you're at home with your feet up.</p>
-  </div>
-  <ol class="ta-track ta2" data-reveal>
-    <li style="--i:0"><span class="crumb"><em>9:42 pm</em><span>{_icon('window', 15)} Your website</span></span>
-      <div class="ta-card ta-web">
-        <p class="ta-url">hartleyroofing.co.uk</p>
-        <p class="ta-q">Can someone look at my gutter this week? It's overflowing at the back.</p>
-        <p class="ta-a">I can get someone out on Tuesday at 2. Shall I book that in?</p>
-      <span class="ta-go">{_icon('arrow', 14)}</span></div>
-      <small>WordPress &middot; Wix &middot; Squarespace &middot; Shopify &middot; Webflow</small></li>
-    <li style="--i:1"><span class="crumb"><em>9:44 pm</em><span>{_icon('chat', 15)} Your inbox</span></span>
-      <div class="ta-card ta-mail">
-        <p class="ta-subj"><b>New lead: Sam Jones</b><em>9:44 pm</em></p>
-        <dl><dt>Phone</dt><dd>07700 900456</dd><dt>Postcode</dt><dd>LS6 2AB</dd><dt>Job</dt><dd>Gutter overflowing</dd><dt>When</dt><dd>This week</dd></dl>
-      <span class="ta-go">{_icon('arrow', 14)}</span></div>
-      <small>The details are taken before it reaches you</small></li>
-    <li style="--i:2"><span class="crumb"><em>9:44 pm</em><span>{_icon('cal', 15)} Your calendar</span></span>
-      <div class="ta-card ta-cal">
-        <div class="ta-days"><span>Mon</span><span class="on">Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div>
-        <div class="ta-slot"><span>1 pm</span><i></i></div>
-        <div class="ta-slot"><span>2 pm</span><div class="ta-evt"><b>Roof inspection</b><em>Sam Jones &middot; LS6 2AB</em></div></div>
-        <div class="ta-slot"><span>3 pm</span><i></i></div>
-      <span class="ta-go">{_icon('arrow', 14)}</span></div>
-      <small>Google &middot; Outlook &middot; Apple, free slots only</small></li>
-    <li style="--i:3"><span class="crumb"><em>Only if it can't wait</em><span>{_icon('phone', 15)} Your mobile</span></span>
-      <div class="ta-card ta-ring">
-        <p class="ta-from">Put through by {e(brand)}</p>
-        <b>Linda Hart</b>
-        <p class="ta-why">&ldquo;Water's coming through the bedroom ceiling.&rdquo;</p>
-        <p class="ta-acts"><span>Decline</span><span class="go">Answer</span></p>
-      </div>
-      <small>Everything else waits for the morning</small></li>
-  </ol>
-  <p class="ta-sum"><span>From message to booked inspection</span><b>2 minutes</b><span>and you didn't have to pick up the phone.</span></p>
-</div></section>
-
-<section id="tools-b" class="sec opt" aria-labelledby="tools-b-h"><div class="wrap tb">
-  <div class="tb-copy">
-    <p class="kicker">Works with your tools</p>
-    <h2 id="tools-b-h">You finish the job. It handles the phone.</h2>
-    <p class="sub">No new app, no new system. What it does shows up in the places you already check.</p>
-    <dl class="tb-list">
-      <div><dt>On your website</dt><dd>WordPress, Wix, Squarespace, Shopify, Webflow, or a single line of code anywhere else</dd></div>
-      <div><dt>In your calendar</dt><dd>Google, Outlook or Apple. Inspections land in the slots you've left free</dd></div>
-      <div><dt>In your inbox</dt><dd>Every new lead, with the details already taken</dd></div>
-      <div><dt>On your mobile</dt><dd>Only the calls that genuinely can't wait</dd></div>
-    </dl>
-  </div>
-  <div class="tb-stage" aria-hidden="true" data-reveal>
-    <div class="tb-phone"><div class="tb-screen">
-      <p class="tb-date">Tuesday 14 October</p><p class="tb-time">21:44</p>
-      <div class="tb-n" style="--i:0"><span class="tb-app">{_icon('chat', 13)} Mail</span><em>now</em><b>New lead: Sam Jones</b><span>Gutter repair &middot; LS6 2AB &middot; this week</span></div>
-      <div class="tb-n" style="--i:1"><span class="tb-app">{_icon('cal', 13)} Calendar</span><em>now</em><b>Roof inspection added</b><span>Tue 2:00 pm &middot; Sam Jones</span></div>
-      <div class="tb-n" style="--i:2"><span class="tb-app">{_icon('phone', 13)} {e(brand)}</span><em>12 min ago</em><b>Call put through to you</b><span>Water coming in through the ceiling</span></div>
-    </div></div>
-  </div>
-</div></section>
-
-<section id="tools-c" class="sec opt" aria-labelledby="tools-c-h"><div class="wrap tc">
-  <div class="tc-copy">
-    <p class="kicker">Works with your tools</p>
-    <h2 id="tools-c-h">Four connections. About ten minutes.</h2>
-    <p class="sub">This is the whole setup. Switch on what you use, leave off what you don't, and change it whenever you like.</p>
-  </div>
-  <div class="tc-panel" aria-hidden="true" data-reveal>
-    <div class="tc-top"><b>Connections</b><span>4 of 4 on</span></div>
-    <div class="tc-row" style="--i:0"><span class="tc-ic">{_icon('window', 16)}</span><div><b>Website</b><span>Chat and call button on hartleyroofing.co.uk</span></div><em>WordPress</em><i class="tc-sw"></i></div>
-    <div class="tc-row" style="--i:1"><span class="tc-ic">{_icon('cal', 16)}</span><div><b>Calendar</b><span>Books inspections into &ldquo;Jobs&rdquo;, weekdays 8&ndash;5</span></div><em>Google</em><i class="tc-sw"></i></div>
-    <div class="tc-row" style="--i:2"><span class="tc-ic">{_icon('chat', 16)}</span><div><b>Lead emails</b><span>Sent to office@hartleyroofing.co.uk</span></div><em>Instant</em><i class="tc-sw"></i></div>
-    <div class="tc-row" style="--i:3"><span class="tc-ic">{_icon('phone', 16)}</span><div><b>Urgent calls</b><span>Put through to 07700 900123</span></div><em>Emergencies only</em><i class="tc-sw"></i></div>
-    <p class="tc-foot">Also works with Outlook, Apple Calendar, Wix, Squarespace, Shopify and Webflow.</p>
-  </div>
-</div></section>
-
 <section id="security" class="sec" aria-labelledby="sec-h"><div class="wrap secwrap">
   <div>
     <p class="kicker">Security &amp; privacy</p>
@@ -1946,8 +1772,8 @@ def _render_home(currency, snap):
     <p class="sub">The conversations it has are your business's, and they stay that way.</p>
     <ul class="promises">
       <li>{_icon('check', 16)}<div><b>Runs on our own servers.</b> Conversations aren't sent off to outside AI companies.</div></li>
-      <li>{_icon('check', 16)}<div><b>Only on your website.</b> Nobody can copy your assistant onto theirs.</div></li>
-      <li>{_icon('check', 16)}<div><b>Limits built in.</b> Daily caps stop anyone running up your usage.</div></li>
+      <li>{_icon('check', 16)}<div><b>Only on your websites.</b> It answers on the sites you list; other sites that try to load it are blocked.</div></li>
+      <li>{_icon('check', 16)}<div><b>Limits built in.</b> Daily caps limit how much anyone can run up your usage.</div></li>
       <li>{_icon('check', 16)}<div><b>Your team, your logins.</b> Keys are stored hashed and can be changed any time.</div></li>
       <li>{_icon('check', 16)}<div><b>Never shared.</b> One business's conversations never answer another's customers.</div></li>
       <li>{_icon('check', 16)}<div><b>You're in control.</b> Ask us to delete your data at any time. <a href="/legal/data-deletion">How deletion works</a>.</div></li>
@@ -2271,7 +2097,18 @@ LANDING_JS = """(function () {
     window.addEventListener("resize", draw);
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(draw);
   }
-  function init() { bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); }
+  // phone menu: close it after a tap on one of its links, on Escape, or on a tap outside
+  function menu() {
+    var m = document.querySelector(".mmenu");
+    if (!m) return;
+    var sum = m.querySelector("summary");
+    function sync() { sum.setAttribute("aria-expanded", String(m.open)); }
+    m.addEventListener("toggle", sync); sync();
+    m.querySelectorAll(".mm-panel a").forEach(function (a) { a.addEventListener("click", function () { m.open = false; }); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && m.open) { m.open = false; sum.focus(); } });
+    document.addEventListener("click", function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
+  }
+  function init() { menu(); bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 """

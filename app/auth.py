@@ -29,6 +29,8 @@ ROLE_RULES = [
     ("PUT", r"^/api/admin/security$", "owner"),
     ("PATCH", r"^/api/admin/leads/[^/]+$", "rep"),          # reps work their leads; status changes checked in the handler
     ("POST", r"^/api/admin/(publish|crawl|recrawl|answers/approve-pack|verify)$", "manager"),
+    ("POST", r"^/api/admin/profile/review/", "manager"),     # choosing which value of a business fact is true
+    ("POST", r"^/api/admin/conversations/[^/]+/delete$", "manager"),   # a customer's deletion request
     ("POST", r"^/api/admin/unanswered/(dismiss|[^/]+/(dismiss|reopen))$", "manager"),
     ("POST", r"^/api/admin/bookings/[^/]+/cancel$", "manager"),
     ("POST", r"^/api/admin/(branding|voice)(/|$)", "manager"),
@@ -102,6 +104,8 @@ def tenant_for_widget(request: Request, key: str):
     tenant = db.tenants.find_one({"public_key": key})
     if not tenant:
         raise HTTPException(404, "Unknown agent key")
+    if tenant.get("suspended"):         # suspension stops the public assistant too (live calls: app/voice/call.py watchdog)
+        raise HTTPException(403, "This assistant isn't available right now.")
     ip, path = security.client_ip(request), request.url.path
     kind = _KINDS.get(path.rstrip("/").rsplit("/", 1)[-1], "config")
     security.rate_limit(tenant, kind, ip, path)

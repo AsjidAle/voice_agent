@@ -153,12 +153,16 @@ def check_busy_calendar(tenant=Depends(tenant_for_admin)):
     url = booking.settings(tenant)["busy_ics_url"]
     if not url:
         raise HTTPException(422, "Add your calendar's secret iCal address first")
-    booking._ics_cache.pop(url, None)
-    events = booking.busy_from_ics(url)
+    events, error = booking.calendar_check(url, booking.tenant_tz(tenant))
     upcoming = [e for e in events if e[1] > db.now()]
-    return {"events": len(events), "upcoming": len(upcoming),
-            "message": f"Connected: {len(upcoming)} upcoming busy times found." if events else
-            "We couldn't read any events. Check it's the secret iCal address (it ends in .ics)."}
+    if error:
+        message = ("We couldn't read your calendar, so the assistant won't offer any times until it can. "
+                   "Check it's the secret iCal address (it ends in .ics).")
+    elif events:
+        message = f"Connected: {len(upcoming)} upcoming busy times found (repeating events included)."
+    else:
+        message = "Connected, but there are no busy times in the next few months."
+    return {"events": len(events), "upcoming": len(upcoming), "ok": not error, "message": message}
 
 
 @router.get("/api/admin/bookings")

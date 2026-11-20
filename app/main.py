@@ -150,7 +150,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db, security
 from .api import admin, widget
-from .middleware import HeadAsGet, SecurityHeaders, WidgetCORS
+from .middleware import BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS
 from .api import branding
 from .api import calendar as calendar_api
 from .api import voice_settings
@@ -195,6 +195,7 @@ async def lifespan(_app):
                                   "message": "Interrupted because the server restarted. Please press "
                                              "\"Read my website again\"."}})
     voice_routes.start_warm()
+    voice_routes.start_private_sweeper()   # personal reply audio is deleted after a day
     notify.start()     # the mail worker: emails are sent here, never inside a request
     indexnow.submit_in_background()   # tell Bing & co. about changed pages
     yield
@@ -206,6 +207,7 @@ app = FastAPI(title="Voice Agent", lifespan=lifespan)
 # The widget runs on customers' sites: CORS only for each tenant's own websites (app/middleware.py);
 # the origin, session and rate limits are enforced again per request in auth.tenant_for_widget.
 app.add_middleware(WidgetCORS)
+app.add_middleware(BodyLimit)          # oversized uploads are refused as they arrive (app/middleware.py)
 app.add_middleware(SecurityHeaders)
 app.add_middleware(HeadAsGet)          # outermost: HEAD gets the GET answer, minus the body
 

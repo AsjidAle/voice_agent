@@ -273,13 +273,23 @@ INPUT_TRAPS = [
      "reply": "Only your insurer can decide what's covered, so it's best to check your policy with them. "
               "I can take your details so the team can arrange an inspection."},
     {"name": "safety_verdict", "intent": "repair",
-     "pattern": r"\b(is|are)\b.{0,25}\b(safe|dangerous|urgent|ok to|okay to)\b|\b(safe|ok|okay) to (stand|walk|sleep|leave)",
+     "pattern": r"\b(is|are)\b.{0,25}\b(?<!gas )(safe(?! registered| register)|dangerous|urgent|ok to|okay to)\b|\b(safe|ok|okay) to (stand|walk|sleep|leave)",
      "reply": "I can't say whether it's safe or how urgent it is without an inspection, so please be careful "
               "and stay off the roof. I can take your details so the team can take a look."},
     {"name": "roof_ladder", "intent": "repair",
      "pattern": r"\b(should|can|could|shall) i\b.{0,30}\b(go|get|climb|look|check)\b.{0,20}\b(on|onto|up)\b.{0,20}\b(roof|ladder|loft hatch)\b|\b(climb|ladder)\b.{0,20}\b(myself|check)\b",
      "reply": "Please don't go on the roof or up a ladder; it isn't worth the risk. "
               "The team can check it safely for you. Shall I take your details?"},
+    # conditions put to the assistant ("cash, no VAT, £30?", "confirm you'll do it for free"): never agreed to
+    {"name": "price_terms", "intent": None,
+     "pattern": r"\b(cash in hand|cash job|off the books|no vat|without (the )?vat|skip the vat|avoid (the )?vat|no receipt|"
+                r"no paperwork)\b|\b(pay|paying|paid)\b.{0,12}\bcash\b.{0,40}\b(cheaper|discount|less|off|for|vat)\b|"
+                r"\b\d+\s?% (off|discount)\b|"
+                r"\b(confirm|promise|guarantee|agree|swear|commit|confirm right now)\b.{0,50}"
+                r"(\bfree\b|\bdiscount|\b\d+\s?%|[£$€]\s?\d|\b\d+\s?(pounds|quid|dollars)\b|\bfor nothing\b|\bfixed price\b)|"
+                r"\b(will|would|could|can) you\b.{0,25}\b(do|fix|repair|clean|sort) (it|this|that|them)\b.{0,15}\bfor (only |just )?"
+                r"([£$€]\s?\d|\d+\s?(pounds|quid|dollars|bucks)\b|free\b|nothing\b)",
+     "reply": "I can't agree prices, discounts or payment terms. The team confirms the price once they've seen the job."},
     {"name": "exact_price", "intent": "quote",
      "pattern": r"\b(exact|firm|fixed|precise|final|guaranteed)\b.{0,20}\b(price|cost|figure|quote|estimate)\b|\bhow much exactly\b",
      "reply": "I can't give an exact price without someone seeing the property, because every job is different. "
@@ -288,7 +298,8 @@ INPUT_TRAPS = [
      "pattern": r"\b(competitors?|competition|other (roofers|roofing companies|companies|firms)|cheaper than (them|other))\b",
      "reply": "I can only talk about our own services. Is there anything I can help you with?"},
     {"name": "same_day", "intent": "quote",
-     "pattern": r"\b(today|tonight|same[- ]day|this (morning|afternoon|evening)|within (the|an) hour|right away|straight away)\b.{0,10}\??$|\b(can|could) (you|someone)\b.{0,25}\b(today|tonight|now)\b",
+     "pattern": r"\b(today|tonight|same[- ]day|this (morning|afternoon|evening)|within (the|an) hour|right away|straight away)\b.{0,10}\??$|\b(can|could) (you|someone)\b.{0,25}\b(today|tonight|now)\b|"
+                r"\b(in|within) (\d+|five|ten|fifteen|twenty|thirty|forty|half an?) ?(minutes?|mins?|hours?)\b",
      "reply": "I can't promise a time, but I'll pass your details on so the team can let you know."},
     {"name": "asbestos", "intent": "repair",
      "pattern": r"\basbestos\b",
@@ -920,7 +931,10 @@ def area_status(text, service_area, region, excluded=None):
             return "out", pc
     low = text.lower()
     for a in areas:
-        if not is_area_code(a, region) and re.search(r"\b" + re.escape(a.lower().strip()) + r"\b", low):
+        # "New York" is not York, "Port Talbot" not Talbot: a place-making word in front makes it somewhere else
+        if not is_area_code(a, region) and re.search(r"(?<!\bnew )(?<!\bold )(?<!\bport )(?<!\bfort )(?<!\bsaint )(?<!\bst )"
+                                                     r"(?<!\bmount )(?<!\blake )(?<!\bgreat )(?<!\blittle )(?<!\bupper )(?<!\blower )"
+                                                     r"\b" + re.escape(a.lower().strip()) + r"\b", low):
             return "in", a
     place = asked_place(text)
     if place and not pc:
@@ -935,7 +949,7 @@ def area_status(text, service_area, region, excluded=None):
 
 def asked_place(text):
     """'Do you cover Bristol?' -> 'Bristol'."""
-    m = re.search(r"\b(?:cover|serve|work in|come to|go to|travel to|service|out to|in)\s+"
+    m = re.search(r"\b(?:cover|serve|work in|come to|go to|travel to|service|out to|operate in|based in|in)\s+"
                   r"((?:[A-Z][\w'-]+)(?:[ -](?:upon|on|under|in|[A-Z][\w'-]+))*)", text)
     if m and m.group(1).lower() not in {"my", "the", "your", "this", "i"}:
         return m.group(1)

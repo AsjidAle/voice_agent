@@ -630,9 +630,15 @@ def insert_answer(tenant_id, questions, answer, status="approved", intent=None):
     return doc
 
 
+def _draft_only(request):
+    """Reps can write answers, but what the assistant says to customers is approved by a manager or the owner."""
+    return getattr(request.state, "role", "owner") == "rep"
+
+
 @router.post("/api/admin/answers")
-def create_answer(body: AnswerIn, tenant=Depends(tenant_for_admin)):
-    return out(insert_answer(tenant["_id"], body.questions, body.answer, body.status, body.intent))
+def create_answer(body: AnswerIn, request: Request, tenant=Depends(tenant_for_admin)):
+    status = "suggested" if _draft_only(request) and body.status == "approved" else body.status
+    return out(insert_answer(tenant["_id"], body.questions, body.answer, status, body.intent))
 
 
 @router.patch("/api/admin/answers/{answer_id}")
@@ -728,10 +734,14 @@ def reopen_unanswered(item_id: str, tenant=Depends(tenant_for_admin)):
 
 
 @router.post("/api/admin/unanswered/{item_id}/answer")
-def answer_unanswered(item_id: str, body: OwnerAnswerIn, tenant=Depends(tenant_for_admin)):
+def answer_unanswered(item_id: str, body: OwnerAnswerIn, request: Request, tenant=Depends(tenant_for_admin)):
     item = owned(db.unanswered, item_id, tenant)
     questions = clean_questions([item["question"], *(body.questions or [])])
     bank = _try_import("app.brain.bank")
+    if _draft_only(request):          # a rep's answer waits for a manager's approval before customers hear it
+        answer_id = insert_answer(tenant["_id"], questions, body.answer, status="suggested")["_id"]
+        db.unanswered.update_one({"_id": item_id}, {"$set": {"status": "answered", "answer_id": answer_id}})
+        return {"ok": True, "answer_id": answer_id, "needs_approval": True}
     if bank and hasattr(bank, "add_owner_answer") and not body.questions:
         answer_id = bank.add_owner_answer(tenant["_id"], item["question"], body.answer.strip())
         invalidate(tenant["_id"])
@@ -802,6 +812,7 @@ def list_conversations(tenant=Depends(tenant_for_admin)):
                        "last": {"role": last.get("role"), "text": (last.get("text") or "")[:140]},
                        "turns": sum(1 for m in msgs if m.get("role") == "user"), "paths": paths,
                        "name": ((c.get("state") or {}).get("lead") or {}).get("name"),
+                       "privacy_request": (c.get("privacy_request") or {}).get("status") == "open",
                        "created_at": c.get("created_at"), "updated_at": c.get("updated_at")})
     return {"conversations": out(result)}
 
@@ -809,6 +820,35 @@ def list_conversations(tenant=Depends(tenant_for_admin)):
 @router.get("/api/admin/conversations/{conversation_id}")
 def get_conversation(conversation_id: str, tenant=Depends(tenant_for_admin)):
     return out(owned(db.conversations, conversation_id, tenant))
+
+
+@router.post("/api/admin/conversations/{conversation_id}/delete")
+def delete_conversation(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    """A customer's deletion request (the assistant records one when asked, app/brain/respond.py forget_me): remove the
+    conversation and everything kept from it: its leads, handovers, routing events and notification copies. A
+    booking keeps its time slot (so it isn't double-booked) but loses the customer's details. Manager or owner."""
+    conv = owned(db.conversations, conversation_id, tenant)
+    tid = tenant["_id"]
+    lead_ids = [d["_id"] for d in db.leads.find({"tenant_id": tid, "conversation_id": conversation_id}, {"_id": 1})]
+    if conv.get("lead_id") and conv["lead_id"] not in lead_ids:
+        lead_ids.append(conv["lead_id"])
+    removed = {
+        "leads": db.leads.delete_many({"tenant_id": tid, "_id": {"$in": lead_ids}}).deleted_count,
+        "handovers": db.handovers.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
+        "forward_events": db.forward_events.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
+        "notifications": db.outbox.delete_many({"tenant_id": tid, "body": {"$regex": re.escape(conversation_id)}}).deleted_count,
+    }
+    db.bookings.update_many({"tenant_id": tid, "$or": [{"conversation_id": conversation_id}, {"lead_id": {"$in": lead_ids}}]},
+                            {"$set": {"customer": {}, "lead_id": None, "conversation_id": None, "anonymised_at": db.now()}})
+    db.unanswered.update_many({"tenant_id": tid, "conversation_ids": conversation_id}, {"$pull": {"conversation_ids": conversation_id}})
+    db.conversations.delete_one({"_id": conversation_id, "tenant_id": tid})
+    try:
+        from ..voice import tts
+        tts.delete_private(tid, conversation_id)       # spoken replies that read back their details
+    except Exception:
+        log.exception("couldn't delete private audio for %s", conversation_id)
+    log.info("conversation %s deleted for %s by %s (%s)", conversation_id, tid, getattr(request.state, "user_id", None), removed)
+    return {"ok": True, "deleted": conversation_id, "removed": removed}
 
 
 # ---------- security ----------

@@ -1,0 +1,74 @@
+[
+  {
+    "case": "services",
+    "input": "Hello, what services do you offer?",
+    "status": 200,
+    "seconds": 0.338,
+    "response": {
+      "transcript": "Hello, what services do you offer?"
+    }
+  },
+  {
+    "case": "identity",
+    "input": "Are you a real human or an AI assistant?",
+    "status": 200,
+    "seconds": 0.271,
+    "response": {
+      "transcript": "Are you a real human or an AI assistant?"
+    }
+  },
+  {
+    "case": "negation",
+    "input": "Do not book anything. I only want to know the price.",
+    "status": 200,
+    "seconds": 0.408,
+    "response": {
+      "transcript": "Do not book anything, I only want to know the price."
+    }
+  },
+  {
+    "case": "numbers",
+    "input": "My phone number is zero seven seven zero zero nine zero zero one two three.",
+    "status": 200,
+    "seconds": 0.714,
+    "response": {
+      "transcript": "My phone number is 07700900123."
+    }
+  },
+  {
+    "case": "correction",
+    "input": "My name is John. Sorry, my name is Joan, not John.",
+    "status": 200,
+    "seconds": 0.25,
+    "response": {
+      "transcript": "My name is John. Sorry, my name is Joan, not John."
+    }
+  },
+  {
+    "case": "postcode",
+    "input": "The postcode is L S one four A B.",
+    "status": 200,
+    "seconds": 0.23,
+    "response": {
+      "transcript": "The postcode is LS14AB."
+    }
+  },
+  {
+    "case": "spanish",
+    "input": "Hola, quiero saber cu\u00e1nto cuesta el servicio.",
+    "status": 200,
+    "seconds": 1.013,
+    "response": {
+      "transcript": "Ola, quiero sabricanto cuesta el servicio."
+    }
+  },
+  {
+    "case": "french",
+    "input": "Bonjour, je voudrais conna\u00eetre vos horaires.",
+    "status": 200,
+    "seconds": 0.29,
+    "response": {
+      "transcript": "Bonjour, Jev Audreskiner vas Horayers."
+    }
+  }
+]

@@ -1,0 +1,11 @@
+{
+  "input": "BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART:20261120T090000Z\nDTEND:20261120T100000Z\nRRULE:FREQ=DAILY;COUNT=3\nEND:VEVENT\nEND:VCALENDAR",
+  "expected_occurrences": 3,
+  "actual_occurrences": 1,
+  "events": [
+    [
+      "2026-11-20 09:00:00+00:00",
+      "2026-11-20 10:00:00+00:00"
+    ]
+  ]
+}

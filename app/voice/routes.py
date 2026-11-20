@@ -89,9 +89,13 @@ def _conversation(tenant, conversation_id, visitor_id):
     return conv
 
 
-async def _audio(tenant, text):
-    """Pre-recorded url if this exact text exists in the tenant's voice, else synthesize and save."""
+async def _audio(tenant, text, conv=None):
+    """Pre-recorded url if this exact text exists in the tenant's voice, else synthesize and save. A reply that
+    reads back the customer's own details goes to private, signed storage instead (tts.save_private)."""
     voice = tts.voice_for(tenant)
+    lead = ((conv or {}).get("state") or {}).get("lead") or {}
+    if conv and tts.is_personal(text, lead):
+        return await _cpu(tts.save_private, tenant, conv["_id"], voice, text)
     url = tts.cached_audio(tenant["_id"], text, voice=voice)
     return url or await _cpu(tts.save, tenant["_id"], voice, text)
 
@@ -170,12 +174,37 @@ async def voice_turn(key: str, request: Request, audio: UploadFile = File(...),
     out.update(transcript=transcript, reply=reply, audio_url=None)
     try:
         if reply.get("text"):
-            out["audio_url"] = await _audio(tenant, reply["text"])
+            out["audio_url"] = await _audio(tenant, reply["text"], conv)
     except Busy:
         out["audio_url"] = None  # the text still reaches the widget; it can show it
     if reply.get("filler"):
         out["filler_url"] = audio_cache.fixed_audio(tenant)["filler"]
     return out
+
+
+@router.get("/api/widget/{key}/audio/{rel:path}", include_in_schema=False)
+def private_audio(key: str, rel: str, e: str = "", s: str = ""):
+    """A reply that reads back a customer's details (tts.save_private): only with a valid, unexpired signature, and
+    only for this business's own files."""
+    from fastapi.responses import FileResponse
+    tenant = db.tenants.find_one({"public_key": key}, {"_id": 1})
+    path = tts.check_private(rel, e, s) if tenant and rel.startswith(tenant["_id"] + "/") else None
+    if not path:
+        raise HTTPException(404, "Not found")
+    return FileResponse(path, media_type="audio/wav", headers={"Cache-Control": "private, no-store"})
+
+
+def start_private_sweeper():
+    """Retention: private audio is deleted after tts.PRIVATE_HOURS (checked hourly)."""
+    def loop():
+        import time
+        while True:
+            try:
+                tts.sweep_private()
+            except Exception:
+                traceback.print_exc()
+            time.sleep(3600)
+    threading.Thread(target=loop, name="private-audio-sweep", daemon=True).start()
 
 
 @router.get("/api/widget/{key}/greeting")

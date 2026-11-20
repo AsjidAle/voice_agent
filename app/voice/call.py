@@ -77,6 +77,13 @@ IDLE_HANGUP_S = _env("CALL_IDLE_HANGUP_S", 15.0)
 MAX_CALL_S = _env("CALL_MAX_S", 900.0)
 REPEAT_MIN_MS = 600     # an empty transcript only gets "say that again" if they spoke this long
 PLAYED_TIMEOUT_S = 30   # never wait longer than this for the client to report playback
+# abuse limits for one call's input (a valid session is not a licence to flood the CPU)
+MAX_QUEUED_TURNS = _env("CALL_MAX_QUEUED_TURNS", 3)   # finished turns waiting for an answer; more are dropped
+PACE_X = _env("CALL_PACE_X", 1.5)                     # audio may arrive at most this much faster than real time…
+PACE_BURST_S = _env("CALL_PACE_BURST_S", 3.0)         # …plus this many seconds of buffered audio
+MAX_DROPPED_FRAMES = _env("CALL_MAX_DROPPED", 200)    # then the call is ended ("flood")
+MAX_BAD_FRAMES = _env("CALL_MAX_BAD_FRAMES", 20)      # malformed control messages before the call is ended
+SUSPENSION_CHECK_S = 15                               # how often a live call rechecks the business is still allowed
 
 STILL_THERE = "Are you still there?"
 TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
@@ -313,6 +320,8 @@ def _tenant_for_ws(ws: WebSocket, key, session):
     tenant = db.tenants.find_one({"public_key": key})
     if not tenant:
         return None, "Unknown agent key"
+    if tenant.get("suspended"):
+        return None, "This assistant isn't available right now."
     ip, path = security.client_ip(ws), ws.url.path
     try:
         security.rate_limit(tenant, "call", ip, path)
@@ -320,20 +329,31 @@ def _tenant_for_ws(ws: WebSocket, key, session):
         security.check_session(tenant, host, session, ip, path)
     except HTTPException as e:
         return None, "Please refresh the page and try again" if e.detail == "session_expired" else e.detail
+    if host not in security.LOCAL_HOSTS and host != security.own_host():   # same rule as chat (auth.tenant_for_widget)
+        from ..billing import entitlements
+        if not entitlements.can_go_live(tenant):
+            return None, "This assistant isn't live yet: the business needs to choose a plan."
     try:
         from ..api.widget import call_enabled
         if not call_enabled(tenant):
             return None, "Calls are not enabled for this business"
     except ImportError:
         pass
-    s = security.settings(tenant)
-    if _by_tenant.get(tenant["_id"], 0) >= s["calls_at_once"]:
-        security.log_event(tenant["_id"], "rate_limited", "calls_at_once", ip, path)
-        return None, "All our lines are busy. Please try again in a few minutes."
-    if security.call_minutes_left(tenant) < 1:
-        security.log_event(tenant["_id"], "daily_cap", "call_minutes", ip, path)
-        return None, "Calls aren't available right now. Please use the chat instead."
-    return tenant, None
+    return tenant, None                 # call slots and minutes: claimed atomically in call_ws (security.reserve_call)
+
+
+BUSY_TEXT = "All our lines are busy. Please try again in a few minutes."
+NO_MINUTES_TEXT = "Calls aren't available right now. Please use the chat instead."
+
+
+def claim_call(tenant, lease_id, ip="", path=""):
+    """Claim a call slot and its minutes for this business. -> (max seconds, None) | (0, message for the caller)."""
+    allow, why = security.reserve_call(tenant, lease_id, MAX_CALL_S)
+    if allow:
+        return allow, None
+    security.log_event(tenant["_id"], "rate_limited" if why == "busy" else "daily_cap",
+                       "calls_at_once" if why == "busy" else "call_minutes", ip, path)
+    return 0, BUSY_TEXT if why == "busy" else NO_MINUTES_TEXT
 
 
 # ---------- the call ----------
@@ -384,7 +404,11 @@ class Call:
         self.ws, self.tenant, self.conv = ws, tenant, conv
         self.voice = tts.voice_for(tenant)
         self.send_lock = asyncio.Lock()
-        self.utterances = asyncio.Queue()
+        # bounded: a client sending audio faster than anyone speaks can't pile up work (see on_audio's pacing too)
+        self.utterances = asyncio.Queue(maxsize=MAX_QUEUED_TURNS)
+        self.audio_bytes = 0            # PCM received, checked against real time
+        self.dropped = 0
+        self.bad_frames = 0
         self.outstanding = {}           # audio id -> turn, sent but not yet reported played
         self.drained = asyncio.Event()
         self.drained.set()
@@ -451,6 +475,9 @@ class Call:
             pass
 
     async def audio_url(self, text):
+        lead = (self.conv.get("state") or {}).get("lead") or {}
+        if tts.is_personal(text, lead):   # reads back their details: private, signed, expiring (never the public cache)
+            return await _cpu(tts.save_private, self.tenant, self.conv["_id"], self.voice, text, pool=_tts_executor())
         url = tts.cached_audio(self.tenant["_id"], text, voice=self.voice)
         return url or await _cpu(tts.save, self.tenant["_id"], self.voice, text, pool=_tts_executor())
 
@@ -489,8 +516,21 @@ class Call:
         await self.set_state("listening")
 
     # -- incoming --
+    def over_pace(self, nbytes):
+        """Audio arriving faster than real time (plus a little burst for network jitter) isn't a person talking:
+        it's dropped, and a client that keeps doing it is hung up on."""
+        self.audio_bytes += nbytes
+        allowed = (time.monotonic() - self.started + PACE_BURST_S) * SR * 2 * PACE_X
+        if self.audio_bytes <= allowed:
+            return False
+        self.audio_bytes -= nbytes
+        self.dropped += 1
+        if self.dropped >= MAX_DROPPED_FRAMES:
+            self.finish("flood")
+        return True
+
     async def on_audio(self, segmenter, data):
-        if self.muted or self.ending or len(data) < 2:
+        if self.muted or self.ending or len(data) < 2 or self.over_pace(len(data)):
             return
         pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
         playing = bool(self.outstanding)
@@ -505,30 +545,53 @@ class Call:
             if ev[0] == "start" and (self.outstanding or (self.speaking_turn and started)):
                 await self.barge_in()
             elif ev[0] == "pause":
-                self.early = asyncio.ensure_future(self.transcribe(ev[1]))
+                if self.early is None or self.early.done():     # one speculative transcription at a time per call
+                    self.early = asyncio.ensure_future(self.transcribe(ev[1]))
             elif ev[0] == "end":
                 early, self.early = (self.early if ev[3] else None), None
-                await self.utterances.put((ev[1], ev[2], time.monotonic(), early))
+                try:
+                    self.utterances.put_nowait((ev[1], ev[2], time.monotonic(), early))
+                except asyncio.QueueFull:                       # turns piling up faster than they can be answered
+                    if early is not None:
+                        early.cancel()
+                    self.dropped += 1
 
     async def receiver(self):
         segmenter = self.segmenter = Segmenter(SileroStream(_silero_session()) if _silero_session() else EnergyStream())
+        await self.receive_loop(segmenter)
+
+    async def receive_loop(self, segmenter):
+        """Read frames until the call ends. A frame that breaks a handler is logged and skipped (never kills the
+        loop, which would leave a zombie call holding a slot); a client sending only bad frames is hung up on."""
         try:
             while not self.done.is_set():
                 msg = await self.ws.receive()
                 if msg["type"] == "websocket.disconnect":
                     return self.finish("disconnect")
-                if msg.get("bytes"):
-                    if len(msg["bytes"]) <= MAX_FRAME:
-                        await self.on_audio(segmenter, msg["bytes"])
-                elif msg.get("text") and len(msg["text"]) <= 2000:
-                    await self.on_text(segmenter, msg["text"])
+                try:
+                    if msg.get("bytes"):
+                        if len(msg["bytes"]) <= MAX_FRAME:
+                            await self.on_audio(segmenter, msg["bytes"])
+                    elif msg.get("text") and len(msg["text"]) <= 2000:
+                        await self.on_text(segmenter, msg["text"])
+                except Exception:
+                    traceback.print_exc()
+                    self.bad_frames += 1
+                    if self.bad_frames >= MAX_BAD_FRAMES:
+                        return self.finish("protocol_error")
         except (WebSocketDisconnect, RuntimeError):
             self.finish("disconnect")
 
     async def on_text(self, segmenter, text):
+        """Control messages: {"type": "played"|"mute"|"hangup"|"barge_hint", ...}. Anything else is ignored."""
         try:
             m = json.loads(text)
-        except ValueError:
+        except (ValueError, TypeError, RecursionError):
+            m = None
+        if not isinstance(m, dict) or not isinstance(m.get("type"), str):
+            self.bad_frames += 1               # [], null, 1, "x", {"type": 5}: not a control message
+            if self.bad_frames >= MAX_BAD_FRAMES:
+                self.finish("protocol_error")
             return
         kind = m.get("type")
         if kind == "played":
@@ -644,7 +707,8 @@ class Call:
         """Sentence by sentence, so the first one plays while the rest are synthesized."""
         parts = [s for s in tts._SENTENCE.split((text or "").strip()) if s.strip()]
         tid = self.tenant["_id"]
-        whole = tts.cached_audio(tid, text, voice=self.voice) if len(parts) > 1 else None
+        lead = (self.conv.get("state") or {}).get("lead") or {}
+        whole = tts.cached_audio(tid, text, voice=self.voice) if len(parts) > 1 and not tts.is_personal(text, lead) else None
         if whole and not all(tts.media_path(tid, self.voice, s).exists() for s in parts):
             parts = [text]  # recorded before per-sentence caching: one file is quicker than synthesizing
         # sentences that aren't recorded yet go in clause-sized pieces, so the first is ready sooner
@@ -679,10 +743,23 @@ class Call:
         await self.end("forwarded")
 
     # -- timers --
+    async def still_allowed(self):
+        """A business suspended mid-call (platform admin) has its live calls ended too, within SUSPENSION_CHECK_S."""
+        t = await run_in_threadpool(db.tenants.find_one, {"_id": self.tenant["_id"]}, {"suspended": 1})
+        return bool(t) and not t.get("suspended")
+
     async def watchdog(self):
+        checked = time.monotonic()
         while not self.done.is_set():
             await asyncio.sleep(1)
             now = time.monotonic()
+            if now - checked >= SUSPENSION_CHECK_S:
+                checked = now
+                if not await self.still_allowed():
+                    self.ending = True
+                    await self.send({"type": "end", "reason": "unavailable"})
+                    self.finish("suspended")
+                    continue
             if self.ending:
                 continue
             if now - self.started >= self.max_s:
@@ -748,6 +825,22 @@ def _log_call(call_id, call, started_at):
         "booking_id": (conv.get("state") or {}).get("booking_id"), "forwarded": call.forwarded}})
 
 
+def supervise(call, jobs):
+    """Start the call's tasks; if any of them dies with an error, the call ends (and frees its slot) at once
+    instead of waiting out its time limit."""
+    def on_done(task):
+        if task.cancelled():
+            return
+        exc = task.exception()
+        if exc is not None:
+            traceback.print_exception(type(exc), exc, exc.__traceback__)
+            call.finish("error")
+    tasks = [asyncio.ensure_future(job()) for job in jobs]
+    for t in tasks:
+        t.add_done_callback(on_done)
+    return tasks
+
+
 async def _busy(ws, tenant):
     text, url = voice_routes._fixed(tenant, "storm")
     await ws.send_json({"type": "busy", "text": text, "url": url})
@@ -763,10 +856,20 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
     if error:
         await ws.send_json({"type": "error", "message": error})
         return await ws.close(code=4403)
+    # this server's CPU slots: checked and taken with no await in between, so two calls can't both get the last one
     if _active >= CALL_SLOTS:
         return await _busy(ws, tenant)
     _active += 1
-    tid = tenant["_id"]
+    tid, lease = tenant["_id"], db.new_id("lease")
+    try:   # the business's slots and minutes: one atomic claim in the database, shared by every worker
+        max_s, error = await run_in_threadpool(claim_call, tenant, lease, security.client_ip(ws), ws.url.path)
+    except Exception:
+        traceback.print_exc()
+        max_s, error = 0, BUSY_TEXT
+    if error:
+        _active -= 1
+        await ws.send_json({"type": "error", "message": error})
+        return await ws.close(code=4403)
     _by_tenant[tid] = _by_tenant.get(tid, 0) + 1
     started_at, call, call_id = db.now(), None, None
     try:
@@ -775,11 +878,12 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
         await run_in_threadpool(_silero_session)
         _tts_executor()
         call = Call(ws, tenant, conv)
+        call.max_s = max_s              # never longer than the minutes the business has left
         await call.send({"type": "ready", "conversation_id": conv["_id"]})
-        tasks = [asyncio.ensure_future(t()) for t in (call.receiver, call.worker, call.watchdog)]
+        tasks = supervise(call, (call.receiver, call.worker, call.watchdog))
         await call.greet()
         try:
-            await asyncio.wait_for(call.done.wait(), MAX_CALL_S + 60)
+            await asyncio.wait_for(call.done.wait(), max_s + 60)
         except asyncio.TimeoutError:
             call.finish("time_limit")
         for t in tasks:
@@ -787,6 +891,7 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
     finally:
         _active -= 1
         _by_tenant[tid] = max(0, _by_tenant.get(tid, 1) - 1)
+        await run_in_threadpool(security.release_call, tid, lease)
         security.add_call_seconds(tid, (db.now() - started_at).total_seconds())
         if call:
             await run_in_threadpool(_log_call, call_id, call, started_at)

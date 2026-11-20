@@ -230,7 +230,7 @@ def reward(r, force=False):
         amount = round(plan["price"][interval] * side["value"] / 100)
     referee = db.tenants.find_one({"_id": r["referee_tenant_id"]}, {"name": 1}) or {}
     entry = credits.add(referrer["_id"], amount, cur, f"Referral reward: {referee.get('name') or 'a business you referred'}",
-                        referral_id=r["_id"]) if amount > 0 else None
+                        referral_id=r["_id"], key=None if force else f"referral:{r['_id']}:reward") if amount > 0 else None
     rew = {"kind": side["kind"], "value": side["value"], "amount_cents": amount, "currency": cur,
            "credit_id": entry and entry["_id"], "conversion_number": n}
     store.referrals.update_one({"_id": r["_id"]}, {"$set": {"status": "rewarded", "rewarded_at": db.now(), "referrer_reward": rew}})

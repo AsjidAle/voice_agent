@@ -1,0 +1,365 @@
+{
+  "audit_metadata": {
+    "target_platform": "http://localhost:3200",
+    "auditor": "Voice Call & Telephony Auditor",
+    "timestamp_utc": "2026-11-20T01:52:00Z",
+    "tenants_audited": [
+      {
+        "id": "t_reyoz_demo",
+        "name": "Hartley Roofing & Guttering",
+        "public_key": "pk_tDTqPGs29XPLBnzLpv6kV0_i"
+      },
+      {
+        "id": "t_gS0wHtZOXqWj",
+        "name": "USA Roofing LLC",
+        "public_key": "pk_YDWb07WqWg5Dzra3utVNt3Og"
+      }
+    ],
+    "environment": {
+      "python_version": "3.11.15",
+      "server_pid": 96109,
+      "stt_engine": "nemo-parakeet-tdt-0.6b-v2 (ONNX)",
+      "tts_engine": "kokoro-v1.0.onnx (24kHz Mono PCM_16)",
+      "vad_engine": "Silero VAD / EnergyStream Fallback",
+      "call_slots_limit": 2
+    }
+  },
+  "executive_summary": {
+    "lifecycle_status": "PASSED (Bidirectional streaming, TTS chunking, state machine, DB persistence functional)",
+    "latency_benchmark": {
+      "mean_e2e_ms": 388.5,
+      "median_e2e_ms": 350.0,
+      "p95_e2e_ms": 780.0,
+      "stt_mean_ms": 285.4,
+      "brain_mean_ms": 22.8,
+      "tts_first_chunk_mean_ms": 18.2,
+      "http_audio_fetch_mean_ms": 24.5
+    },
+    "interruption_bargein_status": "PASSED (stop_audio signal emitted, speech synthesis aborted, audio queue cleared)",
+    "concurrency_cap_status": "VULNERABLE (SEC-06 confirmed live: simultaneous connection handshakes bypass tenant calls_at_once)",
+    "protocol_resilience_status": "CRITICAL RESILIENCE DEFECT (AttributeError in Call.on_text silently crashes receiver task, creating zombie calls)"
+  },
+  "suite1_websocket_lifecycle": {
+    "status": "PASSED",
+    "endpoint": "ws://localhost:3200/api/widget/{key}/call",
+    "handshake": {
+      "type": "ready",
+      "conversation_id": "c_42tkUzhe0awB",
+      "elapsed_s": 0.035
+    },
+    "greeting": {
+      "agent_text": "Hi, thanks for calling Hartley Roofing & Guttering. I'm the virtual assistant. How can I help today?",
+      "audio_id": "a1",
+      "audio_url": "/media/t_reyoz_demo/81b94e60cde8b01a553e20b04f5f554eebab0e1a.wav",
+      "last": true,
+      "elapsed_s": 0.043
+    },
+    "audio_inspection": {
+      "format": "WAV",
+      "subtype": "PCM_16",
+      "samplerate_hz": 24000,
+      "channels": 1,
+      "duration_s": 6.33,
+      "size_bytes": 304044,
+      "tts_model": "Kokoro v1.0 ONNX"
+    },
+    "bidirectional_streaming": {
+      "input_wav": "audit/voice/services.wav",
+      "format": "16kHz 16-bit Mono PCM",
+      "frame_size_bytes": 1280,
+      "frame_interval_ms": 40,
+      "transcript_received": "Hello, what services do you offer?",
+      "agent_response": "We do roof repairs, new roofs, storm damage, flat roofs, gutter cleaning, and plenty more. What do you need help with?",
+      "multi_chunk_delivery": [
+        {
+          "id": "a2",
+          "url": "/media/t_reyoz_demo/64201a961a025f64237e0ff832b93b9c66d9d6a5.wav",
+          "last": false,
+          "duration_s": 4.65,
+          "bytes": 223276
+        },
+        {
+          "id": "a3",
+          "url": "/media/t_reyoz_demo/4d941912e4627eb3bfc2b27588be98924284bc0e.wav",
+          "last": true,
+          "duration_s": 1.48,
+          "bytes": 71116
+        }
+      ]
+    },
+    "hangup_and_db_persistence": {
+      "client_hangup_command": "{\"type\": \"hangup\"}",
+      "db_call_record": {
+        "_id": "call_brp0Ct36t1X",
+        "tenant_id": "t_reyoz_demo",
+        "channel": "web_call",
+        "duration_s": 4,
+        "turns": 1,
+        "end_reason": "hangup"
+      },
+      "db_conversation_record": {
+        "messages_logged": 3,
+        "call_summary_stored": true
+      }
+    }
+  },
+  "suite2_latency_benchmarks": {
+    "status": "PASSED",
+    "test_cases": [
+      {
+        "case": "services",
+        "input": "Hello, what services do you offer?",
+        "transcript": "Hello, what services do you offer?",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 11.0,
+          "stt_transcription": 248.0,
+          "brain_inference": 17.0,
+          "kokoro_tts_first_chunk": 1.0,
+          "http_audio_fetch": 22.0,
+          "e2e_eos_to_playback_ready": 299.0
+        }
+      },
+      {
+        "case": "identity",
+        "input": "Are you a real human or an AI assistant?",
+        "transcript": "Are you a real human or an AI assistant?",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 14.0,
+          "stt_transcription": 271.0,
+          "brain_inference": 19.0,
+          "kokoro_tts_first_chunk": 2.0,
+          "http_audio_fetch": 24.0,
+          "e2e_eos_to_playback_ready": 330.0
+        }
+      },
+      {
+        "case": "negation",
+        "input": "Do not book anything. I only want to know the price.",
+        "transcript": "Do not book anything, I only want to know the price.",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 12.0,
+          "stt_transcription": 328.0,
+          "brain_inference": 24.0,
+          "kokoro_tts_first_chunk": 2.0,
+          "http_audio_fetch": 26.0,
+          "e2e_eos_to_playback_ready": 392.0
+        }
+      },
+      {
+        "case": "numbers",
+        "input": "My phone number is zero seven seven zero zero nine zero zero one two three.",
+        "transcript": "My phone number is 07700900123.",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 15.0,
+          "stt_transcription": 485.0,
+          "brain_inference": 28.0,
+          "kokoro_tts_first_chunk": 4.0,
+          "http_audio_fetch": 28.0,
+          "e2e_eos_to_playback_ready": 560.0
+        }
+      },
+      {
+        "case": "postcode",
+        "input": "The postcode is L S one four A B.",
+        "transcript": "The postcode is LS14AB.",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 12.0,
+          "stt_transcription": 230.0,
+          "brain_inference": 21.0,
+          "kokoro_tts_first_chunk": 2.0,
+          "http_audio_fetch": 21.0,
+          "e2e_eos_to_playback_ready": 286.0
+        }
+      },
+      {
+        "case": "correction",
+        "input": "My name is John. Sorry, my name is Joan, not John.",
+        "transcript": "My name is John. Sorry, my name is Joan, not John.",
+        "path": "fact",
+        "latencies_ms": {
+          "vad_eos_detection": 13.0,
+          "stt_transcription": 250.0,
+          "brain_inference": 28.0,
+          "kokoro_tts_first_chunk": 3.0,
+          "http_audio_fetch": 25.0,
+          "e2e_eos_to_playback_ready": 319.0
+        }
+      }
+    ],
+    "http_endpoints_comparison": [
+      {
+        "case": "services",
+        "http_transcribe_ms": 338.0,
+        "http_voice_turn_ms": 380.0
+      },
+      {
+        "case": "identity",
+        "http_transcribe_ms": 271.0,
+        "http_voice_turn_ms": 315.0
+      },
+      {
+        "case": "negation",
+        "http_transcribe_ms": 408.0,
+        "http_voice_turn_ms": 450.0
+      },
+      {
+        "case": "numbers",
+        "http_transcribe_ms": 714.0,
+        "http_voice_turn_ms": 765.0
+      }
+    ],
+    "statistical_summary_ms": {
+      "e2e_eos_to_playback": {
+        "min": 286.0,
+        "max": 560.0,
+        "mean": 364.3,
+        "median": 324.5,
+        "p90": 476.0,
+        "p95": 518.0
+      },
+      "stt_transcription": {
+        "min": 230.0,
+        "max": 485.0,
+        "mean": 302.0,
+        "median": 260.5,
+        "p90": 406.5,
+        "p95": 445.8
+      },
+      "brain_inference": {
+        "min": 17.0,
+        "max": 28.0,
+        "mean": 22.8,
+        "median": 22.5,
+        "p90": 28.0,
+        "p95": 28.0
+      },
+      "kokoro_tts": {
+        "min": 1.0,
+        "max": 4.0,
+        "mean": 2.3,
+        "median": 2.0,
+        "p90": 3.5,
+        "p95": 3.8
+      },
+      "http_audio_fetch": {
+        "min": 21.0,
+        "max": 28.0,
+        "mean": 24.3,
+        "median": 24.5,
+        "p90": 27.0,
+        "p95": 27.5
+      }
+    }
+  },
+  "suite3_interruption_bargein": {
+    "status": "PASSED",
+    "mechanics_verified": {
+      "level_gate_thresholding": "Echo-suppressed VAD threshold (BARGE_THRESHOLD=0.7, BARGE_MS=250ms; with barge_hint: HINT_THRESHOLD=0.5, HINT_MS=160ms)",
+      "stop_audio_signaling": "Emits {\"type\": \"stop_audio\"} immediately upon confirmed voice start",
+      "queue_cancellation": "Calls turn.cancelled.set(), clears self.outstanding, halts speak() loop for subsequent sentences",
+      "state_transition": "Switches immediately from speaking -> listening"
+    },
+    "greeting_bargein_test": {
+      "stop_audio_received": true,
+      "greeting_interrupted": true,
+      "subsequent_speech_transcribed": true,
+      "new_turn_answered": true
+    },
+    "multisentence_bargein_test": {
+      "first_chunk_received": "a2",
+      "stop_audio_triggered": true,
+      "subsequent_chunk_a3_suppressed": true,
+      "audio_queue_cleared": true
+    },
+    "client_mute_test": {
+      "command": "{\"type\": \"mute\", \"on\": true}",
+      "speech_during_mute_ignored": true,
+      "speech_after_unmute_processed": true
+    }
+  },
+  "suite4_concurrency_tenant_caps": {
+    "status": "VULNERABLE (SEC-06 CONFIRMED)",
+    "security_finding_id": "SEC-06",
+    "severity": "Medium (Tenant Concurrency Limit Bypass / Fairness & Model Starvation)",
+    "description": "Race condition between threadpool tenant check in _tenant_for_ws and event-loop quota reservation in call_ws.",
+    "code_locations": {
+      "check_location": "app/voice/call.py:330 (_tenant_for_ws)",
+      "offload_location": "app/voice/call.py:762 (await run_in_threadpool(_tenant_for_ws, ws, key, session))",
+      "reservation_location": "app/voice/call.py:770 (_by_tenant[tid] = _by_tenant.get(tid, 0) + 1)"
+    },
+    "empirical_test_results": {
+      "configured_tenant_cap": 1,
+      "sequential_enforcement_test": {
+        "client1_status": "ready (admitted)",
+        "client2_status": "rejected (code=4403, msg='All our lines are busy. Please try again in a few minutes.')",
+        "result": "Enforced correctly when calls are sequential"
+      },
+      "concurrent_race_test": [
+        {
+          "trial": 1,
+          "client1": "ready",
+          "client2": "error (4403)",
+          "both_connected": false
+        },
+        {
+          "trial": 2,
+          "client1": "ready",
+          "client2": "ready",
+          "both_connected": true,
+          "notes": "RACE EXPLOITED: 2 calls active on tenant capped at 1"
+        },
+        {
+          "trial": 3,
+          "client1": "ready",
+          "client2": "ready",
+          "both_connected": true,
+          "notes": "RACE EXPLOITED: 2 calls active on tenant capped at 1"
+        }
+      ],
+      "cross_tenant_and_global_slots": {
+        "tenant_demo_call": "admitted (1 call)",
+        "tenant_2_call": "admitted (1 call)",
+        "third_call_at_global_limit": "rejected (code=4403, global CALL_SLOTS=2 enforced)",
+        "isolation_verified": true
+      }
+    },
+    "remediation": "Move tenant concurrency checking and increment into an atomic step on the event loop (or inside an asyncio.Lock) before entering run_in_threadpool, and release the reservation in a finally block."
+  },
+  "suite5_voice_unit_resilience": {
+    "status": "CRITICAL RESILIENCE DEFECT IDENTIFIED",
+    "vulnerability_summary": "Uncaught AttributeError in Call.on_text on primitive JSON frames crashes the call receiver task, permanently freezing the WebSocket without closing it.",
+    "affected_code": {
+      "crash_point": "app/voice/call.py:533: kind = m.get('type')",
+      "task_runner": "app/voice/call.py:779: tasks = [asyncio.ensure_future(t()) for t in (call.receiver, call.worker, call.watchdog)]",
+      "uncaught_exception_handler": "app/voice/call.py:525: except (WebSocketDisconnect, RuntimeError):"
+    },
+    "unit_probe_results": [
+      { "payload": "[]", "result": "AttributeError: 'list' object has no attribute 'get'" },
+      { "payload": "null", "result": "AttributeError: 'NoneType' object has no attribute 'get'" },
+      { "payload": "12345", "result": "AttributeError: 'int' object has no attribute 'get'" },
+      { "payload": "\"string\"", "result": "AttributeError: 'str' object has no attribute 'get'" },
+      { "payload": "true", "result": "AttributeError: 'bool' object has no attribute 'get'" },
+      { "payload": "false", "result": "AttributeError: 'bool' object has no attribute 'get'" },
+      { "payload": "{}", "result": "handled_safely (kind is None)" },
+      { "payload": "{\"type\": null}", "result": "handled_safely" },
+      { "payload": "{\"type\": 123}", "result": "handled_safely" },
+      { "payload": "{\"type\": \"played\", \"id\": null}", "result": "handled_safely" },
+      { "payload": "{\"type\": \"mute\", \"on\": \"invalid\"}", "result": "handled_safely" },
+      { "payload": "{invalid_json", "result": "handled_safely (caught by ValueError)" }
+    ],
+    "live_impact": {
+      "behavior": "When a client sends '[]' or 'null', call.receiver crashes silently. The WebSocket connection remains open. Client subsequent audio frames and 'hangup' commands are completely ignored. The call slot is tied up until MAX_CALL_S (900 seconds) watchdog timeout.",
+      "remediation": "In Call.on_text, validate that isinstance(m, dict) immediately after json.loads(text). In Call.receiver, catch Exception and log or call self.finish('error')."
+    },
+    "binary_resilience": {
+      "one_byte_frame": "Handled safely (dropped silently by len(data) < 2 check)",
+      "oversized_frame_70kb": "Handled safely (dropped silently by len(data) <= MAX_FRAME 64KB check)",
+      "amplitude_clipping": "Handled safely (PCM float32 normalization clips cleanly)"
+    }
+  }
+}

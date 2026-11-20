@@ -1,0 +1,87 @@
+[
+  {
+    "type": "ready",
+    "conversation_id": "c_42tkUzhe0awB",
+    "at_s": 0.035
+  },
+  {
+    "type": "agent",
+    "text": "Hi, thanks for calling Hartley Roofing & Guttering. I'm the virtual assistant. How can I help today?",
+    "path": "greeting",
+    "actions": [],
+    "at_s": 0.043
+  },
+  {
+    "type": "audio",
+    "id": "a1",
+    "url": "/media/t_reyoz_demo/81b94e60cde8b01a553e20b04f5f554eebab0e1a.wav",
+    "last": true,
+    "at_s": 0.043
+  },
+  {
+    "type": "audio_fetch",
+    "status": 200,
+    "bytes": 304044
+  },
+  {
+    "type": "state",
+    "state": "speaking",
+    "at_s": 0.074
+  },
+  {
+    "type": "state",
+    "state": "listening",
+    "at_s": 0.075
+  },
+  {
+    "type": "state",
+    "state": "thinking",
+    "at_s": 3.866
+  },
+  {
+    "type": "user",
+    "text": "Hello, what services do you offer?",
+    "at_s": 3.867
+  },
+  {
+    "type": "agent",
+    "text": "We do roof repairs, new roofs, storm damage, flat roofs, gutter cleaning, and plenty more. What do you need help with?",
+    "path": "fact",
+    "actions": [],
+    "at_s": 3.884
+  },
+  {
+    "type": "audio",
+    "id": "a2",
+    "url": "/media/t_reyoz_demo/64201a961a025f64237e0ff832b93b9c66d9d6a5.wav",
+    "last": false,
+    "at_s": 3.885
+  },
+  {
+    "type": "audio_fetch",
+    "status": 200,
+    "bytes": 223276
+  },
+  {
+    "type": "state",
+    "state": "speaking",
+    "at_s": 3.889
+  },
+  {
+    "type": "audio",
+    "id": "a3",
+    "url": "/media/t_reyoz_demo/4d941912e4627eb3bfc2b27588be98924284bc0e.wav",
+    "last": true,
+    "at_s": 3.889
+  },
+  {
+    "type": "audio_fetch",
+    "status": 200,
+    "bytes": 66604
+  },
+  {
+    "type": "state",
+    "state": "listening",
+    "at_s": 3.892
+  }
+]

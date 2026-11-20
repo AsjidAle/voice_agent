@@ -9,10 +9,17 @@ from . import store
 log = logging.getLogger(__name__)
 
 
-def add(tenant_id, amount_cents, currency, reason, referral_id=None, push=True):
-    doc = {"_id": db.new_id("cr"), "tenant_id": tenant_id, "amount_cents": int(amount_cents), "currency": currency,
+def add(tenant_id, amount_cents, currency, reason, referral_id=None, push=True, key=None):
+    """`key` makes the entry idempotent (e.g. the provider event it comes from): adding it again changes nothing."""
+    import hashlib
+    from pymongo.errors import DuplicateKeyError
+    _id = "cr_" + hashlib.sha256(key.encode()).hexdigest()[:24] if key else db.new_id("cr")
+    doc = {"_id": _id, "tenant_id": tenant_id, "amount_cents": int(amount_cents), "currency": currency,
            "reason": reason[:200], "referral_id": referral_id, "at": db.now(), "provider_applied": False}
-    store.credits.insert_one(doc)
+    try:
+        store.credits.insert_one(doc)
+    except DuplicateKeyError:
+        return store.credits.find_one({"_id": _id})
     if push and doc["amount_cents"] > 0:
         push_pending(tenant_id)
     return doc

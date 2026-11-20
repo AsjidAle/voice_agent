@@ -118,6 +118,7 @@
     ".x:not(.call):hover{background:rgba(255,255,255,.14)}",
     ".x svg{width:20px;height:20px}",
     ".log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45}",
+    ".notice{margin:0;padding:9px 14px;font-size:12.5px;line-height:1.45;background:rgba(127,127,127,.1);border-bottom:1px solid rgba(127,127,127,.18)}",
     ".m{max-width:85%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}",
     ".m.agent{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px}",
     ".m.user{background:var(--c);color:var(--ct);align-self:flex-end;border-bottom-right-radius:4px}",
@@ -349,7 +350,9 @@
     ui.status = el("div", "sr"); ui.status.setAttribute("aria-live", "assertive");
     ui.ho = el("div", "ho"); ui.ho.hidden = true;
     ui.ho.setAttribute("role", "status"); ui.ho.setAttribute("aria-live", "polite");
-    ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
+    ui.panel.appendChild(head);
+    if (cfg.notice) ui.panel.appendChild(el("p", "notice", cfg.notice));   // e.g. the home page's demo business
+    ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
     var foot = poweredBy(cfg, "foot");
     if (foot) ui.panel.appendChild(foot);
     ui.panel.appendChild(ui.status);

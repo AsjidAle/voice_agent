@@ -187,10 +187,18 @@ class Paddle(Provider):
         return parse(json.loads(raw_body))
 
 
+def _when(value):
+    """Paddle's ISO 8601 occurred_at -> aware datetime (None if missing or unreadable)."""
+    try:
+        return datetime.fromisoformat(str(value).replace("Z", "+00:00")) if value else None
+    except ValueError:
+        return None
+
+
 def parse(event):
     """Paddle notification JSON -> [normalised Event] (unknown types -> [])."""
     t, o = event.get("event_type") or "", event.get("data") or {}
-    base, cd = {"id": event.get("event_id"), "raw_type": t}, o.get("custom_data") or {}
+    base, cd = {"id": event.get("event_id"), "raw_type": t, "occurred_at": _when(event.get("occurred_at"))}, o.get("custom_data") or {}
     if t == "subscription.canceled":
         return [{**base, "type": "subscription.canceled", "tenant_id": cd.get("tenant_id"),
                  "customer_id": o.get("customer_id"), "subscription_id": o.get("id")}]

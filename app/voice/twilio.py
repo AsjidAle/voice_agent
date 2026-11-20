@@ -30,7 +30,7 @@ from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import config, db, handover, notify, security
-from . import audio_cache, call as live
+from . import audio_cache, call as live, tts
 
 router = APIRouter()
 
@@ -237,11 +237,8 @@ def to_8k(samples, sr):
 
 @lru_cache(maxsize=256)
 def ulaw_for_url(url):
-    """/media/... wav (made by the TTS) -> 8 kHz mu-law bytes."""
-    rel = url.split("?", 1)[0].removeprefix("/media/")
-    path = (config.DATA_DIR / "media" / rel).resolve()
-    if not str(path).startswith(str((config.DATA_DIR / "media").resolve())):
-        raise ValueError("outside media")
+    """/media/... or private audio url (made by the TTS) -> 8 kHz mu-law bytes."""
+    path = tts.path_for_url(url)
     samples, sr = sf.read(str(path), dtype="int16")
     return ulaw_encode(to_8k(samples, sr))
 
@@ -281,8 +278,9 @@ class PhoneCall(live.Call):
             self.finish(msg.get("reason") or "hangup")  # closing the stream runs the TwiML's <Hangup/>
 
     async def receiver(self):
-        segmenter = live.Segmenter(live.SileroStream(live._silero_session()) if live._silero_session()
-                                   else live.EnergyStream())
+        # self.segmenter, like the browser call: handle() checks it to hear a caller who carries on after a pause
+        segmenter = self.segmenter = live.Segmenter(live.SileroStream(live._silero_session()) if live._silero_session()
+                                                    else live.EnergyStream())
         try:
             while not self.done.is_set():
                 text = await self.ws.receive_text()
@@ -290,7 +288,9 @@ class PhoneCall(live.Call):
                     continue
                 try:
                     m = json.loads(text)
-                except ValueError:
+                except (ValueError, TypeError, RecursionError):
+                    continue
+                if not isinstance(m, dict):
                     continue
                 ev = m.get("event")
                 if ev == "media" and (m.get("media") or {}).get("track", "inbound") == "inbound":
@@ -338,10 +338,13 @@ def _tenant_for_number(number):
 
 
 def _limits(tenant):
-    """-> None if a call can start, else why not."""
+    """-> None if a call can probably start, else why not. A quick check when the call rings; the slot and minutes
+    are claimed for real (atomically) when the audio stream connects, in media_stream."""
+    if tenant.get("suspended"):
+        return "suspended"
     if live._active >= live.CALL_SLOTS or live._by_tenant.get(tenant["_id"], 0) >= security.settings(tenant)["calls_at_once"]:
         return "busy"
-    if security.call_minutes_left(tenant) < 1:
+    if security.call_minutes_left(tenant) * 60 < security.MIN_CALL_S:
         return "minutes"
     return None
 
@@ -458,12 +461,20 @@ async def media_stream(ws: WebSocket, tenant_id: str):
     call_sid, stream_sid = (start or {}).get("callSid", ""), (start or {}).get("streamSid", "")
     tenant = start and check_stream_token(tenant_id, call_sid, custom.get("token")) and \
         await run_in_threadpool(db.tenants.find_one, {"_id": tenant_id})
-    if not tenant or not ready(tenant) or _limits(tenant):
+    if not tenant or not ready(tenant) or tenant.get("suspended") or live._active >= live.CALL_SLOTS:
         return await ws.close(code=4403)
-    live._active += 1
+    live._active += 1                    # taken with no await since the check above
+    lease = db.new_id("lease")
+    try:
+        max_s, error = await run_in_threadpool(live.claim_call, tenant, lease, "", ws.url.path)
+    except Exception:
+        traceback.print_exc()
+        max_s, error = 0, "busy"
+    if error:
+        live._active -= 1
+        return await ws.close(code=4403)
     live._by_tenant[tenant_id] = live._by_tenant.get(tenant_id, 0) + 1
     started_at, call, call_id = db.now(), None, None
-    max_s = max(30.0, min(live.MAX_CALL_S, security.call_minutes_left(tenant) * 60))
     try:
         conv = await run_in_threadpool(_phone_conversation, tenant, custom.get("from", ""))
         call_id = await run_in_threadpool(live._start_call_doc, conv, conv["visitor_id"], started_at)
@@ -472,7 +483,7 @@ async def media_stream(ws: WebSocket, tenant_id: str):
         await run_in_threadpool(live._silero_session)
         live._tts_executor()
         call = PhoneCall(ws, tenant, conv, stream_sid, call_sid, max_s)
-        tasks = [asyncio.ensure_future(t()) for t in (call.receiver, call.worker, call.watchdog)]
+        tasks = live.supervise(call, (call.receiver, call.worker, call.watchdog))
         await call.greet()
         try:
             await asyncio.wait_for(call.done.wait(), max_s + 60)
@@ -483,6 +494,7 @@ async def media_stream(ws: WebSocket, tenant_id: str):
     finally:
         live._active -= 1
         live._by_tenant[tenant_id] = max(0, live._by_tenant.get(tenant_id, 1) - 1)
+        await run_in_threadpool(security.release_call, tenant_id, lease)
         security.add_call_seconds(tenant_id, (db.now() - started_at).total_seconds())
         if call:
             await run_in_threadpool(live._log_call, call_id, call, started_at)
