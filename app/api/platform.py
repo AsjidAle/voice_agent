@@ -7,7 +7,7 @@ from datetime import timedelta
 from typing import Any, Literal
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt
 
 from .. import accounts, config, db, security, site_snapshot
 from ..auth import platform_admin
@@ -75,7 +75,7 @@ class WidgetFooterIn(BaseModel):
 class OverridesIn(BaseModel):
     features_add: list[str] = []
     features_remove: list[str] = []
-    limits: dict[str, int | None] = {}
+    limits: dict[str, StrictInt | None] = {}   # strict: true/false or "3" aren't numbers of hours
 
 
 class CreditIn(BaseModel):
@@ -654,7 +654,9 @@ def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platfor
     """The line under this business's chat widget (an upsell): "Powered by Reyoz", their own text and link, or nothing.
     Platform admin only: businesses can't change it from their dashboard."""
     _org(tenant_id)
-    text, url = " ".join(body.text.split())[:80], body.url.strip()[:300]
+    text, url = " ".join(body.text.split())[:80], body.url.strip()
+    if len(url) > 300:
+        raise HTTPException(422, "That link is too long (300 characters at most)")
     if body.mode == "custom":
         if not text:
             raise HTTPException(422, "Enter the text to show under the chat")

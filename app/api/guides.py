@@ -21,6 +21,15 @@ CSS = BASE_CSS + """
 .phead .acts{display:flex;gap:12px;flex-wrap:wrap}.phead .acts .btn{font-size:15px;padding:12px 22px}
 .page{padding-top:clamp(36px,4vw,56px);padding-bottom:clamp(64px,7vw,104px);display:grid;gap:28px}
 .page article{max-width:none}.page article>*{max-width:860px}
+/* card grids use the full width: 4 a row on big screens (3 when the count divides into rows of 3), then 2, then 1 */
+.page .cards{max-width:none!important;grid-template-columns:repeat(4,minmax(0,1fr))}
+.page .cards.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media (max-width:1100px){.page .cards,.page .cards.c3{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* reading pages (an industry, a comparison, a post): one centred column on wide screens, heading lined up with it */
+.rd .phead .wrap,.rd .page{max-width:1120px;margin-left:auto;margin-right:auto}
+.rd .page article>*{max-width:none}
+@media (min-width:1101px){.rd .page .cards.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:620px){.page .cards,.page .cards.c3{grid-template-columns:1fr}}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:none!important;margin:16px 0}
 .two .it{padding:20px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
 .two .it b{display:block;color:#fff;margin-bottom:6px}
@@ -61,7 +70,7 @@ def _nav_links():
             '<a href="/#pricing">Pricing</a>')
 
 
-def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website"):
+def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False):
     v = _v()
     url = f"{v['app']}{path}"
     full = title if v["brand"] in title else f"{title} | {v['brand']}"
@@ -92,7 +101,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
-<body>
+<body{' class="rd"' if reading else ''}>
 <header class="top"><div class="wrap">
 <a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <nav class="links" aria-label="Main">{_nav_links()}</nav>
@@ -127,7 +136,9 @@ def _cta(v):
 
 
 def _cards(items):
-    return '<div class="cards">' + "".join(f'<a href="{u}"><b>{e(t)}</b><span>{e(d)}</span></a>' for u, t, d in items) + "</div>"
+    # rows of 4 unless the count splits evenly into rows of 3 (6 -> 3+3; 7 -> 4+3; 8 -> 4+4)
+    cls = "cards c3" if len(items) % 3 == 0 and len(items) % 4 != 0 else "cards"
+    return f'<div class="{cls}">' + "".join(f'<a href="{u}"><b>{e(t)}</b><span>{e(d)}</span></a>' for u, t, d in items) + "</div>"
 
 
 def _related(v, exclude=None):
@@ -179,7 +190,7 @@ def industry(slug: str):
            "description": _t(p["description"], v), "url": f"{v['app']}/ai-receptionist-for-{slug}"}]
     return layout(f"/ai-receptionist-for-{slug}", f"{p['title']} · 24/7 answering | {v['brand']}",
                   _t(p["description"], v), _t(p["kicker"], v), p["title"], _t(p["lead"], v), body,
-                  [("Home", "/"), ("Industries", "/industries"), (p["name"], f"/ai-receptionist-for-{slug}")], ld, p["updated"])
+                  [("Home", "/"), ("Industries", "/industries"), (p["name"], f"/ai-receptionist-for-{slug}")], ld, p["updated"], reading=True)
 
 
 # ---------- comparisons ----------
@@ -204,7 +215,7 @@ def compare(slug: str):
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "mainEntityOfPage": f"{v['app']}/compare/{slug}"}]
     return layout(f"/compare/{slug}", p["title"], _t(p["description"], v), "Compare", p["title"], None, body,
-                  [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article")
+                  [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article", reading=True)
 
 
 # ---------- blog ----------
@@ -233,7 +244,7 @@ def post(slug: str):
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "image": f"{v['app']}/site/og.png", "mainEntityOfPage": f"{v['app']}/blog/{slug}"}]
     return layout(f"/blog/{slug}", p["title"], _t(p["description"], v), "Blog", p["title"], None, body,
-                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, p["date"], "article")
+                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, p["date"], "article", reading=True)
 
 
 def all_urls():

@@ -31,6 +31,7 @@
       var c = load("chat", null) || {};
       c[name] = value;
       if (name !== "open") c.at = Date.now();      // the clock runs from the last message, not from opening the panel
+      c.v = state.visitor;                          // only this visitor's chat comes back
       try { localStorage.setItem(STORE + "chat", JSON.stringify(c)); } catch (e) { /* ignore */ }
       return;
     }
@@ -391,10 +392,23 @@
   function restoreChat() {
     var c = load("chat", null), ms = memoryMs();
     if (!c) return false;
-    var fresh = ms && c.at && Date.now() - c.at < ms && (c.history || []).some(function (m) { return m.role === "user"; });
+    // Anything odd (edited, half-written, another version's format, a clock that jumped) means a fresh chat, never a crash.
+    var ROLES = { user: 1, agent: 1, human: 1 };
+    var history = Array.isArray(c.history) ? c.history.filter(function (m) {
+      return m && typeof m === "object" && ROLES[m.role] && typeof m.text === "string" && m.text.length <= 4000;
+    }).slice(-30).map(function (m) {
+      return m.role === "human" ? { role: "human", text: m.text, name: typeof m.name === "string" ? m.name.slice(0, 80) : undefined }
+        : { role: m.role, text: m.text };
+    }) : [];
+    var age = Date.now() - Number(c.at);
+    var fresh = ms && isFinite(age) && age >= -300000 && age < ms && c.v === state.visitor
+      && history.some(function (m) { return m.role === "user"; });
     if (!fresh) { forgetChat(); return false; }
-    state.conv = c.conv || null; state.history = c.history || []; state.ho = c.ho || null; state.restored = true;
-    return !!c.open;
+    var ho = c.ho && typeof c.ho === "object" && typeof c.ho.id === "string" ? c.ho : null;
+    if (ho && ho.number != null && typeof ho.number !== "string") ho.number = null;
+    state.conv = typeof c.conv === "string" && c.conv.length < 100 ? c.conv : null;
+    state.history = history; state.ho = state.conv ? ho : null; state.restored = true;
+    return c.open === true;
   }
 
   // ---------- light / dark ----------
