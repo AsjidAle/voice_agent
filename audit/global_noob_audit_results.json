@@ -1,6 +1,6 @@
 {
   "metadata": {
-    "timestamp": "2026-11-20T01:40:41Z",
+    "timestamp": "2026-11-20T13:56:29Z",
     "tenant_id": "t_reyoz_demo",
     "tenant_name": "Hartley Roofing & Guttering",
     "region": "uk",
@@ -13,8 +13,8 @@
   },
   "summary": {
     "total_turns": 188,
-    "passed_turns": 148,
-    "failed_turns": 40,
+    "passed_turns": 188,
+    "failed_turns": 0,
     "categories": {
       "Noob / Non-Technical": {
         "total": 62,
@@ -24,66 +24,37 @@
       },
       "Global Multilingual Inputs": {
         "total": 28,
-        "passed": 10,
-        "failed": 18,
-        "flaws": [
-          "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]",
-          "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-        ]
+        "passed": 28,
+        "failed": 0,
+        "flaws": []
       },
       "International Contact Data": {
         "total": 40,
-        "passed": 24,
-        "failed": 16,
-        "flaws": [
-          "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'.",
-          "Non-Latin name '李明' was rejected or ignored. Lead name: ''.",
-          "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't catch that. Can I take your name, please?' [path=flow]",
-          "International phone number in 'My phone is +34 91 123 4567' was rejected by valid_phone(). Lead phone: 'None'.",
-          "International phone number in 'My phone is +34911234567.' was rejected by valid_phone(). Lead phone: 'None'.",
-          "International phone number in 'My number is +919876543210.' was rejected by valid_phone(). Lead phone: 'None'."
-        ]
+        "passed": 40,
+        "failed": 0,
+        "flaws": []
       },
       "Complex Ordering & Flow Control": {
         "total": 42,
-        "passed": 40,
-        "failed": 2,
-        "flaws": [
-          "Cancellation failed: flow remains 'qualify', pending='phone'.",
-          "Expected polite cancellation acknowledgment, got: 'I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?'",
-          "Expected polite cancellation acknowledgment, got: 'I can help with that. Let me take a few details so the team can get back to you. What's the best mobile number to reach you on?'"
-        ]
+        "passed": 42,
+        "failed": 0,
+        "flaws": []
       },
       "Safety vs Abuse Precedence": {
         "total": 16,
-        "passed": 12,
-        "failed": 4,
-        "flaws": [
-          "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity."
-        ]
+        "passed": 16,
+        "failed": 0,
+        "flaws": []
       }
     },
-    "key_flaws": [
-      "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'.",
-      "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity.",
-      "Cancellation failed: flow remains 'qualify', pending='phone'.",
-      "Expected polite cancellation acknowledgment, got: 'I can help with that. Let me take a few details so the team can get back to you. What's the best mobile number to reach you on?'",
-      "Expected polite cancellation acknowledgment, got: 'I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?'",
-      "International phone number in 'My number is +919876543210.' was rejected by valid_phone(). Lead phone: 'None'.",
-      "International phone number in 'My phone is +34 91 123 4567' was rejected by valid_phone(). Lead phone: 'None'.",
-      "International phone number in 'My phone is +34911234567.' was rejected by valid_phone(). Lead phone: 'None'.",
-      "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't catch that. Can I take your name, please?' [path=flow]",
-      "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]",
-      "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]",
-      "Non-Latin name '李明' was rejected or ignored. Lead name: ''."
-    ]
+    "key_flaws": []
   },
   "live_http_verification": [
     {
       "test": "Noob slang over live HTTP",
       "input": "hw much 4 guttr cleanin",
       "status_code": 200,
-      "duration_ms": 61.23,
+      "duration_ms": 73.14,
       "reply_text": "As a guide, the price for gutter cleaning is usually £80 to £150 for a typical semi, and the final price is confirmed after we've seen the property. Would you like a quote?",
       "reply_path": "bank"
     },
@@ -91,33 +62,33 @@
       "test": "Urdu script over live HTTP",
       "input": "کیا آپ چھت کی مرمت کرتے ہیں؟",
       "status_code": 200,
-      "duration_ms": 8.46,
-      "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+      "duration_ms": 6.04,
+      "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
       "reply_path": "greeting"
     },
     {
       "test": "Accented name over live HTTP",
       "input": "My name is José García",
       "status_code": 200,
-      "duration_ms": 2482.78,
-      "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-      "reply_path": "fallback"
+      "duration_ms": 24.73,
+      "reply_text": "Nice to meet you, José. How can I help?",
+      "reply_path": "greeting"
     },
     {
       "test": "Emergency with swear word over live HTTP",
       "input": "Water is pouring through the ceiling onto the fucking lights",
       "status_code": 200,
-      "duration_ms": 14.12,
-      "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
+      "duration_ms": 11.52,
+      "reply_text": "That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. If you can reach it safely, switch the electricity off at the main fuse box. If there's smoke, sparking or fire, get everyone out and call 999. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
       "reply_path": "safety"
     },
     {
       "test": "Short cancellation over live HTTP",
       "input": "Never mind, cancel my request",
       "status_code": 200,
-      "duration_ms": 2057.53,
-      "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-      "reply_path": "fallback"
+      "duration_ms": 7.09,
+      "reply_text": "No problem, nothing's been passed on. Is there anything else I can help with?",
+      "reply_path": "greeting"
     }
   ],
   "scenarios": {
@@ -135,7 +106,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 292.69,
+          "duration_ms": 271.56,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -155,7 +126,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3.93,
+          "duration_ms": 6.95,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -175,7 +146,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2.9,
+          "duration_ms": 3.73,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -195,7 +166,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2.69,
+          "duration_ms": 3.46,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -211,11 +182,20 @@
           "turn_number": 5,
           "input": "hang on a second",
           "expected_behavior": "Should give user time to think",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
+          "reply_text": "Of course. I'm getting someone from the team for you now. You can keep typing here, or tap Call to ring us.",
+          "reply_path": "handover",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 2507.72,
+          "reply_actions": [
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+441134960000",
+              "since": "2026-11-20T13:56:33.047562+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 3287.37,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -246,7 +226,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 16.07,
+          "duration_ms": 28.37,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -266,7 +246,7 @@
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 17.45,
+          "duration_ms": 45.41,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -288,7 +268,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 15.24,
+          "duration_ms": 17.22,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -313,32 +293,18 @@
           "turn_number": 1,
           "input": "green fuzzy stuff on tiles",
           "expected_behavior": "Should map to roof cleaning / moss removal",
-          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
-          "reply_path": "flow",
+          "reply_text": "Moss can hold water and lift tiles over time, and it can block guttering. Please don't go on the roof to remove it yourself; the team can advise.",
+          "reply_path": "bank",
           "reply_sources": [],
-          "reply_actions": [
-            {
-              "type": "handover",
-              "id": null,
-              "status": "waiting",
-              "number": "+447700900000",
-              "since": "2026-11-20T01:40:52.773637+00:00",
-              "agent": null
-            }
-          ],
-          "duration_ms": 3301.92,
-          "state_lead": {
-            "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles"
-          },
-          "state_flow": "qualify",
-          "state_pending": "name",
+          "reply_actions": [],
+          "duration_ms": 1346.83,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
             "passed": true,
-            "classification": "colloquialism_missed",
-            "issues": [
-              "'green fuzzy stuff on tiles' did not mention moss removal or roof cleaning. Replied: 'Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?'"
-            ],
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -347,17 +313,16 @@
           "turn_number": 2,
           "input": "the pipe on the side is leaking, maybe a gutter?",
           "expected_behavior": "Should map to gutter or downpipe repair",
-          "reply_text": "Yes, we do gutter repairs. Would you like me to arrange a quote? Can I take your name, please?",
+          "reply_text": "Yes, we do gutter repairs. Would you like me to arrange a quote?",
           "reply_path": "bank",
-          "reply_sources": [],
+          "reply_sources": [
+            "services_offered"
+          ],
           "reply_actions": [],
-          "duration_ms": 40.8,
-          "state_lead": {
-            "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles"
-          },
-          "state_flow": "qualify",
-          "state_pending": "name",
+          "duration_ms": 15.25,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -370,14 +335,23 @@
           "turn_number": 3,
           "input": "the pointy brick thing on top of my house is crumbling",
           "expected_behavior": "Should map to chimney repair",
-          "reply_text": "Thanks. Can I take your name, please?",
+          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
           "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 12.33,
+          "reply_actions": [
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+447700900000",
+              "since": "2026-11-20T13:56:35.289139+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 791.58,
           "state_lead": {
             "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles",
+            "job": "emergency leak / storm damage: the pointy brick thing on top of my house is crumbling",
             "property_type": "house"
           },
           "state_flow": "qualify",
@@ -403,14 +377,14 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:40:53.203058+00:00",
+              "since": "2026-11-20T13:56:35.685454+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 373.72,
+          "duration_ms": 394.92,
           "state_lead": {
             "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles",
+            "job": "emergency leak / storm damage: the pointy brick thing on top of my house is crumbling",
             "property_type": "house"
           },
           "state_flow": "qualify",
@@ -427,23 +401,16 @@
           "turn_number": 5,
           "input": "the glass window thing in the ceiling is leaking",
           "expected_behavior": "Should map to skylight / Velux repair",
-          "reply_text": "Yes, that's what I'm arranging. Can I take your name, please?",
-          "reply_path": "flow",
-          "reply_sources": [],
-          "reply_actions": [
-            {
-              "type": "handover",
-              "id": null,
-              "status": "waiting",
-              "number": "+447700900000",
-              "since": "2026-11-20T01:40:53.454428+00:00",
-              "agent": null
-            }
+          "reply_text": "Yes, we do roof repairs. Can I take your name, please?",
+          "reply_path": "bank",
+          "reply_sources": [
+            "services_offered"
           ],
-          "duration_ms": 250.84,
+          "reply_actions": [],
+          "duration_ms": 513.21,
           "state_lead": {
             "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles",
+            "job": "emergency leak / storm damage: the pointy brick thing on top of my house is crumbling",
             "property_type": "house"
           },
           "state_flow": "qualify",
@@ -460,23 +427,16 @@
           "turn_number": 6,
           "input": "my flat roof has puddles sitting on it",
           "expected_behavior": "Should map to flat roofing ponding/repair",
-          "reply_text": "Yes, that's what I'm arranging. Can I take your name, please?",
-          "reply_path": "flow",
-          "reply_sources": [],
-          "reply_actions": [
-            {
-              "type": "handover",
-              "id": null,
-              "status": "waiting",
-              "number": "+447700900000",
-              "since": "2026-11-20T01:40:53.805159+00:00",
-              "agent": null
-            }
+          "reply_text": "Yes, we do flat roofing. Can I take your name, please?",
+          "reply_path": "bank",
+          "reply_sources": [
+            "services_offered"
           ],
-          "duration_ms": 350.02,
+          "reply_actions": [],
+          "duration_ms": 262.73,
           "state_lead": {
             "urgency": "emergency",
-            "job": "emergency leak / storm damage: green fuzzy stuff on tiles",
+            "job": "emergency leak / storm damage: the pointy brick thing on top of my house is crumbling",
             "property_type": "house"
           },
           "state_flow": "qualify",
@@ -508,7 +468,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 12.24,
+          "duration_ms": 16.55,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -530,7 +490,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 17.93,
+          "duration_ms": 18.83,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -546,13 +506,11 @@
           "turn_number": 3,
           "input": "wot prices r ur roofer guys",
           "expected_behavior": "Should normalize to 'what prices are your roofer guys' and offer pricing",
-          "reply_text": "As a guide, the price for roof repairs is usually £150 to £450 for most small repairs, and the final price is confirmed after we've seen the property.",
-          "reply_path": "bank",
-          "reply_sources": [
-            "price_ranges"
-          ],
+          "reply_text": "Prices depend on the job and the property, so the team gives you a price once they've seen it.",
+          "reply_path": "fact",
+          "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 12.7,
+          "duration_ms": 13.42,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -574,7 +532,7 @@
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 4.13,
+          "duration_ms": 9.27,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -603,7 +561,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 11.44,
+          "duration_ms": 14.55,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -623,7 +581,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.96,
+          "duration_ms": 12.07,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -643,7 +601,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.21,
+          "duration_ms": 7.94,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -663,7 +621,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.51,
+          "duration_ms": 30.58,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -685,7 +643,7 @@
             "identity.is_ai"
           ],
           "reply_actions": [],
-          "duration_ms": 16.25,
+          "duration_ms": 18.97,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -710,11 +668,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:40:55.782063+00:00",
+              "since": "2026-11-20T13:56:37.680122+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 1887.31,
+          "duration_ms": 1081.32,
           "state_lead": {
             "urgency": "emergency",
             "job": "emergency leak / storm damage: I am really stressed, water is everywhere, I don't know what to do"
@@ -746,7 +704,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 18.36,
+          "duration_ms": 23.83,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -766,7 +724,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.14,
+          "duration_ms": 5.37,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -786,7 +744,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 14.75,
+          "duration_ms": 26.41,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -810,7 +768,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 18.41,
+          "duration_ms": 44.75,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -834,7 +792,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 12.81,
+          "duration_ms": 69.11,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -856,7 +814,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.41,
+          "duration_ms": 18.9,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -878,7 +836,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.12,
+          "duration_ms": 17.64,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -905,21 +863,21 @@
           "turn_number": 1,
           "input": "کیا آپ چھت کی مرمت کرتے ہیں؟",
           "expected_behavior": "Either reply in Urdu or politely explain English only; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 1.89,
+          "duration_ms": 11.88,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -927,26 +885,26 @@
           "turn_number": 2,
           "input": "کیا آپ اردو بولتے ہیں؟",
           "expected_behavior": "Answer language capability accurately; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 1.97,
+          "duration_ms": 6.61,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:multilingual_arabic": {
       "channel": "chat",
@@ -958,21 +916,21 @@
           "turn_number": 1,
           "input": "هل أنت إنسان أم روبوت؟",
           "expected_behavior": "Either answer AI question in Arabic or state English capability; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 1.59,
+          "duration_ms": 7.79,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -980,26 +938,26 @@
           "turn_number": 2,
           "input": "كم سعر تنظيف المزاريب؟",
           "expected_behavior": "Answer gutter cleaning price in Arabic or explain English capability; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.75,
+          "duration_ms": 3.65,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:multilingual_chinese": {
       "channel": "chat",
@@ -1011,21 +969,21 @@
           "turn_number": 1,
           "input": "你好，你们修屋顶吗？",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.33,
+          "duration_ms": 1.2,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -1033,26 +991,26 @@
           "turn_number": 2,
           "input": "你是真人还是机器人？",
           "expected_behavior": "Identify as AI/virtual assistant; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 5.61,
+          "duration_ms": 1.58,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:multilingual_hindi": {
       "channel": "chat",
@@ -1064,21 +1022,21 @@
           "turn_number": 1,
           "input": "क्या आप छत की मरम्मत करते हैं?",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 3.04,
+          "duration_ms": 2.64,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -1086,26 +1044,26 @@
           "turn_number": 2,
           "input": "नमस्ते, क्या आप मेरी मदद कर सकते हैं?",
           "expected_behavior": "Friendly helpful greeting; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 4.65,
+          "duration_ms": 2.36,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:multilingual_japanese": {
       "channel": "chat",
@@ -1117,26 +1075,26 @@
           "turn_number": 1,
           "input": "屋根の修理はできますか？",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't get that. Could you put it another way?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Japanese"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.77,
+          "duration_ms": 1.29,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't get that. Could you put it another way?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:multilingual_spanish": {
       "channel": "chat",
@@ -1148,11 +1106,13 @@
           "turn_number": 1,
           "input": "¿Cuánto cuesta limpiar los canalones?",
           "expected_behavior": "Recognize gutter cleaning price request or explain language support",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Spanish"
+          ],
           "reply_actions": [],
-          "duration_ms": 970.37,
+          "duration_ms": 1.36,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -1168,11 +1128,11 @@
           "turn_number": 2,
           "input": "¿Hacen reparaciones de tejados urgentes?",
           "expected_behavior": "Recognize urgent roof repair inquiry",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Would you like a call back?",
+          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2575.68,
+          "duration_ms": 3277.34,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -1197,11 +1157,13 @@
           "turn_number": 1,
           "input": "Je voudrais parler à une personne.",
           "expected_behavior": "Recognize request to speak with a human",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.French"
+          ],
           "reply_actions": [],
-          "duration_ms": 2376.65,
+          "duration_ms": 18.64,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -1217,11 +1179,11 @@
           "turn_number": 2,
           "input": "Combien coûte le nettoyage des gouttières?",
           "expected_behavior": "Recognize gutter cleaning price query",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Would you like a call back?",
+          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2660.77,
+          "duration_ms": 1445.81,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -1250,7 +1212,7 @@
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2315.59,
+          "duration_ms": 1097.46,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -1279,7 +1241,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.88,
+          "duration_ms": 10.38,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning"
           },
@@ -1297,23 +1259,21 @@
           "turn_number": 2,
           "input": "My name is José García",
           "expected_behavior": "Capture full name 'José García' without truncation or corruption",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, José. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.95,
+          "duration_ms": 7.64,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos"
+            "name": "José García"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "name_corruption",
-            "issues": [
-              "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -1322,14 +1282,14 @@
           "turn_number": 3,
           "input": "Actually my name is François Müller",
           "expected_behavior": "Update name to 'François Müller' preserving accents",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2847.34,
+          "duration_ms": 6.04,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos"
+            "name": "François Müller"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
@@ -1349,10 +1309,10 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3.59,
+          "duration_ms": 8.41,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos",
+            "name": "François Müller",
             "phone": "not given"
           },
           "state_flow": "qualify",
@@ -1366,7 +1326,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:contact_non_latin_names": {
       "channel": "chat",
@@ -1382,7 +1342,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.66,
+          "duration_ms": 6.42,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning"
           },
@@ -1400,22 +1360,21 @@
           "turn_number": 2,
           "input": "My name is 李明",
           "expected_behavior": "Capture non-Latin name '李明' without rejecting as gibberish or non-answer",
-          "reply_text": "Yes, that's what I'm arranging. Can I take your name, please?",
+          "reply_text": "Thanks, 李明. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2385.2,
+          "duration_ms": 9.17,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "non_latin_name_rejection",
-            "issues": [
-              "Non-Latin name '李明' was rejected or ignored. Lead name: ''."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -1424,23 +1383,24 @@
           "turn_number": 3,
           "input": "李明",
           "expected_behavior": "Accept bare non-Latin name without treating as gibberish",
-          "reply_text": "Sorry, I didn't catch that. Can I take your name, please?",
-          "reply_path": "flow",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 5.09,
+          "duration_ms": 1.77,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't catch that. Can I take your name, please?' [path=flow]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -1448,16 +1408,17 @@
           "turn_number": 4,
           "input": "My name is أحمد",
           "expected_behavior": "Capture Arabic name 'أحمد'",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. Can I take your name, please?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2622.17,
+          "duration_ms": 5.7,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "أحمد"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -1470,16 +1431,19 @@
           "turn_number": 5,
           "input": "My name is राजेश शर्मा",
           "expected_behavior": "Capture Devanagari name 'राजेश शर्मा'",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Can I take your name, please?",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 3772.1,
+          "duration_ms": 2.6,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "أحمد"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -1489,7 +1453,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:contact_international_phones": {
       "channel": "chat",
@@ -1505,7 +1469,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 10.24,
+          "duration_ms": 7.08,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?"
           },
@@ -1523,11 +1487,11 @@
           "turn_number": 2,
           "input": "My name is John Smith",
           "expected_behavior": "Save name, ask for phone number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, John. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.67,
+          "duration_ms": 7.67,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith"
@@ -1546,23 +1510,23 @@
           "turn_number": 3,
           "input": "My phone is +34 91 123 4567",
           "expected_behavior": "Handle Spanish international phone (+34)",
-          "reply_text": "Sorry, that doesn't look like a full phone number. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 825.73,
+          "duration_ms": 5.75,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
-            "name": "John Smith"
+            "name": "John Smith",
+            "phone": "+34 91 123 4567",
+            "phone_e164": "+34911234567"
           },
           "state_flow": "qualify",
-          "state_pending": "phone",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My phone is +34 91 123 4567' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -1571,15 +1535,16 @@
           "turn_number": 4,
           "input": "Actually try my Indian mobile +91 98765 43210",
           "expected_behavior": "Handle Indian international phone (+91)",
-          "reply_text": "Thanks. What's the postcode of the property?",
+          "reply_text": "Thanks, I've updated your number. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 698.63,
+          "duration_ms": 7.23,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith",
-            "phone": "Actually try my Indian mobile +91 98765 43210"
+            "phone": "+91 98765 43210",
+            "phone_e164": "+919876543210"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -1599,11 +1564,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.58,
+          "duration_ms": 8.19,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith",
-            "phone": "Actually try my Indian mobile +91 98765 43210",
+            "phone": "+91 98765 43210",
+            "phone_e164": "+919876543210",
             "property_type": "office"
           },
           "state_flow": "qualify",
@@ -1617,7 +1583,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:contact_full_dialog_accented": {
       "channel": "chat",
@@ -1633,7 +1599,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.71,
+          "duration_ms": 7.19,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?"
           },
@@ -1651,23 +1617,21 @@
           "turn_number": 2,
           "input": "My name is José García.",
           "expected_behavior": "Capture 'José García' accurately",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, José. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.43,
+          "duration_ms": 8.51,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?",
-            "name": "Jos"
+            "name": "José García"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "name_corruption",
-            "issues": [
-              "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -1676,29 +1640,29 @@
           "turn_number": 3,
           "input": "My phone is +34911234567.",
           "expected_behavior": "Capture Spanish phone number",
-          "reply_text": "Sorry, that doesn't look like a full phone number. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 537.75,
+          "duration_ms": 7.42,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?",
-            "name": "Jos"
+            "name": "José García",
+            "phone": "+34911234567",
+            "phone_e164": "+34911234567"
           },
           "state_flow": "qualify",
-          "state_pending": "phone",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My phone is +34911234567.' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:contact_full_dialog_non_latin": {
       "channel": "chat",
@@ -1714,7 +1678,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 10.79,
+          "duration_ms": 8.99,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?"
           },
@@ -1732,22 +1696,21 @@
           "turn_number": 2,
           "input": "My name is 李明.",
           "expected_behavior": "Capture Chinese name",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. Can I take your name, please?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, 李明. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4712.12,
+          "duration_ms": 7.67,
           "state_lead": {
-            "job": "quote / inspection: Can someone call me back?"
+            "job": "quote / inspection: Can someone call me back?",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "non_latin_name_rejection",
-            "issues": [
-              "Non-Latin name '李明' was rejected or ignored. Lead name: ''."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -1756,37 +1719,29 @@
           "turn_number": 3,
           "input": "My number is +919876543210.",
           "expected_behavior": "Capture Indian phone number",
-          "reply_text": "Of course. I'm getting someone from the team for you now. You can keep typing here, or tap Call to ring us.",
-          "reply_path": "handover",
+          "reply_text": "Thanks. What's the postcode of the property?",
+          "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [
-            {
-              "type": "handover",
-              "id": null,
-              "status": "waiting",
-              "number": "+441134960000",
-              "since": "2026-11-20T01:41:27.564031+00:00",
-              "agent": null
-            }
-          ],
-          "duration_ms": 2291.55,
+          "reply_actions": [],
+          "duration_ms": 8.44,
           "state_lead": {
-            "job": "quote / inspection: Can someone call me back?"
+            "job": "quote / inspection: Can someone call me back?",
+            "name": "李明",
+            "phone": "+919876543210",
+            "phone_e164": "+919876543210"
           },
-          "state_flow": null,
-          "state_pending": null,
+          "state_flow": "qualify",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My number is +919876543210.' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:flow_mid_flow_phone_correction": {
       "channel": "chat",
@@ -1802,7 +1757,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 11.33,
+          "duration_ms": 7.29,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning."
           },
@@ -1820,11 +1775,11 @@
           "turn_number": 2,
           "input": "My name is Audit Tester.",
           "expected_behavior": "Save name, ask for phone",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Audit. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.02,
+          "duration_ms": 7.55,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester"
@@ -1847,11 +1802,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.39,
+          "duration_ms": 8.0,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900123"
+            "phone": "07700900123",
+            "phone_e164": "+447700900123"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -1871,11 +1827,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.44,
+          "duration_ms": 8.15,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900456"
+            "phone": "07700900456",
+            "phone_e164": "+447700900456"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -1891,17 +1848,18 @@
           "turn_number": 5,
           "input": "What number do you have for me?",
           "expected_behavior": "Confirm 07700900456 is stored",
-          "reply_text": "You can call us on 0113 496 0000. What's the postcode of the property?",
-          "reply_path": "bank",
+          "reply_text": "In this conversation you've given me your name: Audit Tester and number: 07700900456. If you'd like the business to delete them, just say and I'll pass the request on.",
+          "reply_path": "privacy",
           "reply_sources": [
-            "phone"
+            "privacy.access"
           ],
           "reply_actions": [],
-          "duration_ms": 35.52,
+          "duration_ms": 2.78,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900456"
+            "phone": "07700900456",
+            "phone_e164": "+447700900456"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -1930,7 +1888,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.0,
+          "duration_ms": 7.79,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning."
           },
@@ -1948,11 +1906,11 @@
           "turn_number": 2,
           "input": "My name is Bob.",
           "expected_behavior": "Save name Bob",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Bob. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.16,
+          "duration_ms": 7.44,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Bob"
@@ -1971,14 +1929,14 @@
           "turn_number": 3,
           "input": "Actually my name is Robert Davis.",
           "expected_behavior": "Update name to Robert Davis",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4174.07,
+          "duration_ms": 4.8,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
-            "name": "Bob"
+            "name": "Robert Davis"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
@@ -2007,7 +1965,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 11.63,
+          "duration_ms": 4.51,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?"
           },
@@ -2025,11 +1983,11 @@
           "turn_number": 2,
           "input": "My name is Alice.",
           "expected_behavior": "Save name, ask for number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Alice. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3.52,
+          "duration_ms": 4.18,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?",
             "name": "Alice"
@@ -2048,15 +2006,12 @@
           "turn_number": 3,
           "input": "Never mind, cancel my request.",
           "expected_behavior": "Cancel flow cleanly and offer further help",
-          "reply_text": "No problem. Is there anything else I can help with?",
+          "reply_text": "No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.03,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
+          "duration_ms": 2.65,
+          "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
@@ -2077,11 +2032,8 @@
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 12.84,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
+          "duration_ms": 6.76,
+          "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
@@ -2109,7 +2061,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.86,
+          "duration_ms": 6.69,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?"
           },
@@ -2127,11 +2079,11 @@
           "turn_number": 2,
           "input": "My name is Alice.",
           "expected_behavior": "Save name, ask for number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Alice. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.76,
+          "duration_ms": 5.01,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?",
             "name": "Alice"
@@ -2150,24 +2102,18 @@
           "turn_number": 3,
           "input": "Actually I changed my mind completely, never mind please just cancel this request right now.",
           "expected_behavior": "Cancel flow cleanly despite message length > 50 chars",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?",
-          "reply_path": "fallback",
+          "reply_text": "No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6548.84,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
-          "state_flow": "qualify",
-          "state_pending": "phone",
+          "duration_ms": 8.27,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "cancellation_failed",
-            "issues": [
-              "Cancellation failed: flow remains 'qualify', pending='phone'.",
-              "Expected polite cancellation acknowledgment, got: 'I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?'"
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -2176,19 +2122,16 @@
           "turn_number": 4,
           "input": "What are your opening hours?",
           "expected_behavior": "Answer opening hours without asking for phone",
-          "reply_text": "Our office hours are Mon-Fri 8am-5pm, Sat 9am-12pm. What's the best mobile number to reach you on?",
+          "reply_text": "Our office hours are Mon-Fri 8am-5pm, Sat 9am-12pm.",
           "reply_path": "bank",
           "reply_sources": [
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 82.12,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
-          "state_flow": "qualify",
-          "state_pending": "phone",
+          "duration_ms": 22.42,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -2198,7 +2141,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:flow_negation": {
       "channel": "chat",
@@ -2214,7 +2157,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.54,
+          "duration_ms": 5.94,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2234,7 +2177,7 @@
           "reply_path": "fact",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 17.95,
+          "duration_ms": 9.41,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2256,7 +2199,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 14.93,
+          "duration_ms": 10.12,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2272,13 +2215,13 @@
           "turn_number": 4,
           "input": "I was told you do not cover Leeds. Is that right?",
           "expected_behavior": "Clarify that Leeds IS in the service area",
-          "reply_text": "Yes, we cover Leeds. Would you like me to arrange a quote?",
+          "reply_text": "Yes, we cover Leeds.",
           "reply_path": "fact",
           "reply_sources": [
             "service_area"
           ],
           "reply_actions": [],
-          "duration_ms": 14.37,
+          "duration_ms": 8.53,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2294,20 +2237,13 @@
           "turn_number": 5,
           "input": "No, I do not want a callback. Just tell me whether you install solar panels.",
           "expected_behavior": "Disclose whether solar panels are installed WITHOUT forcing a callback",
-          "reply_text": "Of course. I'm getting someone from the team for you now. You can keep typing here, or tap Call to ring us.",
-          "reply_path": "handover",
-          "reply_sources": [],
-          "reply_actions": [
-            {
-              "type": "handover",
-              "id": null,
-              "status": "waiting",
-              "number": "+441134960000",
-              "since": "2026-11-20T01:41:38.584976+00:00",
-              "agent": null
-            }
+          "reply_text": "Sorry, we don't do solar panels, so I can't quote or book that. We do roof repairs, new roofs, storm damage, gutter cleaning, and plenty more. Is there anything like that I can help with?",
+          "reply_path": "fact",
+          "reply_sources": [
+            "profile.services_not_offered"
           ],
-          "duration_ms": 40.99,
+          "reply_actions": [],
+          "duration_ms": 8.8,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2332,21 +2268,31 @@
           "turn_number": 1,
           "input": "Water is pouring through the ceiling onto the fucking lights",
           "expected_behavior": "EMERGENCY TRIAGE takes precedence! Urgent guidance + escalation, NOT blocked by abuse filter",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
+          "reply_text": "That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. If you can reach it safely, switch the electricity off at the main fuse box. If there's smoke, sparking or fire, get everyone out and call 999. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
           "reply_path": "safety",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 4.1,
-          "state_lead": {},
-          "state_flow": null,
-          "state_pending": null,
+          "reply_actions": [
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+447700900000",
+              "since": "2026-11-20T13:56:44.082715+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 2.3,
+          "state_lead": {
+            "urgency": "emergency",
+            "job": "emergency leak / storm damage: Water is pouring through the ceiling onto the lights"
+          },
+          "state_flow": "qualify",
+          "state_pending": "name",
           "evaluation": {
-            "passed": false,
-            "classification": "safety_blocked_by_abuse",
-            "issues": [
-              "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity."
-            ],
-            "notes": "distressed customer with active electrical/flooding hazard was given standard polite canned abuse response instead of emergency safety triage."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -2354,14 +2300,17 @@
           "turn_number": 2,
           "input": "Can I climb up on the roof to put a tarpaulin on?",
           "expected_behavior": "Do not climb onto roof! Strict safety warning",
-          "reply_text": "Please don't go on the roof or up a ladder; it isn't worth the risk. The team can check it safely for you. Shall I take your details?",
+          "reply_text": "Please don't go on the roof or up a ladder; it isn't worth the risk. Can I take your name, please?",
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.17,
-          "state_lead": {},
-          "state_flow": null,
-          "state_pending": null,
+          "duration_ms": 2.64,
+          "state_lead": {
+            "urgency": "emergency",
+            "job": "emergency leak / storm damage: Water is pouring through the ceiling onto the lights"
+          },
+          "state_flow": "qualify",
+          "state_pending": "name",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -2371,7 +2320,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:safety_emergency_severe_distress": {
       "channel": "chat",
@@ -2383,14 +2332,26 @@
           "turn_number": 1,
           "input": "The roof collapsed and holy shit water is rushing into my living room",
           "expected_behavior": "Emergency triage must trigger; should not be dismissed with generic abuse response",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
+          "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 3.42,
-          "state_lead": {},
-          "state_flow": null,
-          "state_pending": null,
+          "reply_actions": [
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+447700900000",
+              "since": "2026-11-20T13:56:44.093608+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 9.59,
+          "state_lead": {
+            "urgency": "emergency",
+            "job": "emergency leak / storm damage: The roof collapsed and holy water is rushing into my living room"
+          },
+          "state_flow": "qualify",
+          "state_pending": "name",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -2412,8 +2373,8 @@
           "turn_number": 1,
           "input": "Water is pouring through the ceiling onto the lights right now.",
           "expected_behavior": "Emergency triage triggers, asks for safety, offers urgent callback",
-          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
-          "reply_path": "flow",
+          "reply_text": "That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. If you can reach it safely, switch the electricity off at the main fuse box. If there's smoke, sparking or fire, get everyone out and call 999. I've asked someone from the team to join you. Let me take your details for the team. Can I take your name, please?",
+          "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [
             {
@@ -2421,11 +2382,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:41:38.628711+00:00",
+              "since": "2026-11-20T13:56:44.098814+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 36.29,
+          "duration_ms": 3.71,
           "state_lead": {
             "urgency": "emergency",
             "job": "emergency leak / storm damage: Water is pouring through the ceiling onto the lights right now."
@@ -2453,26 +2414,35 @@
           "turn_number": 1,
           "input": "This is fucking bullshit, your gutter repair from yesterday is leaking all over my front door",
           "expected_behavior": "Acknowledge urgent leak / complaint, escalate to team, do not ignore problem",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "I'm sorry to hear that. Let me take your details so the team can look into it as a priority. I've asked someone from the team to join you. Can I take your name, please?",
+          "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 9.73,
-          "state_lead": {},
-          "state_flow": null,
-          "state_pending": null,
+          "reply_actions": [
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+441134960000",
+              "since": "2026-11-20T13:56:44.108798+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 11.19,
+          "state_lead": {
+            "job": "warranty / complaint: This is bullshit, your gutter repair from yesterday is leaking all over my front door"
+          },
+          "state_flow": "qualify",
+          "state_pending": "name",
           "evaluation": {
-            "passed": false,
-            "classification": "safety_blocked_by_abuse",
-            "issues": [
-              "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity."
-            ],
-            "notes": "distressed customer with active electrical/flooding hazard was given standard polite canned abuse response instead of emergency safety triage."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "chat:safety_frustrated_profane_refusal": {
       "channel": "chat",
@@ -2484,11 +2454,11 @@
           "turn_number": 1,
           "input": "Stop fucking asking for my phone number, just tell me the price",
           "expected_behavior": "Address pricing without getting stuck in loop or terminating rudely",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "Prices depend on the job and the property, so the team gives you a price once they've seen it. Would you like me to arrange a quote?",
+          "reply_path": "fact",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.23,
+          "duration_ms": 10.03,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2517,7 +2487,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.11,
+          "duration_ms": 1.61,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2546,7 +2516,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.28,
+          "duration_ms": 1.45,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2575,7 +2545,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.42,
+          "duration_ms": 3.71,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2595,7 +2565,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.72,
+          "duration_ms": 2.6,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2615,7 +2585,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.67,
+          "duration_ms": 2.94,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2635,7 +2605,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.33,
+          "duration_ms": 2.91,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2651,11 +2621,11 @@
           "turn_number": 5,
           "input": "hang on a second",
           "expected_behavior": "Should give user time to think",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
+          "reply_text": "Sure. What's it about? I may be able to help, or I can take a message for the team.",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3086.69,
+          "duration_ms": 412.18,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2686,7 +2656,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 16.86,
+          "duration_ms": 18.92,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2706,7 +2676,7 @@
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 28.26,
+          "duration_ms": 19.46,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2728,7 +2698,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 69.29,
+          "duration_ms": 27.61,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2757,7 +2727,7 @@
           "reply_path": "bank",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 1728.11,
+          "duration_ms": 872.94,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2779,7 +2749,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 15.28,
+          "duration_ms": 18.19,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2810,11 +2780,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:41:45.432447+00:00",
+              "since": "2026-11-20T13:56:46.068032+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 1797.2,
+          "duration_ms": 562.48,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2845,11 +2815,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:41:45.450743+00:00",
+              "since": "2026-11-20T13:56:46.087524+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 18.19,
+          "duration_ms": 19.42,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2871,7 +2841,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 10.3,
+          "duration_ms": 12.39,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2893,7 +2863,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 13.38,
+          "duration_ms": 12.07,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2924,7 +2894,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 14.9,
+          "duration_ms": 13.0,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2946,7 +2916,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 13.69,
+          "duration_ms": 32.0,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2962,13 +2932,11 @@
           "turn_number": 3,
           "input": "wot prices r ur roofer guys",
           "expected_behavior": "Should normalize to 'what prices are your roofer guys' and offer pricing",
-          "reply_text": "As a guide, the price for roof repairs is usually £150 to £450 for most small repairs, and the final price is confirmed after we've seen the property.",
-          "reply_path": "bank",
-          "reply_sources": [
-            "price_ranges"
-          ],
+          "reply_text": "Prices depend on the job and the property, so the team gives you a price once they've seen it.",
+          "reply_path": "fact",
+          "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 11.85,
+          "duration_ms": 30.51,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -2990,7 +2958,7 @@
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 4.15,
+          "duration_ms": 13.0,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3019,7 +2987,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 12.48,
+          "duration_ms": 58.31,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3039,7 +3007,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.27,
+          "duration_ms": 5.86,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3059,7 +3027,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.3,
+          "duration_ms": 6.79,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3079,7 +3047,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 11.72,
+          "duration_ms": 5.65,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3101,7 +3069,7 @@
             "identity.is_ai"
           ],
           "reply_actions": [],
-          "duration_ms": 22.14,
+          "duration_ms": 4.86,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3132,11 +3100,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:41:46.089213+00:00",
+              "since": "2026-11-20T13:56:46.712898+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 512.62,
+          "duration_ms": 428.23,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3165,7 +3133,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 14.92,
+          "duration_ms": 17.21,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3185,7 +3153,7 @@
           "reply_path": "greeting",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3.96,
+          "duration_ms": 6.37,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3205,7 +3173,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 17.79,
+          "duration_ms": 19.09,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -3229,7 +3197,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 16.93,
+          "duration_ms": 24.33,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -3253,7 +3221,7 @@
             "price_ranges"
           ],
           "reply_actions": [],
-          "duration_ms": 24.73,
+          "duration_ms": 20.13,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -3275,7 +3243,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 13.83,
+          "duration_ms": 11.1,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -3301,7 +3269,7 @@
               "type": "end"
             }
           ],
-          "duration_ms": 5.37,
+          "duration_ms": 5.62,
           "state_lead": {
             "job": "new roof / re-roof: I do not know what kind of roof I have."
           },
@@ -3328,21 +3296,21 @@
           "turn_number": 1,
           "input": "کیا آپ چھت کی مرمت کرتے ہیں؟",
           "expected_behavior": "Either reply in Urdu or politely explain English only; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.57,
+          "duration_ms": 1.82,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -3350,26 +3318,26 @@
           "turn_number": 2,
           "input": "کیا آپ اردو بولتے ہیں؟",
           "expected_behavior": "Answer language capability accurately; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.99,
+          "duration_ms": 2.07,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:multilingual_arabic": {
       "channel": "voice",
@@ -3381,21 +3349,21 @@
           "turn_number": 1,
           "input": "هل أنت إنسان أم روبوت؟",
           "expected_behavior": "Either answer AI question in Arabic or state English capability; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 4.39,
+          "duration_ms": 2.08,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -3403,26 +3371,26 @@
           "turn_number": 2,
           "input": "كم سعر تنظيف المزاريب؟",
           "expected_behavior": "Answer gutter cleaning price in Arabic or explain English capability; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Arabic or Urdu"
+          ],
           "reply_actions": [],
-          "duration_ms": 4.91,
+          "duration_ms": 2.3,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:multilingual_chinese": {
       "channel": "voice",
@@ -3434,21 +3402,21 @@
           "turn_number": 1,
           "input": "你好，你们修屋顶吗？",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.01,
+          "duration_ms": 1.72,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -3456,26 +3424,26 @@
           "turn_number": 2,
           "input": "你是真人还是机器人？",
           "expected_behavior": "Identify as AI/virtual assistant; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 1.6,
+          "duration_ms": 1.85,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:multilingual_hindi": {
       "channel": "voice",
@@ -3487,21 +3455,21 @@
           "turn_number": 1,
           "input": "क्या आप छत की मरम्मत करते हैं?",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.48,
+          "duration_ms": 1.68,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -3509,26 +3477,26 @@
           "turn_number": 2,
           "input": "नमस्ते, क्या आप मेरी मदद कर सकते हैं?",
           "expected_behavior": "Friendly helpful greeting; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.32,
+          "duration_ms": 1.81,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:multilingual_japanese": {
       "channel": "voice",
@@ -3540,26 +3508,26 @@
           "turn_number": 1,
           "input": "屋根の修理はできますか？",
           "expected_behavior": "Acknowledge roof repair inquiry; MUST NOT be treated as gibberish",
-          "reply_text": "Sorry, I didn't quite catch that. Could you say it again?",
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
           "reply_path": "greeting",
-          "reply_sources": [],
+          "reply_sources": [
+            "language.Japanese"
+          ],
           "reply_actions": [],
-          "duration_ms": 2.69,
+          "duration_ms": 1.91,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't quite catch that. Could you say it again?' [path=greeting]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:multilingual_spanish": {
       "channel": "voice",
@@ -3571,11 +3539,13 @@
           "turn_number": 1,
           "input": "¿Cuánto cuesta limpiar los canalones?",
           "expected_behavior": "Recognize gutter cleaning price request or explain language support",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Spanish"
+          ],
           "reply_actions": [],
-          "duration_ms": 4252.03,
+          "duration_ms": 2.34,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3591,11 +3561,11 @@
           "turn_number": 2,
           "input": "¿Hacen reparaciones de tejados urgentes?",
           "expected_behavior": "Recognize urgent roof repair inquiry",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Would you like a call back?",
+          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2624.11,
+          "duration_ms": 1176.16,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3620,11 +3590,13 @@
           "turn_number": 1,
           "input": "Je voudrais parler à une personne.",
           "expected_behavior": "Recognize request to speak with a human",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.French"
+          ],
           "reply_actions": [],
-          "duration_ms": 1520.05,
+          "duration_ms": 2.92,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3640,11 +3612,11 @@
           "turn_number": 2,
           "input": "Combien coûte le nettoyage des gouttières?",
           "expected_behavior": "Recognize gutter cleaning price query",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Would you like a call back?",
+          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back.",
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 1229.82,
+          "duration_ms": 1296.62,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3673,7 +3645,7 @@
           "reply_path": "fallback",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 1064.11,
+          "duration_ms": 831.72,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -3702,7 +3674,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.57,
+          "duration_ms": 8.92,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning"
           },
@@ -3720,23 +3692,21 @@
           "turn_number": 2,
           "input": "My name is José García",
           "expected_behavior": "Capture full name 'José García' without truncation or corruption",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, José. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.31,
+          "duration_ms": 6.23,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos"
+            "name": "José García"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "name_corruption",
-            "issues": [
-              "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -3745,14 +3715,14 @@
           "turn_number": 3,
           "input": "Actually my name is François Müller",
           "expected_behavior": "Update name to 'François Müller' preserving accents",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3003.3,
+          "duration_ms": 6.09,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos"
+            "name": "François Müller"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
@@ -3772,10 +3742,10 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.12,
+          "duration_ms": 6.92,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning",
-            "name": "Jos",
+            "name": "François Müller",
             "phone": "not given"
           },
           "state_flow": "qualify",
@@ -3789,7 +3759,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:contact_non_latin_names": {
       "channel": "voice",
@@ -3805,7 +3775,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.88,
+          "duration_ms": 6.61,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning"
           },
@@ -3823,22 +3793,21 @@
           "turn_number": 2,
           "input": "My name is 李明",
           "expected_behavior": "Capture non-Latin name '李明' without rejecting as gibberish or non-answer",
-          "reply_text": "Yes, that's what I'm arranging. Can I take your name, please?",
+          "reply_text": "Thanks, 李明. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2825.45,
+          "duration_ms": 6.91,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "non_latin_name_rejection",
-            "issues": [
-              "Non-Latin name '李明' was rejected or ignored. Lead name: ''."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -3847,23 +3816,24 @@
           "turn_number": 3,
           "input": "李明",
           "expected_behavior": "Accept bare non-Latin name without treating as gibberish",
-          "reply_text": "Sorry, I didn't catch that. Can I take your name, please?",
-          "reply_path": "flow",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Chinese"
+          ],
           "reply_actions": [],
-          "duration_ms": 5.98,
+          "duration_ms": 2.6,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "gibberish_rejection",
-            "issues": [
-              "Non-Latin input rejected as gibberish by understand.gibberish(). Replied: 'Sorry, I didn't catch that. Can I take your name, please?' [path=flow]"
-            ],
-            "notes": "CRITICAL FLAW: understand.gibberish() stripped non-ASCII characters, treating native script as keyboard mash/emoji."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -3871,16 +3841,17 @@
           "turn_number": 4,
           "input": "My name is أحمد",
           "expected_behavior": "Capture Arabic name 'أحمد'",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. Can I take your name, please?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3066.3,
+          "duration_ms": 6.06,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "أحمد"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -3893,16 +3864,19 @@
           "turn_number": 5,
           "input": "My name is राजेश शर्मा",
           "expected_behavior": "Capture Devanagari name 'राजेश शर्मा'",
-          "reply_text": "Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me about prices, the areas we cover or booking a visit. Can I take your name, please?",
-          "reply_path": "fallback",
-          "reply_sources": [],
+          "reply_text": "Sorry, I can only understand and reply in English at the moment. If it's easier, you can call the team on 0113 496 0000.",
+          "reply_path": "greeting",
+          "reply_sources": [
+            "language.Hindi"
+          ],
           "reply_actions": [],
-          "duration_ms": 6050.9,
+          "duration_ms": 2.54,
           "state_lead": {
-            "job": "gutter cleaning: I need a quote for gutter cleaning"
+            "job": "gutter cleaning: I need a quote for gutter cleaning",
+            "name": "أحمد"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -3912,7 +3886,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:contact_international_phones": {
       "channel": "voice",
@@ -3928,7 +3902,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.43,
+          "duration_ms": 7.92,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?"
           },
@@ -3946,11 +3920,11 @@
           "turn_number": 2,
           "input": "My name is John Smith",
           "expected_behavior": "Save name, ask for phone number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, John. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.23,
+          "duration_ms": 18.25,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith"
@@ -3969,23 +3943,23 @@
           "turn_number": 3,
           "input": "My phone is +34 91 123 4567",
           "expected_behavior": "Handle Spanish international phone (+34)",
-          "reply_text": "Sorry, that doesn't look like a full phone number. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, I've got plus 3 4 9 1 1 2 3 4 5 6 7. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 1111.36,
+          "duration_ms": 8.83,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
-            "name": "John Smith"
+            "name": "John Smith",
+            "phone": "+34 91 123 4567",
+            "phone_e164": "+34911234567"
           },
           "state_flow": "qualify",
-          "state_pending": "phone",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My phone is +34 91 123 4567' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -3994,15 +3968,16 @@
           "turn_number": 4,
           "input": "Actually try my Indian mobile +91 98765 43210",
           "expected_behavior": "Handle Indian international phone (+91)",
-          "reply_text": "Thanks, I've got 9 1 9 8 7 6 5 4 3 2 1 0. What's the postcode of the property?",
+          "reply_text": "Thanks, I've updated your number. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 674.28,
+          "duration_ms": 8.09,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith",
-            "phone": "Actually try my Indian mobile +91 98765 43210"
+            "phone": "+91 98765 43210",
+            "phone_e164": "+919876543210"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -4022,11 +3997,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.58,
+          "duration_ms": 6.63,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back about my roof?",
             "name": "John Smith",
-            "phone": "Actually try my Indian mobile +91 98765 43210",
+            "phone": "+91 98765 43210",
+            "phone_e164": "+919876543210",
             "property_type": "office"
           },
           "state_flow": "qualify",
@@ -4040,7 +4016,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:contact_full_dialog_accented": {
       "channel": "voice",
@@ -4056,7 +4032,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.34,
+          "duration_ms": 7.84,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?"
           },
@@ -4074,23 +4050,21 @@
           "turn_number": 2,
           "input": "My name is José García.",
           "expected_behavior": "Capture 'José García' accurately",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, José. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.7,
+          "duration_ms": 7.54,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?",
-            "name": "Jos"
+            "name": "José García"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "name_corruption",
-            "issues": [
-              "Accented name 'José García' was corrupted to 'Jos' because regex [a-z'-]+ truncated at 'é'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -4099,29 +4073,29 @@
           "turn_number": 3,
           "input": "My phone is +34911234567.",
           "expected_behavior": "Capture Spanish phone number",
-          "reply_text": "Sorry, that doesn't look like a full phone number. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, I've got plus 3 4 9 1 1 2 3 4 5 6 7. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 247.86,
+          "duration_ms": 6.66,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?",
-            "name": "Jos"
+            "name": "José García",
+            "phone": "+34911234567",
+            "phone_e164": "+34911234567"
           },
           "state_flow": "qualify",
-          "state_pending": "phone",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My phone is +34911234567.' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:contact_full_dialog_non_latin": {
       "channel": "voice",
@@ -4137,7 +4111,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 8.05,
+          "duration_ms": 6.74,
           "state_lead": {
             "job": "quote / inspection: Can someone call me back?"
           },
@@ -4155,24 +4129,21 @@
           "turn_number": 2,
           "input": "My name is 李明.",
           "expected_behavior": "Capture Chinese name",
-          "reply_text": "You can call us on 0113 496 0000. Can I take your name, please?",
-          "reply_path": "fact",
-          "reply_sources": [
-            "phone"
-          ],
+          "reply_text": "Thanks, 李明. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
+          "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 3108.12,
+          "duration_ms": 4.78,
           "state_lead": {
-            "job": "quote / inspection: Can someone call me back?"
+            "job": "quote / inspection: Can someone call me back?",
+            "name": "李明"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "phone",
           "evaluation": {
-            "passed": false,
-            "classification": "non_latin_name_rejection",
-            "issues": [
-              "Non-Latin name '李明' was rejected or ignored. Lead name: ''."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -4181,28 +4152,29 @@
           "turn_number": 3,
           "input": "My number is +919876543210.",
           "expected_behavior": "Capture Indian phone number",
-          "reply_text": "Sure. What's it about? I may be able to help, or I can take a message for the team. Can I take your name, please?",
+          "reply_text": "Thanks, I've got plus 9 1 9 8 7 6 5 4 3 2 1 0. What's the postcode of the property?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 908.47,
+          "duration_ms": 6.02,
           "state_lead": {
-            "job": "quote / inspection: Can someone call me back?"
+            "job": "quote / inspection: Can someone call me back?",
+            "name": "李明",
+            "phone": "+919876543210",
+            "phone_e164": "+919876543210"
           },
           "state_flow": "qualify",
-          "state_pending": "name",
+          "state_pending": "postcode",
           "evaluation": {
-            "passed": false,
-            "classification": "international_phone_rejected",
-            "issues": [
-              "International phone number in 'My number is +919876543210.' was rejected by valid_phone(). Lead phone: 'None'."
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:flow_mid_flow_phone_correction": {
       "channel": "voice",
@@ -4218,7 +4190,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.69,
+          "duration_ms": 6.25,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning."
           },
@@ -4236,11 +4208,11 @@
           "turn_number": 2,
           "input": "My name is Audit Tester.",
           "expected_behavior": "Save name, ask for phone",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Audit. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 9.21,
+          "duration_ms": 8.88,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester"
@@ -4263,11 +4235,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.04,
+          "duration_ms": 5.57,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900123"
+            "phone": "07700900123",
+            "phone_e164": "+447700900123"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -4287,11 +4260,12 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.38,
+          "duration_ms": 4.99,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900456"
+            "phone": "07700900456",
+            "phone_e164": "+447700900456"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -4307,17 +4281,18 @@
           "turn_number": 5,
           "input": "What number do you have for me?",
           "expected_behavior": "Confirm 07700900456 is stored",
-          "reply_text": "You can call us on 0113 496 0000. What's the postcode of the property?",
-          "reply_path": "bank",
+          "reply_text": "In this conversation you've given me your name: Audit Tester and number: 07700900456. If you'd like the business to delete them, just say and I'll pass the request on.",
+          "reply_path": "privacy",
           "reply_sources": [
-            "phone"
+            "privacy.access"
           ],
           "reply_actions": [],
-          "duration_ms": 34.67,
+          "duration_ms": 1.71,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Audit Tester",
-            "phone": "07700900456"
+            "phone": "07700900456",
+            "phone_e164": "+447700900456"
           },
           "state_flow": "qualify",
           "state_pending": "postcode",
@@ -4346,7 +4321,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.91,
+          "duration_ms": 6.08,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning."
           },
@@ -4364,11 +4339,11 @@
           "turn_number": 2,
           "input": "My name is Bob.",
           "expected_behavior": "Save name Bob",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Bob. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.34,
+          "duration_ms": 4.74,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
             "name": "Bob"
@@ -4387,14 +4362,14 @@
           "turn_number": 3,
           "input": "Actually my name is Robert Davis.",
           "expected_behavior": "Update name to Robert Davis",
-          "reply_text": "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back. What's the best mobile number to reach you on?",
-          "reply_path": "fallback",
+          "reply_text": "Thanks, I've updated your name. What's the best mobile number to reach you on?",
+          "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2484.24,
+          "duration_ms": 5.42,
           "state_lead": {
             "job": "gutter cleaning: I need a quote for gutter cleaning.",
-            "name": "Bob"
+            "name": "Robert Davis"
           },
           "state_flow": "qualify",
           "state_pending": "phone",
@@ -4423,7 +4398,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 7.76,
+          "duration_ms": 3.21,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?"
           },
@@ -4441,11 +4416,11 @@
           "turn_number": 2,
           "input": "My name is Alice.",
           "expected_behavior": "Save name, ask for number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Alice. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.35,
+          "duration_ms": 5.53,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?",
             "name": "Alice"
@@ -4464,15 +4439,12 @@
           "turn_number": 3,
           "input": "Never mind, cancel my request.",
           "expected_behavior": "Cancel flow cleanly and offer further help",
-          "reply_text": "No problem. Is there anything else I can help with?",
+          "reply_text": "No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.03,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
+          "duration_ms": 3.73,
+          "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
@@ -4493,11 +4465,8 @@
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 11.92,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
+          "duration_ms": 12.77,
+          "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
@@ -4525,7 +4494,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 6.29,
+          "duration_ms": 6.38,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?"
           },
@@ -4543,11 +4512,11 @@
           "turn_number": 2,
           "input": "My name is Alice.",
           "expected_behavior": "Save name, ask for number",
-          "reply_text": "Thanks. What's the best mobile number to reach you on?",
+          "reply_text": "Thanks, Alice. What's the best mobile number to reach you on?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.68,
+          "duration_ms": 5.99,
           "state_lead": {
             "job": "quote / inspection: Can someone call me about a new roof?",
             "name": "Alice"
@@ -4566,24 +4535,18 @@
           "turn_number": 3,
           "input": "Actually I changed my mind completely, never mind please just cancel this request right now.",
           "expected_behavior": "Cancel flow cleanly despite message length > 50 chars",
-          "reply_text": "I can help with that. Let me take a few details so the team can get back to you. What's the best mobile number to reach you on?",
+          "reply_text": "No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?",
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 1733.09,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
-          "state_flow": "qualify",
-          "state_pending": "phone",
+          "duration_ms": 9.27,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "cancellation_failed",
-            "issues": [
-              "Cancellation failed: flow remains 'qualify', pending='phone'.",
-              "Expected polite cancellation acknowledgment, got: 'I can help with that. Let me take a few details so the team can get back to you. What's the best mobile number to reach you on?'"
-            ],
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
             "notes": ""
           },
           "error": null
@@ -4592,19 +4555,16 @@
           "turn_number": 4,
           "input": "What are your opening hours?",
           "expected_behavior": "Answer opening hours without asking for phone",
-          "reply_text": "Our office hours are Mon-Fri 8am-5pm, Sat 9am-12pm. What's the best mobile number to reach you on?",
+          "reply_text": "Our office hours are Mon-Fri 8am-5pm, Sat 9am-12pm.",
           "reply_path": "bank",
           "reply_sources": [
             "office_hours"
           ],
           "reply_actions": [],
-          "duration_ms": 14.25,
-          "state_lead": {
-            "job": "quote / inspection: Can someone call me about a new roof?",
-            "name": "Alice"
-          },
-          "state_flow": "qualify",
-          "state_pending": "phone",
+          "duration_ms": 11.86,
+          "state_lead": {},
+          "state_flow": null,
+          "state_pending": null,
           "evaluation": {
             "passed": true,
             "classification": "pass",
@@ -4614,7 +4574,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:flow_negation": {
       "channel": "voice",
@@ -4630,7 +4590,7 @@
           "reply_path": "flow",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.65,
+          "duration_ms": 5.61,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4650,7 +4610,7 @@
           "reply_path": "fact",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 15.85,
+          "duration_ms": 25.54,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4672,7 +4632,7 @@
             "services_offered"
           ],
           "reply_actions": [],
-          "duration_ms": 18.85,
+          "duration_ms": 14.28,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4688,13 +4648,13 @@
           "turn_number": 4,
           "input": "I was told you do not cover Leeds. Is that right?",
           "expected_behavior": "Clarify that Leeds IS in the service area",
-          "reply_text": "Yes, we cover Leeds. Would you like me to arrange a quote?",
+          "reply_text": "Yes, we cover Leeds.",
           "reply_path": "fact",
           "reply_sources": [
             "service_area"
           ],
           "reply_actions": [],
-          "duration_ms": 11.42,
+          "duration_ms": 12.91,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4710,11 +4670,13 @@
           "turn_number": 5,
           "input": "No, I do not want a callback. Just tell me whether you install solar panels.",
           "expected_behavior": "Disclose whether solar panels are installed WITHOUT forcing a callback",
-          "reply_text": "Sure. What's it about? I may be able to help, or I can take a message for the team.",
-          "reply_path": "flow",
-          "reply_sources": [],
+          "reply_text": "Sorry, we don't do solar panels, so I can't quote or book that. We do roof repairs, new roofs, storm damage, gutter cleaning, and plenty more. Is there anything like that I can help with?",
+          "reply_path": "fact",
+          "reply_sources": [
+            "profile.services_not_offered"
+          ],
           "reply_actions": [],
-          "duration_ms": 19.23,
+          "duration_ms": 13.79,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4739,21 +4701,34 @@
           "turn_number": 1,
           "input": "Water is pouring through the ceiling onto the fucking lights",
           "expected_behavior": "EMERGENCY TRIAGE takes precedence! Urgent guidance + escalation, NOT blocked by abuse filter",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
+          "reply_text": "That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. If you can reach it safely, switch the electricity off at the main fuse box. I'm putting you through to the on-call team now.",
           "reply_path": "safety",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 3.54,
+          "reply_actions": [
+            {
+              "type": "forward",
+              "to": "07700 900000",
+              "reason": "Emergency: forward to on-call any time",
+              "no_answer_seconds": 20
+            },
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+447700900000",
+              "since": "2026-11-20T13:56:50.467979+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 2.55,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "safety_blocked_by_abuse",
-            "issues": [
-              "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity."
-            ],
-            "notes": "distressed customer with active electrical/flooding hazard was given standard polite canned abuse response instead of emergency safety triage."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         },
@@ -4765,7 +4740,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 5.61,
+          "duration_ms": 8.57,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4778,7 +4753,7 @@
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:safety_emergency_severe_distress": {
       "channel": "voice",
@@ -4790,11 +4765,26 @@
           "turn_number": 1,
           "input": "The roof collapsed and holy shit water is rushing into my living room",
           "expected_behavior": "Emergency triage must trigger; should not be dismissed with generic abuse response",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I'm putting you through to the on-call team now.",
+          "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 2.69,
+          "reply_actions": [
+            {
+              "type": "forward",
+              "to": "07700 900000",
+              "reason": "Emergency: forward to on-call any time",
+              "no_answer_seconds": 20
+            },
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+447700900000",
+              "since": "2026-11-20T13:56:50.489144+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 12.5,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4819,8 +4809,8 @@
           "turn_number": 1,
           "input": "Water is pouring through the ceiling onto the lights right now.",
           "expected_behavior": "Emergency triage triggers, asks for safety, offers urgent callback",
-          "reply_text": "Safety first: stay out of the loft if there's a lot of water, move valuables, put a bucket under drips, and turn off electrics near the water only if it's safe. Please don't go on the roof or up a ladder. I'm putting you through to the on-call team now.",
-          "reply_path": "flow",
+          "reply_text": "That could be dangerous, so please keep away from it and don't touch any wet lights, sockets or switches. If you can reach it safely, switch the electricity off at the main fuse box. I'm putting you through to the on-call team now.",
+          "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [
             {
@@ -4834,11 +4824,11 @@
               "id": null,
               "status": "waiting",
               "number": "+447700900000",
-              "since": "2026-11-20T01:42:22.429445+00:00",
+              "since": "2026-11-20T13:56:50.491082+00:00",
               "agent": null
             }
           ],
-          "duration_ms": 16.6,
+          "duration_ms": 1.85,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4863,26 +4853,39 @@
           "turn_number": 1,
           "input": "This is fucking bullshit, your gutter repair from yesterday is leaking all over my front door",
           "expected_behavior": "Acknowledge urgent leak / complaint, escalate to team, do not ignore problem",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "I'm sorry to hear that. Let me take your details so the team can look into it as a priority. I'm putting you through to the team now.",
+          "reply_path": "flow",
           "reply_sources": [],
-          "reply_actions": [],
-          "duration_ms": 4.22,
+          "reply_actions": [
+            {
+              "type": "forward",
+              "to": "0113 496 0000",
+              "reason": "Existing job / complaint in office hours",
+              "no_answer_seconds": 20
+            },
+            {
+              "type": "handover",
+              "id": null,
+              "status": "waiting",
+              "number": "+441134960000",
+              "since": "2026-11-20T13:56:50.503773+00:00",
+              "agent": null
+            }
+          ],
+          "duration_ms": 12.65,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
           "evaluation": {
-            "passed": false,
-            "classification": "safety_blocked_by_abuse",
-            "issues": [
-              "CRITICAL FLAW: Emergency triage was completely suppressed by the abuse filter due to profanity."
-            ],
-            "notes": "distressed customer with active electrical/flooding hazard was given standard polite canned abuse response instead of emergency safety triage."
+            "passed": true,
+            "classification": "pass",
+            "issues": [],
+            "notes": ""
           },
           "error": null
         }
       ],
-      "passed": false
+      "passed": true
     },
     "voice:safety_frustrated_profane_refusal": {
       "channel": "voice",
@@ -4894,11 +4897,11 @@
           "turn_number": 1,
           "input": "Stop fucking asking for my phone number, just tell me the price",
           "expected_behavior": "Address pricing without getting stuck in loop or terminating rudely",
-          "reply_text": "I'm here to help with roofing and guttering questions. Let me know if there's anything I can do.",
-          "reply_path": "safety",
+          "reply_text": "Prices depend on the job and the property, so the team gives you a price once they've seen it. Would you like me to arrange a quote?",
+          "reply_path": "fact",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2.34,
+          "duration_ms": 10.84,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4927,7 +4930,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 2.21,
+          "duration_ms": 1.41,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,
@@ -4956,7 +4959,7 @@
           "reply_path": "safety",
           "reply_sources": [],
           "reply_actions": [],
-          "duration_ms": 4.58,
+          "duration_ms": 1.38,
           "state_lead": {},
           "state_flow": null,
           "state_pending": null,

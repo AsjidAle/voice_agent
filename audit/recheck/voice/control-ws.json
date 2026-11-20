@@ -1,0 +1,32 @@
+[
+  {
+    "type": "ready",
+    "conversation_id": "c_oBMkYbGcrb5"
+  },
+  {
+    "type": "agent",
+    "text": "Hi, thanks for calling Hartley Roofing & Guttering. I'm the virtual assistant. How can I help today?",
+    "path": "greeting",
+    "actions": []
+  },
+  {
+    "type": "audio",
+    "id": "a1",
+    "url": "/media/t_reyoz_demo/81b94e60cde8b01a553e20b04f5f554eebab0e1a.wav",
+    "last": true
+  },
+  {
+    "type": "state",
+    "state": "speaking"
+  },
+  {
+    "close_code": 1000,
+    "elapsed_s": 0.017
+  },
+  {
+    "subsequent_connection": {
+      "type": "ready",
+      "conversation_id": "c_ck6R89QIRsj"
+    }
+  }
+]

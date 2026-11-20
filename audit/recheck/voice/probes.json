@@ -1,0 +1,30 @@
+{
+  "V01": {
+    "errors": [],
+    "bad_frames": 20,
+    "end_reason": "protocol_error"
+  },
+  "V02": {
+    "queue_maxsize": 3,
+    "dropped": 208,
+    "end_reason": "flood",
+    "simultaneous_speculative_jobs": 3
+  },
+  "V03": {
+    "budget_seconds": 60,
+    "first_reserved_seconds": 60,
+    "elapsed_seconds": 31,
+    "second_reservation": [
+      31.0,
+      null
+    ]
+  },
+  "S05": {
+    "classified_personal": true,
+    "public_sentence_exists": true,
+    "private_link": "/api/widget/audit/audio/audit/conv/a38707787f40287dbcc10b4f3f988d03.wav"
+  },
+  "V04": {
+    "receiver_assigns_self_segmenter": true
+  }
+}
