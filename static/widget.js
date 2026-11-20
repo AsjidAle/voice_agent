@@ -19,13 +19,25 @@
     try { var v = localStorage.getItem(STORE + name); return v ? JSON.parse(v) : fallback; }
     catch (e) { return fallback; }
   }
-  // the conversation lives only as long as this page: a reload or a new visit starts a fresh chat
-  var PAGE_ONLY = { conv: 1, history: 1, ho: 1 };
+  // The conversation normally lives only as long as this page: a reload or a new visit starts a fresh chat.
+  // With "chat memory" (config.chat_memory_hours > 0, a paid extra) it's kept in this browser, in one "chat"
+  // entry, until that many hours after the last message, so a reload or a return visit picks up where it left off.
+  var PAGE_ONLY = { conv: 1, history: 1, ho: 1, open: 1 };
+  function memoryMs() { return ((state.config && state.config.chat_memory_hours) || 0) * 3600000; }
+  function forgetChat() { try { localStorage.removeItem(STORE + "chat"); } catch (e) { /* ignore */ } }
   function save(name, value) {
-    if (PAGE_ONLY[name]) return;
+    if (PAGE_ONLY[name]) {
+      if (!memoryMs()) return;
+      var c = load("chat", null) || {};
+      c[name] = value;
+      if (name !== "open") c.at = Date.now();      // the clock runs from the last message, not from opening the panel
+      try { localStorage.setItem(STORE + "chat", JSON.stringify(c)); } catch (e) { /* ignore */ }
+      return;
+    }
     try { localStorage.setItem(STORE + name, JSON.stringify(value)); } catch (e) { /* ignore */ }
   }
-  try { Object.keys(PAGE_ONLY).forEach(function (k) { localStorage.removeItem(STORE + k); }); } catch (e) { /* ignore */ }
+  // earlier versions stored these separately
+  try { ["conv", "history", "ho"].forEach(function (k) { localStorage.removeItem(STORE + k); }); } catch (e) { /* ignore */ }
   function uid() {
     var a = new Uint8Array(12);
     (window.crypto || {}).getRandomValues ? crypto.getRandomValues(a) : a.forEach(function (_, i) { a[i] = Math.random() * 256; });
@@ -154,6 +166,8 @@
     "@keyframes p{50%{box-shadow:0 0 0 6px rgba(217,48,37,.25)}}",
     ".ib:disabled{opacity:.5;cursor:default}",
     ".foot{font-size:11px;color:var(--mut);text-align:center;padding:0 0 8px}",
+    ".x.nc svg{width:17px;height:17px}.x[hidden]{display:none}",
+    ".note.restored{text-align:center;border-radius:12px;line-height:1.5;max-width:92%}.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}",
     ".rc{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,12,24,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}",
     ".rc-card{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(0,0,0,.45)}",
     ".rc-card b{display:block;font-size:16px;margin-bottom:6px}.rc-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.45}",
@@ -173,6 +187,7 @@
   ].join("\n");
 
   var ICON = {
+    newchat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
     // the Reyoz mark: an always-on ring with a green live dot (follows the launcher's text colour)
     mark: '<svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>',
@@ -189,13 +204,20 @@
     return n;
   }
 
-  /** "Powered by Reyoz" with a link to the platform (every customer's widget shows it). */
+  /** The line under the chat, set per business by the platform: "Powered by Reyoz" (default), the business's
+   *  own text with an optional link, or nothing at all (powered_by: null). -> element, or null for nothing. */
   function poweredBy(cfg, cls, prefix) {
-    var p = cfg.powered_by || { name: "Reyoz", url: "https://reyoz.com" };
-    var box = el("div", cls, prefix || "");
-    box.appendChild(document.createTextNode("Powered by "));
-    var a = el("a", null, p.name);
-    a.href = p.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
+    var p = cfg.powered_by === undefined ? { name: "Reyoz", url: "https://reyoz.com" } : cfg.powered_by;
+    if (!p) return null;
+    var box = el("div", cls, prefix || ""), a;
+    if (p.text) {
+      if (!p.url) { box.appendChild(document.createTextNode(p.text)); return box; }
+      a = el("a", null, p.text); a.href = p.url;
+    } else {
+      box.appendChild(document.createTextNode("Powered by "));
+      a = el("a", null, p.name);
+      a.href = p.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
+    }
     a.target = "_blank"; a.rel = "noopener";
     box.appendChild(a);
     return box;
@@ -203,7 +225,12 @@
 
   // ---------- leaving or reloading the page ----------
   function inProgress() {
-    return state.call ? "call" : state.history.some(function (m) { return m.role === "user"; }) ? "chat" : null;
+    if (state.call) return "call";
+    if (memoryMs()) return null;          // the chat is kept: reloading is safe
+    return hasUserMsg() ? "chat" : null;
+  }
+  function hasUserMsg() {
+    return state.history.some(function (m) { return m.role === "user"; });
   }
   // Browsers only allow their own fixed "Leave site?" text here (reload button, closing the tab, leaving)
   window.addEventListener("beforeunload", function (e) {
@@ -279,6 +306,13 @@
       ui.call.setAttribute("aria-label", "Start a voice call with " + (who || "us"));
       head.appendChild(ui.call);
     }
+    if (memoryMs()) {
+      ui.newChat = el("button", "x nc"); ui.newChat.type = "button";
+      ui.newChat.innerHTML = ICON.newchat;
+      ui.newChat.setAttribute("aria-label", "Start a new chat"); ui.newChat.title = "Start a new chat";
+      ui.newChat.addEventListener("click", function () { resetChat(); });
+      head.appendChild(ui.newChat);
+    }
     ui.close = el("button", "x"); ui.close.type = "button";
     ui.close.setAttribute("aria-label", "Close chat"); ui.close.innerHTML = ICON.close;
     head.appendChild(ui.close);
@@ -315,7 +349,8 @@
     ui.ho = el("div", "ho"); ui.ho.hidden = true;
     ui.ho.setAttribute("role", "status"); ui.ho.setAttribute("aria-live", "polite");
     ui.panel.appendChild(head); ui.panel.appendChild(ui.log); ui.panel.appendChild(ui.ho); ui.panel.appendChild(form);
-    ui.panel.appendChild(poweredBy(cfg, "foot"));
+    var foot = poweredBy(cfg, "foot");
+    if (foot) ui.panel.appendChild(foot);
     ui.panel.appendChild(ui.status);
     wrap.appendChild(ui.panel); wrap.appendChild(ui.launch);
     root.appendChild(style); root.appendChild(wrap);
@@ -331,6 +366,35 @@
     if (ui.mic) bindMic(ui.mic);
     if (ui.call) ui.call.addEventListener("click", startCall);
     renderHistory();
+    updateNewChat();
+  }
+
+  function updateNewChat() { if (ui.newChat) ui.newChat.hidden = !hasUserMsg(); }
+
+  /** Back to a fresh chat: forget this browser's copy, end a hand-over to a person, show the greeting again. */
+  function resetChat() {
+    if (state.call) return;
+    if (state.ho && state.ho.status !== "closed") {
+      postJSON("/conversation/" + encodeURIComponent(state.conv) + "/release", { visitor_id: state.visitor }).catch(function () {});
+    }
+    clearTimeout(state.pollTimer);
+    state.ho = null; state.conv = null; state.history = []; state.restored = false;
+    forgetChat();
+    ui.log.innerHTML = ""; ui.chips = null;
+    renderHandover();
+    renderHistory();
+    updateNewChat();
+    ui.input.value = ""; ui.input.focus();
+  }
+
+  /** Chat memory: bring back this browser's chat if it's recent enough. -> true when the panel was open. */
+  function restoreChat() {
+    var c = load("chat", null), ms = memoryMs();
+    if (!c) return false;
+    var fresh = ms && c.at && Date.now() - c.at < ms && (c.history || []).some(function (m) { return m.role === "user"; });
+    if (!fresh) { forgetChat(); return false; }
+    state.conv = c.conv || null; state.history = c.history || []; state.ho = c.ho || null; state.restored = true;
+    return !!c.open;
   }
 
   // ---------- light / dark ----------
@@ -430,15 +494,17 @@
     if (ui.call) ui.call.focus();
   }
 
-  function toggle(open) {
+  function toggle(open, quiet) {
     if (!open && state.call) endCall();
     state.open = open;
+    save("open", open);
     ui.panel.hidden = !open;
     ui.wrap.classList.toggle("open", open);
     ui.launch.setAttribute("aria-expanded", String(open));
     ui.launch.innerHTML = open ? ICON.close : launcherIcon();
     ui.launch.setAttribute("aria-label", open ? "Close chat" : "Open chat");
-    if (open) { ui.input.focus(); scroll(); } else { ui.launch.focus(); }
+    if (quiet) scroll();                 // restored after a reload: don't grab focus from the page
+    else if (open) { ui.input.focus(); scroll(); } else { ui.launch.focus(); }
     if (state.ho) schedulePoll(open ? 0 : null);  // poll faster while the chat is open
   }
 
@@ -454,6 +520,7 @@
       state.history.push(role === "human" ? { role: role, text: text, name: name } : { role: role, text: text });
       state.history = state.history.slice(-30);
       save("history", state.history);
+      if (role === "user") updateNewChat();
     }
     return n;
   }
@@ -463,6 +530,12 @@
     addMsg("agent", state.config.greeting || "Hi! How can I help?", false);
     if (state.history.length) {
       state.history.forEach(function (m) { addMsg(m.role, m.text, false, m.name); });
+      if (state.restored) {
+        var note = el("div", "note restored", "Welcome back. You're continuing your earlier chat. ");
+        var fresh = el("button", "lnk", "Start a new chat"); fresh.type = "button";
+        fresh.addEventListener("click", function () { resetChat(); });
+        note.appendChild(fresh); ui.log.appendChild(note); scroll();
+      }
     } else {
       renderChips(state.config.quick_replies || []);
     }
@@ -844,9 +917,11 @@
   function start() {
     req("/config").then(function (cfg) {
       state.config = cfg || {};
+      var wasOpen = restoreChat();        // chat memory: last visit's conversation, if recent enough
       document.body.appendChild(host);
       build(state.config);
       if (script.getAttribute("data-open") === "true") toggle(true);
+      else if (wasOpen) toggle(true, true);
       if (state.config.voice_enabled) loadFiller();
       if (state.ho) { renderHandover(); schedulePoll(0); }  // a person may have replied while the page was away
       if (!script.hasAttribute("data-no-ping")) {
@@ -854,8 +929,7 @@
       }
       window.VoiceAgent = { open: function () { toggle(true); }, close: function () { toggle(false); },
         reset: function () {
-          state.conv = null; state.history = []; save("conv", null); save("history", []); endHandover();
-          ui.log.innerHTML = ""; ui.chips = null; renderHistory();
+          resetChat();
         } };
     }).catch(function (e) {
       console.warn("[voice-agent] not loaded:", e.message);

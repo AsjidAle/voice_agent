@@ -110,6 +110,19 @@ def limits(tenant):
     return {**base, **{k: v for k, v in over.items() if k in plans_mod.LIMIT_KEYS}}
 
 
+CHAT_MEMORY_DEFAULT_HOURS, CHAT_MEMORY_MAX_HOURS = 1, 72
+
+
+def chat_memory_hours(tenant):
+    """How long a visitor's chat survives a page reload on this business's website: 0 = not at all (the default).
+    Needs the "chat_memory" feature (from the plan, or given to this business in the platform admin); the length is
+    the "chat_memory_hours" limit (empty = 1 hour, at most 72)."""
+    if not has_feature(tenant, "chat_memory"):
+        return 0
+    h = limits(tenant).get("chat_memory_hours")
+    return max(0, min(int(CHAT_MEMORY_DEFAULT_HOURS if h is None else h), CHAT_MEMORY_MAX_HOURS))
+
+
 def sync_seats(tenant_id):
     """Keep tenant.team.seat_limit (read by the team invite endpoint) in step with the plan."""
     invalidate(tenant_id=tenant_id)

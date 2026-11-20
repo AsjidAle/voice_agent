@@ -1000,6 +1000,7 @@
 
       body.appendChild(section("Plan", planEditor(x, act)));
       body.appendChild(section("Features and limits for this organisation", overridesEditor(x, act)));
+      body.appendChild(section("Chat widget", widgetEditor(x, act)));
       body.appendChild(section("People", membersEditor(x, act)));
       body.appendChild(section("Credit", creditEditor(x, act)));
       body.appendChild(section("Referrals", referralBox(x, refresh)));
@@ -1054,7 +1055,7 @@
     }));
     var lims = h("div.pf-grid2", Object.keys(limLabels).map(function (k) {
       var v = (p.limits || {})[k];
-      f.limits[k] = input("number", v == null ? "" : v, { min: 0, placeholder: "Unlimited" });
+      f.limits[k] = input("number", v == null ? "" : v, { min: 0, placeholder: k === "chat_memory_hours" ? "1" : "Unlimited" });
       return field(limLabels[k], f.limits[k]);
     }));
     var ukRow = h("div.pf-grid3", field("UK monthly price (£)", f.ukMonth, "For businesses in the UK"), field("UK yearly price (£)", f.ukYear), h("div"));
@@ -1096,7 +1097,7 @@
       var limInputs = {};
       var lims = h("div.pf-grid2", Object.keys(d.limit_labels).map(function (k) {
         var v = (o.limits || {}), has = Object.prototype.hasOwnProperty.call(v, k);
-        limInputs[k] = input("text", has ? (v[k] == null ? "unlimited" : v[k]) : "", { placeholder: "Plan's (" + (x.billing.limits[k] == null ? "unlimited" : x.billing.limits[k]) + ")" });
+        limInputs[k] = input("text", has ? (v[k] == null ? "unlimited" : v[k]) : "", { placeholder: "Plan's (" + (x.billing.limits[k] == null ? (k === "chat_memory_hours" ? "1" : "unlimited") : x.billing.limits[k]) + ")" });
         return field(d.limit_labels[k], limInputs[k]);
       }));
       box.appendChild(h("p.muted.small", "On top of their plan. Now they have: " + (x.billing.features.map(function (k) { return labels[k] || k; }).join(", ") || "nothing") + "."));
@@ -1114,6 +1115,38 @@
       } }, "Save features and limits")));
     });
     return box;
+  }
+
+  /** Upsells on the business's chat widget: the line under the chat (only you can change it, not the business)
+   *  and how long a chat survives a page reload (from the plan, or given here under Features and limits). */
+  function widgetEditor(x, act) {
+    var f = x.widget_footer || { mode: "default" };
+    var mode = select([["default", "Powered by Reyoz (default)"], ["custom", "Their own text"], ["hidden", "Nothing (hidden)"]], f.mode || "default");
+    var text = input("text", f.text || "", { maxlength: 80, placeholder: "e.g. Hartley Roofing · Est. 1998" });
+    var url = input("url", f.url || "", { placeholder: "https://… (optional)" });
+    var custom = h("div.pf-grid2", field("Text under the chat", text, "Up to 80 characters."), field("Link", url, "Optional. Opens in a new tab."));
+    var preview = h("p.small.muted");
+    function draw() {
+      custom.hidden = mode.value !== "custom";
+      preview.textContent = "Shows: " + (mode.value === "hidden" ? "nothing under the chat"
+        : mode.value === "custom" ? "\u201c" + (text.value.trim() || "…") + "\u201d" + (url.value.trim() ? " (linked)" : "")
+        : "\u201cPowered by Reyoz\u201d, linking to reyoz.com");
+    }
+    mode.onchange = text.oninput = url.oninput = draw; draw();
+    var hrs = x.chat_memory_hours || 0;
+    return h("div.stack",
+      h("p.muted.small", "Only you can change these. The business sees the result on its website but can't edit it."),
+      field("Line under the chat", mode), custom, preview,
+      h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/widget-footer", { mode: mode.value, text: text.value, url: url.value },
+          function () { toast("Widget footer saved. Their website shows it on the next page load."); });
+      } }, "Save widget footer")),
+      h("div.field", h("label", "Chat after a page reload"),
+        h("p.small", hrs ? h("span", h("b", hrs + " hour" + (hrs === 1 ? "" : "s")),
+            ": a visitor who reloads or comes back within that time sees their chat and can start a new one.")
+          : "Off: a reload starts a new chat. "),
+        h("p.muted.small", "Comes from their plan's \u201cChat kept after a page reload\u201d feature and \u201cChat memory, hours\u201d limit. "
+          + "To sell it to just this business, add the feature (and hours) under Features and limits above.")));
   }
 
   /** Open a business's dashboard in a new tab as one of its people (default: the owner). */

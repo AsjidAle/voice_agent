@@ -61,7 +61,26 @@ def widget_config(request: Request, tenant=Depends(tenant_for_widget)):
             # chat, voice and calls must send this back (header X-VA-Session); bound to this website
             "session": security.issue_session(tenant, request.state.page_host),
             "session_hours": security.SESSION_HOURS,
-            "powered_by": {"name": config.BRAND_NAME, "url": config.BRAND_URL}}
+            "powered_by": powered_by(tenant),
+            # hours a chat survives a page reload in this visitor's browser (0 = a reload starts a new chat)
+            "chat_memory_hours": _memory_hours(tenant)}
+
+
+def _memory_hours(tenant):
+    from ..billing.entitlements import chat_memory_hours
+    return chat_memory_hours(tenant)
+
+
+def powered_by(tenant):
+    """The line under the chat. Set per business by the platform admin only (tenant.widget_footer):
+    default "Powered by Reyoz", custom text (with an optional link), or hidden (None)."""
+    f = tenant.get("widget_footer") or {}
+    mode = f.get("mode") or "default"
+    if mode == "hidden":
+        return None
+    if mode == "custom" and (f.get("text") or "").strip():
+        return {"text": f["text"].strip(), "url": f.get("url") or None}
+    return {"name": config.BRAND_NAME, "url": config.BRAND_URL}
 
 
 @router.post("/api/widget/{key}/ping")

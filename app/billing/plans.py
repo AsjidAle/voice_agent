@@ -16,11 +16,13 @@ FEATURE_LABELS = {
     "voice_clone": "Your own cloned voice",
     "team": "Team members",
     "custom_branding": "Custom branding",
+    "chat_memory": "Chat kept after a page reload",
 }
 FEATURES = list(FEATURE_LABELS)
-LIMIT_KEYS = ("messages_per_month", "call_minutes_per_month", "seats", "websites")
+LIMIT_KEYS = ("messages_per_month", "call_minutes_per_month", "seats", "websites", "chat_memory_hours")
 LIMIT_LABELS = {"messages_per_month": "Messages a month", "call_minutes_per_month": "Call minutes a month",
-                "seats": "Team members", "websites": "Websites"}
+                "seats": "Team members", "websites": "Websites",
+                "chat_memory_hours": "Chat memory, hours (empty = 1)"}
 
 TRIAL_PLAN = "pro"      # the plan suggested to a new business (no free trial any more: see INTRO_OFFER)
 TRIAL_DAYS = 14         # only for coupons of kind trial_days and businesses that started a trial before
@@ -53,8 +55,8 @@ DEFAULTS = [
      "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
      "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
-     "features": _PRO + ["live_calls", "phone_number", "voice_clone"],
-     "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3}, "sort": 3},
+     "features": _PRO + ["live_calls", "phone_number", "voice_clone", "chat_memory"],
+     "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
      "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
      "limits": {"messages_per_month": None, "call_minutes_per_month": None, "seats": None, "websites": None}, "sort": 4},

@@ -188,13 +188,18 @@
     closeBtn.hidden = true;
     btns.appendChild(muteBtn); btns.appendChild(hangBtn); btns.appendChild(closeBtn);
 
-    var pow = el("div", "vc-pow"), pb = opts.poweredBy || { name: "Reyoz", url: "https://reyoz.com" };
-    pow.appendChild(document.createTextNode("Powered by "));
-    var powA = el("a", null, pb.name);
-    powA.href = pb.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
-    powA.target = "_blank"; powA.rel = "noopener";
-    pow.appendChild(powA);
-    var bottom = el("div", "vc-bottom"); bottom.appendChild(btns); bottom.appendChild(pow);
+    // the line under the call: as set for this business ("Powered by Reyoz", its own text, or nothing)
+    var pow = el("div", "vc-pow"), pb = opts.poweredBy === undefined ? { name: "Reyoz", url: "https://reyoz.com" } : opts.poweredBy;
+    var powA = null;
+    if (pb && pb.text) {
+      if (pb.url) { powA = el("a"); powA.textContent = pb.text; powA.href = pb.url; } else pow.appendChild(document.createTextNode(pb.text));
+    } else if (pb) {
+      pow.appendChild(document.createTextNode("Powered by "));
+      powA = el("a"); powA.textContent = pb.name;
+      powA.href = pb.url + "/?utm_source=widget&utm_medium=referral&utm_campaign=powered_by&utm_content=" + encodeURIComponent(location.hostname);
+    }
+    if (powA) { powA.target = "_blank"; powA.rel = "noopener"; pow.appendChild(powA); }
+    var bottom = el("div", "vc-bottom"); bottom.appendChild(btns); if (pb) bottom.appendChild(pow);
     root.appendChild(top); root.appendChild(mid); root.appendChild(bottom);
     container.appendChild(root);
     setTimeout(function () { try { hangBtn.focus(); } catch (e) {} }, 0);

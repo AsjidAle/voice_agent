@@ -1,6 +1,7 @@
 """Platform admin API (the SaaS operator): /api/platform/*, every route needs a platform admin
 session (auth.platform_admin). Every change is written to `platform_audit`. UI: static/platform/."""
 import re
+from urllib.parse import urlparse
 import secrets
 from datetime import timedelta
 from typing import Any, Literal
@@ -63,6 +64,12 @@ class PlanSetIn(BaseModel):
     interval: Literal["month", "year"] = "month"
     current_period_end: str | None = None
     trial_days: int | None = Field(None, ge=1, le=365)
+
+
+class WidgetFooterIn(BaseModel):
+    mode: Literal["default", "custom", "hidden"] = "default"
+    text: str = ""
+    url: str = ""
 
 
 class OverridesIn(BaseModel):
@@ -553,6 +560,8 @@ def get_org(tenant_id: str, user=Depends(platform_admin)):
                      "referred_by": {**ref_in, "referrer_name": names.get(ref_in["referrer_tenant_id"])} if ref_in else None,
                      "referred": [{**r, "referee_name": names.get(r["referee_tenant_id"])} for r in ref_out]},
         "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
+        "widget_footer": t.get("widget_footer") or {"mode": "default", "text": "", "url": ""},
+        "chat_memory_hours": entitlements.chat_memory_hours(t),
     })
 
 
@@ -637,6 +646,28 @@ def set_org_plan(tenant_id: str, body: PlanSetIn, user=Depends(platform_admin)):
 def set_org_overrides(tenant_id: str, body: OverridesIn, user=Depends(platform_admin)):
     o = service.set_overrides(tenant_id, body.model_dump(), user["_id"])
     audit(user, "org.overrides", tenant_id, o)
+    return get_org(tenant_id, user)
+
+
+@router.put("/api/platform/orgs/{tenant_id}/widget-footer")
+def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platform_admin)):
+    """The line under this business's chat widget (an upsell): "Powered by Reyoz", their own text and link, or nothing.
+    Platform admin only: businesses can't change it from their dashboard."""
+    _org(tenant_id)
+    text, url = " ".join(body.text.split())[:80], body.url.strip()[:300]
+    if body.mode == "custom":
+        if not text:
+            raise HTTPException(422, "Enter the text to show under the chat")
+        if url and not re.match(r"^https?://", url, re.I):
+            if re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) and not re.match(r"^[^:/]+:\d", url):
+                raise HTTPException(422, "Use a web address starting with https://")   # javascript:, mailto: ...
+            url = "https://" + url
+        host = (urlparse(url).hostname or "") if url else ""
+        if url and (not re.match(r"^https?://[^\s<>\"']+$", url, re.I) or "." not in host):
+            raise HTTPException(422, "That link doesn't look like a web address")
+    f = {"mode": body.mode, "text": text if body.mode == "custom" else "", "url": url if body.mode == "custom" else ""}
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"widget_footer": f}})
+    audit(user, "org.widget_footer", tenant_id, f)
     return get_org(tenant_id, user)
 
 

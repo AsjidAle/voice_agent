@@ -17,7 +17,7 @@ from .landing import LOGO_SVG
 
 router = APIRouter()
 
-UPDATED = date(2026, 11, 15)
+UPDATED = date(2026, 11, 20)
 
 
 def _v():
@@ -179,8 +179,9 @@ calendar and forwarding settings, and phone numbers for alerts and transfers.</l
 address and details of the job.</li>
 <li>Voice: your speech is converted to text to reply to you. On phone numbers, the call is carried by our telephony provider
 (Twilio), and if you leave a voicemail it is recorded and shared with the business.</li>
-<li>A random visitor ID stored in your browser, used to prevent abuse. The conversation itself isn't stored in your
-browser: reloading or leaving the page starts a fresh chat.</li>
+<li>A random visitor ID stored in your browser, used to prevent abuse. Usually the conversation isn't stored in your
+browser and reloading the page starts a fresh chat. Some businesses keep the chat in your browser for a few hours (at most 72)
+so a reload doesn't lose it; you can clear it any time with "Start a new chat".</li>
 <li>IP address and the page the widget is on, for security and to stop abuse.</li>
 </ul>
 
@@ -261,8 +262,9 @@ cookie banner is needed for {brand} itself.</p>
 <h2 id="widget">2. In the chat widget on a business's website</h2>
 <table><thead><tr><th>Name</th><th>Type</th><th>Why</th><th>How long</th></tr></thead><tbody>
 <tr><td>Visitor ID</td><td>Local storage</td><td>A random ID used to stop abuse (such as too many messages)</td><td>Until cleared</td></tr>
+<tr><td>Chat (only where the business has turned on chat memory)</td><td>Local storage</td><td>Keeps your conversation if you reload or come back, so you don't have to start again</td><td>A few hours after your last message (set by the business, at most 72), or until you choose "Start a new chat"</td></tr>
 </tbody></table>
-<p>The conversation itself isn't kept in your browser: reloading or leaving the page starts a fresh chat. The widget doesn't
+<p>Otherwise the conversation isn't kept in your browser: reloading or leaving the page starts a fresh chat. The widget doesn't
 track you across websites and doesn't use the data for advertising.</p>
 <h2 id="third">3. Payment pages</h2>
 <p>When you pay, you go to Stripe's or Paddle's secure checkout, which sets its own cookies for security and fraud prevention
