@@ -1033,6 +1033,34 @@ def reset_identity(user=Depends(platform_admin)):
     return get_identity(user)
 
 
+# ---------- business facts: topics callers ask that no profile field covers (app/business_facts.py) ----------
+
+@router.get("/api/platform/business-facts")
+def get_business_facts(user=Depends(platform_admin)):
+    from .. import business_facts
+    p = business_facts.policy()
+    return out({**p, "is_default": p["updated_at"] is None, "placeholders": ["{value}"]})
+
+
+@router.put("/api/platform/business-facts")
+def put_business_facts(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
+    from .. import business_facts
+    try:
+        business_facts.save_policy(body.get("items"), user["_id"])
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+    audit(user, "business_facts.update", "business_facts", {"items": [i.get("key") for i in body.get("items") or []]})
+    return get_business_facts(user)
+
+
+@router.post("/api/platform/business-facts/reset")
+def reset_business_facts(user=Depends(platform_admin)):
+    from .. import business_facts
+    business_facts.reset_policy()
+    audit(user, "business_facts.reset", "business_facts", {})
+    return get_business_facts(user)
+
+
 @router.get("/api/platform/questions")
 def get_questions(user=Depends(platform_admin)):
     from .. import questions

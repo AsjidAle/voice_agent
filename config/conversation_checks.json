@@ -1,0 +1,228 @@
+{
+ "about": "Real caller lines that once went wrong. Run: python scripts/conversation_checks.py [tenant_id]. Each turn can set: not_path (reply route it must not take), path (must take one of), says (text it must include, any of), never (text it must not include). needs_ai: only checked when the local AI is running.",
+ "checks": [
+  {
+   "name": "team size is not a price question",
+   "turns": [
+    {
+     "say": "Okay. How much uh the size of your team?",
+     "never": [
+      "Prices depend",
+      "price"
+     ],
+     "not_path": [
+      "fallback"
+     ],
+     "says": [
+      "team"
+     ]
+    },
+    {
+     "say": "How many people work for you?",
+     "never": [
+      "Prices depend"
+     ],
+     "not_path": [
+      "fallback"
+     ],
+     "says": [
+      "team"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "experience and jobs done",
+   "turns": [
+    {
+     "say": "How much number of jobs?",
+     "never": [
+      "Prices depend"
+     ],
+     "not_path": [
+      "fallback"
+     ],
+     "says": [
+      "jobs",
+      "numbers",
+      "experience",
+      "years"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "who the assistant calls for",
+   "turns": [
+    {
+     "say": "On which behalf you are calling to me?",
+     "not_path": [
+      "fallback"
+     ],
+     "says": [
+      "virtual assistant",
+      "assistant for"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "other languages",
+   "turns": [
+    {
+     "say": "Could you speak me in other languages as well, like Spanish, Arabic, and French, German?",
+     "not_path": [
+      "fallback"
+     ],
+     "never": [
+      "can't help"
+     ]
+    },
+    {
+     "say": "Do you speak Urdu?",
+     "not_path": [
+      "fallback"
+     ],
+     "never": [
+      "name"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "off-topic stays honest",
+   "turns": [
+    {
+     "say": "Can you tell me a joke?",
+     "never": [
+      "My name",
+      "I'm the virtual assistant for"
+     ]
+    },
+    {
+     "say": "What's the weather tomorrow?",
+     "never": [
+      "open",
+      "hours"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a job we don't list isn't promised",
+   "turns": [
+    {
+     "say": "Do you work on listed buildings?",
+     "never": [
+      "Yes, we do"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "named service gets its answer",
+   "turns": [
+    {
+     "say": "Can you replace my fascias?",
+     "path": [
+      "bank"
+     ],
+     "never": [
+      "not sure"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "chimney price is a price, chimney service is a service",
+   "turns": [
+    {
+     "say": "Do you do chimney repair?",
+     "says": [
+      "chimney"
+     ],
+     "never": [
+      "roof repair"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "asking for a person, then 'perfect' / 'yes' while giving details",
+   "channel": "voice",
+   "turns": [
+    {
+     "say": "So another question is that",
+     "says": [
+      "go ahead",
+      "What would you like"
+     ]
+    },
+    {
+     "say": "Could you connect me to someone on the team?",
+     "not_path": [
+      "fallback"
+     ]
+    },
+    {
+     "say": "Is anyone in the team available that can take my call?",
+     "path": [
+      "flow",
+      "handover"
+     ]
+    },
+    {
+     "say": "Perfect.",
+     "path": [
+      "flow"
+     ],
+     "says": [
+      "name"
+     ]
+    },
+    {
+     "say": "Yes.",
+     "path": [
+      "flow"
+     ],
+     "says": [
+      "name"
+     ],
+     "not_same_as_previous": true
+    },
+    {
+     "say": "Someone from the team.",
+     "path": [
+      "flow"
+     ],
+     "never": [
+      "Of course. I'll get someone"
+     ]
+    },
+    {
+     "say": "Positive?",
+     "path": [
+      "flow"
+     ],
+     "says": [
+      "name"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "'great thanks' after a price is a thank-you",
+   "turns": [
+    {
+     "say": "How much is gutter cleaning?"
+    },
+    {
+     "say": "great thanks",
+     "never": [
+      "Can I take your name"
+     ]
+    }
+   ]
+  }
+ ]
+}

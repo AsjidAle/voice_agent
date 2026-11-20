@@ -492,14 +492,17 @@ class _Turn:
             return self.action(intent)
         if intent == "area_check" and (pack.asked_place(self.text) or pack.find_postcode(self.text, self.region)):
             return self.area_fact()
+        # a topic the platform asks every business ("do you offer finance?") beats the price rule and any
+        # less close approved answer; the business's own answer wins when it's at least as close
+        topic, topic_score = business_facts.match_scored(self.text, self.vec)
+        answered = topic and (business_facts.values(self.tenant).get(topic["key"]) or "").strip()
+        if topic and (not hit or (answered and topic_score > hit[1])):   # "I don't have that" never beats a real answer
+            return self.business_fact_reply(topic)
         if hit:
             return self.bank_reply(*hit)
         fact = self.fact(intent)
         if fact:
             return fact
-        topic = business_facts.match(self.text, self.vec)
-        if topic:
-            return self.business_fact_reply(topic)
         if intent in pack.LEAD_INTENTS:
             if intent != "emergency" and _QUESTION.search(self.text) and not understand.service_in(self.text):
                 # "Can you do thatched roofs?": not one of their services, so check rather than promise

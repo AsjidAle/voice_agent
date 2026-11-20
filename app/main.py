@@ -182,6 +182,8 @@ async def lifespan(_app):
     accounts.bootstrap_platform_admin()
     branding.restore_media()   # logos kept in the database survive hosts that wipe the disk on restart
     billing.setup()   # indexes, default plans, a trial for businesses made before billing
+    from . import platform_config
+    platform_config.apply_on_start()   # config/platform.json: settings made in the local platform admin
     from . import site_snapshot
     if os.environ.get("DEMO_ENABLED", "1") == "1":   # 0 on web-only hosting: the static site has no live demo
         demo.ensure_in_background()   # the home page's live demo assistant

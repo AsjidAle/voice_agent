@@ -30,7 +30,7 @@ DEFAULT_ITEMS = [
               "How many workers will come?"],
      "answer": "We're a team of {value}.", "missing": "I don't have the exact size of the team to hand, I'm afraid."},
     {"key": "track_record", "label": "Experience and jobs done", "hint": "e.g. Over 3,000 roofs since 2007, mostly around Leeds",
-     "asks": ["How many jobs have you done?", "How many roofs have you completed?", "How experienced are you?",
+     "asks": ["How many jobs have you done?", "How many roofs have you completed?",
               "How many customers have you had?", "Have you done many jobs like mine?", "How many projects have you completed so far?"],
      "answer": "{value}", "missing": "I don't have exact numbers to hand, I'm afraid, but the team can tell you more."},
     {"key": "owner", "label": "Who runs the business", "hint": "e.g. Dave Hartley, who started it in 2007",
@@ -131,6 +131,9 @@ def save_values(tenant, new):
         else:
             clean.pop(k, None)
     db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"facts.values": clean, "facts.updated_at": db.now()}})
+    if clean:   # callers' questions on topics now answered drop off the Unanswered list
+        db.unanswered.update_many({"tenant_id": tenant["_id"], "status": "open", "fact_topic": {"$in": list(clean)}},
+                                  {"$set": {"status": "answered", "answered_by": "business_facts"}})
     return business_view({**tenant, "facts": {"values": clean}})
 
 
@@ -142,7 +145,7 @@ def missing(tenant):
 
 def _asked_counts(tenant):
     """How often callers asked each topic the business hasn't answered (from Caller questions)."""
-    rows = db.unanswered.aggregate([{"$match": {"tenant_id": tenant["_id"], "fact_topic": {"$exists": True}, "status": {"$ne": "dismissed"}}},
+    rows = db.unanswered.aggregate([{"$match": {"tenant_id": tenant["_id"], "fact_topic": {"$exists": True}, "status": "open"}},
                                     {"$group": {"_id": "$fact_topic", "n": {"$sum": {"$ifNull": ["$count", 1]}}}}])
     return {r["_id"]: r["n"] for r in rows}
 
@@ -163,26 +166,36 @@ def _index():
 
 def match(text, vec=None):
     """-> the topic this message asks about, or None (no close match, or two topics too close to call)."""
+    return match_scored(text, vec)[0]
+
+
+def match_scored(text, vec=None):
+    """-> (topic, closeness 0..1) or (None, 0)."""
+    item, score = _match(text, vec)
+    return (item, score) if item else (None, 0.0)
+
+
+def _match(text, vec=None):
     t = re.sub(r"\s+", " ", (text or "").strip())
     if not t or len(t) > 200:
-        return None
+        return None, 0.0
     idx = _index()
     if not idx["items"] or idx["vecs"] is None:
-        return None
+        return None, 0.0
     low = t.lower().rstrip("?!. ")
     if low in idx["asks"]:
-        return idx["items"][idx["owners"][idx["asks"].index(low)]]
+        return idx["items"][idx["owners"][idx["asks"].index(low)]], 1.0
     v = np.asarray(vec if vec is not None else embed.embed_one(t))
     sims = idx["vecs"] @ v / (np.linalg.norm(idx["vecs"], axis=1) * (np.linalg.norm(v) or 1))
     order = np.argsort(-sims)
     best = int(order[0])
     need = MATCH_MIN_SHORT if len(low.split()) <= 3 else MATCH_MIN
     if sims[best] < need:
-        return None
+        return None, 0.0
     other = next((int(j) for j in order[1:] if idx["owners"][int(j)] != idx["owners"][best]), None)
     if other is not None and sims[best] - sims[other] < MARGIN:
-        return None
-    return idx["items"][idx["owners"][best]]
+        return None, 0.0
+    return idx["items"][idx["owners"][best]], float(sims[best])
 
 
 def get(key):

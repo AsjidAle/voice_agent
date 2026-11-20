@@ -958,6 +958,12 @@ def publish(body: PublishIn | None = None, tenant=Depends(tenant_for_admin)):
     if who:       # the platform made these identity items required (Assistant identity screen)
         return {"published": False, "blocked": True, "missing": who, "kb_version": tenant.get("kb_version", 0),
                 "message": "Fill in your assistant's identity first: " + ", ".join(m["label"] for m in who) + "."}
+    from .. import business_facts
+    facts_gap = business_facts.missing(tenant)
+    if facts_gap:   # the platform made these topics required (Business facts screen)
+        return {"published": False, "blocked": True, "missing": facts_gap, "kb_version": tenant.get("kb_version", 0),
+                "message": "Answer these in Business profile › More about your business first: "
+                           + ", ".join(m["label"] for m in facts_gap) + "."}
     ev = run_eval(tid)
     force = bool(body and body.force)
     if ev.get("error") and not force:
@@ -1037,6 +1043,24 @@ def put_identity(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_adm
     from .. import identity
     try:
         return identity.save_values(tenant, body.get("values"))
+    except ValueError as e:
+        raise HTTPException(422, str(e))
+
+
+@router.get("/api/admin/business-facts")
+def get_business_facts(tenant=Depends(tenant_for_admin)):
+    from .. import business_facts
+    return business_facts.business_view(tenant)
+
+
+@router.put("/api/admin/business-facts")
+def put_business_facts(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+    from .. import business_facts
+    vals = body.get("values")
+    if not isinstance(vals, dict) or len(vals) > 100:
+        raise HTTPException(422, "Send your answers as a list of topics and values")
+    try:
+        return business_facts.save_values(tenant, vals)
     except ValueError as e:
         raise HTTPException(422, str(e))
 

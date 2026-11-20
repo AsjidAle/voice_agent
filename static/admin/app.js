@@ -329,7 +329,7 @@
     forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity,
     voice: function () { location.replace("#/assistant/voice"); },
     settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions,
-    assistant: viewAssistant,
+    assistant: viewAssistant, facts: viewFacts,
     identity: function () { location.replace("#/assistant/identity"); }
   };
 
@@ -838,6 +838,7 @@
     phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
     chat: "M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12",
     help: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01",
+    list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
     profile: "M4 5h16v14H4zM8 10h.01M11 10h5M8 14h.01M11 14h5",
     book: "M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5zM4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5",
     wave: "M3 12h2M7 8v8M11 4v16M15 7v10M19 10v4M21 12h0",
@@ -4844,6 +4845,40 @@
           toast("Saved. Your assistant will introduce itself this way."); dirty = false; draw(nd); refreshMe().catch(function () {});
         }));
       });
+    }
+  }
+
+  // ---------- More about your business (app/business_facts.py) ----------
+  /** Questions callers ask that the profile doesn't cover ("how big is your team?"). Answer once; until then the
+   *  assistant says it doesn't have that to hand and offers a call back. "Asked N times" comes from real callers. */
+  function viewFacts() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("More about your business", "Callers ask these too. Answer the ones that apply, in your own words. Leave a box empty and your assistant will say it doesn't have that to hand and offer a call back. It never guesses."), box));
+    api("GET", "/api/admin/business-facts").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var vals = {}, dirty = false;
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save answers");
+      var note = h("span.small.muted", "No changes");
+      if (!d.items.length) { box.appendChild(emptyState("list", "Nothing to answer", "There are no extra questions to fill in right now.")); return; }
+      var items = d.items.slice().sort(function (a, b) { return (b.asked || 0) - (a.asked || 0); });
+      box.appendChild(h("section.card.stack", items.map(function (it) {
+        var inp = h("textarea", { id: "bf-" + it.key, rows: 2, maxlength: 400, placeholder: it.hint || "" });
+        inp.value = it.value || "";
+        inp.addEventListener("input", function () { vals[it.key] = inp.value; dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; });
+        var asked = it.asked && !it.value ? h("span.req-badge.missing", "Asked " + it.asked + (it.asked === 1 ? " time" : " times")) : null;
+        var lab = h("label", { for: "bf-" + it.key }, it.label,
+          it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null, asked);
+        return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "For questions like “" + it.example + "”"));
+      })));
+      box.appendChild(h("div.sticky-save", note, save));
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/admin/business-facts", { values: vals }).then(function (nd) {
+          toast("Saved. Your assistant will answer these from now on."); dirty = false; draw(nd); refreshMe().catch(function () {});
+        }));
+      });
+      window.onbeforeunload = function () { return dirty ? "" : undefined; };
+      cleanups.push(function () { window.onbeforeunload = null; });
     }
   }
 

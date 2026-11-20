@@ -35,14 +35,15 @@ DEFAULT_ITEMS = [
     {"key": "assistant_name", "label": "Assistant's name", "source": "business", "required": False, "default": "",
      "hint": "Leave blank to be just “the virtual assistant”.",
      "asks": ["What's your name?", "What is your name?", "Do you have a name?", "Who am I talking to?",
-              "Who am I speaking with?", "Who is this?", "What should I call you?"],
+              "Who am I speaking with?", "Who is this?", "Who's calling?", "Who's speaking?", "What should I call you?"],
      "answer": "I'm {me}. How can I help?"},
     {"key": "is_ai", "label": "Are you a person or an AI?", "source": "platform",
      "asks": ["Are you a bot?", "Are you a real person?", "Am I talking to a human?", "Are you AI?", "Are you a robot?",
               "Is this an automated message?", "Are you a computer?", "Is this a real person?"],
      "answer": "I'm an AI, not a person. I'm {me}, and I can answer questions, take your details or get someone from the team to call you."},
     {"key": "who_are_you", "label": "Who are you?", "source": "platform",
-     "asks": ["Who are you?", "What are you?", "Introduce yourself", "Tell me about yourself"],
+     "asks": ["Who are you?", "What are you?", "Introduce yourself", "Tell me about yourself",
+              "Who are you calling on behalf of?", "On whose behalf are you calling?", "Which company are you from?"],
      "answer": "I'm {me}. I answer questions about {business_name}, take your details and arrange call-backs or visits."},
     {"key": "capabilities", "label": "What can you do?", "source": "platform",
      "asks": ["What can you do?", "What can you help me with?", "How can you help me?", "What are you able to do?"],
@@ -65,7 +66,8 @@ DEFAULT_ITEMS = [
      "hint": "The languages your assistant replies in.",
      "choices": ["English", "English and Spanish", "English and French", "English and German", "English and Portuguese",
                  "English and Polish", "English and Urdu", "English and Arabic"],
-     "asks": ["Do you speak Spanish?", "What languages do you speak?", "Can you talk in another language?", "Do you speak French?"],
+     "asks": ["Do you speak Spanish?", "What languages do you speak?", "Can you talk in another language?", "Do you speak French?",
+              "Can you speak other languages?", "Do you speak Urdu?", "Can we talk in Arabic?", "Do you speak any other languages?"],
      "answer": "I can chat in {value}."},
 ]
 DEFAULT_KEYS = {i["key"] for i in DEFAULT_ITEMS}
@@ -77,6 +79,17 @@ _BUSINESS_YOU = re.compile(r"\b(compan(y|ies)|business|firm|team|guys|you all|y'
 # "What do you do?" / "what do you sell?" to a business's assistant means the business
 _ABOUT_BUSINESS = re.compile(r"\bwhat (do|does) (you|u) (do|sell|make|offer|fix|cover|specialise|specialize)\b|\bwhat kind of (work|jobs)\b", re.I)
 # "Am I talking to a machine?", "is this a recording?", "are you real?": always the honest AI answer, however it's worded
+# any language by name, so "do you speak Polish?" needs no example question per language
+_LANGUAGES = ("english|spanish|french|german|italian|portuguese|polish|romanian|urdu|hindi|punjabi|bengali|gujarati|tamil|"
+              "arabic|farsi|persian|turkish|kurdish|russian|ukrainian|chinese|mandarin|cantonese|japanese|korean|vietnamese|"
+              "thai|tagalog|dutch|greek|swedish|norwegian|danish|finnish|czech|slovak|hungarian|bulgarian|lithuanian|"
+              "latvian|albanian|somali|swahili|amharic|hebrew|welsh|irish|gaelic|malay|indonesian|other languages?|another language|"
+              "any other languages?|different languages?")
+_LANG_Q = re.compile(r"\b(speak|talk|chat|converse|communicate|understand|reply|answer|respond)\b[\w\s,']{0,40}?\b(in )?"
+                     r"(" + _LANGUAGES + r")\b|\b(" + _LANGUAGES + r")\b[\w\s,']{0,20}\b(speaker|speaking|please)\b|"
+                     r"\bwhat languages?\b", re.I)
+_LANG_THING = re.compile(r"\b(" + _LANGUAGES + r")\s+(slates?|tiles?|doors?|windows?|drains?|roofs?|style|bond|gutters?|pantiles?|"
+                         r"clay|stone|oak|polish(ing)?)\b", re.I)    # "Welsh slate", "Spanish tiles": roofing, not languages
 _IS_AI_Q = re.compile(r"\b(talking|speaking|chatting) (to|with) (a |an )?(machine|computer|robot|bot|real (person|human)|human|person|recording)\b|"
                       r"\bare (you|u) (a |an )?(machine|computer|real|human|person|bot|robot|automated|recorded|recording)\b|"
                       r"\bis (this|that|it) (a |an )?(machine|computer|recording|bot|robot|real person|human|person|automated)\b|"
@@ -290,18 +303,24 @@ def match(text, vec=None):
         hit = next((i for i in items if i["key"] == "who_are_you"), None) or next((i for i in items if i["key"] == "assistant_name"), None)
         if hit:
             return hit
+    if t and len(t) <= 160 and _LANG_Q.search(t) and not _LANG_THING.search(t):
+        hit = next((i for i in _index()["items"] if i["key"] == "languages"), None)
+        if hit:
+            return hit
     if t and len(t) <= 160 and _IS_AI_Q.search(t):
         hit = next((i for i in _index()["items"] if i["key"] == "is_ai"), None)
         if hit:
             return hit
-    if not t or len(t) > 160 or not _TO_ME.search(t) or _BUSINESS_YOU.search(t) or _ABOUT_BUSINESS.search(t):
+    if not t or len(t) > 160:
         return None
     idx = _index()
     if not idx["items"]:
         return None
-    low = t.lower().rstrip("?!. ")
-    if low in idx["asks"]:
+    low = t.lower().replace("\u2019", "'").rstrip("?!. ")
+    if low in idx["asks"]:          # word for word one of the platform's own example questions ("who's calling?")
         return idx["items"][idx["owners"][idx["asks"].index(low)]]
+    if not _TO_ME.search(t) or _BUSINESS_YOU.search(t) or _ABOUT_BUSINESS.search(t):
+        return None
     if idx["vecs"] is None:
         return None
     v = np.asarray(vec if vec is not None else embed.embed_one(t))

@@ -510,7 +510,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts };
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -1780,6 +1780,78 @@
       save.addEventListener("click", function () {
         busy(save, api("PUT", "/api/platform/identity", { items: items }).then(function (nd) {
           toast("Identity saved for every business"); dirty = false; draw(nd);
+        }));
+      });
+      window.onbeforeunload = function () { return dirty ? "" : undefined; };
+      cleanups.push(function () { window.onbeforeunload = null; });
+    }
+  }
+
+  // ---------- business facts (app/business_facts.py) ----------
+  function viewFacts() {
+    var box = h("div", h("p.muted", "Loading…"));
+    main.appendChild(h("div", header("Business facts", "Questions callers ask that the business profile doesn't cover, like “How big is your team?”. Each business answers them once in its dashboard. If a business hasn't answered one, the assistant says so honestly and offers a call back, and never guesses."), box));
+    api("GET", "/api/platform/business-facts").then(draw).catch(fail);
+
+    function draw(d) {
+      clear(box);
+      var items = JSON.parse(JSON.stringify(d.items)), dirty = false;
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save topics");
+      var note = h("span.small.muted", d.is_default ? "Using the defaults" : "Last saved " + ago(d.updated_at));
+      var list = h("div.idn-list");
+      function changed() { dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; }
+      function lines(ta) { return ta.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }
+      function row(it) {
+        var pv = h("p.idn-pv");
+        function upd() {
+          var v = (it.hint || "").replace(/^e\.g\.\s*/i, "") || "…their answer…";
+          pv.textContent = "Answered: “" + (it.answer || "{value}").replace(/\{value\}/g, v) + "”   Not answered yet: “" + (it.missing || "") + "”";
+        }
+        var label = input("text", it.label, { "aria-label": "Topic" });
+        label.addEventListener("input", function () { it.label = label.value; changed(); });
+        var asks = h("textarea", { rows: 3, placeholder: "One per line, e.g. How big is your team?" });
+        asks.value = (it.asks || []).join("\n");
+        asks.addEventListener("input", function () { it.asks = lines(asks); changed(); });
+        var ans = h("textarea", { rows: 2 }); ans.value = it.answer || "{value}";
+        ans.addEventListener("input", function () { it.answer = ans.value; upd(); changed(); });
+        var miss = h("textarea", { rows: 2 }); miss.value = it.missing || "";
+        miss.addEventListener("input", function () { it.missing = miss.value; upd(); changed(); });
+        var hint = input("text", it.hint || "", { placeholder: "e.g. 8 people, including 5 roofers" });
+        hint.addEventListener("input", function () { it.hint = hint.value; upd(); changed(); });
+        var req = switchEl("Required before a business can publish", it.required, function (e) { it.required = e.target.checked; changed(); });
+        var on = switchEl("On", it.on !== false, function (e) { it.on = e.target.checked; card.classList.toggle("off", !it.on); changed(); });
+        var del = it.custom ? h("button.btn.sm.ghost", { type: "button", onclick: function () {
+          if (!confirm("Remove “" + (it.label || "this topic") + "”?")) return;
+          items.splice(items.indexOf(it), 1); changed(); drawList();
+        } }, "Remove") : null;
+        var card = h("section.card.idn-item" + (it.on === false ? ".off" : ""),
+          h("div.spread", h("div.grow", field("Topic", label)), h("div.row", on, del)),
+          h("div.idn-grid",
+            field("How callers ask it", asks, "One question per line. Other wordings with the same meaning are understood too."),
+            h("div.stack",
+              field("The assistant's answer", ans, "Put {value} where the business's answer goes. Just {value} uses their words as they are."),
+              field("If the business hasn't answered", miss, "Said instead, followed by an offer to have the team call back."))),
+          h("div.grid2.tight", field("Help for the business", hint), h("div.field", h("label", null, " "), req)),
+          h("span.small.muted", "Preview:"), pv);
+        upd();
+        return card;
+      }
+      function drawList() { clear(list); items.forEach(function (it) { list.appendChild(row(it)); }); }
+      drawList();
+      var add = h("button.btn", { type: "button", onclick: function () {
+        items.push({ key: "", label: "New topic", asks: [], answer: "{value}", missing: "I don't have that to hand, I'm afraid.", hint: "", required: false, on: true, custom: true });
+        changed(); drawList(); list.lastChild.scrollIntoView({ behavior: "smooth", block: "center" });
+      } }, icon("plus", 15), "Add a topic");
+      var reset = h("button.btn.ghost", { type: "button", onclick: function (e) {
+        if (!confirm("Go back to the default topics for every business? Your changes here are lost. Businesses keep their answers to topics that still exist.")) return;
+        busy(e.currentTarget, api("POST", "/api/platform/business-facts/reset").then(function (nd) { toast("Back to the defaults"); dirty = false; draw(nd); }));
+      } }, "Reset to defaults");
+      box.appendChild(list);
+      box.appendChild(h("div.row", add, h("span.grow"), reset));
+      box.appendChild(h("div.sticky-save", note, save));
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/platform/business-facts", { items: items }).then(function (nd) {
+          toast("Topics saved for every business"); dirty = false; draw(nd);
         }));
       });
       window.onbeforeunload = function () { return dirty ? "" : undefined; };
