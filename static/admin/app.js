@@ -966,7 +966,7 @@
 
   function viewOverview() {
     var days = read(OV_DAYS_KEY) === "30" ? 30 : 7;
-    var body = h("div.ov", h("div.ov-skel", h("div.skel"), h("div.skel"), h("div.skel"), h("div.skel")));
+    var body = skFill(h("div.ov"), skOverview());
     var seg = h("div.seg", { role: "group", "aria-label": "Period" }, [7, 30].map(function (d) {
       return h("button", { type: "button", "aria-pressed": String(d === days), onclick: function () {
         days = d; store(OV_DAYS_KEY, String(d));
@@ -2000,6 +2000,86 @@
     }));
   }
 
+  // ---------- Loading skeletons: the screen's real layout, with shimmer bars where the data will go ----------
+  /** One shimmer bar; w is a CSS width, ht its height in px. "round" makes an avatar circle. */
+  function sk(w, ht, cls) {
+    return h("span.sk" + (cls ? "." + cls : ""), { style: "width:" + w + ";height:" + (ht || 12) + "px" });
+  }
+  function skLines() {   // a name line over a smaller line, like a person cell
+    return h("div.sk-stack", Array.prototype.slice.call(arguments).map(function (w, i) { return sk(w, i ? 10 : 13); }));
+  }
+  function skWrap(el) { el.setAttribute("aria-hidden", "true"); el.classList.add("sk-wrap"); return el; }
+  function skKpis(n, slim) {
+    var tiles = [];
+    for (var i = 0; i < n; i++) tiles.push(h("div.kpi",
+      h("div.kpi-top", sk(["58%", "70%", "50%", "64%", "60%", "54%"][i % 6], 11), h("span.kpi-ic")),
+      h("div.kpi-val", sk(i % 2 ? "34%" : "46%", 26)),
+      h("div.kpi-foot", sk("72%", 10))));
+    return skWrap(h("div.kpis" + (slim ? ".slim" : ""), tiles));
+  }
+  function skTabs(n) {
+    var b = [];
+    for (var i = 0; i < n; i++) b.push(h("span.sk-tab", sk(i ? "52px" : "34px", 11)));
+    return skWrap(h("div.ftabs", b));
+  }
+  function skTable(cols, rows) {
+    var head = [], body = [];
+    for (var c = 0; c < cols; c++) head.push(h("th", sk(c ? "56px" : "72px", 10)));
+    for (var r = 0; r < (rows || 6); r++) {
+      var cells = [h("td", h("div.cell-person", sk("34px", 34, "round"), skLines(["110px", "90px", "130px", "100px"][r % 4], "80px")))];
+      for (var c2 = 1; c2 < cols; c2++) cells.push(h("td", sk(c2 === 1 ? ["80%", "60%", "70%"][r % 3] : "64px", c2 === 1 ? 12 : 18)));
+      body.push(h("tr", cells));
+    }
+    return skWrap(h("div.table-wrap", h("table.dt", h("thead", h("tr", head)), h("tbody", body))));
+  }
+  function skBoard() {
+    return skWrap(h("div.lb", Object.keys(LEAD_STATUS).map(function (k, i) {
+      var cards = [];
+      for (var j = 0; j < (i < 2 ? 3 - i : 1); j++) cards.push(h("div.lb-card",
+        h("div.lb-top", sk("34px", 34, "round"), skLines("90px", "70px")),
+        h("p.lb-job", sk("100%", 11), sk("70%", 11)),
+        h("div.lb-meta", sk("60px", 18), sk("44px", 10))));
+      return h("section.lb-col", h("header.lb-head", h("span.status-pill." + LEAD_STATUS[k][1], LEAD_STATUS[k][0]), sk("22px", 16)), h("div.lb-list", cards));
+    })));
+  }
+  function skInboxList(n) {
+    var items = [];
+    for (var i = 0; i < n; i++) items.push(h("div.ib-item",
+      sk("34px", 34, "round"),
+      h("div.grow", h("div.ib-row1", sk(["45%", "38%", "52%"][i % 3], 13), sk("44px", 10)),
+        h("div.ib-prev", sk(["88%", "72%", "80%", "64%"][i % 4], 11)),
+        h("div.ib-badges", sk("70px", 10), i % 3 === 0 ? sk("40px", 16) : null))));
+    return skWrap(h("div", items));
+  }
+  function skTranscript() {
+    var rows = [["user", "46%"], ["agent", "68%"], ["user", "34%"], ["agent", "58%"], ["user", "40%"]];
+    return skWrap(h("div.sk-detail",
+      h("div.ib-head", sk("42px", 42, "round"), h("div.grow", skLines("160px", "220px"))),
+      h("div.ib-tx", h("div.tx", rows.map(function (r) {
+        return h("div.tx-row." + r[0], { style: "width:" + r[1] }, sk("100%", r[0] === "agent" ? 52 : 36, "bubble"), sk("60px", 9));
+      })))));
+  }
+  function skOverview() {
+    var bars = [], feed = [];
+    [34, 58, 42, 76, 50, 88, 64].forEach(function (p) { bars.push(h("span.sk.sk-bar", { style: "height:" + p + "%" })); });
+    for (var i = 0; i < 4; i++) feed.push(h("li.sk-feed", sk("34px", 34, "round"), skLines(["70%", "60%", "78%", "54%"][i], "45%"), sk("40px", 10)));
+    function card(title, head2, inner) {
+      return h("section.card", h("div.card-head", h("div.grow", h("h2", title), head2 ? h("div.sk-sub", sk(head2, 10)) : null)), inner);
+    }
+    return skWrap(h("div",
+      skKpis(6),
+      h("div.ov-grid",
+        card("Conversations per day", "55%", h("div.sk-chart", bars)),
+        card("Recent activity", null, h("ul.feed", feed))),
+      h("div.ov-grid.even",
+        card("What your assistant knows", null, h("div.mini-stats", [0, 1, 2].map(function () { return h("div", sk("36px", 20), h("div.sk-sub", sk("70%", 10))); }))),
+        card("Questions it couldn't answer", null, h("ul.qlist", [0, 1, 2].map(function (i) {
+          return h("li", h("span.grow", sk(["80%", "62%", "70%"][i], 11)), sk("26px", 16));
+        }))))));
+  }
+  /** Shows a skeleton in box while loading, announced once to screen readers. */
+  function skFill(box, el) { clear(box).appendChild(h("div", { role: "status", "aria-label": "Loading" }, el)); return box; }
+
   // ---------- Unanswered ----------
   function viewUnanswered() {
     var status = "open", query = "", sort = "count", selected = {}, data = { unanswered: [], counts: {} };
@@ -2125,11 +2205,11 @@
     } }, icon("download", 15), "Export CSV");
     main.appendChild(h("div",
       header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
-      kpiBox,
+      skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card",
-        h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
+        h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox, h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
           h("div.tb-select", urgSel), h("div.tb-select", chSel))),
-        tableBox)));
+        skFill(tableBox, mode === "board" ? skBoard() : skTable(6)))));
 
     function filtered() {
       return leads.filter(function (l) {
@@ -3413,8 +3493,9 @@
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
     main.appendChild(h("div",
       header("Calls", "Every live call made with the Call button on your website, newest first."),
-      kpiBox,
-      h("div.card.table-card", h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }))), tableBox)));
+      skFill(kpiBox, skKpis(4, true)),
+      h("div.card.table-card", h("div.toolbar", skFill(tabsBox, skTabs(5)), h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }))),
+        skFill(tableBox, skTable(6))))); 
     function outcomeOf(c) { return CALL_OUTCOME[c.outcome] ? c.outcome : "other"; }
     function load() {
       api("GET", "/api/admin/calls").then(function (d) {
@@ -3490,8 +3571,9 @@
       h("option", { value: "fallback" }, "Handed to the team"), h("option", { value: "llm" }, "Has AI-written replies"));
     var chTabs = h("div");
     var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
-      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), chTabs, h("div.tb-select", fSel)), listBox),
-      detail);
+      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), skFill(chTabs, skTabs(3)), h("div.tb-select", fSel)),
+        skFill(listBox, skInboxList(7))),
+      currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
     main.appendChild(h("div", header("Conversations", "Every chat and call, with how each reply was made."), shell));
 
     function matches(c) {
@@ -3536,7 +3618,7 @@
       if (push && location.hash !== "#/conversations/" + id) history.replaceState(null, "", "#/conversations/" + id);
       shell.classList.add("show-detail");
       listBox.querySelectorAll(".ib-item").forEach(function (b, i) { b.setAttribute("aria-current", String(convs.filter(matches)[i] && convs.filter(matches)[i]._id === id)); });
-      clear(detail).appendChild(h("div.ib-loading", h("p.muted.small", "Loading…")));
+      skFill(detail, skTranscript());
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
         var msgs = c.messages || [], counts = {};
         msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
@@ -3643,7 +3725,7 @@
       drawList();
       if (currentId) openConv(currentId);
       else if (convs[0] && window.innerWidth > 900) openConv(convs[0]._id);
-      else detail.appendChild(emptyState("chat", "Pick a conversation", "Choose one on the left to read it."));
+      else clear(detail).appendChild(emptyState("chat", "Pick a conversation", "Choose one on the left to read it."));
     }).catch(fail);
   }
 

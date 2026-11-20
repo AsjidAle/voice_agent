@@ -509,8 +509,23 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--mut); padding: 5px 12px; border-radius: 7px; cursor: pointer; transition: all .15s ease; }
 .seg button:hover { color: var(--ink); }
 .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
-.ov-skel { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
-.skel { height: 110px; border-radius: var(--radius); background: linear-gradient(90deg, var(--panel), var(--info-bg), var(--panel)); background-size: 200% 100%; animation: shimmer 1.2s infinite; border: 1px solid var(--line); }
+/* loading skeletons: same cards and rows as the loaded screen, shimmer bars where the data goes */
+.sk { display: inline-block; vertical-align: middle; max-width: 100%; border-radius: 6px; background: linear-gradient(90deg, var(--info-bg) 25%, color-mix(in srgb, var(--info-bg) 35%, var(--panel)) 50%, var(--info-bg) 75%); background-size: 200% 100%; animation: shimmer 1.4s linear infinite; }
+.sk.round { border-radius: 50%; flex: none; }
+.sk.bubble { display: block; border-radius: 14px; }
+.sk-wrap, .sk-wrap * { pointer-events: none; cursor: default !important; }
+.sk-wrap .kpi:hover, .sk-wrap .lb-card:hover { transform: none; }
+.sk-stack { display: flex; flex-direction: column; gap: 7px; min-width: 0; flex: 1; }
+.sk-sub { margin-top: 8px; }
+.sk-tab { display: inline-flex; align-items: center; padding: 7px 10px; }
+.sk-chart { height: 200px; display: flex; align-items: flex-end; gap: 4%; padding: 10px 2% 22px 28px; border-bottom: 1px solid var(--line); }
+.sk-chart .sk-bar { flex: 1; border-radius: 6px 6px 0 0; }
+.sk-feed { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.ib-detail > [role="status"] { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+.sk-detail { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.sk-detail .tx-row { max-width: 85%; }
+.sk-detail .tx-row .sk + .sk { margin-top: 6px; }
+.lb-job .sk { display: block; } .lb-job .sk + .sk { margin-top: 6px; }
 @keyframes shimmer { to { background-position: -200% 0; } }
 .card h2 { margin: 0; font-size: 15.5px; }
 .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
