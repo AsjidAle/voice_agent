@@ -102,9 +102,11 @@ def widget_ping(body: PingIn, tenant=Depends(tenant_for_widget)):
 
 @router.post("/api/widget/{key}/chat")
 def widget_chat(body: ChatIn, request: Request, tenant=Depends(tenant_for_widget)):
+    ip = security.client_ip(request)
+    security.check_debounce(tenant, "chat", ip, request.url.path)
     if not guard.visitor_limiter.allow(f"{tenant['_id']}:{body.visitor_id}"):
         raise HTTPException(429, "Too many messages, please wait a moment.")
-    security.use_message(tenant, security.client_ip(request), request.url.path)
+    security.use_message(tenant, ip, request.url.path)
     conv = load_conversation(tenant, body.conversation_id, "chat", body.visitor_id)
     reply = respond(tenant, conv, body.text, "chat")
     return {"conversation_id": conv["_id"], "reply": reply}

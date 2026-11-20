@@ -860,6 +860,10 @@ class SecurityIn(BaseModel):
     daily_messages: int | None = PField(None, ge=10, le=200_000)
     daily_call_minutes: int | None = PField(None, ge=0, le=20_000)
     calls_at_once: int | None = PField(None, ge=1, le=50)
+    ip_daily_messages: int | None = PField(None, ge=5, le=5000)
+    ip_hourly_messages: int | None = PField(None, ge=2, le=1000)
+    ip_daily_call_minutes: int | None = PField(None, ge=1, le=1000)
+    ip_daily_calls: int | None = PField(None, ge=1, le=100)
 
 
 def security_view(tenant):

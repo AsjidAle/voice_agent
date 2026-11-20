@@ -26,6 +26,7 @@ bookings = db.bookings
 voice_scripts = db.voice_scripts    # reading scripts for voice cloning, 15 min each (app/api/voice_clone.py)
 voice_clones = db.voice_clones      # the owner's cloned voice + consent record (app/voice/clone.py)
 usage = db.usage                    # per tenant per day: messages, call_seconds (app/security.py)
+usage_ip = db.usage_ip              # per (tenant, ip) per day: messages, calls, call_seconds (anti-DDoS/anti-drain)
 security_events = db.security_events  # blocked / limited requests, aggregated per day
 handovers = db.handovers            # conversations handed to a person on the team (app/handover.py)
 platform_settings = db.platform_settings  # platform-wide rules set in /platform/, e.g. "questions" (app/questions.py)
@@ -46,6 +47,8 @@ def ensure_indexes():
     tenants.create_index("admin_token_hash", unique=True, sparse=True)  # keys are stored hashed
     security_events.create_index([("tenant_id", ASCENDING), ("day", ASCENDING), ("last_at", DESCENDING)])
     security_events.create_index("last_at", expireAfterSeconds=30 * 24 * 3600)
+    usage_ip.create_index([("tenant_id", ASCENDING), ("ip", ASCENDING), ("day", ASCENDING)], unique=True)
+    usage_ip.create_index("last_at", expireAfterSeconds=7 * 24 * 3600)
     pages.create_index([("tenant_id", ASCENDING), ("url", ASCENDING)], unique=True)
     chunks.create_index([("tenant_id", ASCENDING), ("page_url", ASCENDING)])
     answer_bank.create_index([("tenant_id", ASCENDING), ("status", ASCENDING)])

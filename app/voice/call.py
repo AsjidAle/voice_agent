@@ -91,6 +91,7 @@ TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goo
 
 _active = 0  # open calls; only touched on the event loop
 _by_tenant = {}  # open calls per tenant (security.settings calls_at_once)
+_by_ip = {}  # open calls per IP (anti-DDoS: max 1 call at once per IP)
 MAX_FRAME = 64 * 1024  # one audio frame is ~1.3 KB; bigger frames are dropped
 
 
@@ -324,6 +325,7 @@ def _tenant_for_ws(ws: WebSocket, key, session):
         return None, "This assistant isn't available right now."
     ip, path = security.client_ip(ws), ws.url.path
     try:
+        security.check_debounce(tenant, "call", ip, path)
         security.rate_limit(tenant, "call", ip, path)
         host = security.check_origin(tenant, ws.headers.get("origin"), None, ip, path)
         security.check_session(tenant, host, session, ip, path)
@@ -348,8 +350,25 @@ NO_MINUTES_TEXT = "Calls aren't available right now. Please use the chat instead
 
 def claim_call(tenant, lease_id, ip="", path=""):
     """Claim a call slot and its minutes for this business. -> (max seconds, None) | (0, message for the caller)."""
-    allow, why = security.reserve_call(tenant, lease_id, MAX_CALL_S)
+    max_call_s = MAX_CALL_S
+    if ip:
+        sec = security.settings(tenant)
+        ip_cap_calls = sec.get("ip_daily_calls", 3)
+        ip_cap_seconds = sec.get("ip_daily_call_minutes", 10) * 60
+        ip_used = security.ip_usage_today(tenant["_id"], ip)
+        if ip_used["calls"] >= ip_cap_calls or ip_used["call_seconds"] >= ip_cap_seconds:
+            security.log_event(tenant["_id"], "ip_credit_cap", "calls", ip, path)
+            return 0, "You have reached the daily call limit. Please use the chat or contact us directly."
+        ip_seconds_left = max(0.0, float(ip_cap_seconds - ip_used["call_seconds"]))
+        if ip_seconds_left < security.MIN_CALL_S:
+            security.log_event(tenant["_id"], "ip_credit_cap", "call_minutes", ip, path)
+            return 0, "You have reached the daily call limit. Please use the chat or contact us directly."
+        max_call_s = min(MAX_CALL_S, ip_seconds_left)
+
+    allow, why = security.reserve_call(tenant, lease_id, max_call_s)
     if allow:
+        if ip:
+            security.record_call_start(tenant["_id"], ip)
         return allow, None
     security.log_event(tenant["_id"], "rate_limited" if why == "busy" else "daily_cap",
                        "calls_at_once" if why == "busy" else "call_minutes", ip, path)
@@ -856,18 +875,24 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
     if error:
         await ws.send_json({"type": "error", "message": error})
         return await ws.close(code=4403)
+    caller_ip = security.client_ip(ws)
+    if _by_ip.get(caller_ip, 0) >= 1:
+        await ws.send_json({"type": "error", "message": "A call is already active from your device. Please finish or end that call first."})
+        return await ws.close(code=4403)
     # this server's CPU slots: checked and taken with no await in between, so two calls can't both get the last one
     if _active >= CALL_SLOTS:
         return await _busy(ws, tenant)
     _active += 1
+    _by_ip[caller_ip] = _by_ip.get(caller_ip, 0) + 1
     tid, lease = tenant["_id"], db.new_id("lease")
     try:   # the business's slots and minutes: one atomic claim in the database, shared by every worker
-        max_s, error = await run_in_threadpool(claim_call, tenant, lease, security.client_ip(ws), ws.url.path)
+        max_s, error = await run_in_threadpool(claim_call, tenant, lease, caller_ip, ws.url.path)
     except Exception:
         traceback.print_exc()
         max_s, error = 0, BUSY_TEXT
     if error:
         _active -= 1
+        _by_ip[caller_ip] = max(0, _by_ip.get(caller_ip, 1) - 1)
         await ws.send_json({"type": "error", "message": error})
         return await ws.close(code=4403)
     _by_tenant[tid] = _by_tenant.get(tid, 0) + 1
@@ -891,8 +916,10 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
     finally:
         _active -= 1
         _by_tenant[tid] = max(0, _by_tenant.get(tid, 1) - 1)
+        _by_ip[caller_ip] = max(0, _by_ip.get(caller_ip, 1) - 1)
         await run_in_threadpool(security.release_call, tid, lease)
-        security.add_call_seconds(tid, (db.now() - started_at).total_seconds())
+        duration = (db.now() - started_at).total_seconds()
+        security.add_call_seconds(tid, duration, ip=caller_ip)
         if call:
             await run_in_threadpool(_log_call, call_id, call, started_at)
         elif call_id:

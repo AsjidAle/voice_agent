@@ -149,7 +149,9 @@ async def transcribe_only(key: str, request: Request, audio: UploadFile = File(.
 async def voice_turn(key: str, request: Request, audio: UploadFile = File(...),
                      conversation_id: str | None = Form(None), visitor_id: str = Form("")):
     tenant = tenant_for_widget(request, key)
-    security.use_message(tenant, security.client_ip(request), request.url.path)
+    ip = security.client_ip(request)
+    security.check_debounce(tenant, "voice", ip, request.url.path)
+    security.use_message(tenant, ip, request.url.path)
     data = await audio.read(MAX_UPLOAD + 1)
     conv = await run_in_threadpool(_conversation, tenant, conversation_id, visitor_id)
     out = {"conversation_id": conv["_id"]}

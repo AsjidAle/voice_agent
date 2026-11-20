@@ -68,7 +68,7 @@
         if (r.status === 401 && body.detail === "session_expired" && !retried) {
           return refreshSession().then(function () { return req(path, opts, timeoutMs, true); });
         }
-        if (!r.ok) { var err = new Error(body.detail || ("HTTP " + r.status)); err.status = r.status; throw err; }
+        if (!r.ok) { var err = new Error(body.detail || ("HTTP " + r.status)); err.status = r.status; err.detail = body.detail; throw err; }
         return body;
       });
     });
@@ -477,8 +477,11 @@
     return callScript;
   }
 
+  var lastCallAt = 0;
   function startCall() {
-    if (state.call) return;
+    var now = Date.now();
+    if (state.call || (now - lastCallAt < 1500)) return;
+    lastCallAt = now;
     stopRec(); stopAudio();
     var box = el("div", "callov");
     ui.panel.appendChild(box);
@@ -600,7 +603,7 @@
   }
 
   function showError(err, retry) {
-    var msg = err && err.status === 429 ? "You're sending messages quickly. Please wait a moment."
+    var msg = err && err.status === 429 ? (err.detail || "You're sending messages quickly. Please wait a moment.")
       : "Sorry, something went wrong. Please try again.";
     var n = addMsg("err", msg, false);
     if (retry) {
@@ -612,9 +615,12 @@
 
   function clearChips() { if (ui.chips) { ui.chips.remove(); ui.chips = null; } }
 
+  var lastSendAt = 0;
   function sendText(text) {
     text = (text || "").trim();
-    if (!text || state.busy) return;
+    var now = Date.now();
+    if (!text || state.busy || (now - lastSendAt < 800)) return;
+    lastSendAt = now;
     clearChips();
     ui.input.value = "";
     addMsg("user", text);

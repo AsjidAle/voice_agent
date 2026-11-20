@@ -1234,13 +1234,13 @@
 
   function loadProfile() {
     if (profileBox && profileBox.isConnected) {
-      clear(profileBox).appendChild(h("p.muted", "Loading…"));
+      skFill(profileBox, skProfile());
     } else {
       profileBox = h("div.pf-content");
       main.appendChild(h("div",
         header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."),
         profileBox));
-      profileBox.appendChild(h("p.muted", "Loading…"));
+      skFill(profileBox, skProfile());
     }
     api("GET", "/api/admin/profile").then(function (data) { renderProfile(data); }).catch(fail);
   }
@@ -1833,6 +1833,8 @@
       header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Answers that only repeat facts you set in your profile (like your office hours) are approved automatically; the rest wait for you.", [approveAll, addBtn]),
       addBox, tabs, list));
 
+    skFill(list, skAnswers());
+
     function load() {
       Promise.all(["suggested", "approved", "hidden"].map(function (s) { return api("GET", "/api/admin/answers?status=" + s); }))
         .then(function (res) {
@@ -2076,6 +2078,132 @@
         card("Questions it couldn't answer", null, h("ul.qlist", [0, 1, 2].map(function (i) {
           return h("li", h("span.grow", sk(["80%", "62%", "70%"][i], 11)), sk("26px", 16));
         }))))));
+  }
+  function skProfile() {
+    function card(titleW, nFields) {
+      var fields = [];
+      for (var i = 0; i < nFields; i++) {
+        fields.push(h("div.field",
+          h("div.spread", sk(["90px", "130px", "110px", "150px"][i % 4], 11), sk("45px", 10)),
+          sk("100%", 38, "bubble"),
+          h("div.sk-sub", sk(["55%", "40%", "70%"][i % 3], 10))));
+      }
+      return h("section.card.stack",
+        h("div.card-head", h("div.grow", sk(titleW, 16))),
+        h("div.pf-grid", fields));
+    }
+    return skWrap(h("div.pf-content",
+      card("180px", 4),
+      card("140px", 2),
+      card("200px", 4)));
+  }
+  function skFacts() {
+    var items = [];
+    for (var i = 0; i < 4; i++) {
+      items.push(h("div.field",
+        h("div.spread", sk(["55%", "45%", "65%", "50%"][i % 4], 13), sk("70px", 16)),
+        sk("100%", 52, "bubble"),
+        h("div.sk-sub", sk(["75%", "60%", "85%", "68%"][i % 4], 10))));
+    }
+    return skWrap(h("div",
+      h("section.card.stack", items),
+      h("div.sticky-save", sk("90px", 11), sk("120px", 36, "bubble"))));
+  }
+  function skAnswers() {
+    var cards = [];
+    for (var i = 0; i < 4; i++) {
+      cards.push(h("article.card",
+        h("div.spread",
+          h("div.grow", sk(["65%", "52%", "78%", "60%"][i], 15), h("div.sk-sub", sk(["92%", "84%", "96%", "75%"][i], 12), sk(["70%", "60%", "75%", "50%"][i], 12))),
+          sk("100px", 18)),
+        h("div.spread", { style: "margin-top:14px;padding-top:10px;border-top:1px solid var(--line)" },
+          sk("80px", 18),
+          h("div.row", sk("70px", 28, "bubble"), sk("70px", 28, "bubble")))));
+    }
+    return skWrap(h("div",
+      skTabs(3),
+      h("div", { style: "margin-top:12px" }, cards)));
+  }
+  function skVoice() {
+    var tiles = [];
+    for (var i = 0; i < 4; i++) {
+      tiles.push(h("div.card", { style: "display:flex;align-items:center;gap:12px;padding:14px" },
+        sk("40px", 40, "round"),
+        skLines(["110px", "90px", "130px", "100px"][i], "70px"),
+        sk("32px", 32, "round")));
+    }
+    return skWrap(h("div.vp",
+      h("section.card",
+        h("div.card-head", h("div.grow", h("h2", "Voice"), h("div.sk-sub", sk("40%", 11)))),
+        h("div", { style: "display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-top:12px" }, tiles)),
+      h("section.card",
+        h("div.card-head", h("div.grow", h("h2", "Speed & pacing"), h("div.sk-sub", sk("35%", 11)))),
+        sk("100%", 28, "bubble")),
+      h("section.card",
+        h("div.card-head", h("div.grow", h("h2", "Tone of voice"), h("div.sk-sub", sk("50%", 11)))),
+        h("div", { style: "display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:10px" },
+          [0, 1, 2].map(function () { return h("div.card", { style: "padding:14px" }, sk("70px", 14), h("div.sk-sub", sk("100%", 10))); })))));
+  }
+  function skIdentity() {
+    var fields = [];
+    for (var i = 0; i < 3; i++) {
+      fields.push(h("div.field",
+        sk(["120px", "150px", "100px"][i], 12),
+        sk("100%", 36, "bubble"),
+        h("div.sk-sub", sk(["60%", "75%", "50%"][i], 10))));
+    }
+    var fixed = [];
+    for (var j = 0; j < 3; j++) {
+      fixed.push(h("div.idn-row", sk(["40%", "55%", "45%"][j], 13), sk(["70%", "85%", "65%"][j], 12)));
+    }
+    return skWrap(h("div",
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "Yours to set"), fields),
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "How it answers about itself"), h("div.idn-fixed", fixed))));
+  }
+  function skQuestions() {
+    var rows = [];
+    for (var i = 0; i < 5; i++) {
+      rows.push(h("div.cq-row",
+        h("div.cq-text", sk(["200px", "260px", "170px", "230px", "190px"][i], 14), h("div.sk-sub", sk("90px", 10))),
+        h("div.cq-ctl", sk("110px", 28, "bubble"), sk("38px", 22, "bubble"))));
+    }
+    return skWrap(h("div",
+      h("section.card",
+        h("h2", { style: "margin-top:0" }, "Standard questions"),
+        h("div.sk-sub", sk("55%", 11)),
+        h("div.cq-list", { style: "margin-top:12px" }, rows)),
+      h("section.card",
+        h("div.card-head", h("div.grow", h("h2", "Custom questions"), h("div.sk-sub", sk("40%", 11)))),
+        h("div.cq-list", h("div.cq-row", sk("220px", 13), sk("90px", 28, "bubble"))))));
+  }
+  function skTest() {
+    return skWrap(h("div.tc",
+      h("section.card.tc-chat",
+        h("div.tc-head", sk("34px", 34, "round"), h("div.grow", sk("120px", 14), h("div.sk-sub", sk("80px", 10))), sk("80px", 26, "bubble")),
+        h("div.tc-msgs",
+          h("div.tc-row.agent", sk("42px", 42, "round"), h("div.tc-bubble", { style: "width:60%" }, sk("100%", 38, "bubble")))),
+        h("div.tc-foot",
+          h("div.tc-chips", [sk("110px", 28, "bubble"), sk("140px", 28, "bubble"), sk("120px", 28, "bubble")]),
+          h("div.tc-compose", sk("100%", 40, "bubble")))),
+      h("aside.card.tc-inspect",
+        h("div.stack",
+          sk("130px", 16),
+          sk("85%", 11),
+          h("div.sk-sub", sk("100%", 10), sk("70%", 10)),
+          h("div", { style: "margin-top:16px;display:flex;flex-direction:column;gap:8px" },
+            [0, 1, 2, 3].map(function () { return h("div.spread", sk("80px", 18, "bubble"), sk("120px", 11)); }))))));
+  }
+  function skBranding() {
+    return skWrap(h("div.brand-grid",
+      h("div.card.stack",
+        sk("140px", 16),
+        h("div.field", sk("90px", 11), h("div.row", sk("40px", 40, "round"), sk("120px", 36, "bubble"))),
+        h("div.field", sk("110px", 11), sk("100%", 70, "bubble")),
+        h("div.field", sk("120px", 11), sk("100%", 36, "bubble"))),
+      h("div.card.stack.bp-card",
+        sk("120px", 16),
+        h("div.sk-sub", sk("140px", 10)),
+        h("div", { style: "margin-top:20px" }, sk("280px", 380, "bubble")))));
   }
   /** Shows a skeleton in box while loading, announced once to screen readers. */
   function skFill(box, el) { clear(box).appendChild(h("div", { role: "status", "aria-label": "Loading" }, el)); return box; }
@@ -2855,8 +2983,8 @@
 
   function viewVoice() {
     var box = h("div.vp");
+    skFill(box, skVoice());
     main.appendChild(h("div", header("Voice & tone", "How your assistant sounds on calls and voice replies, and how it words what it says."), box));
-    box.appendChild(h("p.muted", "Loading…"));
     var clone = api("GET", "/api/admin/voice/clone").catch(function (e) {
       return { status: unavailable(e) ? "unavailable" : "error", message: e.message };
     });
@@ -3377,7 +3505,8 @@
 
   // ---------- Security ----------
   var EVENT_KINDS = { origin_blocked: "Blocked: not one of your websites", rate_limited: "Slowed down: too many requests",
-    daily_cap: "Daily limit reached", bad_session: "Refused: request didn't come through your chat window" };
+    daily_cap: "Daily limit reached", bad_session: "Refused: request didn't come through your chat window",
+    debounced: "Debounced: rapid-fire requests slowed down", ip_credit_cap: "Credit protection: single IP limit reached" };
 
   function viewSecurity() {
     var box = h("div");
@@ -3406,10 +3535,12 @@
     }
     drawList();
 
-    var ids = { msg: uid(), min: uid(), calls: uid() };
+    var ids = { msg: uid(), min: uid(), calls: uid(), ipMsg: uid(), ipMin: uid() };
     var msgs = h("input", { id: ids.msg, type: "number", min: 10, max: 200000, value: s.daily_messages });
     var mins = h("input", { id: ids.min, type: "number", min: 0, max: 20000, value: s.daily_call_minutes });
     var atOnce = h("input", { id: ids.calls, type: "number", min: 1, max: 50, value: s.calls_at_once });
+    var ipMsgs = h("input", { id: ids.ipMsg, type: "number", min: 5, max: 5000, value: s.ip_daily_messages || 50 });
+    var ipMins = h("input", { id: ids.ipMin, type: "number", min: 1, max: 1000, value: s.ip_daily_call_minutes || 10 });
     var saveLimits = h("button.btn.primary", { type: "submit" }, "Save limits");
 
     box.appendChild(h("section.card.sec-card",
@@ -3439,17 +3570,22 @@
     }
     box.appendChild(h("form.card.sec-card", { onsubmit: function (e) {
       e.preventDefault();
-      busy(saveLimits, save({ daily_messages: +msgs.value, daily_call_minutes: +mins.value, calls_at_once: +atOnce.value }, "Limits saved"));
+      busy(saveLimits, save({
+        daily_messages: +msgs.value, daily_call_minutes: +mins.value, calls_at_once: +atOnce.value,
+        ip_daily_messages: +ipMsgs.value, ip_daily_call_minutes: +ipMins.value
+      }, "Limits saved"));
     } },
-      h("div.card-head", h("div", h("h2", "Usage limits"),
-        h("p.muted.small", "Daily caps stop anyone running up your usage. Each visitor is also limited to a few messages a minute automatically."))),
+      h("div.card-head", h("div", h("h2", "Usage limits & credit protection"),
+        h("p.muted.small", "Daily caps and per-visitor IP limits prevent bot attacks and DDoS floods from exhausting your business's credit pool."))),
       h("div.sec-meters", meter("Messages today", s.usage_today.messages, s.daily_messages),
         meter("Call minutes today", s.usage_today.call_minutes, s.daily_call_minutes)),
       h("div.sec-limits",
         limitField(ids.msg, "Messages per day", "messages", msgs),
         limitField(ids.min, "Call minutes per day", "minutes", mins),
-        limitField(ids.calls, "Calls at the same time", "calls", atOnce)),
-      h("p.small.muted", { style: "margin:0" }, "Messages include chat replies and voice replies."),
+        limitField(ids.calls, "Calls at the same time", "calls", atOnce),
+        limitField(ids.ipMsg, "Max messages per visitor/IP daily", "messages/IP", ipMsgs),
+        limitField(ids.ipMin, "Max call minutes per visitor/IP daily", "minutes/IP", ipMins)),
+      h("p.small.muted", { style: "margin:0" }, "Credit guard: Visitor IP limits protect your pool of credits against single-IP script floods. Rapid bursts are automatically throttled and debounced."),
       h("div.card-foot", h("span"), saveLimits)));
 
     var events = s.events || [];
@@ -3979,6 +4115,8 @@
   }
 
   function viewBranding() {
+    clear(main);
+    skFill(main, skBranding());
     Promise.all([api("GET", "/api/admin/branding"), refreshMe()]).then(function (res) {
       renderBranding(res[0], res[1]);
     }).catch(fail);
@@ -4183,7 +4321,12 @@
   function pathInfo(p) { return PATHS[p] || [humanise(p || "reply"), "info", ""]; }
 
   function viewTest() {
-    if (!me) { refreshMe().then(viewTest).catch(fail); return; }
+    if (!me) {
+      clear(main);
+      skFill(main, skTest());
+      refreshMe().then(viewTest).catch(fail);
+      return;
+    }
     var tab = read(TEST_TAB_KEY) === "preview" ? "preview" : "chat";
     var body = h("div");
     var seg = h("div.seg", { role: "tablist", "aria-label": "Playground mode" }, [["chat", "Simulator"], ["preview", "Website preview"]].map(function (t) {
@@ -4377,7 +4520,12 @@
           h("p.tc-hint", "Enter to send · Shift+Enter for a new line"))),
       inspector));
 
+    skFill(msgs, h("div", { style: "padding:14px" },
+      h("div.tc-row.agent", sk("40px", 40, "round"), h("div.tc-bubble", { style: "width:65%" }, sk("100%", 38, "bubble")))));
+    chips.appendChild(skWrap(h("div.row", { style: "gap:6px" }, [sk("110px", 28, "bubble"), sk("140px", 28, "bubble"), sk("120px", 28, "bubble")])));
+
     api("GET", "/api/admin/test/start").then(function (s) {
+      clear(msgs);
       greeting = s.greeting; voiceAvailable = !!s.voice;
       if (!s.voice) modeSeg.hidden = true;
       greet(); drawChips(s.quick_replies);
@@ -4967,7 +5115,8 @@
   /** Who the assistant says it is. The business fills in what the platform leaves to it (like its name);
    *  the rest is the same for every business and shown here so the owner knows how it will answer. */
   function viewIdentity() {
-    var box = h("div", h("p.muted", "Loading…"));
+    var box = h("div");
+    skFill(box, skIdentity());
     main.appendChild(h("div", header("Assistant identity", "How your assistant talks about itself. This is separate from your business profile: it's who the assistant is, not what your business does."), box));
     api("GET", "/api/admin/identity").then(draw).catch(fail);
     function draw(d) {
@@ -5013,7 +5162,8 @@
   /** Questions callers ask that the profile doesn't cover ("how big is your team?"). Answer once; until then the
    *  assistant says it doesn't have that to hand and offers a call back. "Asked N times" comes from real callers. */
   function viewFacts() {
-    var box = h("div", h("p.muted", "Loading…"));
+    var box = h("div");
+    skFill(box, skFacts());
     main.appendChild(h("div", header("More about your business", "Callers ask these too. Answer the ones that apply, in your own words. Leave a box empty and your assistant will say it doesn't have that to hand and offer a call back. It never guesses."), box));
     api("GET", "/api/admin/business-facts").then(draw).catch(fail);
     function draw(d) {
@@ -5045,11 +5195,23 @@
 
   // ---------- Caller questions (app/questions.py) ----------
   function viewQuestions() {
-    api("GET", "/api/admin/questions").then(renderQuestions).catch(fail);
+    clear(main);
+    main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
+    var box = h("div");
+    main.appendChild(box);
+    skFill(box, skQuestions());
+    api("GET", "/api/admin/questions").then(function (d) { renderQuestions(d, box); }).catch(fail);
   }
 
-  function renderQuestions(d) {
-    clear(main);
+  function renderQuestions(d, target) {
+    var root = target || main;
+    clear(root);
+    if (!target) {
+      clear(main);
+      main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
+      root = h("div");
+      main.appendChild(root);
+    }
     var caller = {}, custom = JSON.parse(JSON.stringify(d.custom || []));
     var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save questions");
     var note = h("span.muted.small", "No changes");
@@ -5063,7 +5225,6 @@
       }));
       return g;
     }
-    main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
 
     var rows = d.builtin.filter(function (q) { return q.policy !== "off"; }).map(function (q) {
       var state = { on: q.on, required: q.required };
@@ -5081,7 +5242,7 @@
           state.on = e.target.checked; reqSeg.hidden = !state.on; caller[q.key] = { on: state.on, required: state.required }; changed();
         })));
     });
-    main.appendChild(h("section.card", h("h2", { style: "margin-top:0" }, "Standard questions"),
+    root.appendChild(h("section.card", h("h2", { style: "margin-top:0" }, "Standard questions"),
       h("p.small.muted", "Required: if the caller isn't sure, your assistant explains why it's needed and asks once more. Skippable: it moves straight on."),
       h("div.cq-list", rows)));
 
@@ -5107,15 +5268,15 @@
       var inputs = list.querySelectorAll("input[type=text]"); if (inputs.length) inputs[inputs.length - 1].focus();
     });
     drawCustom();
-    main.appendChild(h("section.card", h("div.spread", h("h2", { style: "margin:0" }, "Your own questions"), addBtn),
+    root.appendChild(h("section.card", h("div.spread", h("h2", { style: "margin:0" }, "Your own questions"), addBtn),
       h("p.small.muted", "Asked after the standard questions, before the time that suits them. Answers appear on the lead. Up to " + (d.max_custom || 10) + "."), list));
 
     saveBtn.addEventListener("click", function () {
       busy(saveBtn, api("PUT", "/api/admin/questions", { caller: caller, custom: custom }).then(function (nd) {
-        toast("Questions saved. Your assistant uses them from the next conversation."); renderQuestions(nd);
+        toast("Questions saved. Your assistant uses them from the next conversation."); renderQuestions(nd, root);
       }));
     });
-    main.appendChild(h("div.sticky-save", note, saveBtn));
+    root.appendChild(h("div.sticky-save", note, saveBtn));
   }
 
   // ---------- Publish ----------

@@ -35,9 +35,14 @@ from . import config, db
 DEFAULTS = {
     "allow_subdomains": False,     # also allow shop.example.com when example.com is listed
     "allow_localhost": None,       # None = config.ALLOW_LOCALHOST (on in development)
-    "daily_messages": 3000,        # chat messages + voice turns per day
+    "daily_messages": 3000,        # chat messages + voice turns per day across all visitors
     "daily_call_minutes": 300,
     "calls_at_once": 3,
+    # IP-based credit protection caps (anti-DDoS & anti-drain):
+    "ip_daily_messages": 50,       # max messages/turns a single IP may consume per day
+    "ip_hourly_messages": 25,      # max messages/turns a single IP may consume per hour
+    "ip_daily_call_minutes": 10,   # max live call minutes a single IP may consume per day
+    "ip_daily_calls": 3,           # max live calls a single IP may initiate per day
 }
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
@@ -190,11 +195,47 @@ limiter = Limiter()
 
 # requests per minute per client IP (and per tenant, across all IPs)
 LIMITS = {
-    "config": (30, 2000), "ping": (10, 2000), "chat": (20, 1200), "voice": (12, 600),
-    "greeting": (20, 1000), "call": (4, 120),
-    "listen": (90, 4000),  # live transcript while a visitor records a voice message: about one a second
-    "poll": (40, 6000),   # handover updates: the widget asks every ~2.5 s, only while a person is involved
+    "config": (30, 2000), "ping": (6, 2000), "chat": (10, 1200), "voice": (6, 600),
+    "greeting": (15, 1000), "call": (1, 60),
+    "listen": (60, 4000),  # live transcript while a visitor records a voice message: about one a second
+    "poll": (30, 6000),   # handover updates: the widget asks every ~2.5 s, only while a person is involved
 }
+
+
+class DebounceGuard:
+    """In-memory timestamp tracker to enforce minimum pacing between consecutive requests from the same IP.
+    Protects against automated rapid-fire clickers, script loops, and burst flooding."""
+
+    def __init__(self):
+        self._last = {}
+        self._lock = threading.Lock()
+
+    def allow(self, key: str, min_interval_seconds: float) -> bool:
+        now = time.monotonic()
+        with self._lock:
+            last_time = self._last.get(key, 0.0)
+            if now - last_time < min_interval_seconds:
+                return False
+            self._last[key] = now
+            if len(self._last) > 100_000:
+                cutoff = now - 60.0
+                self._last = {k: v for k, v in self._last.items() if v >= cutoff}
+            return True
+
+
+debounce = DebounceGuard()
+CHAT_DEBOUNCE_S = 1.0     # min 1.0s between chat messages / voice turns from the same IP
+CALL_DEBOUNCE_S = 15.0    # min 15s between call attempts from the same IP
+
+
+def check_debounce(tenant, kind, ip, path, min_interval=None):
+    """Refuse requests arriving faster than min_interval from the same IP.
+    Rejection happens BEFORE any credit is deducted, DB queries occur, or models are called."""
+    interval = min_interval or (CALL_DEBOUNCE_S if kind == "call" else CHAT_DEBOUNCE_S)
+    key = f"{kind}:{tenant['_id']}:{ip}"
+    if not debounce.allow(key, interval):
+        log_event(tenant["_id"], "debounced", kind, ip, path)
+        raise HTTPException(429, "Too many requests, please slow down and wait a moment.")
 
 
 def _trusted_proxy(ip):
@@ -243,12 +284,66 @@ def usage_today(tenant_id):
     return {"messages": doc.get("messages", 0), "call_seconds": doc.get("call_seconds", 0)}
 
 
+def ip_usage_today(tenant_id, ip):
+    """Usage today for a single IP: messages, call seconds, calls initiated, and hour messages."""
+    if not ip:
+        return {"messages": 0, "call_seconds": 0, "calls": 0, "hour_messages": 0}
+    doc = db.usage_ip.find_one({"_id": f"{tenant_id}:{ip}:{_day()}"}) or {}
+    cur_hour = str(db.now().hour)
+    return {
+        "messages": doc.get("messages", 0),
+        "call_seconds": doc.get("call_seconds", 0),
+        "calls": doc.get("calls", 0),
+        "hour_messages": (doc.get("hours") or {}).get(cur_hour, 0),
+    }
+
+
+def record_call_start(tenant_id, ip):
+    """Record a live call started by this IP today."""
+    if not ip:
+        return
+    db.usage_ip.update_one(
+        {"_id": f"{tenant_id}:{ip}:{_day()}"},
+        {"$inc": {"calls": 1}, "$set": {"last_at": db.now(), "tenant_id": tenant_id, "ip": ip, "day": _day()}},
+        upsert=True
+    )
+
+
 def use_message(tenant, ip, path):
-    """Count one chat message / voice turn; refuse once today's cap is reached."""
-    cap = settings(tenant)["daily_messages"]
-    doc = db.usage.find_one_and_update({"_id": f"{tenant['_id']}:{_day()}"},
-                                       {"$inc": {"messages": 1}, "$setOnInsert": {"tenant_id": tenant["_id"]}},
-                                       upsert=True, return_document=True)
+    """Count one chat message / voice turn.
+    Crucial anti-DDoS / credit protection:
+      1. Checks the client IP's daily and hourly message cap first.
+      2. If the IP has exceeded its safe quota, refuse with 429 WITHOUT consuming the tenant's daily credit!
+      3. Only when within IP limits does it increment the tenant's shared daily quota."""
+    sec = settings(tenant)
+    ip_daily_cap = sec.get("ip_daily_messages", 50)
+    ip_hourly_cap = sec.get("ip_hourly_messages", 25)
+    cur_hour = str(db.now().hour)
+    ip_id = f"{tenant['_id']}:{ip}:{_day()}"
+
+    # Step 1: Check & increment per-IP daily and hourly usage
+    ip_doc = db.usage_ip.find_one_and_update(
+        {"_id": ip_id},
+        {"$inc": {"messages": 1, f"hours.{cur_hour}": 1},
+         "$set": {"last_at": db.now(), "tenant_id": tenant["_id"], "ip": ip, "day": _day()}},
+        upsert=True,
+        return_document=True
+    )
+    if ip_doc.get("messages", 0) > ip_daily_cap:
+        log_event(tenant["_id"], "ip_credit_cap", "messages_day", ip, path)
+        raise HTTPException(429, "You have reached the maximum message limit for today. Please contact us directly by phone or email.")
+    if (ip_doc.get("hours") or {}).get(cur_hour, 0) > ip_hourly_cap:
+        log_event(tenant["_id"], "ip_credit_cap", "messages_hour", ip, path)
+        raise HTTPException(429, "You are sending messages very quickly. Please wait a while before continuing.")
+
+    # Step 2: Only after IP checks pass do we consume from the tenant's shared pool
+    cap = sec["daily_messages"]
+    doc = db.usage.find_one_and_update(
+        {"_id": f"{tenant['_id']}:{_day()}"},
+        {"$inc": {"messages": 1}, "$setOnInsert": {"tenant_id": tenant["_id"]}},
+        upsert=True,
+        return_document=True
+    )
     if doc["messages"] > cap:
         log_event(tenant["_id"], "daily_cap", "messages", ip, path)
         raise HTTPException(429, "We're very busy right now. Please call or email us directly.")
@@ -259,9 +354,15 @@ def call_minutes_left(tenant):
     return settings(tenant)["daily_call_minutes"] - used / 60
 
 
-def add_call_seconds(tenant_id, seconds):
+def add_call_seconds(tenant_id, seconds, ip=None):
+    sec_int = int(seconds)
     db.usage.update_one({"_id": f"{tenant_id}:{_day()}"},
-                        {"$inc": {"call_seconds": int(seconds)}, "$setOnInsert": {"tenant_id": tenant_id}}, upsert=True)
+                        {"$inc": {"call_seconds": sec_int}, "$setOnInsert": {"tenant_id": tenant_id}}, upsert=True)
+    if ip:
+        db.usage_ip.update_one({"_id": f"{tenant_id}:{ip}:{_day()}"},
+                               {"$inc": {"call_seconds": sec_int},
+                                "$set": {"last_at": db.now(), "tenant_id": tenant_id, "ip": ip, "day": _day()}},
+                               upsert=True)
 
 
 # ---------- 3b. call slots and minutes, claimed atomically (browser and phone calls, any number of workers) ----------
