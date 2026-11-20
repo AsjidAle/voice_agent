@@ -504,7 +504,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <meta name="twitter:card" content="summary">
 <meta name="twitter:title" content="{e(full_title)}">
 <meta name="twitter:description" content="{e(description)}">
-<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/site/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
@@ -574,6 +574,14 @@ for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookie
     def _redirect(slug=_slug):
         return Response(status_code=301, headers={"Location": f"/legal/{slug}"})
     router.add_api_route(f"/{_alias}", _redirect, methods=["GET"], include_in_schema=False)
+
+
+@router.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Search engines and browsers ask for /favicon.ico at the root before anything else."""
+    from fastapi.responses import FileResponse
+    return FileResponse(config.STATIC_DIR / "site" / "favicon.ico", media_type="image/x-icon",
+                        headers={"Cache-Control": "public, max-age=86400"})
 
 
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)

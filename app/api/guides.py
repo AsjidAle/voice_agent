@@ -97,7 +97,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <meta property="og:image" content="{e(v['app'])}/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(v['app'])}/site/og.png">
 <meta name="theme-color" content="#060b1d">
-<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/site/favicon-32.png" sizes="32x32" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
