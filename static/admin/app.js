@@ -2205,6 +2205,148 @@
         h("div.sk-sub", sk("140px", 10)),
         h("div", { style: "margin-top:20px" }, sk("280px", 380, "bubble")))));
   }
+  function skCalendarTop() {
+    return skWrap(h("div.card.cal-top",
+      h("div.grow",
+        h("div.row", sk("38px", 22, "bubble"), sk("260px", 16)),
+        h("div.sk-sub", { style: "margin-left:44px" }, sk("65%", 11))),
+      sk("110px", 32, "bubble")));
+  }
+  function skCalendar() {
+    var days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+    return skWrap(h("div",
+      h("section.card.stack",
+        h("div.spread", sk("160px", 16), sk("90px", 12)),
+        h("div.sk-sub", sk("50%", 11)),
+        h("div.glance", { style: "height:120px;margin-top:12px;border-radius:10px;padding:12px;background:var(--bg-glass,rgba(255,255,255,0.03))" },
+          sk("100%", 96, "bubble"))),
+      h("section.card.stack",
+        h("div.spread", sk("140px", 16), sk("80px", 28, "bubble")),
+        h("div", { style: "margin-top:10px" },
+          days.map(function (d, i) {
+            return h("div.spread", { style: "padding:12px 0;border-bottom:1px solid var(--line)" },
+              h("div.row", sk("38px", 22, "bubble"), sk(d.length > 6 ? "90px" : "75px", 14)),
+              h("div.row", sk("80px", 32, "bubble"), sk("14px", 12), sk("80px", 32, "bubble"), i % 3 === 0 ? sk("32px", 32, "round") : null));
+          }))),
+      h("div.sticky-save", sk("90px", 12), sk("110px", 36, "bubble"))));
+  }
+  function skBookings() {
+    return skWrap(h("div.stack",
+      [0, 1, 2].map(function (i) {
+        return h("article.card",
+          h("div.spread",
+            h("div.grow", sk(["180px", "220px", "160px"][i], 16), h("div.sk-sub", sk(["140px", "170px", "130px"][i], 11))),
+            sk("85px", 22, "bubble")),
+          h("div", { style: "margin:14px 0 10px;display:flex;gap:24px" }, sk("110px", 13), sk("130px", 13)),
+          h("div.row", { style: "margin-top:12px" }, sk("140px", 30, "bubble"), sk("120px", 30, "bubble")));
+      })));
+  }
+  function skForwarding() {
+    return skWrap(h("div",
+      h("section.card.stack",
+        sk("140px", 16),
+        h("div.grid2",
+          [0, 1, 2, 3].map(function (i) {
+            return h("div.field", sk(["Office number", "On call mobile", "Direct number", "Fallback mobile"][i], 11), sk("100%", 38, "bubble"));
+          })),
+        h("div.field", sk("Office hours", 11), sk("100%", 38, "bubble")),
+        h("div.sk-sub", sk("55%", 10)),
+        h("div.field", { style: "max-width:240px" }, sk("Ring for (seconds)", 11), sk("100%", 38, "bubble")),
+        h("div.row", sk("38px", 22, "bubble"), sk("300px", 13))),
+      h("section.card.stack",
+        h("div.spread", sk("150px", 16), sk("100px", 30, "bubble")),
+        h("div.sk-sub", sk("60%", 11)),
+        h("div.stack", { style: "margin-top:12px" },
+          [0, 1, 2].map(function () {
+            return h("div.card", { style: "padding:14px" },
+              h("div.spread", sk("160px", 14), sk("90px", 26, "bubble")),
+              h("div.sk-sub", sk("70%", 11)));
+          }))),
+      h("div.sticky-save", sk("90px", 12), sk("100px", 36, "bubble"))));
+  }
+  function skPhone() {
+    return skWrap(h("div",
+      h("section.card.stack",
+        h("div.spread", sk("180px", 16), sk("90px", 22, "bubble")),
+        h("div.field", sk("130px", 11), h("div.sk-sub", sk("200px", 10)), sk("100%", 38, "bubble")),
+        h("div.row", sk("38px", 22, "bubble"), sk("280px", 13)),
+        h("div.sk-sub", sk("75%", 11)),
+        h("div.row.end", sk("85px", 36, "bubble"))),
+      h("section.card.stack",
+        sk("150px", 16),
+        h("div.sk-sub", sk("55%", 11)),
+        h("div.field", sk("220px", 11), sk("100%", 38, "bubble")),
+        h("div.field", sk("180px", 11), sk("100%", 38, "bubble")))));
+  }
+  function skInstall() {
+    return skWrap(h("div",
+      h("section.card.stack",
+        sk("140px", 16),
+        sk("100%", 52, "bubble"),
+        h("div.row", sk("90px", 32, "bubble"))),
+      h("section.card",
+        sk("160px", 16),
+        h("div", { style: "margin-top:12px" }, skTabs(4)),
+        h("div.stack", { style: "margin-top:14px" },
+          [0, 1, 2].map(function (i) { return skLines(["65%", "75%", "55%"][i], "45%"); }))),
+      h("section.card.stack",
+        sk("150px", 16),
+        sk("100%", 36, "bubble"),
+        h("div.sk-sub", sk("200px", 11))),
+      h("section.card.stack",
+        sk("180px", 16),
+        sk("60%", 12),
+        sk("100%", 42, "bubble"),
+        h("div.row", sk("90px", 32, "bubble"), sk("100px", 32, "bubble")))));
+  }
+  function skSecurity() {
+    return skWrap(h("div",
+      h("section.card.sec-card",
+        h("div.card-head", sk("220px", 16), h("div.sk-sub", sk("60%", 11))),
+        h("div", { style: "margin-top:12px" },
+          [0, 1].map(function (i) {
+            return h("div.spread", { style: "padding:12px 0;border-bottom:1px solid var(--line)" },
+              skLines(["160px", "140px"][i], "90px"),
+              sk("70px", 28, "bubble"));
+          })),
+        h("div.row", { style: "margin-top:14px" }, sk("70%", 38, "bubble"), sk("110px", 38, "bubble")),
+        h("div.stack", { style: "margin-top:14px" },
+          h("div.row", sk("36px", 20, "bubble"), sk("260px", 13)),
+          h("div.row", sk("36px", 20, "bubble"), sk("220px", 13)))),
+      h("section.card.sec-card",
+        h("div.card-head", sk("200px", 16), h("div.sk-sub", sk("55%", 11))),
+        h("div.sec-meters",
+          h("div.meter", h("div.spread", sk("90px", 12), sk("60px", 11)), sk("100%", 12, "bubble")),
+          h("div.meter", h("div.spread", sk("110px", 12), sk("60px", 11)), sk("100%", 12, "bubble"))),
+        h("div.sec-limits",
+          [0, 1, 2, 3, 4].map(function () {
+            return h("div.field", sk("110px", 11), sk("100%", 38, "bubble"));
+          })),
+        h("div.card-foot", sk("120px", 10), sk("110px", 36, "bubble")))));
+  }
+  function skSettings() {
+    return skWrap(h("div",
+      h("section.card.stack",
+        h("div.field", sk("60px", 12), h("div.row", sk("130px", 24, "bubble"), sk("130px", 24, "bubble"))),
+        h("div.field", sk("90px", 12), h("div.sk-sub", sk("65%", 10)),
+          h("div.stack", { style: "margin-top:10px" },
+            h("div.row", sk("36px", 20, "bubble"), sk("160px", 13)),
+            h("div.row", sk("36px", 20, "bubble"), sk("220px", 13)))),
+        h("div.row.end", sk("110px", 36, "bubble"))),
+      h("section.card.stack",
+        sk("120px", 16),
+        h("div.sk-sub", sk("40%", 11)),
+        h("div.theme-pick", [0, 1, 2].map(function () {
+          return h("div.theme-opt", sk("100%", 74, "bubble"), sk("60px", 14), sk("80%", 10));
+        })),
+        h("div.row.end", sk("130px", 36, "bubble"))),
+      h("section.card.stack",
+        sk("140px", 16),
+        [0, 1, 2].map(function () {
+          return h("div.spread", { style: "padding:10px 0;border-bottom:1px solid var(--line)" },
+            sk("140px", 12), sk("80px", 12), sk("70px", 12));
+        }))));
+  }
   /** Shows a skeleton in box while loading, announced once to screen readers. */
   function skFill(box, el) { clear(box).appendChild(h("div", { role: "status", "aria-label": "Loading" }, el)); return box; }
 
@@ -2547,7 +2689,7 @@
     function drawPanel() {
       clear(panel);
       if (tab === "bookings") return loadBookings(panel);
-      if (!cal) return;
+      if (!cal) { skFill(panel, skCalendar()); return; }
       ({ availability: drawAvailability, agenda: drawAgenda, rules: drawRules, sync: drawSync })[tab](panel, cal, set);
     }
     function set(c) { cal = c; drawTop(); drawPanel(); }
@@ -2561,7 +2703,9 @@
           : "Turn this on and the assistant will book appointments into your free times.")),
         cal.enabled && cal.next_slots.length ? h("div.cal-next", h("span.muted.small", "Next free"), h("b", cal.next_slots[0])) : null));
     }
+    skFill(top, skCalendarTop());
     drawTabs();
+    drawPanel();
     api("GET", "/api/admin/calendar").then(set).catch(fail);
   }
 
@@ -2868,8 +3012,9 @@
   }
 
   function loadBookings(list) {
-    clear(list);
+    skFill(list, skBookings());
     api("GET", "/api/admin/bookings").then(function (data) {
+      clear(list);
       if (!data.bookings.length) return list.appendChild(h("p.empty", "No upcoming bookings yet."));
       data.bookings.forEach(function (b) {
         var c = b.customer || {};
@@ -3511,6 +3656,7 @@
   function viewSecurity() {
     var box = h("div");
     main.appendChild(h("div", header("Security", "Choose where your assistant works and how much it can be used, so nobody can misuse it."), box));
+    skFill(box, skSecurity());
     api("GET", "/api/admin/security").then(function (s) { renderSecurity(box, s); }).catch(fail);
   }
 
@@ -3870,8 +4016,15 @@
   var ACTION = { forward: "Put the call through", message: "Take a message", none: "Do nothing" };
 
   function viewForwarding() {
+    clear(main);
+    var headWrap = h("div");
+    headWrap.appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone."));
+    var box = h("div");
+    main.appendChild(headWrap);
+    main.appendChild(box);
+    skFill(box, skForwarding());
     Promise.all([api("GET", "/api/admin/forwarding"), api("GET", "/api/admin/profile")])
-      .then(function (r) { renderForwarding(r[0].forwarding || {}, r[0]["default"], r[1].fields || {}); }).catch(fail);
+      .then(function (r) { renderForwarding(r[0].forwarding || {}, r[0]["default"], r[1].fields || {}, box, headWrap); }).catch(fail);
   }
 
   function selectEl(id, options, value, onchange) {
@@ -3881,8 +4034,9 @@
     return s;
   }
 
-  function renderForwarding(fw, defaults, profile) {
-    clear(main);
+  function renderForwarding(fw, defaults, profile, target, headWrap) {
+    var root = target || main;
+    clear(root);
     var model = JSON.parse(JSON.stringify(fw || {}));
     model.numbers = model.numbers || {};
     model.rules = model.rules || [];
@@ -3894,10 +4048,14 @@
     } }, "Save");
     var reset = defaults ? h("button.btn", { type: "button", onclick: function () {
       if (confirm("Replace your rules with the recommended ones? Your phone numbers are kept.")) {
-        renderForwarding(Object.assign({}, defaults, { numbers: Object.assign({}, defaults.numbers, model.numbers) }), defaults, profile);
+        renderForwarding(Object.assign({}, defaults, { numbers: Object.assign({}, defaults.numbers, model.numbers) }), defaults, profile, target, headWrap);
       }
     } }, "Use recommended rules") : null;
-    main.appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone.", [reset]));
+    if (headWrap) {
+      clear(headWrap).appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone.", [reset]));
+    } else if (!target) {
+      main.appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone.", [reset]));
+    }
 
     var numbers = h("div.grid2", Object.keys(model.numbers).map(function (k) {
       var id = uid();
@@ -3907,7 +4065,7 @@
     var secsId = uid();
     var hours = hoursField({ key: "office_hours", label: "Office hours" }, profile.office_hours);
     var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads"].indexOf(k) < 0; });
-    main.appendChild(h("section.card",
+    root.appendChild(h("section.card",
       h("h2", { style: "margin-top:0" }, "Phone numbers"), numbers,
       hours,
       h("p.small.muted", { style: "margin:-6px 0 14px" }, "\u201cOffice hours\u201d rules below use these times. They're the same hours as in your Business profile."),
@@ -3922,8 +4080,8 @@
     var rules = h("section.card", h("h2", { style: "margin-top:0" }, "Rules"),
       h("p.muted.small", "Checked top to bottom. The first rule that matches is used."));
     model.rules.forEach(function (rule) { rules.appendChild(ruleRow(rule, model.numbers)); });
-    main.appendChild(rules);
-    main.appendChild(h("div.sticky-save", h("span.muted.small", "Changes apply to new calls."), save));
+    root.appendChild(rules);
+    root.appendChild(h("div.sticky-save", h("span.muted.small", "Changes apply to new calls."), save));
   }
 
   function ruleRow(rule, numbers) {
@@ -3971,11 +4129,22 @@
   var platform = "HTML";
 
   function viewInstall() {
-    api("GET", "/api/admin/install").then(renderInstall).catch(fail);
+    clear(main);
+    main.appendChild(header("Install on your website", "One line of code adds the chat button to every page."));
+    var box = h("div");
+    main.appendChild(box);
+    skFill(box, skInstall());
+    api("GET", "/api/admin/install").then(function (d) { renderInstall(d, box); }).catch(fail);
   }
 
-  function renderInstall(d) {
-    clear(main);
+  function renderInstall(d, target) {
+    var root = target || main;
+    clear(root);
+    if (!target) {
+      main.appendChild(header("Install on your website", "One line of code adds the chat button to every page."));
+      root = h("div");
+      main.appendChild(root);
+    }
     var steps = h("div"), tabs = h("div.tabs", { role: "tablist" });
     function drawTabs() {
       clear(tabs); clear(steps);
@@ -3994,8 +4163,7 @@
         if (r.verified) viewInstall();
       }));
     } }, "Check now");
-    main.appendChild(h("div",
-      header("Install on your website", "One line of code adds the chat button to every page."),
+    root.appendChild(h("div",
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
         h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
       h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
@@ -4116,14 +4284,18 @@
 
   function viewBranding() {
     clear(main);
-    skFill(main, skBranding());
+    main.appendChild(header("Branding", "Make the chat button and window look like your business."));
+    var box = h("div");
+    main.appendChild(box);
+    skFill(box, skBranding());
     Promise.all([api("GET", "/api/admin/branding"), refreshMe()]).then(function (res) {
-      renderBranding(res[0], res[1]);
+      renderBranding(res[0], res[1], box);
     }).catch(fail);
   }
 
-  function renderBranding(saved, t) {
-    clear(main);
+  function renderBranding(saved, t, target) {
+    var root = target || main;
+    clear(root);
     var b = Object.assign({}, saved);
     var ids = { color: uid(), hex: uid(), name: uid(), file: uid() };
     var bizName = t.display_name || t.name || "Your business";
@@ -4283,12 +4455,15 @@
     }
 
     var demo = "/demo/?key=" + encodeURIComponent(t.public_key || "") + "&open=1";
-    main.appendChild(h("div",
-      header("Branding", "Make the chat button and window look like your business."),
-      h("div.brand-grid", form,
-        h("section.card.stack.bp-card", h("h2", { style: "margin-top:0" }, "Live preview"), pv.stage, desc,
-          h("p.small", h("a", { href: demo, target: "_blank", rel: "noopener" }, "Try it on the demo page"),
-            h("span.muted", " (save first: the demo page shows your saved branding)"))))));
+    var grid = h("div.brand-grid", form,
+      h("section.card.stack.bp-card", h("h2", { style: "margin-top:0" }, "Live preview"), pv.stage, desc,
+        h("p.small", h("a", { href: demo, target: "_blank", rel: "noopener" }, "Try it on the demo page"),
+          h("span.muted", " (save first: the demo page shows your saved branding)"))));
+    if (target) {
+      root.appendChild(grid);
+    } else {
+      root.appendChild(h("div", header("Branding", "Make the chat button and window look like your business."), grid));
+    }
     drawLogo(); draw();
   }
 
@@ -4572,6 +4747,7 @@
   function viewPhone() {
     var box = h("div");
     main.appendChild(h("div", header("Phone number", "Let the assistant answer a real phone number and put callers through to your team."), box));
+    skFill(box, skPhone());
     api("GET", "/api/admin/telephony").then(draw).catch(function (e) { if (unavailable(e)) comingSoon(box, "Phone calls"); else fail(e); });
     function draw(t) {
       clear(box);
@@ -5008,12 +5184,17 @@
 
   // ---------- Settings ----------
   function viewSettings() {
+    clear(main);
+    main.appendChild(header("Settings"));
+    var box = h("div");
+    main.appendChild(box);
+    skFill(box, skSettings());
     refreshMe().then(function (t) {
-      clear(main);
+      clear(box);
       var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
       var region = t.region || "uk";
       var save = h("button.btn.primary", { type: "submit" }, "Save settings");
-      main.appendChild(h("div", header("Settings"),
+      box.appendChild(h("div",
         h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(save, api("PATCH", "/api/admin/settings", { region: region, strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
@@ -5098,7 +5279,12 @@
   }
 
   function outboxList() {
-    var box = h("div", h("p.muted.small", "Loading…"));
+    var box = h("div");
+    skFill(box, skWrap(h("div.stack", [0, 1, 2].map(function () {
+      return h("div.spread", { style: "padding:10px 0;border-top:1px solid var(--line)" },
+        skLines("180px", "140px"),
+        sk("60px", 20, "bubble"));
+    }))));
     api("GET", "/api/admin/outbox").then(function (d) {
       clear(box);
       if (!d.outbox.length) box.appendChild(h("p.muted.small", "Nothing sent yet. Lead cards and emergency alerts appear here."));
