@@ -27,16 +27,13 @@ VOCAB = {
 DEFAULT_TZ = {"uk": "Europe/London", "us": "America/New_York"}
 
 GREETING = {
-    "voice": "Thanks for calling {business_name}. I'm the virtual assistant. "
-             "Are you calling about a leak, a {v_quote}, or something else?",
-    "chat": "Hi, I'm the virtual assistant for {business_name}. "
-            "Are you asking about a leak, a {v_quote}, or something else?",
-    "plain": "Hi, I'm the virtual assistant. Are you asking about a leak, a {v_quote}, or something else?",
+    "voice": "Hi, thanks for calling {business_name}. I'm the virtual assistant. How can I help today?",
+    "chat": "Hi, I'm the virtual assistant for {business_name}. How can I help today?",
+    "plain": "Hi, I'm the virtual assistant. How can I help today?",
 }
-FALLBACK = "I'm not sure about that — I can take your details and have the team call you back."
+FALLBACK = "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back."
 FALLBACK_REPEAT = "Sorry, I can't answer that one. Shall I take your name and number so the team can call you back?"
-FILLER = ["Good question, let me check that for you.", "Let me just check that.",
-          "One moment, I'll look that up."]
+FILLER = ["Okay.", "Sure.", "Right, okay."]
 GOODBYE = "Thanks for getting in touch. Have a good day!"
 SMALLTALK = "I'm doing well, thanks. How can I help with your roof or {v_gutters} today?"
 OFF_TOPIC = "I can only help with questions about our roofing and {v_gutters} services. What can I help you with?"
@@ -56,7 +53,7 @@ TONES = {
                              "Is this about a leak, a {v_quote}, or something else?",
                      "plain": "Welcome. I'm the virtual assistant. Is this about a leak, a {v_quote}, or something else?"},
         "fallback": "I don't have that information to hand. I can take your details and arrange a call back from the team.",
-        "filler": ["Certainly, one moment please.", "Let me check that for you.", "One moment while I look that up."],
+        "filler": ["Certainly.", "Of course.", "I see."],
         "goodbye": "Thank you for contacting us. Goodbye.",
         "smalltalk": "Thank you for asking. How can I help with your roof or {v_gutters} today?"},
     "calm": {
@@ -68,7 +65,7 @@ TONES = {
                              "Is it a leak, a {v_quote}, or something else?",
                      "plain": "Hello, I'm the virtual assistant, and I'm here to help. Is it a leak, a {v_quote}, or something else?"},
         "fallback": "That's a good question, and I'd rather not guess. I can take your details so the team can call you back.",
-        "filler": ["No problem, let me check that for you.", "Let me just have a look.", "Bear with me a moment."],
+        "filler": ["Okay.", "Alright.", "I see."],
         "goodbye": "Thanks for getting in touch. Take care.",
         "smalltalk": "I'm well, thank you. How can I help with your roof or {v_gutters} today?"},
     "upbeat": {
@@ -80,7 +77,7 @@ TONES = {
                              "Is it a leak, a {v_quote}, or something else?",
                      "plain": "Hi there! I'm the virtual assistant. Is it a leak, a {v_quote}, or something else?"},
         "fallback": "Great question! I don't want to guess, so I can take your details and have the team call you back.",
-        "filler": ["Great question, let me check!", "Sure thing, one second.", "Let me find that for you!"],
+        "filler": ["Sure thing!", "Okay!", "Right!"],
         "goodbye": "Thanks so much for getting in touch. Have a great day!",
         "smalltalk": "I'm great, thanks for asking! How can I help with your roof or {v_gutters} today?"},
 }

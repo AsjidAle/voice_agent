@@ -76,6 +76,12 @@ _BUSINESS_YOU = re.compile(r"\b(compan(y|ies)|business|firm|team|guys|you all|y'
                            r"open|hours|located|based|address|cover|area|service|services|offer|warrant|guarantee)\b", re.I)
 # "What do you do?" / "what do you sell?" to a business's assistant means the business
 _ABOUT_BUSINESS = re.compile(r"\bwhat (do|does) (you|u) (do|sell|make|offer|fix|cover|specialise|specialize)\b|\bwhat kind of (work|jobs)\b", re.I)
+# "Am I talking to a machine?", "is this a recording?", "are you real?": always the honest AI answer, however it's worded
+_IS_AI_Q = re.compile(r"\b(talking|speaking|chatting) (to|with) (a |an )?(machine|computer|robot|bot|real (person|human)|human|person|recording)\b|"
+                      r"\bare (you|u) (a |an )?(machine|computer|real|human|person|bot|robot|automated|recorded|recording)\b|"
+                      r"\bis (this|that|it) (a |an )?(machine|computer|recording|bot|robot|real person|human|person|automated)\b|"
+                      r"\bhuman or (a )?(machine|bot|robot|ai|computer)\b", re.I)
+# (plain "is this AI?" is left to the normal matching, so a business's own approved answer to it still wins)
 _TO_ME = re.compile(r"\b(you|your|yourself|u|ur|this|who am i|who('?s| is) (this|there|that))\b", re.I)
 
 _cache = {"version": None, "items": None, "vecs": None}
@@ -275,6 +281,10 @@ def match(text, vec=None):
     """-> the identity item this message asks about, or None. Questions about the business ('what does your
     company do?', 'are you insured?') are left to the business's knowledge."""
     t = re.sub(r"\s+", " ", (text or "").strip())
+    if t and len(t) <= 160 and _IS_AI_Q.search(t):
+        hit = next((i for i in _index()["items"] if i["key"] == "is_ai"), None)
+        if hit:
+            return hit
     if not t or len(t) > 160 or not _TO_ME.search(t) or _BUSINESS_YOU.search(t) or _ABOUT_BUSINESS.search(t):
         return None
     idx = _index()

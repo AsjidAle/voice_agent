@@ -16,7 +16,7 @@ BUILTIN = {
     "greeting": "Thanks for calling {business_name}. I'm the virtual assistant. "
                 "Are you calling about a leak, a quote, or something else?",
     "fallback": "I'm not sure about that one. I can take your details and have someone call you back.",
-    "filler": "Good question, let me check that for you.",
+    "filler": "Okay.",
     "repeat": "Sorry, I didn't catch that. Could you say it again?",
     "callback": "Nobody could pick up just now, so I've passed your details on "
                 "and someone will call you back shortly.",

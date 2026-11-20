@@ -61,7 +61,7 @@ _REPEAT_PFX = r"(sorry|pardon( me)?|excuse me|what|eh|huh)"
 _REPEAT_ASK = (r"(what( was that| did you (just )?say)|come again|(can|could|would) you (please )?(say|repeat) (that|it)"
                r"( again)?( for me)?|say (that|it) again|say again|repeat( that| it)?|"
                r"i didn'?t (catch|hear|get|understand) (that|you|it|what you said))")
-_REPEAT = re.compile(rf"^\s*(({_REPEAT_PFX}[\s,?!.]*)?{_REPEAT_ASK}|{_REPEAT_PFX})[\s?!.,]*(please)?[\s?!.]*$", re.I)
+_REPEAT = re.compile(rf"^\s*(({_REPEAT_PFX}[\s,?!.]*)*{_REPEAT_ASK}|({_REPEAT_PFX}[\s,?!.]*)+)[\s?!.,]*(please)?[\s?!.]*$", re.I)
 # words that are never someone's name (answers like "sorry", "ok", "yes", "hello" to "Can I take your name?")
 _NOT_A_NAME = {"name", "names", "named", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "sorry", "pardon", "what", "why", "who", "huh", "eh", "hello", "hi", "hey", "hiya", "ok", "okay", "yes",
                "yeah", "yep", "no", "nope", "nah", "thanks", "thank", "please", "sure", "fine", "cool", "hmm", "um",
@@ -96,6 +96,106 @@ _CONTACT_FACTS = [
 _COMPLAINT = re.compile(r"\b(bad|poor|terrible|shoddy|awful|rubbish|botched|sloppy) (job|work|workmanship|repair)\b|"
                         r"\b(complain|complaint|not happy with|unhappy with|disappointed with|still leaking after)\b", re.I)
 _QUESTION = re.compile(r"\?\s*$|^(what|when|where|how|why|who|which|do|does|did|can|could|is|are|will|would|should)\b", re.I)
+
+# ---------- everyday conversation (what a person would just handle, before any knowledge lookup) ----------
+_HOW_ARE_YOU = re.compile(r"^\W*((hi|hello|hey|hiya|morning|good (morning|afternoon|evening))\W+)?(and )?(how are (you|u|ya)( doing| keeping| getting on)?"
+                          r"( today| this (morning|afternoon|evening))?|how('?s| is) (it going|your day|things|everything)|"
+                          r"(you|u) (alright|all right|ok|okay)|how do you do|you good)\W*$", re.I)
+_HEAR_ME = re.compile(r"^\W*((hello|hi|hey)\W+)*(can (you|u) hear me( ok(ay)?| alright)?|are (you|u) (still )?there|"
+                      r"is (anyone|anybody|someone|somebody) there|(you|u) there|hello\?+)\W*$", re.I)
+_THINKING = re.compile(r"^\W*(h+m+|u+m+|e+r+m*|u+h+m*|a+h+|o+h+|well+|so+|let me (think|see)|hang on|hold on|"
+                       r"one (sec|second|moment|minute)|just a (sec|second|moment|minute)|give me a (sec|second|moment))\W*$", re.I)
+_POSITIVE = re.compile(r"^\W*(oh\W+)?(that'?s |that is |sounds )?(great|perfect|brilliant|lovely|awesome|amazing|excellent|fantastic|"
+                       r"wonderful|super|smashing|good to know|helpful|very helpful|really helpful|good|fab|ace)\W*$", re.I)
+_DONE = re.compile(r"^\W*(no,?\s*)?(that'?s (all|it|everything)|nothing( else)?|all good|i'?m (all )?(good|fine|sorted)|"
+                   r"that'?s (all|it) (for now|thanks)|no thanks?|nope|no)\W*(thanks?( you)?)?\W*$", re.I)
+_WHERE_BASED = re.compile(r"\bwhere (are|r) (you|u|ya)( guys| all)?( based| located| from)?\b|\bwhere('?s| is) your (office|base|yard|unit|shop)\b|"
+                          r"\byour (address|location)\b|\bwhere (do|does) (you|your (company|business|firm)) (work|operate) from\b", re.I)
+_SERVICES_Q = re.compile(r"\b(about |all )?(your|the) services\b|\bwhat (services|work|jobs) (do|does|can) (you|your (company|business|firm))\b|"
+                         r"\bwhat (kind|sort|type|kinds|sorts|types) of (work|jobs|services)\b|\bwhat (do|does) (you|your (company|business|firm)) (do|offer)\b", re.I)
+_ABOUT_BIZ = re.compile(r"\b(tell me|know|hear)\b.{0,20}\babout (the |your |this )?(company|business|firm|you guys|yourselves)\b|"
+                        r"\bwho are you guys\b", re.I)
+# "I'd like a quote for gutter cleaning", "can I get someone to come and look at my roof": a request, not a question
+_WANT_VISIT = re.compile(r"\b(i'?d like|i would like|i want|i need|we need|we'?d like|can i (get|have|book|arrange)|could i (get|have|book|arrange)|"
+                         r"can (you|someone) (come|send someone)|looking for|i'?m after|please (book|arrange|send))\b.{0,30}?"
+                         r"\b(a |an )?(quote|estimate|quotation|price for (a|an|my|the|some)|someone to (come|look|have a look|check)|visit|survey|"
+                         r"inspection|appointment|booking|to book)\b", re.I)
+_PRICEY = re.compile(r"\b(how much|cost|price|prices|charge|fee|quote)\b", re.I)
+# the words a caller uses back: "your statuses" is speech recognition mishearing "your services"
+_HEARD_SERVICES = re.compile(r"\b(your|the|our) (statuses|status|servers|surfaces|service is|services is|serve ices)\b", re.I)
+# a service list read aloud: plural, natural names (the profile stores keys)
+_LIST_SAY = {"roof_repair": "roof repairs", "reroof": "new roofs", "storm_insurance": "storm damage", "flat_roofing": "flat roofs",
+             "roofline": "fascias and soffits", "chimney": "chimney work", "skylights": "skylights", "roof_inspection": "roof inspections",
+             "roof_cleaning": "roof cleaning", "gutter_cleaning": "gutter cleaning", "gutter_repair": "gutter repairs",
+             "gutter_install": "new gutters", "gutter_guards": "gutter guards", "downpipes": "downpipes"}
+# said again, a fallback is reworded rather than repeated word for word
+_FALLBACK_ALTS = ["I'd rather not guess on that one. The team will know, so shall I take your details and have them call you back?",
+                  "That's one for the team, I'm afraid. If you like, I'll take your name and number so they can call you back.",
+                  "I don't have that to hand. Can I get someone from the team to give you a call about it?"]
+
+
+def _hear_fix(text, business_name):
+    """Undo speech recognition's usual slips on the business's own name ("hard roofing" for "Hartley Roofing",
+    "heartly roofing") and on "your services". A window of the caller's words is swapped for the business name
+    only when it's a close match AND shares a real word with it, so ordinary sentences are never touched."""
+    from difflib import SequenceMatcher
+    text = _HEARD_SERVICES.sub(lambda m: m.group(1) + " services", text)
+    name = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9' ]", " ", (business_name or "").replace("&", " and "))).strip()
+    words = [w for w in name.split() if w.lower() not in ("ltd", "limited", "llc", "inc", "co")]
+    if len(words) < 2:
+        return text
+    stop = {"and", "the", "of", "a", "an"}
+    targets = [" ".join(words[:k]) for k in range(len(words), 1, -1)]      # "Hartley Roofing and Guttering", "Hartley Roofing"
+    toks = text.split()
+    for target in targets:
+        tw = target.lower().split()
+        flat = re.sub(r"[^a-z]", "", target.lower())
+        for size in (len(tw) - 1, len(tw), len(tw) + 1):
+            if size < 2 or size > len(toks):
+                continue
+            for i in range(len(toks) - size + 1):
+                win = toks[i:i + size]
+                low = [re.sub(r"[^a-z']", "", w.lower()) for w in win]
+                if " ".join(low) == target.lower() or not (set(low) & (set(tw) - stop)):
+                    continue
+                if SequenceMatcher(None, re.sub(r"[^a-z]", "", "".join(low)), flat).ratio() >= 0.8:
+                    tail = re.sub(r"^.*?([^A-Za-z']*)$", r"\1", win[-1])          # keep "?" or "," after the name
+                    return " ".join(toks[:i] + [target + tail] + toks[i + size:])
+    return text
+
+
+def _vary(reply, conv, business_name=""):
+    """People don't say the exact same sentence twice in a row: a repeat is reworded (fallbacks) or framed
+    ("Like I said, ...")."""
+    text = reply.get("text") or ""
+    recent = [m.get("text") for m in (conv.get("messages") or [])[-8:] if m.get("role") == "agent" and m.get("text")]
+    if not text or text not in recent:
+        return text
+    path = reply.get("path")
+    if path == "fallback":
+        alt = next((a for a in _FALLBACK_ALTS if a not in recent), None)
+        return alt or text
+    if path == "identity":
+        if text.startswith("I'm an AI"):
+            return "That's right, I'm an AI, not a person. What can I help you with?"
+        return "As I said, " + text
+    if path in ("bank", "fact", "llm"):
+        first = text.split(" ", 1)[0].strip(",.")
+        keep = first in ("I", "I'm", "I've", "I'll", "I'd") or (business_name and text.startswith(business_name.split()[0]))
+        return "As I mentioned, " + (text if keep else text[:1].lower() + text[1:])
+    return text
+
+
+def _ease_offers(text, conv):
+    """A receptionist offers a quote once, not after every answer: if one of the last two replies already
+    offered, this one just answers."""
+    if not text or not _OFFER_TAIL.search(text):
+        return text
+    recent = [m.get("text") or "" for m in (conv.get("messages") or [])[-4:] if m.get("role") == "agent"][-2:]
+    if not any(_OFFER_TAIL.search(r) for r in recent):
+        return text
+    trimmed = _OFFER_TAIL.sub("", text).strip()
+    return trimmed if len(trimmed) > 15 else text
 
 # ---------- conversations ----------
 
@@ -168,6 +268,7 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     """One visitor turn -> Reply (app/models.py). Mutates and (unless dry_run) saves the conversation."""
     raw = text = (text or "").strip()
     text = understand.normalise(text)       # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
+    text = _hear_fix(text, tenant.get("name") or "")   # "hard roofing" -> "Hartley Roofing" (speech recognition slips)
     conversation.setdefault("state", _blank_state())
     for k, v in _blank_state().items():
         conversation["state"].setdefault(k, v)
@@ -184,6 +285,9 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     prefix = conversation.pop("_handover_prefix", None)
     if prefix:
         reply["text"] = f"{prefix} {reply['text']}"
+    reply["text"] = _vary(reply, conversation, tenant.get("name") or "")
+    if not st.get("flow"):
+        reply["text"] = _ease_offers(reply["text"], conversation)
     reply["text"] = _tidy(reply["text"])
     _remember_topic(st, t.text)
     _save(conversation, raw, reply, dry_run)
@@ -285,6 +389,9 @@ class _Turn:
         item = None if self.state.get("_rethinking") else identity.match(self.text)
         if item:
             return self.identity_reply(item)
+        r = self.human_touch()
+        if r:
+            return r
         if self.state.get("flow") == "qualify":
             return self.flow_turn()
         self.state.pop("await_q", None)
@@ -315,6 +422,14 @@ class _Turn:
             if intent == "emergency":
                 return self.action("emergency")
             return self.start_flow(intent, "Of course, I'll get the team to call you.")
+        if _WANT_VISIT.search(self.text) and not _CANCEL.search(self.text):        # "I'd like a quote for gutter cleaning"
+            svc = understand.service_in(self.text)
+            if svc:
+                self.state["topic"] = {"service": svc, "aspect": "offer"}
+            intent = "emergency" if _EMERGENCY.search(self.text) else _SERVICE_INTENT.get(svc, "quote")
+            if intent == "emergency":
+                return self.action("emergency")
+            return self.start_flow(intent, "Of course, I can arrange that.")
         svc = understand.service_in(self.text)
         if svc and _NEED.search(self.text) and not _QUESTION.search(self.text):   # "my gutters need cleaning": a job, not a question
             self.state["offer"] = _SERVICE_INTENT.get(svc, "quote")
@@ -326,11 +441,13 @@ class _Turn:
             if last:
                 return _reply(f"Sorry, I'll say that again. {last}", "greeting")
         last = next((m["text"] for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent" and m.get("text")), "")
-        if re.search(r"anything else (i can|we can|to) help", last, re.I) and (_NO.search(self.text) or _ACK.match(self.text)) \
-                and len(self.text) < 40:   # "no" / "that's all" to "Anything else I can help with?"
-            return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting", actions=[{"type": "end"}] if self.kind == "voice" else [])
+        if re.search(r"anything else (i can|we can|to) help", last, re.I) and len(self.text) < 40:
+            if _DONE.match(self.text) or _NO.search(self.text):     # "no" / "that's all": a clear goodbye
+                return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting", actions=[{"type": "end"}] if self.kind == "voice" else [])
+            if _ACK.match(self.text):                                # "okay": not a goodbye, so don't end the call on it
+                return _reply("No problem. If anything else comes up, just say.", "greeting")
         if _ACK.match(self.text):
-            return _reply("Sure. What can I help you with: a leak, a quote, or something else?", "greeting")
+            return _reply("Sure. What can I help you with?", "greeting")
         trap = self.trap()
         if trap:
             return trap
@@ -363,7 +480,8 @@ class _Turn:
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
         if pending:
             return _reply(f"Sorry, I didn't catch that. {self.question(pending)}", "flow")
-        return _reply("Sorry, I didn't catch that. What can I help you with: a leak, a quote, or something else?", "greeting")
+        return _reply("Sorry, I didn't quite catch that. Could you say it again?" if self.kind == "voice"
+                      else "Sorry, I didn't get that. Could you put it another way?", "greeting")
 
     def multi(self, parts):
         """Two questions in one message: answer both, in order (the second can lean on the first)."""
@@ -485,6 +603,8 @@ class _Turn:
 
     def social(self, intent):
         if intent == "greeting":
+            if any(m.get("role") == "agent" for m in (self.conv.get("messages") or [])):
+                return _reply("Hi! How can I help?" if self.kind == "voice" else "Hi there! How can I help?", "greeting")
             key = self.kind if self.fields.get("business_name") else "plain"
             return _reply(self.fill(pack.tone_line(self.tenant, "greeting")[key]), "greeting")
         if intent == "goodbye":
@@ -496,10 +616,116 @@ class _Turn:
                 return self.identity_reply(item)
         return _reply(self.fill(pack.tone_line(self.tenant, "smalltalk")), "greeting")
 
+    def human_touch(self):
+        """Everyday conversation a receptionist just handles: "how are you?", "can you hear me?", "hmm", "that's
+        great", "tell me about the company", "where are you based?". Mid-way through taking details, only the
+        first three, followed by the question it was on."""
+        t = self.text.strip()
+        pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
+        again = (" " + self.question(pending)) if pending else ""
+        if _HEAR_ME.match(t):
+            yes = "Yes, I can hear you." if self.kind == "voice" else "Yes, I'm here."
+            return _reply(yes + (again or " How can I help?"), "greeting")
+        if _HOW_ARE_YOU.match(t):
+            line = self.fill(pack.tone_line(self.tenant, "smalltalk"))
+            if pending:
+                line = re.split(r"(?<=[.!])\s", line)[0] + again
+            return _reply(line, "greeting")
+        if _THINKING.match(t):
+            return _reply("No rush, take your time." + again, "greeting")
+        if pending:
+            return None
+        if _POSITIVE.match(t):
+            return _reply("Glad that helps. Is there anything else I can help with?", "greeting")
+        if _WHERE_BASED.search(t):
+            r = self.where_based()
+            if r:
+                return r
+        biz = (self.fields.get("business_name") or self.tenant.get("name") or "").strip()
+        named = bool(biz) and re.search(r"\b(tell me|know|hear|more)\b.{0,25}\babout\b", t, re.I) \
+            and re.sub(r"[^a-z]", "", biz.lower().split("&")[0].replace(" and ", " "))[:10] in re.sub(r"[^a-z]", "", t.lower())
+        if (_SERVICES_Q.search(t) and not _PRICEY.search(t)) or _ABOUT_BIZ.search(t) or named:
+            return self.about_business(services_only=bool(_SERVICES_Q.search(t)) and not (_ABOUT_BIZ.search(t) or named))
+        return None
+
+    def services_summary(self, most=None):
+        """'roof repairs, new roofs, storm damage, flat roofs, gutter cleaning, and plenty more': short enough
+        to say out loud, and covering each trade in the business's name (roofing AND guttering)."""
+        svcs = self.fields.get("services_offered") or []
+        if isinstance(svcs, str):
+            svcs = [x.strip() for x in svcs.split(",") if x.strip()]
+        names = list(dict.fromkeys(_LIST_SAY.get(x) or (pack._say(x) if x in pack.SERVICES else str(x).replace("_", " "))
+                                   for x in svcs if x))
+        if not names:
+            return ""
+        most = most or (5 if self.kind == "voice" else 7)
+        if len(names) <= most:
+            return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
+        biz = (self.fields.get("business_name") or self.tenant.get("name") or "").lower()
+        stems = [w[:-3].rstrip("t") if w.endswith("ing") else w for w in re.findall(r"[a-z]{4,}", biz)]
+        pick = []
+        for stem in stems:                              # one of each trade the business is named for
+            i = next((n for n, x in enumerate(names) if stem[:5] in x and n not in pick), None)
+            if i is not None:
+                pick.append(i)
+        pick += [n for n in range(len(names)) if n not in pick]
+        chosen = [names[n] for n in sorted(pick[:most])]
+        return ", ".join(chosen) + ", and plenty more"
+
+    def base_place(self):
+        f = self.fields
+        place = (f.get("base_location") or "").strip() if isinstance(f.get("base_location"), str) else ""
+        if not place:
+            m = re.search(r"\b(?:from|of|around) ([A-Z][A-Za-z' -]+)$", str(f.get("service_radius") or ""))
+            place = m.group(1).strip() if m else ""
+        return place
+
+    def where_based(self):
+        f, place = self.fields, self.base_place()
+        areas = f.get("service_area") or []
+        areas = [a for a in (areas if isinstance(areas, list) else str(areas).split(",")) if a and str(a).strip()]
+        areas = [str(a).strip() for a in areas if str(a).strip().lower() != place.lower()][:3]
+        m = re.match(r"\s*(\d+\s*(miles?|km|kilometres?))", str(f.get("service_radius") or ""), re.I)
+        if place:
+            text = f"We're based in {place}"
+            if m:
+                text += f" and work within about {m.group(1)} of it"
+            text += (", including " + (", ".join(areas[:-1]) + " and " + areas[-1] if len(areas) > 1 else areas[0])) if areas else ""
+            return _reply(text + ". Whereabouts are you?", "fact", sources=["profile"])
+        if f.get("address"):
+            return _reply(self.fill("We're based at {address}."), "fact", sources=["profile.address"])
+        if areas:
+            return _reply("We cover " + ", ".join(areas[:-1]) + " and " + areas[-1] + ". Whereabouts are you?", "fact", sources=["profile"])
+        return None
+
+    def about_business(self, services_only=False):
+        """A short, true introduction to the business, from its profile."""
+        f = self.fields
+        biz = (f.get("business_name") or self.tenant.get("name") or "").strip()
+        svcs = self.services_summary()
+        if services_only:
+            if not svcs:
+                return None
+            return _reply(f"We do {svcs}. What do you need help with?", "fact", sources=["profile.services_offered"])
+        if not (biz or svcs):
+            return None
+        place, years = self.base_place(), str(f.get("years_in_business") or "").strip()
+        text = f"We're {biz}" if biz else "We're a local business"
+        text += f", based in {place}." if place else "."
+        if years:
+            text += f" We've been doing this for {years} years." if years.isdigit() else f" We've been in business for {years}."
+        if svcs:
+            text += f" We do {svcs}."
+        return _reply(text + " What can we help you with?", "fact", sources=["profile"])
+
     def identity_reply(self, item):
         """The assistant answering about itself (app/identity.py). Mid-way through taking details, it answers
         and then asks the question it was on again."""
         text = identity.render(item, self.tenant, business_name=self.fields.get("business_name"))
+        if item["key"] == "assistant_name" and not identity.assistant_name(self.tenant) and re.search(r"\bname\b", self.text, re.I):
+            biz = self.fields.get("business_name") or self.tenant.get("name")
+            text = (f"I don't have a name of my own, I'm just the virtual assistant here at {biz}. How can I help?" if biz
+                    else "I don't have a name of my own, I'm just the virtual assistant. How can I help?")
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
         if pending:
             text = f"{text} {self.question(pending)}"
