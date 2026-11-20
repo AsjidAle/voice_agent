@@ -31,8 +31,8 @@ GREETING = {
     "chat": "Hi, I'm the virtual assistant for {business_name}. How can I help today?",
     "plain": "Hi, I'm the virtual assistant. How can I help today?",
 }
-FALLBACK = "I'm not sure on that one, and I'd rather not guess. I can take your details so the team can call you back."
-FALLBACK_REPEAT = "Sorry, I can't answer that one. Shall I take your name and number so the team can call you back?"
+FALLBACK = "I don't have that information, and I'd rather not guess. Would you like someone from the team to call you back with the answer?"
+FALLBACK_REPEAT = "Sorry, I can't answer that one. Would you like someone from the team to call you back about it?"
 FILLER = ["Okay.", "Sure.", "Right, okay."]
 GOODBYE = "Thanks for getting in touch. Have a good day!"
 SMALLTALK = "I'm doing well, thanks. How can I help with your roof or {v_gutters} today?"
@@ -52,7 +52,7 @@ TONES = {
                      "chat": "Welcome to {business_name}. I'm the virtual assistant. "
                              "Is this about a leak, a {v_quote}, or something else?",
                      "plain": "Welcome. I'm the virtual assistant. Is this about a leak, a {v_quote}, or something else?"},
-        "fallback": "I don't have that information to hand. I can take your details and arrange a call back from the team.",
+        "fallback": "I don't have that information to hand. Would you like someone from the team to call you back with the answer?",
         "filler": ["Certainly.", "Of course.", "I see."],
         "goodbye": "Thank you for contacting us. Goodbye.",
         "smalltalk": "Thank you for asking. How can I help with your roof or {v_gutters} today?"},
@@ -64,7 +64,7 @@ TONES = {
                      "chat": "Hello, I'm the virtual assistant for {business_name}, and I'm here to help. "
                              "Is it a leak, a {v_quote}, or something else?",
                      "plain": "Hello, I'm the virtual assistant, and I'm here to help. Is it a leak, a {v_quote}, or something else?"},
-        "fallback": "That's a good question, and I'd rather not guess. I can take your details so the team can call you back.",
+        "fallback": "That's a good question, and I'd rather not guess. Would you like someone from the team to call you back with the answer?",
         "filler": ["Okay.", "Alright.", "I see."],
         "goodbye": "Thanks for getting in touch. Take care.",
         "smalltalk": "I'm well, thank you. How can I help with your roof or {v_gutters} today?"},
@@ -76,7 +76,7 @@ TONES = {
                      "chat": "Hi there! I'm the virtual assistant for {business_name}. "
                              "Is it a leak, a {v_quote}, or something else?",
                      "plain": "Hi there! I'm the virtual assistant. Is it a leak, a {v_quote}, or something else?"},
-        "fallback": "Great question! I don't want to guess, so I can take your details and have the team call you back.",
+        "fallback": "Great question! I don't want to guess, so would you like someone from the team to call you back with the answer?",
         "filler": ["Sure thing!", "Okay!", "Right!"],
         "goodbye": "Thanks so much for getting in touch. Have a great day!",
         "smalltalk": "I'm great, thanks for asking! How can I help with your roof or {v_gutters} today?"},
@@ -191,7 +191,7 @@ INTENTS = {
     },
     "sales_spam": {
         "action": True,
-        "keywords": [r"\b(seo|marketing agency|web ?design|leads for (roofers|you)|google ranking|advertis|supplier|wholesale|partnership|sponsor)\b",
+        "keywords": [r"\b(seo|marketing agency|web ?design|leads for (roofers|you)|google ranking|advertis|supplier|wholesale|partnership|sponsor(ship)? (deal|opportunit\w*|package))\b",
                      r"\bwe (help|work with) (roofers|roofing companies|contractors)\b"],
         "examples": ["We do SEO for roofers", "I'm calling from a marketing agency", "We supply roofing materials",
                      "Would you like more leads for your business?", "I'd like to offer you our services"],
@@ -624,13 +624,13 @@ _GENERAL = [
        "Only your insurer can decide what's covered, so it's best to check your policy with them. "
        "I can take your details so the team can arrange an inspection."),
     _e("existing_job", "existing_job", ["When are you starting my job?", "I have a question about my booking"],
-       "I can't see job details, but I can take a message and have the office get back to you. Can I take your name?"),
+       "I can't see job details from here, but I can have the office call you back about your job. Can I take your name?"),
     _e("complaint", "warranty_complaint", ["I want to make a complaint", "My new roof is leaking"],
        "I'm sorry to hear that. Let me take your details so the team can look into it as a priority."),
     _e("hiring", "hiring", ["Are you hiring?", "Do you have any vacancies?"],
-       "Thanks for your interest. I can take your name and number and pass them to the team."),
+       "Thanks for your interest. I'll pass your name and number to the team so they can get in touch."),
     _e("sales", "sales_spam", ["I'd like to offer you our services", "We do marketing for roofers"],
-       "Thanks. I can take a short message for the team."),
+       "Thanks. I'll pass your details to the team, and they'll be in touch if it's of interest."),
 ]
 
 PACK = _FACTS + _SERVICES + _PRICES + _GENERAL

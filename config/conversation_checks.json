@@ -829,6 +829,142 @@
      ]
     }
    ]
+  },
+  {
+   "name": "an answer it doesn't have offers a clear call back, and yes starts it",
+   "turns": [
+    {
+     "say": "What colour is the owner's car?",
+     "says": [
+      "call you back"
+     ],
+     "never": [
+      "take a message",
+      "message for the team",
+      "take your details so"
+     ]
+    },
+    {
+     "say": "yes",
+     "path": [
+      "flow"
+     ],
+     "says": [
+      "name"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "a second unknown question is never 'As I mentioned' or cut off",
+   "turns": [
+    {
+     "say": "What's your VAT number?",
+     "never": [
+      "take a message"
+     ]
+    },
+    {
+     "say": "Who owns the company?",
+     "never": [
+      "As I mentioned",
+      ", so"
+     ],
+     "not_same_as_previous": true
+    }
+   ]
+  },
+  {
+   "name": "existing job and sales pitches: no vague 'take a message'",
+   "turns": [
+    {
+     "say": "When are you starting my job?",
+     "never": [
+      "take a message"
+     ],
+     "says": [
+      "call you back"
+     ]
+    },
+    {
+     "say": "We do marketing for roofers, I'd like to offer you our services",
+     "never": [
+      "take a short message",
+      "take a message"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "asking for a person on a call it can't put through: a clear call back offer",
+   "channel": "voice",
+   "turns": [
+    {
+     "say": "Can I speak to a real person?",
+     "never": [
+      "take a message"
+     ],
+     "says": [
+      "call you back",
+      "put you through"
+     ]
+    },
+    {
+     "say": "yes",
+     "path": [
+      "flow",
+      "forward"
+     ],
+     "not_path": [
+      "fallback"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the assistant's name: never 'I don't have a name', and a nickname is accepted",
+   "turns": [
+    {
+     "say": "What is your name?",
+     "never": [
+      "don't have a name",
+      "name of my own"
+     ],
+     "path": [
+      "identity"
+     ]
+    },
+    {
+     "say": "Can I call you Katie?",
+     "says": [
+      "Katie"
+     ],
+     "path": [
+      "identity"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "asked its name while taking details: one question at a time",
+   "turns": [
+    {
+     "say": "I need a quote for gutter cleaning",
+     "path": [
+      "flow"
+     ]
+    },
+    {
+     "say": "What's your name?",
+     "says": [
+      "your name"
+     ],
+     "never": [
+      "What can I do for you",
+      "How can I help"
+     ]
+    }
+   ]
   }
  ]
 }

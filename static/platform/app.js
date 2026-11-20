@@ -616,8 +616,7 @@
     var who = me && (me.name || (me.email || "").split("@")[0]);
     main.appendChild(h("div.ovp", h("div.ov-hero",
       h("div", h("h1", hello + (who ? ", " + who.charAt(0).toUpperCase() + who.slice(1) : "")),
-        h("p.muted", new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) + " · the last 30 days across every business")),
-      h("span.live-pill", h("i"), "Live data")), box));
+        h("p.muted", new Date().toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" }) + " · the last 30 days across every business"))), box));
     Promise.all([api("GET", "/api/platform/overview"), api("GET", "/api/platform/insights")]).then(function (res) {
       var d = res[0], x = res[1], r = x.revenue, cmp = x.compare;
       clear(box);

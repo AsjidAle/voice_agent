@@ -33,6 +33,32 @@ def _region(tenant_id):
     return t.get("region") or "uk"
 
 
+# Pack answers reworded since they were copied into businesses' answer banks: old wording -> new. Only entries the
+# owner hasn't edited (source "pack") are touched; their recorded audio is dropped so it's made again.
+_REWORDED = {
+    "I can't see job details, but I can take a message and have the office get back to you. Can I take your name?":
+        "I can't see job details from here, but I can have the office call you back about your job. Can I take your name?",
+    "Thanks. I can take a short message for the team.":
+        "Thanks. I'll pass your details to the team, and they'll be in touch if it's of interest.",
+    "Thanks for your interest. I can take your name and number and pass them to the team.":
+        "Thanks for your interest. I'll pass your name and number to the team so they can get in touch.",
+}
+
+
+def refresh_reworded():
+    """Startup: bring stored pack answers up to the current wording. -> entries changed."""
+    n = 0
+    tenants = set()
+    for old, new in _REWORDED.items():
+        for d in db.answer_bank.find({"source": "pack", "answer": old}, {"tenant_id": 1}):
+            db.answer_bank.update_one({"_id": d["_id"]}, {"$set": {"answer": new, "audio": {}, "updated_at": db.now()}})
+            tenants.add(d["tenant_id"])
+            n += 1
+    for tid in tenants:
+        invalidate(tid)
+    return n
+
+
 def rebuild_bank(tenant_id):
     """(Re)generate pack entries from the profile; keep owner edits and statuses. -> entries changed."""
     fields, region, mine = profile_fields(tenant_id), _region(tenant_id), owner_set(tenant_id)

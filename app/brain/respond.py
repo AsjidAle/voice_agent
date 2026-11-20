@@ -206,9 +206,12 @@ _LIST_SAY = {"roof_repair": "roof repairs", "reroof": "new roofs", "storm_insura
              "roofline": "fascias and soffits", "chimney": "chimney work", "skylights": "skylights", "roof_inspection": "roof inspections",
              "roof_cleaning": "roof cleaning", "gutter_cleaning": "gutter cleaning", "gutter_repair": "gutter repairs",
              "gutter_install": "new gutters", "gutter_guards": "gutter guards", "downpipes": "downpipes"}
+_NICKNAME = re.compile(r"\b(?:can|could|may|shall) i call you ([A-Za-z][a-z'-]{1,20})\b", re.I)
+_NOT_NICK = {"back", "later", "tomorrow", "now", "again", "today", "tonight", "something", "anything", "that", "it", "this"}
+_UNKNOWN_OFFER = "Would you like someone from the team to call you back about it?"
 # said again, a fallback is reworded rather than repeated word for word
-_FALLBACK_ALTS = ["I'd rather not guess on that one. The team will know, so shall I take your details and have them call you back?",
-                  "That's one for the team, I'm afraid. If you like, I'll take your name and number so they can call you back.",
+_FALLBACK_ALTS = ["I'd rather not guess on that one, but the team will know. Would you like one of them to call you back?",
+                  "That's one for the team, I'm afraid. Shall I arrange for someone to call you back about it?",
                   "I don't have that to hand. Can I get someone from the team to give you a call about it?"]
 
 
@@ -266,7 +269,7 @@ def _vary(reply, conv, business_name=""):
     if not text or text not in recent:
         return text
     path = reply.get("path")
-    if path == "fallback":
+    if path == "fallback" or text.endswith(_UNKNOWN_OFFER):   # another question it can't answer: never "As I mentioned"
         alt = next((a for a in _FALLBACK_ALTS if a not in recent), None)
         return alt or text
     if path == "identity":
@@ -289,7 +292,7 @@ def _ease_offers(text, conv):
     if not any(_OFFER_TAIL.search(r) for r in recent):
         return text
     trimmed = _OFFER_TAIL.sub("", text).strip()
-    return trimmed if len(trimmed) > 15 else text
+    return trimmed if len(trimmed) > 15 and trimmed[-1] in ".!?" else text   # never leave "…, so" hanging
 
 # ---------- conversations ----------
 
@@ -396,7 +399,7 @@ def respond(tenant, conversation, text, channel, dry_run=False):
         reply["text"] = _ease_offers(reply["text"], conversation)
     if st.get("no_offer") and not st.get("flow"):   # they said they don't want a quote or a call: answer, don't sell
         trimmed = _OFFER_TAIL.sub("", reply.get("text") or "").strip()
-        if len(trimmed) > 15 and trimmed != reply["text"]:
+        if len(trimmed) > 15 and trimmed != reply["text"] and trimmed[-1] in ".!?":
             reply["text"], st["offer"] = trimmed, None
     reply["text"] = _tidy(reply["text"])
     _remember_topic(st, t.text)
@@ -1133,7 +1136,7 @@ class _Turn:
         if pending:
             return _reply(f"{text} {self.question(pending)}", "fact")
         self.state["offer"] = "human"
-        return _reply(f"{text} I can ask the team to call you back about it, if you like?", "fact", sources=[f"facts.{topic['key']}"])
+        return _reply(f"{text} {_UNKNOWN_OFFER}", "fact", sources=[f"facts.{topic['key']}"])
 
     def service_named(self):
         """They named a service the business has an approved answer for, in words nothing else matched
@@ -1239,12 +1242,17 @@ class _Turn:
         """The assistant answering about itself (app/identity.py). Mid-way through taking details, it answers
         and then asks the question it was on again."""
         text = identity.render(item, self.tenant, business_name=self.fields.get("business_name"))
-        if item["key"] == "assistant_name" and not identity.assistant_name(self.tenant) and re.search(r"\bname\b", self.text, re.I):
-            biz = self.fields.get("business_name") or self.tenant.get("name")
-            text = (f"I don't have a name of my own, I'm just the virtual assistant here at {biz}. How can I help?" if biz
-                    else "I don't have a name of my own, I'm just the virtual assistant. How can I help?")
+        if item["key"] == "assistant_name":
+            nick = _NICKNAME.search(self.text)
+            if nick and nick.group(1).lower() not in _NOT_NICK:   # "Can I call you Katie?": a receptionist just goes with it
+                text = f"Of course, {nick.group(1).capitalize()} is fine by me. How can I help today?"
+            elif not identity.assistant_name(self.tenant):        # no name set: say what it is, never "I don't have a name"
+                biz = self.fields.get("business_name") or self.tenant.get("name")
+                text = (f"I'm the virtual assistant for {biz}, here to help with your enquiry. What can I do for you today?" if biz
+                        else "I'm the virtual assistant here, ready to help with your enquiry. What can I do for you today?")
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
-        if pending:
+        if pending:   # one question at a time: "What can I do for you today?" gives way to the one it was asking
+            text = re.sub(r"\s+(how can i help|what can i do for you)[^.?!]*\?\s*$", "", text, flags=re.I)
             text = f"{text} {self.question(pending)}"
         return _reply(text, "identity", sources=[f"identity.{item['key']}"])
 
@@ -1576,7 +1584,9 @@ class _Turn:
             if fw["decision"] == "forward":
                 return self.forward_reply("Of course, I'll put you through now.", fw)
             if self.state["human_requests"] < 2:
-                return _reply("Sure. What's it about? I may be able to help, or I can take a message for the team.", "flow")
+                self.state["offer"] = "human"   # "yes" starts taking details for the call back
+                return _reply("I can't put you through right now, but I can have someone from the team call you back. "
+                              "Would you like that? Or tell me what it's about and I may be able to help.", "flow")
         elif handover.enabled(self.tenant):
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", {**fw, "reason": fw["reason"] + " (chat: handover)"},
@@ -1984,7 +1994,7 @@ class _Turn:
         if st.get("intent") == "sales_spam":
             self.notify(f"Message: {summary}", summary, lead, sms=False)
             self.conv["outcome"] = "message"
-            text = f"{thanks} I'll pass your message on to the team."
+            text = f"{thanks} I've passed your details on to the team."
         elif self.same_as_done(lead):           # "yes" again after it was passed on: no second, identical lead
             text = f"{thanks} Your details are already with the team, so they'll be in touch."
         else:
