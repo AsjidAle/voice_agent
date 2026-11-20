@@ -100,9 +100,12 @@ Discounts are only recorded on `tenant.billing.discount`; credits stay in the le
 ### Paddle (Billing, API v1)
 
 How it works in this app:
-- **Checkout:** we create a Paddle transaction and send the owner to our own page, `https://<PUBLIC_URL>/pay?_ptxn=txn_…`.
-  That page loads Paddle.js with `PADDLE_CLIENT_TOKEN`, and Paddle.js opens Paddle's checkout over it. After paying, the
-  owner returns to Plan & billing. If they close the checkout, they go back too.
+- **Checkout:** we create a Paddle transaction, already linked to the business's Paddle customer (owner's email) and,
+  when the profile address has a UK postcode or US ZIP, its address. The owner goes to our own checkout page,
+  `https://<PUBLIC_URL>/checkout/txn_…`: our order summary on the left and Paddle's card form inline on the right
+  (Paddle.js runs only on that page, never in the dashboard). With the customer and address attached, Paddle skips its
+  email/country step. Our prices are created with quantity fixed at 1, so there's no quantity stepper. Paddle's default
+  payment link, `https://<PUBLIC_URL>/pay`, also used in its abandoned-checkout emails, redirects to the same page.
 - **Products and prices:** created in Paddle on the fly when a plan has no Paddle price id. You can also paste your own
   `pri_…` ids in the platform admin's plan editor.
 - **Customer portal:** `POST /customers/{id}/portal-sessions`. Cancelling takes effect at the next billing period.
@@ -311,7 +314,8 @@ logins, keys, products, webhooks and settings.
 2. **Client-side token:** go to **Paddle > Developer tools > Authentication** (also shown as *My account > Settings >
    Authentication*), open **Client-side tokens**, choose **New**, and copy the `test_…` token.
 3. **API key:** in the same place, open **API keys** and choose **New API key**. Give it read and write access to:
-   **Products, Prices, Discounts, Transactions, Customers, Customer portal sessions, Subscriptions**. Copy the key; it's only
+   **Products, Prices, Discounts, Transactions, Customers, Addresses, Customer portal sessions, Subscriptions**.
+   (Customers and Addresses let checkout open straight on the card details, without asking for email and country.) Copy the key; it's only
    shown once.
 4. **Default payment link:** go to **Paddle > Checkout > Checkout configuration**, find **Default payment link** and enter
    `https://<your PUBLIC_URL>/pay`. Paddle refuses to create any transaction until this is set. The sandbox doesn't need a
@@ -336,7 +340,9 @@ logins, keys, products, webhooks and settings.
 8. **Test it end to end:**
    - Sign up a test business at `/signup`, open **Plan & billing** and choose a plan. You land on `/pay` and Paddle's
      checkout opens.
-   - Pay with Paddle's test card **4242 4242 4242 4242**, any future expiry date and CVC **100**.
+   - Pay with Paddle's test card **4242 4242 4242 4242**, any name, any future expiry date and any 3-digit CVC (e.g. **100**).
+     Other sandbox cards: **4000 0000 0000 0002** is declined, **4000 0038 0000 0446** asks for 3D Secure, and
+     **4000 0027 6000 3184** pays once and then declines (handy for testing a failed renewal).
    - Check that you return to Plan & billing and the plan shows **Active**, or **Trialing** with a trial. That only happens
      once the webhook has arrived, which can take a few seconds.
    - In the platform admin's **Audit log** and the organisation's billing details you should see the subscription. In

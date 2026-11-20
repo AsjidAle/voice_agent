@@ -137,6 +137,8 @@ def apply_event(provider_name, ev):
         sets.update({"billing.status": "canceled", "billing.cancel_at_period_end": False, "billing.discount": None})
     elif kind == "payment.succeeded":
         sets["billing.last_payment_at"] = db.now()
+        if not b.get("subscribed_at"):
+            sets["billing.subscribed_at"] = db.now()
         if b.get("status") in ("past_due", "none", "canceled") and not stale:
             sets["billing.status"] = "active"
     elif kind == "payment.failed":
@@ -256,6 +258,10 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
         return {"activated": True}
     log_event(tenant["_id"], "checkout.started", prov.name, {"plan_id": plan_id, "interval": interval,
                                                              "coupon": (coupon or {}).get("code")})
+    if res.get("pending"):   # our checkout page shows this plan's summary for the transaction
+        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"billing.pending_checkout": {
+            **res["pending"], "plan_id": plan["_id"], "interval": interval, "currency": plan.get("currency") or cur,
+            "at": db.now()}}})
     return {"url": res["url"]}
 
 
@@ -468,6 +474,8 @@ def owner_view(t):
     d = b.get("discount")
     if d and d.get("ends_at") and d["ends_at"] < db.now():
         d = None
+    sub_at = b.get("subscribed_at") or b.get("last_payment_at") or b.get("trial_started_at") or t.get("created_at")
+    sub_str = sub_at.isoformat() if hasattr(sub_at, "isoformat") else (str(sub_at) if sub_at else None)
     return {"plan": shown, "status": st, "trial_ends_at": b.get("trial_ends_at") if st == "trialing" else None,
             "current_period_end": b.get("current_period_end"), "cancel_at_period_end": bool(b.get("cancel_at_period_end")),
             "interval": b.get("interval"), "provider": b.get("provider") or prov.name,
@@ -479,7 +487,7 @@ def owner_view(t):
             "live": entitlements.can_go_live(t),
             "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,
             "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
-            "pause_months": list(PAUSE_MONTHS)}
+            "pause_months": list(PAUSE_MONTHS), "subscribed_at": sub_str}
 
 
 def mrr():

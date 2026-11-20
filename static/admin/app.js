@@ -5108,11 +5108,15 @@
         null);
       box.appendChild(h("div.bill-top",
         h("section.card.bill-plan",
-          h("div.spread", h("div", h("span.muted.small", "Current plan"), h("h2.bill-name", b.needs_card ? "No plan yet" : (b.plan && b.plan.name) || "No plan")),
+          h("div.spread", h("div", h("span.muted.small", "Current plan"),
+            h("div.row", { style: "gap:8px;align-items:center" },
+              h("h2.bill-name", b.needs_card ? "No plan yet" : (b.plan && b.plan.name) || "No plan"),
+              !b.needs_card && b.plan && b.plan.id === "business" ? h("span.badge.ok", { style: "font-size:11px;font-weight:600" }, "All features unlocked") : null)),
             h("div.row", h("span.status-pill." + st[1], st[0]),
               (b.status === "active" || b.status === "trialing" || b.status === "past_due" || b.status === "paused")
                 ? h("button.icon-btn.manage-plan", { type: "button", "aria-label": "Manage plan", title: "Manage plan", onclick: function () { managePlan(b, draw); } }, icon("gear", 18)) : null)),
           b.needs_card ? h("p.muted.small", "You're testing for free. Choose a plan below to put your assistant live on your website.") : null,
+          !b.needs_card && b.plan && b.plan.id === "business" ? h("p.muted.small", "You're on our most complete tier with live phone calls, voice cloning, and custom chat memory.") : null,
           !b.needs_card && b.plan && b.plan.price ? h("p.bill-price", money(b.plan.price[b.interval || "month"], b.plan.currency), h("span.muted", " / " + (b.interval === "year" ? "year" : "month"))) : null,
           h("p.muted.small", b.pause ? (new Date(b.pause.starts_at) > new Date()
               ? "Pauses on " + day(b.pause.starts_at) + " and restarts on " + day(b.pause.resumes_at) + ". Nothing is charged while paused."
@@ -5141,22 +5145,93 @@
         return h("button", { type: "button", "aria-pressed": String(interval === o[0]), onclick: function () { interval = o[0]; draw(b); } }, o[1],
           o[0] === "year" ? h("span.save", "2 months free") : null);
       }));
+      var currentPlanId = b.plan && b.plan.id;
+      var hasActivePlan = !b.needs_card && b.status !== "none" && b.status !== "canceled" && b.status !== "pending" && !!currentPlanId;
+      function planTier(p) {
+        if (!p) return 0;
+        if (p.contact_sales || p.id === "enterprise") return 99;
+        if (p.sort != null) return p.sort;
+        if (p.id === "starter") return 1;
+        if (p.id === "pro") return 2;
+        if (p.id === "business") return 3;
+        return (p.price && p.price.month) || 0;
+      }
+      var currentTier = hasActivePlan ? planTier(b.plan) : 0;
+      var daysSinceBought = null;
+      if (hasActivePlan && b.subscribed_at) {
+        var subTime = new Date(b.subscribed_at).getTime();
+        if (!isNaN(subTime)) daysSinceBought = Math.max(0, Math.floor((Date.now() - subTime) / 864e5));
+      }
+      var nextUpgrades = hasActivePlan ? b.plans.filter(function (x) {
+        return !x.contact_sales && x.id !== "enterprise" && planTier(x) > currentTier;
+      }).sort(function (a, b) { return planTier(a) - planTier(b); }) : [];
+      var nextUpgradePlan = nextUpgrades.length ? nextUpgrades[0] : null;
+      var showUpgradeBadge = hasActivePlan && nextUpgradePlan && (daysSinceBought === null || daysSinceBought <= 7);
+
       box.appendChild(h("div.plans-head", h("h2", "Plans"), h("div.row", seg, h("div.code-box", codeIn, codeBtn), codeMsg)));
       box.appendChild(h("div.plans", b.plans.map(function (p) {
-        var current = b.plan && b.plan.id === p.id && b.status !== "canceled" && b.status !== "none" && b.status !== "pending";
-        var price = p.price && p.price[interval];
-        var btn = p.contact_sales ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
-          : h("button.btn.block" + (p.highlighted && !current ? ".primary" : ""), { type: "button", disabled: current || !b.can_checkout, onclick: function (e) {
-            planPick(true);
-            busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
-              if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
-            }));
-          } }, b.needs_card ? "Choose " + p.name : current ? "Your plan" : b.status === "trialing" || b.status === "none" || b.status === "canceled" ? "Choose " + p.name : "Switch to " + p.name);
+        var current = hasActivePlan && currentPlanId === p.id;
+        var pTier = planTier(p);
+        var isEnterprise = !!p.contact_sales || p.id === "enterprise";
+        var isNextUpgrade = showUpgradeBadge && nextUpgradePlan && p.id === nextUpgradePlan.id;
+        var isBusiness = p.id === "business";
         var picked = pick && pick.plan === p.id && !current;
-        return h("article.plan" + (p.highlighted || picked ? ".hl" : "") + (current ? ".current" : ""),
-          picked ? h("span.plan-badge", "Your pick") : p.highlighted ? h("span.plan-badge", "Most popular") : null,
+
+        var badge = null;
+        var cardClass = "article.plan";
+        if (current) {
+          cardClass += ".current";
+          if (isBusiness) {
+            cardClass += ".vip-current";
+            badge = h("span.plan-badge.vip", "Top tier · Active");
+          } else {
+            badge = h("span.plan-badge.current-badge", "Your plan");
+          }
+        } else if (picked) {
+          cardClass += ".hl";
+          badge = h("span.plan-badge", "Your pick");
+        } else if (!hasActivePlan) {
+          if (p.highlighted && !isEnterprise) {
+            cardClass += ".hl";
+            badge = h("span.plan-badge", "Most popular");
+          }
+        } else {
+          if (isNextUpgrade) {
+            cardClass += ".hl";
+            badge = h("span.plan-badge.upgrade", "Most popular upgrade");
+          }
+        }
+
+        var price = p.price && p.price[interval];
+        var btnText = b.needs_card
+          ? "Choose " + p.name
+          : current
+            ? (isBusiness ? "Active · Top tier" : "Your plan")
+            : (hasActivePlan && pTier > currentTier)
+              ? "Upgrade to " + p.name
+              : (hasActivePlan && pTier < currentTier)
+                ? "Switch to " + p.name
+                : b.status === "trialing" || b.status === "none" || b.status === "canceled"
+                  ? "Choose " + p.name
+                  : "Switch to " + p.name;
+
+        var btn = isEnterprise
+          ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
+          : h("button.btn.block" + ((isNextUpgrade || (p.highlighted && !hasActivePlan)) && !current ? ".primary" : ""), {
+              type: "button",
+              disabled: current || !b.can_checkout,
+              onclick: function (e) {
+                planPick(true);
+                busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: p.id, interval: interval, coupon: coupon }).then(function (r) {
+                  if (r.url) location.href = r.url; else { toast("You're now on " + p.name); load(); refreshMe().catch(function () {}); }
+                }));
+              }
+            }, btnText);
+
+        return h(cardClass,
+          badge,
           h("h3", p.name), h("p.muted.small.plan-tag", p.tagline || ""),
-          h("div.plan-price", p.contact_sales ? h("b", "Custom") : [
+          h("div.plan-price", isEnterprise ? h("b", "Custom") : [
             interval === "year" && p.price && p.price.month * 12 > price ? h("s.plan-was", { "aria-label": "was " + money(p.price.month * 12, p.currency) }, money(p.price.month * 12, p.currency)) : null,
             h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month"),
             interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null,

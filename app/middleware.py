@@ -138,7 +138,7 @@ class SecurityHeaders:
             if path != "/":   # the landing page sets its own short public cache (app/api/landing.py)
                 # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache
                 extra.append((b"cache-control", b"no-cache"))
-        elif path == "/pay":
+        elif path == "/pay" or path.startswith("/checkout/"):
             extra += [(b"content-security-policy", _PAY_CSP.encode()), (b"x-frame-options", b"DENY")]
         elif path.startswith("/demo"):
             extra.append((b"content-security-policy", b"frame-ancestors 'self'"))

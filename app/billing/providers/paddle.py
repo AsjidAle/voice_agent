@@ -15,12 +15,14 @@ import json
 import math
 import time
 from datetime import datetime
+from urllib.parse import quote
 
 from ... import config, db
 from .. import store
 from . import Provider, ProviderError, WebhookError, http, signed
 
 TOLERANCE_S = 300
+_COUNTRY = {"uk": "GB", "us": "US"}      # business region -> the country on its Paddle address
 STATUS = {"active": "active", "trialing": "trialing", "past_due": "past_due", "paused": "paused", "canceled": "canceled"}
 
 
@@ -62,6 +64,7 @@ class Paddle(Provider):
             store.plans.update_one({"_id": plan["_id"]}, {"$set": {"provider_auto.paddle.product": product}})
         body = {"product_id": product, "description": f"{plan['name']} ({interval}ly)",
                 "unit_price": {"amount": str(amount), "currency_code": cur},
+                "quantity": {"minimum": 1, "maximum": 1},          # one plan per business: no quantity stepper
                 "billing_cycle": {"interval": interval, "frequency": 1}, "custom_data": {"plan_id": plan["_id"]}}
         if trial_days:
             body["trial_period"] = {"interval": "day", "frequency": int(trial_days)}
@@ -95,6 +98,40 @@ class Paddle(Provider):
         body = self._discount_body(c)
         return {"discount": self._call("POST", "/discounts", body)["id"]} if body else None
 
+    def _prefill(self, tenant):
+        """The Paddle customer and address for this business, so checkout opens straight on the card details
+        instead of asking for an email and country we already have. -> (customer_id, address_id); either may be
+        None (no email, a country checkout needs a postcode for and we have none, or the API key lacks the
+        customer / address permissions); checkout then simply asks for what's missing."""
+        email = tenant.get("_owner_email")
+        cid = (tenant.get("billing") or {}).get("customer_id")
+        try:
+            if not cid and email:
+                found = self._call("GET", "/customers?email=" + quote(email))
+                cid = found[0]["id"] if isinstance(found, list) and found else \
+                    self._call("POST", "/customers", {"email": email, "name": tenant.get("name") or None,
+                                                      "custom_data": {"tenant_id": tenant["_id"]}})["id"]
+            if not cid:
+                return None, None
+            country = _COUNTRY.get(tenant.get("region") or "")
+            if not country:
+                return cid, None
+            from ...brain.bank import profile_fields
+            from ...industry import roofing_guttering as pack
+            f = profile_fields(tenant["_id"])
+            postcode = pack.find_postcode(" ".join(str(f.get(k) or "") for k in ("address", "postcode")), tenant.get("region") or "uk")
+            if not postcode:
+                return cid, None
+            norm = lambda v: (v or "").replace(" ", "").upper()
+            have = self._call("GET", f"/customers/{cid}/addresses?status=active")
+            aid = next((a["id"] for a in have if a.get("country_code") == country and norm(a.get("postal_code")) == norm(postcode)), None) \
+                if isinstance(have, list) else None
+            if not aid:
+                aid = self._call("POST", f"/customers/{cid}/addresses", {"country_code": country, "postal_code": postcode})["id"]
+            return cid, aid
+        except (ProviderError, KeyError, IndexError, TypeError):
+            return cid, None
+
     def create_checkout(self, tenant, plan, interval, coupon=None):
         b, tid = tenant.get("billing") or {}, tenant["_id"]
         extra = int(coupon["value"]) if coupon and coupon.get("kind") == "trial_days" else 0
@@ -107,8 +144,11 @@ class Paddle(Provider):
                 "checkout": {"url": f"{config.PUBLIC_URL.rstrip('/')}/pay"},   # our page with Paddle.js
                 "custom_data": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
                                 "coupon_code": (coupon or {}).get("code")}}
-        if b.get("customer_id"):
-            body["customer_id"] = b["customer_id"]
+        cid, aid = self._prefill(tenant)
+        if cid:
+            body["customer_id"] = cid
+            if aid:
+                body["address_id"] = aid
         if coupon and not trial:
             if coupon.get("ephemeral"):
                 body["discount_id"] = self._call("POST", "/discounts", self._discount_body(coupon, plan.get("currency")))["id"]
@@ -119,11 +159,12 @@ class Paddle(Provider):
                     store.coupons.update_one({"_id": coupon["_id"]}, {"$set": {"provider_ids.paddle": ids}})
                 body["discount_id"] = ids["discount"]
         t = self._call("POST", "/transactions", body)
-        url = (t.get("checkout") or {}).get("url")
-        if not url:
+        if not (t.get("checkout") or {}).get("url") or not t.get("id"):
             raise ProviderError("Paddle didn't return a checkout link. Set a default payment link in Paddle > Checkout > "
                                 "Checkout configuration, and (live) get this domain approved.")
-        return {"url": url}
+        # our own checkout page (/checkout/<txn>): our order summary with Paddle's card form inline
+        return {"url": f"{config.PUBLIC_URL.rstrip('/')}/checkout/{t['id']}",
+                "pending": {"transaction_id": t["id"], "customer_id": cid, "address_id": aid}}
 
     def change_plan(self, tenant, plan, interval):
         self._call("PATCH", f"/subscriptions/{tenant['billing']['subscription_id']}",
