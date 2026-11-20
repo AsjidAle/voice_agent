@@ -1426,7 +1426,7 @@
 
   /** Office hours: a day-by-day summary with an "Edit hours" popup (the same weekly editor as online booking). */
   function hoursField(def, field, onSaved) {
-    var wrap = h("div.field.hours-field"), body = h("div.hours-sum", h("span.muted.small", "Loading…"));
+    var wrap = h("div.field.hours-field"), body = h("div.hours-sum", skWrap(h("div.row", { style: "padding:6px 0;gap:8px" }, sk("80px", 22, "bubble"), sk("140px", 22, "bubble"))));
     var head = fieldHead({ label: def.label }, field, "pf-office_hours");
     wrap.appendChild(head);
     wrap.appendChild(body);
@@ -2230,6 +2230,22 @@
           }))),
       h("div.sticky-save", sk("90px", 12), sk("110px", 36, "bubble"))));
   }
+  function skAgenda() {
+    var items = [];
+    for (var i = 0; i < 10; i++) {
+      items.push(h("li",
+        h("div.ag-day", sk(["105px", "95px", "115px", "90px"][i % 4], 14)),
+        h("div.ag-chips",
+          sk(["140px", "160px", "120px", "150px"][i % 4], 24, "bubble"),
+          i % 3 === 0 ? sk("110px", 24, "bubble") : null)));
+    }
+    return skWrap(h("div.card",
+      h("div.card-head",
+        h("div.grow", sk("160px", 18), h("div.sk-sub", sk("50%", 11))),
+        h("div.legend", { style: "display:flex;gap:6px" },
+          sk("55px", 22, "bubble"), sk("65px", 22, "bubble"), sk("60px", 22, "bubble"), sk("120px", 22, "bubble"))),
+      h("ul.agenda", items)));
+  }
   function skBookings() {
     return skWrap(h("div.stack",
       [0, 1, 2].map(function (i) {
@@ -2634,7 +2650,8 @@
       drawNotes();
       body.appendChild(h("div.dr-section", h("h3", "Notes"), h("div.stack", noteIn, h("div.row.end", addNote)), notesBox));
       if (l.conversation_id) {
-        var tx = h("div", h("p.muted.small", "Loading conversation…"));
+        var tx = h("div");
+        skFill(tx, skWrap(h("div.stack", { style: "padding:8px 0" }, sk("60%", 32, "bubble"), sk("75%", 42, "bubble"))));
         body.appendChild(h("div.dr-section", h("div.spread", h("h3", "Conversation"), h("a.small", { href: "#/conversations/" + l.conversation_id }, "Open")), tx));
         api("GET", "/api/admin/conversations/" + encodeURIComponent(l.conversation_id)).then(function (c) {
           clear(tx).appendChild(transcriptEl(c.messages, { who: f.name || "Customer" }));
@@ -2689,7 +2706,11 @@
     function drawPanel() {
       clear(panel);
       if (tab === "bookings") return loadBookings(panel);
-      if (!cal) { skFill(panel, skCalendar()); return; }
+      if (!cal) {
+        if (tab === "agenda") skFill(panel, skAgenda());
+        else skFill(panel, skCalendar());
+        return;
+      }
       ({ availability: drawAvailability, agenda: drawAgenda, rules: drawRules, sync: drawSync })[tab](panel, cal, set);
     }
     function set(c) { cal = c; drawTop(); drawPanel(); }
@@ -2929,25 +2950,26 @@
   }
 
   function drawAgenda(panel, c) {
-    var box = h("div.card", h("p.muted", "Loading…"));
+    var box = h("div");
     panel.appendChild(box);
+    skFill(box, skAgenda());
     api("GET", "/api/admin/calendar/agenda?days=14").then(function (r) {
       clear(box);
-      box.appendChild(h("div.card-head", h("div", h("h2", "The next 14 days"),
-        h("p.muted.small", c.busy_ics_url ? "Includes busy times from your connected calendar."
-          : "Connect your calendar under Calendar sync and your own events will block time here too.")),
-        h("div.legend", h("span.chip.open", "Open"), h("span.chip.off", "Time off"), h("span.chip.booked", "Booked"), h("span.chip.busy", "Busy in your calendar"))));
-      function span(w) { return w === "all day" ? "All day" : w.split("–").map(timeLabel).join(" – "); }
-      box.appendChild(h("ul.agenda", r.days.map(function (d) {
-        var chips = [], offAllDay = d.time_off.some(function (o) { return o.when === "all day"; });
-        if (!offAllDay) d.open.forEach(function (o) { chips.push(h("span.chip.open", timeLabel(o[0]) + " – " + timeLabel(o[1]))); });
-        d.time_off.forEach(function (o) { chips.push(h("span.chip.off", span(o.when) + (o.note ? " · " + o.note : ""))); });
-        d.bookings.forEach(function (o) { chips.push(h("span.chip.booked", span(o.when) + " · " + o.name)); });
-        d.busy.forEach(function (o) { chips.push(h("span.chip.busy", o === "all day" ? "Busy all day" : "Busy " + span(o))); });
-        var closed = !d.open.length || offAllDay;
-        return h("li" + (closed ? ".closed" : ""), h("div.ag-day", dayLabel(d.date)),
-          h("div.ag-chips", chips.length ? chips : h("span.muted.small", "Closed")));
-      })));
+      box.appendChild(h("div.card",
+        h("div.card-head", h("div", h("h2", "The next 14 days"),
+          h("p.muted.small", c.busy_ics_url ? "Includes busy times from your connected calendar."
+            : "Connect your calendar under Calendar sync and your own events will block time here too.")),
+          h("div.legend", h("span.chip.open", "Open"), h("span.chip.off", "Time off"), h("span.chip.booked", "Booked"), h("span.chip.busy", "Busy in your calendar"))),
+        h("ul.agenda", r.days.map(function (d) {
+          var chips = [], offAllDay = d.time_off.some(function (o) { return o.when === "all day"; });
+          if (!offAllDay) d.open.forEach(function (o) { chips.push(h("span.chip.open", timeLabel(o[0]) + " – " + timeLabel(o[1]))); });
+          d.time_off.forEach(function (o) { chips.push(h("span.chip.off", span(o.when) + (o.note ? " · " + o.note : ""))); });
+          d.bookings.forEach(function (o) { chips.push(h("span.chip.booked", span(o.when) + " · " + o.name)); });
+          d.busy.forEach(function (o) { chips.push(h("span.chip.busy", o === "all day" ? "Busy all day" : "Busy " + span(o))); });
+          var closed = !d.open.length || offAllDay;
+          return h("li" + (closed ? ".closed" : ""), h("div.ag-day", dayLabel(d.date)),
+            h("div.ag-chips", chips.length ? chips : h("span.muted.small", "Closed")));
+        }))));
     }).catch(fail);
   }
 
