@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, config, db, embed, handover, identity, llm, notify, questions
+from .. import booking, business_facts, config, db, embed, handover, identity, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
 
@@ -52,7 +52,11 @@ RETHINK_PROMPT = [
     {"role": "user", "content": "Last message: whats the weather tomorrow"},
     {"role": "assistant", "content": "OTHER"},
 ]
-_YES = re.compile(r"^\s*(yes|yeah|yep|yup|sure|ok(ay)?|please|go on|go ahead|definitely|why not|sounds good|that would be (great|good)|y)\b", re.I)
+_YES = re.compile(r"^\s*(yes|yeah|yea|yep|yup|ya|sure|ok(ay)?|please|go on|go ahead|definitely|absolutely|of course|why not|sounds good|"
+                  r"that would be (great|good|lovely|perfect|brilliant)|that'?d be (great|good|lovely|perfect|brilliant)|"
+                  # "perfect" / "great" alone accepts an offer; "great, thanks" is a thank-you, not a yes
+                  r"(perfect|great|lovely|brilliant|fab|super|excellent)(?![\s,!.]*(thanks|thank you|cheers|ta)\b)|"
+                  r"positive|affirmative|correct|exactly|please do|do it|yes please|y)\b", re.I)
 _NO = re.compile(r"^\s*(no|nope|nah|not (now|really|yet)|no thanks?|i'?m (ok|good|fine))\b", re.I)
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
 _CANCEL = re.compile(r"\b(cancel|stop|never ?mind|forget it|start again|not interested)\b", re.I)
@@ -125,11 +129,12 @@ _MORE_SERVICES = re.compile(r"\b(plenty more|what else|the (rest|others)|other (
                             r"anything else you (do|offer)|what more|rest of (them|your services|the list)|full list|everything you do)\b", re.I)
 # a bare "leak": is it happening now (an emergency) or one that needs fixing?
 _BARE_LEAK = re.compile(r"^\W*((i'?ve |i have |we'?ve |we have )?(got )?(a |an )?|there'?s a |it'?s a )?(roof )?(leak|leaking|leaky roof|leaking roof|roof leak)\W*$", re.I)
-# questions about the team's size: not in the profile, so say so plainly
-_TEAM_SIZE = re.compile(r"\b(size of (your|the) (team|company|business|firm|crew)|how (big|large) is (your|the) (team|company|business|firm|crew)|"
-                        r"how many (people|staff|employees|workers|roofers|engineers|men|guys|vans) (work|are there|do you (have|employ))|team size)\b", re.I)
 # hesitation words that speech recognition writes out ("how much uh the size...")
 _HESITATION = re.compile(r"(?<![\w'])(uh+|um+|uhm+|erm+|er|ah+|hmm+)(?![\w'])[,.]?\s*", re.I)
+_CAN_YOU = re.compile(r"\b(do|can|could|will|would) (you|your team|you guys|u)\b|\b(you|u) (do|offer|fit|fix|replace|repair|install)\b", re.I)
+ROUTE_MIN = 0.72        # how close in meaning the AI's pick must be to what was said (measured: right picks 0.74+, wrong 0.63-0.70)
+_PRICE_CUE = re.compile(r"\b(price|prices|pricing|cost|costs|costing|charge|charges|rate|rates|fee|fees|pay|paying|quote|quotes|"
+                        r"estimate|expensive|cheap|afford|budget|how much (is|are|does|do|would|will|for|to))\b|[£$]", re.I)
 _PRICEY = re.compile(r"\b(how much|cost|price|prices|charge|fee|quote)\b", re.I)
 # the words a caller uses back: "your statuses" is speech recognition mishearing "your services"
 _HEARD_SERVICES = re.compile(r"\b(your|the|our) (statuses|status|servers|surfaces|service is|services is|serve ices)\b", re.I)
@@ -266,6 +271,11 @@ def classify(text, vec):
         if name == "emergency" and _outside_only(low):
             continue
         if any(re.search(k, low) for k in spec["keywords"]):
+            if any(re.search(u, low) for u in spec.get("unless") or []):
+                continue
+            req = spec.get("requires")
+            if req and not any(re.search(r, low) for r in req) and not (spec.get("requires_service_ok") and understand.service_in(low)):
+                continue                               # the keyword is there, the context isn't: let meaning decide
             return name, 1.0, "keyword"
     labels, matrix = _intents()
     best = embed.top_k(vec, matrix, 1)
@@ -471,6 +481,8 @@ class _Turn:
             return r
         intent, score, by = classify(self.text, self.vec)
         hit = bank.match(self.tenant["_id"], self.text, self.vec)
+        if hit and hit[0].get("intent") == "price" and intent != "price" and not _PRICE_CUE.search(self.text):
+            hit = None                                 # a price answer to a question that isn't about price
         if intent in ("greeting", "smalltalk", "goodbye") and (by == "keyword" or not hit):
             return self.social(intent)
         if intent == "human":
@@ -485,6 +497,9 @@ class _Turn:
         fact = self.fact(intent)
         if fact:
             return fact
+        topic = business_facts.match(self.text, self.vec)
+        if topic:
+            return self.business_fact_reply(topic)
         if intent in pack.LEAD_INTENTS:
             if intent != "emergency" and _QUESTION.search(self.text) and not understand.service_in(self.text):
                 # "Can you do thatched roofs?": not one of their services, so check rather than promise
@@ -663,6 +678,11 @@ class _Turn:
             return _reply("No rush, take your time." + again, "greeting")
         if pending:
             return None
+        last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
+        if self.state.get("offer"):
+            return None                     # "perfect" / "great" after an offer is a yes: offer_turn takes it
+        if re.search(r"anything else (i can|we can|to) help", last, re.I) and _YES.match(t) and not _QUESTION.search(t) and len(t) < 30:
+            return _reply("Of course. What else would you like to know?", "greeting")     # "yes" = "I've got more"
         if _POSITIVE.match(t):
             return _reply("Glad that helps. Is there anything else I can help with?", "greeting")
         if _WHERE_BASED.search(t):
@@ -673,9 +693,6 @@ class _Turn:
             rest = self.state.pop("services_rest")
             listed = ", ".join(rest[:-1]) + " and " + rest[-1] if len(rest) > 1 else rest[0]
             return _reply(f"We also do {listed}. Is there one you need help with?", "fact", sources=["profile.services_offered"])
-        if _TEAM_SIZE.search(t):
-            return _reply("I don't have the exact size of the team to hand, I'm afraid. They can tell you themselves if you'd "
-                          "like a call back. Is there anything else I can help with?", "fact")
         biz = (self.fields.get("business_name") or self.tenant.get("name") or "").strip()
         named = bool(biz) and re.search(r"\b(tell me|know|hear|more)\b.{0,25}\babout\b", t, re.I) \
             and re.sub(r"[^a-z]", "", biz.lower().split("&")[0].replace(" and ", " "))[:10] in re.sub(r"[^a-z]", "", t.lower())
@@ -753,6 +770,115 @@ class _Turn:
         if svcs:
             text += f" We do {svcs}."
         return _reply(text + " What can we help you with?", "fact", sources=["profile"])
+
+    def business_fact_reply(self, topic):
+        """A question about the business that isn't in the profile (app/business_facts.py): the business's own
+        answer, or an honest "I don't have that" that also tells the business callers want to know."""
+        text, answered = business_facts.answer(topic, self.tenant)
+        pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
+        if answered:
+            return _reply(text + (f" {self.question(pending)}" if pending else ""), "fact", sources=[f"facts.{topic['key']}"])
+        self.log_unanswered(fact_topic=topic["key"])
+        if pending:
+            return _reply(f"{text} {self.question(pending)}", "fact")
+        self.state["offer"] = "human"
+        return _reply(f"{text} I can ask the team to call you back about it, if you like?", "fact", sources=[f"facts.{topic['key']}"])
+
+    def service_named(self):
+        """They named a service the business has an approved answer for, in words nothing else matched
+        ("can you replace my fascias?"): give that answer rather than "not sure"."""
+        if not _CAN_YOU.search(self.text) or _PRICE_CUE.search(self.text):
+            return None
+        svc = _service_in(self.text)
+        entries, _m, _o = bank._index.get(self.tenant["_id"])
+        entry = next((e for e in entries or [] if e.get("template_key") == f"svc_{svc}"), None) if svc else None
+        return self.bank_reply(entry, 0.0) if entry else None
+
+    def route_by_llm(self):
+        """Last step before "I'm not sure": the local AI decides which question this is, from a closed list of
+        everything the assistant CAN answer (identity, business facts, the closest approved answers, and the
+        actions it can take). The reply then comes from that answer as written, never from free text, so a new
+        wording ("on whose behalf are you calling?", "can you speak Spanish, Arabic or French?") gets the
+        right answer without anything being made up. Skipped when the AI isn't running."""
+        if self.state.get("_rethinking") or not llm.available() or len(self.text) > 300:
+            return None
+        v = np.asarray(self.vec)
+        nv = np.linalg.norm(v) or 1.0
+
+        def closeness(texts):
+            if not texts:
+                return 0.0
+            m = np.asarray(embed.embed(texts))
+            return float((m @ v / (np.linalg.norm(m, axis=1) * nv)).max())
+
+        scored = []                                     # (closeness, label shown to the AI, handler)
+        for it in identity.policy()["items"]:
+            if it["on"]:
+                scored.append((closeness(it["asks"]), f"About the assistant: {it['asks'][0]}", ("id", it)))
+        for it in business_facts.policy()["items"]:
+            if it["on"]:
+                scored.append((closeness(it["asks"]), f"About the business: {it['asks'][0]}", ("bf", it)))
+        entries, matrix, owner = bank._index.get(self.tenant["_id"])
+        if entries:
+            seen = set()
+            for row, score in embed.top_k(self.vec, matrix, 30):
+                e = entries[owner[row]]
+                if e["_id"] in seen:
+                    continue
+                seen.add(e["_id"])
+                scored.append((float(score), f"About the business: {(e.get('questions') or [''])[0]}", ("bank", e)))
+                if len(seen) >= 10:
+                    break
+        scored.sort(key=lambda x: -x[0])
+        options = [(label, handler, sim) for sim, label, handler in scored[:10]]
+        intents_ = pack.INTENTS
+        for label, name in (("Wants a quote, a price for their job or someone to come out", "quote"),
+                            ("Wants to speak to a person or be called back", "human"),
+                            ("Water or damage happening right now (an emergency)", "emergency"),
+                            ("Asks whether we work in their town or postcode", "area_check")):
+            options.append((label, ("act", name), closeness(intents_.get(name, {}).get("examples") or [])))
+        menu = "\n".join(f"{n}. {label}" for n, (label, _, _) in enumerate(options, 1))
+        try:
+            out = llm.chat([{"role": "system", "content":
+                             "You route a customer's message for a business's receptionist. Pick the ONE numbered option that "
+                             "asks the same thing as the message (same meaning, any wording, any language). If none clearly "
+                             "fits, answer 0. Reply with the number only. /no_think"},
+                            {"role": "user", "content": f"Message: {self.text[:300]}\n\nOptions:\n{menu}"}],
+                           max_tokens=8, temperature=0, timeout=6)
+        except llm.LLMUnavailable:
+            return None
+        m = re.search(r"\d+", re.sub(r"<think>.*?</think>", "", out, flags=re.S))
+        pick = int(m.group()) if m else 0
+        if not 1 <= pick <= len(options):
+            return None
+        label, (kind, target), sim = options[pick - 1]
+        # a second, independent check: the pick must also be close in meaning to what was said. The small model
+        # sometimes picks *something* rather than "none" ("tell me a joke" -> "what's your name?").
+        if sim < (0.60 if kind == "act" else ROUTE_MIN):
+            return None
+        # an answer about one service ("yes, we do chimney work") needs that service named. "Do you work on listed
+        # buildings?" is shaped like "Do you do chimney work?" but asks something else.
+        svc_key = (target.get("template_key") or "") if kind == "bank" else ""
+        if svc_key.startswith("svc_") and _service_in(self.text) != svc_key[4:] \
+                and svc_key[4:].replace("_", " ") not in self.text.lower():
+            return None
+        if kind == "id":
+            r = self.identity_reply(target)
+        elif kind == "bf":
+            r = self.business_fact_reply(target)
+        elif kind == "bank":
+            r = self.bank_reply(target, 0.0)
+        elif target == "human":
+            r = self.human()
+        elif target == "emergency":
+            r = self.action("emergency")
+        elif target == "area_check":
+            r = self.area_fact() if (pack.asked_place(self.text) or pack.find_postcode(self.text, self.region)) else None
+        else:
+            r = self.start_flow("quote", "Of course, I can arrange that.")
+        if r:
+            r["routed"] = label
+        return r
 
     def identity_reply(self, item):
         """The assistant answering about itself (app/identity.py). Mid-way through taking details, it answers
@@ -835,7 +961,7 @@ class _Turn:
     def fact(self, intent):
         low = self.text.lower()
         f = self.fields
-        if intent == "price" or re.search(r"\bhow much\b|\b(price|cost|charge)s?\b", low):
+        if intent == "price" or _PRICE_CUE.search(low) or (re.search(r"\bhow much\b", low) and _service_in(self.text)):
             return self.price_fact()
         for key, pat, tpl in _CONTACT_FACTS:      # basic contact facts straight from the profile
             if f.get(key) and re.search(pat, low):
@@ -1039,13 +1165,15 @@ class _Turn:
             return _reply("Sorry, I didn't quite catch that. Could you say it again?" if self.kind == "voice"
                           else "Sorry, I'm not sure what you mean. Could you tell me a bit more about what you need?", "greeting")
         if not text and not self.state.get("_rethinking"):
-            r = self.rethink()
+            r = self.service_named() or self.route_by_llm() or self.rethink()
             if r:
                 return r
         if self.state.get("_rethinking"):   # the rewrite didn't help either: let the caller fall back once
             return _reply(text or pack.tone_line(self.tenant, "fallback"), "fallback")
         self.state["fallbacks"] = self.state.get("fallbacks", 0) + 1
         self.log_unanswered()
+        if not self.state.get("flow"):
+            self.state["offer"] = "human"      # the reply offers a call back: "yes" / "perfect" accepts it
         if self.state["fallbacks"] >= 2:
             self.state["fallbacks"] = 0
             return self.escalate()
@@ -1063,11 +1191,12 @@ class _Turn:
         return _reply("Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me "
                       "about prices, the areas we cover or booking a visit. Would you like a call back?", "fallback")
 
-    def log_unanswered(self):
+    def log_unanswered(self, fact_topic=None):
         if self.dry or len(self.text) < 4:
             return
         tid, norm, now = self.tenant["_id"], _norm(self.text), db.now()
-        inc = {"$inc": {"count": 1}, "$set": {"last_at": now}, "$addToSet": {"conversation_ids": self.conv["_id"]}}
+        sets = {"last_at": now, **({"fact_topic": fact_topic} if fact_topic else {})}
+        inc = {"$inc": {"count": 1}, "$set": sets, "$addToSet": {"conversation_ids": self.conv["_id"]}}
         if db.unanswered.find_one_and_update({"tenant_id": tid, "norm": norm, "status": "open"}, inc):
             return
         vec = self.vec
@@ -1078,7 +1207,8 @@ class _Turn:
                 return
         db.unanswered.insert_one({"_id": db.new_id("uq"), "tenant_id": tid, "question": self.text, "norm": norm,
                                   "vector": vec.tolist(), "count": 1, "status": "open", "first_at": now,
-                                  "last_at": now, "conversation_ids": [self.conv["_id"]], "answer_id": None})
+                                  "last_at": now, "conversation_ids": [self.conv["_id"]], "answer_id": None,
+                                  **({"fact_topic": fact_topic} if fact_topic else {})})
 
     # -- actions --
     def human(self):
@@ -1151,6 +1281,12 @@ class _Turn:
     def start_flow(self, intent, opening, answer_id=None, path="flow"):
         kind = "emergency" if intent == "emergency" else "message" if intent in pack.MESSAGE_INTENTS else "lead"
         st = self.state
+        was = st.get("_side_of") or st                 # inside a side question, the flow we paused
+        if was.get("flow") == "qualify" and was.get("intent") == intent and was.get("pending"):
+            # asked again for what we're already doing ("someone from the team" while taking their name):
+            # don't start over, say where we are
+            st.update({k: was.get(k) for k in ("flow", "pending", "intent", "kind")}, offer=None)
+            return _reply(f"Yes, that's what I'm arranging. {self.question(was['pending'])}", "flow")
         st.update(flow="qualify", kind=kind, intent=intent, lead=st.get("lead") or {}, asked=[], pending=None,
                   offer=None, retries=0)
         if kind == "emergency":
@@ -1195,6 +1331,13 @@ class _Turn:
                 and not understand.looks_like_name(self.text):   # "sure" to "can I take your name?" means go ahead
             ask = {"name": "What's your name?", "phone": "What's the best number to reach you on?",
                    "postcode": f"What's the {self.v('postcode')}?", "email": "What's your email address?"}[pending]
+            st["yes_n"] = st.get("yes_n", 0) + 1
+            if st["yes_n"] > 1:                         # a second "yes" means they didn't hear what we need
+                why = {"name": "I just need your name so the team knows who to ask for.",
+                       "phone": "I just need a number so the team can reach you.",
+                       "postcode": f"I just need the {self.v('postcode')} so the team knows where the job is.",
+                       "email": "I just need an email address to send the details to."}[pending]
+                return _reply(f"{why} {ask}", "flow")
             return _reply(f"Great. {ask}", "flow")
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
@@ -1328,8 +1471,13 @@ class _Turn:
         changed the conversation (an emergency, asking for a person, a new flow) that wins instead."""
         st = self.state
         saved = {k: st.get(k) for k in ("flow", "pending", "intent", "kind")}
-        st.update(flow=None, pending=None, offer=None)
-        r = self.run()
+        st.update(flow=None, pending=None, offer=None, _side_of=saved)
+        try:
+            r = self.run()
+        finally:
+            st.pop("_side_of", None)
+        if r.get("text", "").startswith("Yes, that's what I'm arranging."):
+            return r
         if st.get("flow") is not None or r.get("path") in ("handover", "safety") or _ended(r):
             return r                                   # the side question took over
         st.update(saved, offer=None)
@@ -1363,6 +1511,8 @@ class _Turn:
             if key == "address" and st["lead"].get("postcode") and self.kind == "chat" and st["kind"] != "emergency":
                 continue
             if key not in st["lead"]:
+                if st.get("pending") != key:
+                    st.pop("yes_n", None)
                 st["pending"] = key
                 if key not in st["asked"]:
                     st["asked"].append(key)
@@ -1747,7 +1897,7 @@ def _service_in(text):
     extra = {"reroof": ["new roof", "whole roof", "roof replacement"], "gutter_cleaning": ["clean my gutter", "gutter clean", "clear my gutter"],
              "roof_repair": ["repair", "fix", "leak", "tiles", "slates", "shingles"]}
     for svc, (_label, _cat, kws) in pack.SERVICES.items():
-        if any(k in low for k in kws + extra.get(svc, [])):
+        if any(k in low for k in kws + [x for x in extra.get(svc, []) if " " in x]):   # specific words first
             return svc
     for svc, kws in extra.items():
         if any(k in low for k in kws):

@@ -105,7 +105,7 @@ def service_in(text):
              "gutter_cleaning": ["clean my gutter", "gutter clean", "clear my gutter", "gutters cleaned"],
              "roof_repair": ["roof repair", "repair", "fix", "leak", "tiles", "slates", "shingles"]}
     for svc, (_label, _cat, kws) in pack.SERVICES.items():
-        if any(k in low for k in kws + extra.get(svc, [])):
+        if any(k in low for k in kws + [x for x in extra.get(svc, []) if " " in x]):
             return svc
     for svc, kws in extra.items():
         if any(k in low for k in kws):
@@ -212,8 +212,9 @@ def looks_like_name(text):
 _BYE = re.compile(r"^\s*(ok(ay)?[\s,!.]*)?(thanks?( you)?|cheers|ta)?[\s,!.]*(bye|goodbye|good bye|see (you|ya)|that'?s (all|it)|"
                   r"all good|that'?s everything|nothing else|no(pe)?,? (that'?s|thats) (all|it|fine)|have a (good|nice) (day|one))"
                   r"[\s!.,]*(thanks?( you)?|for now|then)?[\s!.]*$", re.I)
-_META_Q = re.compile(r"^\s*(hi[,\s]*|hello[,\s]*)?(i (have|got|'?ve got) (a|another|one more) (quick )?question|can i ask (you )?"
-                     r"(something|a question|you something)|quick question|one (more )?question|question for you)[\s?.!]*$", re.I)
+_META_Q = re.compile(r"^\s*(hi[,\s]*|hello[,\s]*|so[,\s]*|and[,\s]*|okay[,\s]*|ok[,\s]*|right[,\s]*)*(i (have|got|'?ve got) (a|another|one more) (quick )?(question|thing)|"
+                     r"can i ask (you )?(something|a question|you something|another (one|question))|(a |one )?(quick|other|another|more|last|next) question"
+                     r"( is| for you)?( that| then)?|one (more )?(question|thing)|question for you|i (want|wanted|would like) to ask( you)?( something)?)[\s?.!,]*$", re.I)
 
 
 _BYE_PARTS = r"(ok(ay)?|thanks?( you)?( so much| very much)?|thank u|cheers|ta|bye( bye)?|goodbye|good bye|see (you|ya)( later)?|" \

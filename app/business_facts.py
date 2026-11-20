@@ -1,0 +1,199 @@
+"""Business facts beyond the structured profile: questions callers really ask that no profile field covers
+("how big is your team?", "who owns the company?", "do you use subcontractors?").
+
+Same design as app/identity.py, so the platform grows its knowledge without code changes:
+- Platform topics (platform admin, /platform/#/facts), stored in platform_settings {_id: "business_facts"}:
+    items: [{key, label, asks: [how callers ask it], answer (with {value}), missing, hint, required, on}]
+  Topics are data: add, reword or switch them off in the platform admin; they sync to production with the
+  platform config bundle (app/platform_config.py).
+- Each business's answers, stored on the tenant as facts.values (dashboard: Business profile › More about you).
+
+When a caller asks a topic the business hasn't answered, the assistant says so plainly (the topic's `missing`
+line), never guesses, and the question lands in the business's Caller questions list tagged with the topic,
+so they can answer it once.
+"""
+import re
+
+import numpy as np
+
+from . import db, embed
+from .identity import _clean_item
+
+MATCH_MIN = 0.80
+MATCH_MIN_SHORT = 0.86
+MARGIN = 0.02            # the best topic must beat the runner-up by this much, or it's ambiguous
+
+DEFAULT_ITEMS = [
+    {"key": "team_size", "label": "Team size", "hint": "e.g. 8 people, including 5 roofers",
+     "asks": ["How big is your team?", "How many people work for you?", "How many staff do you have?",
+              "What's the size of your team?", "How many employees do you have?", "Is it just you or a team?",
+              "How many workers will come?"],
+     "answer": "We're a team of {value}.", "missing": "I don't have the exact size of the team to hand, I'm afraid."},
+    {"key": "track_record", "label": "Experience and jobs done", "hint": "e.g. Over 3,000 roofs since 2007, mostly around Leeds",
+     "asks": ["How many jobs have you done?", "How many roofs have you completed?", "How experienced are you?",
+              "How many customers have you had?", "Have you done many jobs like mine?", "How many projects have you completed so far?"],
+     "answer": "{value}", "missing": "I don't have exact numbers to hand, I'm afraid, but the team can tell you more."},
+    {"key": "owner", "label": "Who runs the business", "hint": "e.g. Dave Hartley, who started it in 2007",
+     "asks": ["Who owns the company?", "Who's the owner?", "Who runs the business?", "Who's the boss?",
+              "Who started the company?", "Is it a family business?"],
+     "answer": "The business is run by {value}.", "missing": "I don't have that to hand, I'm afraid."},
+    {"key": "subcontractors", "label": "Do you use subcontractors?", "hint": "e.g. No, all our work is done by our own team",
+     "asks": ["Do you use subcontractors?", "Will your own team do the work?", "Do you subcontract the work?",
+              "Is the work done by your own staff?"],
+     "answer": "{value}", "missing": "I'm not sure about that one, I'm afraid."},
+    {"key": "background_checks", "label": "Staff checks and ID", "hint": "e.g. All our staff are DBS checked and carry ID",
+     "asks": ["Are your workers DBS checked?", "Are your staff background checked?", "Will your workers carry ID?",
+              "Are your people vetted?"],
+     "answer": "{value}", "missing": "I don't have the details of staff checks to hand, I'm afraid."},
+    {"key": "waste_removal", "label": "Taking away old materials", "hint": "e.g. Yes, we take everything away and recycle what we can",
+     "asks": ["Do you take away the old materials?", "Will you remove the rubbish?", "Do you take the waste away?",
+              "Do I need a skip?"],
+     "answer": "{value}", "missing": "I'm not sure about that one, I'm afraid."},
+    {"key": "premises", "label": "Visiting your office", "hint": "e.g. We work from home, so there's no showroom, but we come to you",
+     "asks": ["Can I visit your office?", "Do you have a showroom?", "Can I come and see you?", "Do you have a shop I can visit?"],
+     "answer": "{value}", "missing": "I don't have that to hand, I'm afraid."},
+    {"key": "company_number", "label": "Company registration number", "hint": "e.g. 01234567",
+     "asks": ["What's your company number?", "Are you a registered company?", "What's your company registration number?",
+              "Are you a limited company?"],
+     "answer": "Our company registration number is {value}.", "missing": "I don't have that to hand, I'm afraid."},
+]
+DEFAULT_KEYS = {i["key"] for i in DEFAULT_ITEMS}
+_cache = {"version": None}
+
+
+def _fresh(item):
+    out = {"label": "", "asks": [], "answer": "{value}", "missing": "I don't have that to hand, I'm afraid.", "hint": "",
+           "required": False, "on": True, "source": "business", "custom": item.get("key") not in DEFAULT_KEYS}
+    out.update(item)
+    out["source"] = "business"          # always the business's own answer
+    return out
+
+
+def policy():
+    doc = db.platform_settings.find_one({"_id": "business_facts"}) or {}
+    return {"items": [_fresh(i) for i in (doc.get("items") or DEFAULT_ITEMS)], "updated_at": doc.get("updated_at")}
+
+
+def save_policy(items, user_id=None):
+    """Validate and store the platform's topics. Raises ValueError with a plain reason."""
+    if not isinstance(items, list):
+        raise ValueError("Send a list of topics")
+    if len(items) > 60:
+        raise ValueError("Up to 60 topics")
+    seen, clean = set(), []
+    for raw in items:
+        raw = {**(raw or {}), "source": "business"}
+        if "{value}" not in str(raw.get("answer") or ""):
+            raw["answer"] = "{value}"
+        c = _clean_item(raw, seen)
+        c["missing"] = re.sub(r"\s+", " ", str(raw.get("missing") or "")).strip()[:300] or "I don't have that to hand, I'm afraid."
+        c.pop("choices", None)
+        c.pop("default", None)
+        clean.append(c)
+    db.platform_settings.update_one({"_id": "business_facts"}, {"$set": {"items": clean, "updated_at": db.now(), "updated_by": user_id}},
+                                    upsert=True)
+    _cache["version"] = None
+    return policy()
+
+
+def reset_policy():
+    db.platform_settings.delete_one({"_id": "business_facts"})
+    _cache["version"] = None
+    return policy()
+
+
+# ---------- a business's answers ----------
+
+def values(tenant):
+    return ((tenant or {}).get("facts") or {}).get("values") or {}
+
+
+def business_view(tenant):
+    vals = values(tenant)
+    items = [i for i in policy()["items"] if i["on"]]
+    gaps = _asked_counts(tenant)
+    return {"items": [{"key": i["key"], "label": i["label"], "hint": i["hint"], "required": i["required"], "example": i["asks"][0],
+                       "value": vals.get(i["key"], ""), "asked": gaps.get(i["key"], 0)} for i in items],
+            "missing": missing(tenant)}
+
+
+def save_values(tenant, new):
+    allowed = {i["key"]: i for i in policy()["items"]}
+    clean = dict(values(tenant))
+    for k, v in (new or {}).items():
+        if k not in allowed:
+            raise ValueError(f"Unknown topic: {k}")
+        v = re.sub(r"\s+", " ", str(v or "")).strip()
+        if len(v) > 400:
+            raise ValueError(f"“{allowed[k]['label']}” can be up to 400 characters")
+        if v:
+            clean[k] = v
+        else:
+            clean.pop(k, None)
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"facts.values": clean, "facts.updated_at": db.now()}})
+    return business_view({**tenant, "facts": {"values": clean}})
+
+
+def missing(tenant):
+    vals = values(tenant)
+    return [{"key": i["key"], "label": i["label"]} for i in policy()["items"]
+            if i["on"] and i["required"] and not (vals.get(i["key"]) or "").strip()]
+
+
+def _asked_counts(tenant):
+    """How often callers asked each topic the business hasn't answered (from Caller questions)."""
+    rows = db.unanswered.aggregate([{"$match": {"tenant_id": tenant["_id"], "fact_topic": {"$exists": True}, "status": {"$ne": "dismissed"}}},
+                                    {"$group": {"_id": "$fact_topic", "n": {"$sum": {"$ifNull": ["$count", 1]}}}}])
+    return {r["_id"]: r["n"] for r in rows}
+
+
+# ---------- answering ----------
+
+def _index():
+    pol = policy()
+    version = str(pol.get("updated_at"))
+    if _cache.get("version") != version:
+        items = [i for i in pol["items"] if i["on"]]
+        asks = [(n, a) for n, i in enumerate(items) for a in i["asks"]]
+        vecs = embed.embed([a for _, a in asks]) if asks else None
+        _cache.update(version=version, items=items, vecs=np.array(vecs) if vecs is not None and len(asks) else None,
+                      owners=[n for n, _ in asks], asks=[a.lower().rstrip("?!. ") for _, a in asks])
+    return _cache
+
+
+def match(text, vec=None):
+    """-> the topic this message asks about, or None (no close match, or two topics too close to call)."""
+    t = re.sub(r"\s+", " ", (text or "").strip())
+    if not t or len(t) > 200:
+        return None
+    idx = _index()
+    if not idx["items"] or idx["vecs"] is None:
+        return None
+    low = t.lower().rstrip("?!. ")
+    if low in idx["asks"]:
+        return idx["items"][idx["owners"][idx["asks"].index(low)]]
+    v = np.asarray(vec if vec is not None else embed.embed_one(t))
+    sims = idx["vecs"] @ v / (np.linalg.norm(idx["vecs"], axis=1) * (np.linalg.norm(v) or 1))
+    order = np.argsort(-sims)
+    best = int(order[0])
+    need = MATCH_MIN_SHORT if len(low.split()) <= 3 else MATCH_MIN
+    if sims[best] < need:
+        return None
+    other = next((int(j) for j in order[1:] if idx["owners"][int(j)] != idx["owners"][best]), None)
+    if other is not None and sims[best] - sims[other] < MARGIN:
+        return None
+    return idx["items"][idx["owners"][best]]
+
+
+def get(key):
+    return next((i for i in _index()["items"] if i["key"] == key), None)
+
+
+def answer(item, tenant):
+    """-> (text, answered). The business's own answer, or the topic's honest "I don't have that" line."""
+    v = (values(tenant).get(item["key"]) or "").strip()
+    if not v:
+        return item["missing"], False
+    text = item["answer"].replace("{value}", v)
+    text = text if re.search(r"[.!?]$", text) else text + "."
+    return text[:1].upper() + text[1:], True

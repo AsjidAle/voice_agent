@@ -199,6 +199,7 @@ INTENTS = {
     "hiring": {
         "action": True,
         "keywords": [r"\b(hiring|vacanc(y|ies)|apprentice(ship)?|job opening|work for you|looking for work|careers?)\b"],
+        "unless": [r"\bhow many\b", r"\b(people|staff|employees|team)\b.{0,20}\bwork for you\b"],   # team size, not a job
         "examples": ["Are you hiring?", "Do you have any jobs going?", "I'm looking for work as a roofer",
                      "Do you take apprentices?"],
     },
@@ -206,7 +207,12 @@ INTENTS = {
         "action": True,
         "keywords": [r"\b(speak|talk) (to|with) (a |an |the |someone|somebody|real|human|person|owner|manager|office)",
                      r"\b(real|actual) (person|human)\b", r"\b(human|operator|agent) please\b",
-                     r"\b(call|ring) me back\b", r"\bcallback\b"],
+                     r"\b(call|ring) me back\b", r"\bcallback\b",
+                     r"\b(connect|put|transfer|pass|get) (me )?(through )?(to|with|onto) (someone|somebody|anyone|a person|a human|"
+                     r"the team|your team|an? (agent|advisor|adviser|engineer|manager|member)|the (owner|office|boss|manager))",
+                     r"\b(someone|somebody|anyone|anybody|a person|a human|a member|one) (from|of|on|in) (the|your) (team|office|company|staff)\b",
+                     r"\bis (there )?(anyone|anybody|someone|somebody)\b.{0,30}\b(available|free|there|around|take my call|speak|talk)\b",
+                     r"\b(speak|talk) to (a member of|one of|someone (from|in|on)) (the|your) (team|staff|office)\b"],
         "examples": ["Can I speak to someone?", "I want to talk to a real person", "Put me through to the owner",
                      "Can someone call me back?", "Get me a human"],
     },
@@ -220,6 +226,12 @@ INTENTS = {
     "price": {
         "action": False,
         "keywords": [r"\bhow much\b", r"\b(price|prices|pricing|cost|costs|charge|rates?)\b"],
+        # "how much" alone isn't a price ("how much experience...", "how much the size of your team"): it needs a
+        # money word or a service the business does
+        "requires": [r"\b(price|prices|pricing|cost|costs|costing|charge|charges|rate|rates|fee|fees|pay|paying|quote|quotes|"
+                     r"estimate|expensive|cheap|afford|budget)\b|[£$]|\bhow much (is it|would it be|will it be|roughly|approx\w*|"
+                     r"does it|do you|for (a|an|the|my))\b"],
+        "requires_service_ok": True,
         "examples": ["How much do you charge?", "What are your prices?", "How much does it cost?",
                      "What's your rate for a repair?"],
     },
