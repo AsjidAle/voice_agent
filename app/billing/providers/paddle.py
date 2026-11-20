@@ -4,7 +4,7 @@ Checkout: a transaction whose checkout.url is our /pay page plus ?_ptxn=<transac
 Paddle.js (PADDLE_CLIENT_TOKEN), which opens the checkout. Paddle still needs a default payment link set in
 Paddle > Checkout > Checkout configuration before it creates transactions, and live checkout only works on an
 approved domain. Plans without a Paddle price id get a product + price made
-on the fly and remembered in plan.provider_auto.paddle.
+on the fly and remembered in plan.provider_auto.paddle (sandbox) or .paddle_live (live).
 Webhook: header `Paddle-Signature: ts=<ts>;h1=<hex>` = HMAC-SHA256(secret, "<ts>:<raw body>"), 5 min tolerance.
 Events used: subscription.* (created, updated, activated, trialing, past_due, paused, resumed, canceled),
 transaction.completed, transaction.payment_failed.
@@ -40,6 +40,12 @@ class Paddle(Provider):
         return bool(config.PADDLE_API_KEY and config.PADDLE_CLIENT_TOKEN)
 
     @property
+    def store_key(self):
+        """Where IDs made at Paddle are remembered (plan.provider_auto.<key>, coupon.provider_ids.<key>). Sandbox and live
+        are separate accounts whose IDs don't work in each other, so live keeps its own set."""
+        return "paddle_live" if config.PADDLE_ENV == "live" else "paddle"
+
+    @property
     def api(self):
         return "https://api.paddle.com" if config.PADDLE_ENV == "live" else "https://sandbox-api.paddle.com"
 
@@ -53,7 +59,7 @@ class Paddle(Provider):
         if set_id and not trial_days:
             return set_id
         amount, cur = plan["price"][interval], (plan.get("currency") or "usd").upper()
-        auto = (plan.get("provider_auto") or {}).get("paddle") or {}
+        auto = (plan.get("provider_auto") or {}).get(self.store_key) or {}
         key = f"{interval}:{amount}:{cur}:{trial_days or 0}"
         if auto.get(key):
             return auto[key]
@@ -61,7 +67,7 @@ class Paddle(Provider):
         if not product:
             product = self._call("POST", "/products", {"name": plan["name"], "tax_category": "standard",
                                                       "custom_data": {"plan_id": plan["_id"]}})["id"]
-            store.plans.update_one({"_id": plan["_id"]}, {"$set": {"provider_auto.paddle.product": product}})
+            store.plans.update_one({"_id": plan["_id"]}, {"$set": {f"provider_auto.{self.store_key}.product": product}})
         body = {"product_id": product, "description": f"{plan['name']} ({interval}ly)",
                 "unit_price": {"amount": str(amount), "currency_code": cur},
                 "quantity": {"minimum": 1, "maximum": 1},          # one plan per business: no quantity stepper
@@ -69,7 +75,7 @@ class Paddle(Provider):
         if trial_days:
             body["trial_period"] = {"interval": "day", "frequency": int(trial_days)}
         pid = self._call("POST", "/prices", body)["id"]
-        store.plans.update_one({"_id": plan["_id"]}, {"$set": {f"provider_auto.paddle.{key}": pid}})
+        store.plans.update_one({"_id": plan["_id"]}, {"$set": {f"provider_auto.{self.store_key}.{key}": pid}})
         return pid
 
     def _discount_body(self, c, currency=None):
@@ -104,7 +110,7 @@ class Paddle(Provider):
         None (no email, a country checkout needs a postcode for and we have none, or the API key lacks the
         customer / address permissions); checkout then simply asks for what's missing."""
         email = tenant.get("_owner_email")
-        cid = (tenant.get("billing") or {}).get("customer_id")
+        cid = None
         try:
             if not cid and email:
                 found = self._call("GET", "/customers?email=" + quote(email))
@@ -153,10 +159,10 @@ class Paddle(Provider):
             if coupon.get("ephemeral"):
                 body["discount_id"] = self._call("POST", "/discounts", self._discount_body(coupon, plan.get("currency")))["id"]
             else:
-                ids = (coupon.get("provider_ids") or {}).get("paddle") or {}
+                ids = (coupon.get("provider_ids") or {}).get(self.store_key) or {}
                 if not ids.get("discount"):
                     ids = self.sync_coupon(coupon) or {}
-                    store.coupons.update_one({"_id": coupon["_id"]}, {"$set": {"provider_ids.paddle": ids}})
+                    store.coupons.update_one({"_id": coupon["_id"]}, {"$set": {f"provider_ids.{self.store_key}": ids}})
                 body["discount_id"] = ids["discount"]
         t = self._call("POST", "/transactions", body)
         if not (t.get("checkout") or {}).get("url") or not t.get("id"):

@@ -139,8 +139,9 @@ def sync(c):
     try:
         ids = prov.sync_coupon(c)
         if ids:
-            c.setdefault("provider_ids", {})[prov.name] = ids
-            store.coupons.update_one({"_id": c["_id"]}, {"$set": {f"provider_ids.{prov.name}": ids}, "$unset": {"sync_error": 1}})
+            key = getattr(prov, "store_key", prov.name)     # Paddle: separate ids for sandbox and live
+            c.setdefault("provider_ids", {})[key] = ids
+            store.coupons.update_one({"_id": c["_id"]}, {"$set": {f"provider_ids.{key}": ids}, "$unset": {"sync_error": 1}})
     except providers.ProviderError as e:
         c["sync_error"] = str(e)
         store.coupons.update_one({"_id": c["_id"]}, {"$set": {"sync_error": str(e)}})
