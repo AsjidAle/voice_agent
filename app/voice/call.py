@@ -46,11 +46,18 @@ def _env(name, default):
 
 CALL_SLOTS = _env("CALL_SLOTS", max(1, (os.cpu_count() or 1) // 4))
 THRESHOLD = _env("CALL_VAD_THRESHOLD", 0.5)
-BARGE_THRESHOLD = _env("CALL_BARGE_THRESHOLD", 0.85)
+BARGE_THRESHOLD = _env("CALL_BARGE_THRESHOLD", 0.7)
 START_MS = _env("CALL_START_MS", 200)
 END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
 MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 300)
-BARGE_MS = _env("CALL_BARGE_MS", 300)
+BARGE_MS = _env("CALL_BARGE_MS", 250)
+# While the agent's audio plays, the mic also hears its echo (whatever the browser's echo cancellation leaves).
+# That echo is learnt on its own, never as room noise, and talking over the agent must be ECHO_X times louder
+# than it. Until ECHO_WARM windows of echo are known (the first half second of the call's first answer) only the
+# browser's own talk-over check (barge_hint) can interrupt.
+ECHO_X = _env("CALL_ECHO_X", 1.3)    # 1.15 let bursty echo through in tests; 1.6 missed callers 1.6x the echo
+ECHO_WARM = 14
+BUILD_HOLD_MS = _env("CALL_BUILD_HOLD_MS", 0)   # >0: a possible talk-over pauses echo learning this long (tests: no gain, more false barge-ins)
 HINT_THRESHOLD = _env("CALL_HINT_THRESHOLD", 0.5)   # while the browser says the caller is talking over the agent
 HINT_MS = _env("CALL_HINT_MS", 160)
 HINT_WINDOW_S = _env("CALL_HINT_WINDOW_S", 1.5)
@@ -155,6 +162,8 @@ class LevelGate:
         self.floor = 0.003
         self.voice = None
         self.room = collections.deque(maxlen=self.HISTORY)
+        self.echo = collections.deque(maxlen=94)   # 3 s of the agent's echo, kept across turns (it's the device's)
+        self.echo_level = 0.0
         self.n = 0
         self.loud = True          # last window's verdict (Segmenter turns quiet stretches down for speech-to-text)
 
@@ -162,18 +171,29 @@ class LevelGate:
         thr = max(self.MIN_RMS, self.floor * NOISE_FLOOR_X)
         if self.voice and not playing:   # while the agent talks, echo cancellation turns the caller down: floor only
             thr = max(thr, self.voice * VOICE_RATIO)
+        if playing:
+            if len(self.echo) < ECHO_WARM and playing != "hint":
+                return float("inf")          # echo not learnt yet: don't take the agent's own voice for the caller
+            # the browser already saw them clearly above the echo (barge_hint): a little less is enough here
+            thr = max(thr, self.echo_level * (ECHO_X * 0.75 if playing == "hint" else ECHO_X))
         return thr
 
-    def check(self, rms, p, in_speech, playing):
-        """-> the VAD probability, or 0 when the window is too quiet to be the caller."""
+    def check(self, rms, p, in_speech, playing, building=False):
+        """-> the VAD probability, or 0 when the window is too quiet to be the caller. `building`: the caller may be
+        starting to talk over the agent, so these windows aren't learnt as echo (it would raise the bar on them)."""
         if not in_speech:
-            self.room.append(rms)
+            if playing and not building:   # echo of the agent: learnt apart, so it never raises the room's floor
+                self.echo.append(rms)
+                if len(self.echo) >= 4:
+                    self.echo_level = float(np.percentile(self.echo, 90))
+            else:
+                self.room.append(rms)
             self.n += 1
         if self.n % 8 == 0 and len(self.room) >= self.WARMUP:
             # capped, so the caller's own voice can never be learnt as "background" and lock them out
             cap = min(NOISE_FLOOR_CAP, self.voice * 0.4) if self.voice else NOISE_FLOOR_CAP
             self.floor = min(float(np.percentile(self.room, self.PERCENTILE)), cap)
-        if len(self.room) < self.WARMUP:
+        if len(self.room) + len(self.echo) < self.WARMUP:   # the greeting starts at once: its echo counts too
             self.loud = True
             return 0.0
         loud = rms >= self.threshold(playing)
@@ -200,6 +220,7 @@ class Segmenter:
 
     def reset(self):
         self.in_speech, self.run_ms, self.silence_ms, self.speech_ms = False, 0, 0, 0
+        self.build_ms = 0
         self.audio = []
         self.paused = False
 
@@ -209,7 +230,9 @@ class Segmenter:
         while len(self.buf) >= WINDOW:
             window, self.buf = self.buf[:WINDOW], self.buf[WINDOW:]
             rms = float(np.sqrt((window ** 2).mean()))
-            p = self.gate.check(rms, self.vad.prob(window), self.in_speech, playing)
+            # a real caller is confirmed within ~half a second; if it "builds" longer than that it's echo after all
+            self.build_ms = self.build_ms + WINDOW_MS if self.run_ms > 0 and playing else 0
+            p = self.gate.check(rms, self.vad.prob(window), self.in_speech, playing, building=0 < self.build_ms <= BUILD_HOLD_MS)
             # inside a turn, stretches too quiet to be the caller are mostly background talk: turn them down
             # (-12 dB) so speech-to-text hears the caller, not the TV, between their words
             ev = self._window(window if self.gate.loud else window * BACKGROUND_GAIN, p, playing)
@@ -225,7 +248,7 @@ class Segmenter:
             thr, need = {"hint": (HINT_THRESHOLD, HINT_MS), True: (BARGE_THRESHOLD, BARGE_MS)}.get(playing, (THRESHOLD, START_MS))
             if p >= thr:
                 self.run_ms += WINDOW_MS
-            elif playing == "hint":
+            elif playing:
                 self.run_ms = max(0, self.run_ms - WINDOW_MS)   # speech under echo cancellation is choppy
             elif p < thr - 0.15:
                 self.run_ms = 0

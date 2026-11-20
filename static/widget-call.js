@@ -142,7 +142,7 @@
     var onEvent = typeof opts.onEvent === "function" ? opts.onEvent : function () {};
     var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
                timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
-               pcm: [], playGen: 0, out: null, echo: [], over: 0, warm: 0, ducked: false, duckTimer: null };
+               pcm: [], playGen: 0, out: null, echo: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null };
 
     // ---------- UI ----------
     container.innerHTML = "";
@@ -329,9 +329,9 @@
     // While audio plays we remember how loud the leftover echo gets; if the mic is clearly louder for
     // ~120 ms, it's the caller: duck the agent at once and tell the server to listen harder (barge_hint).
     // The server then stops the audio ("stop_audio"); if it was a false alarm the volume comes back.
-    var TALK = { ratio: 1.8, floor: 0.02, frames: 3, warm: 8, memory: 38, duck: 0.15, restoreMs: 1500 };
+    var TALK = { ratio: 1.5, floor: 0.02, frames: 3, warm: 8, memory: 38, duck: 0.15, restoreMs: 1500 };
     function resetTalkOver() {
-      st.echo = []; st.over = 0; st.warm = 0;
+      st.echo = []; st.talkFrames = 0; st.warm = 0;
       if (st.duckTimer) { clearTimeout(st.duckTimer); st.duckTimer = null; }
       if (st.out && st.ctx) st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.05);
       st.ducked = false;
@@ -342,13 +342,13 @@
       for (var i = 0; i < st.echo.length; i++) if (st.echo[i] > peak) peak = st.echo[i];
       st.warm++;
       if (st.warm > TALK.warm && rms > Math.max(TALK.floor, peak * TALK.ratio)) {
-        if (++st.over < TALK.frames) return;
+        if (++st.talkFrames < TALK.frames) return;
         st.ducked = true;
         st.out.gain.setTargetAtTime(TALK.duck, st.ctx.currentTime, 0.02);
         sendJson({ type: "barge_hint" });
-        st.duckTimer = setTimeout(function () { if (st.ducked) { st.ducked = false; st.over = 0; st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.1); } }, TALK.restoreMs);
+        st.duckTimer = setTimeout(function () { if (st.ducked) { st.ducked = false; st.talkFrames = 0; st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.1); } }, TALK.restoreMs);
       } else {
-        st.over = 0;
+        st.talkFrames = 0;
         st.echo.push(rms);
         if (st.echo.length > TALK.memory) st.echo.shift();
       }
