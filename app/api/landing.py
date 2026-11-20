@@ -1517,6 +1517,25 @@ def _render_home(currency, snap):
       <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {_icon('arrow', 16)}</a></div>
     </nav></details>
 </div></header>
+<script>
+(function(){{
+  try {{
+    var t = sessionStorage.getItem("va_imp_token") || localStorage.getItem("va_admin_token");
+    if (t && (t.indexOf("us_") === 0 || t.indexOf("sk_") === 0)) {{
+      document.querySelectorAll("a[href='/login']").forEach(function(a){{
+        a.setAttribute("data-auth-login", "1");
+        a.textContent = "Dashboard";
+        a.href = "/dashboard";
+        a.classList.remove("ghost");
+        a.classList.add("primary");
+      }});
+      document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup']").forEach(function(a){{
+        a.style.display = "none";
+      }});
+    }}
+  }} catch (e) {{}}
+}})();
+</script>
 
 <main id="main">
 <section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">
@@ -2108,7 +2127,30 @@ LANDING_JS = """(function () {
     document.addEventListener("keydown", function (e) { if (e.key === "Escape" && m.open) { m.open = false; sum.focus(); } });
     document.addEventListener("click", function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
   }
-  function init() { menu(); bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); }
+  // sync auth: if visitor is logged in, show "Dashboard" instead of "Sign in"
+  function syncAuth() {
+    try {
+      var t = sessionStorage.getItem("va_imp_token") || localStorage.getItem("va_admin_token");
+      var loggedIn = !!(t && (t.indexOf("us_") === 0 || t.indexOf("sk_") === 0));
+      document.querySelectorAll("a[href='/login'], a[data-auth-login]").forEach(function (a) {
+        a.setAttribute("data-auth-login", "1");
+        a.textContent = loggedIn ? "Dashboard" : "Sign in";
+        a.href = loggedIn ? "/dashboard" : "/login";
+        if (loggedIn) {
+          a.classList.remove("ghost");
+          a.classList.add("primary");
+        } else {
+          a.classList.remove("primary");
+          a.classList.add("ghost");
+        }
+      });
+      document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup']").forEach(function (a) {
+        a.style.display = loggedIn ? "none" : "";
+      });
+    } catch (e) {}
+  }
+  function init() { syncAuth(); menu(); bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); }
+  window.addEventListener("storage", function (e) { if (e.key === "va_admin_token") syncAuth(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
 """
