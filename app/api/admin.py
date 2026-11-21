@@ -11,7 +11,7 @@ from datetime import datetime, timedelta
 from typing import Any, Literal
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field as PField
 
 from .. import config, db, security
@@ -189,7 +189,7 @@ class PublishIn(BaseModel):
 # ---------- tenant ----------
 
 @router.post("/api/tenants")
-def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Header(default="")):
+def create_tenant(body: TenantIn, request: Request, background_tasks: BackgroundTasks, x_bootstrap_token: str = Header(default="")):
     # each sign-up starts a crawl, so it's limited even with a valid setup code
     if not security.limiter.allow(f"signup:{security.client_ip(request)}", 5 / 60, burst=5):
         raise HTTPException(429, "Too many sign-ups from this address. Try again later.")
@@ -238,7 +238,8 @@ def create_tenant(body: TenantIn, request: Request, x_bootstrap_token: str = Hea
         accounts.users.update_one({"_id": owner["_id"]}, {"$set": {"email_verified": False}})   # confirmed with an emailed code
         accounts.add_member(tenant["_id"], owner["_id"], "owner")
         session = accounts.new_session(owner["_id"], tenant["_id"])
-        accounts.send_email_code(owner, tenant["_id"])
+        # Send verification email out of the request lifecycle
+        accounts.send_email_code(owner, tenant["_id"], background_tasks=background_tasks)
     billing = _try_import("app.billing.hooks")
     if billing and hasattr(billing, "on_tenant_created"):
         try:

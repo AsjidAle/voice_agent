@@ -163,17 +163,44 @@ def _code_hash(user_id, code):
     return hashlib.sha256(f"{user_id}:{code}".encode()).hexdigest()
 
 
-def send_email_code(u, tenant_id=None):
-    """Email a fresh 6-digit code (replaces any earlier one)."""
-    from . import config, notify
+def prepare_email_code(u):
+    """Generate a fresh 6-digit verification code and store its hash in the database.
+    Returns the plain code so it can be dispatched via background email task."""
     code = f"{secrets.randbelow(10 ** 6):06d}"
     email_codes.replace_one({"_id": u["_id"]}, {"_id": u["_id"], "code_hash": _code_hash(u["_id"], code), "attempts": 0,
                                                 "expires_at": db.now() + timedelta(minutes=CODE_MINUTES)}, upsert=True)
-    name = (u.get("name") or "").split(" ")[0]
-    notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
-                f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
-                f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
-                f"{config.BRAND_NAME}")
+    return code
+
+
+def dispatch_email_code(u, tenant_id, code):
+    """Dispatch the verification code email to the user (runs outside the request lifecycle)."""
+    from . import config, notify
+    try:
+        name = (u.get("name") or "").split(" ")[0]
+        notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
+                    f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
+                    f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
+                    f"{config.BRAND_NAME}")
+    except Exception as e:
+        import logging
+        logging.getLogger(__name__).exception("Failed to dispatch verification email to %s: %s", u.get("email"), e)
+
+
+def send_email_code(u, tenant_id=None, background_tasks=None, sync=False):
+    """Email a fresh 6-digit code (replaces any earlier one).
+    Separates email sending out of the request lifecycle:
+    - If background_tasks (FastAPI BackgroundTasks) is provided, scheduling runs post-response.
+    - If sync=True, runs synchronously.
+    - Otherwise, runs in a detached daemon background thread so the HTTP response is never blocked."""
+    code = prepare_email_code(u)
+    if sync:
+        dispatch_email_code(u, tenant_id, code)
+    elif background_tasks is not None:
+        background_tasks.add_task(dispatch_email_code, u, tenant_id, code)
+    else:
+        import threading
+        threading.Thread(target=dispatch_email_code, args=(u, tenant_id, code), daemon=True).start()
+    return code
 
 
 def check_email_code(u, code):

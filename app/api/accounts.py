@@ -4,7 +4,7 @@ import secrets
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import accounts, config, db, notify, security
@@ -130,12 +130,13 @@ def verify_email(body: CodeIn, request: Request, user=Depends(user_for_session))
 
 
 @router.post("/api/auth/verify-email/resend")
-def resend_email_code(request: Request, user=Depends(user_for_session)):
+def resend_email_code(request: Request, background_tasks: BackgroundTasks, user=Depends(user_for_session)):
     if accounts.email_verified(user):
         return {"ok": True, "already": True}
     if not security.limiter.allow(f"verify-send:{user['_id']}", 1) or not security.limiter.allow(f"verify-send-ip:{security.client_ip(request)}", 5):
         raise HTTPException(429, "Wait a minute before asking for another code.")
-    accounts.send_email_code(user, request.state.session.get("tenant_id"))
+    # Send verification email out of the request lifecycle
+    accounts.send_email_code(user, request.state.session.get("tenant_id"), background_tasks=background_tasks)
     return {"ok": True}
 
 
@@ -149,7 +150,7 @@ def _reset_hash(token):
 
 
 @router.post("/api/auth/forgot")
-def forgot_password(body: ForgotIn, request: Request):
+def forgot_password(body: ForgotIn, request: Request, background_tasks: BackgroundTasks):
     """Email a reset link. Always answers the same, so it can't be used to find out who has an account."""
     ip, email = security.client_ip(request), accounts.normal_email(body.email or "")
     if not security.limiter.allow(f"forgot:{ip}", 5) or not security.limiter.allow(f"forgot:{email}", 3):
@@ -163,13 +164,19 @@ def forgot_password(body: ForgotIn, request: Request):
         link = f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"   # in the #fragment: never sent to servers or logs
         orgs = accounts.orgs_for(u["_id"])
         name = (u.get("name") or "").split(" ")[0]
-        notify.send({"_id": orgs[0]["tenant_id"] if orgs else None}, "email", u["email"],
-                    f"Reset your {config.BRAND_NAME} password",
-                    f"Hi{' ' + name if name else ''},\n\n"
-                    f"Someone (hopefully you) asked to reset the password for {u['email']}.\n"
-                    f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
-                    "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
-                    f"{config.BRAND_NAME}")
+        # Dispatch reset email out of the request lifecycle
+        background_tasks.add_task(
+            notify.send,
+            {"_id": orgs[0]["tenant_id"] if orgs else None},
+            "email",
+            u["email"],
+            f"Reset your {config.BRAND_NAME} password",
+            f"Hi{' ' + name if name else ''},\n\n"
+            f"Someone (hopefully you) asked to reset the password for {u['email']}.\n"
+            f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
+            "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
+            f"{config.BRAND_NAME}",
+        )
     return {"ok": True}
 
 
