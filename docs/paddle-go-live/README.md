@@ -70,7 +70,9 @@ On **Render → your service (reyoz-app) → Environment**, set these and save. 
 | `LEGAL_ADDRESS` | Your full address, e.g. `House 1, Street 2, Lahore, Pakistan` | Shown in the Terms. Paddle compares it with your verification details |
 | `LEGAL_JURISDICTION` | `Pakistan` | The code defaults to "England and Wales", which is wrong for you |
 | `SUPPORT_EMAIL` | `support@reyoz.com` | Shown on the site and in emails |
+| `BILLING_EMAIL` | `billing@reyoz.com` | Shown on legal, cancellation and refund pages |
 | `PRIVACY_EMAIL` | `privacy@reyoz.com` | Shown in the Privacy policy |
+| `SMTP_FROM` | `noreply@reyoz.com` | Verified transactional outgoing sender |
 
 After the redeploy, open https://reyoz.com/legal/terms and check that your name, address and Pakistan appear.
 
@@ -97,7 +99,7 @@ Have these ready before you start:
 ### 2a. Create the live account
 
 1. Go to **https://login.paddle.com/signup**.
-2. Sign up with the email you want to own the account. Use one on your domain (e.g. `adnan@reyoz.com`); it looks more
+2. Sign up with the email you want to own the account. Use one on your domain (e.g. `asjid@reyoz.com`); it looks more
    trustworthy to reviewers than a free email.
 3. Confirm the email, then log in at **https://vendors.paddle.com**.
 

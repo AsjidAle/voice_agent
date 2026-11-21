@@ -18,6 +18,9 @@ BRAND_NAME = os.environ.get("BRAND_NAME", "Reyoz")
 BRAND_URL = os.environ.get("BRAND_URL", "https://reyoz.com").rstrip("/")   # marketing site; the widget links here
 SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@reyoz.com")
 PRIVACY_EMAIL = os.environ.get("PRIVACY_EMAIL", "privacy@reyoz.com")
+BILLING_EMAIL = os.environ.get("BILLING_EMAIL", "billing@reyoz.com")
+INFO_EMAIL = os.environ.get("INFO_EMAIL", "info@reyoz.com")
+HELLO_EMAIL = os.environ.get("HELLO_EMAIL", "hello@reyoz.com")
 LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
 LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
 LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
@@ -48,7 +51,7 @@ STT_MODEL = os.environ.get("STT_MODEL", "nemo-parakeet-tdt-0.6b-v2")
 # Notifications. Unset means log-only (the message is stored in `outbox` and printed).
 SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587 (encode @ in the login as %40)
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")   # xkeysib-...: send by HTTPS instead of SMTP
-SMTP_FROM = os.environ.get("SMTP_FROM", "")    # verified sender address, e.g. hello@reyoz.com
+SMTP_FROM = os.environ.get("SMTP_FROM", "noreply@reyoz.com")    # verified sender address, e.g. noreply@reyoz.com
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented yet, log-only
 
 # Phone numbers (app/voice/twilio.py, docs/handover.md). Unset: no phone calls; everything else works.

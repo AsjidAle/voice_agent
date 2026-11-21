@@ -33,12 +33,12 @@ To allow users to click **"Connect Google Calendar"**, you need to create OAuth 
 2. Select **External** (unless you are only using this internally within a Google Workspace organization), then click **Create**.
 3. Fill in the **App Information**:
    - **App name**: `Voice Agent` (or your platform brand name).
-   - **User support email**: Your support email (e.g. `support@reyoz.com` or your Gmail).
+   - **User support email**: `support@reyoz.com`
    - **App logo** *(optional)*: Upload your company logo.
-   - **Application home page**: `https://yourdomain.com` (or your production website).
-   - **Application privacy policy link**: `https://yourdomain.com/privacy`
-   - **Application terms of service link**: `https://yourdomain.com/terms`
-   - **Developer contact email**: Your email address.
+   - **Application home page**: `https://reyoz.com`
+   - **Application privacy policy link**: `https://reyoz.com/legal/privacy`
+   - **Application terms of service link**: `https://reyoz.com/legal/terms`
+   - **Developer contact email**: `asjid@reyoz.com`
 4. Click **Save and Continue**.
 
 #### Scopes:

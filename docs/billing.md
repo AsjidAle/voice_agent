@@ -282,7 +282,9 @@ Paddle reviews you and your website before it lets you take real payments. Have 
    BRAND_NAME=Reyoz
    BRAND_URL=https://reyoz.com
    SUPPORT_EMAIL=support@reyoz.com
+   BILLING_EMAIL=billing@reyoz.com
    PRIVACY_EMAIL=privacy@reyoz.com
+   SMTP_FROM=noreply@reyoz.com
    LEGAL_ENTITY=Your Name (trading as Reyoz)     # or "Reyoz (Private) Limited" if you register a company
    LEGAL_ADDRESS=Your full address, City, Pakistan
    LEGAL_JURISDICTION=Pakistan

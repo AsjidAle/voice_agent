@@ -25,7 +25,8 @@ def _v():
     return {
         "brand": config.BRAND_NAME, "entity": config.LEGAL_ENTITY, "jurisdiction": config.LEGAL_JURISDICTION,
         "address": config.LEGAL_ADDRESS or "the address shown on our website", "support": config.SUPPORT_EMAIL,
-        "privacy": config.PRIVACY_EMAIL, "site": config.BRAND_URL, "app": config.PUBLIC_URL.rstrip("/"),
+        "privacy": config.PRIVACY_EMAIL, "billing": config.BILLING_EMAIL, "info": config.INFO_EMAIL,
+        "hello": config.HELLO_EMAIL, "site": config.BRAND_URL, "app": config.PUBLIC_URL.rstrip("/"),
     }
 
 
@@ -358,7 +359,7 @@ of the higher plan stay until then.</p>
 <a href="/legal/data-deletion">Data Deletion Policy</a>.</p>
 
 <h2 id="contact">6. Contact</h2>
-<p>Billing questions: <a href="mailto:{support}">{support}</a>.</p>
+<p>Billing questions: <a href="mailto:{billing}">{billing}</a> or <a href="mailto:{support}">{support}</a>.</p>
 """,
     },
     "refunds": {
@@ -378,7 +379,7 @@ or the extra charge when you move up to a higher plan.</li>
 </ul>
 
 <h2 id="how">2. How to ask for a refund</h2>
-<p>Email <a href="mailto:{support}">{support}</a> from your account's email address, with your business name. You can also reply
+<p>Email <a href="mailto:{billing}">{billing}</a> or <a href="mailto:{support}">{support}</a> from your account's email address, with your business name. You can also reply
 to the receipt email you got for the payment. We reply within 2 business days and confirm once the refund has been issued.</p>
 
 <h2 id="payment">3. How the money comes back</h2>
@@ -417,7 +418,7 @@ our side? Contact us within 30 days of the payment and we'll refund the affected
 <p>Nothing in this policy limits any rights you have under the consumer law that applies to you.</p>
 
 <h2 id="contact">9. Contact</h2>
-<p>Refunds and billing questions: <a href="mailto:{support}">{support}</a>. How to cancel and pause is in our
+<p>Refunds and billing questions: <a href="mailto:{billing}">{billing}</a> (or <a href="mailto:{support}">{support}</a>). How to cancel and pause is in our
 <a href="/legal/cancellation-refunds">Cancellation Policy</a>.</p>
 """,
     },

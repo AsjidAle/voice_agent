@@ -151,9 +151,9 @@ the alternative.
 
 ### 4b. Create the production account
 
-1. Go to **https://polar.sh** and sign up (email, Google or GitHub). Use your domain email, e.g. `adnan@reyoz.com`.
+1. Go to **https://polar.sh** and sign up (email, Google or GitHub). Use your domain email, e.g. `asjid@reyoz.com`.
 2. **Create an organization:** name `Reyoz`, slug `reyoz`.
-3. **Organization details / profile:** website `https://reyoz.com`, support email `support@reyoz.com`, and a clear
+3. **Organization details / profile:** website `https://reyoz.com`, support email `support@reyoz.com`, billing email `billing@reyoz.com`, and a clear
    description: *"AI receptionist software (SaaS) for roofing businesses: answers website chats and calls, captures leads
    and books visits. Monthly and yearly subscriptions."*
 4. **Finance → Payout account:** start the **Stripe Connect** onboarding:
