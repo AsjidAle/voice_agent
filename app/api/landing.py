@@ -182,7 +182,7 @@ def _pricing_html(plans, labels):
 
 CSS = """
 :root{--bg:#060b1d;--bg2:#0a1129;--card:#0e1631;--card2:#111b3a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--p:#3b82f6;--p2:#2563eb;--v:#6366f1;--glow:rgba(59,130,246,.45)}
-*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg);overflow-x:hidden}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 a{color:#7fb0ff}img,svg{display:block}h1,h2,h3{text-wrap:balance}
 .wrap{max-width:none;margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
 main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px)}   /* header and footer stay full width */
@@ -197,10 +197,13 @@ main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px
 /* phone-sized screens: the links and Sign in move into a menu (no script needed: <details>) */
 .mmenu{display:none;position:relative}.mmenu>summary{list-style:none;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line2);color:#fff;cursor:pointer}.mmenu>summary::-webkit-details-marker{display:none}
 .mmenu .mm-close{display:none}.mmenu[open] .mm-close{display:inline}.mmenu[open] .mm-open{display:none}
-.mm-panel{position:fixed;left:16px;right:16px;top:78px;display:flex;flex-direction:column;padding:10px;border-radius:16px;background:#0b1230;border:1px solid var(--line2);box-shadow:0 30px 60px -20px rgba(0,0,0,.6)}
+.mm-panel{position:fixed;left:16px;right:16px;top:78px;display:flex;flex-direction:column;padding:10px;border-radius:16px;background:#0b1230;border:1px solid var(--line2);box-shadow:0 30px 60px -20px rgba(0,0,0,.6);box-sizing:border-box}
+.mmenu:not([open]) .mm-panel{display:none}
+.mmenu[open] .mm-panel{display:flex}
 .mm-panel>a{padding:14px 12px;border-radius:10px;color:#e6ebf7;text-decoration:none;font-size:16px;font-weight:500}.mm-panel>a:hover{background:rgba(255,255,255,.05)}
 .mm-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.mm-cta .btn{justify-content:center}
 @media (max-width:960px){.mmenu{display:block}}
+@media (max-width:620px){.nav-cta{display:none}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
 .btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}.btn.primary:hover{box-shadow:0 14px 36px -10px rgba(59,130,246,.7),inset 0 1px 0 rgba(255,255,255,.25);transform:translateY(-1px)}
 .btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}.btn.ghost:hover{background:rgba(255,255,255,.08)}
@@ -440,7 +443,7 @@ footer .wrap.legal{display:flex;justify-content:flex-start;gap:22px;flex-wrap:wr
 .hero{min-height:0}.art{min-height:0;justify-content:center;padding:20px 0}.desk{display:none}.final{padding:150px 28px 32px}}
 @media (max-width:620px){.cases,.sec-grid,.tools{grid-template-columns:1fr}.hero{padding:28px 0 40px}.feats{grid-template-columns:1fr}.sec{padding:52px 0}
 .studio{padding:24px 16px;border-radius:18px}.app{grid-template-columns:1fr}.app-side{display:none}.app-cols{grid-template-columns:1fr}.app-head .save{display:none}
-.nav-cta .ghost{display:none}.widget{width:100%}.final{border-radius:18px}.lede{font-size:17px}}
+.nav-cta .ghost{display:none}.widget{width:100%}.final{border-radius:18px}.lede{font-size:17px}.ctas{flex-direction:column;width:100%}.ctas .btn{width:100%;justify-content:center;text-align:center}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.feat,.btn{transition:none}}
 
 /* ===== premium layer: one rhythm, one header system, quiet details ===== */
@@ -646,7 +649,7 @@ main .wrap{max-width:none;padding-left:clamp(16px,4vw,64px);padding-right:clamp(
 .su-found p span{padding:4px 10px;border-radius:999px;background:#f2f5fb;border:1px solid #e6ebf4;font-size:12.5px;color:#22304f}
 .su-f{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:18px;color:#6c7590}
 .su-f b{display:inline-flex;align-items:center;gap:6px;color:#2563eb;font-weight:600}
-@media (max-width:1100px){.how2{grid-template-columns:1fr;gap:40px}}
+@media (max-width:1100px){.how2{grid-template-columns:minmax(0,1fr);gap:40px}.how2>*{min-width:0}.steps2 li,.steps2 li>div{min-width:0}}
 @media (max-width:620px){.setup{padding:18px}.su-found>div{grid-template-columns:1fr;gap:6px}.su-url{flex-direction:column;align-items:stretch}.su-f{flex-direction:column;align-items:flex-start}}
 
 /* builder strip: centred group with room on both sides, even spacing */
@@ -711,7 +714,7 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 .ck-q{margin-top:14px;padding:12px 14px;border:1px solid #e8ecf5;border-radius:12px}.ck-q b{font-size:12.5px}
 .ck-q p{margin:8px 0 0;display:flex;flex-wrap:wrap;gap:6px}.ck-q span{padding:4px 10px;border-radius:999px;background:#eef3ff;color:#1e40af;font-size:12px}
 .ck-q span.own{background:#ecfdf5;color:#047857}
-.ad-tabs{display:flex;gap:6px;margin-bottom:12px}.ad-tabs span{padding:6px 12px;border-radius:8px;font-size:12.5px;color:#6c7590;border:1px solid #e8ecf5}
+.ad-tabs{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}.ad-tabs span{padding:6px 12px;border-radius:8px;font-size:12.5px;color:#6c7590;border:1px solid #e8ecf5}
 .ad-tabs span.on{background:#0d1530;color:#fff;border-color:#0d1530}
 .ad-code{display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:10px;background:#0b1328;color:#9ec5ff}
 .ad-code code{flex:1;font:12px/1.5 ui-monospace,Menlo,monospace;word-break:break-all}

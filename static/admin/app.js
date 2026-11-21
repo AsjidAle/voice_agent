@@ -918,7 +918,7 @@
   var NAV_MINI_KEY = "va_nav_mini";
   var nav = document.getElementById("nav"), navToggle = document.getElementById("nav-toggle");
   var backdrop = document.getElementById("nav-backdrop"), collapseBtn = document.getElementById("nav-collapse");
-  var phone = window.matchMedia("(max-width: 760px)");
+  var phone = window.matchMedia("(max-width: 768px)");
 
   function applyMini() {
     var pref = read(NAV_MINI_KEY);
@@ -2249,7 +2249,7 @@
   }
   function skAgenda() {
     var items = [];
-    for (var i = 0; i < 10; i++) {
+    for (var i = 0; i < 14; i++) {
       items.push(h("li",
         h("div.ag-day", sk(["105px", "95px", "115px", "90px"][i % 4], 14)),
         h("div.ag-chips",
