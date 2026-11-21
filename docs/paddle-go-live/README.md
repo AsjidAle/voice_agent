@@ -47,24 +47,18 @@ Paddle's reviewers open **https://reyoz.com** and check it before approving you.
 | Live on your own domain with HTTPS | ✅ `https://reyoz.com` |
 | Clearly says what you sell (an AI receptionist, software as a service) | ✅ Home page |
 | Prices visible without logging in | ✅ Home page pricing section |
-| Terms, Privacy and Refund policy linked in the footer, no login needed | ✅ `/legal/terms`, `/legal/privacy`, `/legal/cancellation-refunds` |
+| Terms, Privacy and Refund policy linked in the footer, no login needed | ✅ `/legal/terms`, `/legal/privacy`, `/legal/refunds` |
 | Terms name Paddle as the merchant of record | ✅ |
-| **Refund policy gives at least 14 days on every payment** | ❌ **Must fix.** Today it only offers 14 days on *yearly* plans |
+| **Refund policy gives at least 14 days on every payment** | ✅ `/legal/refunds`: a 14-day money-back guarantee on every payment |
 | Your real legal name and address in the Terms | ⚠️ Set them on Render (below) |
 | A working support email on your domain | ⚠️ Check it below |
 
-### 1a. Fix the refund policy (blocker)
+### 1a. Refund policy (done)
 
-Paddle requires a refund window of **14 to 90 days** and rejects "no refunds" or "all sales final" wording. Open
-`app/api/pages.py`, find the `cancellation-refunds` page, section **3. Refunds**, and add this as the first bullet:
-
-```html
-<li>You can ask for a full refund within 14 days of any payment, monthly or yearly. Email us at {support email}
-and we'll refund it in full, no questions asked.</li>
-```
-
-Then remove or soften the bullet that says payments "aren't refunded for part-used periods", so the two don't
-contradict each other. Deploy, then open https://reyoz.com/legal/cancellation-refunds and check the new wording is there.
+Paddle requires a refund window of **14 to 90 days** and rejects "no refunds" or "all sales final" wording. The site now has a
+**Refund Policy** at https://reyoz.com/legal/refunds (short link `/refunds`) with a 14-day money-back guarantee on every
+payment, monthly or yearly. It's linked in the footer, the legal menu and the checkout page. If Paddle's form asks for your
+refund policy URL, give that address.
 
 ### 1b. Put your legal identity on the site
 
@@ -327,7 +321,7 @@ You're live. 🎉
 
 ## Quick checklist
 
-- [ ] Refund policy: 14 days on every payment (1a), deployed
+- [x] Refund policy: 14 days on every payment (1a): `/legal/refunds`
 - [ ] `LEGAL_ENTITY`, `LEGAL_ADDRESS`, `LEGAL_JURISDICTION=Pakistan`, `SUPPORT_EMAIL`, `PRIVACY_EMAIL` on Render (1b)
 - [ ] Support email answers (1c)
 - [ ] Live account created and verified (2a, 2b)

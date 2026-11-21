@@ -80,7 +80,7 @@ period; if payment still fails we may move the account to the free fallback.</li
 <li><strong>Discounts and referrals.</strong> Coupon codes and referral rewards have the terms shown when they're offered,
 can't be exchanged for cash and may be withdrawn if they're misused.</li>
 </ul>
-<p>Cancelling and refunds are covered in our <a href="/legal/cancellation-refunds">Cancellation &amp; Refund Policy</a>.</p>
+<p>Cancelling is covered in our <a href="/legal/cancellation-refunds">Cancellation Policy</a>, and refunds, including our 14-day money-back guarantee, in our <a href="/legal/refunds">Refund Policy</a>.</p>
 
 <h2 id="ai">4. AI answers: what you're responsible for</h2>
 <ul>
@@ -294,7 +294,7 @@ with it, and the assistant switches back to a standard voice.</li>
 
 <h2 id="account">2. Closing your account</h2>
 <ol>
-<li>Cancel your plan in Plan &amp; billing (see our <a href="/legal/cancellation-refunds">Cancellation &amp; Refund Policy</a>).</li>
+<li>Cancel your plan in Plan &amp; billing (see our <a href="/legal/cancellation-refunds">Cancellation Policy</a> and <a href="/legal/refunds">Refund Policy</a>).</li>
 <li>The account owner emails <a href="mailto:{privacy}">{privacy}</a> from the owner's login email asking us to close the account.
 We may ask you to confirm before we go ahead.</li>
 <li>We confirm by email when it's done.</li>
@@ -318,9 +318,9 @@ own retention rules. When an account closes we release its phone number and dele
 """,
     },
     "cancellation-refunds": {
-        "title": "Cancellation & Refund Policy",
-        "description": "Cancel your {brand} plan any time from the dashboard. When your card is first charged, the first-month "
-                       "discount, what happens when you cancel, and when refunds are given.",
+        "title": "Cancellation Policy",
+        "description": "Cancel or pause your {brand} plan any time from the dashboard: when your card is first charged, the "
+                       "first-month discount, and what happens when you cancel.",
         "body": """
 <p class="lead">No contracts and no cancellation fees. You can cancel whenever you like from your dashboard.</p>
 
@@ -345,15 +345,9 @@ on its own (or choose <strong>Restart now</strong> any time).</p>
 <strong>Keep my plan</strong> any time before that date. Enterprise plans are cancelled under their written agreement.</p>
 
 <h2 id="refunds">3. Refunds</h2>
-<ul>
-<li>Payments are for a billing period in advance and aren't refunded for part-used periods when you cancel.</li>
-<li>If you're charged by mistake, charged twice, or the service was unavailable for a significant part of a period because of a
-problem on our side, contact us within 30 days and we'll refund the affected amount.</li>
-<li>If we close your account without cause, we refund the unused part of any prepaid period.</li>
-<li>Yearly plans: if you cancel within 14 days of the first yearly payment and haven't used more than a month's worth of the
-plan's limits, we'll refund the yearly payment in full.</li>
-<li>Where Paddle is the seller, refunds are issued through Paddle. Nothing here limits rights you have under consumer law.</li>
-</ul>
+<p>Every payment comes with a <strong>14-day money-back guarantee</strong>: ask within 14 days of any payment and we'll refund it
+in full. After that, cancelling stops the next payment but the current period isn't refunded. The details are in our
+<a href="/legal/refunds">Refund Policy</a>.</p>
 
 <h2 id="changes">4. Changing plans</h2>
 <p>Moving up applies straight away and is charged pro rata. Moving down applies from your next billing date; features and limits
@@ -365,6 +359,66 @@ of the higher plan stay until then.</p>
 
 <h2 id="contact">6. Contact</h2>
 <p>Billing questions: <a href="mailto:{support}">{support}</a>.</p>
+""",
+    },
+    "refunds": {
+        "title": "Refund Policy",
+        "description": "{brand}'s 14-day money-back guarantee: how to ask for a refund, how it's paid back, and what happens after 14 days.",
+        "body": """
+<p class="lead">Every payment comes with a 14-day money-back guarantee. If {brand} isn't right for you, ask within 14 days of a
+payment and we'll refund it in full, no questions asked.</p>
+
+<h2 id="guarantee">1. The 14-day money-back guarantee</h2>
+<ul>
+<li>You can ask for a <strong>full refund within 14 days of any payment</strong>: your first payment, a monthly or yearly renewal,
+or the extra charge when you move up to a higher plan.</li>
+<li>It applies to monthly and yearly plans alike, including the discounted first month.</li>
+<li>You don't need to give a reason, and there's no fee.</li>
+<li>The 14 days are counted from the date on your receipt.</li>
+</ul>
+
+<h2 id="how">2. How to ask for a refund</h2>
+<p>Email <a href="mailto:{support}">{support}</a> from your account's email address, with your business name. You can also reply
+to the receipt email you got for the payment. We reply within 2 business days and confirm once the refund has been issued.</p>
+
+<h2 id="payment">3. How the money comes back</h2>
+<ul>
+<li>Refunds go back to the card or payment method you paid with. We can't send them anywhere else.</li>
+<li>Our online payments are sold through a reseller, Paddle or Polar, who acts as the merchant of record. They issue the refund,
+and their name appears on the refund and on your statement.</li>
+<li>The full amount is refunded, including any VAT or sales tax that was charged.</li>
+<li>Banks usually show the refund within 5 to 10 business days, depending on your bank.</li>
+</ul>
+
+<h2 id="plan">4. What happens to your plan</h2>
+<ul>
+<li>When we refund a payment, the period it paid for ends and the plan is cancelled, so you won't be charged again.</li>
+<li>Your account, answers, leads and settings are kept, and your assistant goes back to test mode. You can choose a plan again
+any time.</li>
+<li>To delete everything instead, see our <a href="/legal/data-deletion">Data Deletion Policy</a>.</li>
+</ul>
+
+<h2 id="after">5. After 14 days</h2>
+<ul>
+<li>You can still cancel any time from <strong>Plan &amp; billing</strong>. Your plan stays active until the end of the period you've
+paid for and isn't renewed. That period isn't refunded once the 14 days have passed.</li>
+<li>Charged by mistake, charged twice, or the service was unavailable for a significant part of a period because of a problem on
+our side? Contact us within 30 days of the payment and we'll refund the affected amount.</li>
+<li>If we close your account without cause, we refund the unused part of any prepaid period.</li>
+</ul>
+
+<h2 id="enterprise">6. Enterprise plans</h2>
+<p>Plans set up under a written agreement and paid by invoice follow the refund terms in that agreement.</p>
+
+<h2 id="disputes">7. Before you dispute a charge</h2>
+<p>Please contact us first. We'll sort it out quickly, and a dispute with your bank usually takes weeks.</p>
+
+<h2 id="rights">8. Your rights</h2>
+<p>Nothing in this policy limits any rights you have under the consumer law that applies to you.</p>
+
+<h2 id="contact">9. Contact</h2>
+<p>Refunds and billing questions: <a href="mailto:{support}">{support}</a>. How to cancel and pause is in our
+<a href="/legal/cancellation-refunds">Cancellation Policy</a>.</p>
 """,
     },
     "acceptable-use": {
@@ -402,7 +456,7 @@ contact the emergency services when there's danger to life.</p>
 """,
     },
 }
-ORDER = ["terms", "privacy", "cookies", "data-deletion", "cancellation-refunds", "acceptable-use"]
+ORDER = ["terms", "privacy", "cookies", "data-deletion", "cancellation-refunds", "refunds", "acceptable-use"]
 
 CSS = """
 :root{--bg:#060b1d;--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--accent:#7fb0ff;--glow:rgba(59,130,246,.45);color-scheme:dark}
@@ -569,7 +623,7 @@ def legal_page(slug: str):
 
 
 # short, memorable addresses
-for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookies", "refunds": "cancellation-refunds",
+for _alias, _slug in {"terms": "terms", "privacy": "privacy", "cookies": "cookies", "refunds": "refunds",
                       "cancellation": "cancellation-refunds", "data-deletion": "data-deletion"}.items():
     def _redirect(slug=_slug):
         return Response(status_code=301, headers={"Location": f"/legal/{slug}"})

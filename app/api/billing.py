@@ -198,7 +198,7 @@ def checkout_page(txn: str):
       <div class="due"><dt>Due today</dt><dd id="t-total"></dd></div>
     </dl>
     <p class="then" id="then"></p>
-    <p class="fine">Cancel any time from Plan &amp; billing. <a href="/legal/cancellation-refunds" target="_blank" rel="noopener">Refund policy</a></p>
+    <p class="fine">Cancel any time from Plan &amp; billing. <a href="/legal/refunds" target="_blank" rel="noopener">14-day money-back guarantee</a></p>
   </section>
   <section class="pay">
     <h2 id="pay-h">Payment</h2>{test}

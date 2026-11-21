@@ -1850,7 +1850,7 @@ def _render_home(currency, snap):
   </div>
   <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}</div>
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>
-    <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation &amp; Refunds</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
+    <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation</a><a href="/legal/refunds">Refund Policy</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
 </footer>
 {demo_script}
 </body>

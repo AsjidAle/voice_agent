@@ -287,10 +287,8 @@ Paddle reviews you and your website before it lets you take real payments. Have 
    LEGAL_ADDRESS=Your full address, City, Pakistan
    LEGAL_JURISDICTION=Pakistan
    ```
-6. **The refund policy offers at least 14 days.** Paddle wants a refund window of 14 to 90 days and no "all sales final"
-   wording. Our policy currently refunds within 14 days **only for yearly plans**. Before you apply, add a general line, for
-   example *"You can ask for a full refund within 14 days of any payment"*, in `app/api/pages.py`
-   (`cancellation-refunds`).
+6. **The refund policy offers at least 14 days.** Done: `/legal/refunds` gives a 14-day money-back guarantee on every
+   payment (Paddle wants 14 to 90 days and no "all sales final" wording).
 
 **Payout details**
 - **Payoneer (recommended):** a verified Payoneer account in your name, or your company's name, that matches the Paddle

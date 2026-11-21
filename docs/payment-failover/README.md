@@ -99,7 +99,7 @@ and `LEGAL_ENTITY` on the website.
 ### 2d. Website requirements (both providers check these)
 
 Do the website steps in [../paddle-go-live/README.md](../paddle-go-live/README.md), **Step 1**. In short:
-- The refund policy gives **at least 14 days on every payment** (currently only yearly plans: must fix)
+- The refund policy gives **at least 14 days on every payment**: done, at `/legal/refunds`
 - `LEGAL_ENTITY`, `LEGAL_ADDRESS`, `LEGAL_JURISDICTION=Pakistan` set on Render
 - Pricing, Terms, Privacy and Refund policy reachable without logging in (already true)
 
