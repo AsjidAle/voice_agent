@@ -74,12 +74,19 @@ ADMIN_BOOTSTRAP_TOKEN = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")  # required to c
 
 # Billing (app/billing, docs/billing.md). manual = no payments: plans activate straight away (local
 # testing, enterprise invoicing). Keys are read here only and never logged or returned.
-BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "manual").strip().lower()   # stripe | paddle | manual
+BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "manual").strip().lower()   # stripe | paddle | polar | manual
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 PADDLE_API_KEY = os.environ.get("PADDLE_API_KEY")
 PADDLE_WEBHOOK_SECRET = os.environ.get("PADDLE_WEBHOOK_SECRET")
 PADDLE_CLIENT_TOKEN = os.environ.get("PADDLE_CLIENT_TOKEN")   # test_... / live_...: for Paddle.js on /pay (safe in a browser)
 PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() == "live" else "sandbox"
+POLAR_ACCESS_TOKEN = os.environ.get("POLAR_ACCESS_TOKEN")        # organization access token (polar_oat_...)
+POLAR_WEBHOOK_SECRET = os.environ.get("POLAR_WEBHOOK_SECRET")    # the webhook endpoint's secret (whsec_...)
+POLAR_ENV = "production" if os.environ.get("POLAR_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
+
+# Google Calendar integration (OAuth 2.0, app/google_calendar.py)
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 
 DATA_DIR.mkdir(exist_ok=True)

@@ -7,6 +7,7 @@ tenant.billing = {plan_id, status trialing|active|past_due|paused|canceled|none,
                   pause {starts_at, resumes_at}|None, cancel_feedback {reason, details, at}}
 """
 import logging
+import math
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -144,6 +145,9 @@ def apply_event(provider_name, ev):
     elif kind == "payment.failed":
         sets["billing.status"] = "past_due"
     db.tenants.update_one({"_id": tid}, {"$set": sets})
+    if kind == "checkout.completed" and b.get("provider") not in (None, provider_name) and b.get("subscription_id") \
+            and b.get("subscription_id") != ev.get("subscription_id"):
+        _end_old_subscription(tid, b, provider_name)
     if kind == "payment.succeeded":
         if (ev.get("amount_cents") or 0) > 0 or ev.get("manual"):
             referrals.convert(tid)
@@ -229,10 +233,13 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
         raise HTTPException(422, "Choose monthly or yearly")
     b = tenant.get("billing") or empty()
     live_sub = b.get("subscription_id") and entitlements.status_of(tenant) in entitlements.PAID
-    prov = providers.get(b.get("provider") if live_sub else None)
+    moving = bool(live_sub and must_move(b))
+    prov = providers.get(b.get("provider") if live_sub and not moving else None)
     if not prov.configured():
         raise HTTPException(503, "Payments aren't set up yet. Please try again later.")
-    if live_sub and prov.name != "manual":
+    if moving and prov.name == b.get("provider"):
+        raise HTTPException(503, "Payments aren't available right now. Please try again later.")
+    if live_sub and not moving and prov.name != "manual":
         try:
             apply_events(prov.name, prov.change_plan(tenant, plan, interval))
         except providers.ProviderError as e:
@@ -249,20 +256,51 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
             raise HTTPException(422, str(e))
     else:   # a referral discount if they have one, otherwise the first-month offer
         coupon = referrals.pending_discount(tenant["_id"]) or intro_offer(tenant, interval)
+    extra = {"_owner_email": owner_email(tenant["_id"])}
+    if moving:   # their old provider is retired: no charge on the new one until the period they've paid for ends
+        end = b.get("current_period_end")
+        if end and _utc(end) > _utc(db.now()) and entitlements.status_of(tenant) in ("active", "trialing"):
+            extra["_carry_days"] = max(1, math.ceil((_utc(end) - _utc(db.now())).total_seconds() / 86400))
+        coupon = None if not coupon_code else coupon     # no first-month offer when moving an existing subscriber
     try:
-        res = prov.create_checkout({**tenant, "_owner_email": owner_email(tenant["_id"])}, plan, interval, coupon)
+        res = prov.create_checkout({**tenant, **extra}, plan, interval, coupon)
     except providers.ProviderError as e:
         raise HTTPException(502, str(e))
     if "events" in res:
         apply_events(prov.name, res["events"])
         return {"activated": True}
     log_event(tenant["_id"], "checkout.started", prov.name, {"plan_id": plan_id, "interval": interval,
-                                                             "coupon": (coupon or {}).get("code")})
+                                                             "coupon": (coupon or {}).get("code"),
+                                                             **({"moving_from": b.get("provider")} if moving else {})})
     if res.get("pending"):   # our checkout page shows this plan's summary for the transaction
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"billing.pending_checkout": {
             **res["pending"], "plan_id": plan["_id"], "interval": interval, "currency": plan.get("currency") or cur,
             "at": db.now()}}})
     return {"url": res["url"]}
+
+
+def must_move(b):
+    """A business still paying through a provider that's retired (or whose keys are gone) must re-enter its card with
+    the active provider."""
+    name = (b or {}).get("provider")
+    if not name or name == "manual" or not (b or {}).get("subscription_id"):
+        return False
+    return name in providers.retired() or not providers.get(name).configured()
+
+
+def _end_old_subscription(tid, old_b, new_provider):
+    """After a business re-subscribes through another provider, stop the old subscription so it's never charged twice.
+    Best effort: a provider that can't be reached is logged for the platform admin to cancel by hand."""
+    old = old_b.get("provider")
+    if not old or old in ("manual", new_provider) or not old_b.get("subscription_id"):
+        return
+    try:
+        providers.get(old).cancel({"_id": tid, "billing": old_b})
+        log_event(tid, "moved.old_subscription_cancelled", old, {"subscription_id": old_b["subscription_id"], "to": new_provider})
+    except Exception as e:      # noqa: BLE001 - never let this undo the new subscription
+        log.warning("couldn't cancel old %s subscription for %s: %s", old, tid, type(e).__name__)
+        log_event(tid, "moved.old_subscription_cancel_failed", old, {"subscription_id": old_b["subscription_id"], "to": new_provider,
+                                                                     "action": f"Cancel it by hand in {old.title()}"})
 
 
 def check_coupon(tenant, code):
@@ -360,7 +398,12 @@ def cancel(tenant):
         try:
             events = prov.cancel(tenant)
         except providers.ProviderError as e:
-            raise HTTPException(502, str(e))
+            if not must_move(b):
+                raise HTTPException(502, str(e))
+            # retired provider that can't be reached: record the cancellation here, and flag it to cancel by hand there
+            events = providers.get("manual").cancel(tenant)
+            log_event(tenant["_id"], "cancel.provider_unreachable", prov.name,
+                      {"subscription_id": b["subscription_id"], "action": f"Cancel it by hand in {prov.name.title()}"})
         name = prov.name
     apply_events(name, events)
 
@@ -487,7 +530,9 @@ def owner_view(t):
             "live": entitlements.can_go_live(t),
             "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,
             "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
-            "pause_months": list(PAUSE_MONTHS), "subscribed_at": sub_str}
+            "pause_months": list(PAUSE_MONTHS), "subscribed_at": sub_str,
+            "must_move": bool(b.get("subscription_id") and st in entitlements.PAID and must_move(b) and prov.configured()
+                              and prov.name != b.get("provider"))}
 
 
 def mrr():

@@ -148,6 +148,9 @@ def _taken(tenant, start, end):
     url = settings(tenant)["busy_ics_url"]
     if url:   # strict: an unreadable calendar raises CalendarUnavailable, so no time is offered as free by mistake
         out += [(a, b, False) for a, b in busy_from_ics(url, tz=tenant_tz(tenant), strict=True) if b > start and a < end]
+    from . import google_calendar
+    if google_calendar.is_connected(tenant):
+        out += [(a, b, False) for a, b in google_calendar.freebusy_from_google(tenant, start, end) if b > start and a < end]
     return out
 
 
@@ -163,6 +166,9 @@ def agenda(tenant, fields=None, days=14):
                                       "end": {"$gt": start}, "start": {"$lt": end}}))
     off = time_off_blocks(tenant, start, end)
     busy = [(a, b) for a, b in busy_from_ics(s["busy_ics_url"], tz=tz) if b > start and a < end] if s["busy_ics_url"] else []
+    from . import google_calendar
+    if google_calendar.is_connected(tenant):
+        busy += [(a, b) for a, b in google_calendar.freebusy_from_google(tenant, start, end) if b > start and a < end]
     fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
     out = []
     for i in range(days):
@@ -360,12 +366,27 @@ def book(tenant, start, customer, conversation_id=None, lead_id=None, channel=No
         db.bookings.insert_one(doc)
     except Exception:  # unique (tenant, start) index: someone else just took it
         return None
+    from . import google_calendar
+    if google_calendar.is_connected(tenant):
+        try:
+            google_calendar.create_calendar_event(tenant, doc)
+        except Exception as e:
+            log.warning("Google Calendar create event error: %s", e)
     return doc
 
 
 def cancel(tenant_id, booking_id):
+    booking = db.bookings.find_one({"_id": booking_id, "tenant_id": tenant_id})
     r = db.bookings.update_one({"_id": booking_id, "tenant_id": tenant_id, "status": "confirmed"},
                                {"$set": {"status": "cancelled", "cancelled_at": db.now()}})
+    if r.modified_count == 1 and booking and booking.get("google_event_id"):
+        from . import google_calendar
+        tenant = db.tenants.find_one({"_id": tenant_id})
+        if tenant and google_calendar.is_connected(tenant):
+            try:
+                google_calendar.delete_calendar_event(tenant, booking["google_event_id"])
+            except Exception as e:
+                log.warning("Google Calendar delete event error: %s", e)
     return r.modified_count == 1
 
 
@@ -381,10 +402,12 @@ def label(tenant, start):
 
 
 def google_link(tenant, booking):
-    """'Add to Google Calendar' link for one booking (works without any API setup)."""
+    """'Add to Google Calendar' link for one booking (or direct link to existing Google Calendar event)."""
+    if booking.get("google_event_link"):
+        return booking["google_event_link"]
     fmt = "%Y%m%dT%H%M%SZ"
-    c = booking["customer"]
-    text = f"{booking['title']}: {c.get('name') or 'customer'}"
+    c = booking.get("customer") or {}
+    text = f"{booking.get('title') or 'Appointment'}: {c.get('name') or 'customer'}"
     details = "\n".join(f"{k}: {v}" for k, v in c.items() if v)
     where = ", ".join(x for x in (c.get("address"), c.get("postcode")) if x)
     return ("https://calendar.google.com/calendar/render?action=TEMPLATE"

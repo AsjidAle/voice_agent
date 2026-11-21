@@ -94,6 +94,9 @@ def http(method, url, *, auth_header, form=None, json=None, params=None):
     if r.status_code >= 400:
         err = data.get("error") if isinstance(data, dict) else None
         msg = (err.get("message") or err.get("detail")) if isinstance(err, dict) else None
+        if not msg and isinstance(data, dict):        # Polar: {"error": "Code", "detail": "text" | [{"msg": …}]}
+            det = data.get("detail")
+            msg = det if isinstance(det, str) else (det[0].get("msg") if isinstance(det, list) and det and isinstance(det[0], dict) else None)
         log.warning("payment provider %s %s -> %s", method, url.split("?")[0], r.status_code)
         raise ProviderError(msg or f"The payment provider refused the request ({r.status_code})")
     return data
@@ -106,29 +109,56 @@ def signed(secret, message):
 def registry():
     """Every payment provider the platform can use: name -> class. To add one (e.g. Lemon Squeezy), write a
     module with the Provider interface and list it here; it then appears in the platform admin to switch to."""
-    from . import manual, paddle, stripe
-    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle, "manual": manual.Manual}
+    from . import manual, paddle, polar, stripe
+    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle, "polar": polar.Polar, "manual": manual.Manual}
 
 
-_active_cache = [0.0, None]
+_active_cache = [0.0, None, []]
+
+
+def _settings():
+    import time
+    if time.time() - _active_cache[0] > 5:
+        doc = db.db.billing_settings.find_one({"_id": "provider"}) or {}
+        _active_cache[:] = [time.time(), doc.get("active"), list(doc.get("retired") or [])]
+    return _active_cache
 
 
 def active_name():
     """The provider new checkouts use: chosen in the platform admin (Billing settings), else BILLING_PROVIDER.
     Businesses already subscribed keep the provider they signed up with (tenant.billing.provider)."""
-    import time
-    if time.time() - _active_cache[0] > 5:
-        doc = db.db.billing_settings.find_one({"_id": "provider"}) or {}
-        _active_cache[:] = [time.time(), doc.get("active")]
-    name = _active_cache[1] or config.BILLING_PROVIDER
+    name = _settings()[1] or config.BILLING_PROVIDER
     return name if name in registry() else "manual"
+
+
+def retired():
+    """Providers switched off as a fallback (account restricted, outage): businesses still paying through one are asked
+    to re-enter their card with the active provider, with no charge until their paid period ends; the old
+    subscription is then cancelled at that provider (app/billing/service.py)."""
+    return [n for n in _settings()[2] if n in registry() and n != "manual"]
 
 
 def set_active(name):
     if name not in registry():
         raise ValueError("Unknown payment provider")
     db.db.billing_settings.update_one({"_id": "provider"}, {"$set": {"active": name, "updated_at": db.now()}}, upsert=True)
-    _active_cache[:] = [0.0, None]
+    _active_cache[:] = [0.0, None, []]
+
+
+def set_retired(name, on):
+    if name not in registry() or name == "manual":
+        raise ValueError("Unknown payment provider")
+    db.db.billing_settings.update_one({"_id": "provider"}, {("$addToSet" if on else "$pull"): {"retired": name},
+                                                            "$set": {"updated_at": db.now()}}, upsert=True)
+    _active_cache[:] = [0.0, None, []]
+
+
+def subscribers():
+    """Businesses with a running subscription, by provider: who'd be affected by retiring one."""
+    rows = db.tenants.aggregate([{"$match": {"billing.subscription_id": {"$nin": [None, ""]},
+                                             "billing.status": {"$in": ["active", "trialing", "past_due", "paused"]}}},
+                                 {"$group": {"_id": "$billing.provider", "n": {"$sum": 1}}}])
+    return {r["_id"] or "manual": r["n"] for r in rows}
 
 
 def get(name=None):
@@ -144,6 +174,10 @@ def status():
                    "test_keys": (config.STRIPE_SECRET_KEY or "").startswith(("sk_test_", "rk_test_"))},
         "paddle": {"configured": get("paddle").configured(), "api_key": bool(config.PADDLE_API_KEY),
                    "client_token": bool(config.PADDLE_CLIENT_TOKEN), "pay_page": f"{config.PUBLIC_URL}/pay",
-                   "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": config.PADDLE_ENV}},
+                   "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": config.PADDLE_ENV},
+        "polar": {"configured": get("polar").configured(), "access_token": bool(config.POLAR_ACCESS_TOKEN),
+                  "webhook_secret": bool(config.POLAR_WEBHOOK_SECRET), "env": config.POLAR_ENV}},
+        "retired": retired(), "subscribers": subscribers(),
         "webhook_urls": {"stripe": f"{config.PUBLIC_URL}/api/billing/webhook/stripe",
-                         "paddle": f"{config.PUBLIC_URL}/api/billing/webhook/paddle"}}
+                         "paddle": f"{config.PUBLIC_URL}/api/billing/webhook/paddle",
+                         "polar": f"{config.PUBLIC_URL}/api/billing/webhook/polar"}}

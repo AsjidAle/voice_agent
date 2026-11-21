@@ -56,3 +56,23 @@ services:
         sync: false
       - key: SMTP_FROM                # a sender address verified in Brevo, e.g. hello@yourdomain.com
         sync: false
+      # payments (docs/payment-failover/README.md): set up Paddle and Polar both, pick one in the platform admin
+      - key: PADDLE_ENV               # sandbox | live
+        value: sandbox
+      - key: PADDLE_API_KEY
+        sync: false
+      - key: PADDLE_CLIENT_TOKEN
+        sync: false
+      - key: PADDLE_WEBHOOK_SECRET
+        sync: false
+      - key: POLAR_ENV                # sandbox | production
+        value: sandbox
+      - key: POLAR_ACCESS_TOKEN
+        sync: false
+      - key: POLAR_WEBHOOK_SECRET
+        sync: false
+      # Google Calendar 2-way sync (docs/google-calendar.md)
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false

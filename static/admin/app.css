@@ -2040,3 +2040,10 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .boot-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent, #3b82f6); animation: boot-spin .8s linear infinite; }
 @keyframes boot-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .boot-spin { animation-duration: 2.4s; } }
+
+/* Google Calendar integration card */
+.gcal-card { border-top: 3px solid #4285F4; }
+.gcal-connected-box { margin-top: 14px; padding: 14px 18px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); }
+.gcal-info { display: flex; align-items: center; gap: 12px; }
+.gcal-avatar { width: 40px; height: 40px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: #4285F4; flex: none; box-shadow: var(--shadow); }
+

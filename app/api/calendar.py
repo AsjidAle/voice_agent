@@ -71,6 +71,15 @@ def _view(tenant):
     fields = profile_fields(tenant["_id"])
     slots = booking.free_slots(tenant, fields, n=6) if s["enabled"] else []
     today = _today(tenant).isoformat()
+    from .. import google_calendar
+    gc = tenant.get("google_calendar") or {}
+    google_status = {
+        "supported": google_calendar.is_configured(),
+        "connected": google_calendar.is_connected(tenant),
+        "email": gc.get("email"),
+        "calendar_summary": gc.get("calendar_summary") or "Primary",
+        "connected_at": gc["connected_at"].isoformat() if isinstance(gc.get("connected_at"), datetime) else None,
+    }
     return {**{k: v for k, v in s.items() if k not in ("feed_token", "time_off")},
             "weekly": s["weekly"] or booking.weekly_from_hours(booking._hours(tenant, fields)),
             "weekly_custom": s["weekly"] is not None,
@@ -79,7 +88,8 @@ def _view(tenant):
                                key=lambda t: (t["date"], t.get("start") or "")),
             "feed_url": booking.feed_url(tenant),
             "hours_used": s["hours"] or fields.get("office_hours") or "Mon-Fri 8am-5pm",
-            "next_slots": [booking.label(tenant, t) for t in slots]}
+            "next_slots": [booking.label(tenant, t) for t in slots],
+            "google_calendar": google_status}
 
 
 @router.get("/api/admin/calendar")
@@ -173,7 +183,9 @@ def list_bookings(tenant=Depends(tenant_for_admin), include_past: bool = False):
     items = list(db.bookings.find(q).sort("start", 1).limit(200))
     return {"bookings": [{**b, "when": booking.label(tenant, b["start"]), "start": b["start"].isoformat(),
                           "end": b["end"].isoformat(), "created_at": b["created_at"].isoformat(),
-                          "google_link": booking.google_link(tenant, b)} for b in items]}
+                          "google_link": booking.google_link(tenant, b),
+                          "google_event_id": b.get("google_event_id"),
+                          "google_event_link": b.get("google_event_link")} for b in items]}
 
 
 @router.post("/api/admin/bookings/{booking_id}/cancel")
@@ -181,6 +193,81 @@ def cancel_booking(booking_id: str, tenant=Depends(tenant_for_admin)):
     if not booking.cancel(tenant["_id"], booking_id):
         raise HTTPException(404, "Booking not found or already cancelled")
     return {"ok": True}
+
+
+# ---------- Google Calendar OAuth 2.0 & sync ----------
+
+@router.get("/api/admin/calendar/google/connect")
+def google_calendar_connect(tenant=Depends(tenant_for_admin)):
+    from .. import google_calendar
+    if not google_calendar.is_configured():
+        raise HTTPException(400, "Google Calendar integration is not configured. Set GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET.")
+    return {"url": google_calendar.build_auth_url(tenant["_id"])}
+
+
+@router.get("/api/admin/calendar/google/callback", include_in_schema=False)
+def google_calendar_callback(code: str | None = None, state: str | None = None, error: str | None = None):
+    import time
+    from urllib.parse import quote
+    from fastapi.responses import RedirectResponse
+    from .. import google_calendar
+
+    if error:
+        return RedirectResponse(f"/dashboard#/calendar?tab=sync&google_error={quote(error)}", status_code=302)
+    if not code or not state:
+        return RedirectResponse("/dashboard#/calendar?tab=sync&google_error=Missing+code+or+state", status_code=302)
+
+    tenant_id = google_calendar.verify_auth_state(state)
+    if not tenant_id:
+        return RedirectResponse("/dashboard#/calendar?tab=sync&google_error=Invalid+or+expired+session", status_code=302)
+
+    tenant = db.tenants.find_one({"_id": tenant_id})
+    if not tenant:
+        return RedirectResponse("/dashboard#/calendar?tab=sync&google_error=Tenant+not+found", status_code=302)
+
+    try:
+        tokens = google_calendar.exchange_code(code)
+        access_token = tokens["access_token"]
+        refresh_token = tokens.get("refresh_token")
+        expires_in = int(tokens.get("expires_in", 3600))
+
+        # Retrieve user email and calendar details
+        user_info = google_calendar.get_user_info(access_token)
+        cal_info = google_calendar.get_calendar_details(access_token, "primary")
+        email = user_info.get("email") or cal_info.get("id") or "Google Account"
+        summary = cal_info.get("summary") or "Primary Calendar"
+
+        gcal_data = {
+            "connected": True,
+            "email": email,
+            "calendar_id": "primary",
+            "calendar_summary": summary,
+            "access_token": access_token,
+            "expires_at": time.time() + expires_in,
+            "connected_at": db.now(),
+        }
+        if refresh_token:
+            gcal_data["refresh_token"] = refresh_token
+
+        db.tenants.update_one({"_id": tenant_id}, {"$set": {"google_calendar": gcal_data}})
+        return RedirectResponse("/dashboard#/calendar?tab=sync&google_connected=1", status_code=302)
+    except Exception as e:
+        return RedirectResponse(f"/dashboard#/calendar?tab=sync&google_error={quote(str(e)[:120])}", status_code=302)
+
+
+@router.post("/api/admin/calendar/google/disconnect")
+def google_calendar_disconnect(tenant=Depends(tenant_for_admin)):
+    from .. import google_calendar
+    google_calendar.disconnect(tenant["_id"])
+    return _view(db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+@router.post("/api/admin/calendar/google/test")
+def google_calendar_test(tenant=Depends(tenant_for_admin)):
+    from .. import google_calendar
+    if not google_calendar.is_connected(tenant):
+        raise HTTPException(400, "Google Calendar is not connected")
+    return google_calendar.test_connection(tenant)
 
 
 @router.get("/api/calendar/{tenant_id}/{token}.ics", include_in_schema=False)

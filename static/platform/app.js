@@ -1374,13 +1374,14 @@
         var ids = (p && p.provider_price_ids) || {};
         var sm = input("text", (ids.stripe || {}).month || "", { placeholder: "price_… (optional)" }), sy = input("text", (ids.stripe || {}).year || "", { placeholder: "price_…" });
         var pm = input("text", (ids.paddle || {}).month || "", { placeholder: "pri_… (optional)" }), py = input("text", (ids.paddle || {}).year || "", { placeholder: "pri_…" });
+        var om = input("text", (ids.polar || {}).month || "", { placeholder: "product id (optional)" }), oy = input("text", (ids.polar || {}).year || "", { placeholder: "product id" });
         var d = drawer(p ? "Edit " + p.name : "New plan", p ? "Changes apply to everyone on it straight away." : null);
         d.body.appendChild(h("div.stack", { style: "padding-top:16px" }, f.el,
           h("div.checks", h("label", hl, "Highlight it (\"most popular\")"), h("label", cs, "Contact sales instead of a price")),
           h("div.pf-grid2", field("Order", sort, "Lower comes first")),
           h("details.pf-details", h("summary", "Payment provider price ids"),
             h("p.muted.small", "Optional. Without them a matching price is created at Stripe or Paddle the first time someone buys."),
-            h("div.pf-grid2", field("Stripe monthly", sm), field("Stripe yearly", sy), field("Paddle monthly", pm), field("Paddle yearly", py))),
+            h("div.pf-grid2", field("Stripe monthly", sm), field("Stripe yearly", sy), field("Paddle monthly", pm), field("Paddle yearly", py), field("Polar monthly product", om), field("Polar yearly product", oy))),
           switchEl("Available to buy", active.checked, function (e) { active.checked = e.target.checked; }),
           h("div.row.end",
             p ? h("button.btn.danger", { type: "button", onclick: function (e) {
@@ -1390,7 +1391,7 @@
             } }, p.in_use ? "Archive" : "Delete") : null,
             h("button.btn.primary", { type: "button", onclick: function (e) {
               var body = Object.assign(f.value(), { highlighted: hl.checked, contact_sales: cs.checked, active: active.checked, sort: parseInt(sort.value, 10) || 0,
-                provider_price_ids: { stripe: { month: sm.value, year: sy.value }, paddle: { month: pm.value, year: py.value } } });
+                provider_price_ids: { stripe: { month: sm.value, year: sy.value }, paddle: { month: pm.value, year: py.value }, polar: { month: om.value, year: oy.value } } });
               busy(e.currentTarget, api(p ? "PUT" : "POST", "/api/platform/plans" + (p ? "/" + p.id : ""), body).then(function () { toast("Saved"); d.close(); load(); }));
             } }, p ? "Save" : "Create plan"))));
       });
@@ -1609,6 +1610,7 @@
     main.appendChild(h("div", header("Billing settings", "Which payment provider takes the money. Secret keys stay on the server (environment variables), never here."), box));
     api("GET", "/api/platform/billing/provider").then(function (s) {
       clear(box);
+      provCard.s = s;
       function yes(v) { return v ? h("span.status-pill.ok", "Set") : h("span.status-pill.bad", "Missing"); }
       var P = s.providers;
       box.appendChild(h("div.pf-providers",
@@ -1620,11 +1622,15 @@
         provCard("paddle", "Paddle", s.active, P.paddle.configured, [
           h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))), h("div", h("dt", "PADDLE_CLIENT_TOKEN"), h("dd", yes(P.paddle.client_token))),
             h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
-          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first). Full steps: docs/billing.md.")])));
+          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first). Full steps: docs/billing.md.")]),
+        provCard("polar", "Polar", s.active, P.polar.configured, [
+          h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
+            h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
+          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET. Full steps: docs/payment-failover/README.md.")])));
       box.insertBefore(h("section.card",
         h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
-        h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working."),
-        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["stripe", "Stripe"], ["paddle", "Paddle"], ["manual", "Manual (no payments)"]].map(function (o) {
+        h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working. If a provider stops working for you, switch here first, then Retire it below to move its paying businesses over."),
+        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["paddle", "Paddle"], ["polar", "Polar"], ["stripe", "Stripe"], ["manual", "Manual (no payments)"]].map(function (o) {
           var ready = o[0] === "manual" || P[o[0]].configured;
           return h("label.pf-opt" + (s.active === o[0] ? ".on" : "") + (ready ? "" : ".off"),
             h("input", { type: "radio", name: "pf-provider", checked: s.active === o[0], disabled: !ready, onchange: function () {
@@ -1635,8 +1641,22 @@
         }))), box.firstChild);
     }).catch(fail);
     function provCard(key, title, active, configured, kids) {
-      return h("section.card.pf-prov" + (key === active ? ".on" : ""), h("div.spread", h("h2", { style: "margin:0" }, title),
-        key === active ? h("span.status-pill." + (configured ? "ok" : "bad"), configured ? "Active" : "Active, not set up") : h("span.status-pill.muted", configured ? "Ready" : "Not set up")), kids);
+      var S = provCard.s || {}, retired = (S.retired || []).indexOf(key) !== -1, subs = (S.subscribers || {})[key] || 0;
+      var pill = retired ? h("span.status-pill.bad", "Retired")
+        : key === active ? h("span.status-pill." + (configured ? "ok" : "bad"), configured ? "Active" : "Active, not set up")
+        : h("span.status-pill.muted", configured ? "Ready" : "Not set up");
+      var foot = key === "manual" ? null : h("div.spread", { style: "margin-top:12px;gap:10px;flex-wrap:wrap" },
+        h("span.small.muted", subs + " paying business" + (subs === 1 ? "" : "es") + " on " + title),
+        key === active ? null : h("button.btn.sm" + (retired ? "" : ".danger"), { type: "button", onclick: function (e) {
+          var msg = retired ? "Bring " + title + " back? Businesses still on it keep paying there as normal."
+            : "Retire " + title + "? Use this if the account is restricted or down. The " + subs + " business" + (subs === 1 ? "" : "es") +
+              " paying through it will be asked to re-enter their card with " + (S.active || "the active provider") +
+              " (no charge until their paid period ends), and their " + title + " subscription is then cancelled.";
+          if (!confirm(msg)) return;
+          busy(e.currentTarget, api("PUT", "/api/platform/billing/retired", { provider: key, retired: !retired })
+            .then(function () { toast(retired ? title + " is back" : title + " retired"); viewBilling2(); }));
+        } }, retired ? "Bring back" : "Retire"));
+      return h("section.card.pf-prov" + (key === active ? ".on" : ""), h("div.spread", h("h2", { style: "margin:0" }, title), pill), kids, foot);
     }
     function webhookBox(url, help) {
       return h("div.field", { style: "margin-top:12px" }, h("label", "Webhook URL"), h("div.row", h("code.pf-url", url), copyBtn(function () { return url; })), h("p.small.muted", { style: "margin-top:6px" }, help));

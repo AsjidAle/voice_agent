@@ -2688,6 +2688,26 @@
   }
 
   function viewCalendar() {
+    var search = location.search || "";
+    var hash = location.hash || "";
+    if (search.indexOf("google_connected=1") !== -1 || hash.indexOf("google_connected=1") !== -1) {
+      toast("Google Calendar connected successfully!");
+      store(CAL_TAB_KEY, "sync");
+      try {
+        var cleanUrl = location.pathname + (search.replace(/[\?&]google_connected=1/, "") || "") + (hash.replace(/[\?&]google_connected=1/, "") || "");
+        history.replaceState(null, "", cleanUrl);
+      } catch (err) {}
+    } else if (search.indexOf("google_error=") !== -1 || hash.indexOf("google_error=") !== -1) {
+      var m = location.href.match(/google_error=([^&#]+)/);
+      var errStr = m ? decodeURIComponent(m[1].replace(/\+/g, " ")) : "Connection failed";
+      toast("Google Calendar: " + errStr, true);
+      store(CAL_TAB_KEY, "sync");
+      try {
+        var cleanUrl2 = location.pathname + (search.replace(/[\?&]google_error=[^&#]*/, "") || "") + (hash.replace(/[\?&]google_error=[^&#]*/, "") || "");
+        history.replaceState(null, "", cleanUrl2);
+      } catch (err2) {}
+    }
+
     var tab = read(CAL_TAB_KEY) || "availability";
     if (!CAL_TABS.some(function (t) { return t[0] === tab; })) tab = "availability";
     var top = h("div"), tabs = h("div.tabs", { role: "tablist", "aria-label": "Calendar sections" }), panel = h("div", { role: "tabpanel" });
@@ -3003,8 +3023,75 @@
   }
 
   function drawSync(panel, c, set) {
+    var gc = c.google_calendar || {};
+
+    // 1. Google Calendar Integration card
+    var gCard = h("section.card.gcal-card");
+    var gHead = h("div.card-head",
+      h("div",
+        h("div.spread", { style: "gap:10px;align-items:center" },
+          h("h2", { style: "display:inline-flex;align-items:center;gap:8px;margin:0" },
+            h("span", { html: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none"><rect x="3" y="4" width="18" height="18" rx="3" stroke="#4285F4" stroke-width="2"/><path d="M3 10h18" stroke="#4285F4" stroke-width="2"/><circle cx="8" cy="15" r="1.5" fill="#34A853"/><circle cx="12" cy="15" r="1.5" fill="#FBBC05"/><circle cx="16" cy="15" r="1.5" fill="#EA4335"/><path d="M8 2v4M16 2v4" stroke="#4285F4" stroke-width="2" stroke-linecap="round"/></svg>' }),
+            "Google Calendar"
+          ),
+          gc.connected ? h("span.badge.ok", "Connected") : h("span.badge", "Not connected")
+        ),
+        h("p.muted.small", { style: "margin:4px 0 0" },
+          "Instant 2-way sync: bookings made by your assistant appear directly in your Google Calendar, and busy events on your calendar are blocked from being booked.")
+      )
+    );
+    gCard.appendChild(gHead);
+
+    if (gc.connected) {
+      var checkBtn = h("button.btn.sm", { type: "button", onclick: function (e) {
+        busy(e.currentTarget, api("POST", "/api/admin/calendar/google/test").then(function (res) {
+          toast(res.message || "Connected to Google Calendar");
+        }).catch(fail));
+      } }, "Test connection");
+
+      var discBtn = h("button.btn.sm.danger", { type: "button", onclick: function (e) {
+        if (!confirm("Disconnect Google Calendar? New bookings will no longer sync automatically to your Google Calendar.")) return;
+        busy(e.currentTarget, api("POST", "/api/admin/calendar/google/disconnect").then(function (c2) {
+          toast("Google Calendar disconnected");
+          set(c2);
+        }).catch(fail));
+      } }, "Disconnect");
+
+      gCard.appendChild(h("div.gcal-connected-box",
+        h("div.gcal-info",
+          h("div.gcal-avatar", { html: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' }),
+          h("div",
+            h("b", { style: "display:block;font-size:14.5px" }, gc.email || "Google Account"),
+            h("span.muted.small", "Calendar: " + (gc.calendar_summary || "Primary") + " · Status: Active (Real-time sync on)")
+          )
+        ),
+        h("div.row", { style: "margin-top:14px;gap:8px" }, checkBtn, discBtn)
+      ));
+    } else {
+      var connBtn = h("button.btn.primary", { type: "button", onclick: function (e) {
+        busy(e.currentTarget, api("GET", "/api/admin/calendar/google/connect").then(function (r) {
+          if (r && r.url) window.location.href = r.url;
+        }).catch(fail));
+      } }, h("span", { html: '<svg width="18" height="18" viewBox="0 0 24 24" style="vertical-align:middle;margin-right:8px"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/></svg>' }),
+      "Connect Google Calendar");
+
+      var notice = (!gc.supported)
+        ? h("p.small.muted", { style: "margin:12px 0 0;padding:10px 14px;background:var(--info-bg);border-radius:8px;border:1px solid var(--line)" },
+            h("b", "Setup note: "), "Google OAuth credentials (GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET) need to be set on the server. Once added, you can connect with 1 click.")
+        : null;
+
+      gCard.appendChild(h("div", { style: "margin-top:14px" },
+        h("p.small.muted", { style: "margin-bottom:14px" },
+          "Connect your Google account with one click. When customers book appointments via voice or chat, they appear instantly on your calendar."),
+        connBtn,
+        notice
+      ));
+    }
+    panel.appendChild(gCard);
+
+    // 2. iCal manual block (for other apps)
     var icsId = uid();
-    var ics = h("input", { id: icsId, type: "url", value: c.busy_ics_url || "", placeholder: "https://calendar.google.com/calendar/ical/…/basic.ics" });
+    var ics = h("input", { id: icsId, type: "url", value: c.busy_ics_url || "", placeholder: "https://outlook.live.com/…/calendar.ics" });
     var save = h("button.btn.primary", { type: "submit" }, "Save");
     var check = h("button.btn", { type: "button", onclick: function (e) {
       busy(e.currentTarget, api("POST", "/api/admin/calendar/check").then(function (r) { toast(r.message, !r.events); }));
@@ -3013,21 +3100,22 @@
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/calendar", { busy_ics_url: ics.value }).then(function (c2) { toast("Calendar saved"); set(c2); }));
     } },
-      h("div.card-head", h("div", h("h2", "Block your own events"),
-        h("p.muted.small", "Your calendar → the assistant. Anything in your calendar is never offered to customers.")),
+      h("div.card-head", h("div", h("h2", "Block other calendars (Outlook, Apple, iCal)"),
+        h("p.muted.small", "Paste an iCal feed address to block busy times from non-Google calendars.")),
         c.busy_ics_url ? h("span.badge.ok", "Connected") : h("span.badge", "Not connected")),
-      h("div.field", h("label", { for: icsId }, "Your calendar's secret iCal address",
-        h("span.help", "Google Calendar: Settings → your calendar → \"Secret address in iCal format\". "
-          + "Outlook: Settings → Calendar → Shared calendars → Publish → ICS link.")), ics),
+      h("div.field", h("label", { for: icsId }, "Secret iCal address",
+        h("span.help", "Outlook: Settings → Calendar → Shared calendars → Publish → ICS link. "
+          + "Apple: iCloud Calendar → Share → Public Calendar link.")), ics),
       h("div.card-foot", h("span"), h("div.row", c.busy_ics_url ? check : null, save))));
 
+    // 3. Subscribed feed
     panel.appendChild(h("section.card",
-      h("div.card-head", h("div", h("h2", "See bookings and time off in your calendar"),
-        h("p.muted.small", "The assistant → your calendar. Subscribe once; new bookings and time off appear automatically."))),
+      h("div.card-head", h("div", h("h2", "Subscribe to bookings feed (iCal feed)"),
+        h("p.muted.small", "View assistant bookings in any calendar app via private URL subscription."))),
       h("div.row", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
         style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }), copyBtn(function () { return c.feed_url; })),
       h("ul.small.muted", { style: "margin:10px 0 0;padding-left:18px" },
-        h("li", "Google Calendar: Other calendars → + → From URL → paste. (Google refreshes it every few hours; you also get each booking by email straight away.)"),
+        h("li", "Google Calendar: Other calendars → + → From URL → paste."),
         h("li", "Outlook: Add calendar → Subscribe from web → paste."),
         h("li", "Apple Calendar: File → New Calendar Subscription → paste.")),
       h("p.small.muted", { style: "margin:8px 0 0" }, "Keep this address private: anyone with it can see your bookings.")));
@@ -3044,14 +3132,17 @@
           if (!confirm("Cancel the booking for " + (c.name || "this customer") + " on " + b.when + "? Tell the customer yourself.")) return;
           busy(e.currentTarget, api("POST", "/api/admin/bookings/" + b._id + "/cancel").then(function () { toast("Cancelled"); loadBookings(list); }));
         } }, "Cancel") : null;
+        var gBtnLabel = b.google_event_id ? "Open in Google Calendar" : "Add to Google Calendar";
         list.appendChild(h("article.card",
           h("div.spread", h("div", h("h3", b.when), h("p.muted.small", b.title + " · " + (c.name || "Customer"))),
-            h("div.badges", h("span", { class: "badge " + (b.status === "confirmed" ? "ok" : "bad") }, humanise(b.status)))),
+            h("div.badges",
+              b.google_event_id ? h("span.badge.ok", "Google Calendar") : null,
+              h("span", { class: "badge " + (b.status === "confirmed" ? "ok" : "bad") }, humanise(b.status)))),
           h("dl.kv", ["phone", "postcode", "address", "job"].filter(function (k) { return c[k]; }).map(function (k) {
             return [h("dt", humanise(k)), h("dd", k === "phone" ? h("a", { href: "tel:" + c[k] }, c[k]) : c[k])];
           })),
           h("div.row", { style: "margin-top:8px" },
-            h("a.btn.sm", { href: b.google_link, target: "_blank", rel: "noopener" }, "Add to Google Calendar"),
+            h("a.btn.sm", { href: b.google_link, target: "_blank", rel: "noopener" }, gBtnLabel),
             b.conversation_id ? h("a.btn.sm", { href: "#/conversations/" + b.conversation_id }, "See conversation") : null,
             cancel)));
       });
@@ -5090,6 +5181,20 @@
               b.intro_offer ? h("li", icon("check", 15), "30% off your first monthly payment, then the normal price") : null,
               h("li", icon("check", 15), "Card details are handled securely by our payment provider"),
               h("li", icon("check", 15), "Change, pause or cancel your plan from this page")))));
+      }
+      if (b.must_move && b.plan && b.plan.id) {   // their payment provider was retired (app/billing/service.py must_move)
+        box.appendChild(h("section.card.trial-start",
+          h("span.trial-ic", icon("card", 22)),
+          h("div.grow", h("h2", "Please re-enter your card to keep your plan"),
+            h("p", "We've moved to a new payment provider. Your plan and everything in it stay exactly the same."
+              + (b.current_period_end ? " You won't be charged until " + day(b.current_period_end) + ", when your current period ends." : "")),
+            h("ul.trial-points",
+              h("li", icon("check", 15), "Same plan, same price"),
+              h("li", icon("check", 15), "Your old payment method is cancelled automatically, so you're never charged twice")),
+            h("button.btn.primary", { type: "button", style: "margin-top:12px", onclick: function (e) {
+              busy(e.currentTarget, api("POST", "/api/admin/billing/checkout", { plan_id: b.plan.id, interval: b.interval || "month" })
+                .then(function (r) { if (r.url) location.href = r.url; else load(); }));
+            } }, "Re-enter card"))));
       }
       var daysLeft = b.trial_ends_at ? Math.max(0, Math.ceil((new Date(b.trial_ends_at) - Date.now()) / 864e5)) : null;
       var actions = h("div.row",

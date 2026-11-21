@@ -229,6 +229,26 @@ def system_checks():
             "Add the missing keys to .env (docs/billing.md, Paddle section) and restart.")
         add("paddle_live", "Payments", p["env"] == "live", "Paddle is live", f"Paddle is in {p['env']} mode.",
             "When your domain is approved, switch to the live keys and PADDLE_ENV=live.", "warn")
+    if active == "polar":
+        p = prov["providers"]["polar"]
+        add("polar_keys", "Payments", p["access_token"] and p["webhook_secret"], "Polar keys are set",
+            "Access token and webhook secret are set." if p["access_token"] and p["webhook_secret"]
+            else "POLAR_ACCESS_TOKEN or POLAR_WEBHOOK_SECRET is missing.",
+            "Add them on the server (docs/payment-failover/README.md) and restart.")
+        add("polar_live", "Payments", p["env"] == "production", "Polar is live", f"Polar is in {p['env']} mode.",
+            "When your Polar account is approved, switch to the production token and POLAR_ENV=production.", "warn")
+    backup = [n for n in ("paddle", "polar", "stripe") if n != active and prov["providers"][n]["configured"] and n not in prov["retired"]]
+    if active != "manual":
+        add("backup_provider", "Payments", bool(backup), "A backup payment provider is ready",
+            f"Ready to switch to: {', '.join(b.title() for b in backup)}." if backup
+            else "No second provider is set up, so a problem with the main one would stop new payments.",
+            "Set up a second provider (docs/payment-failover/README.md).", "warn")
+    for n in prov["retired"]:
+        left = prov["subscribers"].get(n, 0)
+        add(f"retired_{n}", "Payments", left == 0, f"Nobody is still paying through {n.title()}",
+            f"{left} business{'es' if left != 1 else ''} still subscribed through retired {n.title()}." if left
+            else f"{n.title()} is retired and has no subscribers left.",
+            "They're asked to re-enter their card when they open Plan & billing. Email them if it's urgent.", "warn")
     if active == "stripe":
         p = prov["providers"]["stripe"]
         add("stripe_keys", "Payments", p["secret_key"] and p["webhook_secret"], "Stripe keys are set",
@@ -989,7 +1009,28 @@ def switch_provider(body: ProviderIn, user=Depends(platform_admin)):
         raise HTTPException(409, "Add this provider's keys on the server first (see the card below).")
     before = providers.active_name()
     providers.set_active(body.active)
+    if body.active in providers.retired():          # using it again for new checkouts brings it back
+        providers.set_retired(body.active, False)
     audit(user, "billing.provider", body.active, {"from": before})
+    return providers.status()
+
+
+class RetireIn(BaseModel):
+    provider: str
+    retired: bool
+
+
+@router.put("/api/platform/billing/retired")
+def retire_provider(body: RetireIn, user=Depends(platform_admin)):
+    """Fallback switch: retire a provider (account restricted, outage). Its paying businesses are asked to re-enter their
+    card with the active provider, free until their paid period ends; their old subscription is then cancelled."""
+    if body.provider not in providers.registry() or body.provider == "manual":
+        raise HTTPException(422, "Unknown payment provider")
+    if body.retired and body.provider == providers.active_name():
+        raise HTTPException(409, "Switch new sign-ups to another provider first, then retire this one.")
+    providers.set_retired(body.provider, body.retired)
+    audit(user, "billing.provider.retired" if body.retired else "billing.provider.restored", body.provider,
+          {"subscribers": providers.subscribers().get(body.provider, 0)})
     return providers.status()
 
 

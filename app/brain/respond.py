@@ -2030,9 +2030,13 @@ class _Turn:
             return
         db.bookings.update_one({"_id": booking_id}, {"$set": {"lead_id": lead_id, "customer": {
             k: lead.get(k) for k in ("name", "phone", "email", "postcode", "address", "job")}}})
+        from .. import google_calendar
+        google_calendar.sync_booking(self.tenant, booking_id)
         b = db.bookings.find_one({"_id": booking_id})
+        g_note = "\n(Added to your connected Google Calendar automatically)" if google_calendar.is_connected(self.tenant) else ""
         body = (f"{b['title']} booked for {lead.get('appointment')}\n"
                 + "\n".join(f"{k}: {v}" for k, v in b["customer"].items() if v)
+                + g_note
                 + f"\n\nAdd to Google Calendar: {booking.google_link(self.tenant, b)}"
                 + f"\nAll bookings (subscribe once in your calendar app): {booking.feed_url(self.tenant)}")
         notify.send(self.tenant, "email", self.fields.get("email"), f"Booked: {lead.get('appointment')}, "

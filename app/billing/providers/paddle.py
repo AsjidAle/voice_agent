@@ -146,6 +146,8 @@ class Paddle(Provider):
             left = math.ceil((b["trial_ends_at"] - db.now()).total_seconds() / 86400)
             if left >= 2:                          # keep the rest of the free trial
                 trial = left + extra
+        if tenant.get("_carry_days"):              # moving from another provider: no charge until the paid period ends
+            trial = max(trial or 0, int(tenant["_carry_days"]))
         body = {"items": [{"price_id": self.price_id(plan, interval, trial), "quantity": 1}],
                 "checkout": {"url": f"{config.PUBLIC_URL.rstrip('/')}/pay"},   # our page with Paddle.js
                 "custom_data": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,

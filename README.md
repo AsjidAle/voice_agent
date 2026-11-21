@@ -53,7 +53,7 @@ The Answer Bank only accepts a match when the visitor's specific terms (conserva
 **Also in v0.1:**
 - **Branding kit** (dashboard → Branding): colour, logo, assistant name, launcher and position, or detect them from the website.
 - **Live call button** in the widget: a hands-free browser call with turn-taking and interruptions (`app/voice/call.py`, `static/widget-call.js`). It's a premium feature, on for every plan while testing (`CALL_FOR_ALL_PLANS=1`).
-- **Calendar booking** (dashboard → Calendar & bookings): the agent offers free slots and books one. Bookings sync to Google, Outlook or Apple Calendar through a private iCal feed, and busy times are read from the owner's secret iCal address ([app/booking.py](app/booking.py)).
+- **Calendar booking** (dashboard → Calendar & bookings): the agent offers free slots and books one. Features direct 2-way **Google Calendar** integration (OAuth 2.0, see [docs/google-calendar.md](docs/google-calendar.md)) so bookings appear instantly in the owner's Google Calendar and busy times block appointment slots. Also supports private iCal feed subscriptions and iCal busy blocking ([app/booking.py](app/booking.py), [app/google_calendar.py](app/google_calendar.py)).
 - **Availability** (Calendar & bookings → Availability): weekly hours with several ranges per day (e.g. 8–12 and 1–5), and time off for single days, date ranges or some hours on those days. Time off blocks slots and appears as "Unavailable" in the iCal feed; the **Next 14 days** tab shows open hours, time off, bookings and busy events from the owner's calendar together.
 
 **Security** ([app/security.py](app/security.py), dashboard → Security). The threat model is at the top of the module.
@@ -80,7 +80,7 @@ Limits are per process (in memory). With several app servers, move them to Redis
 **Not built yet:**
 - Real phone numbers and call transfer. This needs a SIP provider account; `app/voice/phone.py` is the boundary.
 - SMS and email delivery. Messages are logged until `SMTP_URL` is set, and land in `outbox`.
-- Two-way Google/Microsoft Calendar API sync. This needs an OAuth app per provider; iCal covers both directions for now, but recurring busy events are only blocked on their first date.
+- Two-way Microsoft Outlook/365 Calendar API sync (Google Calendar 2-way sync is built; see [docs/google-calendar.md](docs/google-calendar.md)).
 - Storm mode across tenants.
 - Sites that need JavaScript to render (no Playwright yet).
 
