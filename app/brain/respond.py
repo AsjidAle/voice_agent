@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, business_facts, config, db, embed, handover, identity, llm, notify, questions
+from .. import booking, business_facts, config, db, email_template, embed, handover, identity, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
 
@@ -777,11 +777,13 @@ class _Turn:
                    "lead_id": (done or {}).get("id") or self.conv.get("lead_id")}
             db.conversations.update_one({"_id": self.conv["_id"]}, {"$set": {"privacy_request": req}}, upsert=False)
             self.conv["privacy_request"] = req
-            notify.send(self.tenant, "email", self.fields.get("email"), "Privacy request: please delete a customer's details",
-                        "A customer asked for their details and this conversation to be deleted.\n\n"
-                        f"What they said: {self.text[:300]}\nConversation: {self.conv['_id']} ({self.channel})"
-                        + (f"\nLead: {req['lead_id']}" if req["lead_id"] else "")
-                        + "\n\nOpen the conversation in your dashboard and choose Delete to remove it and its lead.")
+            subj = "Privacy request: please delete a customer's details"
+            text = ("A customer asked for their details and this conversation to be deleted.\n\n"
+                    f"What they said: {self.text[:300]}\nConversation: {self.conv['_id']} ({self.channel})"
+                    + (f"\nLead: {req['lead_id']}" if req["lead_id"] else "")
+                    + "\n\nOpen the conversation in your dashboard and choose Delete to remove it and its lead.")
+            notify.send(self.tenant, "email", self.fields.get("email"), subj, text,
+                        html=email_template.render(subj, text, label="Privacy request"))
         saved = " and the details you gave" if done else ""
         return _reply(f"Of course. I've stopped taking details, and I've sent the team a request to delete this conversation{saved}. "
                       "They'll remove it and can confirm once it's done.", "privacy", sources=["privacy.delete"])
@@ -2039,8 +2041,9 @@ class _Turn:
                 + g_note
                 + f"\n\nAdd to Google Calendar: {booking.google_link(self.tenant, b)}"
                 + f"\nAll bookings (subscribe once in your calendar app): {booking.feed_url(self.tenant)}")
-        notify.send(self.tenant, "email", self.fields.get("email"), f"Booked: {lead.get('appointment')}, "
-                    f"{lead.get('name') or 'customer'}", body)
+        subj = f"Booked: {lead.get('appointment')}, {lead.get('name') or 'customer'}"
+        notify.send(self.tenant, "email", self.fields.get("email"), subj, body,
+                    html=email_template.render(subj, body, label="New booking"))
         if lead.get("phone"):
             name = self.fields.get("business_name") or "us"
             notify.send(self.tenant, "sms", lead["phone"], "Booking confirmed",
@@ -2064,9 +2067,20 @@ class _Turn:
     def notify(self, subject, summary, lead, sms=True, urgent=False):
         if self.dry:
             return
-        body = summary + "\n\n" + "\n".join(f"{k}: {v}" for k, v in questions.lead_labels(self.tenant, lead).items()) + \
+        labels = questions.lead_labels(self.tenant, lead)
+        body = summary + "\n\n" + "\n".join(f"{k}: {v}" for k, v in labels.items()) + \
             f"\n\nConversation: {self.conv['_id']} ({self.channel})"
-        notify.send(self.tenant, "email", self.fields.get("email"), subject, body)
+        real = lambda v: v and v not in ("not given", "not sure")
+        page = email_template.new_lead(
+            self.fields.get("business_name") or self.tenant.get("name") or "your business", summary,
+            [(k, v) for k, v in labels.items() if real(v)]
+            + [("Came in by", {"voice": "Phone call", "web_call": "Website call", "phone": "Phone call"}.get(self.channel, "Website chat"))],
+            urgent, phone=lead.get("phone") if real(lead.get("phone")) else None,
+            name=lead.get("name") if real(lead.get("name")) else None,
+            link=f"{config.PUBLIC_URL.rstrip('/')}/dashboard#/leads")
+        if subject.startswith("Message:"):      # a sales pitch the assistant took a message for: not a lead
+            page = email_template.render(subject, body, label="Message")
+        notify.send(self.tenant, "email", self.fields.get("email"), subject, body, html=page)
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")
         if sms and to:
             notify.send(self.tenant, "sms", to, subject, summary)

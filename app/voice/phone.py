@@ -94,7 +94,9 @@ def execute_forward(tenant, conversation, decision, provider=None):
         body = f"{summary}\nReason: {reason}\n\n{_transcript(conversation)}"
         if to:
             provider.send_sms(to, f"Missed transfer: {summary}")
-        notify.send(tenant, "email", _owner_email(tenant), f"Call message: {summary}", body)
+        from .. import email_template
+        notify.send(tenant, "email", _owner_email(tenant), f"Call message: {summary}", body,
+                    html=email_template.render(f"Call message: {summary}", body, label="Missed call"))
     # the brain already logged the decision; record what actually happened on that event
     latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conversation["_id"]},
                                         sort=[("at", -1)])

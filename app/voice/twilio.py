@@ -420,8 +420,10 @@ async def recording(request: Request):
             "$push": {"messages": {"role": "user", "text": text, "path": "voicemail", "at": db.now()}},
             "$set": {"outcome": "message", "updated_at": db.now()}})
         fields = audio_cache._fields(tenant)
-        notify.send(tenant, "email", fields.get("email"), f"Voicemail from {p.get('From') or 'a caller'} ({secs} s)",
-                    f"Listen: {url}.mp3 (sign in to Twilio)\n\nConversation: {handover.conversation_link(conv_id)}")
+        from .. import email_template
+        subj = f"Voicemail from {p.get('From') or 'a caller'} ({secs} s)"
+        text = f"Listen: {url}.mp3 (sign in to Twilio)\n\nConversation: {handover.conversation_link(conv_id)}"
+        notify.send(tenant, "email", fields.get("email"), subj, text, html=email_template.render(subj, text, label="Voicemail"))
     return _xml(twiml(say(VOICEMAIL_THANKS, tenant), "<Hangup/>"))
 
 

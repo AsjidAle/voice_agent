@@ -7,7 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from .. import accounts, config, db, notify, security
+from .. import accounts, config, db, email_template, notify, security
 from ..auth import tenant_for_admin, user_for_session
 
 router = APIRouter()
@@ -176,6 +176,7 @@ def forgot_password(body: ForgotIn, request: Request, background_tasks: Backgrou
             f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
             "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
             f"{config.BRAND_NAME}",
+            html=email_template.password_reset(name, u["email"], link, RESET_MINUTES),
         )
     return {"ok": True}
 

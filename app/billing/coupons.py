@@ -9,7 +9,7 @@ from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException
 from pymongo.errors import DuplicateKeyError
 
-from .. import config, db, notify
+from .. import config, db, email_template, notify
 from . import providers, store
 
 log = logging.getLogger(__name__)
@@ -238,6 +238,8 @@ def issue(c, tenant_ids, user_id, message=""):
             f"Here's a code for {t.get('name') or 'your business'}: {c['code']} ({c.get('description') or describe(c)}).\n" \
             f"Enter it when you choose a plan: {config.PUBLIC_URL}/dashboard#/billing"
         for email in emails or [None]:
-            notify.send(t, "email", email, "A discount for your AI receptionist", body)
+            notify.send(t, "email", email, "A discount for your AI receptionist", body,
+                        html=email_template.discount(t.get("name") or "your business", c["code"], c.get("description") or describe(c),
+                                                     f"{config.PUBLIC_URL}/dashboard#/billing", (message or "").strip() or None))
             sent += 1
     return tenant_ids, sent

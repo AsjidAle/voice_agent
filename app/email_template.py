@@ -1,168 +1,264 @@
-"""The branded HTML layout every email is sent in (app/notify.py adds it next to the plain text).
+"""Reyoz's HTML emails. Each important email has its own design (sign-up code, password reset, new lead, a customer
+asking for a person, a discount code); anything else is laid out from its plain text by `render()`.
 
-Emails are still written as plain text everywhere (accounts, leads, handovers, coupons…); this turns that text into
-the branded layout, so every email looks the same without each sender knowing about HTML:
+Every email is built the same way: the navy Reyoz header with the email's label, a white card with a headline, the
+email's own content, and a footer that says why the reader is getting it. The plain text is always sent too.
 
-    a line that is only a code (4 to 8 digits)       -> a large code box
-    a line that is only a link, or "Label: <link>"   -> a button
-    two or more "Name: value" lines in a row         -> a details table
-    the closing "<brand>" signature line             -> dropped (the footer signs it)
-
-Email clients ignore <style> and SVG, so everything is inline styles, tables and a PNG logo."""
+Email clients ignore <style> blocks and SVG, so everything is tables, inline styles and a PNG logo, with system fonts."""
 import html
 import re
 
 from . import config
 
-ACCENT = "#2563eb"
+# the site's colours (app/api/landing.py)
+NAVY, NAVY2, BLUE, BLUE_DK = "#0a1129", "#111b3a", "#2563eb", "#1d4ed8"
+INK, INK2, MUTED, LINE, PAGE = "#0b1220", "#3d4657", "#6b7385", "#e6eaf1", "#f2f4f8"
+FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
+MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace"
+
+e = html.escape
+
+
+def site():
+    """The public https address the logo and links use."""
+    url = (config.PUBLIC_URL or "").rstrip("/")
+    return url if url.startswith("https://") else (config.BRAND_URL or url).rstrip("/")
+
+
+# ---------- pieces ----------
+
+def _p(text, size=16, color=INK2, margin="0 0 18px", raw=False):
+    return (f'<p style="margin:{margin};font:{size}px/1.6 {FONT};color:{color}">'
+            f'{text if raw else e(text)}</p>')
+
+
+def _h1(text):
+    return (f'<h1 style="margin:0 0 14px;font:700 26px/1.25 {FONT};letter-spacing:-.4px;color:{INK}">{e(text)}</h1>')
+
+
+def _button(label, url, secondary=False):
+    bg, fg, border = ("#ffffff", INK, f"1px solid {LINE}") if secondary else (BLUE, "#ffffff", f"1px solid {BLUE_DK}")
+    return (f'<td style="border-radius:8px;background:{bg};border:{border}">'
+            f'<a href="{e(url)}" style="display:inline-block;padding:13px 22px;font:600 15px/1 {FONT};color:{fg};'
+            f'text-decoration:none;border-radius:8px;white-space:nowrap">{e(label)}</a></td>')
+
+
+def _buttons(*items):
+    """One or two buttons side by side: _buttons(("Call Sarah", "tel:…"), ("Open lead", url, True))."""
+    cells = '<td style="width:10px"></td>'.join(_button(*it) for it in items if it)
+    return f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0 8px"><tr>{cells}</tr></table>'
+
+
+def _pill(text, fg, bg):
+    return (f'<span style="display:inline-block;margin:0 0 16px;padding:5px 10px;border-radius:999px;background:{bg};'
+            f'font:700 11px/1 {FONT};letter-spacing:.08em;text-transform:uppercase;color:{fg}">{e(text)}</span>')
+
+
+def _rows(rows):
+    cells = "".join(
+        f'<tr><td style="padding:11px 16px 11px 0;width:34%;font:13.5px/1.4 {FONT};color:{MUTED};vertical-align:top;'
+        f'border-top:1px solid {LINE}">{e(k)}</td>'
+        f'<td style="padding:11px 0;font:500 15px/1.45 {FONT};color:{INK};border-top:1px solid {LINE}">{_linkify(v)}</td></tr>'
+        for k, v in rows if v not in (None, ""))
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" '
+            f'style="margin:8px 0 6px;border-collapse:collapse;border-bottom:1px solid {LINE}">{cells}</table>')
+
+
+def _quote(text, label=None):
+    head = f'<div style="margin:0 0 6px;font:600 12px/1 {FONT};letter-spacing:.06em;text-transform:uppercase;color:{MUTED}">{e(label)}</div>' if label else ""
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 18px">'
+            f'<tr><td style="padding:14px 16px;background:#f6f8fc;border-left:3px solid {BLUE};border-radius:0 8px 8px 0">'
+            f'{head}<div style="font:15px/1.55 {FONT};color:{INK}">{e(text)}</div></td></tr></table>')
+
+
+def _note(text):
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:24px 0 0">'
+            f'<tr><td style="padding:14px 16px;background:#f6f8fc;border:1px solid {LINE};border-radius:10px;'
+            f'font:13.5px/1.55 {FONT};color:{INK2}">{text}</td></tr></table>')
+
+
+def _fallback_link(url):
+    return _p(f'Button not working? Copy this link into your browser:<br>'
+              f'<a href="{e(url)}" style="color:{BLUE};word-break:break-all">{e(url)}</a>', size=13, color=MUTED,
+              margin="18px 0 0", raw=True)
+
+
 _URL = re.compile(r"https?://[^\s<>\"]+")
+
+
+def _linkify(text):
+    out, last = [], 0
+    for m in _URL.finditer(str(text)):
+        u = m.group(0).rstrip(".,)")
+        out += [e(str(text)[last:m.start()]), f'<a href="{e(u)}" style="color:{BLUE}">{e(u)}</a>', e(m.group(0)[len(u):])]
+        last = m.end()
+    out.append(e(str(text)[last:]))
+    return "".join(out)
+
+
+# ---------- the frame ----------
+
+def layout(label, preheader, inner, reason):
+    """The whole email around `inner`: header with `label`, the card, and the footer with `reason`."""
+    s, brand = site(), e(config.BRAND_NAME or "Reyoz")
+    support = e(config.SUPPORT_EMAIL or "")
+    entity, address = e(config.LEGAL_ENTITY or config.BRAND_NAME or ""), e(config.LEGAL_ADDRESS or "")
+    return f"""<!doctype html>
+<html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
+<meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{brand}</title>
+<style>@media (max-width:480px){{.card{{padding:28px 22px 26px!important}}.head{{padding:18px 20px!important}}h1{{font-size:23px!important}}}}</style></head>
+<body style="margin:0;padding:0;background:{PAGE};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
+<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">{e(preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAGE}">
+<tr><td align="center" style="padding:28px 12px 36px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td class="head" style="background:{NAVY};border-radius:14px 14px 0 0;border-top:3px solid {BLUE};padding:20px 28px">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+      <td style="vertical-align:middle"><a href="{e(s)}" style="text-decoration:none">
+        <img src="{e(s)}/site/favicon-192.png" width="30" height="30" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:8px">
+        <span style="display:inline-block;vertical-align:middle;margin-left:10px;font:700 19px/1 {FONT};letter-spacing:-.3px;color:#ffffff">{brand}</span></a></td>
+      <td align="right" style="vertical-align:middle;font:600 11px/1 {FONT};letter-spacing:.12em;text-transform:uppercase;color:#8fb4ff">{e(label)}</td>
+    </tr></table></td></tr>
+  <tr><td class="card" style="background:#ffffff;border:1px solid {LINE};border-top:0;border-radius:0 0 14px 14px;padding:36px 36px 34px">
+    {inner}
+  </td></tr>
+  <tr><td style="padding:24px 12px 0;font:12.5px/1.65 {FONT};color:{MUTED};text-align:center">
+    {e(reason)}<br>
+    <a href="mailto:{support}" style="color:{INK2};text-decoration:none">Help: {support}</a>
+    &nbsp;·&nbsp; <a href="{e(s)}/legal/privacy" style="color:{INK2};text-decoration:none">Privacy</a>
+    &nbsp;·&nbsp; <a href="{e(s)}" style="color:{INK2};text-decoration:none">{e(s.replace("https://", ""))}</a><br>
+    {f'<span style="color:#98a0b1">{entity}, {address}</span>' if address else ""}
+  </td></tr>
+</table></td></tr></table></body></html>"""
+
+
+# ---------- the designed emails ----------
+
+def verification(name, code, minutes):
+    brand = config.BRAND_NAME or "Reyoz"
+    inner = (_h1("Confirm your email")
+             + _p(f"Hi {name}, enter this code on the sign-up screen to finish creating your {brand} account." if name
+                  else f"Enter this code on the sign-up screen to finish creating your {brand} account.")
+             + f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 10px"><tr>'
+               f'<td style="padding:18px 30px;background:{NAVY};border-radius:12px;font:700 34px/1 {MONO};letter-spacing:10px;'
+               f'color:#ffffff">{e(code)}</td></tr></table>'
+             + _p(f"The code works for {minutes} minutes.", size=13.5, color=MUTED, margin="0 0 0")
+             + _note(f"Didn't try to sign up? You can ignore this email. Nobody can use the account without this code, "
+                     f"and we'll never ask you for it by phone or email."))
+    return layout("Account", f"Your code is {code}. It works for {minutes} minutes.", inner,
+                  f"You're getting this because this address was used to sign up for {brand}.")
+
+
+def password_reset(name, email, link, minutes):
+    brand = config.BRAND_NAME or "Reyoz"
+    inner = (_h1("Reset your password")
+             + _p(f"Hi {name}, we got a request to reset the password for {email}." if name
+                  else f"We got a request to reset the password for {email}.")
+             + _p(f"Choose a new one with the button below. The link works once, for {minutes} minutes.", margin="0")
+             + _buttons(("Choose a new password", link))
+             + _fallback_link(link)
+             + _note("<b>Didn't ask for this?</b> You can ignore this email: your password hasn't changed. If you keep getting "
+                     f"these, tell us at <a href=\"mailto:{e(config.SUPPORT_EMAIL or '')}\" style=\"color:{BLUE}\">"
+                     f"{e(config.SUPPORT_EMAIL or '')}</a>."))
+    return layout("Security", "Choose a new password. The link works once.", inner,
+                  f"You're getting this because someone asked to reset the password for your {brand} account.")
+
+
+def new_lead(business, summary, rows, urgent, phone=None, name=None, link=None):
+    first = (name or "").split(" ")[0]
+    head = (f"{first} needs help now" if first else "A customer needs help now") if urgent else \
+           (f"New lead from {first}" if first else "You have a new lead")
+    calls = [(f"Call {first}" if first else "Call them", f"tel:{re.sub(r'[^0-9+]', '', phone)}")] if phone else []
+    if link:
+        calls.append(("Open in dashboard", link, bool(calls)))
+    inner = ((_pill("Urgent", "#b42318", "#fdecea") if urgent else _pill("New lead", "#067647", "#e8f6ee"))
+             + _h1(head)
+             + _quote(summary, "What they need")
+             + _rows(rows)
+             + (_buttons(*calls) if calls else "")
+             + (_p("Urgent jobs are also sent to your on-call number by text.", size=13, color=MUTED, margin="16px 0 0")
+                if urgent else ""))
+    return layout("Urgent lead" if urgent else "New lead", summary, inner,
+                  f"You're getting this because your assistant took a new enquiry for {business}.")
+
+
+def handover(business, who, reason, channel, last_message, link, urgent):
+    inner = ((_pill("Urgent", "#b42318", "#fdecea") if urgent else _pill("Waiting for you", "#1d4ed8", "#e8efff"))
+             + _h1(f"{who} wants to talk to someone")
+             + _p("They asked for a person, so your assistant has paused and told them someone will be with them shortly."
+                  if not urgent else "It's urgent. Your assistant has told them someone is on the way to the chat.")
+             + (_quote(last_message, "Their last message") if last_message else "")
+             + _rows([("Reason", reason), ("Channel", channel)])
+             + _buttons(("Reply now", link)))
+    return layout("Customer waiting", f"{who} is waiting for a reply.", inner,
+                  f"You're getting this because a customer asked for a person on {business}'s assistant.")
+
+
+def discount(business, code, description, link, message=None):
+    brand = config.BRAND_NAME or "Reyoz"
+    inner = (_h1(f"A discount for {business}")
+             + (_p(message) if message else _p("Here's a code to use when you choose your plan."))
+             + f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 4px"><tr>'
+               f'<td align="center" style="padding:20px;border:2px dashed #b9cdf7;border-radius:12px;background:#f5f8ff">'
+               f'<div style="font:700 26px/1.2 {MONO};letter-spacing:4px;color:{INK}">{e(code)}</div>'
+               f'<div style="margin-top:8px;font:14px/1.4 {FONT};color:{INK2}">{e(description)}</div></td></tr></table>'
+             + _buttons(("Choose a plan", link))
+             + _p("Enter the code on the Plan & billing page when you pick your plan.", size=13, color=MUTED, margin="14px 0 0"))
+    return layout("Offer", f"{code}: {description}", inner,
+                  f"You're getting this because you own {business} on {brand}.")
+
+
+# ---------- everything else: laid out from the plain text ----------
+
 _CODE = re.compile(r"^\s*(\d{4,8})\s*$")
 _LABEL_LINK = re.compile(r"^\s*([^:\n]{1,40}):\s*(https?://\S+)\s*$")
 _FIELD = re.compile(r"^\s*([A-Za-z][\w /()&'-]{0,32}):\s+(.+)$")
 
 
-def _site():
-    """Where the logo and links point: the public https address of the site."""
-    url = (config.PUBLIC_URL or "").rstrip("/")
-    return url if url.startswith("https://") else (config.BRAND_URL or url).rstrip("/")
-
-
-def _button_label(url):
-    if "/reset#" in url or "/reset?" in url:
-        return "Choose a new password"
-    if "#/billing" in url:
-        return "Open Plan & billing"
-    if "#/conversations" in url or "#/leads" in url:
-        return "Open in your dashboard"
-    if "/dashboard" in url:
-        return "Open your dashboard"
-    return "Open link"
-
-
-def _inline(text):
-    """Escape a line and turn bare links into links."""
-    out, last = [], 0
-    for m in _URL.finditer(text):
-        out.append(html.escape(text[last:m.start()]))
-        u = m.group(0).rstrip(".,)")
-        out.append(f'<a href="{html.escape(u)}" style="color:{ACCENT};text-decoration:underline">{html.escape(u)}</a>')
-        out.append(html.escape(m.group(0)[len(u):]))
-        last = m.end()
-    out.append(html.escape(text[last:]))
-    return "".join(out)
-
-
-def _button(label, url):
-    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:22px 0">'
-            f'<tr><td style="border-radius:10px;background:{ACCENT}">'
-            f'<a href="{html.escape(url)}" style="display:inline-block;padding:13px 24px;font-size:15px;font-weight:600;'
-            f'color:#ffffff;text-decoration:none;border-radius:10px">{html.escape(label)}</a></td></tr></table>')
-
-
-def _code(code):
-    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0 22px">'
-            f'<tr><td style="padding:14px 26px;border-radius:12px;background:#eef3ff;border:1px solid #d6e2ff;'
-            f'font:700 32px/1.2 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:8px;color:#0f1b3d">'
-            f'{html.escape(code)}</td></tr></table>')
-
-
-def _fields(rows):
-    cells = "".join(
-        f'<tr><td style="padding:9px 14px 9px 0;color:#5d6878;font-size:13.5px;vertical-align:top;white-space:nowrap;'
-        f'border-bottom:1px solid #edf0f5">{html.escape(k)}</td>'
-        f'<td style="padding:9px 0;color:#141a22;font-size:14.5px;border-bottom:1px solid #edf0f5">{_inline(v)}</td></tr>'
-        for k, v in rows)
-    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" '
-            f'style="margin:6px 0 18px;border-collapse:collapse">{cells}</table>')
-
-
-def _paragraph(lines):
-    return f'<p style="margin:0 0 16px;font-size:15.5px;line-height:1.6;color:#141a22">{"<br>".join(_inline(x) for x in lines)}</p>'
-
-
-def body_html(body):
-    """Plain-text email body -> the HTML that goes inside the card."""
+def _body(body):
     brand = (config.BRAND_NAME or "").strip()
     lines = (body or "").replace("\r\n", "\n").rstrip().split("\n")
-    while lines and lines[-1].strip() in ("", brand):      # the signature: the footer signs it
+    while lines and lines[-1].strip() in ("", brand):
         lines.pop()
     out, para, i = [], [], 0
 
     def flush():
         if para:
-            out.append(_paragraph(para))
+            out.append(_p("<br>".join(_linkify(x) for x in para), raw=True))
             para.clear()
     while i < len(lines):
         line = lines[i]
         if not line.strip():
-            flush()
-            i += 1
-            continue
+            flush(); i += 1; continue
         m = _CODE.match(line)
         if m:
-            flush()
-            out.append(_code(m.group(1)))
-            i += 1
-            continue
-        if _URL.fullmatch(line.strip()):
-            flush()
-            out.append(_button(_button_label(line.strip()), line.strip()))
-            i += 1
-            continue
-        m = _LABEL_LINK.match(line)
+            flush(); out.append(f'<div style="margin:6px 0 18px;font:700 28px/1 {MONO};letter-spacing:8px;color:{INK}">{e(m.group(1))}</div>')
+            i += 1; continue
+        m = _LABEL_LINK.match(line) or (_URL.fullmatch(line.strip()) and ("Open", line.strip()))
         if m:
             flush()
-            out.append(_button(m.group(1).strip(), m.group(2)))
-            i += 1
-            continue
+            label, url = (m.group(1).strip(), m.group(2)) if hasattr(m, "group") else m
+            out.append(_buttons((label, url))); i += 1; continue
         run = []
         while i < len(lines) and _FIELD.match(lines[i]) and not _URL.search(lines[i]):
-            f = _FIELD.match(lines[i])
-            run.append((f.group(1).strip(), f.group(2).strip()))
-            i += 1
+            f = _FIELD.match(lines[i]); run.append((f.group(1).strip(), f.group(2).strip())); i += 1
         if len(run) >= 2:
-            flush()
-            out.append(_fields(run))
-            continue
-        if run:                    # a single "Reason: …" line is just text
-            para.append(f"{run[0][0]}: {run[0][1]}")
-            continue
-        para.append(line.strip())
-        i += 1
+            flush(); out.append(_rows(run)); continue
+        if run:
+            para.append(f"{run[0][0]}: {run[0][1]}"); continue
+        para.append(line.strip()); i += 1
     flush()
     return "".join(out)
 
 
-def render(subject, body):
-    """The whole HTML email: logo header, the card with the message, and the footer."""
-    site, brand = _site(), html.escape(config.BRAND_NAME or "")
-    preheader = next((x.strip() for x in (body or "").split("\n") if x.strip() and not x.strip().startswith("Hi")), "")[:140]
-    support = html.escape(config.SUPPORT_EMAIL or "")
-    entity = html.escape(config.LEGAL_ENTITY or config.BRAND_NAME or "")
-    address = html.escape(config.LEGAL_ADDRESS or "")
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">
-<title>{html.escape(subject or "")}</title></head>
-<body style="margin:0;padding:0;background:#f3f5f9;-webkit-text-size-adjust:100%">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:#f3f5f9">{html.escape(preheader)}</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#f3f5f9">
-<tr><td align="center" style="padding:32px 14px">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
-    <tr><td style="padding:0 6px 18px">
-      <a href="{html.escape(site)}" style="text-decoration:none;color:#0f1b3d">
-        <img src="{html.escape(site)}/site/favicon-192.png" width="36" height="36" alt="{brand}" style="display:inline-block;vertical-align:middle;border:0;border-radius:9px">
-        <span style="display:inline-block;vertical-align:middle;margin-left:10px;font-size:20px;font-weight:700;letter-spacing:-.01em;color:#0f1b3d">{brand}</span>
-      </a></td></tr>
-    <tr><td style="background:#ffffff;border-radius:16px;border:1px solid #e3e8f1;padding:32px 30px 18px">
-      {body_html(body)}
-    </td></tr>
-    <tr><td style="padding:22px 8px 0;font-size:12.5px;line-height:1.6;color:#7a8396;text-align:center">
-      Questions? Just reply, or email <a href="mailto:{support}" style="color:#5d6878">{support}</a>.<br>
-      {entity}{(" · " + address) if address else ""}<br>
-      <a href="{html.escape(site)}" style="color:#7a8396">{html.escape(site.replace("https://", ""))}</a> ·
-      <a href="{html.escape(site)}/legal/privacy" style="color:#7a8396">Privacy</a>
-    </td></tr>
-  </table>
-</td></tr></table>
-</body></html>"""
+def render(subject, body, label="Update", reason=None):
+    """Any email without its own design: the subject is the headline, the text below it."""
+    brand = config.BRAND_NAME or "Reyoz"
+    text = (body or "").strip()
+    first = text.split("\n", 1)[0].strip()
+    if first == (subject or "").strip():         # don't repeat the subject as the first line
+        text = text[len(first):].lstrip("\n")
+    preheader = next((x.strip() for x in text.split("\n") if x.strip() and not x.startswith("Hi")), subject or "")[:140]
+    return layout(label, preheader, _h1(subject or brand) + _body(text),
+                  reason or f"You're getting this because of your {brand} account.")

@@ -95,7 +95,12 @@ def _notify_owner(tenant, ho, conv, fields=None):
     body = (f"{subject}\nReason: {ho['reason'] or '-'}\nChannel: {ho['channel']}\n"
             + (f"Last message: {said[-1][:300]}\n" if said else "")
             + f"\nReply now: {link}\n")
-    notify.send(tenant, "email", fields.get("email"), subject, body)
+    from . import email_template
+    page = email_template.handover(fields.get("business_name") or tenant.get("name") or "your business", who,
+                                   ho["reason"] or "Asked for a person",
+                                   {"voice": "Phone call", "web_call": "Website call"}.get(ho["channel"], "Website chat"),
+                                   said[-1][:300] if said else None, link, ho["urgent"])
+    notify.send(tenant, "email", fields.get("email"), subject, body, html=page)
     to = (fields.get("on_call_phone") if ho["urgent"] else None) or fields.get("phone")
     if to:
         notify.send(tenant, "sms", to, subject, f"{subject}. Reply: {link}")

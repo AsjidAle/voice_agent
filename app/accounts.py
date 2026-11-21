@@ -174,13 +174,13 @@ def prepare_email_code(u):
 
 def dispatch_email_code(u, tenant_id, code):
     """Dispatch the verification code email to the user (runs outside the request lifecycle)."""
-    from . import config, notify
+    from . import config, email_template, notify
     try:
         name = (u.get("name") or "").split(" ")[0]
         notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
                     f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
                     f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
-                    f"{config.BRAND_NAME}")
+                    f"{config.BRAND_NAME}", html=email_template.verification(name, code, CODE_MINUTES))
     except Exception as e:
         import logging
         logging.getLogger(__name__).exception("Failed to dispatch verification email to %s: %s", u.get("email"), e)

@@ -50,11 +50,14 @@ def mail_on():
 
 # ---------- publishing (called from requests: never blocks on the mail service) ----------
 
-def send(tenant, channel, to, subject, body):
-    """Queue a message and return its outbox id straight away."""
+def send(tenant, channel, to, subject, body, html=None):
+    """Queue a message and return its outbox id straight away. `html`: the email's own design
+    (app/email_template.py); without one, the plain text is laid out in the standard design."""
     now = db.now()
     doc = {"_id": db.new_id("ob"), "tenant_id": tenant["_id"], "channel": channel, "to": to,
            "subject": subject, "body": body, "status": "logged", "at": now}
+    if html and channel == "email":
+        doc["html"] = html
     if channel == "email" and to and mail_on():
         doc.update(status="queued", attempts=0, next_at=now)
     else:
@@ -79,7 +82,7 @@ def _claim():
 
 def _deliver(doc):
     try:
-        (_brevo if config.BREVO_API_KEY else _smtp)(doc["to"], doc["subject"], doc["body"])
+        (_brevo if config.BREVO_API_KEY else _smtp)(doc["to"], doc["subject"], doc["body"], doc.get("html"))
     except Exception as e:      # noqa: BLE001 - whatever happens, the message must not stay "sending"
         attempts = doc.get("attempts", 1)
         final = isinstance(e, Permanent) or attempts >= MAX_ATTEMPTS
@@ -138,7 +141,7 @@ def stop(timeout=5):
 
 # ---------- the mail services ----------
 
-def _smtp(to, subject, body):
+def _smtp(to, subject, body, html=None):
     u = urlparse(config.SMTP_URL)
     user, password = unquote(u.username or ""), unquote(u.password or "")
     msg = EmailMessage()
@@ -149,7 +152,7 @@ def _smtp(to, subject, body):
     if config.SUPPORT_EMAIL:
         msg["Reply-To"] = config.SUPPORT_EMAIL
     msg.set_content(body)
-    msg.add_alternative(email_template.render(subject, body), subtype="html")   # branded layout; text stays as fallback
+    msg.add_alternative(html or email_template.render(subject, body), subtype="html")   # designed email; text stays as fallback
     try:
         with smtplib.SMTP(u.hostname, u.port or 587, timeout=15) as s:
             s.starttls()
@@ -160,11 +163,11 @@ def _smtp(to, subject, body):
         raise Permanent(str(e)) from e
 
 
-def _brevo(to, subject, body):
+def _brevo(to, subject, body, html=None):
     if not config.SMTP_FROM:
         raise Permanent("SMTP_FROM isn't set: Brevo needs a verified sender address")
     payload = {"sender": {"name": config.BRAND_NAME, "email": config.SMTP_FROM}, "to": [{"email": to}],
-               "subject": subject, "textContent": body, "htmlContent": email_template.render(subject, body)}
+               "subject": subject, "textContent": body, "htmlContent": html or email_template.render(subject, body)}
     if config.SUPPORT_EMAIL:
         payload["replyTo"] = {"email": config.SUPPORT_EMAIL}
     r = httpx.post("https://api.brevo.com/v3/smtp/email", json=payload, timeout=15,
