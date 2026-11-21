@@ -28,7 +28,7 @@ from urllib.parse import unquote, urlparse
 import httpx
 from pymongo import ReturnDocument
 
-from . import config, db
+from . import config, db, email_template
 
 MAX_ATTEMPTS = 5
 BACKOFF = [30, 120, 600, 1800]          # seconds before attempts 2, 3, 4, 5
@@ -149,6 +149,7 @@ def _smtp(to, subject, body):
     if config.SUPPORT_EMAIL:
         msg["Reply-To"] = config.SUPPORT_EMAIL
     msg.set_content(body)
+    msg.add_alternative(email_template.render(subject, body), subtype="html")   # branded layout; text stays as fallback
     try:
         with smtplib.SMTP(u.hostname, u.port or 587, timeout=15) as s:
             s.starttls()
@@ -163,7 +164,7 @@ def _brevo(to, subject, body):
     if not config.SMTP_FROM:
         raise Permanent("SMTP_FROM isn't set: Brevo needs a verified sender address")
     payload = {"sender": {"name": config.BRAND_NAME, "email": config.SMTP_FROM}, "to": [{"email": to}],
-               "subject": subject, "textContent": body}
+               "subject": subject, "textContent": body, "htmlContent": email_template.render(subject, body)}
     if config.SUPPORT_EMAIL:
         payload["replyTo"] = {"email": config.SUPPORT_EMAIL}
     r = httpx.post("https://api.brevo.com/v3/smtp/email", json=payload, timeout=15,
