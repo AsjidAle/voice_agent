@@ -822,6 +822,21 @@
     var p = job.progress || {};
     var idx = STAGES.findIndex(function (s) { return s[0] === p.stage; });
     var finished = job.status === "done", failed = job.status === "error";
+    var canResume = Boolean(failed && data && data.can_resume);
+    if (again) again.textContent = canResume ? "Resume reading website" : "Read my website again";
+
+    function stageLabel(st) {
+      var match = STAGES.filter(function (x) { return x[0] === st; })[0];
+      return match ? match[1] : st;
+    }
+
+    var restartBtn = canResume ? h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("POST", "/api/admin/recrawl?fresh=true").then(function (r) {
+        toast("Restarting from first step");
+        if (opts.onStart) opts.onStart();
+      }).catch(fail));
+    } }, "Restart from first step") : null;
+
     var steps = h("ol.steps", STAGES.map(function (s, i) {
       var cls = finished || i < idx ? "done" : i === idx ? (failed ? "err" : "now") : "";
       var label = s[1];
@@ -832,14 +847,16 @@
     box.appendChild(h("div.card.stack", head,
       failed ? h("div.alert.bad", { role: "alert" },
         h("b", "We couldn't read your website."), " ", job.message || "",
-        h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. "
-          + "You can also fill in your profile by hand.")) : null,
+        canResume
+          ? h("p.small", { style: "margin:6px 0 0" }, "Click \"Resume reading website\" to continue from the failed step (" + stageLabel(data.resume_stage) + "), or restart from the beginning.")
+          : h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. You can also fill in your profile by hand.")) : null,
       failed ? null : h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" })),
       steps, stats,
       job.message && !failed ? h("p.muted", job.message) : null,
+      job.resumed_from && !failed ? h("p.muted.small", { style: "margin-top:-4px" }, "Resumed from: " + stageLabel(job.resumed_from)) : null,
       finished ? h("div.row", h("a.btn.primary", { href: "#/profile" }, "Check your business profile"),
         h("a.btn", { href: "#/answers" }, "Review answers"), opts.title ? null : again) : null,
-      failed ? h("div.row", opts.title ? null : again, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
+      failed ? h("div.row", opts.title ? null : again, restartBtn, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
     if (finished || failed) {
       if (opts.onEnd) opts.onEnd(); else { timers.forEach(clearInterval); timers = []; }
       refreshMe().catch(function () {});

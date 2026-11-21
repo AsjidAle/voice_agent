@@ -6,6 +6,7 @@ pages whose cleaned text changed; pages that vanish go stale after 2 missed craw
 import hashlib
 import logging
 import threading
+from datetime import datetime, timezone
 from urllib.parse import urlparse
 
 import httpx
@@ -34,23 +35,101 @@ def cancel_crawls(tenant_id):
                                                       "finished_at": db.now()}})
 
 
-def start_crawl(tenant_id, max_pages=None):
-    """Start a crawl of the tenant's website. -> job_id (an already running job's id if there is one)."""
+def find_resume_target(tenant_id):
+    """Check if there is a failed crawl from the same day that can be resumed.
+    Returns (stage_name, last_job) or (None, None).
+    Stages in order: crawling -> reading -> facts -> indexing -> answers."""
+    tenant = db.tenants.find_one({"_id": tenant_id})
+    if not tenant:
+        return None, None
+    last_job = db.jobs.find_one({"tenant_id": tenant_id, "kind": "crawl"}, sort=[("started_at", -1)])
+    if not last_job or last_job.get("status") != "error":
+        return None, None
+
+    started_at = last_job.get("started_at")
+    if not started_at:
+        return None, None
+
+    from ..brain.forwarding import tenant_tz
+    tz = tenant_tz(tenant)
+    now_aware = datetime.now(timezone.utc).astimezone(tz)
+    started_aware = started_at.astimezone(tz) if started_at.tzinfo else started_at.replace(tzinfo=timezone.utc).astimezone(tz)
+
+    # Different day: do not resume, start fresh from first step!
+    if started_aware.date() != now_aware.date():
+        return None, None
+
+    # Same day: find first failed step
+    cp = last_job.get("checkpoint") or {}
+    prog = last_job.get("progress") or {}
+    failed_stage = prog.get("stage")
+
+    if not cp.get("crawling_done"):
+        return "crawling", last_job
+    elif not cp.get("reading_done"):
+        return "reading", last_job
+    elif not cp.get("facts_done"):
+        return "facts", last_job
+    elif not cp.get("indexing_done"):
+        return "indexing", last_job
+    elif not cp.get("answers_done"):
+        return "answers", last_job
+
+    if failed_stage in ("reading", "facts", "indexing", "answers"):
+        return failed_stage, last_job
+
+    return None, None
+
+
+def _save_raw_pages(tenant_id, job_id, raw):
+    try:
+        db.crawl_raw.delete_many({"tenant_id": tenant_id})
+        if raw:
+            db.crawl_raw.insert_many([
+                {"tenant_id": tenant_id, "job_id": job_id, "url": p["url"],
+                 "title": p.get("title") or "", "html": p["html"], "created_at": db.now()}
+                for p in raw
+            ])
+    except Exception as e:
+        log.warning("Could not cache raw crawl pages for tenant %s: %s", tenant_id, e)
+
+
+def _load_raw_pages(tenant_id):
+    try:
+        items = list(db.crawl_raw.find({"tenant_id": tenant_id}))
+        return [{"url": it["url"], "title": it.get("title", ""), "html": it.get("html", "")} for it in items]
+    except Exception as e:
+        log.warning("Could not load raw crawl pages for tenant %s: %s", tenant_id, e)
+        return []
+
+
+def start_crawl(tenant_id, max_pages=None, fresh=False):
+    """Start a crawl of the tenant's website. If a failed crawl occurred today and fresh=False,
+    resumes from the first failed step. On a different day or if fresh=True, starts from step 1."""
     running = db.jobs.find_one(_active(tenant_id))
     if running:
         return running["_id"]
+
+    resume_stage = None
+    if not fresh:
+        resume_stage, _ = find_resume_target(tenant_id)
+
     job_id = db.new_id("j")
+    initial_stage = resume_stage or "crawling"
+    initial_msg = f"Resuming from failed step: {initial_stage}" if resume_stage else ""
     db.jobs.insert_one({"_id": job_id, "tenant_id": tenant_id, "kind": "crawl", "status": "queued",
-                        "progress": {"done": 0, "total": 0, "stage": "crawling"}, "message": "",
+                        "progress": {"done": 0, "total": 0, "stage": initial_stage}, "message": initial_msg,
+                        "resumed_from": resume_stage, "checkpoint": {},
                         "started_at": db.now(), "finished_at": None})
-    threading.Thread(target=_run, args=(job_id, tenant_id, max_pages), daemon=True,
+    threading.Thread(target=_run, args=(job_id, tenant_id, max_pages, resume_stage), daemon=True,
                      name=f"crawl-{tenant_id}").start()
     return job_id
 
 
-def recrawl(tenant_id):
-    """Diff-aware re-crawl. Same pipeline: unchanged pages are not re-embedded."""
-    return start_crawl(tenant_id)
+def recrawl(tenant_id, fresh=False):
+    """Diff-aware re-crawl. If previous crawl failed on the same day and fresh=False, resumes from the first failed step.
+    On a different day, starts from the first step."""
+    return start_crawl(tenant_id, fresh=fresh)
 
 
 def _progress(job_id, stage, done, total):
@@ -69,34 +148,90 @@ def _sha(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-def _run(job_id, tenant_id, max_pages):
+def _run(job_id, tenant_id, max_pages, resume_stage=None):
     try:
         tenant = db.tenants.find_one({"_id": tenant_id})
         if not tenant or not tenant.get("website"):
             return _finish(job_id, "error", "This business has no website address set.")
-        _progress(job_id, "crawling", 0, 0)   # nothing found yet; the total grows as pages are discovered
-        raw = crawler.crawl(tenant["website"], max_pages,
-                            on_page=lambda d, t: _progress(job_id, "crawling", d, t))
-        if not raw:
-            return _finish(job_id, "error", _why_unreadable(tenant["website"]))
-        pages, changed = _store_pages(job_id, tenant_id, raw)
-        stale = _mark_missing(tenant_id, {p["url"] for p in pages})
 
-        _progress(job_id, "facts", 0, 1)
-        found, summary = facts.update_profile(tenant_id, pages, tenant.get("region") or "uk")
-        _set_name(tenant, found)
-        prefer_signup_name(tenant)
-        _progress(job_id, "facts", 1, 1)
+        raw = None
+        pages = None
+        changed = None
+        stale = 0
 
-        n_chunks = _index(job_id, tenant_id, changed)
+        # Stage 1: crawling
+        if not resume_stage or resume_stage == "crawling":
+            _progress(job_id, "crawling", 0, 0)
+            raw = crawler.crawl(tenant["website"], max_pages,
+                                on_page=lambda d, t: _progress(job_id, "crawling", d, t))
+            if not raw:
+                return _finish(job_id, "error", _why_unreadable(tenant["website"]))
+            _save_raw_pages(tenant_id, job_id, raw)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.crawling_done": True, "checkpoint.raw_count": len(raw)}})
+        else:
+            raw = _load_raw_pages(tenant_id)
+            crawled_count = len(raw) if raw else db.pages.count_documents({"tenant_id": tenant_id, "status": "ok"})
+            _progress(job_id, "crawling", crawled_count, crawled_count)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.crawling_done": True}})
+
+        # Stage 2: reading
+        if not resume_stage or resume_stage in ("crawling", "reading"):
+            if not raw:
+                raw = crawler.crawl(tenant["website"], max_pages,
+                                    on_page=lambda d, t: _progress(job_id, "crawling", d, t))
+                if not raw:
+                    return _finish(job_id, "error", _why_unreadable(tenant["website"]))
+                _save_raw_pages(tenant_id, job_id, raw)
+            pages, changed = _store_pages(job_id, tenant_id, raw)
+            stale = _mark_missing(tenant_id, {p["url"] for p in pages})
+            db.jobs.update_one({"_id": job_id}, {"$set": {
+                "checkpoint.reading_done": True,
+                "checkpoint.pages_count": len(pages),
+                "checkpoint.changed_urls": [p["url"] for p in changed]
+            }})
+        else:
+            pages = list(db.pages.find({"tenant_id": tenant_id, "status": "ok"}))
+            existing_chunk_urls = set(db.chunks.distinct("page_url", {"tenant_id": tenant_id, "origin": "crawl"}))
+            changed = [p for p in pages if p["url"] not in existing_chunk_urls]
+            _progress(job_id, "reading", len(pages), len(pages))
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.reading_done": True}})
+
+        # Stage 3: facts
+        if not resume_stage or resume_stage in ("crawling", "reading", "facts"):
+            _progress(job_id, "facts", 0, 1)
+            found, summary = facts.update_profile(tenant_id, pages, tenant.get("region") or "uk")
+            _set_name(tenant, found)
+            prefer_signup_name(tenant)
+            _progress(job_id, "facts", 1, 1)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.facts_done": True, "checkpoint.found_count": len(found)}})
+        else:
+            _progress(job_id, "facts", 1, 1)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.facts_done": True}})
+            found = (db.profiles.find_one({"_id": tenant_id}, {"fields": 1}) or {}).get("fields") or {}
+            summary = {"review": [], "conflicts": []}
+
+        # Stage 4: indexing
+        if not resume_stage or resume_stage in ("crawling", "reading", "facts", "indexing"):
+            if changed is None:
+                existing_chunk_urls = set(db.chunks.distinct("page_url", {"tenant_id": tenant_id, "origin": "crawl"}))
+                changed = [p for p in pages if p["url"] not in existing_chunk_urls] or pages
+            n_chunks = _index(job_id, tenant_id, changed)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.indexing_done": True, "checkpoint.chunks_count": n_chunks}})
+        else:
+            n_chunks = db.chunks.count_documents({"tenant_id": tenant_id, "origin": "crawl"})
+            _progress(job_id, "indexing", n_chunks, n_chunks)
+            db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.indexing_done": True}})
+
+        # Stage 5: answers
         _progress(job_id, "answers", 0, 1)
         _rebuild_bank(tenant_id)
         _progress(job_id, "answers", 1, 1)
+        db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.answers_done": True}})
 
-        msg = (f"Read {len(pages)} pages ({len(changed)} new or changed, {n_chunks} passages indexed). "
+        msg = (f"Read {len(pages)} pages ({len(changed or [])} new or changed, {n_chunks} passages indexed). "
                f"Found {len(found)} facts about the business")
-        if summary["review"] or summary["conflicts"]:
-            msg += f"; {len(summary['review']) + len(summary['conflicts'])} need your check"
+        if summary.get("review") or summary.get("conflicts"):
+            msg += f"; {len(summary.get('review', [])) + len(summary.get('conflicts', []))} need your check"
         if stale:
             msg += f". {stale} pages no longer on the site were marked out of date"
         _finish(job_id, "done", msg + ".")

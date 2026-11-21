@@ -32,6 +32,7 @@ handovers = db.handovers            # conversations handed to a person on the te
 platform_settings = db.platform_settings  # platform-wide rules set in /platform/, e.g. "questions" (app/questions.py)
 media_files = db.media_files  # copies of uploaded logos, restored to disk on startup (app/api/branding.py)
 call_leases = db.call_leases  # live call slots + promised minutes per tenant, claimed atomically (app/security.py)
+crawl_raw = db.crawl_raw      # raw crawled pages for same-day crawl resume (app/ingest/pipeline.py)
 
 
 def now():
@@ -67,3 +68,5 @@ def ensure_indexes():
     # one confirmed booking per start time: two visitors can't grab the same slot
     bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING)], unique=True,
                           partialFilterExpression={"status": "confirmed"})
+    crawl_raw.create_index([("tenant_id", ASCENDING), ("url", ASCENDING)], unique=True)
+    crawl_raw.create_index("created_at", expireAfterSeconds=24 * 3600)

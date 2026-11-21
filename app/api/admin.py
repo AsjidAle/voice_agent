@@ -75,12 +75,14 @@ def _try_import(path):
         return None
 
 
-def start_job(tenant_id, fn_name):
+def start_job(tenant_id, fn_name, fresh=False):
     """Start a crawl/recrawl. -> (job_id, message)."""
     pipeline = _try_import("app.ingest.pipeline")
     fn = getattr(pipeline, fn_name, None) if pipeline else None
     if not fn:
         return None, "Website reading isn't available yet. You can fill in the profile by hand."
+    if fn_name in ("start_crawl", "recrawl"):
+        return fn(tenant_id, fresh=fresh), None
     return fn(tenant_id), None
 
 
@@ -360,7 +362,14 @@ def jobs(tenant=Depends(tenant_for_admin)):
         "facts": len((db.profiles.find_one({"_id": tid}, {"fields": 1}) or {}).get("fields") or {}),
         "answers": db.answer_bank.count_documents({"tenant_id": tid}),
     }
-    return {"jobs": out(items), "counts": counts}
+    pipeline = _try_import("app.ingest.pipeline")
+    resume_stage, _ = pipeline.find_resume_target(tid) if pipeline and hasattr(pipeline, "find_resume_target") else (None, None)
+    return {
+        "jobs": out(items),
+        "counts": counts,
+        "can_resume": bool(resume_stage),
+        "resume_stage": resume_stage,
+    }
 
 
 # ---------- overview ----------
@@ -466,14 +475,14 @@ def overview(days: int = 7, tenant=Depends(tenant_for_admin)):
 
 
 @router.post("/api/admin/crawl")
-def crawl(tenant=Depends(tenant_for_admin)):
-    job_id, message = start_job(tenant["_id"], "start_crawl")
+def crawl(fresh: bool = False, tenant=Depends(tenant_for_admin)):
+    job_id, message = start_job(tenant["_id"], "start_crawl", fresh=fresh)
     return {"job_id": job_id, "message": message}
 
 
 @router.post("/api/admin/recrawl")
-def recrawl(tenant=Depends(tenant_for_admin)):
-    job_id, message = start_job(tenant["_id"], "recrawl")
+def recrawl(fresh: bool = False, tenant=Depends(tenant_for_admin)):
+    job_id, message = start_job(tenant["_id"], "recrawl", fresh=fresh)
     return {"job_id": job_id, "message": message}
 
 
