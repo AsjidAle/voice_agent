@@ -228,7 +228,7 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
             (plan.get("custom") and plan.get("tenant_id") != tenant["_id"]):
         raise HTTPException(404, "That plan isn't available")
     if plan.get("contact_sales"):
-        raise HTTPException(409, "Get in touch and we'll set this plan up for you.")
+        raise HTTPException(409, f"Email {config.HELLO_EMAIL} and we'll set this plan up for you.")
     if interval not in ("month", "year"):
         raise HTTPException(422, "Choose monthly or yearly")
     b = tenant.get("billing") or empty()
@@ -316,7 +316,7 @@ def portal(tenant):
     b = tenant.get("billing") or {}
     prov = providers.get(b.get("provider") or None)
     if prov.name == "manual":
-        return {"message": "Billing is handled by our team for this account. Get in touch to change payment details."
+        return {"message": f"Billing is handled by our team for this account. Email {config.BILLING_EMAIL} to change payment details."
                 if b.get("provider") == "manual" and config.BILLING_PROVIDER != "manual"
                 else "Billing is in test mode, so there are no payment details to manage."}
     try:
@@ -531,6 +531,7 @@ def owner_view(t):
             "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,
             "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
             "pause_months": list(PAUSE_MONTHS), "subscribed_at": sub_str,
+            "contact": {"sales": config.HELLO_EMAIL, "billing": config.BILLING_EMAIL, "support": config.SUPPORT_EMAIL},
             "must_move": bool(b.get("subscription_id") and st in entitlements.PAID and must_move(b) and prov.configured()
                               and prov.name != b.get("provider"))}
 

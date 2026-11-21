@@ -147,7 +147,7 @@ def _pricing_html(plans, labels):
         feats = "".join(f"<li>{_icon('check', 15)}{e(x)}</li>" for x in extras) + feats
         if p["contact_sales"]:
             price = '<div class="price"><b>Custom</b></div>'
-            cta = (f'<a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}?subject=Enterprise%20plan">Talk to us {_icon("arrow", 16)}</a>'
+            cta = (f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}?subject=Enterprise%20plan">Talk to us {_icon("arrow", 16)}</a>'
                    '<p class="pnote">Priced around your branches and volume.</p>')
         else:
             pm, py = p["price"].get("month") or 0, p["price"].get("year") or 0
@@ -182,7 +182,7 @@ def _pricing_html(plans, labels):
 
 CSS = """
 :root{--bg:#060b1d;--bg2:#0a1129;--card:#0e1631;--card2:#111b3a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--p:#3b82f6;--p2:#2563eb;--v:#6366f1;--glow:rgba(59,130,246,.45)}
-*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg);overflow-x:hidden}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:clip}   /* clip, not hidden: hidden breaks the sticky header */
 a{color:#7fb0ff}img,svg{display:block}h1,h2,h3{text-wrap:balance}
 .wrap{max-width:none;margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
 main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px)}   /* header and footer stay full width */
@@ -203,7 +203,7 @@ main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px
 .mm-panel>a{padding:14px 12px;border-radius:10px;color:#e6ebf7;text-decoration:none;font-size:16px;font-weight:500}.mm-panel>a:hover{background:rgba(255,255,255,.05)}
 .mm-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.mm-cta .btn{justify-content:center}
 @media (max-width:960px){.mmenu{display:block}}
-@media (max-width:620px){.nav-cta{display:none}}
+@media (max-width:360px){.nav-cta{display:none}}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
 .btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}.btn.primary:hover{box-shadow:0 14px 36px -10px rgba(59,130,246,.7),inset 0 1px 0 rgba(255,255,255,.25);transform:translateY(-1px)}
 .btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}.btn.ghost:hover{background:rgba(255,255,255,.08)}
@@ -443,7 +443,8 @@ footer .wrap.legal{display:flex;justify-content:flex-start;gap:22px;flex-wrap:wr
 .hero{min-height:0}.art{min-height:0;justify-content:center;padding:20px 0}.desk{display:none}.final{padding:150px 28px 32px}}
 @media (max-width:620px){.cases,.sec-grid,.tools{grid-template-columns:1fr}.hero{padding:28px 0 40px}.feats{grid-template-columns:1fr}.sec{padding:52px 0}
 .studio{padding:24px 16px;border-radius:18px}.app{grid-template-columns:1fr}.app-side{display:none}.app-cols{grid-template-columns:1fr}.app-head .save{display:none}
-.nav-cta .ghost{display:none}.widget{width:100%}.final{border-radius:18px}.lede{font-size:17px}.ctas{flex-direction:column;width:100%}.ctas .btn{width:100%;justify-content:center;text-align:center}}
+.nav-cta .ghost{display:none}.widget{width:100%}.final{border-radius:18px}.lede{font-size:17px}}
+@media (max-width:380px){.ctas{flex-direction:column;width:100%}.ctas .btn{width:100%;justify-content:center;text-align:center}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.feat,.btn{transition:none}}
 
 /* ===== premium layer: one rhythm, one header system, quiet details ===== */
@@ -1446,7 +1447,10 @@ def _render_home(currency, snap):
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
     ld = [
         {"@context": "https://schema.org", "@type": "Organization", "name": config.LEGAL_ENTITY, "brand": brand, "url": site,
-         "email": config.SUPPORT_EMAIL},
+         "email": config.INFO_EMAIL,
+         "contactPoint": [{"@type": "ContactPoint", "contactType": "customer support", "email": config.SUPPORT_EMAIL},
+                          {"@type": "ContactPoint", "contactType": "sales", "email": config.HELLO_EMAIL},
+                          {"@type": "ContactPoint", "contactType": "billing support", "email": config.BILLING_EMAIL}]},
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": brand, "applicationCategory": "BusinessApplication",
          "operatingSystem": "Web", "description": desc, "url": app + "/", **({"offers": offers} if offers else {})},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
@@ -1462,7 +1466,7 @@ def _render_home(currency, snap):
     demo_script = ((f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(demo_key)}" data-no-ping async></script>' if demo_key else "")
                    + '<script src="/landing.js?v=21" defer></script>')
     talk = (f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>' if demo_key
-            else f'<a class="btn ghost" href="mailto:{e(config.SUPPORT_EMAIL)}">Talk to us</a>')
+            else f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}">Talk to us</a>')
     initial = e(brand[:1])
     cases_html = _cases_html(initial)
     photo = next((n for n in ("hero.jpg", "hero.webp", "hero.png") if (config.STATIC_DIR / "site" / n).exists()), None)
@@ -1826,7 +1830,7 @@ def _render_home(currency, snap):
       <b>Ask the assistant itself</b>
       <p>The chat in the corner is the real thing, set up for a demo roofing business. Ask it what a customer would.</p>
       <a class="btn primary" href="#" data-open-demo>Try it now {_icon('arrow', 16)}</a>
-      <small>Or email <a href="mailto:{e(config.SUPPORT_EMAIL)}">{e(config.SUPPORT_EMAIL)}</a></small>
+      <small>Or email <a href="mailto:{e(config.HELLO_EMAIL)}">{e(config.HELLO_EMAIL)}</a></small>
     </div></div>
   <div class="faq">{faq}</div>
 </div></section>

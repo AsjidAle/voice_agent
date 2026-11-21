@@ -143,7 +143,7 @@ answers the assistant gave from content you approved.</li>
 <li>We may update these terms. For significant changes we'll email account owners at least 30 days before they take effect.</li>
 <li>These terms are governed by the law of {jurisdiction}, and its courts have jurisdiction, unless the law where you're based
 says otherwise.</li>
-<li>Questions: <a href="mailto:{support}">{support}</a>. Post: {entity}, {address}.</li>
+<li>Questions: <a href="mailto:{support}">{support}</a>. Legal notices: <a href="mailto:{info}">{info}</a>, or by post to {entity}, {address}.</li>
 </ul>
 """,
     },

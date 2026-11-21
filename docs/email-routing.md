@@ -6,19 +6,20 @@ This document defines the email routing rules, purposes, and application integra
 
 | Email Address | Role / Purpose | Application Integration |
 | :--- | :--- | :--- |
-| **`support@reyoz.com`** | Primary customer support & helpdesk | `config.SUPPORT_EMAIL`<br>• Shown on landing page footer & FAQ<br>• Shown on all `/legal/*` pages<br>• Default Reply-To on customer alerts |
-| **`billing@reyoz.com`** | Billing, payments, cancellation & refunds | `config.BILLING_EMAIL`<br>• Displayed on `/legal/cancellation-refunds`<br>• Displayed on `/legal/refunds`<br>• Merchant of record (Paddle/Polar) contact |
+| **`support@reyoz.com`** | Customer support, privacy and data requests | `config.SUPPORT_EMAIL` and `config.PRIVACY_EMAIL`<br>• Landing page footer "Contact"<br>• All `/legal/*` pages, incl. privacy and data deletion requests<br>• Reply-To on every email the app sends |
+| **`billing@reyoz.com`** | Billing, payments, cancellation & refunds | `config.BILLING_EMAIL`<br>• `/legal/refunds` and `/legal/cancellation-refunds`<br>• Dashboard billing messages<br>• Billing contact in the search-engine data |
 | **`noreply@reyoz.com`** | Outgoing system transactional sender | `config.SMTP_FROM`<br>• Sign-up verification codes<br>• Password reset links<br>• Automated team invite notifications |
 | **`asjid@reyoz.com`** | Account owner & platform administrator | `PLATFORM_ADMIN_EMAIL`<br>• Google Cloud OAuth developer email<br>• Paddle / Polar merchant owner account<br>• Platform administrator login |
-| **`hello@reyoz.com`** | General outreach & welcome inquiries | `config.HELLO_EMAIL`<br>• Marketing & partnership inquiries |
-| **`info@reyoz.com`** | General business information | `config.INFO_EMAIL`<br>• General company & service information |
-| **`Catch-all`** | Catch-all inbox protection | Forwards any unrouted `@reyoz.com` address (e.g., `privacy@reyoz.com`) so no message is ever dropped |
+| **`hello@reyoz.com`** | Sales and pre-sales questions | `config.HELLO_EMAIL`<br>• Landing "Talk to us", Enterprise plan buttons, FAQ "Or email"<br>• Dashboard Plan & billing: Enterprise "Talk to us" |
+| **`info@reyoz.com`** | Official company contact | `config.INFO_EMAIL`<br>• Legal notices in the Terms<br>• Company email in the site's search-engine data (schema.org) |
+| **`Catch-all`** | Catch-all inbox protection | Catches mail to any other `@reyoz.com` address (e.g. an old `privacy@` link) so nothing is lost. The app itself only uses the addresses above |
 
 ---
 
 ## 2. Environment Variables Configuration
 
-In `.env` and production environments:
+In `.env` and on **Render → reyoz-app → Environment**. The values on Render override the code's defaults, so an old value there
+(e.g. a personal Gmail in `SUPPORT_EMAIL`) keeps showing on the live site until it's changed:
 
 ```bash
 # Brand & Domain Email Suite
@@ -28,7 +29,7 @@ SUPPORT_EMAIL=support@reyoz.com
 BILLING_EMAIL=billing@reyoz.com
 INFO_EMAIL=info@reyoz.com
 HELLO_EMAIL=hello@reyoz.com
-PRIVACY_EMAIL=privacy@reyoz.com
+PRIVACY_EMAIL=support@reyoz.com
 SMTP_FROM=noreply@reyoz.com
 
 # Platform Admin

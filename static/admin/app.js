@@ -5338,7 +5338,7 @@
                   : "Switch to " + p.name;
 
         var btn = isEnterprise
-          ? h("a.btn.block", { href: "mailto:sales@" + location.hostname + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
+          ? h("a.btn.block", { href: "mailto:" + ((b.contact && b.contact.sales) || "hello@reyoz.com") + "?subject=" + encodeURIComponent("Enterprise plan for " + ((me && me.display_name) || "my business")) }, "Talk to us")
           : h("button.btn.block" + ((isNextUpgrade || (p.highlighted && !hasActivePlan)) && !current ? ".primary" : ""), {
               type: "button",
               disabled: current || !b.can_checkout,
