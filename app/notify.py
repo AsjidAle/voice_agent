@@ -16,6 +16,7 @@ Email goes out through Brevo's HTTPS API when BREVO_API_KEY is set (works on hos
 ports, such as Render's free plan), otherwise through SMTP_URL. With neither, and for SMS (not wired
 yet), the message is stored as "logged" and printed, so the dashboard shows it either way."""
 import os
+import re
 import smtplib
 import threading
 import time
@@ -86,7 +87,8 @@ def _deliver(doc):
         if not final:
             upd["next_at"] = db.now() + timedelta(seconds=BACKOFF[min(attempts, len(BACKOFF)) - 1])
         db.outbox.update_one({"_id": doc["_id"], "status": "sending"}, {"$set": upd})
-        print(f"[mail] {'FAILED' if final else 'retry later'} (attempt {attempts}) to={doc['to']} | {doc['subject']} | {e}")
+        subject = re.sub(r"\d{4,}", "••••", doc["subject"] or "")      # never put a sign-in / sign-up code in the logs
+        print(f"[mail] {'FAILED' if final else 'retry later'} (attempt {attempts}) to={doc['to']} | {subject} | {e}")
         return False
     db.outbox.update_one({"_id": doc["_id"], "status": "sending"},
                          {"$set": {"status": "sent", "sent_at": db.now(), "lease_until": None}, "$unset": {"error": ""}})
