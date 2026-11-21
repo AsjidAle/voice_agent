@@ -235,6 +235,7 @@ business, stablecoins only (USDT, USDC and other major stablecoins), NOWPayments
 ## Paddle from Pakistan: account, approval and setup
 
 > **Going live?** Follow the ordered checklist in [paddle-go-live/README.md](paddle-go-live/README.md).
+> **Backup provider:** Paddle + Polar side by side, and how to switch if one fails: [payment-failover/README.md](payment-failover/README.md).
 
 A step-by-step guide for a founder in Pakistan, from opening a Paddle account to taking the first real payment in this
 app. Stripe doesn't accept businesses based in Pakistan, so Paddle is the card provider to use. Paddle is a **merchant of
