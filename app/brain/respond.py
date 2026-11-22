@@ -796,7 +796,9 @@ class _Turn:
         assistant's own name (identity) and not just the office hours again."""
         t, st = self.text, self.state
         again = st.pop("asked_who", None)          # we answered this last turn: "…the name specifically?" is the same ask
-        follow_up = again and re.search(r"\bname\b|\bwho\b", t, re.I) and not re.search(r"\byour name\b|\bwho are you\b", t, re.I)
+        follow_up = again and re.search(r"\bname\b|\bwho\b", t, re.I) \
+            and (_QUESTION.search(t) or re.search(r"\b(tell|let) me\b", t, re.I)) \
+            and not re.search(r"\b(my|your) name\b|\bwho are you\b|\bi'?m\b|\bthis is\b", t, re.I)
         if not (_WHO_CALLS.search(t) or follow_up) or re.search(r"\b(his|her|their) name(?:'s| is)\b", t, re.I):
             return None
         st["asked_who"] = True

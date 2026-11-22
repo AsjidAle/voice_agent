@@ -2499,56 +2499,108 @@
     }).catch(fail);
   }
 
-  // ----- contacts -----
+  // ----- contacts & lead pipeline -----
+  var STAGE_LABELS = { lead: "New Lead", contacted: "Contacted", demo_sent: "Demo Sent", replied: "Replied", booked: "Booked", won: "Closed Won", lost: "Lost" };
+  var STAGE_STYLE = { lead: "info", contacted: "warn", demo_sent: "info", replied: "ok", booked: "ok", won: "ok", lost: "muted" };
+  function stagePill(s) { return h("span.hpill." + (STAGE_STYLE[s] || "info"), STAGE_LABELS[s] || humanise(s || "lead")); }
+
   function emContactDialog(c, after) {
-    c = c || { email: "", name: "", business: "", phone: "", details: "", tags: [], notes: "", status: "subscribed" };
-    var em = input("email", c._id || c.email, { disabled: !!c._id, placeholder: "sam@acme.co.uk" }), nm = input("text", c.name), bz = input("text", c.business),
-      ph = input("tel", c.phone || "", { placeholder: "Optional" }), tg = input("text", (c.tags || []).join(", "), { placeholder: "roofers, leeds" }),
-      dt = h("textarea", { rows: 3, placeholder: "Optional: what they do, size, areas, anything useful" }), nt = h("textarea", { rows: 2, placeholder: "Optional: your own notes" });
+    c = c || { email: "", name: "", business: "", phone: "", details: "", tags: [], notes: "", status: "subscribed",
+      website: "", city: "", market: "US", ad_source: "Meta Ads", ad_url: "", ad_offer: "", stage: "lead" };
+    var em = input("email", c._id || c.email, { disabled: !!c._id, placeholder: "mike@apexroofing.com" }),
+      nm = input("text", c.name || "", { placeholder: "Owner / Decision maker" }),
+      bz = input("text", c.business || "", { placeholder: "e.g. Apex Roofing & Exteriors" }),
+      ph = input("tel", c.phone || "", { placeholder: "(214) 555-0199 or 07700 900123" }),
+      ws = input("url", c.website || "", { placeholder: "https://apexroofing.com" }),
+      ct = input("text", c.city || "", { placeholder: "e.g. Dallas, TX or Leeds, UK" }),
+      mkt = select([["US", "US Market"], ["UK", "UK Market"]], c.market === "UK" ? "UK" : "US"),
+      stg = select([["lead", "New Lead"], ["contacted", "Contacted (Call/Email)"], ["demo_sent", "Demo Sent"],
+        ["replied", "Replied / In Talk"], ["booked", "Meeting Booked"], ["won", "Closed Won"], ["lost", "Lost / Disqualified"]], c.stage || "lead"),
+      asrc = select([["Meta Ads", "Meta Ads (Facebook/IG)"], ["Google Guaranteed", "Google Guaranteed (LSA)"],
+        ["Google Ads", "Google Ads (PPC)"], ["Other", "Other"]], c.ad_source || "Meta Ads"),
+      aoff = input("text", c.ad_offer || "", { placeholder: "e.g. Free Inspection / $500 Off / Emergency Repair" }),
+      aurl = input("url", c.ad_url || "", { placeholder: "Meta Ad Library link or ad URL" }),
+      tg = input("text", (c.tags || []).join(", "), { placeholder: "roofers, dallas, src-meta" }),
+      dt = h("textarea", { rows: 2, placeholder: "Business info, crews, reviews (e.g. 84 reviews, 4.8 stars)" }),
+      nt = h("textarea", { rows: 2, placeholder: "Call history, notes, owner objections" });
     dt.value = c.details || ""; nt.value = c.notes || "";
     var st = select([["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"]], c.status === "subscribed" || c.status === "unsubscribed" ? c.status : "subscribed");
     var locked = c.status === "bounced" || c.status === "complained";
-    dialog(c._id ? "Edit contact" : "Add a contact", [field("Email", em), h("div.grid2", field("Name", nm), field("Phone", ph)), field("Business", bz),
-      field("Business details", dt), field("Tags", tg, "Separate with commas. Campaigns are sent to tags."),
-      locked ? h("p.warn-text", "This address " + c.status + ", so it's never emailed again.") : field("Status", st), field("Notes", nt)],
-      [["Cancel", "", function (close) { close(); }], ["Save", "primary", function (close, btn) {
-        busy(btn, api("PUT", EM + "/contacts", { email: em.value, name: nm.value, business: bz.value, phone: ph.value, details: dt.value, tags: tg.value,
-          notes: nt.value, status: locked ? c.status : st.value }).then(function () { close(); toast("Saved"); after(); }));
-      }]]);
+    dialog(c._id ? "Edit contact & lead info" : "Add prospective roofer", [
+      h("h4", { style: "margin:0 0 4px" }, "Contact & Business"),
+      field("Email", em),
+      h("div.grid2", field("Contact Name", nm), field("Phone", ph)),
+      h("div.grid2", field("Business Name", bz), field("Website", ws)),
+      h("div.grid2", field("City / Metro", ct), field("Market", mkt)),
+      h("h4", { style: "margin:10px 0 4px" }, "Ad Intelligence & Pipeline"),
+      h("div.grid2", field("Ad Platform", asrc), field("Pipeline Stage", stg)),
+      h("div.grid2", field("Ad Offer / Hook", aoff), field("Ad Library / Landing URL", aurl)),
+      field("Tags", tg, "Separate with commas. Use for targeting campaigns (e.g. loc-dallas, src-meta)."),
+      locked ? h("p.warn-text", "This address " + c.status + ", so it's never emailed again.") : field("Email status", st),
+      field("Business Details / Lead Intel", dt),
+      field("Outreach Notes / History", nt)
+    ], [["Cancel", "", function (close) { close(); }], ["Save", "primary", function (close, btn) {
+      busy(btn, api("PUT", EM + "/contacts", {
+        email: em.value, name: nm.value, business: bz.value, phone: ph.value, website: ws.value,
+        city: ct.value, market: mkt.value, stage: stg.value, ad_source: asrc.value, ad_offer: aoff.value,
+        ad_url: aurl.value, tags: tg.value, details: dt.value, notes: nt.value,
+        status: locked ? c.status : st.value
+      }).then(function () { close(); toast("Saved"); after(); }));
+    }]]);
   }
+
   function emContacts(box, o) {
     clear(box);
-    var q = "", tag = "", status = "", list = h("div", skTable(6));
+    var q = "", tag = "", status = "", stage = "", market = "", list = h("div", skTable(7));
     function load() {
-      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status).then(function (d) {
+      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status + "&stage=" + stage + "&market=" + market).then(function (d) {
         clear(list);
         if (!tagSel.dataset.loaded) fillTags(d.tags);
         if (!d.total) return list.appendChild(emptyState("users", "No contacts", "Add people one by one, or import a list from a spreadsheet."));
         list.appendChild(h("p.small.muted", d.total + " contact" + (d.total === 1 ? "" : "s") + (d.total > 100 ? " (showing the latest 100)" : "")));
-        list.appendChild(h("div.card.table-card", table(["Contact", "Business", "Phone", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
-          return { item: c, cells: [h("div", h("b", c.name || c._id), c.name ? h("div.small.muted", c._id) : null), h("div", c.business || "—", c.details ? h("div.small.muted.clamp2", c.details) : null),
-            c.phone || "—", h("span.small", (c.tags || []).join(", ")), emPill(c.status), c.last_sent_at ? ago(c.last_sent_at) : "—"] };
+        list.appendChild(h("div.card.table-card", table(["Contact", "Business & Market", "Phone", "Ad Intel", "Stage", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
+          var bzEl = h("div", h("b", c.business || "—"));
+          if (c.website) bzEl.appendChild(h("div.small", h("a", { href: c.website, target: "_blank", rel: "noopener" }, c.website.replace(/^https?:\/\/(www\.)?/, ""))));
+          if (c.city || c.market) bzEl.appendChild(h("div.small.muted", [c.city, c.market].filter(Boolean).join(" · ")));
+
+          var adEl = h("div", h("span.small", c.ad_source || "—"));
+          if (c.ad_offer) adEl.appendChild(h("div.small.muted.clamp1", c.ad_offer));
+          if (c.ad_url) adEl.appendChild(h("div.small", h("a", { href: c.ad_url, target: "_blank", rel: "noopener" }, "Ad Library ↗")));
+
+          return { item: c, cells: [
+            h("div", h("b", c.name || c._id), c.name ? h("div.small.muted", c._id) : null),
+            bzEl,
+            c.phone || "—",
+            adEl,
+            stagePill(c.stage),
+            h("span.small", (c.tags || []).join(", ") || "—"),
+            emPill(c.status),
+            c.last_sent_at ? ago(c.last_sent_at) : "—"
+          ] };
         }), function (c) { emContactDialog(c, load); })));
       }).catch(fail);
     }
     var tagSel = h("select", { "aria-label": "Tag", onchange: function () { tag = tagSel.value; load(); } }, h("option", { value: "" }, "All tags"));
     function fillTags(tags) { tagSel.dataset.loaded = "1"; clear(tagSel).appendChild(h("option", { value: "" }, "All tags")); tags.forEach(function (t) { tagSel.appendChild(h("option", { value: t }, t)); }); }
+    var stgSel = select([["", "All stages"], ["lead", "New Lead"], ["contacted", "Contacted"], ["demo_sent", "Demo Sent"], ["replied", "Replied"], ["booked", "Booked"], ["won", "Closed Won"], ["lost", "Lost"]], "", { onchange: function () { stage = stgSel.value; load(); } });
+    var mktSel = select([["", "All markets"], ["US", "US"], ["UK", "UK"]], "", { onchange: function () { market = mktSel.value; load(); } });
     var stSel = select([["", "Any status"], ["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Complained"]], "", { onchange: function () { status = stSel.value; load(); } });
     var importBtn = h("button.btn", { type: "button", onclick: function () {
-      var ta = h("textarea.mono", { rows: 10, placeholder: "email, name, business, phone, business details, tags\nsam@acme.co.uk, Sam Jones, Acme Roofing, 07700 900123, Family roofer since 1990, roofers;leeds" });
-      var extra = input("text", "", { placeholder: "e.g. cold-2026" });
+      var ta = h("textarea.mono", { rows: 10, placeholder: "email, name, business, phone, city, market, website, ad_source, ad_offer, ad_url, stage, tags\nmike@apex.com, Mike, Apex Roofing, (214) 555-0199, Dallas, US, https://apex.com, Meta Ads, Free Drone Inspection, https://fb.com/ads/..., lead, dallas;roofers" });
+      var extra = input("text", "", { placeholder: "e.g. meta-nov-2026" });
       var file = h("input", { type: "file", accept: ".csv,text/csv,text/plain", onchange: function () { var f = file.files[0]; if (f) f.text().then(function (x) { ta.value = x; }); } });
-      dialog("Import contacts", [h("p.small.muted", "Paste rows or choose a CSV file saved from a spreadsheet. With a header row, columns can be in any order: email, name, business, phone, business details, tags, notes. Phone and details are optional. Existing contacts are updated; unsubscribed people stay unsubscribed."),
+      dialog("Import prospective roofers", [h("p.small.muted", "Paste CSV rows or choose a CSV file. Supported columns (any order): email, name, business, phone, website, city, market (US/UK), ad_source, ad_offer, ad_url, stage, tags, details, notes. Existing contacts are updated."),
         file, ta, field("Add these tags to everyone", extra)], [["Cancel", "", function (c) { c(); }], ["Import", "primary", function (close, btn) {
           busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value }).then(function (r) {
-            close(); toast(r.added + " added, " + r.updated + " updated" + (r.invalid_count ? ", " + r.invalid_count + " skipped (not email addresses)" : "")); tagSel.dataset.loaded = ""; load();
+            close(); toast(r.added + " added, " + r.updated + " updated" + (r.invalid_count ? ", " + r.invalid_count + " skipped" : "")); tagSel.dataset.loaded = ""; load();
           }));
         }]]);
-    } }, "Import");
-    box.appendChild(h("div.row.em-filters", searchBox("Search email, name or business", emDebounce(function (v) { q = v; load(); }, 300)), tagSel, stSel, h("span.grow"), importBtn,
+    } }, "Import CSV");
+    box.appendChild(h("div.row.em-filters", searchBox("Search email, name, business, city or website", emDebounce(function (v) { q = v; load(); }, 300)), stgSel, mktSel, tagSel, stSel, h("span.grow"), importBtn,
       h("button.btn.primary", { type: "button", onclick: function () { emContactDialog(null, load); } }, icon("plus", 15), "Add contact")));
     box.appendChild(list);
     load();
+  }
   }
 
   // ----- campaigns -----

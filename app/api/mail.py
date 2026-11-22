@@ -156,17 +156,22 @@ async def upload_image(request: Request, user=Depends(platform_admin)):
 # ---------- contacts ----------
 
 @router.get(f"{P}/contacts")
-def list_contacts(q: str = "", tag: str = "", status: str = "", page: int = Query(0, ge=0, le=10_000),
-                  user=Depends(platform_admin)):
+def list_contacts(q: str = "", tag: str = "", status: str = "", stage: str = "", market: str = "",
+                  page: int = Query(0, ge=0, le=10_000), user=Depends(platform_admin)):
     f = {}
     if q.strip():
         rx = re.escape(q.strip()[:80])
         f["$or"] = [{"_id": {"$regex": rx, "$options": "i"}}, {"name": {"$regex": rx, "$options": "i"}},
-                    {"business": {"$regex": rx, "$options": "i"}}]
+                    {"business": {"$regex": rx, "$options": "i"}}, {"city": {"$regex": rx, "$options": "i"}},
+                    {"website": {"$regex": rx, "$options": "i"}}]
     if tag:
         f["tags"] = tag[:30]
     if status in mailer.STATUSES:
         f["status"] = status
+    if stage and stage in mailer.STAGES:
+        f["stage"] = stage
+    if market and market in mailer.MARKETS:
+        f["market"] = market
     rows = list(mailer.contacts.find(f).sort("updated_at", -1).skip(page * 100).limit(100))
     tags = sorted(t for t in mailer.contacts.distinct("tags") if t)
     return {"contacts": J(rows), "total": mailer.contacts.count_documents(f), "tags": tags, "page": page}

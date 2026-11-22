@@ -880,7 +880,7 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
         await ws.send_json({"type": "error", "message": error})
         return await ws.close(code=4403)
     caller_ip = security.client_ip(ws)
-    if _by_ip.get(caller_ip, 0) >= 1:
+    if _by_ip.get(caller_ip, 0) >= 1 and not security.unlimited(caller_ip):   # LOCAL_TESTING: several tabs at once
         await ws.send_json({"type": "error", "message": "A call is already active from your device. Please finish or end that call first."})
         return await ws.close(code=4403)
     # this server's CPU slots: checked and taken with no await in between, so two calls can't both get the last one

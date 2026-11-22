@@ -44,6 +44,8 @@ inbound = db.db["inbound_emails"]
 PROVIDERS = ("brevo", "resend")
 FREE_ALLOWANCE = {"brevo": 300, "resend": 100}
 STATUSES = ("subscribed", "unsubscribed", "bounced", "complained")
+STAGES = ("lead", "contacted", "demo_sent", "replied", "booked", "won", "lost")
+MARKETS = ("US", "UK")
 SUPPRESSED = ("unsubscribed", "bounced", "complained")
 EMAIL_RE = re.compile(r"^[^@\s<>\"',;]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24}$")
 MAX_ATTEMPTS, BACKOFF = 4, [60, 600, 3600]
@@ -70,6 +72,8 @@ class MailError(ValueError):
 def ensure_indexes():
     contacts.create_index([("tags", ASCENDING)])
     contacts.create_index([("status", ASCENDING)])
+    contacts.create_index([("stage", ASCENDING)])
+    contacts.create_index([("market", ASCENDING)])
     messages.create_index([("status", ASCENDING), ("next_at", ASCENDING)])
     messages.create_index([("campaign_id", ASCENDING), ("to", ASCENDING)])
     messages.create_index([("provider_id", ASCENDING)], sparse=True)
@@ -684,9 +688,22 @@ def upsert_contact(c, source="manual"):
     now = db.now()
     st = c.get("status")
     phone = re.sub(r"[^\d+() -]", "", str(c.get("phone") or ""))[:30].strip()
+    website = _clean(c.get("website"), 200)
+    city = _clean(c.get("city"), 80)
+    market = _clean(c.get("market") or "US", 10).upper()
+    if market not in MARKETS:
+        market = "US"
+    ad_source = _clean(c.get("ad_source"), 60)
+    ad_url = _clean(c.get("ad_url"), 500)
+    ad_offer = _clean(c.get("ad_offer"), 200)
+    stage = _clean(c.get("stage") or "lead", 30).lower()
+    if stage not in STAGES:
+        stage = "lead"
     upd = {"name": _clean(c.get("name"), 100), "business": _clean(c.get("business"), 120), "tags": _tags(c.get("tags")),
            "phone": phone, "details": str(c.get("details") or "").strip()[:2000],
-           "notes": _clean(c.get("notes"), 1000), "updated_at": now}
+           "notes": _clean(c.get("notes"), 1000), "website": website, "city": city, "market": market,
+           "ad_source": ad_source, "ad_url": ad_url, "ad_offer": ad_offer, "stage": stage,
+           "updated_at": now}
     if st in STATUSES:
         upd["status"] = st
     contacts.update_one({"_id": email}, {"$set": upd, "$setOnInsert": {"created_at": now, "source": source,
@@ -697,12 +714,19 @@ def upsert_contact(c, source="manual"):
 _COLS = {"email": ("email", "e-mail", "email address", "mail"), "name": ("name", "full name", "contact", "contact name", "first name"),
          "business": ("business", "company", "business name", "organisation", "organization"),
          "tags": ("tags", "tag", "labels", "segment"), "phone": ("phone", "mobile", "telephone", "tel", "phone number", "number"),
-         "details": ("details", "business details", "about", "description", "info"), "notes": ("notes", "note", "comments")}
+         "details": ("details", "business details", "about", "description", "info"), "notes": ("notes", "note", "comments"),
+         "website": ("website", "url", "site", "web", "link"),
+         "city": ("city", "town", "location", "metro"),
+         "market": ("market", "country", "region"),
+         "ad_source": ("ad_source", "ad source", "source", "platform"),
+         "ad_url": ("ad_url", "ad url", "ad link", "meta ad", "library url", "ad library"),
+         "ad_offer": ("ad_offer", "ad offer", "offer", "hook", "angle"),
+         "stage": ("stage", "pipeline", "pipeline stage", "lead stage", "status stage")}
 
 
 def import_csv(text, add_tags=None):
-    """CSV with a header row (columns in any order: email, name, business, phone, details, tags, notes), or without
-    one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |."""
+    """CSV with a header row (columns in any order: email, name, business, phone, details, tags, notes, website, city, market, ad_source, ad_url, ad_offer, stage),
+    or without one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |."""
     import csv
     import io
     rows = [r for r in csv.reader(io.StringIO(str(text or "")[:3_000_000])) if r and "".join(r).strip()]
@@ -732,7 +756,14 @@ def import_csv(text, add_tags=None):
                         "business": col("business") or (existed or {}).get("business", ""), "tags": tags,
                         "phone": col("phone") or (existed or {}).get("phone", ""),
                         "details": col("details") or (existed or {}).get("details", ""),
-                        "notes": col("notes") or (existed or {}).get("notes", "")}, source="import")
+                        "notes": col("notes") or (existed or {}).get("notes", ""),
+                        "website": col("website") or (existed or {}).get("website", ""),
+                        "city": col("city") or (existed or {}).get("city", ""),
+                        "market": col("market") or (existed or {}).get("market", "US"),
+                        "ad_source": col("ad_source") or (existed or {}).get("ad_source", ""),
+                        "ad_url": col("ad_url") or (existed or {}).get("ad_url", ""),
+                        "ad_offer": col("ad_offer") or (existed or {}).get("ad_offer", ""),
+                        "stage": col("stage") or (existed or {}).get("stage", "lead")}, source="import")
         updated += bool(existed)
         added += not existed
     return {"added": added, "updated": updated, "invalid": bad[:50], "invalid_count": len(bad)}

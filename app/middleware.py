@@ -80,11 +80,24 @@ async def _too_large(send):
     await send({"type": "http.response.body", "body": b'{"detail":"Too large"}'})
 
 
+def _media_cors(send):
+    """/media is public (generated speech, logos; the voice-clone recordings live elsewhere, app/voice/clone.py), and
+    the call widget fetch()es each reply's audio from the business's own website: without this header the browser
+    blocks it there, so a call works on our dashboard but is silent on every customer site."""
+    async def wrapped(message):
+        if message["type"] == "http.response.start":
+            message["headers"] = list(message.get("headers") or []) + [(b"access-control-allow-origin", b"*")]
+        await send(message)
+    return wrapped
+
+
 class WidgetCORS:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["path"].startswith("/media/") and scope["method"] in ("GET", "HEAD"):
+            return await self.app(scope, receive, _media_cors(send))
         if scope["type"] != "http" or not scope["path"].startswith("/api/widget/"):
             return await self.app(scope, receive, send)
         origin = _header(scope, b"origin")
