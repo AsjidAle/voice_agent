@@ -57,17 +57,18 @@ free allowance, chosen by the kind of email (`app/notify.py`):
 | Kind | Examples | Sent from | Tried first | If that fails |
 | :--- | :--- | :--- | :--- | :--- |
 | `account` | sign-up codes, password resets, discount offers to owners | `noreply@reyoz.com` (`SMTP_FROM`) | Brevo | Resend |
-| `alert` | new leads, call messages, voicemails, hand-overs, bookings | `alerts@notify.reyoz.com` (`RESEND_FROM`) | Resend | Brevo |
+| `alert` | new leads, call messages, voicemails, hand-overs, bookings | `notify@reyoz.com` (`RESEND_FROM`) | Resend | Brevo |
 
 Replies to either go to `SUPPORT_EMAIL`. Each sent email records the service in the `outbox` collection (`via`).
 
 Free allowances: Brevo 300/day (shared with anything else sent through Brevo, such as Gmail "Send mail as"
 hello@reyoz.com); Resend 100/day and 3,000/month. Both are per account, not per address.
-Domain reputation is per domain: `notify.reyoz.com` builds its own, kept apart from `reyoz.com`.
+Domain reputation is per domain, and both services send as `reyoz.com`, so they share one reputation: keep
+bounces and spam complaints low on both.
 
 ```bash
-RESEND_API_KEY=re_...                      # Resend → API Keys, "Sending access" for notify.reyoz.com only
-RESEND_FROM=alerts@notify.reyoz.com
+RESEND_API_KEY=re_...                      # Resend → API Keys, "Sending access" for reyoz.com only
+RESEND_FROM=notify@reyoz.com
 ```
 
 Without `RESEND_API_KEY`, everything goes through Brevo as before.

@@ -53,9 +53,9 @@ SMTP_URL = os.environ.get("SMTP_URL")          # smtp://user:pass@host:587 (enco
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")   # xkeysib-...: send by HTTPS instead of SMTP
 SMTP_FROM = os.environ.get("SMTP_FROM", "noreply@reyoz.com")    # verified sender address, e.g. noreply@reyoz.com
 # Resend: a second mail service with its own allowance. Alerts (leads, call messages, hand-overs) go out through it
-# from its own subdomain, so their reputation is kept apart from sign-in codes on Brevo; each falls back to the other.
+# as notify@reyoz.com, while sign-in codes go through Brevo; each falls back to the other.
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")   # re_...
-RESEND_FROM = os.environ.get("RESEND_FROM", "alerts@notify.reyoz.com")   # an address on the domain verified in Resend
+RESEND_FROM = os.environ.get("RESEND_FROM", "notify@reyoz.com")   # an address on the domain verified in Resend
 SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented yet, log-only
 
 # Phone numbers (app/voice/twilio.py, docs/handover.md). Unset: no phone calls; everything else works.
