@@ -2137,3 +2137,9 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .pub-step .pub-row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .setup-list li.pub-step { min-width: 0; }
 @media (max-width: 768px) { .pub-banner { flex-wrap: wrap; } .pub-banner .btn { width: 100%; } }
+
+/* bookings feed: step-by-step for each calendar app */
+.feed-how { margin: 10px 0 0; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.feed-how summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 14px; }
+.feed-how ol { margin: 0; padding: 0 16px 12px 34px; color: var(--mut); }
+.feed-how li { margin: 4px 0; }

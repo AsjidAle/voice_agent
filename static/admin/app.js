@@ -3264,11 +3264,30 @@
         h("p.muted.small", "Every booking, in any calendar app, through a private address you subscribe to once."))),
       h("div.row", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
         style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }), copyBtn(function () { return c.feed_url; })),
-      h("ul.small.muted", { style: "margin:10px 0 0;padding-left:18px" },
-        h("li", "Google Calendar: Other calendars → + → From URL → paste."),
-        h("li", "Outlook: Add calendar → Subscribe from web → paste."),
-        h("li", "Apple Calendar: File → New Calendar Subscription → paste.")),
-      h("p.small.muted", { style: "margin:8px 0 0" }, "Keep this address private: anyone with it can see your bookings.")));
+      ((c.google || {}).calendars || []).some(function (x) { return x.in_use; })
+        ? h("p.small.warn-text", { style: "margin:10px 0 0" }, "You've connected Google Calendar above, so bookings already go straight in. "
+          + "Don't also subscribe to this address in Google Calendar, or every booking will show twice.") : null,
+      feedHow("Google Calendar (on a computer; the phone app can't add one)", [
+        "Copy the address above.",
+        h("span", "Open ", h("a", { href: "https://calendar.google.com/calendar/u/0/r/settings/addbyurl", target: "_blank", rel: "noopener" }, "Google Calendar → Add calendar → From URL"),
+          ". Or on calendar.google.com: in the left column, next to \"Other calendars\", press +, then \"From URL\"."),
+        "Paste the address into \"URL of calendar\". Leave \"Make the calendar publicly accessible\" unticked.",
+        "Press \"Add calendar\". It appears under \"Other calendars\", and on your phone too once it syncs.",
+        "Google refreshes it every few hours, so a new booking can take a while to appear. You get each booking by email straight away."], true),
+      feedHow("Outlook", [
+        "Copy the address above.",
+        "Outlook on the web: Calendar → Add calendar → Subscribe from web.",
+        "Paste the address, give it a name (e.g. Bookings), then Import."]),
+      feedHow("Apple Calendar", [
+        "Copy the address above.",
+        "On a Mac: File → New Calendar Subscription. On an iPhone: Settings → Calendar → Accounts → Add Account → Other → Add Subscribed Calendar.",
+        "Paste the address, then Subscribe. Set \"Auto-refresh\" to every 15 minutes if it asks."]),
+      h("p.small.muted", { style: "margin:10px 0 0" }, "Keep this address private: anyone with it can see your bookings.")));
+  }
+
+  function feedHow(title, steps, open) {
+    return h("details.feed-how", { open: !!open }, h("summary", title),
+      h("ol.small", steps.map(function (st) { return h("li", st); })));
   }
 
   function loadBookings(list) {
