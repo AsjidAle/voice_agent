@@ -1,0 +1,16 @@
+# The app. Install on BOTH machines: /etc/systemd/system/reyoz-app.service
+# Change User and WorkingDirectory to where the code lives.
+[Unit]
+Description=Reyoz app
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=reyoz
+WorkingDirectory=/home/reyoz/voice-agent
+ExecStart=/home/reyoz/voice-agent/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 3200 --env-file .env
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

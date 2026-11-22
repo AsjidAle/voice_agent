@@ -222,6 +222,8 @@ scripts/download_models.sh            # only fetches what's missing
 
 ## Running on a server (production)
 
+> Hosting on two of your own machines, with automatic failover when one loses power: see [docs/two-machine-hosting.md](docs/two-machine-hosting.md).
+
 1. Use a CPU server in your customers' region, for example 16 vCPU / 32 GB, dedicated. Sizing is in the README.
 2. Put **Caddy** in front for HTTPS. Browsers only allow the microphone on HTTPS pages.
    ```

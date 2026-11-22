@@ -1,0 +1,15 @@
+# The failover watchdog. Install on the STANDBY machine (T490s) only:
+# /etc/systemd/system/reyoz-standby.service, with settings in /etc/reyoz/watchdog.env (MAIN_URL=...)
+[Unit]
+Description=Reyoz standby watchdog (takes over when the main machine is down)
+After=network-online.target reyoz-app.service
+Wants=network-online.target
+
+[Service]
+EnvironmentFile=/etc/reyoz/watchdog.env
+ExecStart=/home/reyoz/voice-agent/deploy/two-machine/standby-watchdog.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
