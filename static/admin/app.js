@@ -604,11 +604,95 @@
       card.appendChild(form);
       email.focus();
     }
+    /** Six code boxes drawn over one real input (so paste, SMS/email autofill and screen readers just work).
+     *  When all six are in, the boxes swirl into an orbit, fold into a ring that counts up while the code
+     *  is checked, then burst into a tick. A wrong code drops them back into a row, red, with a shake. */
+    function otpBoxes(input, n, onFull) {
+      var cells = [], k;
+      for (k = 0; k < n; k++) cells.push(h("span.otp-cell", { style: "--i:" + k + ";--a:" + (k * 360 / n) + "deg;--t:" + (k % 2 ? 14 : -11) + "deg" }, h("b")));
+      var num = h("b", "0"), burst = h("div.otp-burst");
+      var ring = h("div.otp-ring", { html: '<i class="otp-comet"></i><svg viewBox="0 0 100 100" aria-hidden="true"><defs>' +
+        '<linearGradient id="otp-grad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9cc1ff"/><stop offset="1" stop-color="#2563eb"/></linearGradient></defs>' +
+        '<circle class="otp-track" cx="50" cy="50" r="42"/><circle class="otp-arc" cx="50" cy="50" r="42" pathLength="100"/></svg>' },
+        h("span.otp-pct", num, h("small", "%")));
+      var arc = ring.querySelector(".otp-arc");
+      var status = h("p.otp-status", { "aria-live": "polite" });
+      var el = h("div.otp", { "data-state": "idle", style: "--mid:" + (n - 1) / 2 },
+        h("div.otp-stage", input, h("div.otp-orbit", cells), ring, burst, h("div.otp-tick", icon("check", 34))), status);
+      var raf = null, shown = 0, target = 0;
+      function state(s) { if (s) el.dataset.state = s; return el.dataset.state; }
+      function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+      function caretEnd() { var l = input.value.length; try { input.setSelectionRange(l, l); } catch (e) { /* not focusable yet */ } }
+      function paint() {
+        var v = input.value, focused = document.activeElement === input && state() === "idle";
+        cells.forEach(function (c, i) {
+          var d = v.charAt(i), b = c.firstChild;
+          if (b.textContent !== d) { b.textContent = d; if (d) { c.classList.remove("pop"); void c.offsetWidth; c.classList.add("pop"); } }
+          c.classList.toggle("on", !!d);
+          c.classList.toggle("cur", focused && i === Math.min(v.length, n - 1));
+        });
+      }
+      function count() {   // eases toward the target; holds just short of 100 until the server answers
+        shown += (target - shown) * (target === 100 ? .22 : .04);
+        if (Math.abs(target - shown) < .4) shown = target;
+        num.textContent = Math.round(shown);
+        arc.style.strokeDashoffset = 100 - shown;
+        raf = shown === target ? null : requestAnimationFrame(count);
+      }
+      function countTo(t) { target = t; if (!raf) raf = requestAnimationFrame(count); }
+      function sparkle() {
+        var cols = ["#4ade80", "#3b82f6", "#7fb0ff", "#22d3ee", "#ffffff"];
+        clear(burst);
+        for (var j = 0; j < 24; j++) {
+          var a = Math.random() * Math.PI * 2, r = 64 + Math.random() * 74, s = 4 + Math.random() * 7;
+          burst.appendChild(h("i", { style: "--x:" + (Math.cos(a) * r).toFixed(1) + "px;--y:" + (Math.sin(a) * r).toFixed(1) + "px;--s:" + s.toFixed(1) +
+            "px;--c:" + cols[j % cols.length] + ";--d:" + (Math.random() * .18).toFixed(2) + "s" }));
+        }
+      }
+      function fail() {
+        if (raf) cancelAnimationFrame(raf);
+        raf = null; shown = target = 0; arc.style.strokeDashoffset = 100; num.textContent = "0";
+        status.textContent = ""; state("idle"); el.classList.add("bad");
+        setTimeout(function () {
+          el.classList.remove("bad"); input.readOnly = false; input.value = ""; paint(); input.focus();
+        }, 1100);
+      }
+      input.addEventListener("input", function () {
+        var v = input.value.replace(/[^\d]/g, "").slice(0, n);
+        if (v !== input.value) input.value = v;
+        caretEnd(); paint();
+        if (v.length === n && state() === "idle") setTimeout(function () { if (input.value.length === n && state() === "idle") onFull(); }, 220);
+      });
+      ["focus", "blur"].forEach(function (t) { input.addEventListener(t, paint); });
+      ["click", "keyup", "select"].forEach(function (t) { input.addEventListener(t, caretEnd); });
+      return {
+        el: el,
+        idle: function () { return state() === "idle"; },
+        /** Plays swirl → counting ring → tick around the request; resolves/rejects like the request does. */
+        verify: function (req) {
+          var res = req.then(function (v) { return { ok: true, v: v }; }, function (x) { return { ok: false, x: x }; });
+          input.readOnly = true; input.blur(); state("orbit"); paint(); status.textContent = "Checking your code…";
+          return wait(1100).then(function () {
+            state("count"); countTo(93);
+            return Promise.all([res, wait(1000)]);
+          }).then(function (all) {
+            var r = all[0];
+            if (!r.ok) { fail(); throw r.x; }
+            countTo(100);
+            return wait(420).then(function () {
+              state("done"); status.textContent = "Email confirmed"; sparkle();
+              return wait(1100);
+            }).then(function () { return r.v; });
+          });
+        }
+      };
+    }
     function drawVerify() {
       var email = (me && me.user && me.user.email) || "your email";
-      var code = h("input", { id: "v-code", type: "text", inputmode: "numeric", autocomplete: "one-time-code", maxlength: 7, required: true,
-        placeholder: "123456", class: "code-input", oninput: function () { code.value = code.value.replace(/[^\d]/g, "").slice(0, 6); } });
+      var code = h("input.otp-input", { id: "v-code", type: "text", inputmode: "numeric", pattern: "[0-9]*", autocomplete: "one-time-code",
+        required: true, "aria-label": "6-digit code from the email" });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Confirm email");
+      var boxes = otpBoxes(code, 6, function () { form.requestSubmit ? form.requestSubmit(btn) : btn.click(); });
       var resend = h("button.link-btn", { type: "button", onclick: function () {
         resend.disabled = true;
         api("POST", "/api/auth/verify-email/resend").then(function () { toast("New code sent to " + email); })
@@ -616,16 +700,18 @@
       } }, "Send a new code");
       var form = h("form.stack.verify", { onsubmit: function (e) {
         e.preventDefault();
-        busy(btn, api("POST", "/api/auth/verify-email", { code: code.value }).then(function () {
+        if (!boxes.idle()) return;
+        if (code.value.length !== 6) { err.show("Enter all 6 digits from the email.", [code]); code.focus(); return; }
+        busy(btn, boxes.verify(api("POST", "/api/auth/verify-email", { code: code.value })).then(function () {
           me.user.email_verified = true; toast("Email confirmed");
           if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/overview");
           else if (!location.hash || /^#\/start/.test(location.hash)) location.replace("#/overview");
           else route();
-        }).catch(function (x) { err.show(x.message, [code]); code.select(); }));
+        }).catch(function (x) { err.show(x.message, [code]); }));
       } },
         h("h2", "Confirm your email"),
         h("p.muted", "We've sent a 6-digit code to ", h("b", email), ". Enter it to finish creating your account."),
-        field("v-code", "Code", code));
+        boxes.el);
       var err = formError(form);
       form.append(err.el, btn,
         h("p.small.muted.center", "Didn't get it? Check your spam folder, or ", resend, "."),
