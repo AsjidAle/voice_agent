@@ -2100,34 +2100,35 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .cal-mode input { margin-top: 3px; flex: none; }
 .cal-mode p { margin: 4px 0 0; }
 .cal-mode.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.gcal-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-.gcal-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
-.gcal-row.idle { opacity: .75; }
-.gcal-pos { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
-.gcal-pos b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
-.gcal-row:first-child .gcal-pos b { background: var(--accent); border-color: var(--accent); color: #fff; }
-.gcal-pos span { font-size: 11.5px; color: var(--mut); }
-.gcal-main { flex: 1; min-width: 0; }
-.gcal-main .badge { vertical-align: middle; }
-.gcal-namebox { display: block; max-width: 360px; margin-bottom: 4px; cursor: text; }
-.gcal-cap { display: block; font-size: 11.5px; color: var(--mut); margin-bottom: 2px; }
+.gcal-grid { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+.gcal-item, .gcal-add-item > * { height: 100%; box-sizing: border-box; border-radius: 12px; }
+.gcal-item { display: flex; flex-direction: column; gap: 8px; padding: 12px 12px 12px 14px; border: 1px solid var(--line); background: var(--bg); }
+.gcal-item.idle { opacity: .8; }
+.gcal-item:first-child { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.gcal-top { display: flex; align-items: center; gap: 8px; }
+.gcal-pos { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--mut); font-weight: 600; }
+.gcal-pos b { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 12px; color: var(--ink); }
+.gcal-item:first-child .gcal-pos b { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gcal-namebox { display: block; cursor: text; }
+.gcal-cap { display: block; font-size: 11.5px; color: var(--mut); margin-bottom: 3px; }
 .gcal-edit { position: relative; display: block; }
 .gcal-edit .icon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
-.gcal-main input.gcal-name { width: 100%; height: 36px; padding: 6px 32px 6px 10px; font-weight: 600; font-size: 14.5px; }
-.gcal-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.gcal-email { overflow-wrap: anywhere; }
-.gcal-tools { display: flex; align-items: center; gap: 8px; flex: none; }
-.gcal-move { display: flex; flex-direction: column; }
-.gcal-move .icon-btn { height: 20px; }
+.gcal-item input.gcal-name { width: 100%; height: 38px; padding: 6px 32px 6px 10px; font-weight: 600; font-size: 14.5px; }
+.gcal-email { margin: -2px 0 0; overflow-wrap: anywhere; }
+.gcal-note { margin: 0; }
+.gcal-bottom { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
+.gcal-move { display: inline-flex; gap: 2px; }
+.gcal-add, .gcal-upsell { width: 100%; min-height: 168px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 18px; text-align: center; color: var(--ink); font: inherit; }
+.gcal-add { border: 1.5px dashed var(--line); background: transparent; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+.gcal-add:hover, .gcal-add:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); outline: none; }
+.gcal-upsell { border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 10%, transparent), transparent 70%); }
+.gcal-upsell p { margin: 0 0 6px; max-width: 300px; }
+.gcal-add-ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); color: var(--accent); margin-bottom: 2px; }
 .gcal-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
 .gcal-foot p { margin: 0; }
 @media (max-width: 768px) {
   .cal-modes { grid-template-columns: 1fr; }
-  .gcal-row { flex-wrap: wrap; gap: 10px; }
-  .gcal-pos { width: auto; flex-direction: row; gap: 6px; }
-  .gcal-main { flex-basis: calc(100% - 90px); }
-  .gcal-tools { width: 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
-  .gcal-tools .switch { margin-right: auto; }
+  .gcal-grid { grid-template-columns: 1fr; }
 }
 
 /* "changes not published" banner (Overview, Answer Bank) and the publish step in Finish setting up */

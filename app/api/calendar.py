@@ -237,6 +237,10 @@ def google_calendar_callback(code: str | None = None, state: str | None = None, 
         return _back(google_error="That sign-in link expired. Please try again.")
     try:
         tokens = gc.exchange_code(code)
+        if gc.CALENDAR_SCOPE not in (tokens.get("scope") or gc.CALENDAR_SCOPE).split():
+            # Google lets people untick permissions: without this one we can't add bookings or see busy times
+            return _back(google_error="Calendar access wasn't allowed. Connect again and tick the box that lets "
+                                      "Reyoz see and edit events in your calendars.")
         info = gc.get_user_info(tokens["access_token"])
         email = info.get("email") or "Google account"
         name = info.get("name") or " ".join(x for x in (info.get("given_name"), info.get("family_name")) if x)

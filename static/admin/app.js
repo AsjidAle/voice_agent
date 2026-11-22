@@ -3124,13 +3124,12 @@
     var cals = g.calendars, used = cals.filter(function (x) { return x.in_use; }).length;
     var ordinal = ["Primary", "2nd", "3rd"];
 
+    function reload() { api("GET", "/api/admin/calendar").then(set).catch(function () {}); }
     function connect(e) {
       busy(e.currentTarget, api("GET", "/api/admin/calendar/google/connect").then(function (r) {
         if (r && r.url) window.location.href = r.url;
       }));
     }
-    var connBtn = g.can_add ? h("button.btn.primary", { type: "button", onclick: connect },
-      h("span", { html: GOOGLE_G, style: "display:inline-flex;margin-right:8px" }), cals.length ? "Connect another calendar" : "Connect Google Calendar") : null;
 
     var head = h("div.card-head",
       h("div",
@@ -3146,7 +3145,7 @@
     }
 
     // how bookings are shared between calendars (only matters with two or more)
-    if (cals.length > 1 || g.limit > 1) {
+    if (cals.length > 1) {
       var modes = [
         ["order", "Fill in order", "Each calendar is a separate team or crew. A booking goes into the primary calendar; if that time is taken, the next one, and so on. Two customers can book 8–9am when two calendars are free."],
         ["all", "Same booking in every calendar", "One team. A time is offered only when every calendar is free, and each booking is added to all of them."]
@@ -3161,63 +3160,78 @@
       })));
     }
 
-    if (cals.length) {
-      card.appendChild(h("ol.gcal-list", cals.map(function (x, i) {
-        var state = !x.connected ? h("span.badge.bad", "Reconnect")
-          : x.over_limit ? h("span.badge.warn", "Over your plan")
-          : !x.enabled ? h("span.badge", "Off")
-          : h("span.badge.ok", "In use");
-        // a name the business chooses ("Mike's crew"); empty = the Google account's name. The email is shown, not edited.
-        var nameIn = h("input.gcal-name", { type: "text", value: x.label, maxlength: 60, placeholder: x.default_label || "Name this calendar",
-          title: "Rename: e.g. Mike's crew. Leave empty to use " + (x.default_label || "the account's name") + ".",
-          "aria-label": "Name of the calendar for " + (x.email || "this account"),
-          onkeydown: function (e) { if (e.key === "Enter") nameIn.blur(); if (e.key === "Escape") { nameIn.value = x.label; nameIn.blur(); } },
-          onchange: function () {
-            var v = nameIn.value.trim();
-            api("PUT", "/api/admin/calendar/google/" + x.id, { label: v === x.default_label ? "" : v })
-              .then(function (c2) { toast(v ? "Renamed to " + v : "Back to " + (x.default_label || "the account's name")); set(c2); }).catch(fail);
-          } });
-        var nameBox = h("label.gcal-namebox", h("span.gcal-cap", "Name"), h("span.gcal-edit", nameIn, icon("edit", 14)));
-        function move(d) {
-          var ids = cals.map(function (y) { return y.id; }), j = i + d;
-          ids.splice(i, 1); ids.splice(j, 0, x.id);
-          api("POST", "/api/admin/calendar/google/order", { ids: ids }).then(function (c2) { toast("Order saved"); set(c2); }).catch(fail);
-        }
-        return h("li.gcal-row" + (x.in_use ? "" : ".idle"),
-          h("div.gcal-pos", h("b", String(i + 1)), h("span", ordinal[i] || (i + 1) + "th")),
-          h("div.gcal-main",
-            nameBox,
-            h("div.small.muted.gcal-acct", h("span.gcal-email", { title: "The Google account this calendar belongs to" }, x.email || "Google account"), state),
-            x.error ? h("p.small.bad-text", { style: "margin:4px 0 0" }, x.error) : null,
-            x.over_limit ? h("p.small.warn-text", { style: "margin:4px 0 0" }, "Your plan includes " + g.limit + ". This calendar isn't used until you remove one or upgrade.") : null),
-          h("div.gcal-tools",
-            switchEl("On", x.enabled, function (e) {
-              var on = e.target.checked;
-              api("PUT", "/api/admin/calendar/google/" + x.id, { enabled: on }).then(function (c2) { toast(on ? "Calendar on" : "Calendar off"); set(c2); }).catch(fail);
-            }),
-            cals.length > 1 ? h("div.gcal-move",
-              h("button.icon-btn", { type: "button", title: "Move up", "aria-label": "Move " + x.label + " up", disabled: i === 0, onclick: function () { move(-1); } }, icon("up", 16)),
-              h("button.icon-btn", { type: "button", title: "Move down", "aria-label": "Move " + x.label + " down", disabled: i === cals.length - 1, onclick: function () { move(1); } }, icon("down", 16))) : null,
-            !x.connected ? h("button.btn.sm.primary", { type: "button", onclick: connect }, "Reconnect")
-              : h("button.btn.sm", { type: "button", onclick: function (e) {
-                busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/test").then(function (r) { toast(r.message, !r.ok); }));
-              } }, "Test"),
-            h("button.icon-btn.rm", { type: "button", title: "Remove", "aria-label": "Remove " + x.label, onclick: function (e) {
-              if (!confirm("Remove " + x.label + "? Bookings already in it stay there; new bookings won't go into it.")) return;
-              busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (c2) { toast("Removed"); set(c2); }));
-            } }, icon("x", 16))));
-      })));
-    } else if (g.supported) {
-      card.appendChild(h("p.small.muted", { style: "margin:4px 0 14px" },
-        "Connect the Google account whose calendar you work from. You can add " + (g.limit > 1 ? "up to " + g.limit + " calendars, one per team or crew." : "one calendar on your plan.")));
+    // the calendars as cards, then a tile to add another (or, at the plan's limit, what an upgrade gives)
+    var grid = h("ol.gcal-grid");
+    cals.forEach(function (x, i) {
+      var state = !x.connected ? h("span.badge.bad", "Reconnect")
+        : x.error ? h("span.badge.bad", "Needs attention")
+        : x.over_limit ? h("span.badge.warn", "Over your plan")
+        : !x.enabled ? h("span.badge", "Off")
+        : h("span.badge.ok", "In use");
+      // a name the business chooses ("Mike's crew"); empty = the Google account's name. The email is shown, not edited.
+      var nameIn = h("input.gcal-name", { type: "text", value: x.label, maxlength: 60, placeholder: x.default_label || "Name this calendar",
+        title: "Rename: e.g. Mike's crew. Leave empty to use " + (x.default_label || "the account's name") + ".",
+        "aria-label": "Name of the calendar for " + (x.email || "this account"),
+        onkeydown: function (e) { if (e.key === "Enter") nameIn.blur(); if (e.key === "Escape") { nameIn.value = x.label; nameIn.blur(); } },
+        onchange: function () {
+          var v = nameIn.value.trim();
+          api("PUT", "/api/admin/calendar/google/" + x.id, { label: v === x.default_label ? "" : v })
+            .then(function (c2) { toast(v ? "Renamed to " + v : "Back to " + (x.default_label || "the account's name")); set(c2); }).catch(fail);
+        } });
+      function move(d) {
+        var ids = cals.map(function (y) { return y.id; });
+        ids.splice(i, 1); ids.splice(i + d, 0, x.id);
+        api("POST", "/api/admin/calendar/google/order", { ids: ids }).then(function (c2) { toast("Order saved"); set(c2); }).catch(fail);
+      }
+      grid.appendChild(h("li.gcal-item" + (x.in_use ? "" : ".idle"),
+        h("div.gcal-top",
+          h("span.gcal-pos", h("b", String(i + 1)), ordinal[i] || (i + 1) + "th"),
+          state, h("span.grow"),
+          h("button.icon-btn.rm", { type: "button", title: "Remove", "aria-label": "Remove " + x.label, onclick: function (e) {
+            if (!confirm("Remove " + x.label + "? Bookings already in it stay there; new bookings won't go into it.")) return;
+            busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (c2) { toast("Removed"); set(c2); }));
+          } }, icon("x", 16))),
+        h("label.gcal-namebox", h("span.gcal-cap", "Name"), h("span.gcal-edit", nameIn, icon("edit", 14))),
+        h("p.small.muted.gcal-email", { title: "The Google account this calendar belongs to" }, x.email || "Google account"),
+        x.error ? h("p.small.bad-text.gcal-note", x.error) : null,
+        x.over_limit && !x.error ? h("p.small.warn-text.gcal-note", "Your plan includes " + g.limit + ". This one isn't used until you remove one or upgrade.") : null,
+        h("div.gcal-bottom",
+          switchEl("On", x.enabled, function (e) {
+            var on = e.target.checked;
+            api("PUT", "/api/admin/calendar/google/" + x.id, { enabled: on }).then(function (c2) { toast(on ? x.label + " is on" : x.label + " is off"); set(c2); }).catch(fail);
+          }),
+          h("span.grow"),
+          cals.length > 1 ? h("span.gcal-move",
+            h("button.icon-btn", { type: "button", title: "Earlier in the order", "aria-label": "Move " + x.label + " earlier", disabled: i === 0, onclick: function () { move(-1); } }, icon("back", 16)),
+            h("button.icon-btn", { type: "button", title: "Later in the order", "aria-label": "Move " + x.label + " later", disabled: i === cals.length - 1, onclick: function () { move(1); } }, icon("arrow", 16))) : null,
+          !x.connected || x.error ? h("button.btn.sm.primary", { type: "button", onclick: connect }, "Reconnect") : null,
+          x.connected ? h("button.btn.sm", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/test").then(function (r) { toast(r.message, !r.ok); if (!r.ok || x.error) reload(); }));
+          } }, "Test") : null)));
+    });
+    if (g.can_add) {
+      var left = g.limit - cals.length;
+      grid.appendChild(h("li.gcal-add-item", h("button.gcal-add", { type: "button", onclick: connect },
+        h("span.gcal-add-ic", { html: GOOGLE_G }),
+        h("b", cals.length ? "Connect another calendar" : "Connect Google Calendar"),
+        h("span.small.muted", cals.length
+          ? left + " more on your plan · one per team or crew"
+          : "Sign in with the Google account whose calendar you work from" + (g.limit > 1 ? ". You can add up to " + g.limit + "." : ".")))));
+    } else if (g.supported && cals.length >= g.limit) {
+      var up = g.upgrade;
+      grid.appendChild(h("li.gcal-add-item", h("div.gcal-upsell",
+        h("span.gcal-add-ic", icon("users", 20)),
+        h("b", "A calendar for each crew"),
+        h("p.small.muted", up
+          ? "Your plan includes " + g.limit + " Google calendar" + (g.limit === 1 ? "" : "s") + ". " + up.name + " connects up to " + up.calendars
+            + ", so bookings go to your first free crew, then the next."
+          : "You're using all " + g.limit + " Google calendars on your plan. Need more? Get in touch and we'll add them."),
+        up ? h("a.btn.sm.primary", { href: "#/billing" }, "See " + up.name)
+           : h("a.btn.sm", { href: "mailto:hello@reyoz.com?subject=More%20Google%20calendars" }, "Ask for more"))));
     }
+    if (cals.length || g.supported) card.appendChild(grid);
 
     var foot = h("div.gcal-foot");
-    if (connBtn) foot.appendChild(connBtn);
-    else if (g.supported && cals.length >= g.limit) {
-      foot.appendChild(h("p.small.muted", "Your plan includes " + g.limit + " Google calendar" + (g.limit === 1 ? "" : "s") + ". ",
-        h("a", { href: "#/billing" }, "Upgrade"), " to connect more."));
-    }
     if (cals.length > 1 && g.mode === "order") {
       foot.appendChild(h("p.small.muted.gcal-example", "Example: the first 8–9am booking goes into " + cals[0].label
         + ", the next one at 8–9am into " + cals[1].label + ", and so on until every calendar is booked at that time."));

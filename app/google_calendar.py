@@ -128,7 +128,24 @@ def public(tenant) -> dict:
                     "connected_at": c["connected_at"].isoformat() if isinstance(c.get("connected_at"), datetime) else None,
                     "position": i + 1})
     return {"supported": is_configured(), "limit": lim, "mode": mode(tenant), "calendars": out,
-            "can_add": is_configured() and len(connections(tenant)) < lim}
+            "can_add": is_configured() and len(connections(tenant)) < lim, "upgrade": _upgrade(tenant, lim)}
+
+
+def _upgrade(tenant, lim):
+    """The cheapest plan with booking and more Google calendars than this business has: {name, calendars} or None."""
+    try:
+        from .billing import plans
+        best = None
+        for p in plans.listed(tenant["_id"]):
+            n = (p.get("limits") or {}).get("google_calendars")
+            n = 1 if n is None else n
+            if "booking" in (p.get("features") or []) and n > lim and not p.get("contact_sales"):
+                price = (p.get("price") or {}).get("month") or 0
+                if best is None or price < best[0]:
+                    best = (price, {"name": p["name"], "calendars": min(n, HARD_MAX)})
+        return best[1] if best else None
+    except Exception:
+        return None
 
 
 def migrate_legacy():
@@ -261,6 +278,33 @@ def build_auth_url(tenant_id: str) -> str:
     return f"{_AUTH_BASE}?{urlencode(params)}"
 
 
+CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events"
+
+
+def google_problem(r) -> str:
+    """Google's error, said plainly (and logged in full)."""
+    reason, message = "", ""
+    try:
+        err = (r.json() or {}).get("error") or {}
+        if isinstance(err, dict):
+            message = err.get("message") or ""
+            reason = ((err.get("errors") or [{}])[0] or {}).get("reason") or err.get("status") or ""
+    except ValueError:
+        pass
+    log.warning("google calendar %s: %s %s", r.status_code, reason, message[:300])
+    text = f"{reason} {message}".lower()
+    if r.status_code == 401:
+        return "Google signed us out of this calendar. Reconnect it."
+    if "insufficient" in text or "scope" in text:
+        return ("Calendar access wasn't allowed. Reconnect it and, on Google's screen, tick the box that lets Reyoz "
+                "see and edit events in your calendars.")
+    if "accessnotconfigured" in text or "has not been used" in text or "is disabled" in text:
+        return "The Google Calendar API is switched off in Google Cloud. Turn it on (APIs & Services → Library)."
+    if "ratelimit" in text.replace(" ", "") or r.status_code == 429:
+        return "Google is busy right now. Try again in a minute."
+    return f"Google said {r.status_code}{': ' + message[:120] if message else ''}"
+
+
 def exchange_code(code: str) -> dict:
     r = httpx.post(_TOKEN_URL, data={"code": code, "client_id": config.GOOGLE_CLIENT_ID,
                                      "client_secret": config.GOOGLE_CLIENT_SECRET,
@@ -341,7 +385,7 @@ def _read_busy(tenant, conn, tz):
     while True:
         r = httpx.get(_cal_url(conn, "/events"), headers={"Authorization": f"Bearer {token}"}, params=params, timeout=12)
         if not r.is_success:
-            raise Unreadable(f"Google said {r.status_code}")
+            raise Unreadable(google_problem(r))
         data = r.json()
         for ev in data.get("items") or []:
             if ev.get("status") == "cancelled" or ev.get("transparency") == "transparent":
@@ -524,7 +568,10 @@ def test_connection(tenant, conn) -> dict:
     try:
         events = busy(tenant, conn, ttl=0)
     except Unreadable as e:
-        return {"ok": False, "message": f"Connected, but {label(conn)} couldn't be read ({e})."}
+        db.tenants.update_one({"_id": tenant["_id"], "google_calendars.id": conn["id"]},
+                              {"$set": {"google_calendars.$.error": str(e)}})
+        return {"ok": False, "message": f"{label(conn)}: {e}"}
+    db.tenants.update_one({"_id": tenant["_id"], "google_calendars.id": conn["id"]}, {"$set": {"google_calendars.$.error": None}})
     upcoming = [e for e in events if e[1] > datetime.now(timezone.utc)]
     return {"ok": True, "message": f"{label(conn)} is working: {len(upcoming)} upcoming busy "
                                    f"time{'s' if len(upcoming) != 1 else ''} in the next {WINDOW_DAYS - 2} days."}
