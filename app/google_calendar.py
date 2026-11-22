@@ -46,6 +46,7 @@ MODES = ("order", "all")
 WINDOW_DAYS = 62              # busy times are read for this window (booking looks at most 60 days ahead)
 STALE_OK_S = 6 * 3600         # after a failed read, the last good copy is trusted this long
 
+free_seen = {}                # connection id -> events marked "Free" in the last read (they don't block time)
 _busy_cache = {}              # connection id -> {"checked", "events" | None, "good_at", "error", "window"}
 _busy_lock = threading.Lock()
 
@@ -382,13 +383,17 @@ def _read_busy(tenant, conn, tz):
               "singleEvents": "true", "maxResults": 2500, "showDeleted": "false",
               "fields": "nextPageToken,items(status,transparency,start,end,attendees(self,responseStatus))"}
     out, pages = [], 0
+    free_seen[conn["id"]] = 0
     while True:
         r = httpx.get(_cal_url(conn, "/events"), headers={"Authorization": f"Bearer {token}"}, params=params, timeout=12)
         if not r.is_success:
             raise Unreadable(google_problem(r))
         data = r.json()
         for ev in data.get("items") or []:
-            if ev.get("status") == "cancelled" or ev.get("transparency") == "transparent":
+            if ev.get("status") == "cancelled":
+                continue
+            if ev.get("transparency") == "transparent":     # "Show as: Free" (Google's default for all-day events)
+                free_seen[conn["id"]] = free_seen.get(conn["id"], 0) + 1
                 continue
             me = next((a for a in ev.get("attendees") or [] if a.get("self")), None)
             if me and me.get("responseStatus") == "declined":
@@ -573,5 +578,8 @@ def test_connection(tenant, conn) -> dict:
         return {"ok": False, "message": f"{label(conn)}: {e}"}
     db.tenants.update_one({"_id": tenant["_id"], "google_calendars.id": conn["id"]}, {"$set": {"google_calendars.$.error": None}})
     upcoming = [e for e in events if e[1] > datetime.now(timezone.utc)]
+    free = free_seen.get(conn["id"], 0)
+    note = (f" {free} event{'s are' if free != 1 else ' is'} marked \"Free\" in Google, so {'they don' if free != 1 else 'it doesn'}'t "
+            f"block bookings. Set {'them' if free != 1 else 'it'} to \"Busy\" to block that time.") if free else ""
     return {"ok": True, "message": f"{label(conn)} is working: {len(upcoming)} upcoming busy "
-                                   f"time{'s' if len(upcoming) != 1 else ''} in the next {WINDOW_DAYS - 2} days."}
+                                   f"time{'s' if len(upcoming) != 1 else ''} in the next {WINDOW_DAYS - 2} days.{note}"}
