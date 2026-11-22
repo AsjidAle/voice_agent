@@ -580,7 +580,7 @@
       card.appendChild(form);
       form.append(
         h("h2", "Welcome back"),
-        field("l-email", "Email", email), field("l-pw", "Password", pw),
+        field("l-email", "Email", email), field("l-pw", "Password", withPasswordToggle(pw)),
         h("button.link-btn.forgot-link", { type: "button", onclick: function () { forgotEmail = email.value; mode = "forgot"; draw(); } }, "Forgot your password?"),
         err.el, btn);
       email.focus();
@@ -672,8 +672,8 @@
       } },
         h("h2", "Choose a new password"),
         h("p.muted", "You'll be logged out on your other devices."),
-        field("r-pw", "New password", pw, "At least 10 characters."),
-        field("r-pw2", "New password again", again));
+        field("r-pw", "New password", withPasswordToggle(pw), "At least 10 characters."),
+        field("r-pw2", "New password again", withPasswordToggle(again)));
       var err = formError(form);
       form.append(err.el, btn, backToLogin());
       card.appendChild(form);
@@ -687,7 +687,7 @@
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
-      var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", boot, "Ask whoever runs this server for it."));
+      var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
       var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["uk", "us"].map(function (r) {
         return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
           r === "uk" ? "United Kingdom" : "United States");
@@ -716,7 +716,7 @@
         field("s-site", h("span", "Your website ", h("span.opt", "optional")), site, "We'll read it and set up answers for you. No website yet? Add it later from Settings."),
         h("div.grid2.tight", field("s-name", "Business name", biz), field("s-you", "Your name", you)),
         field("s-email", "Work email", email),
-        field("s-pw", "Password", pw, "At least 10 characters."),
+        field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         bootWrap, btn,
         h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
@@ -749,8 +749,8 @@
       leaked ? h("p.muted", "Your password has appeared in a data breach on another website, so attackers may try it here. "
         + "Choose a new one to keep using your account.")
         : forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
-      forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), cur),
-      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), nw),
+      forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), withPasswordToggle(cur)),
+      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), withPasswordToggle(nw)),
       h("div.row.end", forced ? null : h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), btn)));
     if (!dlg.open) dlg.showModal();
     (forced ? nw : cur).focus();
@@ -902,12 +902,67 @@
     copy: "M9 9h11v11H9zM5 15H4V4h11v1",
     logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
     collapse: "M11 17l-5-5 5-5M18 17l-5-5 5-5",
-    spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"
+    spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8",
+    eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+    eyeOff: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"
   };
   function icon(name, size) {
     var s = size || 18;
     return h("span.icon", { "aria-hidden": "true", html: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
       + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>' });
+  }
+
+  /** Wrap a password input with an accessible visibility toggle button (show / hide). */
+  function withPasswordToggle(input) {
+    if (!input || input._pwWrap) return (input && input._pwWrap) || input;
+    var show = false;
+    var toggle = h("button.pw-toggle", {
+      type: "button",
+      tabIndex: 0,
+      "aria-label": "Show password",
+      title: "Show password",
+      onmousedown: function (e) {
+        e.preventDefault();
+      },
+      onclick: function (e) {
+        e.preventDefault();
+        var wasFocused = (document.activeElement === input);
+        var pos = null;
+        try { pos = [input.selectionStart, input.selectionEnd]; } catch (_) {}
+        show = !show;
+        input.type = show ? "text" : "password";
+        toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        toggle.setAttribute("title", show ? "Hide password" : "Show password");
+        clear(toggle).appendChild(icon(show ? "eyeOff" : "eye", 16));
+        if (wasFocused) {
+          input.focus();
+          if (pos && pos[0] != null && pos[1] != null) {
+            try { input.setSelectionRange(pos[0], pos[1]); } catch (_) {}
+          }
+        }
+      }
+    }, icon("eye", 16));
+
+    var wrap = h("div.pw-wrap", input, toggle);
+    wrap.input = input;
+    input._pwWrap = wrap;
+
+    function resetState() {
+      if (show) {
+        show = false;
+        input.type = "password";
+        toggle.setAttribute("aria-label", "Show password");
+        toggle.setAttribute("title", "Show password");
+        clear(toggle).appendChild(icon("eye", 16));
+      }
+    }
+
+    setTimeout(function () {
+      var form = input.form || wrap.closest("form");
+      if (form) form.addEventListener("reset", resetState);
+    }, 0);
+
+    return wrap;
   }
   document.querySelectorAll("#nav [data-ic]").forEach(function (a) {
     a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild);
@@ -4984,7 +5039,7 @@
       h("h2", "Log in with email instead of a key"),
       h("p.muted.small", "You're using your dashboard key. Add an email and password for yourself; the key keeps working as a backup."),
       h("div.grid2.tight", h("div.field", h("label", { for: "ol-email" }, "Email"), email),
-        h("div.field", h("label", { for: "ol-pw" }, "Password", h("span.help", "At least 10 characters.")), pw)),
+        h("div.field", h("label", { for: "ol-pw" }, "Password", h("span.help", "At least 10 characters.")), withPasswordToggle(pw))),
       h("div.row.end", btn));
   }
 
@@ -5489,9 +5544,9 @@
       h("p.muted.small", "You log in as " + user.email + "."),
       h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
       h("div.pw-grid",
-        h("div.field", h("label", { for: ids.cur }, "Current password"), cur),
-        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), nw),
-        h("div.field", h("label", { for: ids.again }, "New password again"), again)),
+        h("div.field", h("label", { for: ids.cur }, "Current password"), withPasswordToggle(cur)),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), withPasswordToggle(nw)),
+        h("div.field", h("label", { for: ids.again }, "New password again"), withPasswordToggle(again))),
       err,
       h("div.row.end", btn));
     return form;

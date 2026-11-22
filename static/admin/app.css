@@ -1581,7 +1581,7 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 /* forms in a grid: boxes line up even when only some fields have a hint; dropdowns match text boxes */
 .grid2 { align-items: stretch; }
 .grid2 > .field { display: flex; flex-direction: column; }
-.grid2 > .field > input, .grid2 > .field > textarea, .grid2 > .field > .rs { margin-top: auto; }
+.grid2 > .field > input, .grid2 > .field > textarea, .grid2 > .field > .rs, .grid2 > .field > .pw-wrap { margin-top: auto; }
 .rs-control { min-height: 40px; }
 /* security page */
 .sec-card .card-head { margin-bottom: 14px; }
@@ -1600,6 +1600,15 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .unit-input { position: relative; }
 .unit-input input { padding-right: 82px; }
 .unit-input .unit { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--mut); pointer-events: none; }
+/* password visibility toggle */
+.pw-wrap { position: relative; display: flex; align-items: center; width: 100%; min-width: 0; }
+.pw-wrap input { width: 100%; padding-right: 42px !important; }
+.pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }
+.pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 6px; color: var(--mut); cursor: pointer; z-index: 2; transition: color .12s ease, background-color .12s ease, transform .08s ease; -webkit-appearance: none; appearance: none; }
+.pw-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.pw-toggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); color: var(--ink); }
+.pw-toggle:active { transform: translateY(-50%) scale(0.92); }
+.pw-wrap input:disabled ~ .pw-toggle { opacity: .5; pointer-events: none; }
 .sec-ok { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--ok); }
 @media (max-width: 768px) {
   .sec-meters, .sec-limits { grid-template-columns: 1fr; }
@@ -1684,6 +1693,8 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 
 /* Settings: change password */
 .pw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 16px; align-items: end; }
+.pw-grid > .field { display: flex; flex-direction: column; }
+.pw-grid > .field > .pw-wrap { margin-top: auto; }
 @media (max-width: 768px) { .pw-grid { grid-template-columns: 1fr; } }
 
 /* forgot / reset password */
