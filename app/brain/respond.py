@@ -427,8 +427,7 @@ _REFERRED = re.compile(r"\b(he|she|they|him|her|them|his|hers|their|who|someone|
 def _carry_on(text, conv):
     """A short fragment that only continues the caller's last sentence ("Or she be.", "and the gutters") is read
     together with it. Not while taking details: there a short reply is the answer to our question."""
-    if conv["state"].get("flow") == "qualify" or len(text.split()) > 4 or not _CARRY_ON.match(text) \
-            or understand.filler_only(text):
+    if conv["state"].get("flow") == "qualify" or len(text.split()) > 4 or not _CARRY_ON.match(text):
         return text
     prev = next((m.get("text") for m in reversed(conv.get("messages") or []) if m.get("role") == "user"), None)
     # only when it plainly points back at the same person or thing: "Who would he be?" + "Or she be."
