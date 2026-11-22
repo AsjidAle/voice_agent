@@ -65,8 +65,12 @@ def ensure_indexes():
     handovers.create_index("conversation_id", unique=True, partialFilterExpression={"open": True})  # one open each
     calls.create_index("call_sid", sparse=True)
     outbox.create_index([("status", ASCENDING), ("next_at", ASCENDING)])   # the mail worker's queue
-    # one confirmed booking per start time: two visitors can't grab the same slot
-    bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING)], unique=True,
-                          partialFilterExpression={"status": "confirmed"})
+    # one confirmed booking per start time and calendar: two visitors can't grab the same slot. resource is the
+    # Google calendar the booking went into when calendars are filled in order (empty = the business's one diary)
+    for ix in bookings.list_indexes():
+        if ix["name"] == "tenant_id_1_start_1" and ix.get("unique"):
+            bookings.drop_index(ix["name"])       # the index from before several calendars
+    bookings.create_index([("tenant_id", ASCENDING), ("start", ASCENDING), ("resource", ASCENDING)], unique=True,
+                          partialFilterExpression={"status": "confirmed"}, name="one_booking_per_time_and_calendar")
     crawl_raw.create_index([("tenant_id", ASCENDING), ("url", ASCENDING)], unique=True)
     crawl_raw.create_index("created_at", expireAfterSeconds=24 * 3600)

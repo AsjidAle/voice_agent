@@ -1054,7 +1054,7 @@
     }));
     var lims = h("div.pf-grid2", Object.keys(limLabels).map(function (k) {
       var v = (p.limits || {})[k];
-      f.limits[k] = input("number", v == null ? "" : v, { min: 0, placeholder: k === "chat_memory_hours" ? "1" : "Unlimited" });
+      f.limits[k] = input("number", v == null ? "" : v, { min: 0, placeholder: (k === "chat_memory_hours" || k === "google_calendars") ? "1" : "Unlimited" });
       return field(limLabels[k], f.limits[k]);
     }));
     var ukRow = h("div.pf-grid3", field("UK monthly price (£)", f.ukMonth, "For businesses in the UK"), field("UK yearly price (£)", f.ukYear), h("div"));
@@ -1096,7 +1096,7 @@
       var limInputs = {};
       var lims = h("div.pf-grid2", Object.keys(d.limit_labels).map(function (k) {
         var v = (o.limits || {}), has = Object.prototype.hasOwnProperty.call(v, k);
-        limInputs[k] = input("text", has ? (v[k] == null ? "unlimited" : v[k]) : "", { placeholder: "Plan's (" + (x.billing.limits[k] == null ? (k === "chat_memory_hours" ? "1" : "unlimited") : x.billing.limits[k]) + ")" });
+        limInputs[k] = input("text", has ? (v[k] == null ? "unlimited" : v[k]) : "", { placeholder: "Plan's (" + (x.billing.limits[k] == null ? ((k === "chat_memory_hours" || k === "google_calendars") ? "1" : "unlimited") : x.billing.limits[k]) + ")" });
         return field(d.limit_labels[k], limInputs[k]);
       }));
       box.appendChild(h("p.muted.small", "On top of their plan. Now they have: " + (x.billing.features.map(function (k) { return labels[k] || k; }).join(", ") || "nothing") + "."));
@@ -1357,7 +1357,7 @@
               var on = p.features.indexOf(k) !== -1;
               return h("li" + (on ? "" : ".no"), icon(on ? "check" : "x", 14), d.feature_labels[k]);
             })),
-            h("p.small.muted", Object.keys(d.limit_labels).map(function (k) { return d.limit_labels[k] + ": " + (p.limits[k] == null ? "unlimited" : p.limits[k]); }).join(" · ")),
+            h("p.small.muted", Object.keys(d.limit_labels).map(function (k) { return d.limit_labels[k].replace(" (empty = 1)", "") + ": " + (p.limits[k] == null ? ((k === "chat_memory_hours" || k === "google_calendars") ? "1" : "unlimited") : p.limits[k]); }).join(" · ")),
             h("div.spread", h("span.small.muted", p.in_use + " organisation" + (p.in_use === 1 ? "" : "s") + (p.custom ? " · id " + p.id : "")),
               h("button.btn.sm", { type: "button", onclick: function () { editPlan(p); } }, icon("edit", 14), "Edit"))));
         });

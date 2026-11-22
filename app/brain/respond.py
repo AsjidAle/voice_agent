@@ -2035,11 +2035,14 @@ class _Turn:
         from .. import google_calendar
         google_calendar.sync_booking(self.tenant, booking_id)
         b = db.bookings.find_one({"_id": booking_id})
-        g_note = "\n(Added to your connected Google Calendar automatically)" if google_calendar.is_connected(self.tenant) else ""
+        cals = [google_calendar.label(c) for c in google_calendar.targets(self.tenant, b)] if b.get("google_events") else []
+        g_note = f"\nCalendar: {', '.join(cals)} (added automatically)" if cals else ""
+        link = (f"\n\nOpen in Google Calendar: {booking.google_link(self.tenant, b)}" if cals
+                else f"\n\nAdd to Google Calendar: {booking.google_link(self.tenant, b)}")
         body = (f"{b['title']} booked for {lead.get('appointment')}\n"
                 + "\n".join(f"{k}: {v}" for k, v in b["customer"].items() if v)
                 + g_note
-                + f"\n\nAdd to Google Calendar: {booking.google_link(self.tenant, b)}"
+                + link
                 + f"\nAll bookings (subscribe once in your calendar app): {booking.feed_url(self.tenant)}")
         subj = f"Booked: {lead.get('appointment')}, {lead.get('name') or 'customer'}"
         notify.send(self.tenant, "email", self.fields.get("email"), subj, body,

@@ -144,6 +144,10 @@ def _pricing_html(plans, labels):
             extras.append(f"{lim['call_minutes_per_month']:,} call minutes a month")
         if lim.get("seats"):
             extras.append(f"{lim['seats']} user" + ("s" if lim["seats"] != 1 else ""))
+        if "booking" in p["features"]:
+            n = 1 if lim.get("google_calendars") is None else lim["google_calendars"]
+            if n:
+                extras.append(f"{n} Google calendar" + ("s" if n != 1 else "") + (", filled in order" if n > 1 else ""))
         feats = "".join(f"<li>{_icon('check', 15)}{e(x)}</li>" for x in extras) + feats
         if p["contact_sales"]:
             price = '<div class="price"><b>Custom</b></div>'

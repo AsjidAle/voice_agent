@@ -19,10 +19,13 @@ FEATURE_LABELS = {
     "chat_memory": "Chat kept after a page reload",
 }
 FEATURES = list(FEATURE_LABELS)
-LIMIT_KEYS = ("messages_per_month", "call_minutes_per_month", "seats", "websites", "chat_memory_hours")
+LIMIT_KEYS = ("messages_per_month", "call_minutes_per_month", "seats", "websites", "chat_memory_hours", "google_calendars")
 LIMIT_LABELS = {"messages_per_month": "Messages a month", "call_minutes_per_month": "Call minutes a month",
                 "seats": "Team members", "websites": "Websites",
-                "chat_memory_hours": "Chat memory, hours (empty = 1)"}
+                "chat_memory_hours": "Chat memory, hours (empty = 1)",
+                "google_calendars": "Google calendars (empty = 1)"}
+# Suggested number of Google calendars per plan; added to plans that don't have the limit yet (_migrate_calendars)
+CALENDARS_DEFAULT = {"starter": 1, "pro": 2, "business": 5, "enterprise": 20}
 
 TRIAL_PLAN = "pro"      # the plan suggested to a new business (no free trial any more: see INTRO_OFFER)
 TRIAL_DAYS = 14         # only for coupons of kind trial_days and businesses that started a trial before
@@ -49,17 +52,17 @@ _PRO = ["chat", "voice_replies", "booking", "human_handover", "custom_branding",
 DEFAULTS = [
     {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
      "price": {"month": 12900, "year": 129000}, "prices": {"gbp": {"month": 9900, "year": 99000}}, "features": ["chat", "booking"],
-     "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1}, "sort": 1},
+     "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1, "google_calendars": 1}, "sort": 1},
     {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
      "price": {"month": 34900, "year": 349000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
-     "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1}, "sort": 2},
+     "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1, "google_calendars": 2}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
      "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
      "features": _PRO + ["live_calls", "phone_number", "voice_clone", "chat_memory"],
-     "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3}, "sort": 3},
+     "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3, "google_calendars": 5}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
      "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
-     "limits": {"messages_per_month": None, "call_minutes_per_month": None, "seats": None, "websites": None}, "sort": 4},
+     "limits": {"messages_per_month": None, "call_minutes_per_month": None, "seats": None, "websites": None, "google_calendars": 20}, "sort": 4},
 ]
 
 
@@ -103,8 +106,15 @@ def _migrate_currency():
                 "provider_price_ids": {"stripe": {}, "paddle": {}}, "updated_at": db.now()}})
 
 
+def _migrate_calendars():
+    """Plans made before the Google calendars limit get the suggested number (empty would mean 1)."""
+    for pid, n in CALENDARS_DEFAULT.items():
+        store.plans.update_one({"_id": pid, "limits.google_calendars": {"$exists": False}}, {"$set": {"limits.google_calendars": n}})
+
+
 def seed_defaults():
     _migrate_currency()
+    _migrate_calendars()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])

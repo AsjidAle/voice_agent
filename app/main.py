@@ -178,6 +178,8 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 async def lifespan(_app):
     security.migrate_plain_tokens()  # before the indexes: the old admin_token index is dropped there
     db.ensure_indexes()
+    from . import google_calendar
+    google_calendar.migrate_legacy()   # one connected Google calendar -> the list of calendars
     accounts.ensure_indexes()
     accounts.bootstrap_platform_admin()
     branding.restore_media()   # logos kept in the database survive hosts that wipe the disk on restart

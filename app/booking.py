@@ -7,7 +7,9 @@ Sync works with any calendar app and needs no OAuth app:
     also gets each booking by email/SMS straight away.)
   - in:  the owner can paste their calendar's secret iCal address (busy_ics_url); events in it
     block those times so the agent never double-books.
-Two-way Google/Microsoft API sync needs an OAuth app per provider and is the next step.
+  - Google: several Google calendars can be connected (app/google_calendar.py). calendar_mode "order" treats each
+    as a separate team (a booking goes into the first free one, so one time can be booked once per calendar);
+    "all" treats them as one diary (busy in any = busy, and each booking is added to all of them).
 """
 import logging
 import re
@@ -36,7 +38,8 @@ DEFAULTS = {
     "weekly": None,            # {"0": [["08:00", "12:00"], ["13:00", "17:00"]], ...}, 0 = Monday; wins over hours
     "time_off": [],            # [{id, date, end_date, all_day, start, end, note}] in the tenant's timezone
     "busy_ics_url": None,
-    "max_per_day": 4,
+    "max_per_day": 4,          # per calendar when calendars are filled in order
+    "calendar_mode": "order",  # several Google calendars: "order" (fill in order) or "all" (same booking in all)
 }
 OFFER = 3                      # slots offered at a time
 
@@ -111,25 +114,27 @@ def time_off_blocks(tenant, start=None, end=None, entries=None):
 
 def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
     """-> next n free slot starts (aware datetimes in the tenant's timezone), at most 2 per day so
-    the caller gets a real choice of days."""
+    the caller gets a real choice of days. With several calendars filled in order, a time is free when any one of
+    them is free (and hasn't reached its bookings for the day)."""
     s, tz = settings(tenant), tenant_tz(tenant)
     now = (now or datetime.now(timezone.utc)).astimezone(tz)
     earliest = max(now + timedelta(hours=s["notice_hours"]), (after or now).astimezone(tz))
     length, gap = timedelta(minutes=s["slot_minutes"]), timedelta(minutes=s["buffer_minutes"])
     try:
-        taken = _taken(tenant, now, now + timedelta(days=s["days_ahead"] + 1))
+        shared, lanes = _plan(tenant, now, now + timedelta(days=s["days_ahead"] + 1))
     except CalendarUnavailable:
         return []          # availability unknown: offer nothing; the team arranges a time with the customer
     hours, out = _hours(tenant, fields), []
     for d in range(s["days_ahead"] + 1):
         day = (now + timedelta(days=d)).date()
-        per_day = sum(1 for b in taken if b[2] and b[0].astimezone(tz).date() == day)
+        per_day = _day_count(shared, day, tz)
         picked = 0
         for start_min, end_min in hours.get(day.weekday(), []):
             t = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=start_min)
             end = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=end_min)
-            while t + length <= end and picked < 2 and per_day + picked < s["max_per_day"]:
-                if t >= earliest and not any(t < b_end + gap and b_start - gap < t + length for b_start, b_end, _ in taken):
+            while t + length <= end and picked < 2 and (lanes is not None or per_day + picked < s["max_per_day"]):
+                if t >= earliest and not _clash(shared, t, t + length, gap) and \
+                        (lanes is None or _free_lane(lanes, t, t + length, gap, s["max_per_day"], tz) is not None):
                     out.append(t)
                     picked += 1
                     t += length * 2  # spread the two offers out within the day
@@ -140,18 +145,56 @@ def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
     return out
 
 
-def _taken(tenant, start, end):
-    """-> [(start, end, is_booking)] for confirmed bookings and the owner's busy calendar events."""
-    out = [(b["start"], b["end"], True) for b in db.bookings.find(
-        {"tenant_id": tenant["_id"], "status": "confirmed", "end": {"$gt": start}, "start": {"$lt": end}})]
-    out += [(a, b, False) for a, b, _ in time_off_blocks(tenant, start, end)]
+def _clash(items, start, end, gap):
+    return any(start < b_end + gap and b_start - gap < end for b_start, b_end, _ in items)
+
+
+def _day_count(items, day, tz):
+    return sum(1 for a, _, is_booking in items if is_booking and a.astimezone(tz).date() == day)
+
+
+def _free_lane(lanes, start, end, gap, max_per_day, tz):
+    """The first calendar (in priority order) free for [start, end) with room left that day, or None."""
+    day = start.astimezone(tz).date()
+    for conn, items in lanes:
+        if not _clash(items, start, end, gap) and _day_count(items, day, tz) < max_per_day:
+            return conn
+    return None
+
+
+def _plan(tenant, start, end, strict=True, ttl=120):
+    """-> (shared, lanes). shared: [(start, end, is_booking)] that block every calendar: time off, the iCal calendar,
+    and bookings not tied to one calendar. lanes: None when there's one diary, or [(calendar, [(start, end,
+    is_booking)])] in priority order when Google calendars are filled in order. Raises CalendarUnavailable when
+    availability can't be known (strict)."""
+    from . import google_calendar as gc
+    bookings = list(db.bookings.find({"tenant_id": tenant["_id"], "status": "confirmed",
+                                      "end": {"$gt": start}, "start": {"$lt": end}}))
+    shared = [(a, b, False) for a, b, _ in time_off_blocks(tenant, start, end)]
     url = settings(tenant)["busy_ics_url"]
     if url:   # strict: an unreadable calendar raises CalendarUnavailable, so no time is offered as free by mistake
-        out += [(a, b, False) for a, b in busy_from_ics(url, tz=tenant_tz(tenant), strict=True) if b > start and a < end]
-    from . import google_calendar
-    if google_calendar.is_connected(tenant):
-        out += [(a, b, False) for a, b in google_calendar.freebusy_from_google(tenant, start, end) if b > start and a < end]
-    return out
+        shared += [(a, b, False) for a, b in busy_from_ics(url, tz=tenant_tz(tenant), strict=strict) if b > start and a < end]
+    cals = gc.active(tenant)
+    if cals and gc.mode(tenant) == "order":
+        lanes = []
+        for c in cals:
+            try:
+                busy = gc.busy(tenant, c, ttl=ttl, strict=True)
+            except gc.Unreadable:
+                continue          # never book into a calendar we can't read; the others still take bookings
+            mine = [(b["start"], b["end"], True) for b in bookings if b.get("resource") == c["id"]]
+            lanes.append((c, mine + [(a, b, False) for a, b in busy if b > start and a < end]))
+        shared += [(b["start"], b["end"], True) for b in bookings if not b.get("resource")]
+        if not lanes and strict:
+            raise CalendarUnavailable("none of the connected calendars could be read")
+        return shared, lanes
+    shared += [(b["start"], b["end"], True) for b in bookings]
+    for c in cals:                # one diary: busy in any calendar is busy
+        try:
+            shared += [(a, b, False) for a, b in gc.busy(tenant, c, ttl=ttl, strict=strict) if b > start and a < end]
+        except gc.Unreadable as e:
+            raise CalendarUnavailable(str(e))
+    return shared, None
 
 
 def agenda(tenant, fields=None, days=14):
@@ -166,9 +209,19 @@ def agenda(tenant, fields=None, days=14):
                                       "end": {"$gt": start}, "start": {"$lt": end}}))
     off = time_off_blocks(tenant, start, end)
     busy = [(a, b) for a, b in busy_from_ics(s["busy_ics_url"], tz=tz) if b > start and a < end] if s["busy_ics_url"] else []
-    from . import google_calendar
-    if google_calendar.is_connected(tenant):
-        busy += [(a, b) for a, b in google_calendar.freebusy_from_google(tenant, start, end) if b > start and a < end]
+    from . import google_calendar as gc
+    cals = gc.active(tenant)
+    names = {c["id"]: gc.label(c) for c in gc.connections(tenant)}
+    several = len(cals) > 1
+    for c in cals:
+        busy += [(a, b, gc.label(c) if several else None) for a, b in gc.busy(tenant, c, strict=False) if b > start and a < end]
+    busy = [(x[0], x[1], x[2] if len(x) > 2 else None) for x in busy]
+
+    def who(b):          # which calendar a booking went into, when there are several
+        if not several:
+            return ""
+        ids = b.get("calendar_ids") or ([b["resource"]] if b.get("resource") else [])
+        return ", ".join(names[i] for i in ids if i in names)
     fmt = lambda m: f"{m // 60:02d}:{m % 60:02d}"
     out = []
     for i in range(days):
@@ -188,9 +241,9 @@ def agenda(tenant, fields=None, days=14):
             "date": day.isoformat(),
             "open": [[fmt(a), fmt(b)] for a, b in hours.get(day.weekday(), [])],
             "time_off": [{"when": span(a, b), "note": t.get("note") or "", "id": t.get("id")} for a, b, t in off if within(a, b)],
-            "bookings": [{"when": span(b["start"], b["end"]), "name": (b.get("customer") or {}).get("name") or "Customer"}
-                         for b in bookings if within(b["start"], b["end"])],
-            "busy": [span(a, b) for a, b in busy if within(a, b)],
+            "bookings": [{"when": span(b["start"], b["end"]), "name": (b.get("customer") or {}).get("name") or "Customer",
+                          "calendar": who(b)} for b in bookings if within(b["start"], b["end"])],
+            "busy": [span(a, b) + (f" · {c}" if c else "") for a, b, c in busy if within(a, b)],
         })
     return out
 
@@ -347,29 +400,42 @@ def _ics_time(value, params, tz=timezone.utc):
 # ---------- bookings ----------
 
 def book(tenant, start, customer, conversation_id=None, lead_id=None, channel=None):
-    """Create a confirmed booking if the slot is still free. -> booking doc, or None if it was taken."""
-    s = settings(tenant)
+    """Create a confirmed booking if the slot is still free. -> booking doc, or None if it was taken.
+    Calendars filled in order: the booking goes into the first calendar free at that time (booking.resource)."""
+    from pymongo.errors import DuplicateKeyError
+    from . import google_calendar as gc
+    s, tz = settings(tenant), tenant_tz(tenant)
     end = start + timedelta(minutes=s["slot_minutes"])
     gap = timedelta(minutes=s["buffer_minutes"])
-    try:
-        taken = _taken(tenant, start - timedelta(days=1), end + timedelta(days=1))
+    try:   # read the calendars again (they may have changed since the times were offered)
+        shared, lanes = _plan(tenant, start - timedelta(days=1), end + timedelta(days=1), ttl=20)
     except CalendarUnavailable:
         return None        # can't check the owner's calendar right now: never confirm a time we can't check
-    if any(start < b + gap and a - gap < end for a, b, _ in taken):
+    if _clash(shared, start, end, gap):
         return None
-    doc = {"_id": db.new_id("b"), "tenant_id": tenant["_id"], "title": s["title"],
-           "start": start.astimezone(timezone.utc), "end": end.astimezone(timezone.utc),
-           "customer": {k: customer.get(k) for k in ("name", "phone", "email", "postcode", "address", "job")},
-           "conversation_id": conversation_id, "lead_id": lead_id, "channel": channel,
-           "status": "confirmed", "created_at": db.now()}
-    try:
-        db.bookings.insert_one(doc)
-    except Exception:  # unique (tenant, start) index: someone else just took it
-        return None
-    from . import google_calendar
-    if google_calendar.is_connected(tenant):
+    base = {"tenant_id": tenant["_id"], "title": s["title"],
+            "start": start.astimezone(timezone.utc), "end": end.astimezone(timezone.utc),
+            "customer": {k: customer.get(k) for k in ("name", "phone", "email", "postcode", "address", "job")},
+            "conversation_id": conversation_id, "lead_id": lead_id, "channel": channel,
+            "status": "confirmed", "created_at": db.now()}
+    if lanes is None:
+        choices = [(None, [c["id"] for c in gc.active(tenant)])]       # one diary: into every calendar in use
+    else:
+        day = start.astimezone(tz).date()
+        choices = [(c["id"], [c["id"]]) for c, items in lanes
+                   if not _clash(items, start, end, gap) and _day_count(items, day, tz) < s["max_per_day"]]
+    doc = None
+    for resource, cal_ids in choices:
+        candidate = {"_id": db.new_id("b"), **base, "resource": resource, "calendar_ids": cal_ids}
         try:
-            google_calendar.create_calendar_event(tenant, doc)
+            db.bookings.insert_one(candidate)
+        except DuplicateKeyError:   # someone else just took this time in this calendar: try the next one
+            continue
+        doc = candidate
+        break
+    if doc and doc["calendar_ids"]:
+        try:
+            gc.write_booking(tenant, doc)
         except Exception as e:
             log.warning("Google Calendar create event error: %s", e)
     return doc
@@ -379,12 +445,12 @@ def cancel(tenant_id, booking_id):
     booking = db.bookings.find_one({"_id": booking_id, "tenant_id": tenant_id})
     r = db.bookings.update_one({"_id": booking_id, "tenant_id": tenant_id, "status": "confirmed"},
                                {"$set": {"status": "cancelled", "cancelled_at": db.now()}})
-    if r.modified_count == 1 and booking and booking.get("google_event_id"):
+    if r.modified_count == 1 and booking and (booking.get("google_events") or booking.get("google_event_id")):
         from . import google_calendar
         tenant = db.tenants.find_one({"_id": tenant_id})
-        if tenant and google_calendar.is_connected(tenant):
+        if tenant:
             try:
-                google_calendar.delete_calendar_event(tenant, booking["google_event_id"])
+                google_calendar.delete_booking_events(tenant, booking)
             except Exception as e:
                 log.warning("Google Calendar delete event error: %s", e)
     return r.modified_count == 1

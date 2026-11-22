@@ -2086,3 +2086,43 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .gcal-info { display: flex; align-items: center; gap: 12px; }
 .gcal-avatar { width: 40px; height: 40px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); display: flex; align-items: center; justify-content: center; color: #4285F4; flex: none; box-shadow: var(--shadow); }
 
+
+/* Calendar: which calendars bookings go into (top card) and the Calendars tab */
+.cal-status { flex-basis: 100%; display: flex; align-items: center; gap: 8px; margin: 2px 0 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.cal-status:hover { border-color: var(--accent); }
+.cal-status span:not(.icon) { flex: 1; min-width: 0; }
+.cal-status b { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.cal-status.none { border-style: dashed; }
+.gcal-title { display: inline-flex; align-items: center; gap: 8px; margin: 0; }
+.gcal-title span { display: inline-flex; }
+.note-box { margin: 12px 0 0; padding: 10px 14px; background: var(--bg); border-radius: 8px; border: 1px solid var(--line); }
+.cal-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 14px; }
+.cal-mode { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); }
+.cal-mode input { margin-top: 3px; flex: none; }
+.cal-mode p { margin: 4px 0 0; }
+.cal-mode.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.gcal-list { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.gcal-row { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.gcal-row.idle { opacity: .75; }
+.gcal-pos { flex: none; width: 54px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.gcal-pos b { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.gcal-row:first-child .gcal-pos b { background: var(--accent); border-color: var(--accent); color: #fff; }
+.gcal-pos span { font-size: 11.5px; color: var(--mut); }
+.gcal-main { flex: 1; min-width: 0; }
+.gcal-main .badge { vertical-align: middle; }
+.gcal-name { width: 100%; max-width: 340px; font-weight: 600; padding: 4px 8px; margin: -4px 0 2px -8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font-size: 14.5px; }
+.gcal-name:hover { border-color: var(--line); }
+.gcal-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.gcal-tools { display: flex; align-items: center; gap: 8px; flex: none; }
+.gcal-move { display: flex; flex-direction: column; }
+.gcal-move .icon-btn { height: 20px; }
+.gcal-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+.gcal-foot p { margin: 0; }
+@media (max-width: 768px) {
+  .cal-modes { grid-template-columns: 1fr; }
+  .gcal-row { flex-wrap: wrap; gap: 10px; }
+  .gcal-pos { width: auto; flex-direction: row; gap: 6px; }
+  .gcal-main { flex-basis: calc(100% - 90px); }
+  .gcal-tools { width: 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
+  .gcal-tools .switch { margin-right: auto; }
+}

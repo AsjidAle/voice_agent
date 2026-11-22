@@ -1,5 +1,9 @@
 # Google Calendar Integration Guide
 
+> Businesses can connect **several** Google calendars (one per Google account), filled in order or all at once, up to
+> their plan's limit. How that works and what you set as the admin: [calendars/README.md](calendars/README.md).
+> This page is the one-time Google setup.
+
 This guide walks you through setting up Google Calendar integration so your users can connect their Google Calendars with one click. Once connected:
 1. Every appointment booked by the voice or chat assistant is **instantly created in the user's Google Calendar** (including customer name, phone, address, job notes, and conversation link).
 2. Any updates to customer details (name, phone, address, etc.) are **automatically updated** on the Google Calendar event.
