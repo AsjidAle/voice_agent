@@ -81,21 +81,38 @@ class Polar(Provider):
     # ---------- products ----------
 
     def product_id(self, plan, interval):
-        set_id = ((plan.get("provider_price_ids") or {}).get("polar") or {}).get(interval)
-        if set_id:
-            return set_id
-        amount, cur = int(plan["price"][interval]), (plan.get("currency") or "usd").lower()
-        auto = (plan.get("provider_auto") or {}).get(self.store_key) or {}
-        key = f"{interval}:{amount}:{cur}"
+        """One Polar product per plan and interval, priced in every currency the plan has. Polar needs the organisation's
+        default currency (USD) on every product, and picks the customer's currency at checkout (create_checkout)."""
+        base = store.plans.find_one({"_id": plan["_id"]}) or plan          # the plan before localise(): its USD price
+        for ids in (plan.get("provider_price_ids"), base.get("provider_price_ids")):
+            set_id = ((ids or {}).get("polar") or {}).get(interval)
+            if set_id:
+                return set_id
+        prices = {(base.get("currency") or "usd").lower(): int(base["price"][interval])}
+        for cur, pr in (base.get("prices") or {}).items():
+            if (pr or {}).get(interval):
+                prices[cur.lower()] = int(pr[interval])
+        prices.setdefault((plan.get("currency") or "usd").lower(), int(plan["price"][interval]))
+        auto = (base.get("provider_auto") or {}).get(self.store_key) or {}
+        key = f"{interval}:" + ",".join(f"{c}{a}" for c, a in sorted(prices.items()))
         if auto.get(key):
             return auto[key]
         pid = self._call("POST", "/v1/products/", {
             "name": f"{plan['name']} ({'Monthly' if interval == 'month' else 'Yearly'})"[:64],
             "recurring_interval": interval,
-            "prices": [{"amount_type": "fixed", "price_amount": amount, "price_currency": cur}],
+            "prices": [{"amount_type": "fixed", "price_amount": a, "price_currency": c} for c, a in prices.items()],
             "metadata": {"plan_id": plan["_id"], "interval": interval}})["id"]
         store.plans.update_one({"_id": plan["_id"]}, {"$set": {f"provider_auto.{self.store_key}.{key}": pid}})
         return pid
+
+    def _currency_for(self, product_id, currency):
+        """`currency` when the product has a price in it, else None (Polar then charges the default, USD)."""
+        try:
+            prod = self._call("GET", f"/v1/products/{product_id}")
+        except ProviderError:
+            return None
+        have = {(p.get("price_currency") or "").lower() for p in prod.get("prices") or [] if not p.get("is_archived")}
+        return currency if currency in have else None
 
     # ---------- discounts ----------
 
@@ -138,7 +155,12 @@ class Polar(Provider):
                 trial = left + extra
         if tenant.get("_carry_days"):              # moving from another provider: no charge until the paid period ends
             trial = max(trial or 0, int(tenant["_carry_days"]))
-        body = {"products": [self.product_id(plan, interval)],
+        product = self.product_id(plan, interval)
+        cur = (plan.get("currency") or "usd").lower()
+        body = {"products": [product],
+                # the checkout is made from our server, so Polar can't tell the customer's country from the request:
+                # name the plan's currency (GBP for UK businesses) when the product is priced in it
+                "currency": cur if cur == "usd" else self._currency_for(product, cur),
                 "external_customer_id": tid,
                 "customer_name": (tenant.get("name") or "")[:256] or None,
                 "metadata": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
