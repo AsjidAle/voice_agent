@@ -152,6 +152,9 @@ _MY_NUMBER = re.compile(rf"\bmy (\w+ ){{0,2}}(number|phone|mobile|cell)\b|\b(num
 _WRONG = re.compile(r"\b(wrong|incorrect|mistake|mistaken|not (right|correct|it|my number)|isn'?t (right|correct|it|my number)|"
                     r"that'?s not|(update|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
 _READ_BACK = re.compile(r"\b(repeat|read (it |that )?back|say (it |that )?again|confirm|tell me|what('?s| is| was| did)|which)\b", re.I)
+_WHO_CALLS = re.compile(r"\bwho\b.{0,40}\b(call|ring|phone|contact|get back|come out|visit)|\b(his|her|their) name\b|"
+                        r"\bname\b.{0,50}\b(call|calling|ring|ringing|contact|visit|come out)|"
+                        r"\b(call|calling|ring|ringing)\b.{0,40}\bname\b", re.I)
 _CC_WHY = re.compile(r"\bcountry code\b|\b(uk|u\.?k\.?|j|british|english|us|u\.?s\.?|american)\b.{0,6}\bnumber\b|\bnot an? \w+ number\b", re.I)
 # "who would call me, and by when?", "what time would they get back to me?"
 _WHEN_CALLBACK = re.compile(r"\b(when|by when|what time|how (soon|long|quickly)|who)\b.{0,40}\b(call|ring|get back|reach( out)?|"
@@ -387,6 +390,7 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     if understand.declines_contact(text):   # "I don't want a quote or a callback": stop offering one
         conversation["state"]["no_offer"] = True
     text = understand.drop_negated(text)    # "I don't need X. I need Y." -> "I need Y."
+    text = _carry_on(text, conversation)    # "Or she be." -> "Who would he be? Or she be."
     # a person on the team has (or is about to take) this conversation: store, don't answer
     quiet = None if dry_run else handover.visitor_turn(conversation, raw)
     if quiet:
@@ -413,6 +417,24 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     _remember_topic(st, t.text)
     _save(conversation, raw, reply, dry_run)
     return reply
+
+
+_CARRY_ON = re.compile(r"^\W*(or|and|but|also|plus|i mean)\b", re.I)
+_REFERS = re.compile(r"\b(he|she|they|him|her|them|his|hers|their|it|that one)\b", re.I)
+_REFERRED = re.compile(r"\b(he|she|they|him|her|them|his|hers|their|who|someone|somebody|person|guy|it)\b", re.I)
+
+
+def _carry_on(text, conv):
+    """A short fragment that only continues the caller's last sentence ("Or she be.", "and the gutters") is read
+    together with it. Not while taking details: there a short reply is the answer to our question."""
+    if conv["state"].get("flow") == "qualify" or len(text.split()) > 4 or not _CARRY_ON.match(text) \
+            or understand.filler_only(text):
+        return text
+    prev = next((m.get("text") for m in reversed(conv.get("messages") or []) if m.get("role") == "user"), None)
+    # only when it plainly points back at the same person or thing: "Who would he be?" + "Or she be."
+    if not prev or len(prev) > 200 or not (_REFERS.search(text) and _REFERRED.search(prev)):
+        return text
+    return f"{prev.rstrip()} {text}"
 
 
 def _tidy(text):
@@ -503,8 +525,8 @@ class _Turn:
         r = self.hazard()                           # wet electrics, burning smell: safety words before anything else
         if r:
             return r
-        if understand.gibberish(self.text):
-            return self.unclear()
+        if understand.gibberish(self.text) or understand.filler_only(self.text):
+            return self.unclear()                    # a stray word isn't an answer: never a name, never a retry used up
         lang = understand.foreign_language(self.text)
         if lang:
             return self.not_english(lang)
@@ -512,6 +534,9 @@ class _Turn:
         if r:
             return r
         r = self.own_number()                       # "my number is…", "you've got my number wrong", "read it back"
+        if r:
+            return r
+        r = self.who_calls() or self.unsure_opening()
         if r:
             return r
         if understand.meta_question(self.text):     # "I have a question": let them ask it
@@ -767,6 +792,42 @@ class _Turn:
             return ask("Sure, go ahead. What's your number?")
         return None
 
+    def who_calls(self):
+        """'Who will call me back?', 'what's his name, the guy who'll ring me?': it's someone from the team. Never the
+        assistant's own name (identity) and not just the office hours again."""
+        t, st = self.text, self.state
+        again = st.pop("asked_who", None)          # we answered this last turn: "…the name specifically?" is the same ask
+        follow_up = again and re.search(r"\bname\b|\bwho\b", t, re.I) and not re.search(r"\byour name\b|\bwho are you\b", t, re.I)
+        if not (_WHO_CALLS.search(t) or follow_up) or re.search(r"\b(his|her|their) name(?:'s| is)\b", t, re.I):
+            return None
+        st["asked_who"] = True
+        pending = st.get("pending") if st.get("flow") == "qualify" else None
+        hours = pack.placeholder("office_hours", self.fields, self.region) if self.fields.get("office_hours") else None
+        biz = self.fields.get("business_name") or self.tenant.get("name") or "the business"
+        if again:                                  # asked again: don't read the same lines out
+            text = ("I'm sorry, I really don't know who it'll be. The team decides that when they pick up your enquiry, "
+                    "and whoever calls will tell you their name.")
+            return _reply(f"{text} {self.question(pending)}" if pending else text, "fact")
+        text = (f"I can't say exactly who yet. It'll be someone from the {biz} team, and they'll introduce themselves "
+                "when they call.")
+        if hours:
+            text += f" They usually call back within office hours ({hours})."
+        if pending:
+            text += f" {self.question(pending)}"
+        return _reply(text, "fact", sources=["office_hours"] if hours else [])
+
+    def unsure_opening(self):
+        """'I don't know' / 'not sure' when nothing was asked: say what we can do, don't claim a missing fact."""
+        st = self.state
+        if st.get("flow") == "qualify" or not _UNSURE.match(self.text) or len(self.text) > 30:
+            return None
+        if st.get("offer"):
+            st["offer"] = None
+            return _reply("No problem, there's no rush. If you'd like that later, just say. Is there anything else I can help with?",
+                          "greeting")
+        return _reply("No problem. I can tell you about our services and rough prices, or arrange for someone to come out "
+                      "or call you back. What's going on with your roof or gutters?", "greeting")
+
     def introduced(self):
         """'Paul is speaking.', 'Hi, this is Sarah', 'my name is José García' -> the name, else None."""
         m = _INTRO_SUFFIX.match(self.text) or _INTRO_PREFIX.match(self.text)
@@ -961,6 +1022,11 @@ class _Turn:
                 self.state.setdefault("lead", {})["job"] = pack.SERVICES.get(topic["service"], (topic["service"],))[0]
             return self.start_flow(intent, "Great.")
         if _NO.match(self.text) and not understand.goodbye(self.text):
+            if re.search(r"anything else (i can|we can|to) help", last, re.I) and len(self.text) < 40:
+                return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting",
+                              actions=[{"type": "end"}] if self.kind == "voice" else [])
+            if not any(m.get("role") == "user" for m in self.conv.get("messages") or []):
+                return self.unclear()                # "no" to "how can I help?": most likely a stray word
             return _reply("No problem. Is there anything else I can help with?", "greeting")
         if _THANKS.search(self.text) and not understand.goodbye(self.text):
             return _reply("You're welcome. Is there anything else I can help with?", "greeting")

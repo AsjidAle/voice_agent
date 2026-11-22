@@ -110,6 +110,20 @@ def spoken_digits(text):
     return " ".join(out) if out else text
 
 
+# words that say nothing on their own: speech recognition often hears one of these from a cough, the TV or the
+# end of the agent's own audio ("his", "on", "and"). Hesitations ("uh", "so") and yes/no/hi are not here: those mean something.
+_FILLER = {"his", "her", "hers", "him", "he", "she", "it", "its", "it's", "on", "in", "at", "of", "to", "for", "from", "by",
+           "with", "the", "a", "an", "and", "or", "but", "is", "was", "are", "were", "be", "been", "this", "that", "these",
+           "those", "there", "then", "than", "as", "if", "my", "your", "our", "their", "me", "we", "they", "them", "you",
+           "i", "up", "off", "out", "into", "too", "very", "just", "um", "uh", "er", "erm", "hmm", "mm"}
+
+
+def filler_only(text):
+    """1-3 words that carry no meaning by themselves ("his", "on the", "and it")."""
+    words = re.findall(r"[a-z']+", (text or "").lower())
+    return 0 < len(words) <= 3 and all(w in _FILLER for w in words) and not all(w in ("um", "uh", "er", "erm", "hmm", "mm") for w in words)
+
+
 def gibberish(text):
     """Nothing we could read: emoji or punctuation only, or keyboard mash ("asdfghjkl", "jjjjj"). Letters of any
     alphabet count as words (Urdu, Arabic, Chinese, Hindi…): those are a language, not noise."""
