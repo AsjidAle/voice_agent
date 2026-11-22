@@ -108,7 +108,8 @@ class WidgetCORS:
         await self.app(scope, receive, send_with_cors)
 
 
-_ADMIN_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+# blob: scripts: the live-call widget loads its mic AudioWorklet from a blob URL (only code already on the page can make one)
+_ADMIN_CSP = ("default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
               "media-src 'self' blob:; connect-src 'self'; frame-src 'self'; frame-ancestors 'none'; "
               "base-uri 'none'; form-action 'self'; object-src 'none'")
 

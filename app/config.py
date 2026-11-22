@@ -68,6 +68,9 @@ CALL_FOR_ALL_PLANS = os.environ.get("CALL_FOR_ALL_PLANS", "1") == "1"
 # Security (app/security.py)
 DEV_MODE = os.environ.get("DEV_MODE", "1" if PUBLIC_URL.startswith("http://localhost") else "0") == "1"
 ALLOW_LOCALHOST = os.environ.get("ALLOW_LOCALHOST", "1" if DEV_MODE else "0") == "1"  # widget on localhost pages
+# testing on your own machine: no rate limits, daily caps or call-minute limits for requests from this computer
+# (127.0.0.1 / ::1). Needs DEV_MODE too, so it can't switch the limits off for real visitors on a server.
+LOCAL_TESTING = DEV_MODE and os.environ.get("LOCAL_TESTING", "0") == "1"
 ALLOW_PRIVATE_FETCH = os.environ.get("ALLOW_PRIVATE_FETCH", "0") == "1"  # let the crawler reach private IPs (never in prod)
 TRUST_PROXY = os.environ.get("TRUST_PROXY", "0") == "1"   # read the client IP from X-Forwarded-For (behind Caddy/nginx)
 # behind a CDN that always sets its own client-IP header (Cloudflare: cf-connecting-ip), name it here; otherwise the

@@ -196,7 +196,7 @@ limiter = Limiter()
 # requests per minute per client IP (and per tenant, across all IPs)
 LIMITS = {
     "config": (30, 2000), "ping": (6, 2000), "chat": (10, 1200), "voice": (6, 600),
-    "greeting": (15, 1000), "call": (1, 60),
+    "greeting": (15, 1000), "call": (4, 120),   # hanging up and calling straight back must work; call slots + minutes cap the cost
     "listen": (60, 4000),  # live transcript while a visitor records a voice message: about one a second
     "poll": (30, 6000),   # handover updates: the widget asks every ~2.5 s, only while a person is involved
 }
@@ -225,12 +225,24 @@ class DebounceGuard:
 
 debounce = DebounceGuard()
 CHAT_DEBOUNCE_S = 1.0     # min 1.0s between chat messages / voice turns from the same IP
-CALL_DEBOUNCE_S = 15.0    # min 15s between call attempts from the same IP
+CALL_DEBOUNCE_S = 3.0     # min 3s between call attempts from the same IP (double clicks, scripted loops)
+
+
+def unlimited(ip):
+    """LOCAL_TESTING (app/config.py) and the request comes from this computer: skip rate limits and daily caps."""
+    if not config.LOCAL_TESTING or not ip:
+        return False
+    try:
+        return ipaddress.ip_address(ip).is_loopback
+    except ValueError:
+        return ip == "localhost"
 
 
 def check_debounce(tenant, kind, ip, path, min_interval=None):
     """Refuse requests arriving faster than min_interval from the same IP.
     Rejection happens BEFORE any credit is deducted, DB queries occur, or models are called."""
+    if unlimited(ip):
+        return
     interval = min_interval or (CALL_DEBOUNCE_S if kind == "call" else CHAT_DEBOUNCE_S)
     key = f"{kind}:{tenant['_id']}:{ip}"
     if not debounce.allow(key, interval):
@@ -269,6 +281,8 @@ def client_ip(request):
 
 
 def rate_limit(tenant, kind, ip, path):
+    if unlimited(ip):
+        return
     per_ip, per_tenant = LIMITS.get(kind, (30, 2000))
     if not limiter.allow(f"ip:{kind}:{ip}", per_ip) or not limiter.allow(f"t:{kind}:{tenant['_id']}", per_tenant):
         log_event(tenant["_id"], "rate_limited", kind, ip, path)
@@ -315,6 +329,8 @@ def use_message(tenant, ip, path):
       1. Checks the client IP's daily and hourly message cap first.
       2. If the IP has exceeded its safe quota, refuse with 429 WITHOUT consuming the tenant's daily credit!
       3. Only when within IP limits does it increment the tenant's shared daily quota."""
+    if unlimited(ip):
+        return
     sec = settings(tenant)
     ip_daily_cap = sec.get("ip_daily_messages", 50)
     ip_hourly_cap = sec.get("ip_hourly_messages", 25)
@@ -373,7 +389,7 @@ LEASE_MARGIN_S = 120
 MIN_CALL_S = 30
 
 
-def reserve_call(tenant, lease_id, max_s):
+def reserve_call(tenant, lease_id, max_s, ignore_minutes=False):
     """-> (seconds this call may last, None) or (0, "busy" | "minutes"). The seconds already promised to the
     business's other live calls are set aside, so a one-minute balance can't fund several long calls."""
     from pymongo.errors import DuplicateKeyError
@@ -385,7 +401,7 @@ def reserve_call(tenant, lease_id, max_s):
         if len(live) >= cap:
             return 0, "busy"
         promised = sum(max(0.0, (_aware(lease["ends_by"]) - now).total_seconds()) for lease in live)
-        allow = min(float(max_s), call_minutes_left(tenant) * 60 - promised)
+        allow = float(max_s) if ignore_minutes else min(float(max_s), call_minutes_left(tenant) * 60 - promised)
         if allow < MIN_CALL_S:
             return 0, "minutes"
         lease = {"id": lease_id, "started_at": now, "ends_by": now + timedelta(seconds=allow),
