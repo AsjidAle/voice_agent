@@ -5416,7 +5416,18 @@
         }));
       } }, "Apply");
       var seg = h("div.seg", { role: "group", "aria-label": "Billing period" }, [["month", "Monthly"], ["year", "Yearly"]].map(function (o) {
-        return h("button", { type: "button", "aria-pressed": String(interval === o[0]), onclick: function () { interval = o[0]; draw(b); } }, o[1],
+        return h("button", { type: "button", "aria-pressed": String(interval === o[0]), onclick: function (e) {
+          if (interval === o[0]) return;
+          // redraw in place: hold the page's height while it's rebuilt and keep the toggle where it was on screen,
+          // so switching Monthly/Yearly never jumps to the top
+          var before = e.currentTarget.getBoundingClientRect().top, y = window.scrollY;
+          box.style.minHeight = box.offsetHeight + "px";
+          interval = o[0]; draw(b);
+          box.style.minHeight = "";
+          var now = box.querySelector('.seg[aria-label="Billing period"] button[aria-pressed="true"]');
+          window.scrollTo(0, now ? y + now.getBoundingClientRect().top - before : y);
+          if (now) now.focus({ preventScroll: true });
+        } }, o[1],
           o[0] === "year" ? h("span.save", "2 months free") : null);
       }));
       var currentPlanId = b.plan && b.plan.id;
