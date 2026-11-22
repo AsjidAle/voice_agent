@@ -2601,7 +2601,6 @@
     box.appendChild(list);
     load();
   }
-  }
 
   // ----- campaigns -----
   function emCampaigns(box, o, rest) {
