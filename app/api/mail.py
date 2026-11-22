@@ -73,6 +73,27 @@ def get_template(tid: str, user=Depends(platform_admin)):
     return J(t)
 
 
+@router.get(f"{P}/templates/{{tid}}/preview")
+def template_preview(tid: str, user=Depends(platform_admin)):
+    """The saved template for a sample contact, for gallery thumbnails."""
+    t = mailer.templates.find_one({"_id": tid})
+    if not t:
+        raise HTTPException(404, "Template not found")
+    from .. import email_template
+    subject, html_, _ = mailer.render(mailer.snapshot(t), mailer._vars_for("alex@example.com", "Alex Morgan", "Morgan Roofing"))
+    return {"subject": subject, "html": html_.replace(email_template.site() + "/media/", "/media/")}
+
+
+@router.post(f"{P}/templates/{{tid}}/duplicate")
+def duplicate_template(tid: str, user=Depends(platform_admin)):
+    t = mailer.templates.find_one({"_id": tid})
+    if not t:
+        raise HTTPException(404, "Template not found")
+    t.update(_id=db.new_id("mt"), name=(t.get("name") or "Template")[:90] + " (copy)", created_at=db.now(), updated_at=db.now())
+    mailer.templates.insert_one(t)
+    return J(t)
+
+
 @router.post(f"{P}/templates")
 def create_template(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
     try:

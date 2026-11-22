@@ -53,3 +53,12 @@ def put(key, data: bytes, content_type):
     if r.status_code >= 300:
         raise RuntimeError(f"R2 upload failed ({r.status_code}): {r.text[:200]}")
     return f"{_env('R2_PUBLIC_URL').rstrip('/')}/{key}"
+
+
+def delete(key):
+    host = f"{_env('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com"
+    path = f"/{_env('R2_BUCKET')}/{key}"
+    headers = signed_headers("DELETE", host, path, b"", _env("R2_ACCESS_KEY_ID"), _env("R2_SECRET_ACCESS_KEY"))
+    r = httpx.delete(f"https://{host}{path}", headers=headers, timeout=30)
+    if r.status_code >= 300:
+        raise RuntimeError(f"R2 delete failed ({r.status_code}): {r.text[:200]}")
