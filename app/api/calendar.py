@@ -237,14 +237,16 @@ def google_calendar_callback(code: str | None = None, state: str | None = None, 
         return _back(google_error="That sign-in link expired. Please try again.")
     try:
         tokens = gc.exchange_code(code)
-        email = gc.get_user_info(tokens["access_token"]).get("email") or "Google account"
+        info = gc.get_user_info(tokens["access_token"])
+        email = info.get("email") or "Google account"
+        name = info.get("name") or " ".join(x for x in (info.get("given_name"), info.get("family_name")) if x)
     except Exception as e:
         return _back(google_error=str(e)[:120])
-    conn, err = gc.add_connection(tenant_id, email, tokens)
+    conn, err = gc.add_connection(tenant_id, email, tokens, name=name or None)
     if err:
         return _back(google_error=err)
     gc.forget_busy(conn["id"])
-    return _back(google_connected=email)
+    return _back(google_connected=gc.label(conn))
 
 
 def _conn_or_404(tenant, conn_id):

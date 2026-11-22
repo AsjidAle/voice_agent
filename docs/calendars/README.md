@@ -23,7 +23,10 @@ events block time.
 
 A business can connect **several Google calendars**, one per Google account, for example the owner and each crew
 leader. They're in **priority order**: the first is the **primary**, then the 2nd, the 3rd, and so on. The business
-reorders them with the arrows, names them ("Crew 2 (Mike)"), and switches each one **on or off**.
+reorders them with the arrows, names them ("Crew 2 (Mike)"), and switches each one **on or off**. A new calendar is
+named after the Google account's owner ("Dave Smith"), or from its email when Google gives no name
+(dave.smith@… → "Dave Smith"). The email is shown under the name and can't be edited; clearing the name goes back
+to the account's name.
 
 How many it can connect is set by **you**, per plan, with an override for any single business (section 4).
 

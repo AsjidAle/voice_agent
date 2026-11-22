@@ -2109,9 +2109,13 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .gcal-pos span { font-size: 11.5px; color: var(--mut); }
 .gcal-main { flex: 1; min-width: 0; }
 .gcal-main .badge { vertical-align: middle; }
-.gcal-name { width: 100%; max-width: 340px; font-weight: 600; padding: 4px 8px; margin: -4px 0 2px -8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--ink); font-size: 14.5px; }
-.gcal-name:hover { border-color: var(--line); }
-.gcal-name:focus { border-color: var(--accent); background: var(--panel); outline: none; }
+.gcal-namebox { display: block; max-width: 360px; margin-bottom: 4px; cursor: text; }
+.gcal-cap { display: block; font-size: 11.5px; color: var(--mut); margin-bottom: 2px; }
+.gcal-edit { position: relative; display: block; }
+.gcal-edit .icon { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--mut); pointer-events: none; }
+.gcal-main input.gcal-name { width: 100%; height: 36px; padding: 6px 32px 6px 10px; font-weight: 600; font-size: 14.5px; }
+.gcal-acct { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gcal-email { overflow-wrap: anywhere; }
 .gcal-tools { display: flex; align-items: center; gap: 8px; flex: none; }
 .gcal-move { display: flex; flex-direction: column; }
 .gcal-move .icon-btn { height: 20px; }

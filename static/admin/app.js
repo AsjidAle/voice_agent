@@ -3167,10 +3167,17 @@
           : x.over_limit ? h("span.badge.warn", "Over your plan")
           : !x.enabled ? h("span.badge", "Off")
           : h("span.badge.ok", "In use");
-        var nameIn = h("input.gcal-name", { type: "text", value: x.label, maxlength: 60, "aria-label": "Name for " + (x.email || "this calendar"),
+        // a name the business chooses ("Mike's crew"); empty = the Google account's name. The email is shown, not edited.
+        var nameIn = h("input.gcal-name", { type: "text", value: x.label, maxlength: 60, placeholder: x.default_label || "Name this calendar",
+          title: "Rename: e.g. Mike's crew. Leave empty to use " + (x.default_label || "the account's name") + ".",
+          "aria-label": "Name of the calendar for " + (x.email || "this account"),
+          onkeydown: function (e) { if (e.key === "Enter") nameIn.blur(); if (e.key === "Escape") { nameIn.value = x.label; nameIn.blur(); } },
           onchange: function () {
-            api("PUT", "/api/admin/calendar/google/" + x.id, { label: nameIn.value }).then(function (c2) { toast("Renamed"); set(c2); }).catch(fail);
+            var v = nameIn.value.trim();
+            api("PUT", "/api/admin/calendar/google/" + x.id, { label: v === x.default_label ? "" : v })
+              .then(function (c2) { toast(v ? "Renamed to " + v : "Back to " + (x.default_label || "the account's name")); set(c2); }).catch(fail);
           } });
+        var nameBox = h("label.gcal-namebox", h("span.gcal-cap", "Name"), h("span.gcal-edit", nameIn, icon("edit", 14)));
         function move(d) {
           var ids = cals.map(function (y) { return y.id; }), j = i + d;
           ids.splice(i, 1); ids.splice(j, 0, x.id);
@@ -3179,8 +3186,8 @@
         return h("li.gcal-row" + (x.in_use ? "" : ".idle"),
           h("div.gcal-pos", h("b", String(i + 1)), h("span", ordinal[i] || (i + 1) + "th")),
           h("div.gcal-main",
-            nameIn,
-            h("div.small.muted", x.email || "Google account", " · ", state),
+            nameBox,
+            h("div.small.muted.gcal-acct", h("span.gcal-email", { title: "The Google account this calendar belongs to" }, x.email || "Google account"), state),
             x.error ? h("p.small.bad-text", { style: "margin:4px 0 0" }, x.error) : null,
             x.over_limit ? h("p.small.warn-text", { style: "margin:4px 0 0" }, "Your plan includes " + g.limit + ". This calendar isn't used until you remove one or upgrade.") : null),
           h("div.gcal-tools",

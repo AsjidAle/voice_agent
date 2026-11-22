@@ -50,6 +50,8 @@ To allow users to click **"Connect Google Calendar"**, you need to create OAuth 
 6. Filter or search for the following scopes and check their boxes:
    - `.../auth/calendar.events` (*View and edit events on all your calendars*)
    - `.../auth/userinfo.email` (*See your primary Google Account email address*)
+   - `.../auth/userinfo.profile` (*See your personal info*: the account's name, so each connected calendar is named
+     after its person, e.g. "Dave Smith", instead of showing an email address)
    - `openid`
 7. Click **Update**, then click **Save and Continue**.
 

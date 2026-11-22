@@ -16,6 +16,7 @@ a calendar that can't be read is never treated as free.
 import hashlib
 import hmac
 import logging
+import re
 import threading
 import time
 from datetime import datetime, timedelta, timezone
@@ -30,6 +31,7 @@ log = logging.getLogger(__name__)
 SCOPES = [
     "https://www.googleapis.com/auth/calendar.events",
     "https://www.googleapis.com/auth/userinfo.email",
+    "https://www.googleapis.com/auth/userinfo.profile",   # the account's name: each calendar is named after its person
     "openid",
 ]
 
@@ -94,8 +96,22 @@ def find(tenant, conn_id):
     return next((c for c in connections(tenant) if c.get("id") == conn_id), None)
 
 
+def name_from_email(email) -> str:
+    """'dave.smith@x.com' -> 'Dave Smith', 'crew3@x.com' -> 'Crew 3': a readable name when Google gives none."""
+    local = (email or "").split("@")[0].split("+")[0]
+    words = [w for w in re.split(r"[._\-]+", re.sub(r"(?<=[a-zA-Z])(?=\d)", " ", local)) if w]
+    words = [p for w in words for p in w.split()]
+    return " ".join(w.capitalize() for w in words)[:60] or "Google Calendar"
+
+
 def label(conn) -> str:
-    return (conn or {}).get("label") or (conn or {}).get("email") or "Google Calendar"
+    """The calendar's name: what the business called it, else the Google account's name, else one made from the email.
+    (Calendars connected before names existed have the email as their label: that counts as not named.)"""
+    conn = conn or {}
+    own = conn.get("label")
+    if own and own != conn.get("email"):
+        return own
+    return conn.get("name") or name_from_email(conn.get("email"))
 
 
 def public(tenant) -> dict:
@@ -105,6 +121,7 @@ def public(tenant) -> dict:
     for i, c in enumerate(connections(tenant)):
         ready = bool(c.get("connected") and c.get("refresh_token"))
         out.append({"id": c["id"], "email": c.get("email"), "label": label(c), "enabled": c.get("enabled", True),
+                    "default_label": c.get("name") or name_from_email(c.get("email")),
                     "connected": ready, "error": c.get("error"),
                     "in_use": c["id"] in used,
                     "over_limit": ready and c.get("enabled", True) and c["id"] not in used,
@@ -122,7 +139,7 @@ def migrate_legacy():
         if not gc.get("refresh_token"):
             db.tenants.update_one({"_id": t["_id"]}, {"$unset": {"google_calendar": 1}})
             continue
-        conn = {"id": db.new_id("gcal"), "email": gc.get("email"), "label": gc.get("email") or "Google Calendar",
+        conn = {"id": db.new_id("gcal"), "email": gc.get("email"), "label": None,
                 "enabled": True, "connected": bool(gc.get("connected")), "error": gc.get("error"),
                 "access_token": gc.get("access_token"), "refresh_token": gc.get("refresh_token"),
                 "expires_at": gc.get("expires_at") or 0, "connected_at": gc.get("connected_at") or db.now()}
@@ -135,7 +152,7 @@ def migrate_legacy():
         log.info("google calendar of %s moved to the list of calendars", t["_id"])
 
 
-def add_connection(tenant_id, email, tokens):
+def add_connection(tenant_id, email, tokens, name=None):
     """After Google's consent screen: the same Google account again refreshes its tokens; a new one is added last.
     -> (connection, error message or None)."""
     tenant = db.tenants.find_one({"_id": tenant_id})
@@ -144,6 +161,8 @@ def add_connection(tenant_id, email, tokens):
     now = time.time()
     fields = {"connected": True, "error": None, "access_token": tokens["access_token"],
               "expires_at": now + int(tokens.get("expires_in", 3600))}
+    if name:
+        fields["name"] = name.strip()[:60]
     if tokens.get("refresh_token"):
         fields["refresh_token"] = tokens["refresh_token"]
     same = next((c for c in connections(tenant) if (c.get("email") or "").lower() == (email or "").lower()), None)
@@ -156,7 +175,7 @@ def add_connection(tenant_id, email, tokens):
     if len(connections(tenant)) >= limit(tenant):
         n = limit(tenant)
         return None, f"Your plan includes {n} Google calendar{'s' if n != 1 else ''}. Remove one or upgrade to add more."
-    conn = {"id": db.new_id("gcal"), "email": email, "label": email or "Google Calendar", "enabled": True,
+    conn = {"id": db.new_id("gcal"), "email": email, "label": None, "enabled": True,
             "connected_at": db.now(), **fields}
     db.tenants.update_one({"_id": tenant_id}, {"$push": {"google_calendars": conn}})
     return conn, None
