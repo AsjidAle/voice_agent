@@ -188,6 +188,7 @@ def _campaign_in(body, existing=None):
          "reply_to": (body.get("reply_to") or "").strip().lower(),
          "audience": {"tags": mailer._tags((body.get("audience") or {}).get("tags")),
                       "match": "all" if (body.get("audience") or {}).get("match") == "all" else "any"}}
+    c.update(mailer.clean_tracking(body))
     lim = body.get("daily_limit", 50)
     if not isinstance(lim, int) or isinstance(lim, bool) or not 1 <= lim <= 100_000:
         raise mailer.MailError("The daily limit must be a whole number from 1")
@@ -219,6 +220,8 @@ def get_campaign(cid: str, user=Depends(platform_admin)):
         raise HTTPException(404, "Campaign not found")
     c["stats"] = mailer.campaign_stats(cid)
     c["audience_count"] = mailer.contacts.count_documents(mailer.audience_query(c.get("audience")))
+    if c["status"] != "draft":
+        c["report"] = mailer.campaign_report(cid)
     return J(c)
 
 
@@ -319,7 +322,7 @@ def send(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
             snap = mailer.snapshot(mailer.clean_template({**body, "name": "One-off"}))
         r = mailer.send_direct(to, snap, body.get("provider"), body.get("from_email"), body.get("from_name"),
                                body.get("reply_to"), unsubscribe=body.get("unsubscribe", True) is not False,
-                               extra_headers=_reply_headers(body.get("in_reply_to")))
+                               extra_headers=_reply_headers(body.get("in_reply_to")), tracking=mailer.clean_tracking(body))
     except mailer.MailError as e:
         _err(e)
     audit(user, "mail.send", ",".join(to or [])[:200], {"queued": r["queued"], "provider": body.get("provider")})
@@ -480,20 +483,45 @@ h1{{font-size:22px;margin:0 0 10px}}p{{color:#3d4657}}button{{font:600 15px inhe
 
 
 @router.get("/u/{token}", include_in_schema=False)
-def unsubscribe_page(token: str):
+def unsubscribe_page(token: str, m: str = ""):
     email = mailer.email_from_token(token)
     if not email:
         return _page("Link not recognised", "<p>This unsubscribe link isn't valid. Reply to any of our emails and we'll take you off the list.</p>")
     # a button rather than unsubscribing on open: mail scanners open links and would unsubscribe people by mistake
     return _page("Unsubscribe", f"<p>Stop emails from {html.escape(config.BRAND_NAME or 'us')} to <b>{html.escape(email)}</b>?</p>"
-                 f'<form method="post"><button type="submit">Unsubscribe</button></form>')
+                 f'<form method="post"{f" action=?m={html.escape(m[:40])}" if re.fullmatch(r"mm_[A-Za-z0-9]{1,30}", m) else ""}><button type="submit">Unsubscribe</button></form>')
 
 
 @router.post("/u/{token}", include_in_schema=False)
-def unsubscribe_post(token: str):
+def unsubscribe_post(token: str, m: str = ""):
     """The button above, and one-click unsubscribe from Gmail / Yahoo (List-Unsubscribe-Post)."""
     email = mailer.email_from_token(token)
     if not email:
         raise HTTPException(404, "Link not recognised")
-    mailer.unsubscribe(email)
+    mailer.unsubscribe(email, mid=m or None)
     return _page("You're unsubscribed", f"<p>We won't send marketing emails to <b>{html.escape(email)}</b> again.</p>")
+
+
+# ---------- public: our own open and click tracking ----------
+
+_GIF = bytes.fromhex("47494638396101000100800000000000ffffff21f90401000000002c00000000010001000002024401003b")
+
+
+@router.get("/t/o/{mid}.gif", include_in_schema=False)
+def track_open(mid: str, request: Request):
+    from fastapi.responses import Response
+    if re.fullmatch(r"mm_[A-Za-z0-9]{1,30}", mid):
+        try:
+            mailer.track_open(mid, request.headers.get("user-agent", "")[:200])
+        except Exception:      # noqa: BLE001 - the image must always load
+            pass
+    return Response(_GIF, media_type="image/gif", headers={"Cache-Control": "no-store, max-age=0"})
+
+
+@router.get("/t/c/{mid}/{i}", include_in_schema=False)
+def track_click(mid: str, i: int):
+    from fastapi.responses import RedirectResponse
+    from .. import email_template
+    url = mailer.track_click(mid, i) if re.fullmatch(r"mm_[A-Za-z0-9]{1,30}", mid) and 0 <= i < 200 else None
+    # only ever to a link we put in that email ourselves: never an open redirect
+    return RedirectResponse(url or email_template.site(), status_code=302)

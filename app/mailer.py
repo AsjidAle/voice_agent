@@ -49,7 +49,7 @@ EMAIL_RE = re.compile(r"^[^@\s<>\"',;]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,24
 MAX_ATTEMPTS, BACKOFF = 4, [60, 600, 3600]
 LEASE = timedelta(minutes=2)
 PACE_S = 0.6                     # between sends: Resend allows 2 requests a second
-BLOCK_TYPES = ("heading", "text", "image", "button", "video", "divider", "spacer")
+BLOCK_TYPES = ("heading", "text", "image", "button", "buttons", "video", "columns", "divider", "spacer", "html")
 VAR_RE = re.compile(r"\{\{\s*([a-z_]+)\s*(?:\|([^}]*))?\}\}")
 
 DEFAULT_SETTINGS = {
@@ -159,9 +159,61 @@ def _url_ok(u, allow_empty=True):
     return bool(re.match(r"^(https?://|mailto:|tel:)[^\s<>\"]+$", u, re.I)) and len(u) <= 2000
 
 
+_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+FONTS = {"system": "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif",
+         "arial": "Arial,Helvetica,sans-serif", "helvetica": "'Helvetica Neue',Helvetica,Arial,sans-serif",
+         "verdana": "Verdana,Geneva,sans-serif", "trebuchet": "'Trebuchet MS',Tahoma,sans-serif",
+         "georgia": "Georgia,'Times New Roman',serif", "times": "'Times New Roman',Times,serif"}
+DEFAULT_STYLE = {"layout": "designed", "bg": "#f2f4f8", "card": "#ffffff", "text": "#3d4657", "heading": "#0b1220",
+                 "accent": "#2563eb", "button_text": "#ffffff", "link": "#2563eb", "font": "system", "header": "brand",
+                 "header_bg": "#0a1129", "logo_url": "", "logo_width": 140, "radius": 14}
+
+
+def _uploaded(v):
+    return bool(re.fullmatch(r"/media/mail/[0-9a-f]{40}\.(png|jpg|gif|webp)", v or ""))
+
+
+def _img_ok(v):
+    return _uploaded(v) or _url_ok(v, allow_empty=False)
+
+
+def _num(v, lo, hi, default):
+    return v if isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi else default
+
+
+def _pick(v, options, default):
+    return v if v in options else default
+
+
+def clean_style(st):
+    st = st if isinstance(st, dict) else {}
+    out = dict(DEFAULT_STYLE)
+    for k in ("bg", "card", "text", "heading", "accent", "button_text", "link", "header_bg"):
+        if _COLOR.match(str(st.get(k) or "")):
+            out[k] = st[k].lower()
+    out["layout"] = _pick(st.get("layout"), ("designed", "personal"), "designed")
+    out["font"] = _pick(st.get("font"), FONTS, "system")
+    out["header"] = _pick(st.get("header"), ("brand", "logo", "none"), "brand")
+    logo = str(st.get("logo_url") or "").strip()
+    if logo and not _img_ok(logo):
+        raise MailError("The logo must be an uploaded image or an https:// address")
+    out["logo_url"] = logo
+    out["logo_width"] = _num(st.get("logo_width"), 40, 300, 140)
+    out["radius"] = _num(st.get("radius"), 0, 24, 14)
+    return out
+
+
+def _common(b, c):
+    if _COLOR.match(str(b.get("bg") or "")):
+        c["bg"] = b["bg"].lower()
+    c["align"] = _pick(b.get("align"), ("left", "center", "right"), c.get("align") or "left")
+    c["pad"] = _num(b.get("pad"), 0, 60, 0)
+    return c
+
+
 def clean_blocks(blocks):
-    if not isinstance(blocks, list) or len(blocks) > 60:
-        raise MailError("A template can have up to 60 blocks")
+    if not isinstance(blocks, list) or len(blocks) > 80:
+        raise MailError("A template can have up to 80 blocks")
     out = []
     for b in blocks:
         if not isinstance(b, dict) or b.get("type") not in BLOCK_TYPES:
@@ -169,44 +221,87 @@ def clean_blocks(blocks):
         t = b["type"]
         c = {"type": t}
         if t == "heading":
-            c["text"] = _clean(b.get("text"), 200)
+            c["text"] = _clean(b.get("text"), 300)
+            c["size"] = _pick(b.get("size"), ("large", "medium", "small"), "large")
+            if _COLOR.match(str(b.get("color") or "")):
+                c["color"] = b["color"].lower()
         elif t == "text":
-            c["text"] = str(b.get("text") or "").replace("\r\n", "\n")[:5000]
+            c["text"] = str(b.get("text") or "").replace("\r\n", "\n")[:8000]
+            c["size"] = _pick(b.get("size"), ("small", "normal", "large"), "normal")
+            if _COLOR.match(str(b.get("color") or "")):
+                c["color"] = b["color"].lower()
         elif t in ("image", "video"):
-            for k in ("url", "link", "thumbnail"):
-                v = str(b.get(k) or "").strip()
-                uploaded = k in ("url", "thumbnail") and re.fullmatch(r"/media/mail/[0-9a-f]{40}\.(png|jpg|gif|webp)", v)
-                if v and not uploaded and not _url_ok(v):
-                    raise MailError(f"The {t} block's {'address' if k == 'url' else k} must start with https://")
-                c[k] = v
-            if t == "image" and not c.get("url"):
-                raise MailError("An image block needs an image (upload one or paste its address)")
-            if t == "video" and not c.get("url"):
-                raise MailError("A video block needs the video's address (YouTube, Vimeo, your website…)")
-            c["alt"] = _clean(b.get("alt"), 200)
-            c["caption"] = _clean(b.get("caption"), 200)
-            w = b.get("width", 100)
-            c["width"] = w if isinstance(w, int) and not isinstance(w, bool) and 20 <= w <= 100 else 100
-        elif t == "button":
-            c["label"] = _clean(b.get("label"), 60) or "Find out more"
             c["url"] = str(b.get("url") or "").strip()
-            if not _url_ok(c["url"], allow_empty=False):
-                raise MailError("A button needs a link starting with https://")
+            c["link"] = str(b.get("link") or "").strip()
+            c["thumbnail"] = str(b.get("thumbnail") or "").strip()
+            if t == "image" and not _img_ok(c["url"]):
+                raise MailError("An image block needs an image (upload one or paste its https:// address)")
+            if t == "video" and not _url_ok(c["url"], allow_empty=False):
+                raise MailError("A video block needs the video's https:// address (YouTube, Vimeo, your website…)")
+            if c["link"] and not _url_ok(c["link"]):
+                raise MailError("An image's link must start with https://")
+            if c["thumbnail"] and not _img_ok(c["thumbnail"]):
+                raise MailError("A video thumbnail must be an uploaded image or an https:// address")
+            c["poster"] = str(b.get("poster") or "") if _img_ok(str(b.get("poster") or "")) else ""
+            c["poster_src"] = str(b.get("poster_src") or "")[:2000]
+            c["alt"] = _clean(b.get("alt"), 200)
+            c["caption"] = _clean(b.get("caption"), 300)
+            c["width"] = _num(b.get("width"), 10, 100, 100)
+            c["round"] = bool(b.get("round", True))
+            c["align"] = "center"
+        elif t in ("button", "buttons"):
+            items = b.get("items") if t == "buttons" else [{"label": b.get("label"), "url": b.get("url")}]
+            if not isinstance(items, list) or not 1 <= len(items) <= 4:
+                raise MailError("A button row can have 1 to 4 buttons")
+            c["type"], c["items"] = "buttons", []
+            for it in items:
+                it = it if isinstance(it, dict) else {}
+                url = str(it.get("url") or "").strip()
+                if not _url_ok(url, allow_empty=False):
+                    raise MailError("Every button needs a link starting with https://")
+                item = {"label": _clean(it.get("label"), 60) or "Find out more", "url": url,
+                        "style": _pick(it.get("style"), ("solid", "outline"), "solid")}
+                if _COLOR.match(str(it.get("color") or "")):
+                    item["color"] = it["color"].lower()
+                c["items"].append(item)
+            c["align"] = "center" if t == "button" else None
+        elif t == "columns":
+            c["image"] = str(b.get("image") or "").strip()
+            if c["image"] and not _img_ok(c["image"]):
+                raise MailError("The image beside the text must be uploaded or an https:// address")
+            c["link"] = str(b.get("link") or "").strip()
+            if c["link"] and not _url_ok(c["link"]):
+                raise MailError("The image link must start with https://")
+            c["side"] = _pick(b.get("side"), ("left", "right"), "left")
+            c["heading"] = _clean(b.get("heading"), 200)
+            c["text"] = str(b.get("text") or "")[:3000]
+            c["button_label"] = _clean(b.get("button_label"), 60)
+            c["button_url"] = str(b.get("button_url") or "").strip()
+            if c["button_label"] and not _url_ok(c["button_url"], allow_empty=False):
+                raise MailError("The button beside the image needs a link starting with https://")
+        elif t == "divider":
+            c["color"] = b["color"].lower() if _COLOR.match(str(b.get("color") or "")) else "#e6eaf1"
+            c["thickness"] = _num(b.get("thickness"), 1, 6, 1)
         elif t == "spacer":
-            hgt = b.get("height", 24)
-            c["height"] = hgt if isinstance(hgt, int) and not isinstance(hgt, bool) and 4 <= hgt <= 120 else 24
-        out.append(c)
+            c["height"] = _num(b.get("height"), 4, 160, 24)
+        elif t == "html":
+            c["html"] = str(b.get("html") or "")[:50_000]
+        out.append(_common(b, c))
     return out
 
 
 def clean_template(body):
     mode = body.get("mode") if body.get("mode") in ("blocks", "html") else "blocks"
     t = {"name": _clean(body.get("name"), 100), "subject": _clean(body.get("subject"), 200),
-         "preheader": _clean(body.get("preheader"), 200), "label": _clean(body.get("label"), 30), "mode": mode}
+         "preheader": _clean(body.get("preheader"), 200), "label": _clean(body.get("label"), 30), "mode": mode,
+         "style": clean_style(body.get("style"))}
     if not t["name"]:
         raise MailError("Give the template a name")
     if mode == "blocks":
         t["blocks"], t["html"] = clean_blocks(body.get("blocks") or []), ""
+        for b in t["blocks"]:
+            if b["type"] == "video":
+                _video_poster(b)
     else:
         t["html"], t["blocks"] = str(body.get("html") or "")[:300_000], []
         if not t["html"].strip():
@@ -215,13 +310,13 @@ def clean_template(body):
 
 
 def snapshot(t):
-    return {k: t.get(k) for k in ("name", "subject", "preheader", "label", "mode", "blocks", "html")}
+    return {k: t.get(k) for k in ("name", "subject", "preheader", "label", "mode", "blocks", "html", "style")}
 
 
 def _vars_for(email, name="", business="", extra=None):
     name = (name or "").strip()
     v = {"email": email, "name": name, "first_name": name.split(" ")[0] if name else "", "business": (business or "").strip()}
-    v.update({k: str(x) for k, x in (extra or {}).items() if re.fullmatch(r"[a-z_]{1,30}", k)})
+    v.update({k: str(x) for k, x in (extra or {}).items() if re.fullmatch(r"[a-z_]{1,30}", k) and x})
     return v
 
 
@@ -233,73 +328,321 @@ def fill(text, vars_, escape=False):
     return VAR_RE.sub(rep, str(text or ""))
 
 
+# ---------- video thumbnails with a play button ----------
+
 def _youtube_thumb(url):
-    m = re.search(r"(?:youtube\.com/(?:watch\?v=|shorts/|embed/)|youtu\.be/)([\w-]{11})", url or "")
+    m = re.search(r"(?:youtube\.com/(?:watch\?v=|shorts/|embed/|live/)|youtu\.be/)([\w-]{11})", url or "")
     return f"https://img.youtube.com/vi/{m.group(1)}/hqdefault.jpg" if m else ""
 
+
+def _vimeo_thumb(url):
+    if not re.match(r"^https?://(www\.|player\.)?vimeo\.com/", url or ""):
+        return ""
+    try:
+        r = httpx.get("https://vimeo.com/api/oembed.json", params={"url": url, "width": 640}, timeout=6)
+        return str(r.json().get("thumbnail_url") or "") if r.status_code == 200 else ""
+    except (httpx.HTTPError, ValueError):
+        return ""
+
+
+def _fetch_image(src):
+    """Bytes of a thumbnail we may fetch: our own uploads, R2, YouTube and Vimeo images only (never any address)."""
+    from urllib.parse import urlparse
+    import os
+    if _uploaded(src):
+        doc = db.media_files.find_one({"_id": src})
+        return bytes(doc["data"]) if doc else None
+    host = (urlparse(src).hostname or "").lower()
+    r2host = (urlparse(os.environ.get("R2_PUBLIC_URL", "")).hostname or "").lower()
+    if not (src.startswith("https://") and host in {"img.youtube.com", "i.ytimg.com", "i.vimeocdn.com", r2host} - {""}):
+        return None
+    try:
+        r = httpx.get(src, timeout=8, follow_redirects=False)
+        return r.content if r.status_code == 200 and len(r.content) < 5_000_000 else None
+    except httpx.HTTPError:
+        return None
+
+
+def play_poster(data):
+    """A thumbnail with a play button drawn on it (email apps can't play video; this tells people to click)."""
+    import io
+    from PIL import Image, ImageDraw
+    im = Image.open(io.BytesIO(data)).convert("RGB")
+    if im.width > 1200:
+        im = im.resize((1200, int(im.height * 1200 / im.width)))
+    ov = Image.new("RGBA", im.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(ov)
+    r = max(28, min(im.width, im.height) // 7)
+    cx, cy = im.width // 2, im.height // 2
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(0, 0, 0, 150), outline=(255, 255, 255, 230), width=max(3, r // 12))
+    t = r * 0.45
+    d.polygon([(cx - t * 0.7, cy - t), (cx - t * 0.7, cy + t), (cx + t, cy)], fill=(255, 255, 255, 245))
+    out = Image.alpha_composite(im.convert("RGBA"), ov).convert("RGB")
+    buf = io.BytesIO()
+    out.save(buf, "JPEG", quality=86, optimize=True)
+    return buf.getvalue()
+
+
+def _video_poster(b):
+    """Set b["poster"]: the thumbnail (uploaded, or YouTube's / Vimeo's own) with a play button. Cached by source."""
+    src = b.get("thumbnail") or _youtube_thumb(b["url"])
+    if not src and b.get("poster_src") == b["url"] and b.get("poster"):
+        return
+    src = src or _vimeo_thumb(b["url"])
+    if not src:
+        b["poster"] = ""
+        return
+    if b.get("poster") and b.get("poster_src") == src:
+        return
+    cached = db.db["mail_posters"].find_one({"_id": src})
+    if cached:
+        b["poster"], b["poster_src"] = cached["url"], src
+        return
+    data = _fetch_image(src)
+    if not data:
+        b["poster"], b["poster_src"] = "", ""
+        return
+    try:
+        url = store_image(play_poster(data))
+    except Exception:      # noqa: BLE001 - a bad image just means no play button
+        b["poster"], b["poster_src"] = "", ""
+        return
+    db.db["mail_posters"].update_one({"_id": src}, {"$set": {"url": url, "at": db.now()}}, upsert=True)
+    b["poster"], b["poster_src"] = url, src
+
+
+# ---------- rendering ----------
 
 def _abs(url):
     u = (url or "").strip()
     return email_template.site() + u if u.startswith("/media/") else u
 
 
-def _inline(text, vars_):
-    """Text block: escape, **bold**, links, line breaks."""
-    s = email_template._linkify(fill(text, vars_))
+def _md(text, vars_, link_color):
+    """Text block formatting: **bold**, *italic*, [label](https://…), bare links, line breaks; values escaped."""
+    E = htmllib.escape
+    s = fill(text, vars_)
+    links = []
+
+    def keep(m):
+        url = m.group(2).strip()
+        if not _url_ok(url, allow_empty=False):
+            return m.group(0)
+        links.append(f'<a href="{E(url)}" style="color:{link_color};text-decoration:underline">{E(m.group(1))}</a>')
+        return f"\x00{len(links) - 1}\x00"
+    s = re.sub(r"\[([^\]\n]{1,200})\]\((\S{1,2000}?)\)", keep, s)
+    s = E(s)
+    s = re.sub(r"(?<![\"'=\w])(https?://[^\s<>\"\x00]+)",
+               lambda m: f'<a href="{m.group(1).rstrip(".,)")}" style="color:{link_color}">{m.group(1).rstrip(".,)")}</a>{m.group(1)[len(m.group(1).rstrip(".,)")):]}', s)
     s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    return s.replace("\n", "<br>")
+    s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", s)
+    s = re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], s)
+    return s
 
 
-def _render_block(b, vars_):
-    E, F = htmllib.escape, email_template.FONT
-    t = b["type"]
-    if t == "heading":
-        return email_template._h1(fill(b.get("text"), vars_)) if b.get("text") else ""
-    if t == "text":
-        paras = [p for p in re.split(r"\n\s*\n", b.get("text") or "") if p.strip()]
-        return "".join(email_template._p(_inline(p.strip(), vars_), raw=True) for p in paras)
-    if t == "button":
-        return email_template._buttons((fill(b["label"], vars_), fill(b["url"], vars_)))
-    if t == "divider":
-        return f'<div style="height:1px;background:{email_template.LINE};margin:8px 0 26px;line-height:1px;font-size:1px">&nbsp;</div>'
-    if t == "spacer":
-        return f'<div style="height:{b.get("height", 24)}px;line-height:1px;font-size:1px">&nbsp;</div>'
-    if t in ("image", "video"):
-        src = _abs(b.get("thumbnail") or _youtube_thumb(b.get("url")) if t == "video" else b.get("url"))
-        link = fill(b.get("url") if t == "video" else b.get("link"), vars_)
-        w = b.get("width", 100)
-        alt = E(b.get("alt") or (b.get("caption") or ("Watch the video" if t == "video" else "")))
-        if src:
-            img = (f'<img src="{E(src)}" alt="{alt}" width="{int(528 * w / 100)}" style="display:block;width:{w}%;max-width:100%;'
-                   f'height:auto;border:0;border-radius:10px;margin:0 auto">')
-        else:   # a video with no thumbnail: a plain panel to click
-            img = (f'<div style="background:{email_template.NAVY};border-radius:10px;padding:56px 0;text-align:center;'
-                   f'font:600 16px {F};color:#fff">&#9654;&nbsp; Watch the video</div>')
-        if link:
-            img = f'<a href="{E(link)}" target="_blank" style="text-decoration:none">{img}</a>'
-        cap = b.get("caption") or ""
-        if t == "video":
-            cap = cap or "Watch the video"
-            cap_html = f'<a href="{E(link)}" style="color:{email_template.BLUE};text-decoration:none;font-weight:600">&#9654;&nbsp;{E(fill(cap, vars_))}</a>'
+_BULLET = re.compile(r"^\s*([-•*]|\d+[.)])\s+")
+
+
+def _paras(text, vars_, st, size, color, align):
+    F = FONTS[st["font"]]
+    px = {"small": 14, "normal": 16, "large": 18}[size]
+    out = []
+    for para in [p for p in re.split(r"\n\s*\n", text or "") if p.strip()]:
+        lines = para.strip().split("\n")
+        if all(_BULLET.match(ln) for ln in lines):
+            tag = "ol" if re.match(r"^\s*\d", lines[0]) else "ul"
+            items = "".join('<li style="margin:0 0 6px">' + _md(_BULLET.sub("", ln), vars_, st["link"]) + "</li>" for ln in lines)
+            out.append(f'<{tag} style="margin:0 0 18px;padding-left:22px;font:{px}px/1.6 {F};color:{color};text-align:left">{items}</{tag}>')
         else:
-            cap_html = E(fill(cap, vars_))
-        return (f'<div style="margin:4px 0 22px;text-align:center">{img}'
-                + (f'<div style="font:13.5px/1.5 {F};color:{email_template.MUTED};margin-top:10px">{cap_html}</div>' if cap else "")
-                + "</div>")
-    return ""
+            html_ = "<br>".join(_md(ln, vars_, st["link"]) for ln in lines)
+            out.append(f'<p style="margin:0 0 18px;font:{px}px/1.65 {F};color:{color};text-align:{align}">{html_}</p>')
+    return "".join(out)
+
+
+def _button_html(it, st, vars_):
+    E, F = htmllib.escape, FONTS[st["font"]]
+    color = it.get("color") or st["accent"]
+    solid = it.get("style") != "outline"
+    bg, fg = (color, st["button_text"]) if solid else ("transparent", color)
+    r = min(st["radius"], 12)
+    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:4px 6px">'
+            f'<tr><td style="border-radius:{r}px;background:{bg};border:2px solid {color}">'
+            f'<a href="{E(fill(it["url"], vars_))}" target="_blank" style="display:inline-block;padding:12px 24px;font:600 15px/1.2 {F};'
+            f'color:{fg};text-decoration:none;border-radius:{r}px">{E(fill(it["label"], vars_))}</a></td></tr></table>')
+
+
+def _media_html(b, st, vars_):
+    E = htmllib.escape
+    t = b["type"]
+    if t == "video":
+        src = b.get("poster") or b.get("thumbnail") or _youtube_thumb(b["url"])
+        link = b["url"]
+    else:
+        src, link = b["url"], b.get("link")
+    w = b.get("width", 100)
+    radius = st["radius"] if b.get("round", True) else 0
+    alt = E(fill(b.get("alt") or b.get("caption") or ("Play the video" if t == "video" else ""), vars_))
+    if src:
+        img = (f'<img src="{E(_abs(src))}" alt="{alt}" width="{int(528 * w / 100)}" style="display:block;width:{w}%;max-width:100%;'
+               f'height:auto;border:0;border-radius:{radius}px;margin:0 auto">')
+    else:
+        img = (f'<div style="background:{st["header_bg"]};border-radius:{radius}px;padding:60px 0;text-align:center;'
+               f'font:600 17px {FONTS[st["font"]]};color:#fff">&#9654;&nbsp; Play the video</div>')
+    if link:
+        img = f'<a href="{E(fill(link, vars_))}" target="_blank" style="text-decoration:none">{img}</a>'
+    cap = fill(b.get("caption") or ("Watch the video" if t == "video" else ""), vars_)
+    cap_html = ""
+    if cap:
+        inner = (f'<a href="{E(fill(link, vars_))}" style="color:{st["link"]};text-decoration:none;font-weight:600">&#9654;&nbsp;{E(cap)}</a>'
+                 if t == "video" else E(cap))
+        cap_html = f'<div style="font:13.5px/1.5 {FONTS[st["font"]]};color:{email_template.MUTED};margin-top:10px;text-align:center">{inner}</div>'
+    return f'<div style="margin:2px 0 22px;text-align:center">{img}{cap_html}</div>'
+
+
+def _render_block(b, vars_, st):
+    E, F = htmllib.escape, FONTS[st["font"]]
+    t = b["type"]
+    align = b.get("align") or "left"
+    if t == "heading":
+        size = {"large": 28, "medium": 22, "small": 18}[b.get("size", "large")]
+        html_ = (f'<h1 style="margin:0 0 16px;font:700 {size}px/1.25 {F};letter-spacing:-.3px;color:{b.get("color") or st["heading"]};'
+                 f'text-align:{align}">{E(fill(b.get("text"), vars_))}</h1>') if b.get("text") else ""
+    elif t == "text":
+        html_ = _paras(b.get("text"), vars_, st, b.get("size", "normal"), b.get("color") or st["text"], align)
+    elif t == "buttons":
+        html_ = f'<div style="margin:6px 0 22px;text-align:{b.get("align") or "center"}">' + "".join(_button_html(i, st, vars_) for i in b["items"]) + "</div>"
+    elif t in ("image", "video"):
+        html_ = _media_html(b, st, vars_)
+    elif t == "columns":
+        img = ""
+        if b.get("image"):
+            img = f'<img src="{E(_abs(b["image"]))}" alt="" width="240" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:{st["radius"]}px">'
+            if b.get("link"):
+                img = f'<a href="{E(fill(b["link"], vars_))}" target="_blank">{img}</a>'
+        txt = ""
+        if b.get("heading"):
+            txt += f'<h2 style="margin:0 0 10px;font:700 19px/1.3 {F};color:{st["heading"]}">{E(fill(b["heading"], vars_))}</h2>'
+        txt += _paras(b.get("text"), vars_, st, "normal", st["text"], "left")
+        if b.get("button_label"):
+            txt += _button_html({"label": b["button_label"], "url": b["button_url"]}, st, vars_)
+        cells = [f'<td class="col" width="46%" valign="top" style="padding:0 12px 12px 0">{img}</td>',
+                 f'<td class="col" width="54%" valign="top" style="padding:0 0 12px 12px">{txt}</td>']
+        if b.get("side") == "right":
+            cells.reverse()
+        html_ = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr>{"".join(cells)}</tr></table>'
+    elif t == "divider":
+        html_ = f'<div style="height:{b.get("thickness", 1)}px;background:{b.get("color", "#e6eaf1")};margin:8px 0 26px;line-height:1px;font-size:1px">&nbsp;</div>'
+    elif t == "spacer":
+        html_ = f'<div style="height:{b.get("height", 24)}px;line-height:1px;font-size:1px">&nbsp;</div>'
+    elif t == "html":
+        html_ = fill(b.get("html"), vars_, escape=True)
+    else:
+        html_ = ""
+    if b.get("bg") or b.get("pad"):
+        pad = b.get("pad") or 18
+        html_ = f'<div style="background:{b.get("bg") or "transparent"};padding:{pad}px {pad}px {max(pad - 18, 0)}px;border-radius:{min(st["radius"], 12)}px;margin:0 0 18px">{html_}</div>'
+    return html_
 
 
 def _text_block(b, vars_):
     t = b["type"]
-    if t in ("heading", "text"):
-        return fill(b.get("text"), vars_).replace("**", "").strip()
-    if t == "button":
-        return f"{fill(b['label'], vars_)}: {fill(b['url'], vars_)}"
+    if t == "heading":
+        return fill(b.get("text"), vars_).strip()
+    if t == "text":
+        s = re.sub(r"\[([^\]\n]+)\]\((\S+?)\)", r"\1 (\2)", fill(b.get("text"), vars_))
+        return s.replace("**", "").strip()
+    if t == "buttons":
+        return "\n".join(f"{fill(i['label'], vars_)}: {fill(i['url'], vars_)}" for i in b["items"])
     if t == "video":
         return f"{fill(b.get('caption') or 'Watch the video', vars_)}: {fill(b['url'], vars_)}"
     if t == "image" and b.get("link"):
         return f"{b.get('alt') or 'Link'}: {fill(b['link'], vars_)}"
+    if t == "columns":
+        parts = [fill(b.get("heading"), vars_), fill(b.get("text"), vars_)]
+        if b.get("button_label"):
+            parts.append(f"{fill(b['button_label'], vars_)}: {fill(b['button_url'], vars_)}")
+        return "\n".join(p for p in parts if p).strip()
+    if t == "html":
+        return htmllib.unescape(re.sub(r"<[^>]+>", " ", fill(b.get("html"), vars_))).strip()
     return ""
+
+
+def _layout(st, preheader, inner, footer_html):
+    E, F = htmllib.escape, FONTS[st["font"]]
+    site = email_template.site()
+    brand = E(config.BRAND_NAME or "Reyoz")
+    pre = (f'<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">{E(preheader)}'
+           + "&#8199;&#65279;&#847;" * 12 + "</div>") if preheader else ""
+    head_css = ('<style>@media (max-width:520px){.card{padding:26px 20px 24px!important}.col{display:block!important;width:100%!important;'
+                'padding:0 0 14px!important}h1{font-size:24px!important}}</style>')
+    if st["layout"] == "personal":   # looks like a normal email from a person: no frame, no header, no colours
+        return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+                f'{head_css}</head><body style="margin:0;padding:0;background:#ffffff">{pre}'
+                f'<div style="max-width:600px;padding:16px;font:15px/1.6 {F};color:#222222">{inner}{footer_html}</div></body></html>')
+    r = st["radius"]
+    if st["header"] == "brand":
+        top = (f'<tr><td style="background:{st["header_bg"]};border-radius:{r}px {r}px 0 0;border-top:3px solid {st["accent"]};padding:20px 28px">'
+               f'<a href="{E(site)}" style="text-decoration:none"><img src="{E(site)}/site/favicon-192.png" width="30" height="30" alt="" '
+               f'style="display:inline-block;vertical-align:middle;border:0;border-radius:8px"><span style="display:inline-block;vertical-align:middle;'
+               f'margin-left:10px;font:700 19px/1 {F};letter-spacing:-.3px;color:#ffffff">{brand}</span></a></td></tr>')
+        card_r = f"0 0 {r}px {r}px"
+    elif st["header"] == "logo" and st.get("logo_url"):
+        top = (f'<tr><td align="center" style="padding:0 0 18px"><img src="{E(_abs(st["logo_url"]))}" width="{st["logo_width"]}" alt="{brand}" '
+               f'style="display:block;width:{st["logo_width"]}px;max-width:100%;height:auto;border:0"></td></tr>')
+        card_r = f"{r}px"
+    else:
+        top, card_r = "", f"{r}px"
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><title>{brand}</title>{head_css}</head>
+<body style="margin:0;padding:0;background:{st['bg']};-webkit-text-size-adjust:100%">{pre}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{st['bg']}"><tr><td align="center" style="padding:28px 12px 36px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">{top}
+<tr><td class="card" style="background:{st['card']};border-radius:{card_r};padding:36px 36px 30px;text-align:left">{inner}</td></tr>
+<tr><td style="padding:22px 12px 0;font:12.5px/1.65 {F};color:{email_template.MUTED};text-align:center">{footer_html}</td></tr>
+</table></td></tr></table></body></html>"""
+
+
+def _footer(st, url, unsubscribe, personal):
+    E = htmllib.escape
+    s = settings()
+    if personal:
+        return (f'<p style="margin:26px 0 0;font-size:12px;color:#8a8f98">{E(s["footer"])} '
+                f'<a href="{E(url)}" style="color:#8a8f98">Unsubscribe</a></p>') if unsubscribe else ""
+    entity, address = E(config.LEGAL_ENTITY or config.BRAND_NAME or ""), E(config.LEGAL_ADDRESS or "")
+    parts = [E(s["footer"]) + (f' <a href="{E(url)}" style="color:{email_template.INK2}">Unsubscribe</a>' if unsubscribe else "")]
+    parts.append(f'<a href="{E(email_template.site())}" style="color:{email_template.INK2};text-decoration:none">{E(email_template.site().replace("https://", ""))}</a>')
+    if address:
+        parts.append(f'<span style="color:#98a0b1">{entity}, {address}</span>')
+    return "<br>".join(parts)
+
+
+def render(snap, vars_, unsubscribe=True, unsub_link=None):
+    """-> (subject, html, text) for one recipient."""
+    st_ = settings()
+    url = (unsub_link or unsub_url(vars_["email"])) if unsubscribe else ""
+    vars_ = {**vars_, "unsubscribe_url": url}
+    subject = fill(snap.get("subject"), vars_) or "(no subject)"
+    style = clean_style(snap.get("style"))
+    footer = st_["footer"]
+    if snap.get("mode") == "html":
+        body = fill(snap.get("html"), vars_, escape=True)
+        text = re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", re.sub(r"(?i)<br\s*/?>|</p>|</h\d>|</tr>", "\n", body)))
+        text = htmllib.unescape(text).strip()
+        if unsubscribe and "/u/" not in body:
+            foot = (f'<div style="font:12px/1.6 {email_template.FONT};color:{email_template.MUTED};text-align:center;padding:20px 12px">'
+                    f'{htmllib.escape(footer)} <a href="{htmllib.escape(url)}" style="color:{email_template.INK2}">Unsubscribe</a></div>')
+            body = re.sub(r"(?i)</body>", foot + "</body>", body, count=1) if re.search(r"(?i)</body>", body) else body + foot
+        html = body
+    else:
+        blocks = snap.get("blocks") or []
+        inner = "".join(_render_block(b, vars_, style) for b in blocks)
+        preheader = fill(snap.get("preheader"), vars_)
+        html = _layout(style, preheader, inner, _footer(style, url, unsubscribe, style["layout"] == "personal"))
+        text = "\n\n".join(x for x in (_text_block(b, vars_) for b in blocks) if x)
+    if unsubscribe:
+        text += f"\n\n—\n{footer}\nUnsubscribe: {url}"
+    return subject, html, text.strip()
 
 
 def unsub_token(email):
@@ -317,39 +660,8 @@ def email_from_token(token):
     return email if hmac.compare_digest(unsub_token(email), f"{e}.{sig}") else None
 
 
-def unsub_url(email):
-    return f"{email_template.site()}/u/{unsub_token(email)}"
-
-
-def render(snap, vars_, unsubscribe=True):
-    """-> (subject, html, text) for one recipient."""
-    st = settings()
-    url = unsub_url(vars_["email"]) if unsubscribe else ""
-    vars_ = {**vars_, "unsubscribe_url": url}
-    subject = fill(snap.get("subject"), vars_) or "(no subject)"
-    footer = st["footer"]
-    if snap.get("mode") == "html":
-        body = fill(snap.get("html"), vars_, escape=True)
-        text = re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", re.sub(r"(?i)<br\s*/?>|</p>|</h\d>|</tr>", "\n", body)))
-        text = htmllib.unescape(text).strip()
-        if unsubscribe and "/u/" not in body:
-            foot = (f'<div style="font:12px/1.6 {email_template.FONT};color:{email_template.MUTED};text-align:center;padding:20px 12px">'
-                    f'{htmllib.escape(footer)} <a href="{htmllib.escape(url)}" style="color:{email_template.INK2}">Unsubscribe</a></div>')
-            body = re.sub(r"(?i)</body>", foot + "</body>", body, count=1) if re.search(r"(?i)</body>", body) else body + foot
-        html = body
-    else:
-        blocks = snap.get("blocks") or []
-        inner = "".join(_render_block(b, vars_) for b in blocks)
-        preheader = fill(snap.get("preheader"), vars_) or next((fill(b.get("text"), vars_)[:140] for b in blocks if b["type"] == "text"), subject)
-        reason = footer if unsubscribe else f"Sent by {config.BRAND_NAME or 'Reyoz'}."
-        html = email_template.layout(fill(snap.get("label"), vars_), preheader, inner, reason)
-        if unsubscribe:   # the layout escapes its footer text, so the link goes in after it
-            html = html.replace("<br>\n    <a href=\"mailto:",
-                                f' <a href="{htmllib.escape(url)}" style="color:{email_template.INK2}">Unsubscribe</a><br>\n    <a href="mailto:', 1)
-        text = "\n\n".join(x for x in (_text_block(b, vars_) for b in blocks) if x)
-    if unsubscribe:
-        text += f"\n\n—\n{footer}\nUnsubscribe: {url}"
-    return subject, html, text.strip()
+def unsub_url(email, mid=None):
+    return f"{email_template.site()}/u/{unsub_token(email)}" + (f"?m={mid}" if mid else "")
 
 
 # ---------- contacts ----------
@@ -371,7 +683,9 @@ def upsert_contact(c, source="manual"):
         raise MailError(f"Not an email address: {str(c.get('email'))[:80]}")
     now = db.now()
     st = c.get("status")
+    phone = re.sub(r"[^\d+() -]", "", str(c.get("phone") or ""))[:30].strip()
     upd = {"name": _clean(c.get("name"), 100), "business": _clean(c.get("business"), 120), "tags": _tags(c.get("tags")),
+           "phone": phone, "details": str(c.get("details") or "").strip()[:2000],
            "notes": _clean(c.get("notes"), 1000), "updated_at": now}
     if st in STATUSES:
         upd["status"] = st
@@ -380,28 +694,45 @@ def upsert_contact(c, source="manual"):
     return contacts.find_one({"_id": email})
 
 
+_COLS = {"email": ("email", "e-mail", "email address", "mail"), "name": ("name", "full name", "contact", "contact name", "first name"),
+         "business": ("business", "company", "business name", "organisation", "organization"),
+         "tags": ("tags", "tag", "labels", "segment"), "phone": ("phone", "mobile", "telephone", "tel", "phone number", "number"),
+         "details": ("details", "business details", "about", "description", "info"), "notes": ("notes", "note", "comments")}
+
+
 def import_csv(text, add_tags=None):
-    """Lines of `email, name, business, tags` (a header row is skipped; tags separated by ; or |)."""
+    """CSV with a header row (columns in any order: email, name, business, phone, details, tags, notes), or without
+    one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |."""
     import csv
     import io
-    rows = list(csv.reader(io.StringIO(str(text or "")[:2_000_000])))
+    rows = [r for r in csv.reader(io.StringIO(str(text or "")[:3_000_000])) if r and "".join(r).strip()]
     if len(rows) > 5001:
         raise MailError("Up to 5,000 contacts at a time")
+    cols = {"email": 0, "name": 1, "business": 2, "tags": 3, "phone": 4, "details": 5}
+    if rows and not norm_email(rows[0][0]):
+        head = [x.strip().lower() for x in rows[0]]
+        found = {k: next((i for i, hname in enumerate(head) if hname in names), None) for k, names in _COLS.items()}
+        if found["email"] is not None:
+            cols = {k: v for k, v in found.items() if v is not None}
+            rows = rows[1:]
     added, updated, bad = 0, 0, []
     for r in rows:
-        if not r or not "".join(r).strip():
-            continue
-        email = norm_email(r[0])
+        def col(k):
+            i = cols.get(k)
+            return r[i].strip() if i is not None and i < len(r) else ""
+        email = norm_email(col("email"))
         if not email:
-            if r[0].strip().lower() not in ("email", "e-mail", "email address"):
-                bad.append(r[0][:80])
+            bad.append(col("email")[:80] or ",".join(r)[:80])
             continue
-        existed = contacts.find_one({"_id": email}, {"tags": 1})
-        tags = _tags((r[3] if len(r) > 3 else "")) + _tags(add_tags)
+        existed = contacts.find_one({"_id": email})
+        tags = _tags(col("tags")) + _tags(add_tags)
         if existed:
             tags = sorted(set(tags) | set(existed.get("tags") or []))
-        upsert_contact({"email": email, "name": r[1] if len(r) > 1 else "", "business": r[2] if len(r) > 2 else "",
-                        "tags": tags, "notes": (existed or {}).get("notes", "")}, source="import")
+        upsert_contact({"email": email, "name": col("name") or (existed or {}).get("name", ""),
+                        "business": col("business") or (existed or {}).get("business", ""), "tags": tags,
+                        "phone": col("phone") or (existed or {}).get("phone", ""),
+                        "details": col("details") or (existed or {}).get("details", ""),
+                        "notes": col("notes") or (existed or {}).get("notes", "")}, source="import")
         updated += bool(existed)
         added += not existed
     return {"added": added, "updated": updated, "invalid": bad[:50], "invalid_count": len(bad)}
@@ -417,11 +748,20 @@ def audience_query(audience):
 
 # ---------- queueing ----------
 
-def _message(to, name, business, provider, sender, from_name, reply_to, campaign_id=None, snap=None, unsubscribe=True, extra=None):
+TRACK_DEFAULTS = {"track_opens": True, "track_clicks": True, "utm": True, "bulk_headers": True}
+
+
+def clean_tracking(body):
+    return {k: bool(body.get(k, v)) if isinstance(body.get(k, v), bool) else v for k, v in TRACK_DEFAULTS.items()}
+
+
+def _message(to, name, business, provider, sender, from_name, reply_to, campaign_id=None, snap=None, unsubscribe=True, extra=None,
+             tracking=None):
     now = db.now()
     return {"_id": db.new_id("mm"), "campaign_id": campaign_id, "to": to, "vars": _vars_for(to, name, business, extra),
             "snapshot": snap, "unsubscribe": unsubscribe, "provider": provider, "from_email": sender, "from_name": from_name,
-            "reply_to": reply_to, "status": "queued", "attempts": 0, "next_at": now, "created_at": now, "events": []}
+            "reply_to": reply_to, "status": "queued", "attempts": 0, "next_at": now, "created_at": now, "events": [],
+            "tracking": tracking or dict(TRACK_DEFAULTS)}
 
 
 def _check_provider(p):
@@ -432,7 +772,7 @@ def _check_provider(p):
     return p
 
 
-def send_direct(to_list, snap, provider, sender, from_name=None, reply_to=None, unsubscribe=True, extra_headers=None):
+def send_direct(to_list, snap, provider, sender, from_name=None, reply_to=None, unsubscribe=True, extra_headers=None, tracking=None):
     """One-off email to up to 50 addresses. -> {queued, skipped}."""
     _check_provider(provider)
     sender = check_sender(sender)
@@ -454,7 +794,8 @@ def send_direct(to_list, snap, provider, sender, from_name=None, reply_to=None, 
             skipped.append({"email": email, "reason": c["status"]})
             continue
         m = _message(email, c.get("name", ""), c.get("business", ""), provider, sender, from_name or st["from_name"],
-                     reply_to or st["reply_to"], snap=snap, unsubscribe=unsubscribe)
+                     reply_to or st["reply_to"], snap=snap, unsubscribe=unsubscribe, extra={"phone": c.get("phone")},
+                     tracking=tracking)
         if extra_headers:
             m["headers"] = extra_headers
         messages.insert_one(m)
@@ -479,9 +820,10 @@ def start_campaign(cid):
         raise MailError("The template has no subject")
     now, total = db.now(), 0
     batch = []
-    for ct in contacts.find(audience_query(c.get("audience")), {"name": 1, "business": 1}):
+    tracking = {k: c.get(k, v) for k, v in TRACK_DEFAULTS.items()}
+    for ct in contacts.find(audience_query(c.get("audience")), {"name": 1, "business": 1, "phone": 1}):
         batch.append(_message(ct["_id"], ct.get("name"), ct.get("business"), c["provider"], c["from_email"], c["from_name"],
-                              c.get("reply_to") or "", campaign_id=cid))
+                              c.get("reply_to") or "", campaign_id=cid, extra={"phone": ct.get("phone")}, tracking=tracking))
         total += 1
         if len(batch) >= 500:
             messages.insert_many(batch)
@@ -516,13 +858,14 @@ def set_campaign_state(cid, action):
 def campaign_stats(cid):
     rows = messages.aggregate([{"$match": {"campaign_id": cid}}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}])
     by = {r["_id"]: r["n"] for r in rows}
-    opened = messages.count_documents({"campaign_id": cid, "opened_at": {"$exists": True}})
-    clicked = messages.count_documents({"campaign_id": cid, "clicked_at": {"$exists": True}})
-    replied = messages.count_documents({"campaign_id": cid, "replied_at": {"$exists": True}})
+    opened = messages.count_documents({"campaign_id": cid, "opened_at": {"$type": "date"}})
+    clicked = messages.count_documents({"campaign_id": cid, "clicked_at": {"$type": "date"}})
+    replied = messages.count_documents({"campaign_id": cid, "replied_at": {"$type": "date"}})
+    unsubscribed = messages.count_documents({"campaign_id": cid, "unsubscribed_at": {"$type": "date"}})
     sent = sum(by.get(s, 0) for s in ("sent", "delivered", "opened", "clicked", "bounced", "complained"))
     return {"by_status": by, "sent": sent, "waiting": by.get("queued", 0) + by.get("held", 0) + by.get("sending", 0),
             "delivered": sum(by.get(s, 0) for s in ("delivered", "opened", "clicked")), "opened": opened, "clicked": clicked,
-            "replied": replied, "bounced": by.get("bounced", 0), "complained": by.get("complained", 0),
+            "replied": replied, "unsubscribed": unsubscribed, "bounced": by.get("bounced", 0), "complained": by.get("complained", 0),
             "failed": by.get("failed", 0), "skipped": by.get("skipped", 0)}
 
 
@@ -538,7 +881,8 @@ def resend_message(mid):
         raise MailError("This email's content is no longer available")
     _check_provider(m["provider"])
     copy = _message(m["to"], m["vars"].get("name"), m["vars"].get("business"), m["provider"], m["from_email"], m["from_name"],
-                    m.get("reply_to"), snap=snap, unsubscribe=m.get("unsubscribe", True))
+                    m.get("reply_to"), snap=snap, unsubscribe=m.get("unsubscribe", True), extra={"phone": m["vars"].get("phone")},
+                    tracking=m.get("tracking"))
     copy["resent_from"] = mid
     messages.insert_one(copy)
     _wake.set()
@@ -587,6 +931,96 @@ def provider_send(provider, sender, from_name, to, subject, html, text, reply_to
         return ""
 
 
+# ---------- tracking (our own, the same for Brevo and Resend) ----------
+
+_HREF = re.compile(r'href="(https?://[^"]+)"', re.I)
+
+
+def _slug(name):
+    return re.sub(r"[^a-z0-9]+", "-", (name or "email").lower()).strip("-")[:60] or "email"
+
+
+def _with_utm(url, campaign):
+    """Tag links to our own site so website analytics show which email brought the visit."""
+    from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+    u = urlparse(htmllib.unescape(url))
+    site_host = (urlparse(email_template.site()).hostname or "").removeprefix("www.")
+    if not site_host or (u.hostname or "").removeprefix("www.") != site_host or "utm_source" in u.query:
+        return url
+    q = parse_qsl(u.query, keep_blank_values=True) + [("utm_source", "email"), ("utm_medium", "email"), ("utm_campaign", _slug(campaign))]
+    return htmllib.escape(urlunparse(u._replace(query=urlencode(q))))
+
+
+def track_html(html, mid, tr, campaign, unsub_link):
+    """-> (html with tracked links and an open pixel as chosen, [original links]). The unsubscribe link is never touched."""
+    site = email_template.site()
+    links = []
+
+    def rep(m):
+        url = m.group(1)
+        if url.startswith(site + "/u/") or url == htmllib.escape(unsub_link) or url.startswith(site + "/t/"):
+            return m.group(0)
+        if tr.get("utm"):
+            url = _with_utm(url, campaign)
+        if not tr.get("track_clicks"):
+            return f'href="{url}"'
+        links.append(htmllib.unescape(url))
+        return f'href="{site}/t/c/{mid}/{len(links) - 1}"'
+    html = _HREF.sub(rep, html)
+    if tr.get("track_opens"):
+        pixel = f'<img src="{site}/t/o/{mid}.gif" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0">'
+        html = re.sub(r"(?i)</body>", pixel + "</body>", html, count=1) if re.search(r"(?i)</body>", html) else html + pixel
+    return html, links
+
+
+def track_open(mid, ua=""):
+    m = messages.find_one({"_id": mid}, {"opened_at": 1, "status": 1})
+    if not m:
+        return
+    now = db.now()
+    upd = {"$inc": {"opens": 1}, "$set": {"last_open_at": now}}
+    if not m.get("opened_at"):
+        upd["$set"]["opened_at"] = now
+        upd["$push"] = {"events": {"$each": [{"type": "opened", "at": now}], "$slice": -30}}
+        if _RANK.get(m.get("status"), 9) < _RANK["opened"]:
+            upd["$set"]["status"] = "opened"
+    messages.update_one({"_id": mid}, upd)
+
+
+def track_click(mid, i):
+    """-> the link's real address, or None."""
+    m = messages.find_one({"_id": mid}, {"links": 1, "status": 1, "clicked_at": 1, "opened_at": 1})
+    links = (m or {}).get("links") or []
+    if not m or not 0 <= i < len(links):
+        return None
+    now = db.now()
+    st = {"last_click_at": now}
+    if not m.get("clicked_at"):
+        st["clicked_at"] = now
+    if not m.get("opened_at"):
+        st["opened_at"] = now          # a click means it was opened, even with images off
+    if _RANK.get(m.get("status"), 9) < _RANK["clicked"]:
+        st["status"] = "clicked"
+    messages.update_one({"_id": mid}, {"$set": st, "$inc": {"clicks": 1},
+                                       "$push": {"click_log": {"$each": [{"i": i, "url": links[i], "at": now}], "$slice": -50},
+                                                 **({"events": {"$each": [{"type": "clicked", "at": now}], "$slice": -30}} if not m.get("clicked_at") else {})}})
+    return links[i]
+
+
+def campaign_report(cid):
+    """Per-link clicks and a day-by-day timeline for one campaign."""
+    links = list(messages.aggregate([{"$match": {"campaign_id": cid, "click_log.0": {"$exists": True}}}, {"$unwind": "$click_log"},
+                                     {"$group": {"_id": "$click_log.url", "clicks": {"$sum": 1}, "people": {"$addToSet": "$to"}}},
+                                     {"$project": {"clicks": 1, "people": {"$size": "$people"}}}, {"$sort": {"clicks": -1}}, {"$limit": 30}]))
+    days = {}
+    for field, key in (("sent_at", "sent"), ("opened_at", "opened"), ("clicked_at", "clicked"), ("replied_at", "replied")):
+        for r in messages.aggregate([{"$match": {"campaign_id": cid, field: {"$exists": True, "$ne": None}}},
+                                     {"$group": {"_id": {"$dateToString": {"format": "%Y-%m-%d", "date": f"${field}"}}, "n": {"$sum": 1}}}]):
+            days.setdefault(r["_id"], {"day": r["_id"], "sent": 0, "opened": 0, "clicked": 0, "replied": 0})[key] = r["n"]
+    return {"links": [{"url": l["_id"], "clicks": l["clicks"], "people": l["people"]} for l in links],
+            "timeline": [days[k] for k in sorted(days)]}
+
+
 # ---------- the worker ----------
 
 _wake, _stop = threading.Event(), threading.Event()
@@ -626,11 +1060,14 @@ def deliver(m):
             _defer({"campaign_id": camp["_id"]}, f"Campaign's daily limit reached ({camp['daily_limit']})")
             return False
     snap = m.get("snapshot") or (camp or {}).get("snapshot")
+    tr = {**TRACK_DEFAULTS, **(m.get("tracking") or {})}
+    links = []
     try:
-        subject, html, text = render(snap, m["vars"], m.get("unsubscribe", True))
+        url = unsub_url(m["to"], m["_id"])
+        subject, html, text = render(snap, m["vars"], m.get("unsubscribe", True), unsub_link=url)
+        html, links = track_html(html, m["_id"], tr, (camp or {}).get("name") or "email", url)
         headers = dict(m.get("headers") or {})
-        if m.get("unsubscribe", True):
-            url = unsub_url(m["to"])
+        if m.get("unsubscribe", True) and tr["bulk_headers"]:
             headers["List-Unsubscribe"] = f"<{url}>"
             headers["List-Unsubscribe-Post"] = "List-Unsubscribe=One-Click"
         pid = provider_send(p, m["from_email"], m["from_name"], m["to"], subject, html, text, m.get("reply_to") or None, headers)
@@ -643,7 +1080,7 @@ def deliver(m):
         return False
     now = db.now()
     messages.update_one({"_id": m["_id"]}, {"$set": {"status": "sent", "sent_at": now, "subject": subject, "provider_id": pid,
-                                                     "lease_until": None}, "$unset": {"error": "", "deferred": ""}})
+                                                     "links": links, "lease_until": None}, "$unset": {"error": "", "deferred": ""}})
     contacts.update_one({"_id": m["to"]}, {"$set": {"last_sent_at": now}})
     if camp and not messages.count_documents({"campaign_id": camp["_id"], "status": {"$in": ["queued", "held", "sending"]}}):
         campaigns.update_one({"_id": camp["_id"], "status": "sending"}, {"$set": {"status": "done", "finished_at": now}})
@@ -751,10 +1188,13 @@ BREVO_EVENTS = {"delivered": "delivered", "opened": "opened", "unique_opened": "
 
 # ---------- unsubscribe ----------
 
-def unsubscribe(email, how="link"):
+def unsubscribe(email, how="link", mid=None):
     email = norm_email(email)
     if not email:
         return False
+    if mid:
+        messages.update_one({"_id": str(mid)[:40], "to": email, "unsubscribed_at": {"$exists": False}},
+                            {"$set": {"unsubscribed_at": db.now()}})
     now = db.now()
     c = contacts.find_one({"_id": email})
     if c and c.get("status") in ("bounced", "complained"):
