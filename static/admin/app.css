@@ -46,8 +46,8 @@
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
-html, body { margin: 0; }
-body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); overflow-x: hidden; }
+html, body { margin: 0; overscroll-behavior-y: none; }   /* no rubber-band bounce dragging the page (and header) around */
+body { font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: var(--ink); background: var(--bg); overflow-x: clip; }
 a { color: var(--accent); }
 h1 { font-size: 22px; margin: 0 0 4px; }
 h2 { font-size: 17px; margin: 24px 0 10px; }
@@ -60,7 +60,9 @@ p { margin: 0 0 10px; }
 
 /* layout */
 :root { --top-h: 60px; --side-w: 248px; --rail-w: 68px; }
-.top { display: flex; align-items: center; gap: 12px; height: var(--top-h); padding: 0 20px; background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: saturate(1.4) blur(8px); border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 40; }
+.top { display: flex; align-items: center; gap: 12px; height: var(--top-h); padding: 0 20px; background: color-mix(in srgb, var(--panel) 90%, transparent); backdrop-filter: saturate(1.4) blur(8px); border-bottom: 1px solid var(--line); position: fixed; top: 0; left: 0; right: 0; z-index: 40; }
+/* the header is fixed (not sticky): it never moves when the page bounces at the top or bottom of a scroll */
+.top:not([hidden]) + .shell { padding-top: var(--top-h); }
 .nav-toggle { display: none; font: inherit; width: 40px; height: 40px; margin-left: -8px; border: 0; border-radius: 10px; background: transparent; color: var(--ink); cursor: pointer; place-items: center; flex: none; }
 .nav-toggle:hover { background: var(--soft); }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
@@ -68,14 +70,12 @@ p { margin: 0 0 10px; }
 .brand-txt { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
 .brand-txt b { font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .brand-sub { font-size: 12px; color: var(--mut); }
-.top-actions { display: flex; align-items: center; gap: 10px; flex: none; }
 .kb { font-size: 12px; color: var(--mut); display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--info-bg); white-space: nowrap; }
 .kb::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--mut); flex: none; }
 .kb.live { background: var(--ok-bg); color: var(--ok); } .kb.live::before { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 25%, transparent); }
 .kb.draft { background: var(--warn-bg); color: var(--warn); } .kb.draft::before { background: var(--warn); }
 .kb:empty { display: none; }
 .kb.live.pending { background: var(--warn-bg); color: var(--warn); } .kb.live.pending::before { background: var(--warn); box-shadow: none; }
-#publish-btn[hidden] { display: none; }
 
 /* sidebar: fixed full-height column; the links scroll, the footer stays put */
 .shell { min-height: calc(100vh - var(--top-h)); }
@@ -122,7 +122,6 @@ body.nav-mini .side [data-tip]::after { top: var(--y, 0); }
   .brand-sub { display: none; }
   .logo { width: 28px; height: 28px; font-size: 13px; }
   .kb { font-size: 0; gap: 0; padding: 6px; }
-  .top-actions .btn { padding: 6px 12px; }
   .side { width: min(300px, 86vw); top: 0; z-index: 60; transform: translateX(-102%); box-shadow: none; }
   body.nav-mini .side { width: min(300px, 86vw); }
   .side-head { display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--line); flex: none; }
@@ -2126,3 +2125,10 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
   .gcal-tools { width: 100%; justify-content: flex-end; padding-top: 8px; border-top: 1px solid var(--line); }
   .gcal-tools .switch { margin-right: auto; }
 }
+
+/* "changes not published" banner (Overview, Answer Bank) and the publish step in Finish setting up */
+.pub-banner { margin-bottom: 16px; border-color: color-mix(in srgb, var(--warn) 45%, var(--line)); }
+.pub-banner .banner-ic { color: var(--warn); }
+.pub-step .pub-row { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 14px; border: 1px solid var(--accent); border-radius: 10px; font-size: 14px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.setup-list li.pub-step { min-width: 0; }
+@media (max-width: 768px) { .pub-banner { flex-wrap: wrap; } .pub-banner .btn { width: 100%; } }

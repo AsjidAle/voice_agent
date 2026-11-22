@@ -441,14 +441,6 @@
         orgsBox.appendChild(h("hr"));
       }
       document.body.setAttribute("data-role", data.role || "owner");
-      var kb = document.getElementById("kb-version");
-      var pending = !data.kb_version || data.unpublished_changes !== false;
-      kb.textContent = !data.kb_version ? "Draft, not published" : pending ? "Live · changes not published" : "Live";
-      kb.className = "kb " + (!data.kb_version ? "draft" : pending ? "live pending" : "live");
-      kb.title = pending && data.kb_version ? "You've changed your profile or answers since you last published." : "";
-      var pub = document.getElementById("publish-btn");
-      pub.hidden = !pending;
-      pub.textContent = data.kb_version ? "Publish changes" : "Publish";
       document.querySelectorAll("[data-count]").forEach(function (el) {
         var n = (data.counts || {})[el.getAttribute("data-count")];
         el.textContent = n ? String(n) : "";
@@ -488,7 +480,6 @@
       if (el || ++tries > 20) { clearInterval(t); if (el) { el.scrollIntoView({ block: "center" }); el.focus(); } }
     }, 100);
   });
-  document.getElementById("publish-btn").addEventListener("click", function (e) { publish(e.currentTarget, false); });
 
   var inTab = false;   // a screen shown as a tab of another (Your assistant): the page already has the title
   function header(title, sub, actions) {
@@ -1102,6 +1093,17 @@
     return new Date(t).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   }
 
+  /** "Changes not published" banner, once the assistant is live and the profile or answers changed since. */
+  function publishBanner(after) {
+    if (!me || !me.kb_version || me.unpublished_changes === false) return null;
+    var btn = h("button.btn.primary", { type: "button", onclick: function () { publish(btn, false, after); } }, "Publish changes");
+    return h("section.card.banner.pub-banner",
+      h("div.banner-ic", icon("spark", 20)),
+      h("div.grow", h("b", "You have changes that aren't live yet"),
+        h("p.muted.small", "You've changed your business profile or answers since you last published. Publish to put them live in chat and on calls.")),
+      btn);
+  }
+
   function renderOverview(box, d, web) {
     clear(box);
     var k = d.kpis, prevLabel = "vs previous " + d.days + " days";
@@ -1113,12 +1115,18 @@
           h("p.muted.small", "Set it up and test it here for free. Choose a plan when you're ready to put it live: your first month is 30% off.")),
         icon("arrow")));
     }
+    var pb = publishBanner(function () { route(); });
+    if (pb) box.appendChild(pb);
     // your website: at the top until it has been read, at the bottom after that
     var crawl = d.crawl, webFirst = !crawl || crawl.status !== "done";
     if (web && webFirst) box.appendChild(web);
 
     // setup checklist, until everything is done
     var list = d.checklist || [], done = list.filter(function (c) { return c.done; }).length;
+    function pubBtn(cls, text) {
+      var b = h("button." + cls, { type: "button", onclick: function () { publish(b, false, function () { route(); }); } }, text || "Publish your assistant");
+      return b;
+    }
     if (done < list.length) {
       var next = list.filter(function (c) { return !c.done; })[0];
       box.appendChild(h("section.card.setup", { "aria-labelledby": "setup-h" },
@@ -1127,8 +1135,13 @@
           h("div.grow", h("h2", { id: "setup-h" }, "Finish setting up"),
             h("p.muted.small", done === 0 ? "A few steps and your assistant is ready for customers."
               : (list.length - done) + " step" + (list.length - done > 1 ? "s" : "") + " left. Next: " + next.label.toLowerCase() + ".")),
-          h("a.btn.primary", { href: next.href }, next.label)),
+          next.key === "publish" ? pubBtn("btn.primary") : h("a.btn.primary", { href: next.href }, next.label)),
         h("ol.setup-list", list.map(function (c) {
+          if (c.key === "publish" && !c.done) {      // publishing happens right here (there's no header button)
+            return h("li.pub-step", h("div.pub-row",
+              h("span.tick"), h("span.grow", { title: "Puts your approved answers live in chat and on calls" }, c.label),
+              pubBtn("btn.sm.primary", "Publish")));
+          }
           return h("li", { class: c.done ? "done" : "" },
             h("a", { href: c.href },
               h("span.tick", c.done ? icon("check", 14) : null),
@@ -1905,6 +1918,7 @@
     var addBtn = h("button.btn.primary", { type: "button", onclick: function () { clear(addBox).appendChild(answerForm(null, load, function () { clear(addBox); })); } }, "Add an answer");
     main.appendChild(h("div",
       header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Answers that only repeat facts you set in your profile (like your office hours) are approved automatically; the rest wait for you.", [approveAll, addBtn]),
+      publishBanner(function () { route(); }),
       addBox, tabs, list));
 
     skFill(list, skAnswers());
@@ -5783,7 +5797,9 @@
   }
 
   // ---------- Publish ----------
-  function publish(btn, force) {
+  /** Publishing lives in the dashboard (Overview's setup step, and the "changes not published" banner), not the header.
+   *  after(): called once something was published, so the page showing the button can redraw. */
+  function publish(btn, force, after) {
     busy(btn, api("POST", "/api/admin/publish", { force: force }).then(function (res) {
       var ev = res.eval || {}, body = clear(document.getElementById("dialog-body"));
       var dlg = document.getElementById("dialog");
@@ -5809,10 +5825,10 @@
       }
       if (res.audio_job_id) body.appendChild(h("p.muted.small", "Recording voice answers in the background."));
       body.appendChild(h("div.row.end",
-        !res.published ? h("button.btn.danger", { type: "button", onclick: function (e) { dlg.close(); publish(btn, true); } }, "Publish anyway") : null,
+        !res.published ? h("button.btn.danger", { type: "button", onclick: function (e) { dlg.close(); publish(btn, true, after); } }, "Publish anyway") : null,
         h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); } }, "OK")));
       dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
-      refreshMe();
+      refreshMe().then(function () { if (res.published && after) after(); });
     }));
   }
 
