@@ -148,8 +148,15 @@ def _watermarker():
         return _marker or None
 
 
+def clear_cache():
+    """Clear in-memory voice metadata cache."""
+    with _lock:
+        _voices.clear()
+
+
 def warm():
     """Pre-warm both engines."""
+    clear_cache()
     cfg = platform_settings()
     if f5_clone.available():
         f5_clone.warm(cfg["device"])
@@ -517,10 +524,20 @@ def synthesize(clone_id, text, speed=1.0):
             log.warning(f"F5-TTS synthesis failed, falling back to OpenVoice: {e}")
 
     # Route 2: OpenVoice v2 + Kokoro (Refined Timbre Converter)
-    base_voice = meta.get("base") or "bf_emma"
+    base_voice = meta.get("base")
+    gender = meta.get("gender")
+    if not base_voice or (gender == "male" and base_voice.startswith(("af_", "bf_"))):
+        base_voice = "bm_george"
+    elif not base_voice or (gender == "female" and base_voice.startswith(("am_", "bm_"))):
+        base_voice = "bf_emma"
+
     base_audio = sf.read(io.BytesIO(tts.synthesize(text, tts.spec(base_voice, speed))), dtype="float32")[0]
-    y_conv = _convert(_resample(base_audio, OUT_SR, SR), meta["base_se"], meta["se"], tau=cfg["openvoice_tau"])
+    base_se = _base_embedding(base_voice)
+    y_conv = _convert(_resample(base_audio, OUT_SR, SR), base_se, meta["se"], tau=cfg["openvoice_tau"])
     y = _resample(y_conv, SR, OUT_SR)
+
+    # Trim dead air so speech begins immediately (<30ms pad)
+    y = f5_clone.trim_silence_edges(y, sample_rate=OUT_SR, threshold=0.008, pad_ms=25)
 
     marker = _watermarker()
     if marker is not None:

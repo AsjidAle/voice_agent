@@ -12,6 +12,7 @@ import hashlib
 import random
 import re
 import threading
+import time
 import traceback
 from datetime import timedelta
 
@@ -283,8 +284,15 @@ async def preview(tenant=Depends(tenant_for_admin)):
         raise HTTPException(409, "Your voice isn't ready yet.")
     voice = tts.spec(f"clone:{doc['_id']}", tenant.get("voice_speed") or 1.0)
     text = voice_settings.greeting_text(tenant)
+    path = tts.media_path(tenant["_id"], voice, text)
+    if path.exists():
+        try:
+            path.unlink()
+        except Exception:
+            pass
     url = await run_in_threadpool(tts.save, tenant["_id"], voice, text)
-    return {"text": text, "url": url}
+    ts = int(time.time() * 1000)
+    return {"text": text, "url": f"{url}?_t={ts}"}
 
 
 @router.delete("/api/admin/voice/clone")

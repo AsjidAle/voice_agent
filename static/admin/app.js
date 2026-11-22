@@ -3526,7 +3526,6 @@
     }
     function cloneUrl() {
       var k = "clone:" + (clone.id || "");
-      if (previews[k]) return previews[k].url;
       return api("POST", "/api/admin/voice/clone/preview").then(function (r) { previews[k] = r; return r.url; });
     }
     function sampleFor(id) {

@@ -103,49 +103,113 @@ def warm(device="auto"):
             log.warning(f"Failed to pre-warm F5-TTS: {e}")
 
 
-def first_sentence(text):
-    """Extract first complete sentence for tight reference conditioning."""
-    s = (text or "").strip()
-    m = re.search(r"^([^.!?]+[.!?])", s)
-    if m:
-        return m.group(1).strip()
-    words = s.split()
-    return " ".join(words[:14]) + "."
+def _resample_audio(data, sr_in, sr_out):
+    """Resample float32 audio array to target sample rate."""
+    if sr_in == sr_out:
+        return data
+    try:
+        import soxr
+        return soxr.resample(data, sr_in, sr_out)
+    except Exception:
+        pass
+    try:
+        from scipy import signal
+        num_samples = int(len(data) * sr_out / sr_in)
+        return signal.resample(data, num_samples).astype(np.float32)
+    except Exception:
+        pass
+    return data
 
 
-def get_aligned_ref(ref_audio_path, ref_text):
-    """Ensure reference audio and text match 1-to-1 (approx 4-7 seconds).
+def get_aligned_ref(ref_audio_path, ref_text=None):
+    """Ensure reference audio and text match 1-to-1 (approx 4.5-6.5 seconds).
     
     F5-TTS requires exact word alignment between ref_text and ref_audio.
-    Passing a 60-second audio with a 100-word paragraph causes DiT duration
-    mismatch, hallucinated pauses, and replay delay.
+    Passing an unaligned or mismatched text causes DiT duration distortion,
+    hallucinated pauses, and prolonged silence gaps before playback.
     """
     ref_p = Path(ref_audio_path)
     clip_p = ref_p.parent / "f5_ref_clip.wav"
-    first_sent = first_sentence(ref_text)
+    text_p = ref_p.parent / "f5_ref_text.txt"
 
-    if clip_p.exists():
-        return str(clip_p), first_sent
+    # Fast path: already generated and cached
+    if clip_p.exists() and text_p.exists():
+        try:
+            cached_txt = text_p.read_text(encoding="utf-8").strip()
+            if len(cached_txt) >= 8:
+                return str(clip_p), cached_txt
+        except Exception:
+            pass
 
     try:
         data, sr = sf.read(str(ref_p), dtype="float32")
-        # Slicing the first 6.5s captures the first sentence with high quality
-        dur_samples = min(len(data), int(6.5 * sr))
-        clip = data[:dur_samples].copy()
-        # Smooth boundaries (10ms fade in/out)
-        fade = int(0.01 * sr)
-        if len(clip) > 2 * fade:
-            clip[:fade] *= np.linspace(0, 1, fade, dtype=np.float32)
-            clip[-fade:] *= np.linspace(1, 0, fade, dtype=np.float32)
-        sf.write(str(clip_p), clip, sr, format="WAV", subtype="PCM_16")
-        return str(clip_p), first_sent
     except Exception as e:
-        log.warning(f"Failed to create aligned ref clip, using full audio: {e}")
-        return str(ref_audio_path), first_sent
+        log.warning(f"Could not read reference audio {ref_p}: {e}")
+        return str(ref_audio_path), (ref_text or "Hello.").strip()
+
+    if sr != 24000:
+        data = _resample_audio(data, sr, 24000)
+        sr = 24000
+
+    # Find the best natural pause between 4.5s and 6.5s to cut cleanly
+    min_samples = int(4.5 * sr)
+    max_samples = min(len(data), int(6.5 * sr))
+
+    if len(data) <= max_samples:
+        split_sample = len(data)
+    else:
+        # Search for minimum energy window (natural silence / breath between words)
+        win = int(0.05 * sr)  # 50ms window
+        sub = data[min_samples:max_samples]
+        if len(sub) > win:
+            rms = [np.sqrt(np.mean(sub[i:i+win]**2) + 1e-12) for i in range(0, len(sub) - win, win)]
+            min_win_idx = int(np.argmin(rms))
+            split_sample = min_samples + (min_win_idx * win) + (win // 2)
+        else:
+            split_sample = max_samples
+
+    clip = data[:split_sample].copy()
+
+    # Apply gentle fade-in (10ms) and fade-out (20ms) so there are no clicks
+    fade_in = int(0.010 * sr)
+    fade_out = int(0.020 * sr)
+    if len(clip) > fade_in + fade_out:
+        clip[:fade_in] *= np.linspace(0, 1, fade_in, dtype=np.float32)
+        clip[-fade_out:] *= np.linspace(1, 0, fade_out, dtype=np.float32)
+
+    # Save reference clip
+    sf.write(str(clip_p), clip, sr, format="WAV", subtype="PCM_16")
+
+    # Transcribe the exact audio clip using our fast local STT
+    buf = io.BytesIO()
+    sf.write(buf, clip, sr, format="WAV")
+    transcribed = ""
+    try:
+        from . import stt
+        transcribed = stt.transcribe(buf.getvalue(), "audio/wav")
+    except Exception as e:
+        log.warning(f"STT transcription failed for ref clip: {e}")
+
+    # Fallback to ref_text prefix if STT returned empty or failed
+    if not transcribed or len(transcribed.split()) < 3:
+        s = (ref_text or "").strip()
+        words = s.split()
+        transcribed = " ".join(words[:16])
+
+    transcribed = transcribed.strip()
+    if transcribed and not transcribed.endswith((".", "!", "?")):
+        transcribed += "."
+
+    try:
+        text_p.write_text(transcribed, encoding="utf-8")
+    except Exception as e:
+        log.warning(f"Failed to write f5_ref_text.txt: {e}")
+
+    return str(clip_p), transcribed
 
 
-def trim_silence_edges(wav, sample_rate=24000, threshold=0.005, pad_ms=25):
-    """Strip dead air at start/end so replay begins immediately."""
+def trim_silence_edges(wav, sample_rate=24000, threshold=0.008, pad_ms=25):
+    """Strip dead air at start/end so replay begins immediately (<30ms pad)."""
     pad = int(pad_ms * sample_rate / 1000)
     if len(wav) < pad * 2:
         return wav
@@ -178,27 +242,23 @@ def synthesize(ref_audio_path, ref_text, gen_text, speed=1.0, device="auto", nfe
 
     aligned_audio, aligned_text = get_aligned_ref(ref_audio_path, ref_text)
 
+    # Use fixed 31-bit seed to prevent Python's PYTHONHASHSEED overflow crash
     wav, sr, _ = model.infer(
         ref_file=str(aligned_audio),
         ref_text=aligned_text,
         gen_text=gen_text,
         nfe_step=nfe,
         speed=float(speed or 1.0),
-        remove_silence=True,
+        remove_silence=False,
+        seed=42,
     )
 
     wav = np.asarray(wav, dtype=np.float32)
     if sr != 24000:
-        try:
-            import soxr
-            wav = soxr.resample(wav, sr, 24000)
-        except Exception:
-            from scipy import signal
-            num_samples = int(len(wav) * 24000 / sr)
-            wav = signal.resample(wav, num_samples).astype(np.float32)
+        wav = _resample_audio(wav, sr, 24000)
 
     # Trim leading and trailing dead air for immediate replay
-    wav = trim_silence_edges(wav, sample_rate=24000)
+    wav = trim_silence_edges(wav, sample_rate=24000, threshold=0.008, pad_ms=25)
     wav = np.clip(wav, -1.0, 1.0)
     buf = io.BytesIO()
     sf.write(buf, wav, 24000, format="WAV", subtype="PCM_16")

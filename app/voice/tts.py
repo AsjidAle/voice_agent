@@ -165,6 +165,13 @@ def save(tenant_id, voice, text):
     """Synthesize unless already on disk, reusing cached sentences. -> url."""
     path = media_path(tenant_id, voice, text)
     if not path.exists():
+        vid, _ = parse_spec(voice)
+        # Cloned voices (F5-TTS / flow-matching) synthesize full text cohesively in a single pass
+        # without awkward silence gaps or multi-step batching between sentences.
+        if vid.startswith(CLONE):
+            _write(path, synthesize(text, voice))
+            return url_for(tenant_id, voice, text)
+
         parts = [s for s in _SENTENCE.split(text.strip()) if s.strip()]
         if len(parts) <= 1:
             _write(path, synthesize(text, voice))
