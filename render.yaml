@@ -54,7 +54,7 @@ services:
         sync: false
       - key: BREVO_API_KEY            # xkeysib-... (Brevo > SMTP & API > API keys); Render's free plan blocks mail ports
         sync: false
-      - key: SMTP_FROM                # a sender address verified in Brevo, e.g. hello@yourdomain.com
+      - key: SMTP_FROM                # a sender address verified in Brevo, e.g. hello@reyoz.com
         sync: false
       # payments (docs/payment-failover/README.md): set up Paddle and Polar both, pick one in the platform admin
       - key: PADDLE_ENV               # sandbox | live

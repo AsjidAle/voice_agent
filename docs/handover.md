@@ -91,7 +91,7 @@ everything else works as before.
    ```
    TWILIO_ACCOUNT_SID=AC...
    TWILIO_AUTH_TOKEN=...
-   PUBLIC_URL=https://agent.example.com   # must be the exact public https address Twilio calls
+   PUBLIC_URL=https://reyoz.com   # must be the exact public https address Twilio calls
    ```
    `PUBLIC_URL` matters: signatures are checked against it, and the stream URL is built from it
    (`wss://`). If the proxy (Caddy or nginx) doesn't pass WebSockets on `/api/twilio/stream/`, enable it.
@@ -100,8 +100,8 @@ everything else works as before.
      Approval can take 1 to 3 working days.
    - US local numbers need no bundle for voice.
 4. **Point the number at us:** Console → the number → Voice configuration:
-   - "A call comes in": **Webhook**, `POST`, `https://agent.example.com/api/twilio/voice`
-   - "Call status changes": `https://agent.example.com/api/twilio/status`
+   - "A call comes in": **Webhook**, `POST`, `https://reyoz.com/api/twilio/voice`
+   - "Call status changes": `https://reyoz.com/api/twilio/status`
 
    Both URLs are returned by `GET /api/admin/telephony` (`webhook_url`, `status_callback_url`). The
    same webhook serves every business: the business is found by the number that was called (`To`).

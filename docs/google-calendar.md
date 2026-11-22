@@ -69,10 +69,10 @@ To allow users to click **"Connect Google Calendar"**, you need to create OAuth 
 3. Under **Application type**, select **Web application**.
 4. Set the **Name**: `Voice Agent Web Client`.
 5. Under **Authorized JavaScript origins**, click **+ Add URI** and enter:
-   - For Production: `https://yourdomain.com` (your live site domain, e.g. `https://reyoz.com`)
+   - For Production: `https://reyoz.com`
    - For Local Testing: `http://localhost:3200`
 6. Under **Authorized redirect URIs**, click **+ Add URI** and enter:
-   - For Production: `https://yourdomain.com/api/admin/calendar/google/callback`
+   - For Production: `https://reyoz.com/api/admin/calendar/google/callback`
    - For Local Testing: `http://localhost:3200/api/admin/calendar/google/callback`
 7. Click **Create**.
 8. A modal will pop up showing your **Client ID** and **Client Secret**.
@@ -93,7 +93,7 @@ GOOGLE_CLIENT_SECRET=GOCSPX-your-google-client-secret
 Make sure `PUBLIC_URL` is configured to match your public host:
 ```bash
 # Production:
-PUBLIC_URL=https://yourdomain.com
+PUBLIC_URL=https://reyoz.com
 
 # Local dev:
 PUBLIC_URL=http://localhost:3200

@@ -69,7 +69,7 @@ The Answer Bank only accepts a match when the visitor's specific terms (conserva
 The checks add no measurable latency: chat replies still take about 22 ms on the server. For production, set:
 
 ```bash
-PUBLIC_URL=https://agent.yourdomain.com   # turns DEV_MODE off: no localhost, no public sign-up
+PUBLIC_URL=https://reyoz.com   # turns DEV_MODE off: no localhost, no public sign-up
 ADMIN_BOOTSTRAP_TOKEN=<random>            # code needed to create a business
 SESSION_SECRET=<random 48+ chars>         # same value on every app server
 TRUST_PROXY=1                             # behind Caddy/nginx, so rate limits see the real client IP

@@ -225,12 +225,12 @@ scripts/download_models.sh            # only fetches what's missing
 1. Use a CPU server in your customers' region, for example 16 vCPU / 32 GB, dedicated. Sizing is in the README.
 2. Put **Caddy** in front for HTTPS. Browsers only allow the microphone on HTTPS pages.
    ```
-   agent.yourdomain.com {
+   reyoz.com {
        reverse_proxy 127.0.0.1:3200
    }
    ```
 3. In `.env`, set:
-   - `PUBLIC_URL=https://agent.yourdomain.com`. This also switches off development mode.
+   - `PUBLIC_URL=https://reyoz.com`. This also switches off development mode.
    - `SESSION_SECRET` and `ADMIN_BOOTSTRAP_TOKEN`: long random strings, from `openssl rand -hex 32`.
    - `TRUST_PROXY=1`.
    - `MONGO_URI` pointing at a MongoDB with authentication enabled.
