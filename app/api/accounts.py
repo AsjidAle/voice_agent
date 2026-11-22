@@ -177,6 +177,7 @@ def forgot_password(body: ForgotIn, request: Request, background_tasks: Backgrou
             "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
             f"{config.BRAND_NAME}",
             html=email_template.password_reset(name, u["email"], link, RESET_MINUTES),
+            kind="account",
         )
     return {"ok": True}
 

@@ -240,6 +240,7 @@ def issue(c, tenant_ids, user_id, message=""):
         for email in emails or [None]:
             notify.send(t, "email", email, "A discount for your AI receptionist", body,
                         html=email_template.discount(t.get("name") or "your business", c["code"], c.get("description") or describe(c),
-                                                     f"{config.PUBLIC_URL}/dashboard#/billing", (message or "").strip() or None))
+                                                     f"{config.PUBLIC_URL}/dashboard#/billing", (message or "").strip() or None),
+                        kind="account")
             sent += 1
     return tenant_ids, sent

@@ -180,7 +180,7 @@ def dispatch_email_code(u, tenant_id, code):
         notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
                     f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
                     f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
-                    f"{config.BRAND_NAME}", html=email_template.verification(name, code, CODE_MINUTES))
+                    f"{config.BRAND_NAME}", html=email_template.verification(name, code, CODE_MINUTES), kind="account")
     except Exception as e:
         import logging
         logging.getLogger(__name__).exception("Failed to dispatch verification email to %s: %s", u.get("email"), e)

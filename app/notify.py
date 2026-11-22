@@ -13,8 +13,13 @@ own process (`python -m app.notify`, with MAIL_WORKER=external on the web app). 
 at once: each message is claimed atomically, and a claim left behind by a worker that died expires.
 
 Email goes out through Brevo's HTTPS API when BREVO_API_KEY is set (works on hosts that block mail
-ports, such as Render's free plan), otherwise through SMTP_URL. With neither, and for SMS (not wired
-yet), the message is stored as "logged" and printed, so the dashboard shows it either way."""
+ports, such as Render's free plan), otherwise through SMTP_URL. With RESEND_API_KEY set too, there are two
+services, chosen by the kind of message:
+    kind="account" (sign-up codes, password resets, offers to owners): Brevo first, Resend if Brevo fails
+    kind="alert"   (everything else: leads, call messages, hand-overs): Resend first, Brevo if Resend fails
+So one service hitting its daily limit or going down never stops the other kind of email. With no mail
+service, and for SMS (not wired yet), the message is stored as "logged" and printed, so the dashboard shows
+it either way."""
 import os
 import re
 import smtplib
@@ -45,17 +50,19 @@ class Permanent(Exception):
 
 
 def mail_on():
-    return bool(config.BREVO_API_KEY or config.SMTP_URL)
+    return bool(config.BREVO_API_KEY or config.SMTP_URL or config.RESEND_API_KEY)
 
 
 # ---------- publishing (called from requests: never blocks on the mail service) ----------
 
-def send(tenant, channel, to, subject, body, html=None):
+def send(tenant, channel, to, subject, body, html=None, kind="alert"):
     """Queue a message and return its outbox id straight away. `html`: the email's own design
-    (app/email_template.py); without one, the plain text is laid out in the standard design."""
+    (app/email_template.py); without one, the plain text is laid out in the standard design.
+    `kind`: "account" for sign-up codes, password resets and messages to account owners, else "alert"."""
     now = db.now()
     doc = {"_id": db.new_id("ob"), "tenant_id": tenant["_id"], "channel": channel, "to": to,
-           "subject": subject, "body": body, "status": "logged", "at": now}
+           "subject": subject, "body": body, "status": "logged", "at": now,
+           "kind": "account" if kind == "account" else "alert"}
     if html and channel == "email":
         doc["html"] = html
     if channel == "email" and to and mail_on():
@@ -80,9 +87,32 @@ def _claim():
         sort=[("next_at", 1)], return_document=ReturnDocument.AFTER)
 
 
+def _services(kind):
+    """-> [(name, send function)] in the order to try them for this kind of message."""
+    main = [("brevo", _brevo)] if config.BREVO_API_KEY else [("smtp", _smtp)] if config.SMTP_URL else []
+    extra = [("resend", _resend)] if config.RESEND_API_KEY else []
+    return extra + main if kind == "alert" else main + extra
+
+
+def _send_any(doc):
+    """Try each service in turn. -> the name of the one that sent it. Raises Permanent only if every
+    service refused it for good (e.g. a bad address); otherwise the last error, to retry later."""
+    errors, permanent = [], True
+    for name, fn in _services(doc.get("kind", "alert")):
+        try:
+            fn(doc["to"], doc["subject"], doc["body"], doc.get("html"))
+            return name
+        except Exception as e:      # noqa: BLE001 - try the next service
+            errors.append(f"{name}: {e}")
+            permanent = permanent and isinstance(e, Permanent)
+    if not errors:
+        raise Permanent("No mail service is set up")
+    raise (Permanent if permanent else RuntimeError)(" | ".join(errors))
+
+
 def _deliver(doc):
     try:
-        (_brevo if config.BREVO_API_KEY else _smtp)(doc["to"], doc["subject"], doc["body"], doc.get("html"))
+        via = _send_any(doc)
     except Exception as e:      # noqa: BLE001 - whatever happens, the message must not stay "sending"
         attempts = doc.get("attempts", 1)
         final = isinstance(e, Permanent) or attempts >= MAX_ATTEMPTS
@@ -94,7 +124,7 @@ def _deliver(doc):
         print(f"[mail] {'FAILED' if final else 'retry later'} (attempt {attempts}) to={doc['to']} | {subject} | {e}")
         return False
     db.outbox.update_one({"_id": doc["_id"], "status": "sending"},
-                         {"$set": {"status": "sent", "sent_at": db.now(), "lease_until": None}, "$unset": {"error": ""}})
+                         {"$set": {"status": "sent", "sent_at": db.now(), "lease_until": None, "via": via}, "$unset": {"error": ""}})
     return True
 
 
@@ -178,8 +208,21 @@ def _brevo(to, subject, body, html=None):
         raise (Permanent if 400 <= r.status_code < 500 and r.status_code != 429 else RuntimeError)(err)
 
 
+def _resend(to, subject, body, html=None):
+    payload = {"from": formataddr((config.BRAND_NAME, config.RESEND_FROM)), "to": [to], "subject": subject,
+               "text": body, "html": html or email_template.render(subject, body)}
+    if config.SUPPORT_EMAIL:
+        payload["reply_to"] = config.SUPPORT_EMAIL      # replies reach a real inbox, not the sending subdomain
+    r = httpx.post("https://api.resend.com/emails", json=payload, timeout=15,
+                   headers={"Authorization": f"Bearer {config.RESEND_API_KEY}"})
+    if r.status_code >= 300:
+        err = f"Resend {r.status_code}: {r.text[:300]}"
+        # 429: sending too fast or the daily/monthly allowance used up; 5xx: their side. Both worth retrying.
+        raise (Permanent if 400 <= r.status_code < 500 and r.status_code != 429 else RuntimeError)(err)
+
+
 if __name__ == "__main__":      # a separate worker process: python -m app.notify
-    print(f"[mail] worker started ({'Brevo API' if config.BREVO_API_KEY else 'SMTP' if config.SMTP_URL else 'no mail service set'})")
+    print(f"[mail] worker started ({', '.join(n for n, _ in _services('account')) or 'no mail service set'})")
     try:
         run_forever()
     except KeyboardInterrupt:
