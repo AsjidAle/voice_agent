@@ -2143,3 +2143,5 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .feed-how summary { cursor: pointer; padding: 10px 14px; font-weight: 600; font-size: 14px; }
 .feed-how ol { margin: 0; padding: 0 16px 12px 34px; color: var(--mut); }
 .feed-how li { margin: 4px 0; }
+.gcal-item .btn.gcal-disc { color: var(--bad); padding: 4px 10px; font-weight: 600; }
+.gcal-item .btn.gcal-disc:hover { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); }

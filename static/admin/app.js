@@ -3187,10 +3187,10 @@
         h("div.gcal-top",
           h("span.gcal-pos", h("b", String(i + 1)), ordinal[i] || (i + 1) + "th"),
           state, h("span.grow"),
-          h("button.icon-btn.rm", { type: "button", title: "Remove", "aria-label": "Remove " + x.label, onclick: function (e) {
-            if (!confirm("Remove " + x.label + "? Bookings already in it stay there; new bookings won't go into it.")) return;
-            busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (c2) { toast("Removed"); set(c2); }));
-          } }, icon("x", 16))),
+          h("button.btn.sm.ghost.gcal-disc", { type: "button", "aria-label": "Disconnect " + x.label, onclick: function (e) {
+            if (!confirm("Disconnect " + x.label + "? Bookings already in it stay there; new bookings won't go into it.")) return;
+            busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (c2) { toast(x.label + " disconnected"); set(c2); }));
+          } }, "Disconnect")),
         h("label.gcal-namebox", h("span.gcal-cap", "Name"), h("span.gcal-edit", nameIn, icon("edit", 14))),
         h("p.small.muted.gcal-email", { title: "The Google account this calendar belongs to" }, x.email || "Google account"),
         x.error ? h("p.small.bad-text.gcal-note", x.error) : null,
