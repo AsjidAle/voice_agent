@@ -113,6 +113,9 @@ _ADMIN_CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-i
               "base-uri 'none'; form-action 'self'; object-src 'none'")
 
 
+# the platform admin also previews emails, whose images live on other sites (YouTube thumbnails, websites)
+_PLATFORM_CSP = _ADMIN_CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https:")
+
 # /pay: the admin policy plus Paddle.js and its checkout frame
 _PAY_CSP = ("default-src 'self'; script-src 'self' https://cdn.paddle.com https://*.paddle.com; "
             "style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: https://*.paddle.com; "
@@ -133,7 +136,8 @@ class SecurityHeaders:
         if self.https:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         if path == "/" or path.startswith(("/admin", "/platform", "/app/", "/login", "/signup", "/reset", "/dashboard")):
-            extra += [(b"content-security-policy", _ADMIN_CSP.encode()), (b"x-frame-options", b"DENY"),
+            extra += [(b"content-security-policy", (_PLATFORM_CSP if path.startswith("/platform") else _ADMIN_CSP).encode()),
+                      (b"x-frame-options", b"DENY"),
                       (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()")]
             if path != "/":   # the landing page sets its own short public cache (app/api/landing.py)
                 # revalidate every load (cheap 304 via ETag) so an update is never hidden by a stale cache

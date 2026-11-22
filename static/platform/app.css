@@ -306,3 +306,22 @@ li.bad .sys-ic { background: var(--bad-bg); color: var(--bad); }
 .pw-toggle:active { transform: translateY(-50%) scale(0.92); }
 .pw-wrap input:disabled ~ .pw-toggle { opacity: .5; pointer-events: none; }
 
+
+/* ---------- Email (campaigns, templates, inbox) ---------- */
+.em-tabs { margin-bottom: 14px; flex-wrap: wrap; }
+.em-filters select, .em-filters .rs { width: auto; min-width: 170px; flex: 0 0 auto; }
+.em-filters .search { flex: 1 1 260px; }
+.em-usage { gap: 6px; flex-wrap: wrap; }
+.em-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.em-prev { position: sticky; top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.em-frame { width: 100%; border: 1px solid var(--line); border-radius: 12px; background: #fff; display: block; margin: 0 auto; transition: width .2s ease; }
+.em-frame.mobile { width: 380px; max-width: 100%; }
+.em-block { margin-bottom: 10px; }
+.em-block .spread { margin-bottom: 8px; }
+.em-add { flex-wrap: wrap; gap: 6px; }
+.em-filters { flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.em-kpis { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; margin: 6px 0 16px; }
+.em-kpi { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.em-kpi b { font-size: 20px; }
+.em-pre { white-space: pre-wrap; word-break: break-word; font: 13px/1.5 ui-monospace, Menlo, monospace; background: var(--info-bg); padding: 12px; border-radius: 10px; max-height: 60vh; overflow: auto; }
+@media (max-width: 980px) { .em-split { grid-template-columns: 1fr; } .em-prev { position: static; } }

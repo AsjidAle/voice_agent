@@ -163,7 +163,8 @@ from .api import landing
 from .api import accounts as accounts_api
 from .api import billing as billing_api
 from .api import platform as platform_api
-from . import accounts, billing, demo, notify
+from .api import mail as mail_api
+from . import accounts, billing, demo, mailer, notify
 from .voice import call as call_routes
 from .voice import routes as voice_routes
 from .api import handover as handover_api
@@ -201,9 +202,11 @@ async def lifespan(_app):
     voice_routes.start_warm()
     voice_routes.start_private_sweeper()   # personal reply audio is deleted after a day
     notify.start()     # the mail worker: emails are sent here, never inside a request
+    mailer.start()     # campaigns and one-off emails from the platform admin (app/mailer.py)
     indexnow.submit_in_background()   # tell Bing & co. about changed pages
     yield
     notify.stop()
+    mailer.stop()
 
 
 app = FastAPI(title="Voice Agent", lifespan=lifespan)
@@ -230,6 +233,7 @@ app.include_router(telephony_api.router)
 app.include_router(twilio_routes.router)
 app.include_router(billing_api.router)
 app.include_router(platform_api.router)
+app.include_router(mail_api.router)
 app.include_router(pages.router)
 app.include_router(guides.router)
 app.include_router(indexnow.router)

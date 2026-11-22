@@ -72,3 +72,82 @@ RESEND_FROM=notify@reyoz.com
 ```
 
 Without `RESEND_API_KEY`, everything goes through Brevo as before.
+
+---
+
+## Platform admin › Email (campaigns, one-off emails, templates, inbox)
+
+`/platform/#/email`, for platform admins only. Code: `app/mailer.py`, `app/api/mail.py`.
+
+| Tab | What it does |
+| :--- | :--- |
+| Campaigns | Send a template to contacts with chosen tags, through Brevo or Resend, at most N a day (warm-up). Pause, resume, cancel; see sent, delivered, opened, clicked, replied, bounced and spam reports. |
+| Send email | A one-off email to up to 50 addresses: write it there or use a template. |
+| Templates | Design emails from blocks (heading, text, image, button, video, divider, space) or paste your own HTML. Live preview on desktop and phone, test sends. `{{first_name\|there}}`, `{{name}}`, `{{business}}`, `{{email}}` personalise it. |
+| Contacts | Add or import (CSV: email, name, business, tags). Unsubscribed, bounced and spam-reporting addresses are never emailed again, even if imported again. |
+| Sent | Every campaign and one-off email with its status and events, plus the app's own emails (codes hidden). "Send again" on any of them. |
+| Inbox | A copy of mail received at your @reyoz.com addresses, with Reply. Images are blocked until you choose to show them. |
+| Settings | From addresses, footer, daily limits per service, connection status and the addresses to paste below. |
+
+Data lives in the database, so production has its own templates and contacts: create them in the production admin.
+
+**Limits.** Campaigns and one-off emails share each service's free allowance with the app's own emails. The defaults (Brevo
+250 a day, Resend 80) leave room for sign-up codes and lead alerts. Over the limit, emails wait until the next day.
+
+**Video.** No major email app plays video inside an email. A video block shows a picture (YouTube links get their thumbnail
+automatically) that opens the video.
+
+**Cold emails.** Every campaign email has an unsubscribe link and one-click unsubscribe headers (Gmail and Yahoo require them
+for bulk senders). In the UK you may email companies without consent if you offer an opt-out, but sole traders and
+partnerships count as individuals and need consent first. Start new campaigns at 20–50 a day and raise slowly.
+
+### Production settings (Render › Environment)
+
+```bash
+RESEND_WEBHOOK_SECRET=whsec_...     # Resend › Webhooks › your endpoint › Signing secret
+BREVO_WEBHOOK_TOKEN=...             # any long random string: openssl rand -hex 24
+INBOUND_EMAIL_SECRET=...            # another long random string, also set in the Cloudflare worker
+# Images in emails on Cloudflare R2 (optional; without them images are kept on the server and in the database)
+R2_ACCOUNT_ID=...
+R2_ACCESS_KEY_ID=...
+R2_SECRET_ACCESS_KEY=...
+R2_BUCKET=reyoz-media
+R2_PUBLIC_URL=https://media.reyoz.com
+```
+
+### Delivery events (delivered, opened, clicked, bounced, spam reports)
+
+- **Resend:** Webhooks › Add endpoint › `https://reyoz.com/api/mail/webhooks/resend`. Events: `email.delivered`,
+  `email.opened`, `email.clicked`, `email.bounced`, `email.complained`, `email.delivery_delayed`. Copy the signing
+  secret into `RESEND_WEBHOOK_SECRET`.
+- **Brevo:** Transactional › Settings › Webhook › `https://reyoz.com/api/mail/webhooks/brevo/<BREVO_WEBHOOK_TOKEN>`. Events:
+  delivered, opened, clicked, hard bounce, soft bounce, spam, blocked, invalid email, unsubscribed.
+
+Bounces and spam reports mark the contact so they're never emailed again.
+
+### Received mail in the admin (Cloudflare Email Worker)
+
+Email Routing keeps delivering to Gmail exactly as now; a small worker also posts a copy to the admin.
+
+1. Cloudflare › Workers & Pages › Create › Worker, name it `reyoz-inbound`, and replace its code with
+   [`deploy/cloudflare/inbound-email-worker.js`](../deploy/cloudflare/inbound-email-worker.js). Deploy.
+2. Its Settings › Variables and Secrets:
+   - `INBOUND_URL` = `https://reyoz.com/api/mail/inbound`
+   - `INBOUND_EMAIL_SECRET` (type Secret) = the same value as on Render
+   - `FORWARD_TO` = the Gmail address mail goes to now (it must stay a verified destination in Email Routing)
+   - optional `FORWARD_ROUTES` = `{"billing@reyoz.com": "other@example.com"}` for different destinations per address
+3. reyoz.com › Email › Email Routing › Routing rules: for each address (and the catch-all), Edit › Action
+   **Send to a Worker** › `reyoz-inbound`. Add `news@reyoz.com` too if you send campaigns from it, so replies arrive.
+4. Send a test email to hello@reyoz.com: it should reach Gmail and appear in Email › Inbox.
+
+Attachments are listed by name; open them in Gmail. If the admin is down, mail still reaches Gmail.
+
+### Images on Cloudflare R2 (10 GB free)
+
+1. R2 › Create bucket `reyoz-media`.
+2. The bucket › Settings › Public access › **Custom domain** › `media.reyoz.com` (better for email than the r2.dev address,
+   which Cloudflare rate-limits and spam filters trust less).
+3. R2 › Manage API tokens › Create › **Object Read & Write**, only this bucket. Copy the access key, secret and account id
+   into the `R2_*` settings above.
+
+Uploads made before R2 was set up keep working from the server.

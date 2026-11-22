@@ -338,6 +338,8 @@
     gift: "M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
     card: "M3 6h18v12H3zM3 10h18M7 15h3",
     list: "M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01",
+    mail: "M3 6h18v12H3zM3 7l9 6 9-6",
+    arrow: "M9 6l6 6-6 6",
     logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
     x: "M6 6l12 12M18 6 6 18",
     search: "M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16M21 21l-4.3-4.3",
@@ -547,7 +549,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail };
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -1914,6 +1916,497 @@
       cleanups.push(function () { window.onbeforeunload = null; });
     }
   }
+
+  // ---------- Email: campaigns, one-off emails, templates, contacts, sent log, inbox (app/mailer.py) ----------
+  var EM = "/api/platform/mail";
+  var EM_TABS = [["campaigns", "Campaigns"], ["send", "Send email"], ["templates", "Templates"], ["contacts", "Contacts"],
+    ["sent", "Sent"], ["inbox", "Inbox"], ["settings", "Settings"]];
+  var EM_STATUS = { queued: "info", held: "muted", sending: "info", sent: "ok", delivered: "ok", opened: "ok", clicked: "ok",
+    bounced: "bad", complained: "bad", failed: "bad", skipped: "muted", cancelled: "muted", draft: "muted", paused: "warn", done: "ok",
+    subscribed: "ok", unsubscribed: "muted", logged: "muted", error: "bad" };
+  function emPill(s) { return h("span.hpill." + (EM_STATUS[s] || "info"), humanise(s || "")); }
+  function emDebounce(fn, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, a); }, ms || 400); }; }
+  function emFrame(html, height) {
+    return h("iframe.em-frame", { sandbox: "allow-popups allow-popups-to-escape-sandbox", title: "Email preview",
+      srcdoc: html || "", style: "height:" + (height || 640) + "px" });
+  }
+  function emSeg(opts, cur, on) {
+    var g = h("div.seg", { role: "group" }, opts.map(function (o) {
+      return h("button", { type: "button", "aria-pressed": String(o[0] === cur), "data-v": o[0], onclick: function () {
+        g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === o[0])); }); on(o[0]);
+      } }, o[1]);
+    }));
+    return g;
+  }
+  function emUpload(file) {
+    return fetch(EM + "/images", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": file.type || "application/octet-stream" }, body: file })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(errText(d.detail) || "Upload failed"); return d; }); });
+  }
+
+  function viewEmail(args) {
+    var tab = (args && args[0]) || "campaigns";
+    if (!EM_TABS.some(function (t) { return t[0] === tab; })) tab = "campaigns";
+    var usage = h("div.row.em-usage");
+    main.appendChild(header("Email", "Send campaigns and one-off emails through Brevo or Resend, design templates, and read mail sent to your addresses.", usage));
+    var tabs = filterTabs(EM_TABS, tab, function (t) { location.hash = "#/email/" + t; });
+    tabs.classList.add("em-tabs");
+    var inboxTab = tabs.querySelectorAll("button")[5];
+    if (inboxTab) inboxTab.appendChild(h("span.fcount", { id: "em-unread" }));
+    main.appendChild(tabs);
+    var box = h("div");
+    main.appendChild(box);
+    api("GET", EM + "/overview").then(function (o) {
+      clear(usage);
+      ["brevo", "resend"].forEach(function (p) {
+        var u = o.usage[p];
+        usage.appendChild(h("span.hpill." + (!o.configured[p] ? "muted" : u.today >= u.cap ? "bad" : "info"),
+          humanise(p) + (o.configured[p] ? ": " + u.today + " / " + u.cap + " today" : ": not set up")));
+      });
+      var un = document.getElementById("em-unread");
+      if (un) un.textContent = o.counts.unread ? String(o.counts.unread) : "";
+      EM_VIEWS[tab](box, o, (args || []).slice(1));
+    }).catch(fail);
+  }
+
+  function emSenderSelect(o, value) {
+    var opts = o.settings.senders.map(function (s) { return [s, s]; });
+    if (value && o.settings.senders.indexOf(value) < 0) opts.unshift([value, value]);
+    return select(opts, value || o.settings.senders[0]);
+  }
+  function emProviderSeg(o, cur, on) {
+    var opts = ["brevo", "resend"].filter(function (p) { return o.configured[p]; }).map(function (p) { return [p, humanise(p)]; });
+    if (!opts.length) return h("span.warn-text", "Neither Brevo nor Resend is set up on this server.");
+    if (!opts.some(function (x) { return x[0] === cur; })) { cur = opts[0][0]; on(cur); }
+    return emSeg(opts, cur, on);
+  }
+
+  // ----- templates: block designer with live preview -----
+  var EM_BLOCKS = [["heading", "Heading"], ["text", "Text"], ["image", "Image"], ["button", "Button"], ["video", "Video"], ["divider", "Divider"], ["spacer", "Space"]];
+  function emNewBlock(type) {
+    return { heading: { type: "heading", text: "A headline" }, text: { type: "text", text: "Hi {{first_name|there}},\n\nWrite your message here. **Bold** like this." },
+      image: { type: "image", url: "", alt: "", link: "", width: 100, caption: "" }, button: { type: "button", label: "Find out more", url: "https://reyoz.com" },
+      video: { type: "video", url: "", thumbnail: "", caption: "Watch the demo" }, divider: { type: "divider" }, spacer: { type: "spacer", height: 24 } }[type];
+  }
+
+  function emEditor(t, o, onSave) {
+    t = JSON.parse(JSON.stringify(t));
+    t.mode = t.mode || "blocks"; t.blocks = t.blocks || []; t.html = t.html || "";
+    var wrap = h("div.em-split"), left = h("div.stack"), right = h("div.em-prev");
+    var frameBox = h("div"), subjLine = h("p.small.muted"), width = "desk";
+    var refresh = emDebounce(function () {
+      api("POST", EM + "/preview", Object.assign({}, t, { name: t.name || "Preview" })).then(function (p) {
+        subjLine.textContent = "Subject: " + p.subject;
+        clear(frameBox).appendChild(emFrame(p.html, 760));
+        frameBox.firstChild.classList.toggle("mobile", width === "mobile");
+      }).catch(function (e) { subjLine.textContent = e.message; });
+    }, 450);
+    function changed() { refresh(); }
+
+    var name = input("text", t.name, { placeholder: "e.g. Launch email to roofers" });
+    name.oninput = function () { t.name = name.value; };
+    var subject = input("text", t.subject, { placeholder: "Hi {{first_name|there}}, never miss another call" });
+    subject.oninput = function () { t.subject = subject.value; changed(); };
+    var pre = input("text", t.preheader, { placeholder: "The grey text shown after the subject in the inbox" });
+    pre.oninput = function () { t.preheader = pre.value; changed(); };
+    var label = input("text", t.label, { placeholder: "e.g. News (top-right of the header)" });
+    label.oninput = function () { t.label = label.value; changed(); };
+    var body = h("div.stack");
+    left.appendChild(h("section.card.stack", field("Template name", name), field("Subject", subject, "Personalise with {{first_name|there}}, {{name}}, {{business}}, {{email}}."),
+      h("div.grid2", field("Preview text", pre), field("Header label", label)),
+      h("div.field", h("label", null, "Design"), emSeg([["blocks", "Blocks"], ["html", "Your own HTML"]], t.mode, function (m) { t.mode = m; drawBody(); changed(); }))));
+    left.appendChild(body);
+
+    function blockCard(b, i) {
+      var kids = [];
+      function inp(key, ph, help, type) {
+        var el = type === "area" ? h("textarea", { rows: 5, placeholder: ph || "" }) : input(type || "text", b[key], { placeholder: ph || "" });
+        if (type === "area") el.value = b[key] || "";
+        el.oninput = function () { b[key] = type === "number" ? parseInt(el.value, 10) || 0 : el.value; changed(); };
+        return field(humanise(key === "url" ? (b.type === "video" ? "video address" : b.type === "image" ? "image" : "link") : key), el, help);
+      }
+      if (b.type === "heading") kids.push(inp("text", "A headline"));
+      if (b.type === "text") kids.push(inp("text", "", "A blank line starts a new paragraph. **bold**, links and {{first_name}} work.", "area"));
+      if (b.type === "button") kids.push(h("div.grid2", inp("label"), inp("url", "https://")));
+      if (b.type === "image" || b.type === "video") {
+        var file = h("input", { type: "file", accept: "image/png,image/jpeg,image/gif,image/webp", hidden: true });
+        var key = b.type === "image" ? "url" : "thumbnail";
+        var up = h("button.btn.sm", { type: "button", onclick: function () { file.click(); } }, icon("plus", 14), b.type === "image" ? "Upload image" : "Upload thumbnail");
+        file.onchange = function () {
+          if (!file.files[0]) return;
+          busy(up, emUpload(file.files[0]).then(function (d) { b[key] = d.url; drawBody(); changed(); toast("Image uploaded"); }));
+        };
+        if (b.type === "image") {
+          kids.push(h("div.row", up, file, h("span.small.muted", "or paste the image's address below")), inp("url", "https://… or upload"),
+            h("div.grid2", inp("alt", "What the image shows"), inp("link", "https:// (optional: where a click goes)")),
+            h("div.grid2", inp("caption", "Optional"), inp("width", "100", "Percent of the email's width (20–100).", "number")));
+        } else {
+          kids.push(inp("url", "https://www.youtube.com/watch?v=… or your website", "Email apps can't play video: we show a picture that opens the video. YouTube links get their thumbnail automatically."),
+            h("div.row", up, file, h("span.small.muted", "or paste a thumbnail address")), inp("thumbnail", "https:// (optional)"), inp("caption", "Watch the demo"));
+        }
+      }
+      if (b.type === "spacer") kids.push(inp("height", "24", "Pixels (4–120).", "number"));
+      var n = t.blocks.length;
+      return h("section.card.em-block", h("div.spread", h("b", humanise(b.type)), h("div.row",
+        h("button.btn.sm.ghost", { type: "button", disabled: i === 0, "aria-label": "Move up", onclick: function () { t.blocks.splice(i - 1, 0, t.blocks.splice(i, 1)[0]); drawBody(); changed(); } }, "↑"),
+        h("button.btn.sm.ghost", { type: "button", disabled: i === n - 1, "aria-label": "Move down", onclick: function () { t.blocks.splice(i + 1, 0, t.blocks.splice(i, 1)[0]); drawBody(); changed(); } }, "↓"),
+        h("button.btn.sm.ghost", { type: "button", "aria-label": "Remove", onclick: function () { t.blocks.splice(i, 1); drawBody(); changed(); } }, icon("x", 14)))), kids);
+    }
+    function drawBody() {
+      clear(body);
+      if (t.mode === "html") {
+        var ta = h("textarea.mono", { rows: 22, placeholder: "<!doctype html><html>…</html>" }); ta.value = t.html;
+        ta.oninput = function () { t.html = ta.value; changed(); };
+        body.appendChild(h("section.card.stack", field("HTML", ta, "Paste a full email design. {{first_name}} etc. work here too. An unsubscribe line is added at the bottom unless you include {{unsubscribe_url}}.")));
+        return;
+      }
+      t.blocks.forEach(function (b, i) { body.appendChild(blockCard(b, i)); });
+      body.appendChild(h("div.row.em-add", h("span.small.muted", "Add:"), EM_BLOCKS.map(function (bt) {
+        return h("button.btn.sm", { type: "button", onclick: function () { t.blocks.push(emNewBlock(bt[0])); drawBody(); changed(); } }, icon("plus", 13), bt[1]);
+      })));
+    }
+    drawBody();
+
+    // preview side: width toggle, test send
+    var testTo = input("email", "", { placeholder: "you@example.com" }), testProv = (o.configured.resend ? "resend" : "brevo");
+    var testFrom = emSenderSelect(o);
+    var testBtn = h("button.btn", { type: "button", onclick: function () {
+      if (!testTo.value.trim()) return toast("Enter an address to send the test to", true);
+      busy(testBtn, api("POST", EM + "/send", Object.assign({}, t, { name: t.name || "Test", subject: "[Test] " + (t.subject || ""), to: [testTo.value.trim()],
+        provider: testProv, from_email: testFrom.value })).then(function (r) { toast(r.queued ? "Test queued: check the inbox in a minute" : "Not sent: " + (r.skipped[0] || {}).reason); }));
+    } }, "Send test");
+    right.appendChild(h("div.spread", emSeg([["desk", "Desktop"], ["mobile", "Phone"]], width, function (w) { width = w; if (frameBox.firstChild) frameBox.firstChild.classList.toggle("mobile", w === "mobile"); }), subjLine));
+    right.appendChild(frameBox);
+    right.appendChild(h("section.card.stack", h("b", "Send a test"), h("div.grid2", field("To", testTo), field("From", testFrom)),
+      h("div.row", emProviderSeg(o, testProv, function (p) { testProv = p; }), testBtn)));
+    wrap.appendChild(left); wrap.appendChild(right);
+    var save = h("button.btn.primary", { type: "button", onclick: function () { busy(save, onSave(t)); } }, "Save template");
+    refresh();
+    return h("div", wrap, h("div.sticky-save", h("span.small.muted", "Changes show in the preview as you type."), save));
+  }
+
+  function emTemplates(box, o, rest) {
+    if (rest[0]) {
+      var load = rest[0] === "new" ? Promise.resolve({ name: "", subject: "", mode: "blocks",
+        blocks: [emNewBlock("heading"), emNewBlock("text"), emNewBlock("button")] }) : api("GET", EM + "/templates/" + encodeURIComponent(rest[0]));
+      return load.then(function (t) {
+        box.appendChild(h("p", h("a", { href: "#/email/templates" }, "← All templates")));
+        box.appendChild(emEditor(t, o, function (cur) {
+          var req = t._id ? api("PUT", EM + "/templates/" + t._id, cur) : api("POST", EM + "/templates", cur);
+          return req.then(function (saved) { toast("Template saved"); if (!t._id) location.hash = "#/email/templates/" + saved._id; t._id = saved._id; });
+        }));
+      }).catch(fail);
+    }
+    api("GET", EM + "/templates").then(function (d) {
+      box.appendChild(h("div.row", { style: "margin-bottom:12px" }, h("a.btn.primary", { href: "#/email/templates/new" }, icon("plus", 15), "New template")));
+      if (!d.templates.length) return box.appendChild(emptyState("list", "No templates yet", "Design an email once from blocks (text, images, buttons, a video) or your own HTML, then use it for campaigns and one-off emails."));
+      box.appendChild(h("div.card.table-card", table(["Name", "Subject", "Design", "Updated", ""], d.templates.map(function (t) {
+        return { item: t, cells: [h("b", t.name), h("span.small", t.subject || "—"), t.mode === "html" ? "HTML" : "Blocks", ago(t.updated_at),
+          h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+            e.stopPropagation();
+            confirmBox("Delete “" + t.name + "”?", "Campaigns already sent keep their own copy.", "Delete", true).then(function (ok) {
+              if (ok) api("DELETE", EM + "/templates/" + t._id).then(function () { toast("Deleted"); route(); }).catch(fail);
+            });
+          } }, "Delete")] };
+      }), function (t) { location.hash = "#/email/templates/" + t._id; })));
+    }).catch(fail);
+  }
+
+  // ----- contacts -----
+  function emContactDialog(c, after) {
+    c = c || { email: "", name: "", business: "", tags: [], notes: "", status: "subscribed" };
+    var em = input("email", c._id || c.email, { disabled: !!c._id }), nm = input("text", c.name), bz = input("text", c.business),
+      tg = input("text", (c.tags || []).join(", "), { placeholder: "roofers, leeds" }), nt = h("textarea", { rows: 3 });
+    nt.value = c.notes || "";
+    var st = select([["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"]], c.status === "subscribed" || c.status === "unsubscribed" ? c.status : "subscribed");
+    var locked = c.status === "bounced" || c.status === "complained";
+    dialog(c._id ? "Edit contact" : "Add a contact", [field("Email", em), h("div.grid2", field("Name", nm), field("Business", bz)), field("Tags", tg, "Separate with commas. Campaigns are sent to tags."),
+      locked ? h("p.warn-text", "This address " + c.status + ", so it's never emailed again.") : field("Status", st), field("Notes", nt)],
+      [["Cancel", "", function (close) { close(); }], ["Save", "primary", function (close, btn) {
+        busy(btn, api("PUT", EM + "/contacts", { email: em.value, name: nm.value, business: bz.value, tags: tg.value, notes: nt.value, status: locked ? c.status : st.value })
+          .then(function () { close(); toast("Saved"); after(); }));
+      }]]);
+  }
+  function emContacts(box, o) {
+    var q = "", tag = "", status = "", list = h("div");
+    function load() {
+      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status).then(function (d) {
+        clear(list);
+        if (!d.total) return list.appendChild(emptyState("users", "No contacts", "Add people one by one, or import a list from a spreadsheet."));
+        list.appendChild(h("p.small.muted", d.total + " contact" + (d.total === 1 ? "" : "s") + (d.total > 100 ? " (showing the latest 100)" : "")));
+        list.appendChild(h("div.card.table-card", table(["Email", "Name", "Business", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
+          return { item: c, cells: [h("b", c._id), c.name || "—", c.business || "—", h("span.small", (c.tags || []).join(", ")), emPill(c.status), c.last_sent_at ? ago(c.last_sent_at) : "—"] };
+        }), function (c) { emContactDialog(c, load); })));
+        tagSel.dataset.loaded || fillTags(d.tags);
+      }).catch(fail);
+    }
+    var tagSel = h("select", { onchange: function () { tag = tagSel.value; load(); } });
+    function fillTags(tags) { tagSel.dataset.loaded = "1"; clear(tagSel).appendChild(h("option", { value: "" }, "All tags")); tags.forEach(function (t) { tagSel.appendChild(h("option", { value: t }, t)); }); }
+    var stSel = select([["", "Any status"], ["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Complained"]], "", { onchange: function () { status = stSel.value; load(); } });
+    var search = searchBox("Search email, name or business", emDebounce(function (v) { q = v; load(); }, 300));
+    var importBtn = h("button.btn", { type: "button", onclick: function () {
+      var ta = h("textarea.mono", { rows: 10, placeholder: "email, name, business, tags\nsam@acme.co.uk, Sam Jones, Acme Roofing, roofers;leeds" });
+      var extra = input("text", "", { placeholder: "e.g. cold-2026" });
+      dialog("Import contacts", [h("p.small.muted", "One per line: email, name, business, tags (tags separated by ;). Copy straight from a spreadsheet saved as CSV. Existing contacts are updated; unsubscribed people stay unsubscribed."),
+        ta, field("Add these tags to everyone", extra)], [["Cancel", "", function (c) { c(); }], ["Import", "primary", function (close, btn) {
+          busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value }).then(function (r) {
+            close(); toast(r.added + " added, " + r.updated + " updated" + (r.invalid_count ? ", " + r.invalid_count + " skipped (not email addresses)" : "")); tagSel.dataset.loaded = ""; load();
+          }));
+        }]]);
+    } }, "Import");
+    box.appendChild(h("div.row.em-filters", search, tagSel, stSel, h("span.grow"), importBtn,
+      h("button.btn.primary", { type: "button", onclick: function () { emContactDialog(null, load); } }, icon("plus", 15), "Add contact")));
+    box.appendChild(list);
+    load();
+  }
+
+  // ----- campaigns -----
+  function emCampaigns(box, o, rest) {
+    if (rest[0]) return emCampaign(box, o, rest[0]);
+    api("GET", EM + "/campaigns").then(function (d) {
+      box.appendChild(h("div.row", { style: "margin-bottom:12px" }, h("a.btn.primary", { href: "#/email/campaigns/new" }, icon("plus", 15), "New campaign")));
+      if (!d.campaigns.length) return box.appendChild(emptyState("list", "No campaigns yet", "A campaign sends one template to contacts with chosen tags, a set number per day, through Brevo or Resend."));
+      box.appendChild(h("div.card.table-card", table(["Campaign", "Status", "Via", "Sent", "Opened", "Clicked", "Replied", "Bounced", "Created"], d.campaigns.map(function (c) {
+        var s = c.stats;
+        return { item: c, cells: [h("b", c.name), emPill(c.status), humanise(c.provider), s.sent + (c.total ? " / " + c.total : ""), s.opened, s.clicked, s.replied, s.bounced + s.complained, ago(c.created_at)] };
+      }), function (c) { location.hash = "#/email/campaigns/" + c._id; })));
+    }).catch(fail);
+  }
+  function emCampaign(box, o, cid) {
+    var isNew = cid === "new";
+    Promise.all([isNew ? Promise.resolve({ name: "", provider: o.configured.resend ? "resend" : "brevo", from_email: o.settings.senders[0], from_name: o.settings.from_name,
+      reply_to: o.settings.reply_to, audience: { tags: [], match: "any" }, daily_limit: 30, status: "draft" }) : api("GET", EM + "/campaigns/" + cid),
+      api("GET", EM + "/templates"), api("GET", EM + "/contacts?page=0")]).then(function (r) {
+      var c = r[0], tpls = r[1].templates, tags = r[2].tags, draft = c.status === "draft";
+      box.appendChild(h("p", h("a", { href: "#/email/campaigns" }, "← All campaigns")));
+      var nm = input("text", c.name, { placeholder: "e.g. Roofers in Leeds, November" });
+      var tpl = select([["", tpls.length ? "Choose a template" : "Make a template first"]].concat(tpls.map(function (t) { return [t._id, t.name]; })), c.template_id || "");
+      var prov = c.provider, from = emSenderSelect(o, c.from_email), fromName = input("text", c.from_name), reply = input("email", c.reply_to || "", { placeholder: "Optional, e.g. hello@reyoz.com" });
+      var tg = input("text", (c.audience.tags || []).join(", "), { placeholder: tags.length ? "e.g. " + tags.slice(0, 3).join(", ") : "Add tags to contacts first" });
+      var match = c.audience.match || "any", lim = input("number", c.daily_limit, { min: 1 }), count = h("span.small.muted");
+      var updCount = emDebounce(function () { api("GET", EM + "/audience?tags=" + encodeURIComponent(tg.value) + "&match=" + match).then(function (x) { count.textContent = x.count + " subscribed contact" + (x.count === 1 ? "" : "s") + " match"; }); }, 300);
+      tg.oninput = updCount; updCount();
+      [nm, tpl, from, fromName, reply, tg].forEach(function (el) { el.disabled = !draft; });
+      function body() { return { name: nm.value, template_id: tpl.value, provider: prov, from_email: from.value, from_name: fromName.value, reply_to: reply.value,
+        audience: { tags: tg.value, match: match }, daily_limit: parseInt(lim.value, 10) || 0 }; }
+      var form = h("section.card.stack", field("Campaign name", nm), field("Template", tpl, h("a", { href: "#/email/templates/new" }, "New template")),
+        h("div.field", h("label", null, "Send through"), draft ? emProviderSeg(o, prov, function (p) { prov = p; }) : h("span", humanise(prov))),
+        h("div.grid2", field("From address", from), field("From name", fromName)), field("Reply-to", reply, "Where replies go. They also land in Inbox if it's one of your addresses."),
+        field("Send to contacts tagged", tg, "Separate tags with commas. Empty: every subscribed contact."),
+        h("div.row", draft ? emSeg([["any", "Any of these tags"], ["all", "All of these tags"]], match, function (m) { match = m; updCount(); }) : null, count),
+        field("Most emails per day", lim, "Start low on a new domain (20–50) and raise it over a few weeks. The service's own daily limit applies on top."));
+      box.appendChild(form);
+      var acts = h("div.row");
+      function act(label, cls, fn) { var b = h("button.btn" + (cls ? "." + cls : ""), { type: "button", onclick: function () { busy(b, fn()); } }, label); acts.appendChild(b); }
+      if (draft) {
+        act("Save draft", "", function () { return (isNew ? api("POST", EM + "/campaigns", body()) : api("PUT", EM + "/campaigns/" + cid, body())).then(function (s) { toast("Saved"); if (isNew) location.hash = "#/email/campaigns/" + s._id; }); });
+        if (!isNew) {
+          act("Send test", "", function () {
+            var to = window.prompt("Send a test of this campaign to:");
+            return to ? api("PUT", EM + "/campaigns/" + cid, body()).then(function () { return api("POST", EM + "/campaigns/" + cid + "/test", { to: to }); }).then(function () { toast("Test queued"); }) : Promise.resolve();
+          });
+          act("Start sending", "primary", function () {
+            return api("PUT", EM + "/campaigns/" + cid, body()).then(function (s) {
+              return confirmBox("Start “" + s.name + "”?", "It goes to " + s.audience_count + " contacts through " + humanise(s.provider) + ", up to " + s.daily_limit + " a day. Each email has an unsubscribe link. This can be paused but not undone.", "Start sending")
+                .then(function (ok) { if (ok) return api("POST", EM + "/campaigns/" + cid + "/start").then(function () { toast("Sending started"); route(); }); });
+            });
+          });
+          act("Delete", "ghost", function () { return api("DELETE", EM + "/campaigns/" + cid).then(function () { location.hash = "#/email/campaigns"; }); });
+        }
+      } else {
+        if (c.status === "sending" || c.status === "paused") {
+          act("Save daily limit", "", function () { return api("PUT", EM + "/campaigns/" + cid, { daily_limit: parseInt(lim.value, 10) || 0 }).then(function () { toast("Daily limit updated"); }); });
+          act(c.status === "sending" ? "Pause" : "Resume", "", function () { return api("POST", EM + "/campaigns/" + cid + "/" + (c.status === "sending" ? "pause" : "resume")).then(route); });
+          act("Cancel campaign", "danger", function () { return confirmBox("Cancel this campaign?", "Emails not yet sent won't go out. What's been sent stays in the record.", "Cancel campaign", true).then(function (ok) { if (ok) return api("POST", EM + "/campaigns/" + cid + "/cancel").then(route); }); });
+        }
+        var s = c.stats;
+        box.appendChild(h("div.ov-kpis.em-kpis", [["Sent", s.sent + " / " + c.total], ["Waiting", s.waiting], ["Delivered", s.delivered], ["Opened", s.opened], ["Clicked", s.clicked],
+          ["Replied", s.replied], ["Bounced", s.bounced], ["Spam reports", s.complained], ["Failed", s.failed]].map(function (k) { return h("div.card.em-kpi", h("span.small.muted", k[0]), h("b", String(k[1]))); })));
+        var msgs = h("div");
+        box.appendChild(h("h3", "Emails in this campaign"));
+        box.appendChild(msgs);
+        emMessageList(msgs, { campaign_id: cid });
+      }
+      box.appendChild(h("div.sticky-save", h("span", emPill(c.status)), acts));
+    }).catch(fail);
+  }
+
+  // ----- one-off email -----
+  function emSend(box, o, rest, preset) {
+    preset = preset || {};
+    api("GET", EM + "/templates").then(function (d) {
+      var to = input("text", preset.to || "", { placeholder: "sam@acme.co.uk, jo@example.com" });
+      var prov = o.configured.resend ? "resend" : "brevo", from = emSenderSelect(o, preset.from), fromName = input("text", o.settings.from_name);
+      var reply = input("email", o.settings.reply_to || "", { placeholder: "Optional" });
+      var use = preset.template_id ? "template" : "write", tplSel = select([["", "Choose a template"]].concat(d.templates.map(function (t) { return [t._id, t.name]; })), preset.template_id || "");
+      var subject = input("text", preset.subject || "", { placeholder: "Subject" }), text = h("textarea", { rows: 10, placeholder: "Hi {{first_name|there}},\n\n…" });
+      text.value = preset.text || "";
+      var btnLabel = input("text", "", { placeholder: "Optional button text" }), btnUrl = input("text", "", { placeholder: "https://" });
+      var unsub = !preset.reply, unsubSw = switchEl("Include an unsubscribe link (keep on for marketing and cold emails)", unsub, function (e) { unsub = e.target.checked; prev(); });
+      var writeBox = h("div.stack", field("Subject", subject), field("Message", text, "A blank line starts a new paragraph. **bold**, links and {{first_name}} work."), h("div.grid2", field("Button", btnLabel), field("Button link", btnUrl)));
+      var tplBox = h("div.stack", field("Template", tplSel), field("Subject (optional)", subject.cloneNode(), "Leave empty to use the template's subject."));
+      var tplSubject = tplBox.querySelector("input");
+      var frameBox = h("div");
+      function content() {
+        if (use === "template") return { template_id: tplSel.value, subject: tplSubject.value };
+        var blocks = [{ type: "text", text: text.value }];
+        if (btnLabel.value && btnUrl.value) blocks.push({ type: "button", label: btnLabel.value, url: btnUrl.value });
+        return { subject: subject.value, mode: "blocks", blocks: blocks };
+      }
+      var prev = emDebounce(function () {
+        var c = content();
+        var req = c.template_id ? api("GET", EM + "/templates/" + c.template_id).then(function (t) { return api("POST", EM + "/preview", Object.assign(t, { subject: c.subject || t.subject, unsubscribe: unsub })); })
+          : api("POST", EM + "/preview", Object.assign({ name: "One-off", unsubscribe: unsub }, c));
+        req.then(function (p) { clear(frameBox).appendChild(emFrame(p.html, 620)); }).catch(function () { clear(frameBox); });
+      }, 450);
+      [subject, text, btnLabel, btnUrl, tplSel, tplSubject].forEach(function (el) { el.addEventListener("input", prev); el.addEventListener("change", prev); });
+      var area = h("div");
+      function drawUse() { clear(area).appendChild(use === "write" ? writeBox : tplBox); prev(); }
+      var send = h("button.btn.primary", { type: "button", onclick: function () {
+        var list = to.value.split(/[\s,;]+/).filter(Boolean);
+        if (!list.length) return toast("Add at least one address", true);
+        busy(send, api("POST", EM + "/send", Object.assign({ to: list, provider: prov, from_email: from.value, from_name: fromName.value, reply_to: reply.value,
+          unsubscribe: unsub, in_reply_to: preset.in_reply_to || "" }, content())).then(function (r) {
+          toast(r.queued + " queued" + (r.skipped.length ? ", " + r.skipped.length + " skipped (" + r.skipped.map(function (x) { return x.email + ": " + x.reason; }).join("; ") + ")" : ""));
+          location.hash = "#/email/sent";
+        }));
+      } }, "Send");
+      box.appendChild(h("div.em-split", h("div.stack", h("section.card.stack", field("To", to, "Up to 50 addresses, separated by commas. Unsubscribed and bounced addresses are skipped."),
+        h("div.field", h("label", null, "Send through"), emProviderSeg(o, prov, function (p) { prov = p; })),
+        h("div.grid2", field("From", from), field("From name", fromName)), field("Reply-to", reply)),
+        h("section.card.stack", emSeg([["write", "Write a message"], ["template", "Use a template"]], use, function (u) { use = u; drawUse(); }), area, unsubSw)),
+        h("div.em-prev", h("p.small.muted", "Preview (for a sample contact)"), frameBox)));
+      box.appendChild(h("div.sticky-save", h("span.small.muted", "Emails go out within a minute and appear under Sent."), send));
+      drawUse();
+    }).catch(fail);
+  }
+
+  // ----- sent log -----
+  function emMessageDrawer(mid) {
+    api("GET", EM + "/messages/" + mid).then(function (m) {
+      var resendBtn = h("button.btn.sm", { type: "button", onclick: function () { busy(resendBtn, api("POST", EM + "/messages/" + mid + "/resend").then(function () { toast("Queued again"); })); } }, "Send again");
+      var d = drawer(m.subject || "(no subject)", m.to, resendBtn);
+      d.body.appendChild(section("Details", h("div.stack.small", h("div", emPill(m.status), " via ", humanise(m.provider), " · from ", m.from_email),
+        h("div", "Created ", when(m.created_at), m.sent_at ? " · sent " + when(m.sent_at) : ""),
+        m.replied_at ? h("div", "Replied ", when(m.replied_at)) : null, m.error ? h("div.bad-text", m.error) : null, m.deferred ? h("div.warn-text", "Waiting: " + m.deferred) : null)));
+      if ((m.events || []).length) d.body.appendChild(section("Events", h("div.stack.small", m.events.map(function (e) { return h("div", humanise(e.type), " · ", when(e.at)); }))));
+      d.body.appendChild(section("Email", emFrame(m.html, 560)));
+    }).catch(fail);
+  }
+  function emMessageList(box, filt) {
+    var status = "", q = "", list = h("div"), page = 0;
+    function load() {
+      var qs = "campaign_id=" + encodeURIComponent(filt.campaign_id || "") + "&status=" + status + "&q=" + encodeURIComponent(q) + "&page=" + page;
+      api("GET", EM + "/messages?" + qs).then(function (d) {
+        clear(list);
+        if (!d.total) return list.appendChild(emptyState("list", "Nothing sent yet", "Campaign emails and one-off emails appear here with their delivery status."));
+        list.appendChild(h("div.card.table-card", table(["To", "Subject", "Campaign", "Status", "Via", "When"], d.messages.map(function (m) {
+          return { item: m, cells: [h("b", m.to), h("span.small", m.subject || "—"), m.campaign_name || (m.campaign_id ? "—" : "One-off"), h("span", emPill(m.status), m.replied_at ? h("span.hpill.ok", " Replied") : null),
+            humanise(m.provider), ago(m.sent_at || m.created_at)] };
+        }), function (m) { emMessageDrawer(m._id); })));
+        if (d.total > 100) list.appendChild(h("div.row", h("button.btn.sm", { type: "button", disabled: page === 0, onclick: function () { page--; load(); } }, "Newer"),
+          h("span.small.muted", "Page " + (page + 1) + " of " + Math.ceil(d.total / 100)), h("button.btn.sm", { type: "button", disabled: (page + 1) * 100 >= d.total, onclick: function () { page++; load(); } }, "Older")));
+      }).catch(fail);
+    }
+    var st = select([["", "Any status"]].concat(["queued", "sent", "delivered", "opened", "clicked", "bounced", "complained", "failed", "skipped", "cancelled"].map(function (s) { return [s, humanise(s)]; })), "",
+      { onchange: function () { status = st.value; page = 0; load(); } });
+    box.appendChild(h("div.row.em-filters", searchBox("Search by recipient", emDebounce(function (v) { q = v; page = 0; load(); }, 300)), st));
+    box.appendChild(list);
+    load();
+  }
+  function emSent(box, o, rest) {
+    var which = rest[0] === "app" ? "app" : "mine", area = h("div");
+    box.appendChild(h("div", { style: "margin-bottom:12px" }, emSeg([["mine", "Campaigns and one-off emails"], ["app", "App emails (codes, lead alerts)"]], which, function (w) { location.hash = "#/email/sent" + (w === "app" ? "/app" : ""); })));
+    box.appendChild(area);
+    if (which === "mine") return emMessageList(area, {});
+    api("GET", EM + "/system").then(function (d) {
+      if (!d.total) return area.appendChild(emptyState("list", "No app emails yet", "Sign-up codes, password resets and lead alerts the app sends appear here."));
+      area.appendChild(h("p.small.muted", "Codes and reset links are hidden."));
+      area.appendChild(h("div.card.table-card", table(["To", "Subject", "Kind", "Status", "Via", "When"], d.emails.map(function (e) {
+        return { item: e, cells: [h("b", e.to || "—"), h("span.small", e.subject), humanise(e.kind || "alert"), emPill(e.status), e.via ? humanise(e.via) : "—", ago(e.sent_at || e.at)] };
+      }), function (e) { dialog(e.subject, [h("p.small.muted", "To " + (e.to || "—") + " · " + when(e.at) + (e.error ? " · " + e.error : "")), h("pre.em-pre", e.body || "")]); })));
+    }).catch(fail);
+  }
+
+  // ----- inbox -----
+  function emInbox(box, o) {
+    var to = "", q = "", unread = false, list = h("div");
+    var toSel = h("select", { onchange: function () { to = toSel.value; load(); } }, h("option", { value: "" }, "All addresses"));
+    function load() {
+      api("GET", EM + "/inbox?to=" + encodeURIComponent(to) + "&q=" + encodeURIComponent(q) + "&unread=" + unread).then(function (d) {
+        if (toSel.options.length === 1) d.addresses.forEach(function (a) { toSel.appendChild(h("option", { value: a }, a)); });
+        clear(list);
+        if (!d.total) return list.appendChild(emptyState("list", "No received mail yet", o.webhooks_ready.inbound ? "Mail sent to your @reyoz.com addresses appears here once the Cloudflare Email Worker is connected (see Settings)." : "Set INBOUND_EMAIL_SECRET and connect the Cloudflare Email Worker (see Settings) to see a copy of received mail here."));
+        list.appendChild(h("div.card.table-card", table(["From", "To", "Subject", "Received"], d.emails.map(function (e) {
+          return { item: e, cells: [h(e.read ? "span" : "b", e.from_name ? e.from_name + " <" + e.from + ">" : e.from), e.to, h(e.read ? "span" : "b", e.subject || "(no subject)", e.attachments && e.attachments.length ? " 📎" : ""), ago(e.received_at)] };
+        }), function (e) { emInboxDrawer(e._id, o, load); })));
+      }).catch(fail);
+    }
+    box.appendChild(h("div.row.em-filters", searchBox("Search sender or subject", emDebounce(function (v) { q = v; load(); }, 300)), toSel,
+      switchEl("Unread only", false, function (e) { unread = e.target.checked; load(); })));
+    box.appendChild(list);
+    load();
+  }
+  function emSafeHtml(html, showImages) {
+    var s = String(html || "").replace(/<script[\s\S]*?<\/script>/gi, "");
+    if (!showImages) s = s.replace(/(<img\b[^>]*?)\ssrc\s*=\s*(["'])\s*https?:[^"']*\2/gi, "$1 data-blocked=\"1\"");
+    return "<base target=\"_blank\">" + s;
+  }
+  function emInboxDrawer(iid, o, reload) {
+    api("GET", EM + "/inbox/" + iid).then(function (m) {
+      var reply = h("button.btn.sm.primary", { type: "button", onclick: function () {
+        d.close();
+        location.hash = "#/email/send";
+        setTimeout(function () {
+          clear(main); var b = h("div"); main.appendChild(header("Reply", "To " + m.from)); main.appendChild(b);
+          emSend(b, o, [], { to: m.from, subject: /^re:/i.test(m.subject) ? m.subject : "Re: " + m.subject, from: m.to, reply: true, in_reply_to: m.message_id,
+            text: "\n\n—\nOn " + (m.date || "") + ", " + m.from + " wrote:\n" + (m.text || "").split("\n").slice(0, 30).map(function (l) { return "> " + l; }).join("\n") });
+        }, 50);
+      } }, "Reply");
+      var d = drawer(m.subject || "(no subject)", "From " + (m.from_name ? m.from_name + " <" + m.from + ">" : m.from) + " to " + m.to, h("div.row", reply,
+        h("button.btn.sm", { type: "button", onclick: function () { api("POST", EM + "/inbox/" + iid + "/unread").then(function () { d.close(); reload(); }); } }, "Mark unread"),
+        h("button.btn.sm.ghost", { type: "button", onclick: function () { confirmBox("Delete this email from the admin?", "The copy in your mailbox isn't affected.", "Delete", true).then(function (ok) { if (ok) api("DELETE", EM + "/inbox/" + iid).then(function () { d.close(); reload(); }); }); } }, "Delete")));
+      var showImgs = false, frameBox = h("div");
+      function draw() { clear(frameBox).appendChild(m.html ? emFrame(emSafeHtml(m.html, showImgs), 560) : h("pre.em-pre", m.text || "(empty)")); }
+      d.body.appendChild(section("Received", h("div.small", when(m.received_at), m.attachments && m.attachments.length ? h("div", "Attachments (open in your mailbox): " + m.attachments.map(function (a) { return a.filename; }).join(", ")) : null)));
+      if (m.html) d.body.appendChild(h("div.row", switchEl("Show images", false, function (e) { showImgs = e.target.checked; draw(); }), h("span.small.muted", "Off by default: images can tell the sender you opened it.")));
+      d.body.appendChild(frameBox);
+      draw();
+      reload();
+    }).catch(fail);
+  }
+
+  // ----- settings -----
+  function emSettings(box, o) {
+    var s = o.settings;
+    var fromName = input("text", s.from_name), senders = h("textarea", { rows: 4 }), reply = input("email", s.reply_to || ""), footer = h("textarea", { rows: 3 });
+    senders.value = s.senders.join("\n"); footer.value = s.footer;
+    var capB = input("number", s.caps.brevo, { min: 0 }), capR = input("number", s.caps.resend, { min: 0 });
+    var save = h("button.btn.primary", { type: "button", onclick: function () {
+      busy(save, api("PUT", EM + "/settings", { from_name: fromName.value, senders: senders.value.split(/[\s,]+/).filter(Boolean), reply_to: reply.value, footer: footer.value,
+        caps: { brevo: parseInt(capB.value, 10) || 0, resend: parseInt(capR.value, 10) || 0 } }).then(function () { toast("Saved"); route(); }));
+    } }, "Save settings");
+    function status(ok, yes, no) { return h("span.hpill." + (ok ? "ok" : "warn"), ok ? yes : no); }
+    box.appendChild(h("div.em-split",
+      h("div.stack", h("section.card.stack", h("h2", "Sending"), field("From name", fromName), field("From addresses", senders, "One per line, on " + o.sender_domains.join(", ") + ". Both services can send from any address on it."),
+        field("Default reply-to", reply, "Optional. Where replies go if a campaign doesn't set one."), field("Footer", footer, "Shown at the bottom of every campaign email, before the unsubscribe link.")),
+        h("section.card.stack", h("h2", "Daily limits for campaigns and one-off emails"),
+          h("p.small.muted", "Counted together with the app's own emails (sign-up codes, lead alerts). Keep these under the free allowance so the app always has room: Brevo allows " + o.usage.brevo.free + " a day, Resend " + o.usage.resend.free + "."),
+          h("div.grid2", field("Brevo per day", capB, "Sent today: " + o.usage.brevo.today), field("Resend per day", capR, "Sent today: " + o.usage.resend.today)))),
+      h("div.stack", h("section.card.stack", h("h2", "Connections"),
+        h("div.spread", h("span", "Brevo API key"), status(o.configured.brevo, "Set", "Missing")),
+        h("div.spread", h("span", "Resend API key"), status(o.configured.resend, "Set", "Missing")),
+        h("div.spread", h("span", "Delivery events from Resend"), status(o.webhooks_ready.resend, "Ready", "Set RESEND_WEBHOOK_SECRET")),
+        h("div.spread", h("span", "Delivery events from Brevo"), status(o.webhooks_ready.brevo, "Ready", "Set BREVO_WEBHOOK_TOKEN")),
+        h("div.spread", h("span", "Received mail (Inbox)"), status(o.webhooks_ready.inbound, "Ready", "Set INBOUND_EMAIL_SECRET"))),
+        h("section.card.stack", h("h2", "Addresses to paste elsewhere"),
+          h("div.field", h("label", null, "Resend › Webhooks › Endpoint"), h("div.row", h("code.small", o.webhooks.resend), copyBtn(function () { return o.webhooks.resend; }))),
+          h("div.field", h("label", null, "Brevo › Transactional › Settings › Webhook"), h("div.row", h("code.small", o.webhooks.brevo), copyBtn(function () { return o.webhooks.brevo; }))),
+          h("div.field", h("label", null, "Cloudflare Email Worker › INBOUND_URL"), h("div.row", h("code.small", o.webhooks.inbound), copyBtn(function () { return o.webhooks.inbound; }))),
+          h("p.small.muted", "Step-by-step setup: docs/email-routing.md in the code.")))));
+    box.appendChild(h("div.sticky-save", h("span.small.muted", "Applies to new emails."), save));
+  }
+
+  var EM_VIEWS = { campaigns: emCampaigns, send: emSend, templates: emTemplates, contacts: emContacts, sent: emSent, inbox: emInbox, settings: emSettings };
 
   // ---------- audit ----------
   function viewAudit() {
