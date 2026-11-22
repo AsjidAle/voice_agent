@@ -80,10 +80,10 @@ def success_url(state="done"):
     return f"{config.PUBLIC_URL}/dashboard#/billing/{state}"
 
 
-def http(method, url, *, auth_header, form=None, json=None, params=None):
+def http(method, url, *, auth_header, form=None, json=None, params=None, headers=None):
     """One provider API call. -> parsed JSON. Raises ProviderError with the provider's message."""
     try:
-        r = httpx.request(method, url, headers={"Authorization": auth_header}, data=form, json=json,
+        r = httpx.request(method, url, headers={"Authorization": auth_header, **(headers or {})}, data=form, json=json,
                           params=params, timeout=20)
     except httpx.HTTPError as e:
         raise ProviderError(f"Couldn't reach the payment provider ({type(e).__name__})")

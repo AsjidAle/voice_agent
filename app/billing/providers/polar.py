@@ -48,6 +48,11 @@ def _iso(dt):
     return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+# Pinned so Polar's quarterly releases never change what the app sends or reads. Keep it the same as the
+# webhook endpoint's "API Version" in the Polar dashboard; Polar keeps a version for about six months.
+API_VERSION = "2026-10"
+
+
 class Polar(Provider):
     name = "polar"
 
@@ -70,7 +75,8 @@ class Polar(Provider):
     def _call(self, method, path, body=None):
         if not self.configured():
             raise ProviderError("Polar isn't set up on this server yet")
-        return http(method, self.api + path, auth_header=f"Bearer {config.POLAR_ACCESS_TOKEN}", json=body) or {}
+        return http(method, self.api + path, auth_header=f"Bearer {config.POLAR_ACCESS_TOKEN}", json=body,
+                    headers={"Polar-Version": API_VERSION}) or {}
 
     # ---------- products ----------
 
