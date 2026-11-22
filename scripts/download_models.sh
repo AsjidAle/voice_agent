@@ -45,6 +45,14 @@ if [[ " $* " == *" --with-clone "* ]]; then
   fi
 fi
 
+# F5-TTS zero-shot studio voice cloning model pre-cache
+if [[ " $* " == *" --with-f5 "* ]]; then
+  echo "Pre-caching F5-TTS zero-shot voice cloning weights..."
+  "$PY" -c "from app.voice import f5_clone; f5_clone.warm()"
+  echo "ok    F5-TTS model cached"
+fi
+
+
 # Speech to text (Parakeet TDT 0.6B v2, int8), voice activity (Silero) and embeddings (bge-small):
 # loading them once caches them in ~/.cache
 VOICE_WARM=0 "$PY" - <<'EOF'

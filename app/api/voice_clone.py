@@ -218,7 +218,7 @@ async def upload(request: Request, audio: UploadFile = File(...), script_id: str
         raise HTTPException(422, "That script was already used. Please start a new recording.")
     now = db.now()
     doc = {"_id": clone.new_id(), "tenant_id": tid, "status": "processing", "speaker_name": speaker_name,
-           "created_at": now, "seconds": sample["seconds"], "quality": sample["quality"], "engine": clone.ENGINE,
+           "created_at": now, "seconds": sample["seconds"], "quality": sample["quality"], "engine": clone.active_engine(),
            "message": "Learning your voice. This takes a minute or two.",
            "consent": {"speaker_name": speaker_name, "script_id": script_id, "script_text": script["text"],
                        "transcript": transcript, "checks": details, "recorded_at": now,
@@ -226,15 +226,16 @@ async def upload(request: Request, audio: UploadFile = File(...), script_id: str
                        "audio_sha256": hashlib.sha256(data).hexdigest(), "audio_bytes": len(data),
                        "audio_mime": audio.content_type or ""}}
     db.voice_clones.insert_one(doc)
-    threading.Thread(target=_enroll, args=(tid, doc["_id"], data, audio.content_type or ""),
+    ref_txt = script.get("paragraph") or script.get("text")
+    threading.Thread(target=_enroll, args=(tid, doc["_id"], data, audio.content_type or "", ref_txt),
                      daemon=True, name=f"clone-{doc['_id']}").start()
     return view(doc)
 
 
-def _enroll(tenant_id, clone_id, data, mime):
+def _enroll(tenant_id, clone_id, data, mime, reference_text=None):
     """Background: build the voice, then swap it in for any older clone."""
     try:
-        clone.enroll(tenant_id, data, clone_id=clone_id, mime=mime, region=_region(tenant_id))
+        clone.enroll(tenant_id, data, clone_id=clone_id, mime=mime, region=_region(tenant_id), reference_text=reference_text)
         clone.warm()  # load the converter now so the first preview is quick
     except Exception:
         traceback.print_exc()

@@ -549,7 +549,8 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine };
+
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
@@ -1747,6 +1748,142 @@
           toast("Question rules saved for every business"); draw(nd);
         }));
       });
+      window.onbeforeunload = function () { return dirty ? "" : undefined; };
+      cleanups.push(function () { window.onbeforeunload = null; });
+    }
+  }
+
+  // ---------- voice cloning & AI hardware engine ----------
+  function viewVoiceEngine() {
+    var box = h("div", skForm(3));
+    main.appendChild(h("div", header("Voice cloning & AI engine", "Switch voice cloning models (F5-TTS studio diffusion vs OpenVoice v2) and toggle compute device hardware acceleration (Apple Silicon MPS / NVIDIA CUDA / CPU)."), box));
+    api("GET", "/api/platform/voice-engine").then(draw).catch(fail);
+
+    function draw(d) {
+      clear(box);
+      var engine = d.engine || "f5-tts";
+      var device = d.device || "auto";
+      var tau = d.openvoice_tau != null ? d.openvoice_tau : 0.0;
+      var nfe = d.f5_nfe_steps || 32;
+      var enforceGender = d.enforce_gender != null ? d.enforce_gender : true;
+      var dirty = false;
+
+      var save = h("button.btn.primary", { type: "button", disabled: true }, "Save engine settings");
+      var note = h("span.small.muted", "No changes");
+      function changed() { dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; }
+
+      // 1. Hardware Status Banner
+      var hw = d.hardware || {};
+      var hwBadge = hw.mps_available ? "Apple Silicon GPU (MPS) Available" :
+                    hw.cuda_available ? ("CUDA GPU Available: " + (hw.gpu_name || "")) :
+                    ("CPU (" + (hw.cpu_count || 1) + " cores)");
+      var hwColor = hw.mps_available || hw.cuda_available ? "#10b981" : "#6b7280";
+
+      var hwCard = h("div.card.pad",
+        h("div.row.between",
+          h("div",
+            h("b", "Compute Hardware Detection"),
+            h("p.small.muted", "Active device resolution: ", h("span.mono.bold", hw.device_resolved || "cpu"))),
+          h("span.chip", { style: "background:" + hwColor + ";color:#fff;font-weight:600" }, hwBadge)
+        )
+      );
+
+      // 2. Compute Device Selector
+      var devCards = [
+        ["auto", "Auto Detect (Recommended)", "Automatically selects Apple Silicon GPU (MPS) on Mac or CUDA on Linux servers with fallback to multi-core CPU."],
+        ["mps", "Apple Silicon GPU (Metal / MPS)", "Forces execution on Mac Apple Silicon GPU via PyTorch Metal backend for fast neural diffusion inference."],
+        ["cuda", "NVIDIA GPU (CUDA)", "Uses dedicated NVIDIA GPU tensor cores when deployed in cloud environments."],
+        ["cpu", "Host CPU Only", "Runs all voice cloning models strictly on host CPU cores without GPU."]
+      ].map(function (dev) {
+        var isAvail = dev[0] === "auto" || dev[0] === "cpu" || (dev[0] === "mps" && hw.mps_available) || (dev[0] === "cuda" && hw.cuda_available);
+        var radio = h("input", { type: "radio", name: "dev_sel", value: dev[0], checked: device === dev[0] });
+        radio.addEventListener("change", function () { device = dev[0]; changed(); });
+        return h("label.card.pad", { style: "display:flex;gap:12px;cursor:pointer;margin-bottom:8px;opacity:" + (isAvail ? "1" : "0.5") },
+          radio,
+          h("div",
+            h("b", dev[1], !isAvail ? h("span.small.danger", " (Not detected on this machine)") : null),
+            h("p.small.muted", dev[2]))
+        );
+      });
+      var devSec = h("div.card.pad",
+        h("b", "Target Hardware Device"),
+        h("p.small.muted", "Select the compute device for running voice synthesis and diffusion steps:"),
+        h("div", devCards)
+      );
+
+      // 3. Voice Clone Engine Selection
+      var engineCards = (d.engines || []).map(function (eng) {
+        var isSel = engine === eng.id;
+        var radio = h("input", { type: "radio", name: "eng_sel", value: eng.id, checked: isSel });
+        radio.addEventListener("change", function () { engine = eng.id; changed(); drawSub(); });
+        return h("label.card.pad", { style: "display:flex;gap:12px;cursor:pointer;margin-bottom:8px" },
+          radio,
+          h("div",
+            h("div.row.between",
+              h("b", eng.name),
+              h("span.chip", { style: "background:" + (eng.available ? "#0284c7" : "#64748b") + ";color:#fff" }, eng.available ? "Installed & Ready" : "Not Installed")
+            ),
+            h("p.small.muted", eng.description))
+        );
+      });
+
+      var subBox = h("div");
+      function drawSub() {
+        clear(subBox);
+        if (engine === "f5-tts") {
+          var nfeInput = input("number", nfe, { min: 8, max: 64, step: 2 });
+          nfeInput.addEventListener("input", function () { nfe = +nfeInput.value || 32; changed(); });
+          subBox.appendChild(h("div.card.pad",
+            h("b", "F5-TTS Fine-Tuning"),
+            h("p.small.muted", "Number of Function Evaluation (NFE) ODE solver steps. 32 delivers pristine studio accuracy. 16–24 provides faster real-time generation on CPU."),
+            h("label", h("span.small", "Diffusion Steps (NFE): "), nfeInput)
+          ));
+        } else {
+          var tauInput = input("number", tau, { min: 0.0, max: 1.0, step: 0.05 });
+          tauInput.addEventListener("input", function () { tau = +tauInput.value || 0.0; changed(); });
+          var genderCheck = h("input", { type: "checkbox", checked: enforceGender });
+          genderCheck.addEventListener("change", function () { enforceGender = genderCheck.checked; changed(); });
+
+          subBox.appendChild(h("div.card.pad",
+            h("b", "OpenVoice v2 Timbre Tuning"),
+            h("p.small.muted", "Tuning parameters for tone-color conversion over Kokoro base speech:"),
+            h("div", { style: "margin-bottom:12px" },
+              h("label", h("span.small", "Temperature (TAU, default 0.0 for clean phase without buzz): "), tauInput)
+            ),
+            h("label", { style: "display:flex;gap:8px;align-items:center;cursor:pointer" },
+              genderCheck,
+              h("span", h("b", "Enforce Gender & Pitch Matching"), h("span.small.muted", " (Prevents male voices from being synthesized by female Kokoro base voices)"))
+            )
+          ));
+        }
+      }
+      drawSub();
+
+      var engSec = h("div.card.pad",
+        h("b", "Voice Cloning Engine"),
+        h("p.small.muted", "Select the model used when business owners record and clone their voice:"),
+        h("div", engineCards),
+        subBox
+      );
+
+      box.appendChild(hwCard);
+      box.appendChild(devSec);
+      box.appendChild(engSec);
+      box.appendChild(h("div.sticky-save", note, save));
+
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/platform/voice-engine", {
+          engine: engine,
+          device: device,
+          openvoice_tau: tau,
+          f5_nfe_steps: nfe,
+          enforce_gender: enforceGender
+        }).then(function (nd) {
+          toast("Voice engine and hardware acceleration settings saved");
+          draw(nd);
+        }).catch(fail));
+      });
+
       window.onbeforeunload = function () { return dirty ? "" : undefined; };
       cleanups.push(function () { window.onbeforeunload = null; });
     }

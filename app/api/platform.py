@@ -1122,3 +1122,73 @@ def put_questions(body: dict[str, Any] = Body(...), user=Depends(platform_admin)
         raise HTTPException(422, str(e))
     audit(user, "questions.update", "questions", {"caller": body.get("caller"), "knowledge": body.get("knowledge")})
     return get_questions(user)
+
+
+# ---------- voice cloning & AI hardware engine ----------
+
+@router.get("/api/platform/voice-engine")
+def get_voice_engine(user=Depends(platform_admin)):
+    from ..voice import clone, f5_clone
+    cfg = clone.platform_settings()
+    hw = f5_clone.hardware_info()
+    return out({
+        "engine": cfg["engine"],
+        "device": cfg["device"],
+        "openvoice_tau": cfg["openvoice_tau"],
+        "f5_nfe_steps": cfg["f5_nfe_steps"],
+        "enforce_gender": cfg["enforce_gender"],
+        "hardware": hw,
+        "engines": [
+            {
+                "id": "f5-tts",
+                "name": "F5-TTS (Studio Zero-Shot Diffusion)",
+                "description": "Studio-grade, pixel-perfect voice cloning. Matches cadence, rhythm, breathing, and pitch inflections.",
+                "available": f5_clone.available(),
+                "accelerated": hw["mps_available"] or hw["cuda_available"],
+            },
+            {
+                "id": "openvoice",
+                "name": "OpenVoice v2 + Kokoro (Timbre Converter)",
+                "description": "Fast CPU timbre conversion. Kokoro base voice with pitch-matched tone-color transfer.",
+                "available": (clone.MODEL_DIR / "ov_ref_enc.onnx").exists(),
+                "accelerated": False,
+            }
+        ]
+    })
+
+
+class VoiceEngineIn(BaseModel):
+    engine: str | None = None
+    device: str | None = None
+    openvoice_tau: float | None = Field(None, ge=0.0, le=1.0)
+    f5_nfe_steps: int | None = Field(None, ge=8, le=64)
+    enforce_gender: bool | None = None
+
+
+@router.put("/api/platform/voice-engine")
+def put_voice_engine(body: VoiceEngineIn, user=Depends(platform_admin)):
+    from ..voice import clone
+    updates = {}
+    if body.engine is not None:
+        if body.engine not in ("f5-tts", "openvoice", "auto"):
+            raise HTTPException(422, "Unknown voice engine")
+        updates["engine"] = body.engine
+    if body.device is not None:
+        if body.device not in ("auto", "mps", "cuda", "cpu"):
+            raise HTTPException(422, "Unknown compute device")
+        updates["device"] = body.device
+    if body.openvoice_tau is not None:
+        updates["openvoice_tau"] = body.openvoice_tau
+    if body.f5_nfe_steps is not None:
+        updates["f5_nfe_steps"] = body.f5_nfe_steps
+    if body.enforce_gender is not None:
+        updates["enforce_gender"] = body.enforce_gender
+
+    if updates:
+        updates["updated_at"] = db.now()
+        updates["updated_by"] = user["_id"]
+        db.platform_settings.update_one({"_id": "voice_engine"}, {"$set": updates}, upsert=True)
+        audit(user, "voice_engine.update", "platform", updates)
+        clone.warm()
+    return get_voice_engine(user)
+
