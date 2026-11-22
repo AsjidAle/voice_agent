@@ -348,12 +348,49 @@
     clock: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
     copy: "M9 9h11v11H9zM5 15H4V4h11v1",
     edit: "M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17zM13.5 6.5l3 3",
-    spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8"
+    spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8",
+    eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
+    eyeOff: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"
   };
   function icon(name, size) {
     var s = size || 18;
     return h("span.icon", { "aria-hidden": "true", html: '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
       + 'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICONS[name] + '"/></svg>' });
+  }
+
+  /** Wrap a password input with an accessible visibility toggle button (show / hide). */
+  function withPasswordToggle(input) {
+    if (!input || input._pwWrap) return (input && input._pwWrap) || input;
+    var show = false;
+    var toggle = h("button.pw-toggle", {
+      type: "button",
+      tabIndex: 0,
+      "aria-label": "Show password",
+      title: "Show password",
+      onmousedown: function (e) { e.preventDefault(); },
+      onclick: function (e) {
+        e.preventDefault();
+        var wasFocused = (document.activeElement === input);
+        var pos = null;
+        try { pos = [input.selectionStart, input.selectionEnd]; } catch (_) {}
+        show = !show;
+        input.type = show ? "text" : "password";
+        toggle.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        toggle.setAttribute("title", show ? "Hide password" : "Show password");
+        clear(toggle).appendChild(icon(show ? "eyeOff" : "eye", 16));
+        if (wasFocused) {
+          input.focus();
+          if (pos && pos[0] != null && pos[1] != null) {
+            try { input.setSelectionRange(pos[0], pos[1]); } catch (_) {}
+          }
+        }
+      }
+    }, icon("eye", 16));
+
+    var wrap = h("div.pw-wrap", input, toggle);
+    wrap.input = input;
+    input._pwWrap = wrap;
+    return wrap;
   }
   document.querySelectorAll("#nav [data-ic]").forEach(function (a) {
     a.insertBefore(icon(a.getAttribute("data-ic")), a.firstChild);
@@ -577,7 +614,7 @@
       h("p.pf-kicker", "Platform admin"),
       h("h1", "Welcome back."),
       h("p.pf-sub", "Sign in to run the platform: businesses, plans, billing and the assistant's identity."),
-      msg, field("Email", email), field("Password", pw), btn,
+      msg, field("Email", email), field("Password", withPasswordToggle(pw)), btn,
       h("p.pf-foot", "Looking for your business account? ", h("a", { href: "/login" }, "Log in to your dashboard")));
     main.appendChild(h("div.pf-login-wrap", h("div.pf-glow", { "aria-hidden": "true" }), form));
     email.focus();
@@ -598,7 +635,7 @@
       h("p.muted", me.password_reason === "leaked"
         ? "Your password has appeared in a data breach on another website. Choose a new one to continue (at least 10 characters, not one that has leaked online)."
         : "You logged in with a one-time password. Choose your own to continue (at least 10 characters)."),
-      field("New password", pw), field("New password again", pw2), h("div.row.end", btn))));
+      field("New password", withPasswordToggle(pw)), field("New password again", withPasswordToggle(pw2)), h("div.row.end", btn))));
     pw.focus();
   }
 

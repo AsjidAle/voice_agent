@@ -1604,10 +1604,14 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .pw-wrap input { width: 100%; padding-right: 42px !important; }
 .pw-wrap input::-ms-reveal, .pw-wrap input::-ms-clear { display: none; }
 .pw-toggle { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; margin: 0; background: transparent; border: 0; border-radius: 6px; color: var(--mut); cursor: pointer; z-index: 2; transition: color .12s ease, background-color .12s ease, transform .08s ease; -webkit-appearance: none; appearance: none; }
+.pw-toggle .icon { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; pointer-events: none; }
+.pw-toggle svg { display: block; width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; pointer-events: none; }
 .pw-toggle:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 6%, transparent); }
 .pw-toggle:focus-visible { outline: none; box-shadow: 0 0 0 2px var(--accent); color: var(--ink); }
 .pw-toggle:active { transform: translateY(-50%) scale(0.92); }
 .pw-wrap input:disabled ~ .pw-toggle { opacity: .5; pointer-events: none; }
+.auth .pw-toggle { color: #8f9bba; }
+.auth .pw-toggle:hover { color: #fff; background: rgba(255,255,255,.08); }
 .sec-ok { display: flex; gap: 8px; align-items: center; margin: 0; color: var(--ok); }
 @media (max-width: 768px) {
   .sec-meters, .sec-limits { grid-template-columns: 1fr; }
