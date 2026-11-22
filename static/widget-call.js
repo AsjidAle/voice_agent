@@ -142,7 +142,7 @@
     var onEvent = typeof opts.onEvent === "function" ? opts.onEvent : function () {};
     var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
                timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
-               pcm: [], playGen: 0, out: null, echo: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null };
+               pcm: [], playGen: 0, out: null, an: null, anBuf: null, outs: [], echoGain: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null };
 
     // ---------- UI ----------
     container.innerHTML = "";
@@ -320,28 +320,49 @@
     }
 
     function outNode() {
-      if (!st.out) { st.out = st.ctx.createGain(); st.out.connect(st.ctx.destination); }
+      if (!st.out) {
+        st.out = st.ctx.createGain(); st.out.connect(st.ctx.destination);
+        st.an = st.ctx.createAnalyser(); st.an.fftSize = 4096; st.out.connect(st.an);   // what is being played right now
+      }
       return st.out;
     }
 
     // ---------- the caller talking over the agent ----------
     // Echo cancellation turns the caller down while the agent speaks, so the server alone can miss them.
-    // While audio plays we remember how loud the leftover echo gets; if the mic is clearly louder for
-    // ~120 ms, it's the caller: duck the agent at once and tell the server to listen harder (barge_hint).
+    // We know what we're playing, so we know how loud its echo should be: the mic level over the playback level
+    // is learnt as the echo gain (kept across turns: it's the device's), and the echo expected right now is that
+    // gain x the playback of the last ~120 ms (the echo arrives a little late). Mic clearly above the expected echo
+    // for ~120 ms is the caller: duck the agent at once and tell the server to listen harder (barge_hint).
+    // Measuring against the playback (not the echo's loudest moments so far) is what lets callers in at the start
+    // of a call, while the browser's echo cancellation is still settling and the echo is loud and uneven.
     // The server then stops the audio ("stop_audio"); if it was a false alarm the volume comes back.
-    var TALK = { ratio: 1.5, floor: 0.02, frames: 3, warm: 8, memory: 38, duck: 0.15, restoreMs: 1500 };
+    var TALK = { ratio: 1.5, pct: 0.9, floor: 0.02, frames: 3, warm: 8, memory: 38, delay: 3, duck: 0.15, restoreMs: 1500 };
+    function playLevel() {
+      if (!st.an) return 0;
+      var buf = st.anBuf || (st.anBuf = new Float32Array(st.an.fftSize));
+      st.an.getFloatTimeDomainData(buf);
+      var n = Math.min(buf.length, Math.round(st.ctx.sampleRate * 0.04)), sum = 0;
+      for (var i = buf.length - n; i < buf.length; i++) sum += buf[i] * buf[i];
+      return Math.sqrt(sum / n);
+    }
+    function echoGain() {
+      var s = st.echoGain.slice().sort(function (a, b) { return a - b; });
+      return s[Math.min(s.length - 1, Math.floor(s.length * TALK.pct))];
+    }
     function resetTalkOver() {
-      st.echo = []; st.talkFrames = 0; st.warm = 0;
+      st.outs = []; st.talkFrames = 0; st.warm = 0;
       if (st.duckTimer) { clearTimeout(st.duckTimer); st.duckTimer = null; }
       if (st.out && st.ctx) st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.05);
       st.ducked = false;
     }
     function watchTalkOver(rms) {
       if (!st.current || st.ducked || st.muted) return;
-      var peak = 0;
-      for (var i = 0; i < st.echo.length; i++) if (st.echo[i] > peak) peak = st.echo[i];
+      st.outs.push(playLevel());
+      if (st.outs.length > TALK.delay) st.outs.shift();
+      var ref = Math.max.apply(null, st.outs);
+      var expect = st.echoGain.length >= 4 ? echoGain() * ref : Infinity;
       st.warm++;
-      if (st.warm > TALK.warm && rms > Math.max(TALK.floor, peak * TALK.ratio)) {
+      if (st.warm > TALK.warm && rms > Math.max(TALK.floor, expect * TALK.ratio)) {
         if (++st.talkFrames < TALK.frames) return;
         st.ducked = true;
         st.out.gain.setTargetAtTime(TALK.duck, st.ctx.currentTime, 0.02);
@@ -349,8 +370,10 @@
         st.duckTimer = setTimeout(function () { if (st.ducked) { st.ducked = false; st.talkFrames = 0; st.out.gain.setTargetAtTime(1, st.ctx.currentTime, 0.1); } }, TALK.restoreMs);
       } else {
         st.talkFrames = 0;
-        st.echo.push(rms);
-        if (st.echo.length > TALK.memory) st.echo.shift();
+        if (ref > 0.003) {                 // only while something audible plays: silence says nothing about the echo
+          st.echoGain.push(rms / ref);
+          if (st.echoGain.length > TALK.memory) st.echoGain.shift();
+        }
       }
     }
 

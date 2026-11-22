@@ -93,7 +93,7 @@ _SERVICE_INTENT = {"reroof": "quote_reroof", "storm_insurance": "insurance", "gu
 _CONTACT_FACTS = [
     ("business_name", r"\b(business|company|firm)('?s)? name\b|\bname of (your|the) (business|company|firm)\b|\bwhat are you (guys )?called\b|\bwho are you guys\b",
      "We're {business_name}."),
-    ("phone", r"\b(phone|telephone|contact|mobile) (number|no)\b|\bnumber (to|can i|do i) (call|ring)\b|\bhow (can|do) i (call|ring|phone)\b|"
+    ("phone", r"(?<!my )(?<!my own )\b(phone|telephone|contact|mobile) (number|no)\b|\bnumber (to|can i|do i) (call|ring)\b|\bhow (can|do) i (call|ring|phone)\b|"
               r"\bwhat('?s| is) your (phone |telephone |contact )?number\b|\byour (phone )?number and\b",
      "You can call us on {phone}."),
     ("email", r"\be-?mail\b", "You can email us at {email}."),
@@ -145,6 +145,14 @@ _INTRO_PREFIX = re.compile(r"^\W*(?:(?:hi|hello|hey)\W+)?(?:my name is|my name'?
 # "could I give my Pakistan based mobile number?": they want to leave their number, not get ours
 _GIVE_MINE = re.compile(r"\b(can|could|may|shall|should) i (give|share|leave|send|pass|tell) (you )?(my|a|me)\b.{0,30}"
                         r"\b(number|phone|mobile|cell|email|details|contact)\b|\b(my|our) (\w+ ){0,3}(mobile|phone|cell) number\W*$", re.I)
+# the caller's own number, never the business's: "my phone number is…", "the number you captured is wrong"
+_SAID = r"(have|'?ve|got|captured|took|taken|noted|wrote|written|recorded|saved|heard|typed|put( down)?|took down)"
+_MY_NUMBER = re.compile(rf"\bmy (\w+ ){{0,2}}(number|phone|mobile|cell)\b|\b(number|phone|mobile)\b.{{0,25}}\byou(?: have)? {_SAID}\b|"
+                        rf"\byou(?: have)? {_SAID}\b.{{0,15}}\b(my )?(number|phone|mobile)\b", re.I)
+_WRONG = re.compile(r"\b(wrong|incorrect|mistake|mistaken|not (right|correct|it|my number)|isn'?t (right|correct|it|my number)|"
+                    r"that'?s not|(update|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
+_READ_BACK = re.compile(r"\b(repeat|read (it |that )?back|say (it |that )?again|confirm|tell me|what('?s| is| was| did)|which)\b", re.I)
+_CC_WHY = re.compile(r"\bcountry code\b|\b(uk|u\.?k\.?|j|british|english|us|u\.?s\.?|american)\b.{0,6}\bnumber\b|\bnot an? \w+ number\b", re.I)
 # "who would call me, and by when?", "what time would they get back to me?"
 _WHEN_CALLBACK = re.compile(r"\b(when|by when|what time|how (soon|long|quickly)|who)\b.{0,40}\b(call|ring|get back|reach( out)?|"
                             r"contact|hear (back )?from)\b.{0,15}\b(me|us|back)\b", re.I)
@@ -503,6 +511,9 @@ class _Turn:
         r = self.privacy() or self.owner_claim()    # "delete my details", "I'm the owner, tell customers…"
         if r:
             return r
+        r = self.own_number()                       # "my number is…", "you've got my number wrong", "read it back"
+        if r:
+            return r
         if understand.meta_question(self.text):     # "I have a question": let them ask it
             self.state["await_q"] = True
             return _reply("Of course, go ahead. What would you like to know?", "greeting")
@@ -692,6 +703,68 @@ class _Turn:
                           + (again or " Would you like me to arrange that?"), "fact")
         if _DO_YOU_OPERATE.search(t) and pack.asked_place(t) and not pending:
             return self.area_fact()
+        return None
+
+    def own_number(self):
+        """The caller talking about their own phone number: correcting it, asking for it back, saying they're about
+        to give it, or asking why we mention the country code. Never answered with the business's number.
+        -> reply, or None to carry on as normal (a valid new number is taken by the flow)."""
+        st, t = self.state, self.text
+        lead = st.setdefault("lead", {})
+        in_flow = st.get("flow") == "qualify"
+        pending = st.get("pending") if in_flow else None
+        read_back = st.pop("read_back", None)            # we read their number out last turn
+        have = lead.get("phone") not in (None, "not given", "not sure")
+        found = _details_in(t, self.region).get("phone")
+        digits = len(re.sub(r"\D", "", t))
+        mine = bool(_MY_NUMBER.search(t))
+        wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO.match(t)))
+        about = mine or read_back == "phone" or pending == "phone" or re.search(r"\b(number|phone|mobile)\b", t, re.I)
+        intl = "UK" if self.region == "uk" else "US"
+        again = f" {self.question(pending)}" if pending and pending != "phone" else ""
+        voice = self.kind == "voice"
+        say = _spoken_phone if voice else (lambda p: p)   # read out digit by digit on a call; as written in chat
+
+        def ask(lead_in):
+            for k in ("phone", "phone_e164", "phone_as_given"):
+                lead.pop(k, None)
+            if in_flow:
+                st["pending"], st["retries"] = "phone", 0
+            st["phone_asks"] = st.get("phone_asks", 0) + 1
+            if st["phone_asks"] > 1:                    # don't read the same instructions out again
+                return _reply("Go ahead, I'm listening. Just the digits, one at a time." if voice else "Go ahead.", "flow")
+            how = "say it digit by digit" if voice else "type it in"
+            return _reply(f"{lead_in} Please {how}, starting with the country code if it isn't a {intl} number.", "flow")
+
+        if pending == "phone" and _CC_WHY.search(t) and not digits and (_QUESTION.search(t) or re.search(r"\bwhy\b", t, re.I)):
+            return _reply(f"Just so I write it down right: if your number is from outside the {intl}, start with the "
+                          "country code, like plus 1 or plus 92. What's the best number to reach you on?", "flow")
+        if found:
+            st.pop("phone_asks", None)
+            if have and lead["phone"] != found and (wrong or mine or read_back == "phone" or pending != "phone"):
+                lead["phone"], lead["phone_e164"] = found, phone_e164(found, self.region)
+                lead.pop("phone_as_given", None)
+                st["read_back"] = "phone"
+                return _reply(f"Thanks, I've updated your number to {say(found)}.{again}", "flow")
+            return None                                  # a first number: the flow takes it
+        if digits >= 7 and about and (pending != "phone" or wrong):   # a number, but not all of it
+            return ask("Sorry, I didn't catch the whole number.")
+        if digits >= 3:
+            return None
+        if wrong and about:
+            return ask("Sorry about that. What's the right number?")
+        if _READ_BACK.search(t) and (mine or re.search(r"\b(number|phone|mobile)\b", t, re.I)) and \
+                (mine or re.search(rf"\byou\b.{{0,12}}\b{_SAID}\b", t, re.I)):
+            if have:
+                st["read_back"] = "phone"
+                return _reply(f"I've got {say(lead['phone'])}. Is that right?", "flow")
+            return ask("I don't have your number yet. What's the best number to reach you on?") if in_flow else \
+                _reply("I don't have your number yet. Would you like to give it to me so the team can call you back?", "flow")
+        if mine and in_flow:
+            if have and pending != "phone":              # "I told you my number": say what we have, so they can fix it
+                st["read_back"] = "phone"
+                return _reply(f"I've got your number as {say(lead['phone'])}. Is that right?", "flow")
+            return ask("Sure, go ahead. What's your number?")
         return None
 
     def introduced(self):
@@ -1734,13 +1807,14 @@ class _Turn:
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
         named = _REFUSED_FIELD.search(self.text)
-        if named and _REFUSE.search(self.text):          # "I'd rather not share my name" while we're on the number
+        correcting = _WRONG.search(self.text) or _details_in(self.text, self.region)
+        if named and _REFUSE.search(self.text) and not correcting:   # "I'd rather not share my name" while we're on the number
             key = {"number": "phone", "mobile": "phone", "phone": "phone"}.get(named.group(1).lower(), named.group(1).lower())
             if key in _REFUSABLE and key != pending:
                 st["lead"][key] = "not given"
                 st.setdefault("pressed", []).append(key)
                 return _reply(f"No problem, you don't have to.{' ' + self.question(pending) if pending else ''}", "flow")
-        if pending in _REFUSABLE and _REFUSE.search(self.text):
+        if pending in _REFUSABLE and _REFUSE.search(self.text) and not correcting:
             return self.declined(pending)
         if pending in _WHY_NEEDED and _WHY.search(self.text):   # "why do you need my number?"
             skip = "" if self.required(pending) or pending not in ("heard_from",) else " You can skip it."
@@ -1808,6 +1882,7 @@ class _Turn:
         prefix = ""
         if "phone" in got and self.kind == "voice":
             prefix = f"Thanks, I've got {_spoken_phone(st['lead']['phone'])}."
+            st["read_back"] = "phone"
         elif got:
             prefix = "Thanks."
         return self.next_question(prefix)
@@ -2140,6 +2215,14 @@ def valid_phone(raw, region):
     return (len(digits) in (10, 11) and digits[0] == "0") or (digits.startswith("44") and len(digits) in (11, 12))
 
 
+def _intl_without_plus(raw, region):
+    """11-13 digits that can't be a local number (no leading 0, not the home country code): an international number
+    whose "plus" wasn't heard or typed. Always read back to the caller, so a wrong guess gets corrected."""
+    digits = re.sub(r"\D", "", raw)
+    home = "1" if region == "us" else "44"
+    return not raw.strip().startswith("+") and 11 <= len(digits) <= 13 and digits[0] != "0" and not digits.startswith(home)
+
+
 def phone_e164(raw, region):
     """'07700 900123' -> '+447700900123', '(212) 555-0100' -> '+12125550100', '0034 91…' -> '+3491…'. None if unsure."""
     s, digits = raw.strip(), re.sub(r"\D", "", raw)
@@ -2230,15 +2313,18 @@ def _extract_all(text, lead, region):
     got = set()
 
     def put(k, v):
-        if v and k not in lead:
+        if v and (k not in lead or (k in ("phone", "phone_e164", "email", "postcode") and lead[k] in ("not given", "not sure"))):
             lead[k] = v
             got.add(k)
 
     for m in _PHONE_RE.finditer(text):
-        if valid_phone(m.group(1), region):
-            put("phone", re.sub(r"\s+", " ", m.group(1).strip()))       # as they wrote it, for the team to read
+        raw = m.group(1)
+        if not valid_phone(raw, region) and _intl_without_plus(raw, region):
+            raw = "+" + re.sub(r"\D", "", raw)         # "92 304 …" read out without the "plus": a country code
+        if valid_phone(raw, region):
+            put("phone", re.sub(r"\s+", " ", raw.strip()))       # as they wrote it, for the team to read
             if "phone" in got:
-                put("phone_e164", phone_e164(m.group(1), region))     # and dialable, whatever the country
+                lead["phone_e164"] = phone_e164(raw, region)    # and dialable, whatever the country
             break
     m = _EMAIL_RE.search(text)
     put("email", m.group(0) if m else None)

@@ -57,9 +57,12 @@ BARGE_MS = _env("CALL_BARGE_MS", 250)
 # browser's own talk-over check (barge_hint) can interrupt.
 ECHO_X = _env("CALL_ECHO_X", 1.3)    # 1.15 let bursty echo through in tests; 1.6 missed callers 1.6x the echo
 ECHO_WARM = 14
+ECHO_PCT = _env("CALL_ECHO_PCT", 90)   # how the echo's level is read from the last 3 s of it
 BUILD_HOLD_MS = _env("CALL_BUILD_HOLD_MS", 0)   # >0: a possible talk-over pauses echo learning this long (tests: no gain, more false barge-ins)
 HINT_THRESHOLD = _env("CALL_HINT_THRESHOLD", 0.5)   # while the browser says the caller is talking over the agent
 HINT_MS = _env("CALL_HINT_MS", 160)
+# the browser compared the mic with what it is playing and heard the caller above the echo: trust it this much
+HINT_ECHO_X = _env("CALL_HINT_ECHO_X", 0.75)
 HINT_WINDOW_S = _env("CALL_HINT_WINDOW_S", 1.5)
 MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
 # Loudness gate against background voices (TV, people in the room), which the VAD rightly hears as speech:
@@ -183,7 +186,7 @@ class LevelGate:
             if len(self.echo) < ECHO_WARM and playing != "hint":
                 return float("inf")          # echo not learnt yet: don't take the agent's own voice for the caller
             # the browser already saw them clearly above the echo (barge_hint): a little less is enough here
-            thr = max(thr, self.echo_level * (ECHO_X * 0.75 if playing == "hint" else ECHO_X))
+            thr = max(thr, self.echo_level * (HINT_ECHO_X if playing == "hint" else ECHO_X))
         return thr
 
     def check(self, rms, p, in_speech, playing, building=False):
@@ -193,7 +196,7 @@ class LevelGate:
             if playing and not building:   # echo of the agent: learnt apart, so it never raises the room's floor
                 self.echo.append(rms)
                 if len(self.echo) >= 4:
-                    self.echo_level = float(np.percentile(self.echo, 90))
+                    self.echo_level = float(np.percentile(self.echo, ECHO_PCT))
             else:
                 self.room.append(rms)
             self.n += 1
@@ -351,7 +354,8 @@ NO_MINUTES_TEXT = "Calls aren't available right now. Please use the chat instead
 def claim_call(tenant, lease_id, ip="", path=""):
     """Claim a call slot and its minutes for this business. -> (max seconds, None) | (0, message for the caller)."""
     max_call_s = MAX_CALL_S
-    if ip:
+    free = security.unlimited(ip)             # LOCAL_TESTING on this computer: no daily call caps
+    if ip and not free:
         sec = security.settings(tenant)
         ip_cap_calls = sec.get("ip_daily_calls", 3)
         ip_cap_seconds = sec.get("ip_daily_call_minutes", 10) * 60
@@ -365,7 +369,7 @@ def claim_call(tenant, lease_id, ip="", path=""):
             return 0, "You have reached the daily call limit. Please use the chat or contact us directly."
         max_call_s = min(MAX_CALL_S, ip_seconds_left)
 
-    allow, why = security.reserve_call(tenant, lease_id, max_call_s)
+    allow, why = security.reserve_call(tenant, lease_id, max_call_s, ignore_minutes=free)
     if allow:
         if ip:
             security.record_call_start(tenant["_id"], ip)
