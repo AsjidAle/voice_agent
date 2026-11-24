@@ -1424,10 +1424,13 @@
         return h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab),
           onclick: function () {
             if (t[0] !== tab) {
+              var target = t[0] === "profile" ? "#/profile" : "#/profile/" + t[0];
               if (window.onbeforeunload && window.onbeforeunload() !== undefined) {
-                if (!confirm("You have unsaved changes. Discard them?")) return;
+                return ask({ title: "Discard your changes?", text: "You have unsaved changes on this tab. If you leave now, they're lost.",
+                  tone: "warn", icon: "undo", ok: "Discard changes", cancel: "Keep editing" })
+                  .then(function (ok) { if (ok) { window.onbeforeunload = null; location.hash = target; } });
               }
-              location.hash = t[0] === "profile" ? "#/profile" : "#/profile/" + t[0];
+              location.hash = target;
             }
           } }, t[1]);
       })));
@@ -1742,11 +1745,11 @@
     var btn = h("button.btn", { type: "button", onclick: function (e) {
       var v = site.value.trim();
       if (!v || v === (me && me.website)) return toast("Enter a different website address", true);
-      if (!confirm("Read " + v + " instead? Pages and details found on your old website are replaced. "
-        + "Anything you edited yourself is kept.")) return;
-      busy(e.currentTarget, api("PATCH", "/api/admin/settings", { website: v }).then(function () {
-        toast("Reading your new website"); refreshMe().catch(function () {}); go("overview");
-      }));
+      ask({ title: "Switch to " + v.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "") + "?", tone: "warn", icon: "globe", ok: "Use this website",
+        text: "Your assistant reads this website instead. Pages and details found on your old website are replaced.",
+        note: "Anything you edited yourself is kept.",
+        action: function () { return api("PATCH", "/api/admin/settings", { website: v }); }
+      }).then(function (ok) { if (ok) { toast("Reading your new website"); refreshMe().catch(function () {}); go("overview"); } });
     } }, "Use this website");
     return h("section.card",
       h("h2", { style: "margin-top:0" }, "Website"),
@@ -2093,8 +2096,11 @@
         h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, "Edit"),
         a.status !== "hidden" ? h("button.btn.sm", { type: "button", onclick: setStatus(a, "hidden", reload) }, "Hide") : null,
         h("button.btn.sm.danger", { type: "button", onclick: function (e) {
-          if (!confirm("Delete this answer?")) return;
-          busy(e.currentTarget, api("DELETE", "/api/admin/answers/" + a._id).then(function () { toast("Deleted"); reload(); refreshMe(); }));
+          ask({ title: "Delete this answer?", tone: "danger", ok: "Delete answer",
+            text: (a.questions || [])[0] ? "“" + a.questions[0] + "” is removed from your Answer Bank." : "It's removed from your Answer Bank.",
+            note: "Your assistant stops using it straight away. This can't be undone.",
+            action: function () { return api("DELETE", "/api/admin/answers/" + a._id); }
+          }).then(function (ok) { if (ok) { toast("Answer deleted"); reload(); refreshMe(); } });
         } }, "Delete")));
     }
     viewMode();
@@ -3126,8 +3132,11 @@
           h("span.meta-pill", icon("clock", 14), total),
           h("span.meta-pill", icon("globe", 14), (c.timezone || "").replace("_", " ")),
           c.weekly_custom ? h("button.link-btn", { type: "button", onclick: function (e) {
-            if (!confirm("Go back to following the office hours in your business profile?")) return;
-            busy(e.currentTarget, api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (c2) { toast("Following your office hours"); set(c2); }));
+            var c2;
+            ask({ title: "Use your office hours?", tone: "warn", icon: "clock", ok: "Use office hours",
+              text: "Bookings follow the office hours in your business profile again. The custom weekly hours you set here are replaced.",
+              action: function () { return api("PUT", "/api/admin/calendar", { use_office_hours: true }).then(function (r) { c2 = r; }); }
+            }).then(function (ok) { if (ok) { toast("Following your office hours"); set(c2); } });
           } }, "Use my office hours instead") : h("a.meta-pill.soft", { href: "#/profile" }, "Following your office hours · edit in Business profile")),
         rows,
         h("div.save-bar", status, h("div.row", discard, saveBtn))),
@@ -3314,8 +3323,12 @@
           h("span.gcal-pos", h("b", String(i + 1)), ordinal[i] || (i + 1) + "th"),
           state, h("span.grow"),
           h("button.btn.sm.ghost.gcal-disc", { type: "button", "aria-label": "Disconnect " + x.label, onclick: function (e) {
-            if (!confirm("Disconnect " + x.label + "? Bookings already in it stay there; new bookings won't go into it.")) return;
-            busy(e.currentTarget, api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (c2) { toast(x.label + " disconnected"); set(c2); }));
+            var c2;
+            ask({ title: "Disconnect " + x.label + "?", tone: "danger", icon: "unlink", ok: "Disconnect",
+              text: "New bookings won't go into " + (x.email ? "this Google calendar (" + x.email + ")" : "this Google calendar") + ", and its busy times stop blocking your slots.",
+              note: "Bookings already in it stay there. You can connect it again any time.",
+              action: function () { return api("POST", "/api/admin/calendar/google/" + x.id + "/disconnect").then(function (r) { c2 = r; }); }
+            }).then(function (ok) { if (ok) { toast(x.label + " disconnected"); set(c2); } });
           } }, "Disconnect")),
         h("label.gcal-namebox", h("span.gcal-cap", "Name"), h("span.gcal-edit", nameIn, icon("edit", 14))),
         h("p.small.muted.gcal-email", { title: "The Google account this calendar belongs to" }, x.email || "Google account"),
@@ -3424,8 +3437,11 @@
       data.bookings.forEach(function (b) {
         var c = b.customer || {};
         var cancel = b.status === "confirmed" ? h("button.btn.sm.danger", { type: "button", onclick: function (e) {
-          if (!confirm("Cancel the booking for " + (c.name || "this customer") + " on " + b.when + "? Tell the customer yourself.")) return;
-          busy(e.currentTarget, api("POST", "/api/admin/bookings/" + b._id + "/cancel").then(function () { toast("Cancelled"); loadBookings(list); }));
+          ask({ title: "Cancel this booking?", tone: "danger", icon: "calendarx", ok: "Cancel booking", cancel: "Keep it",
+            text: (c.name || "This customer") + " · " + b.when,
+            note: "The customer isn't told automatically. Let them know yourself.",
+            action: function () { return api("POST", "/api/admin/bookings/" + b._id + "/cancel"); }
+          }).then(function (ok) { if (ok) { toast("Booking cancelled"); loadBookings(list); } });
         } }, "Cancel") : null;
         var gBtnLabel = b.google_event_id ? "Open in Google Calendar" : "Add to Google Calendar";
         list.appendChild(h("article.card",
@@ -3977,16 +3993,18 @@
         }));
       } }, "Use my voice");
       var del = h("button.btn.ghost.danger", { type: "button", onclick: function (e) {
-        if (!confirm("Delete your recorded voice? The recordings and the voice are removed for good, and your assistant goes back to a standard voice.")) return;
-        busy(e.currentTarget, api("DELETE", "/api/admin/voice/clone").then(function () {
-          return api("GET", "/api/admin/voice");
-        }).then(function (r) {
+        var r;
+        ask({ title: "Delete your recorded voice?", tone: "danger", icon: "mic", ok: "Delete voice",
+          text: "Your recordings and the voice made from them are removed, and your assistant goes back to a standard voice.",
+          note: "This can't be undone. You'd need to record yourself again.",
+          action: function () { return api("DELETE", "/api/admin/voice/clone").then(function () { return api("GET", "/api/admin/voice"); }).then(function (x) { r = x; }); }
+        }).then(function (ok) { if (!ok) return;
           var wasClone = isCloneVoice(pick.voice);
           setSaved(r); if (wasClone) pick.voice = saved.voice;
           clone = { status: "none" }; cs.step = "intro";
           drawLibrary(); changed(); drawClone();
           toast("Your voice was deleted");
-        }));
+        });
       } }, "Delete my voice");
       body.appendChild(h("div.vp-ready",
         h("div.vp-ready-head",
@@ -4149,8 +4167,11 @@
       events.length ? h("ul.sec-list", events.map(function (ev) {
         var allow = ev.kind === "origin_blocked" && ev.detail && ev.detail !== "(none)" && ev.detail !== "localhost" && ev.detail !== "127.0.0.1"
           ? h("button.btn.sm", { type: "button", onclick: function (e) {
-              if (!confirm("Allow " + ev.detail + " to use your assistant? Only do this if it's your website.")) return;
-              busy(e.currentTarget, save({ domains: domains.concat([ev.detail]) }, ev.detail + " allowed"));
+              var b = e.currentTarget;
+              ask({ title: "Allow " + ev.detail + "?", icon: "shield", ok: "Allow it",
+                text: "Your assistant will work on " + ev.detail + ", the same as on your own website.",
+                note: "Only do this if it's your website. Anyone else could run up your usage."
+              }).then(function (ok) { if (ok) busy(b, save({ domains: domains.concat([ev.detail]) }, ev.detail + " allowed")); });
             } }, "This is my website: allow it") : null;
         return h("li.sec-row", h("div", h("b", EVENT_KINDS[ev.kind] || humanise(ev.kind)),
           h("div.small.muted", (ev.detail || "") + " · " + ev.count + (ev.count === 1 ? " time" : " times") + " · last " + when(ev.last_at))), allow);
@@ -4166,10 +4187,11 @@
           } }, "Reset all sessions")),
         h("li.sec-row", h("div", h("b", "Website key (in your install code)"), h("p.muted.small", "Change it if your install code is being used somewhere it shouldn't. You must then update the code on your website.")),
           h("button.btn.danger", { type: "button", onclick: function (e) {
-            if (!confirm("Make a new website key? The chat stops working on your website until you paste the new install code.")) return;
-            busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-public").then(function () {
-              toast("New website key made. Copy the new code from Install."); go("install");
-            }));
+            ask({ title: "Make a new website key?", tone: "danger", icon: "key", ok: "Make new key",
+              text: "The old key stops working straight away, so the chat disappears from your website until you paste the new install code.",
+              note: "You'll be taken to Install to copy the new code.",
+              action: function () { return api("POST", "/api/admin/keys/rotate-public"); }
+            }).then(function (ok) { if (ok) { toast("New website key made. Copy the new code from Install."); go("install"); } });
           } }, "New website key")))));
   }
 
@@ -4324,13 +4346,17 @@
         if (Object.keys(counts).length) detail.appendChild(h("div.ib-paths", h("span.muted.small", "Replies:"),
           Object.keys(counts).map(function (k) { return h("span.path-pill." + counts[k][0], k + " · " + counts[k][1]); })));
         function deleteConv() {
-          if (!confirm("Delete this conversation for good? Its lead, notifications and the customer's details on any booking are removed too. This can't be undone.")) return;
-          api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/delete").then(function () {
+          ask({ title: "Delete this conversation?", tone: "danger", icon: "chat", ok: "Delete for good",
+            text: "The conversation, its lead and notifications, and the customer's details on any booking are all removed.",
+            note: "This can't be undone.",
+            action: function () { return api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/delete"); }
+          }).then(function (ok) {
+            if (!ok) return;
             convs = convs.filter(function (x) { return x._id !== id; });
             currentId = null; shell.classList.remove("show-detail");
             clear(detail).appendChild(emptyState("chat", "Conversation deleted", "Let the customer know it's done."));
             drawList(); toast("Conversation deleted");
-          }).catch(fail);
+          });
         }
         var pr = c.privacy_request;
         if (pr && pr.status === "open") detail.appendChild(h("div.ho-bar.waiting",
@@ -4456,9 +4482,12 @@
       busy(e.currentTarget, Promise.all(jobs).then(function () { hoursEdit = null; toast("Forwarding saved"); }));
     } }, "Save");
     var reset = defaults ? h("button.btn", { type: "button", onclick: function () {
-      if (confirm("Replace your rules with the recommended ones? Your phone numbers are kept.")) {
-        renderForwarding(Object.assign({}, defaults, { numbers: Object.assign({}, defaults.numbers, model.numbers) }), defaults, profile, target, headWrap);
-      }
+      ask({ title: "Use the recommended rules?", tone: "warn", icon: "refresh", ok: "Replace my rules",
+        text: "Your forwarding rules are replaced with the recommended ones. Nothing is saved until you press Save.",
+        note: "Your phone numbers are kept."
+      }).then(function (ok) {
+        if (ok) renderForwarding(Object.assign({}, defaults, { numbers: Object.assign({}, defaults.numbers, model.numbers) }), defaults, profile, target, headWrap);
+      });
     } }, "Use recommended rules") : null;
     if (headWrap) {
       clear(headWrap).appendChild(header("Call forwarding", "Who gets the call, and when. Emergencies go straight to your on-call phone.", [reset]));
@@ -5197,8 +5226,14 @@
       if (me && !me.has_login) box.appendChild(ownerLoginCard());
       var multiSwitch = switchEl("Let other people use this dashboard", t.multi_user, function (e) {
         var on = e.target.checked;
-        if (on && !confirm("Turn on team members? You'll be able to invite people and choose what each of them can do. Nobody is added until you invite them.")) { e.target.checked = false; return; }
-        api("PUT", "/api/admin/team/settings", { multi_user: on }).then(function (t2) { toast(on ? "Team members turned on" : "Team members turned off"); draw(t2); }).catch(fail);
+        var sw = e.target;
+        function apply() { api("PUT", "/api/admin/team/settings", { multi_user: on }).then(function (t2) { toast(on ? "Team members turned on" : "Team members turned off"); draw(t2); }).catch(function (err) { sw.checked = !on; fail(err); }); }
+        if (!on) return apply();
+        sw.checked = false;
+        ask({ title: "Turn on team members?", icon: "users", ok: "Turn on",
+          text: "You'll be able to invite people and choose what each of them can do.",
+          note: "Nobody is added until you invite them."
+        }).then(function (ok) { if (ok) { sw.checked = true; apply(); } });
       });
       box.appendChild(h("section.card", h("div.spread", h("div", h("h2", "Team members"),
         h("p.muted.small", t.multi_user ? "Invite people and pick a role for each. You can change it any time."
@@ -5230,8 +5265,12 @@
               h("td", m.pending ? h("span.status-pill.warn", "Invited") : h("span.status-pill.ok", "Active")),
               h("td.small.muted", m.last_login_at ? ago(m.last_login_at) : "Never"),
               h("td", { style: "text-align:right" }, isMe ? null : h("button.btn.sm.ghost.danger", { type: "button", onclick: function (e) {
-                if (!confirm("Remove " + m.email + " from this business? They'll lose access straight away.")) return;
-                busy(e.currentTarget, api("DELETE", "/api/admin/team/" + m.id).then(function (t2) { toast("Removed"); draw(t2); }));
+                var t2;
+                ask({ title: "Remove " + (m.name || m.email) + "?", tone: "danger", icon: "userx", ok: "Remove",
+                  text: m.email + " loses access to this business straight away.",
+                  note: "You can invite them again later.",
+                  action: function () { return api("DELETE", "/api/admin/team/" + m.id).then(function (r) { t2 = r; }); }
+                }).then(function (ok) { if (ok) { toast(m.email + " removed"); draw(t2); } });
               } }, "Remove")));
           }))))));
       box.appendChild(h("section.card", h("h2", "What each role can do"), h("div.roles", Object.keys(t.roles).map(function (r) {

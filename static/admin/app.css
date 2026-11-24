@@ -2231,3 +2231,111 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 /* fields side by side line up their inputs, even when one label has longer help text */
 .area-grid { align-items: end; }
 .grid2 > .field, .pf-grid2 > .field, .area-grid > .field { display: flex; flex-direction: column; justify-content: flex-end; }
+
+/* ---------- ask(): the confirm / prompt dialog (static/admin/ask.js), shared with the platform admin ---------- */
+.ask {
+  --ask-tone: var(--accent); --ask-tone-2: #60a5fa; --ask-tone-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  padding: 0; border: 0; background: transparent; color: var(--ink); max-width: calc(100vw - 32px); width: 440px;
+  overflow: visible; margin: auto;
+}
+.ask.ask-danger { --ask-tone: #dc2626; --ask-tone-2: #f87171; --ask-tone-soft: rgba(220, 38, 38, .12); }
+.ask.ask-warn { --ask-tone: #d97706; --ask-tone-2: #fbbf24; --ask-tone-soft: rgba(217, 119, 6, .13); }
+.ask::backdrop {
+  background: radial-gradient(120% 80% at 50% 40%, rgba(13, 21, 48, .34), rgba(6, 11, 29, .58));
+  backdrop-filter: blur(6px) saturate(120%); -webkit-backdrop-filter: blur(6px) saturate(120%);
+  animation: ask-fade .22s ease both;
+}
+.ask.ask-out::backdrop { animation: ask-fade .18s ease reverse both; }
+.ask-card {
+  position: relative; overflow: hidden; padding: 28px 26px 22px; border-radius: 20px; text-align: center;
+  background: linear-gradient(180deg, var(--panel), color-mix(in srgb, var(--panel) 94%, var(--bg)));
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 32px 80px -24px rgba(6, 11, 29, .45), 0 2px 6px rgba(6, 11, 29, .06), inset 0 1px 0 rgba(255, 255, 255, .5);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+  animation: ask-in .34s cubic-bezier(.16, 1, .3, 1) both;
+}
+/* a soft wash of the tone colour behind the icon */
+.ask-card::before {
+  content: ""; position: absolute; left: 50%; top: -120px; width: 320px; height: 220px; transform: translateX(-50%);
+  background: radial-gradient(closest-side, var(--ask-tone-soft), transparent); pointer-events: none;
+}
+.ask.ask-out .ask-card { animation: ask-out .2s cubic-bezier(.4, 0, 1, 1) both; }
+.ask-badge {
+  position: relative; width: 56px; height: 56px; margin: 0 auto 16px; border-radius: 18px; display: grid; place-items: center;
+  color: #fff; background: linear-gradient(140deg, var(--ask-tone-2), var(--ask-tone));
+  box-shadow: 0 10px 24px -8px color-mix(in srgb, var(--ask-tone) 70%, transparent), inset 0 1px 0 rgba(255, 255, 255, .35);
+  animation: ask-pop .5s .06s cubic-bezier(.34, 1.56, .64, 1) both;
+}
+.ask-ring { position: absolute; inset: -6px; border-radius: 22px; border: 2px solid var(--ask-tone); opacity: 0; animation: ask-ring 1.1s .25s ease-out both; }
+.ask-glyph { display: grid; position: relative; }
+.ask-title { position: relative; margin: 0 0 8px; font-size: 19px; line-height: 1.3; font-weight: 700; letter-spacing: -.01em; color: var(--ink); }
+.ask-text { position: relative; margin: 0 auto; max-width: 360px; color: var(--mut); font-size: 14.5px; line-height: 1.55; }
+.ask-note {
+  position: relative; margin: 14px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 13px; line-height: 1.45; text-align: left;
+  color: var(--ask-tone); background: var(--ask-tone-soft); border: 1px solid color-mix(in srgb, var(--ask-tone) 22%, transparent);
+}
+.ask-field { position: relative; display: block; margin: 18px 0 0; text-align: left; }
+.ask-label { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--ink); }
+.ask-input {
+  width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 11px 13px; border-radius: 11px;
+  color: var(--ink); background: color-mix(in srgb, var(--bg) 70%, var(--panel)); border: 1px solid var(--line);
+  transition: border-color .15s ease, box-shadow .15s ease;
+}
+.ask-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent); }
+.ask-err { position: relative; margin: 12px 0 0; font-size: 13px; color: var(--bad); text-align: left; }
+.ask-err[hidden] { display: none; }
+.ask-bad { animation: ask-shake .4s cubic-bezier(.36, .07, .19, .97) both; }
+.ask-actions { position: relative; display: flex; gap: 10px; margin-top: 24px; }
+.ask-btn {
+  flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 10px 16px;
+  font: inherit; font-size: 14.5px; font-weight: 600; border-radius: 12px; cursor: pointer;
+  transition: transform .12s ease, box-shadow .18s ease, background .18s ease, border-color .18s ease, opacity .18s ease;
+}
+.ask-btn:active:not(:disabled) { transform: translateY(1px) scale(.99); }
+.ask-btn:focus-visible { outline: none; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ask-tone) 30%, transparent); }
+.ask-btn:disabled { cursor: default; }
+.ask-cancel { color: var(--ink); background: color-mix(in srgb, var(--panel) 60%, transparent); border: 1px solid var(--line); }
+.ask-cancel:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 22%, transparent); background: var(--info-bg); }
+.ask-cancel:disabled { opacity: .5; }
+.ask-ok {
+  color: #fff; border: 1px solid transparent; background: linear-gradient(180deg, var(--ask-tone-2), var(--ask-tone));
+  background-size: 100% 160%; background-position: 0 100%;
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--ask-tone) 80%, transparent), inset 0 1px 0 rgba(255, 255, 255, .28);
+}
+.ask-ok:hover:not(:disabled) { background-position: 0 0; box-shadow: 0 12px 26px -8px color-mix(in srgb, var(--ask-tone) 85%, transparent), inset 0 1px 0 rgba(255, 255, 255, .32); }
+.ask-spin { display: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .7s linear infinite; }
+.ask-working .ask-spin { display: inline-block; }
+.ask-working .ask-ok { opacity: .92; }
+
+@keyframes ask-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ask-in { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+@keyframes ask-out { to { opacity: 0; transform: translateY(8px) scale(.97); } }
+@keyframes ask-pop { from { opacity: 0; transform: scale(.6) rotate(-8deg); } to { opacity: 1; transform: none; } }
+@keyframes ask-ring { 0% { opacity: .55; transform: scale(.9); } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes ask-shake { 10%, 90% { transform: translateX(-1px); } 20%, 80% { transform: translateX(3px); } 30%, 50%, 70% { transform: translateX(-5px); } 40%, 60% { transform: translateX(5px); } }
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .ask-card { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 40px -20px var(--ask-tone-soft); }
+  :root:not([data-theme="light"]) .ask::backdrop { background: radial-gradient(120% 80% at 50% 40%, rgba(2, 6, 20, .55), rgba(2, 6, 20, .78)); }
+  :root:not([data-theme="light"]) .ask.ask-danger { --ask-tone: #ef4444; --ask-tone-soft: rgba(239, 68, 68, .16); }
+  :root:not([data-theme="light"]) .ask.ask-warn { --ask-tone: #f59e0b; --ask-tone-soft: rgba(245, 158, 11, .16); }
+  :root:not([data-theme="light"]) .ask.ask-warn .ask-note, :root:not([data-theme="light"]) .ask.ask-danger .ask-note { color: var(--ask-tone-2); }
+}
+:root[data-theme="dark"] .ask-card { box-shadow: 0 40px 90px -30px rgba(0, 0, 0, .85), inset 0 1px 0 rgba(255, 255, 255, .1), inset 0 0 40px -20px var(--ask-tone-soft); }
+:root[data-theme="dark"] .ask::backdrop { background: radial-gradient(120% 80% at 50% 40%, rgba(2, 6, 20, .55), rgba(2, 6, 20, .78)); }
+:root[data-theme="dark"] .ask.ask-danger { --ask-tone: #ef4444; --ask-tone-soft: rgba(239, 68, 68, .16); }
+:root[data-theme="dark"] .ask.ask-warn { --ask-tone: #f59e0b; --ask-tone-soft: rgba(245, 158, 11, .16); }
+:root[data-theme="dark"] .ask.ask-warn .ask-note, :root[data-theme="dark"] .ask.ask-danger .ask-note { color: var(--ask-tone-2); }
+
+/* phones: a sheet from the bottom, buttons stacked with the main action on top */
+@media (max-width: 520px) {
+  .ask { width: 100%; max-width: 100%; margin: auto 0 0; }
+  .ask-card { border-radius: 22px 22px 0 0; padding: 26px 20px calc(18px + env(safe-area-inset-bottom)); animation-name: ask-up; }
+  .ask.ask-out .ask-card { animation-name: ask-down; }
+  .ask-actions { flex-direction: column-reverse; }
+  @keyframes ask-up { from { transform: translateY(100%); } to { transform: none; } }
+  @keyframes ask-down { to { transform: translateY(100%); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ask-card, .ask-badge, .ask-ring, .ask::backdrop, .ask-bad { animation: none !important; }
+}
