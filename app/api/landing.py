@@ -1292,6 +1292,13 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 @media (max-width:640px){.solo .hub.scatter{grid-template-columns:minmax(0,1fr)}}
 /* hero on tablets: copy and preview stacked and centred in a comfortable column */
 @media (min-width:621px) and (max-width:960px){.hero2 .wrap>div:first-child{max-width:640px}}
+/* tablets: hero preview lines up with the copy; call stage stacks (chat, then what happened) */
+@media (min-width:621px) and (max-width:960px){.h-art{justify-content:flex-start}.gw{width:min(420px,100%)}.hbadge{right:-14px}}
+@media (max-width:960px){.stg{grid-template-columns:minmax(0,1fr);min-height:0}.chatpane{min-height:380px}.bts{min-height:0}}
+/* connections grid: an odd last card spans the row instead of sitting alone */
+@media (min-width:641px) and (max-width:1000px){.solo .hub.scatter>.node.n4{grid-column:1/-1}}
+/* plan cards keep their own height on tablets; buttons still line up at the bottom of each card */
+@media (max-width:1100px){.plans{align-items:start}}
 /* short screens (e.g. 1024x768): a lower call stage so the pinned tabs stay clear of the top bar */
 @media (max-height:860px) and (min-width:1001px){.stg{min-height:400px}#cases .shead{margin-bottom:24px}.ctabs{margin-bottom:18px}.cap{margin-bottom:16px}}
 """
