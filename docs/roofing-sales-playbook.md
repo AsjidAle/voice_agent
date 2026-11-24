@@ -92,7 +92,67 @@ If you operate from the US (Eastern Time) targeting both US and UK:
 
 ---
 
-## 5. The 14-Day Multi-Touch Cadence (The Loop)
+---
+
+## 5. The 4-Step "Phantom Shopper" & Social Infiltration Strategy
+
+Rather than calling contractors cold with zero context, use this psychological 4-step infiltration strategy to build brand visibility, expose their after-hours leakage, and strike with undeniable proof.
+
+```mermaid
+flowchart TD
+    S1["<b>Step 1: Social Infiltration (Warm-Up)</b><br/>Follow on IG/FB + Like 2 photos<br/>Leave 1 craft-specific compliment<br/>(Your profile is a Digital Billboard)"] --> S2["<b>Step 2: The 'Phantom Shopper' Audit</b><br/>Call their office at 7:30 PM or Sunday<br/>Leave a realistic, urgent leak voicemail<br/>(They feel the pain of a missed $12k job)"]
+    S2 --> S3["<b>Step 3: The 'Pain Reveal' Strike</b><br/>Call/Email owner the next morning<br/>Show timestamped proof of missed call<br/>Send AI demo solving that exact call"]
+    S3 --> S4["<b>Step 4: The Zero-Risk Pilot Close</b><br/>'Test it free for 14 days.<br/>If it doesn't book 2 jobs, you pay $0.'"]
+```
+
+### Step 1: The Social Warm-Up (Build Visibility Before Dialing)
+Roofers check their Instagram and Facebook notifications constantly because they want to see customer comments.
+1. **Follow their business** on Instagram and Facebook from your founder account.
+2. **Like their 2 most recent job photos**.
+3. **Leave 1 genuine, craft-specific compliment**:
+   * *US Shingles:* `"Super clean valley cuts and flashing work on this replacement 🔥 GAF Timberline HDZ?"`
+   * *UK Tiles:* `"Tidy dry ridge and leadwork. Great looking job."`
+4. **The Psychological Effect:** 
+   * When they see a genuine compliment on their craftsmanship, they tap your profile picture.
+   * Your profile bio immediately tells them: *"24/7 AI Voice Receptionist for Roofers | Stop losing storm leads after 5 PM."*
+   * They watch your pinned demo video. **You are now a recognized, respected face rather than an unknown telemarketer.**
+
+---
+
+### Step 2: The "Phantom Shopper" Off-Hours Audit (Create the Pain)
+Before pitching, you test their real customer journey firsthand during their **off-hours** (e.g., 7:45 PM on a Tuesday, or 10:00 AM on a Sunday).
+
+1. **Call their office line** as an urgent prospective homeowner.
+2. **Leave a realistic, high-ticket voicemail**:
+   > *"Hey, this is Alex. I've got water coming through my ceiling near the valley in [City] from the recent rain. I'm looking to get someone out for an inspection or estimate first thing tomorrow morning. Please give me a call back at [Your Number]."*
+3. **Document the friction:**
+   * Did it ring 9 times before disconnecting?
+   * Did it go to a generic robotic carrier voicemail (*"The party at 555-1234 is not available"*?
+   * How many hours passed before they called back (or did they never call back)?
+4. **The Psychological Trap:**
+   * When the contractor or office manager checks voicemail late that night or Monday morning, **they feel the immediate pit in their stomach**: *"Damn it, someone with an active leak called while we were closed. They probably already hired the next guy on Google."*
+   * You have activated their acute fear of lost revenue.
+
+---
+
+### Step 3: The "Pain Reveal" Strike (Strike While the Wound is Fresh)
+Within 12 to 24 hours of leaving the voicemail, reach out directly to the owner during the **7:00 AM – 8:30 AM yard window** or via Email 1.
+
+#### The Call Opening:
+> **You:** *"Hey {{name}}, this is [Your Name]. I actually called your office line yesterday at 7:45 PM about an urgent roof leak to see how your after-hours ad traffic is handled. It rang 8 times and went to voicemail.*
+>
+> *Here's the problem: in roofing, homeowners with active leaks call 3 contractors in a row and hire the first one who answers. That was a \$12,000 estimate gone straight to your competitor.*
+>
+> *I built an AI assistant trained on {{business}}'s website that answers that exact call on Ring 1, collects the leak details, and books the inspection directly into your Google Calendar. Can I text you a 45-second test number so you can hear how it handled that exact scenario?"*
+
+#### Why This Works 10x Better Than Standard Cold Calling:
+* You are not talking about hypothetical problems. **You are holding up a mirror to their actual business.**
+* They cannot say *"We never miss calls"* because you have the exact timestamp of their failed call.
+* It transitions instantly into your **14-day zero-risk pilot offer**.
+
+---
+
+## 6. The 14-Day Multi-Touch Cadence (The Loop)
 
 ```mermaid
 flowchart TD
@@ -108,7 +168,7 @@ flowchart TD
 
 ---
 
-## 6. Cold Outreach Scripts & Templates
+## 7. Cold Outreach Scripts & Templates
 
 ### Cold Call Scripts
 
@@ -235,7 +295,7 @@ Do not pitch the gatekeeper. Make them feel like an ally.
 
 ---
 
-## 7. Manual Meta Ad Library & Google Guaranteed Sourcing Protocol
+## 8. Manual Meta Ad Library & Google Guaranteed Sourcing Protocol
 
 Do not automate until you have manually qualified 50 businesses yourself. You need to develop an intuitive feel for winning prospects.
 
@@ -261,7 +321,7 @@ Do not automate until you have manually qualified 50 businesses yourself. You ne
 
 ---
 
-## 8. Admin CRM Architecture & Contact Pipeline
+## 9. Admin CRM Architecture & Contact Pipeline
 
 Your platform admin already contains an enterprise CRM and Campaign engine in [`app/mailer.py`](file:///Users/mac/workspace/voice-agent/app/mailer.py) and [`static/platform/app.js`](file:///Users/mac/workspace/voice-agent/static/platform/app.js).
 
