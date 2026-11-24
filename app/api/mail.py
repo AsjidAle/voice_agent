@@ -156,8 +156,8 @@ async def upload_image(request: Request, user=Depends(platform_admin)):
 # ---------- contacts ----------
 
 @router.get(f"{P}/contacts")
-def list_contacts(q: str = "", tag: str = "", status: str = "", stage: str = "", market: str = "",
-                  page: int = Query(0, ge=0, le=10_000), user=Depends(platform_admin)):
+def list_contacts(q: str = "", tag: str = "", status: str = "", stage: str = "", market: str = "", source: str = "",
+                  check: str = "", page: int = Query(0, ge=0, le=10_000), user=Depends(platform_admin)):
     f = {}
     if q.strip():
         rx = re.escape(q.strip()[:80])
@@ -172,17 +172,35 @@ def list_contacts(q: str = "", tag: str = "", status: str = "", stage: str = "",
         f["stage"] = stage
     if market and market in mailer.MARKETS:
         f["market"] = market
+    if source:
+        f["lead_source"] = source[:40]
+    if check in mailer.CHECKS:
+        f["email_check.status"] = check if check != "unknown" else {"$in": ["unknown", None]}
     rows = list(mailer.contacts.find(f).sort("updated_at", -1).skip(page * 100).limit(100))
     tags = sorted(t for t in mailer.contacts.distinct("tags") if t)
-    return {"contacts": J(rows), "total": mailer.contacts.count_documents(f), "tags": tags, "page": page}
+    used = [x for x in mailer.contacts.distinct("lead_source") if x]
+    return {"contacts": J(rows), "total": mailer.contacts.count_documents(f), "tags": tags, "page": page,
+            "lead_sources": mailer.LEAD_SOURCES, "sources_used": sorted(used),
+            "unchecked": mailer.contacts.count_documents({"$or": [{"email_check": {"$exists": False}}, {"email_check.status": "unknown"}]})}
+
+
+@router.post(f"{P}/contacts/check")
+def check_contacts(user=Depends(platform_admin)):
+    """Check every contact's address that hasn't been checked yet (in the background)."""
+    n = mailer.contacts.count_documents({"$or": [{"email_check": {"$exists": False}}, {"email_check.status": "unknown"}]})
+    mailer.check_pending_later()
+    return {"checking": n}
 
 
 @router.put(f"{P}/contacts")
 def save_contact(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
     try:
-        return J(mailer.upsert_contact(body))
+        c = mailer.upsert_contact(body)
     except mailer.MailError as e:
         _err(e)
+    if not (c.get("email_check") or {}).get("status") or c["email_check"]["status"] == "unknown":
+        c["email_check"] = mailer.check_email(c["_id"])      # one address: check it now (a fraction of a second)
+    return J(c)
 
 
 @router.delete(f"{P}/contacts/{{email}}")
@@ -198,7 +216,9 @@ def delete_contact(email: str, user=Depends(platform_admin)):
 @router.post(f"{P}/contacts/import")
 def import_contacts(body: dict[str, Any] = Body(...), user=Depends(platform_admin)):
     try:
-        r = mailer.import_csv(body.get("csv"), body.get("tags"))
+        r = mailer.import_csv(body.get("csv"), body.get("tags"),
+                              status=body.get("status") if body.get("status") in mailer.EMAILABLE else "prospect",
+                              lead_source=(str(body.get("lead_source") or "").strip()[:40] or None))
     except mailer.MailError as e:
         _err(e)
     audit(user, "mail.contacts.import", "contacts", {"added": r["added"], "updated": r["updated"]})
@@ -213,7 +233,10 @@ def _campaign_in(body, existing=None):
          "provider": body.get("provider"), "from_email": body.get("from_email") or "", "from_name": mailer._clean(body.get("from_name"), 60) or st["from_name"],
          "reply_to": (body.get("reply_to") or "").strip().lower(),
          "audience": {"tags": mailer._tags((body.get("audience") or {}).get("tags")),
-                      "match": "all" if (body.get("audience") or {}).get("match") == "all" else "any"}}
+                      "match": "all" if (body.get("audience") or {}).get("match") == "all" else "any",
+                      # opted in only, prospects only, or both; optionally only some lead sources
+                      "who": (body.get("audience") or {}).get("who") if (body.get("audience") or {}).get("who") in mailer.EMAILABLE else "",
+                      "sources": [str(x)[:40] for x in ((body.get("audience") or {}).get("sources") or []) if x][:20]}}
     c.update(mailer.clean_tracking(body))
     lim = body.get("daily_limit", 50)
     if not isinstance(lim, int) or isinstance(lim, bool) or not 1 <= lim <= 100_000:
@@ -295,8 +318,9 @@ def delete_campaign(cid: str, user=Depends(platform_admin)):
 
 
 @router.get(f"{P}/audience")
-def audience_count(tags: str = "", match: str = "any", user=Depends(platform_admin)):
-    return {"count": mailer.contacts.count_documents(mailer.audience_query({"tags": tags, "match": match}))}
+def audience_count(tags: str = "", match: str = "any", who: str = "", sources: str = "", user=Depends(platform_admin)):
+    aud = {"tags": tags, "match": match, "who": who, "sources": [x for x in sources.split(",") if x]}
+    return {"count": mailer.contacts.count_documents(mailer.audience_query(aud))}
 
 
 @router.post(f"{P}/campaigns/{{cid}}/test")

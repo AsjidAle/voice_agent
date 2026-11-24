@@ -43,7 +43,14 @@ inbound = db.db["inbound_emails"]
 
 PROVIDERS = ("brevo", "resend")
 FREE_ALLOWANCE = {"brevo": 300, "resend": 100}
-STATUSES = ("subscribed", "unsubscribed", "bounced", "complained")
+# subscribed: asked to hear from us (opted in); prospect: a business we found ourselves (cold, e.g. Google Maps)
+STATUSES = ("subscribed", "prospect", "unsubscribed", "bounced", "complained")
+EMAILABLE = ("subscribed", "prospect")
+# where a contact came from (a preset key, or the admin's own words)
+LEAD_SOURCES = {"google_maps": "Google Maps", "website": "Their website", "referral": "Referral", "social": "Social media",
+                "ads": "Their ads (Meta, Google)", "directory": "Directory (Checkatrade, Yelp…)", "event": "Event", "import": "Import",
+                "manual": "Added by me", "other": "Other"}
+CHECKS = ("valid", "risky", "invalid", "unknown")
 STAGES = ("lead", "contacted", "demo_sent", "replied", "booked", "won", "lost")
 MARKETS = ("US", "UK")
 SUPPRESSED = ("unsubscribed", "bounced", "complained")
@@ -696,6 +703,9 @@ def upsert_contact(c, source="manual"):
     ad_source = _clean(c.get("ad_source"), 60)
     ad_url = _clean(c.get("ad_url"), 500)
     ad_offer = _clean(c.get("ad_offer"), 200)
+    lead_source = _clean(c.get("lead_source"), 40)
+    if lead_source.lower().replace(" ", "_") in LEAD_SOURCES:
+        lead_source = lead_source.lower().replace(" ", "_")
     stage = _clean(c.get("stage") or "lead", 30).lower()
     if stage not in STAGES:
         stage = "lead"
@@ -704,11 +714,82 @@ def upsert_contact(c, source="manual"):
            "notes": _clean(c.get("notes"), 1000), "website": website, "city": city, "market": market,
            "ad_source": ad_source, "ad_url": ad_url, "ad_offer": ad_offer, "stage": stage,
            "updated_at": now}
+    if lead_source or "lead_source" in c:
+        upd["lead_source"] = lead_source
     if st in STATUSES:
         upd["status"] = st
     contacts.update_one({"_id": email}, {"$set": upd, "$setOnInsert": {"created_at": now, "source": source,
-                        **({} if st in STATUSES else {"status": "subscribed"})}}, upsert=True)
+                        **({} if st in STATUSES else {"status": c.get("default_status") if c.get("default_status") in EMAILABLE else "prospect"})}},
+                        upsert=True)
     return contacts.find_one({"_id": email})
+
+
+# ---------- email check: can this address receive mail? ----------
+
+DISPOSABLE = {"mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "temp-mail.org", "yopmail.com",
+              "trashmail.com", "sharklasers.com", "getnada.com", "dispostable.com", "maildrop.cc", "fakeinbox.com"}
+_domain_cache = {}      # domain -> (checked_at, status, reason)
+
+
+def _check_domain(domain):
+    import time as _t
+    hit = _domain_cache.get(domain)
+    if hit and _t.time() - hit[0] < 6 * 3600:
+        return hit[1], hit[2]
+    import dns.exception
+    import dns.resolver
+    r = dns.resolver.Resolver()
+    r.lifetime = r.timeout = 4
+    try:
+        r.resolve(domain, "MX")
+        out = ("valid", "Can receive email")
+    except dns.resolver.NXDOMAIN:
+        out = ("invalid", "This domain doesn't exist")
+    except dns.resolver.NoAnswer:
+        try:
+            r.resolve(domain, "A")
+            out = ("risky", "The domain has no mail server listed")
+        except Exception:      # noqa: BLE001
+            out = ("invalid", "The domain can't receive email")
+    except (dns.resolver.NoNameservers, dns.exception.Timeout):
+        out = ("unknown", "Couldn't check right now")
+    except Exception:      # noqa: BLE001
+        out = ("unknown", "Couldn't check right now")
+    if out[0] != "unknown":
+        _domain_cache[domain] = (_t.time(), *out)
+    return out
+
+
+def check_email(email):
+    """-> {"status": valid|risky|invalid|unknown, "reason", "checked_at"} and stores it on the contact."""
+    e = norm_email(email)
+    if not e:
+        res = ("invalid", "Not a valid email address")
+    else:
+        domain = e.split("@")[1]
+        res = ("risky", "A throwaway email service") if domain in DISPOSABLE else _check_domain(domain)
+    rec = {"status": res[0], "reason": res[1], "checked_at": db.now()}
+    if e:
+        contacts.update_one({"_id": e}, {"$set": {"email_check": rec}})
+    return rec
+
+
+_checking = threading.Lock()
+
+
+def check_pending(limit=5000):
+    """Check every contact that hasn't been checked (in a background thread: imports can be large)."""
+    if not _checking.acquire(blocking=False):
+        return
+    try:
+        for c in contacts.find({"$or": [{"email_check": {"$exists": False}}, {"email_check.status": "unknown"}]}, {"_id": 1}).limit(limit):
+            check_email(c["_id"])
+    finally:
+        _checking.release()
+
+
+def check_pending_later():
+    threading.Thread(target=check_pending, name="email-check", daemon=True).start()
 
 
 _COLS = {"email": ("email", "e-mail", "email address", "mail"), "name": ("name", "full name", "contact", "contact name", "first name"),
@@ -721,10 +802,11 @@ _COLS = {"email": ("email", "e-mail", "email address", "mail"), "name": ("name",
          "ad_source": ("ad_source", "ad source", "source", "platform"),
          "ad_url": ("ad_url", "ad url", "ad link", "meta ad", "library url", "ad library"),
          "ad_offer": ("ad_offer", "ad offer", "offer", "hook", "angle"),
-         "stage": ("stage", "pipeline", "pipeline stage", "lead stage", "status stage")}
+         "stage": ("stage", "pipeline", "pipeline stage", "lead stage", "status stage"),
+         "lead_source": ("lead_source", "lead source", "found on", "found via", "came from")}
 
 
-def import_csv(text, add_tags=None):
+def import_csv(text, add_tags=None, status=None, lead_source=None):
     """CSV with a header row (columns in any order: email, name, business, phone, details, tags, notes, website, city, market, ad_source, ad_url, ad_offer, stage),
     or without one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |."""
     import csv
@@ -763,14 +845,26 @@ def import_csv(text, add_tags=None):
                         "ad_source": col("ad_source") or (existed or {}).get("ad_source", ""),
                         "ad_url": col("ad_url") or (existed or {}).get("ad_url", ""),
                         "ad_offer": col("ad_offer") or (existed or {}).get("ad_offer", ""),
-                        "stage": col("stage") or (existed or {}).get("stage", "lead")}, source="import")
+                        "stage": col("stage") or (existed or {}).get("stage", "lead"),
+                        "lead_source": col("lead_source") or lead_source or (existed or {}).get("lead_source", ""),
+                        "default_status": status}, source="import")
         updated += bool(existed)
         added += not existed
+    check_pending_later()      # can each address receive mail? (in the background)
     return {"added": added, "updated": updated, "invalid": bad[:50], "invalid_count": len(bad)}
 
 
 def audience_query(audience):
-    q = {"status": "subscribed"}
+    """Contacts a campaign goes to: emailable ones (opted in and/or prospects), never an address that can't receive mail."""
+    a = audience or {}
+    who = a.get("who") if a.get("who") in EMAILABLE else None
+    q = {"status": who or {"$in": list(EMAILABLE)}, "email_check.status": {"$ne": "invalid"}}
+    srcs = [x for x in (a.get("sources") or []) if isinstance(x, str)][:20]
+    if srcs:
+        q["lead_source"] = {"$in": srcs}
+    stages = [x for x in (a.get("stages") or []) if x in STAGES]
+    if stages:
+        q["stage"] = {"$in": stages}
     tags = _tags((audience or {}).get("tags"))
     if tags:
         q["tags"] = {"$all" if (audience or {}).get("match") == "all" else "$in": tags}
@@ -1079,6 +1173,10 @@ def deliver(m):
     if c.get("status") in SUPPRESSED:
         messages.update_one({"_id": m["_id"]}, {"$set": {"status": "skipped", "error": f"Contact is {c['status']}", "lease_until": None}})
         return False
+    if (c.get("email_check") or {}).get("status") == "invalid":     # would bounce and hurt our sending reputation
+        messages.update_one({"_id": m["_id"]}, {"$set": {"status": "skipped", "lease_until": None,
+                                                         "error": "This address can't receive email (" + (c["email_check"].get("reason") or "invalid") + ")"}})
+        return False
     camp = campaigns.find_one({"_id": m["campaign_id"]}) if m.get("campaign_id") else None
     if camp and camp["status"] not in ("sending",):
         messages.update_one({"_id": m["_id"]}, {"$set": {"status": "held" if camp["status"] == "paused" else "cancelled", "lease_until": None}})
@@ -1113,6 +1211,7 @@ def deliver(m):
     messages.update_one({"_id": m["_id"]}, {"$set": {"status": "sent", "sent_at": now, "subject": subject, "provider_id": pid,
                                                      "links": links, "lease_until": None}, "$unset": {"error": "", "deferred": ""}})
     contacts.update_one({"_id": m["to"]}, {"$set": {"last_sent_at": now}})
+    contacts.update_one({"_id": m["to"], "stage": {"$in": ["lead", None]}}, {"$set": {"stage": "contacted"}})   # outreach stage moves on
     if camp and not messages.count_documents({"campaign_id": camp["_id"], "status": {"$in": ["queued", "held", "sending"]}}):
         campaigns.update_one({"_id": camp["_id"], "status": "sending"}, {"$set": {"status": "done", "finished_at": now}})
     return True
@@ -1267,6 +1366,7 @@ def store_inbound(raw: bytes, envelope_to="", envelope_from=""):
     last = messages.find_one({"to": sender, "sent_at": {"$gte": db.now() - timedelta(days=90)}}, sort=[("sent_at", -1)])
     if last:
         messages.update_one({"_id": last["_id"]}, {"$set": {"replied_at": doc["received_at"]}})
+    contacts.update_one({"_id": sender, "stage": {"$in": ["lead", "contacted", "demo_sent", None]}}, {"$set": {"stage": "replied"}})
     return doc["_id"]
 
 

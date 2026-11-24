@@ -2232,7 +2232,25 @@
   var EM_STATUS = { queued: "info", held: "muted", sending: "info", sent: "ok", delivered: "ok", opened: "ok", clicked: "ok",
     bounced: "bad", complained: "bad", failed: "bad", skipped: "muted", cancelled: "muted", draft: "muted", paused: "warn", done: "ok",
     subscribed: "ok", unsubscribed: "muted", logged: "muted", error: "bad" };
-  function emPill(s) { return h("span.hpill." + (EM_STATUS[s] || "info"), humanise(s || "")); }
+  var EM_STATUS_LABEL = { subscribed: "Opted in", prospect: "Prospect (cold)", complained: "Spam report" };
+  function emPill(s) { return h("span.hpill." + (EM_STATUS[s] || "info"), EM_STATUS_LABEL[s] || humanise(s || "")); }
+  var EM_CHECK = { valid: ["ok", "Email OK"], risky: ["warn", "Risky"], invalid: ["bad", "Invalid"], unknown: ["muted", "Not checked"] };
+  function emCheckPill(c) {
+    var k = ((c && c.email_check) || {}).status || "unknown", v = EM_CHECK[k] || EM_CHECK.unknown;
+    return h("span.hpill." + v[0], { title: ((c && c.email_check) || {}).reason || "Checked when the contact is added" }, v[1]);
+  }
+  var LEAD_SOURCES = { google_maps: "Google Maps", website: "Their website", referral: "Referral", social: "Social media", ads: "Their ads (Meta, Google)",
+    directory: "Directory (Checkatrade, Yelp…)", event: "Event", "import": "Import", manual: "Added by me", other: "Other" };
+  function sourceLabel(v) { return LEAD_SOURCES[v] || v || ""; }
+  /** Lead source picker: the presets, or the admin's own words. -> {el, value()} */
+  function sourcePicker(cur, emptyLabel) {
+    var preset = cur && LEAD_SOURCES[cur] ? cur : (cur ? "__own" : "");
+    var sel = select([["", emptyLabel || "Not set"]].concat(Object.keys(LEAD_SOURCES).map(function (k) { return [k, LEAD_SOURCES[k]]; })).concat([["__own", "Something else…"]]), preset);
+    var own = input("text", preset === "__own" ? cur : "", { placeholder: "e.g. LinkedIn, trade show", maxlength: 40 });
+    own.hidden = preset !== "__own";
+    sel.addEventListener("change", function () { own.hidden = sel.value !== "__own"; if (!own.hidden) own.focus(); });
+    return { el: h("div.stack", sel, own), value: function () { return sel.value === "__own" ? own.value.trim() : sel.value; } };
+  }
   function emDebounce(fn, ms) { var t; return function () { var a = arguments; clearTimeout(t); t = setTimeout(function () { fn.apply(null, a); }, ms || 400); }; }
   function emFrame(html, height) {
     return h("iframe.em-frame", { sandbox: "allow-popups allow-popups-to-escape-sandbox", title: "Email preview", srcdoc: html || "", style: "height:" + (height || 640) + "px" });
@@ -2652,7 +2670,7 @@
   function stagePill(s) { return h("span.hpill." + (STAGE_STYLE[s] || "info"), STAGE_LABELS[s] || humanise(s || "lead")); }
 
   function emContactDialog(c, after) {
-    c = c || { email: "", name: "", business: "", phone: "", details: "", tags: [], notes: "", status: "subscribed",
+    c = c || { email: "", name: "", business: "", phone: "", details: "", tags: [], notes: "", status: "prospect", lead_source: "",
       website: "", city: "", market: "US", ad_source: "Meta Ads", ad_url: "", ad_offer: "", stage: "lead" };
     var em = input("email", c._id || c.email, { disabled: !!c._id, placeholder: "mike@apexroofing.com" }),
       nm = input("text", c.name || "", { placeholder: "Owner / Decision maker" }),
@@ -2671,7 +2689,9 @@
       dt = h("textarea", { rows: 2, placeholder: "Business info, crews, reviews (e.g. 84 reviews, 4.8 stars)" }),
       nt = h("textarea", { rows: 2, placeholder: "Call history, notes, owner objections" });
     dt.value = c.details || ""; nt.value = c.notes || "";
-    var st = select([["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"]], c.status === "subscribed" || c.status === "unsubscribed" ? c.status : "subscribed");
+    var st = select([["prospect", "Prospect (cold: I found them, e.g. on Google Maps)"], ["subscribed", "Opted in (asked to hear from us)"], ["unsubscribed", "Unsubscribed"]],
+      ["prospect", "subscribed", "unsubscribed"].indexOf(c.status) >= 0 ? c.status : "prospect");
+    var src = sourcePicker(c.lead_source);
     var locked = c.status === "bounced" || c.status === "complained";
     dialog(c._id ? "Edit contact & lead info" : "Add prospective roofer", [
       h("h4", { style: "margin:0 0 4px" }, "Contact & Business"),
@@ -2683,39 +2703,47 @@
       h("div.grid2", field("Ad Platform", asrc), field("Pipeline Stage", stg)),
       h("div.grid2", field("Ad Offer / Hook", aoff), field("Ad Library / Landing URL", aurl)),
       field("Tags", tg, "Separate with commas. Use for targeting campaigns (e.g. loc-dallas, src-meta)."),
-      locked ? h("p.warn-text", "This address " + c.status + ", so it's never emailed again.") : field("Email status", st),
+      h("div.grid2", h("div.field", h("label", null, "Where you found them"), src.el),
+        locked ? h("p.warn-text", "This address " + (c.status === "complained" ? "reported spam" : c.status) + ", so it's never emailed again.") : field("Email status", st)),
+      c._id ? h("p.small.muted", "Email check: ", emCheckPill(c), " ", ((c.email_check || {}).reason || "")) : null,
       field("Business Details / Lead Intel", dt),
       field("Outreach Notes / History", nt)
     ], [["Cancel", "", function (close) { close(); }], ["Save", "primary", function (close, btn) {
       busy(btn, api("PUT", EM + "/contacts", {
         email: em.value, name: nm.value, business: bz.value, phone: ph.value, website: ws.value,
         city: ct.value, market: mkt.value, stage: stg.value, ad_source: asrc.value, ad_offer: aoff.value,
-        ad_url: aurl.value, tags: tg.value, details: dt.value, notes: nt.value,
+        ad_url: aurl.value, tags: tg.value, details: dt.value, notes: nt.value, lead_source: src.value(),
         status: locked ? c.status : st.value
-      }).then(function () { close(); toast("Saved"); after(); }));
+      }).then(function (saved) {
+        close(); var ck = (saved.email_check || {}).status;
+        toast(ck === "invalid" ? "Saved, but this address can't receive email: " + saved.email_check.reason : ck === "risky" ? "Saved. The address looks risky: " + saved.email_check.reason : "Saved");
+        after();
+      }));
     }]]);
   }
 
   function emContacts(box, o) {
     clear(box);
-    var q = "", tag = "", status = "", stage = "", market = "", list = h("div", skTable(7));
+    var q = "", tag = "", status = "", stage = "", market = "", source = "", check = "", list = h("div", skTable(7));
     function load() {
-      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status + "&stage=" + stage + "&market=" + market).then(function (d) {
+      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status + "&stage=" + stage + "&market=" + market + "&source=" + encodeURIComponent(source) + "&check=" + check).then(function (d) {
         clear(list);
+        if (!srcSel.dataset.loaded) fillSources(d.sources_used);
+        checkBtn.hidden = !d.unchecked; checkBtn.textContent = "Check " + d.unchecked + " email" + (d.unchecked === 1 ? "" : "s");
         if (!tagSel.dataset.loaded) fillTags(d.tags);
         if (!d.total) return list.appendChild(emptyState("users", "No contacts", "Add people one by one, or import a list from a spreadsheet."));
         list.appendChild(h("p.small.muted", d.total + " contact" + (d.total === 1 ? "" : "s") + (d.total > 100 ? " (showing the latest 100)" : "")));
-        list.appendChild(h("div.card.table-card", table(["Contact", "Business & Market", "Phone", "Ad Intel", "Stage", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
+        list.appendChild(h("div.card.table-card", table(["Contact", "Business & Market", "Phone", "Source & ads", "Stage", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
           var bzEl = h("div", h("b", c.business || "—"));
           if (c.website) bzEl.appendChild(h("div.small", h("a", { href: c.website, target: "_blank", rel: "noopener" }, c.website.replace(/^https?:\/\/(www\.)?/, ""))));
           if (c.city || c.market) bzEl.appendChild(h("div.small.muted", [c.city, c.market].filter(Boolean).join(" · ")));
 
-          var adEl = h("div", h("span.small", c.ad_source || "—"));
+          var adEl = h("div", c.lead_source ? h("div", h("span.hpill.info", sourceLabel(c.lead_source))) : null, h("span.small", c.ad_source || (c.lead_source ? "" : "—")));
           if (c.ad_offer) adEl.appendChild(h("div.small.muted.clamp1", c.ad_offer));
           if (c.ad_url) adEl.appendChild(h("div.small", h("a", { href: c.ad_url, target: "_blank", rel: "noopener" }, "Ad Library ↗")));
 
           return { item: c, cells: [
-            h("div", h("b", c.name || c._id), c.name ? h("div.small.muted", c._id) : null),
+            h("div", h("b", c.name || c._id), c.name ? h("div.small.muted", c._id) : null, h("div", { style: "margin-top:4px" }, emCheckPill(c))),
             bzEl,
             c.phone || "—",
             adEl,
@@ -2731,19 +2759,33 @@
     function fillTags(tags) { tagSel.dataset.loaded = "1"; clear(tagSel).appendChild(h("option", { value: "" }, "All tags")); tags.forEach(function (t) { tagSel.appendChild(h("option", { value: t }, t)); }); }
     var stgSel = select([["", "All stages"], ["lead", "New Lead"], ["contacted", "Contacted"], ["demo_sent", "Demo Sent"], ["replied", "Replied"], ["booked", "Booked"], ["won", "Closed Won"], ["lost", "Lost"]], "", { onchange: function () { stage = stgSel.value; load(); } });
     var mktSel = select([["", "All markets"], ["US", "US"], ["UK", "UK"]], "", { onchange: function () { market = mktSel.value; load(); } });
-    var stSel = select([["", "Any status"], ["subscribed", "Subscribed"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Complained"]], "", { onchange: function () { status = stSel.value; load(); } });
+    var stSel = select([["", "Any status"], ["prospect", "Prospect (cold)"], ["subscribed", "Opted in"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Spam report"]], "", { onchange: function () { status = stSel.value; load(); } });
+    var srcSel = h("select", { "aria-label": "Source", onchange: function () { source = srcSel.value; load(); } }, h("option", { value: "" }, "Any source"));
+    function fillSources(used) {
+      srcSel.dataset.loaded = "1"; clear(srcSel).appendChild(h("option", { value: "" }, "Any source"));
+      var keys = Object.keys(LEAD_SOURCES).concat((used || []).filter(function (u) { return !LEAD_SOURCES[u]; }));
+      keys.forEach(function (k) { srcSel.appendChild(h("option", { value: k }, sourceLabel(k))); });
+    }
+    var ckSel = select([["", "Any email check"], ["valid", "Email OK"], ["risky", "Risky"], ["invalid", "Invalid"], ["unknown", "Not checked"]], "", { onchange: function () { check = ckSel.value; load(); } });
+    var checkBtn = h("button.btn", { type: "button", hidden: true, onclick: function () {
+      busy(checkBtn, api("POST", EM + "/contacts/check").then(function (r) { toast("Checking " + r.checking + " addresses in the background. Refresh in a minute."); setTimeout(load, 8000); }));
+    } }, "Check emails");
     var importBtn = h("button.btn", { type: "button", onclick: function () {
       var ta = h("textarea.mono", { rows: 10, placeholder: "email, name, business, phone, city, market, website, ad_source, ad_offer, ad_url, stage, tags\nmike@apex.com, Mike, Apex Roofing, (214) 555-0199, Dallas, US, https://apex.com, Meta Ads, Free Drone Inspection, https://fb.com/ads/..., lead, dallas;roofers" });
       var extra = input("text", "", { placeholder: "e.g. meta-nov-2026" });
+      var impStatus = "prospect", impSrc = sourcePicker("", "Not set (or use a lead_source column)");
+      var impSeg = emSeg([["prospect", "Prospects (I found them)"], ["subscribed", "Opted in (they asked)"]], "prospect", function (v) { impStatus = v; });
       var file = h("input", { type: "file", accept: ".csv,text/csv,text/plain", onchange: function () { var f = file.files[0]; if (f) f.text().then(function (x) { ta.value = x; }); } });
-      dialog("Import prospective roofers", [h("p.small.muted", "Paste CSV rows or choose a CSV file. Supported columns (any order): email, name, business, phone, website, city, market (US/UK), ad_source, ad_offer, ad_url, stage, tags, details, notes. Existing contacts are updated."),
-        file, ta, field("Add these tags to everyone", extra)], [["Cancel", "", function (c) { c(); }], ["Import", "primary", function (close, btn) {
-          busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value }).then(function (r) {
+      dialog("Import prospective roofers", [h("p.small.muted", "Paste CSV rows or choose a CSV file. Supported columns (any order): email, name, business, phone, website, city, market (US/UK), ad_source, ad_offer, ad_url, stage, lead_source, tags, details, notes. Existing contacts are updated."),
+        file, ta, h("div.grid2", h("div.field", h("label", null, "These contacts are"), impSeg), h("div.field", h("label", null, "Where you found them"), impSrc.el)),
+        h("p.small.muted", "Every address is checked in the background after the import (can it receive email?). Campaigns skip invalid ones."),
+        field("Add these tags to everyone", extra)], [["Cancel", "", function (c) { c(); }], ["Import", "primary", function (close, btn) {
+          busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value, status: impStatus, lead_source: impSrc.value() }).then(function (r) {
             close(); toast(r.added + " added, " + r.updated + " updated" + (r.invalid_count ? ", " + r.invalid_count + " skipped" : "")); tagSel.dataset.loaded = ""; load();
           }));
         }]]);
     } }, "Import CSV");
-    box.appendChild(h("div.row.em-filters", searchBox("Search email, name, business, city or website", emDebounce(function (v) { q = v; load(); }, 300)), stgSel, mktSel, tagSel, stSel, h("span.grow"), importBtn,
+    box.appendChild(h("div.row.em-filters", searchBox("Search email, name, business, city or website", emDebounce(function (v) { q = v; load(); }, 300)), stgSel, mktSel, tagSel, stSel, srcSel, ckSel, h("span.grow"), checkBtn, importBtn,
       h("button.btn.primary", { type: "button", onclick: function () { emContactDialog(null, load); } }, icon("plus", 15), "Add contact")));
     box.appendChild(list);
     load();
@@ -2782,10 +2824,11 @@
       var step = 0, count = null;
       var tr = { track_opens: c.track_opens !== false, track_clicks: c.track_clicks !== false, utm: c.utm !== false, bulk_headers: c.bulk_headers !== false };
       var st = { provider: c.provider, from_email: c.from_email, from_name: c.from_name, reply_to: c.reply_to || "", tags: (c.audience.tags || []).slice(),
-        match: c.audience.match || "any", template_id: c.template_id || "", daily_limit: c.daily_limit || 30 };
+        match: c.audience.match || "any", who: c.audience.who || "", sources: (c.audience.sources || []).slice(),
+        template_id: c.template_id || "", daily_limit: c.daily_limit || 30 };
       var name = input("text", c.name, { placeholder: "Name this campaign, e.g. Roofers in Leeds, November", "aria-label": "Campaign name" });
       function body() { return Object.assign({ name: name.value.trim(), template_id: st.template_id, provider: st.provider, from_email: st.from_email, from_name: st.from_name,
-        reply_to: st.reply_to, audience: { tags: st.tags, match: st.match }, daily_limit: st.daily_limit }, tr); }
+        reply_to: st.reply_to, audience: { tags: st.tags, match: st.match, who: st.who, sources: st.sources }, daily_limit: st.daily_limit }, tr); }
       function save(quiet) {
         if (!name.value.trim()) { name.focus(); return Promise.reject(new Error("Give the campaign a name first")); }
         return (cid === "new" ? api("POST", EM + "/campaigns", body()) : api("PUT", EM + "/campaigns/" + cid, body())).then(function (s) {
@@ -2794,7 +2837,8 @@
         });
       }
       function updCount(then) {
-        api("GET", EM + "/audience?tags=" + encodeURIComponent(st.tags.join(",")) + "&match=" + st.match).then(function (x) { count = x.count; if (then) then(); });
+        api("GET", EM + "/audience?tags=" + encodeURIComponent(st.tags.join(",")) + "&match=" + st.match + "&who=" + st.who
+          + "&sources=" + encodeURIComponent(st.sources.join(","))).then(function (x) { count = x.count; if (then) then(); });
       }
       var done = { setup: function () { return !!(name.value.trim() && st.from_email); }, audience: function () { return count > 0; }, content: function () { return !!st.template_id; }, review: function () { return false; } };
       var stepper = h("div.em-stepper"), stepBody = h("div"), saveBtn = h("button.btn", { type: "button", onclick: function () { busy(saveBtn, save()); } }, "Save draft");
@@ -2834,7 +2878,20 @@
       }
       function stepAudience() {
         var cnt = h("div.em-count"), chips = h("div.em-tagchips");
-        function show() { cnt.textContent = count == null ? "Counting…" : count + " subscribed contact" + (count === 1 ? "" : "s"); drawStepper(); }
+        function show() { cnt.textContent = count == null ? "Counting…" : count + " contact" + (count === 1 ? "" : "s"); drawStepper(); }
+        function recount() { count = null; show(); updCount(show); }
+        var whoSeg = emSeg([["", "Opted in and prospects"], ["subscribed", "Opted in only"], ["prospect", "Prospects only (cold)"]], st.who, function (v) { st.who = v; recount(); });
+        var srcChips = h("div.em-tagchips");
+        function drawSrc() {
+          clear(srcChips);
+          Object.keys(LEAD_SOURCES).forEach(function (k) {
+            var on = st.sources.indexOf(k) >= 0;
+            srcChips.appendChild(h("button.em-tagchip" + (on ? ".on" : ""), { type: "button", onclick: function () {
+              if (on) st.sources.splice(st.sources.indexOf(k), 1); else st.sources.push(k); drawSrc(); recount();
+            } }, (on ? "✓ " : "") + LEAD_SOURCES[k]));
+          });
+        }
+        drawSrc();
         function drawChips() {
           clear(chips);
           if (!allTags.length) chips.appendChild(h("p.small.muted", "Your contacts have no tags yet. ", h("a", { href: "#/email/contacts" }, "Add tags in Contacts"), " to send to a group, or send to everyone."));
@@ -2846,9 +2903,13 @@
           });
         }
         drawChips(); show(); updCount(show);
-        return h("div.em-split", h("section.card.stack", h("h2", "Who gets it"), h("p.small.muted", "Pick tags. With no tags picked, it goes to every subscribed contact."), chips,
+        return h("div.em-split", h("section.card.stack", h("h2", "Who gets it"),
+          h("div.field", h("label", null, "Contacts"), whoSeg),
+          st.who === "prospect" || !st.who ? h("p.small.muted", "Cold prospects: keep the daily limit low (20–50) and use the Personal style, so it reads like a one-to-one email.") : null,
+          h("div.field", h("label", null, "Found via", h("span.help", "Optional. None picked: any source.")), srcChips),
+          h("label", null, "Tags"), h("p.small.muted", "Optional. With no tags picked, it goes to everyone above."), chips,
           st.tags.length > 1 ? h("div.field", h("label", null, "Contacts with"), emSeg([["any", "Any of these tags"], ["all", "All of these tags"]], st.match, function (m) { st.match = m; count = null; show(); updCount(show); })) : null),
-          h("section.card.stack.em-countcard", h("span.small.muted", "This campaign goes to"), cnt, h("p.small.muted", "Unsubscribed, bounced and spam-reporting contacts are always left out.")));
+          h("section.card.stack.em-countcard", h("span.small.muted", "This campaign goes to"), cnt, h("p.small.muted", "Unsubscribed, bounced, spam-reporting and invalid addresses are always left out.")));
       }
       function stepContent() {
         var prevBox = h("div");
