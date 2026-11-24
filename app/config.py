@@ -97,6 +97,8 @@ POLAR_ENV = "production" if os.environ.get("POLAR_ENV", "sandbox").strip().lower
 KELVIQ_API_KEY = os.environ.get("KELVIQ_API_KEY")                # the server API key (sandbox and production keys differ)
 KELVIQ_WEBHOOK_SECRET = os.environ.get("KELVIQ_WEBHOOK_SECRET")  # the webhook endpoint's signing secret (kq_whsec_...)
 KELVIQ_ENV = "production" if os.environ.get("KELVIQ_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
+# INCLUSIVE: plan prices include tax (the customer pays exactly the price shown); EXCLUSIVE: tax is added at checkout
+KELVIQ_TAX_BEHAVIOR = "EXCLUSIVE" if os.environ.get("KELVIQ_TAX_BEHAVIOR", "INCLUSIVE").strip().upper() == "EXCLUSIVE" else "INCLUSIVE"
 
 # Google Calendar integration (OAuth 2.0, app/google_calendar.py)
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

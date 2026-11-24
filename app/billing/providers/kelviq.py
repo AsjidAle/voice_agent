@@ -191,7 +191,10 @@ class Kelviq(Provider):
                 "successUrl": success_url("done"), "cancelUrl": success_url("cancelled"),
                 "metadata": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
                              "coupon_code": (coupon or {}).get("code") or ""},
-                "discountsEnabled": False}
+                "discountsEnabled": False,
+                # our prices already include VAT / sales tax (as with Paddle and Polar): Kelviq takes the tax out of the
+                # price instead of adding it on top
+                "taxBehavior": config.KELVIQ_TAX_BEHAVIOR}
         if tenant.get("_owner_email"):
             body.update(email=tenant["_owner_email"], lockEmail=True)
         if trial:

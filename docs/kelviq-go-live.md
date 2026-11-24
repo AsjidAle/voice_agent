@@ -23,6 +23,10 @@ Kelviq sells a plan by its **identifier** plus a period (monthly or yearly).
 
 Free trials are set by Reyoz at checkout, so the plans don't need one.
 
+**Tax:** Reyoz prices include VAT / sales tax, as with Paddle and Polar. Reyoz tells Kelviq so on every checkout
+(`taxBehavior: INCLUSIVE`, set by `KELVIQ_TAX_BEHAVIOR`), and each plan price's **Tax behavior** in Kelviq should be
+**Inclusive** too, so tax is never added on top of the price.
+
 ## 2. Server API key
 
 Kelviq › **Developers › API keys** (dashboard in Sandbox mode) › create a **Server API key**. Copy it.
