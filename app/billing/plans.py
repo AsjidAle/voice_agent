@@ -200,7 +200,7 @@ def clean(body, partial=False):
     if "provider_price_ids" in body and isinstance(body["provider_price_ids"], dict):
         ids = body["provider_price_ids"]
         out["provider_price_ids"] = {p: {i: (str((ids.get(p) or {}).get(i) or "").strip()[:100] or None)
-                                         for i in ("month", "year")} for p in ("stripe", "paddle", "polar")}
+                                         for i in ("month", "year")} for p in ("stripe", "paddle", "polar", "kelviq")}
     return out
 
 

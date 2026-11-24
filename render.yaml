@@ -71,6 +71,12 @@ services:
         sync: false
       - key: POLAR_WEBHOOK_SECRET
         sync: false
+      - key: KELVIQ_ENV               # sandbox | production (docs/kelviq-go-live.md)
+        value: sandbox
+      - key: KELVIQ_API_KEY
+        sync: false
+      - key: KELVIQ_WEBHOOK_SECRET
+        sync: false
       # Google Calendar 2-way sync (docs/google-calendar.md)
       - key: GOOGLE_CLIENT_ID
         sync: false

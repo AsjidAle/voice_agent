@@ -109,8 +109,9 @@ def signed(secret, message):
 def registry():
     """Every payment provider the platform can use: name -> class. To add one (e.g. Lemon Squeezy), write a
     module with the Provider interface and list it here; it then appears in the platform admin to switch to."""
-    from . import manual, paddle, polar, stripe
-    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle, "polar": polar.Polar, "manual": manual.Manual}
+    from . import kelviq, manual, paddle, polar, stripe
+    return {"stripe": stripe.Stripe, "paddle": paddle.Paddle, "polar": polar.Polar, "kelviq": kelviq.Kelviq,
+            "manual": manual.Manual}
 
 
 _active_cache = [0.0, None, []]
@@ -176,8 +177,11 @@ def status():
                    "client_token": bool(config.PADDLE_CLIENT_TOKEN), "pay_page": f"{config.PUBLIC_URL}/pay",
                    "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": config.PADDLE_ENV},
         "polar": {"configured": get("polar").configured(), "access_token": bool(config.POLAR_ACCESS_TOKEN),
-                  "webhook_secret": bool(config.POLAR_WEBHOOK_SECRET), "env": config.POLAR_ENV}},
+                  "webhook_secret": bool(config.POLAR_WEBHOOK_SECRET), "env": config.POLAR_ENV},
+        "kelviq": {"configured": get("kelviq").configured(), "api_key": bool(config.KELVIQ_API_KEY),
+                   "webhook_secret": bool(config.KELVIQ_WEBHOOK_SECRET), "env": config.KELVIQ_ENV}},
         "retired": retired(), "subscribers": subscribers(),
         "webhook_urls": {"stripe": f"{config.PUBLIC_URL}/api/billing/webhook/stripe",
                          "paddle": f"{config.PUBLIC_URL}/api/billing/webhook/paddle",
-                         "polar": f"{config.PUBLIC_URL}/api/billing/webhook/polar"}}
+                         "polar": f"{config.PUBLIC_URL}/api/billing/webhook/polar",
+                         "kelviq": f"{config.PUBLIC_URL}/api/billing/webhook/kelviq"}}

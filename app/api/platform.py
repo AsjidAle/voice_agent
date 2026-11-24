@@ -237,7 +237,15 @@ def system_checks():
             "Add them on the server (docs/payment-failover/README.md) and restart.")
         add("polar_live", "Payments", p["env"] == "production", "Polar is live", f"Polar is in {p['env']} mode.",
             "When your Polar account is approved, switch to the production token and POLAR_ENV=production.", "warn")
-    backup = [n for n in ("paddle", "polar", "stripe") if n != active and prov["providers"][n]["configured"] and n not in prov["retired"]]
+    if active == "kelviq":
+        p = prov["providers"]["kelviq"]
+        add("kelviq_keys", "Payments", p["api_key"] and p["webhook_secret"], "Kelviq keys are set",
+            "API key and webhook secret are set." if p["api_key"] and p["webhook_secret"]
+            else "KELVIQ_API_KEY or KELVIQ_WEBHOOK_SECRET is missing.",
+            "Add them on the server (docs/kelviq-go-live.md) and restart.")
+        add("kelviq_live", "Payments", p["env"] == "production", "Kelviq is live", f"Kelviq is in {p['env']} mode.",
+            "When you're ready to take real payments, switch to the production API key, webhook secret and KELVIQ_ENV=production.", "warn")
+    backup = [n for n in ("paddle", "polar", "kelviq", "stripe") if n != active and prov["providers"][n]["configured"] and n not in prov["retired"]]
     if active != "manual":
         add("backup_provider", "Payments", bool(backup), "A backup payment provider is ready",
             f"Ready to switch to: {', '.join(b.title() for b in backup)}." if backup

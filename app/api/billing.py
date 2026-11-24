@@ -134,6 +134,11 @@ async def polar_webhook(request: Request):
     return await _webhook("polar", request)
 
 
+@router.post("/api/billing/webhook/kelviq", include_in_schema=False)
+async def kelviq_webhook(request: Request):
+    return await _webhook("kelviq", request)
+
+
 # ---------- Checkout: our own page, with Paddle's card form inline ----------
 # Paddle's default payment link (/pay?_ptxn=…, also in its abandoned-checkout emails) lands on /checkout/<txn>.
 # Paddle.js runs only on this page (its own CSP in app/middleware.py), never in the dashboard.

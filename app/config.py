@@ -94,6 +94,9 @@ PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() =
 POLAR_ACCESS_TOKEN = os.environ.get("POLAR_ACCESS_TOKEN")        # organization access token (polar_oat_...)
 POLAR_WEBHOOK_SECRET = os.environ.get("POLAR_WEBHOOK_SECRET")    # the webhook endpoint's secret (whsec_...)
 POLAR_ENV = "production" if os.environ.get("POLAR_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
+KELVIQ_API_KEY = os.environ.get("KELVIQ_API_KEY")                # the server API key (sandbox and production keys differ)
+KELVIQ_WEBHOOK_SECRET = os.environ.get("KELVIQ_WEBHOOK_SECRET")  # the webhook endpoint's signing secret (kq_whsec_...)
+KELVIQ_ENV = "production" if os.environ.get("KELVIQ_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
 
 # Google Calendar integration (OAuth 2.0, app/google_calendar.py)
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

@@ -1415,13 +1415,16 @@
         var sm = input("text", (ids.stripe || {}).month || "", { placeholder: "price_… (optional)" }), sy = input("text", (ids.stripe || {}).year || "", { placeholder: "price_…" });
         var pm = input("text", (ids.paddle || {}).month || "", { placeholder: "pri_… (optional)" }), py = input("text", (ids.paddle || {}).year || "", { placeholder: "pri_…" });
         var om = input("text", (ids.polar || {}).month || "", { placeholder: "product id (optional)" }), oy = input("text", (ids.polar || {}).year || "", { placeholder: "product id" });
+        var km = input("text", (ids.kelviq || {}).month || "", { placeholder: (p && p.id) || "plan identifier" }), ky = input("text", (ids.kelviq || {}).year || "", { placeholder: (p && p.id) || "plan identifier" });
         var d = drawer(p ? "Edit " + p.name : "New plan", p ? "Changes apply to everyone on it straight away." : null);
         d.body.appendChild(h("div.stack", { style: "padding-top:16px" }, f.el,
           h("div.checks", h("label", hl, "Highlight it (\"most popular\")"), h("label", cs, "Contact sales instead of a price")),
           h("div.pf-grid2", field("Order", sort, "Lower comes first")),
           h("details.pf-details", h("summary", "Payment provider price ids"),
             h("p.muted.small", "Optional. Without them a matching price is created at Stripe or Paddle the first time someone buys."),
-            h("div.pf-grid2", field("Stripe monthly", sm), field("Stripe yearly", sy), field("Paddle monthly", pm), field("Paddle yearly", py), field("Polar monthly product", om), field("Polar yearly product", oy))),
+            h("div.pf-grid2", field("Stripe monthly", sm), field("Stripe yearly", sy), field("Paddle monthly", pm), field("Paddle yearly", py), field("Polar monthly product", om), field("Polar yearly product", oy),
+              field("Kelviq plan (monthly)", km), field("Kelviq plan (yearly)", ky)),
+            h("p.muted.small", "Kelviq: make a plan in the Kelviq dashboard with monthly and yearly prices. Leave these empty if its identifier is the same as this plan's id" + (p ? " (" + p.id + ")" : "") + ".")),
           switchEl("Available to buy", active.checked, function (e) { active.checked = e.target.checked; }),
           h("div.row.end",
             p ? h("button.btn.danger", { type: "button", onclick: function (e) {
@@ -1431,7 +1434,7 @@
             } }, p.in_use ? "Archive" : "Delete") : null,
             h("button.btn.primary", { type: "button", onclick: function (e) {
               var body = Object.assign(f.value(), { highlighted: hl.checked, contact_sales: cs.checked, active: active.checked, sort: parseInt(sort.value, 10) || 0,
-                provider_price_ids: { stripe: { month: sm.value, year: sy.value }, paddle: { month: pm.value, year: py.value }, polar: { month: om.value, year: oy.value } } });
+                provider_price_ids: { stripe: { month: sm.value, year: sy.value }, paddle: { month: pm.value, year: py.value }, polar: { month: om.value, year: oy.value }, kelviq: { month: km.value, year: ky.value } } });
               busy(e.currentTarget, api(p ? "PUT" : "POST", "/api/platform/plans" + (p ? "/" + p.id : ""), body).then(function () { toast("Saved"); d.close(); load(); }));
             } }, p ? "Save" : "Create plan"))));
       });
@@ -1666,11 +1669,15 @@
         provCard("polar", "Polar", s.active, P.polar.configured, [
           h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
             h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
-          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET. Full steps: docs/payment-failover/README.md.")])));
+          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET. Full steps: docs/payment-failover/README.md.")]),
+        provCard("kelviq", "Kelviq", s.active, P.kelviq.configured, [
+          h("dl.dgrid", h("div", h("dt", "KELVIQ_API_KEY"), h("dd", yes(P.kelviq.api_key))), h("div", h("dt", "KELVIQ_WEBHOOK_SECRET"), h("dd", yes(P.kelviq.webhook_secret))),
+            h("div", h("dt", "KELVIQ_ENV"), h("dd", humanise(P.kelviq.env)))),
+          webhookBox(s.webhook_urls.kelviq, "In Kelviq: Developers > Webhooks > Add endpoint. Events: checkout.completed, subscription.created, subscription.updated, subscription.plan_changed, subscription.paused, subscription.resumed, subscription.cancelled, invoice.paid, invoice.payment_failed. Copy the signing secret (kq_whsec_...) into KELVIQ_WEBHOOK_SECRET. Full steps: docs/kelviq-go-live.md.")])));
       box.insertBefore(h("section.card",
         h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
         h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working. If a provider stops working for you, switch here first, then Retire it below to move its paying businesses over."),
-        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["paddle", "Paddle"], ["polar", "Polar"], ["stripe", "Stripe"], ["manual", "Manual (no payments)"]].map(function (o) {
+        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["paddle", "Paddle"], ["polar", "Polar"], ["kelviq", "Kelviq"], ["stripe", "Stripe"], ["manual", "Manual (no payments)"]].map(function (o) {
           var ready = o[0] === "manual" || P[o[0]].configured;
           return h("label.pf-opt" + (s.active === o[0] ? ".on" : "") + (ready ? "" : ".off"),
             h("input", { type: "radio", name: "pf-provider", checked: s.active === o[0], disabled: !ready, onchange: function () {
