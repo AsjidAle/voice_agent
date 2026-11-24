@@ -446,3 +446,4 @@ details.em-block > summary .btn { padding: 2px 8px; }
 .em-soon .btn { margin-top: 12px; }
 @media (max-width: 900px) { .em-steps { grid-template-columns: 1fr 1fr; } .em-cmetrics { grid-template-columns: 1fr 1fr; } }
 @media (max-width: 560px) { .em-crow { grid-template-columns: 1fr; gap: 2px; } .em-fromrow, .em-stylepick, .em-provs { grid-template-columns: 1fr; } .em-steps { grid-template-columns: 1fr; } .em-topbar { position: static; } }
+.notice.bad-notice { background: var(--bad-bg); color: var(--bad); }

@@ -71,6 +71,12 @@ services:
         sync: false
       - key: POLAR_WEBHOOK_SECRET
         sync: false
+      # deleting businesses from the platform admin needs a deletion key (app/org_deletion.py):
+      # python scripts/make_delete_key.py, keep the key in a password manager, paste only the hash here
+      - key: PLATFORM_DELETE_KEY_HASH
+        sync: false
+      - key: DELETE_GRACE_DAYS        # days before a deleted business is erased (restore possible until then); 0 = at once
+        value: "7"
       - key: KELVIQ_ENV               # sandbox | production (docs/kelviq-go-live.md)
         value: sandbox
       - key: KELVIQ_API_KEY

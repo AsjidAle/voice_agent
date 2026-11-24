@@ -559,11 +559,11 @@
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
     return { close: close, body: body };
   }
-  function confirmBox(title, text, okLabel, danger) {
-    return new Promise(function (resolve) {
-      dialog(title, h("p", text), [["Cancel", "", function (c) { c(); resolve(false); }],
-        [okLabel || "OK", danger ? "danger" : "primary", function (c) { c(); resolve(true); }]]);
-    });
+  /** Yes/no question in the shared dialog (static/admin/ask.js). -> Promise<boolean> */
+  function confirmBox(title, text, okLabel, danger, iconName) {
+    var l = okLabel || "";
+    return ask({ title: title, text: text, ok: okLabel || "Continue", tone: danger ? "danger" : "info",
+      icon: iconName || (/send|start/i.test(l) ? "send" : /reset/i.test(l) ? "key" : /html/i.test(l) ? "swap" : /archive|switch off/i.test(l) ? "alert" : null) || undefined });
   }
   /** "Apply to new referrals only" vs "Also update pending referrals". -> Promise<scope|null> */
   function askScope(what) {
@@ -580,6 +580,44 @@
         ["Cancel", "", function (c) { c(); resolve(null); }],
         ["Save", "primary", function (c) { c(); resolve(choice); }]]);
     });
+  }
+  /** How a new person gets into an account the admin creates. -> {el, value()} */
+  function accessPicker(who) {
+    var mode = "set", pw = input("text", "", { autocomplete: "off", spellcheck: false, placeholder: "At least 10 characters" });
+    var gen = h("button.btn.sm", { type: "button", onclick: function () {
+      var a = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789", out = "", r = new Uint32Array(14);
+      crypto.getRandomValues(r); for (var i = 0; i < 14; i++) out += a[r[i] % a.length];
+      pw.value = out.slice(0, 5) + "-" + out.slice(5, 10) + "-" + out.slice(10);
+    } }, "Suggest one");
+    var change = true, sw = switchEl("Ask them to choose their own password the first time they sign in", true, function (e) { change = e.target.checked; });
+    var setBox = h("div.stack", h("div.field", h("label", null, "Password for " + who), h("div.row", pw, gen)), sw);
+    var help = h("p.small.muted");
+    var texts = { set: "You choose the password and hand it over with their email. No email is sent and no sign-in code is asked for.",
+      temp: "A random one-time password is shown to you once. They choose their own when they first sign in. No email is sent.",
+      email: "They get an email with a link to choose their own password (works for 7 days). No sign-in code is asked for." };
+    function draw() { setBox.hidden = mode !== "set"; help.textContent = texts[mode]; }
+    var seg = h("div.seg", { role: "group", "aria-label": "How they get in" }, [["set", "I'll set the password"], ["temp", "One-time password"], ["email", "Email them a link"]].map(function (o) {
+      return h("button", { type: "button", "aria-pressed": String(o[0] === mode), "data-v": o[0], onclick: function () {
+        mode = o[0]; seg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === mode)); }); draw();
+      } }, o[1]);
+    }));
+    draw();
+    return { el: h("div.stack", h("div.field", h("label", null, "How they get in", h("span.help", "Only for a new account. Someone who already has one keeps their own password.")), seg), help, setBox),
+      value: function () { return { access: mode, password: mode === "set" ? pw.value : null, require_change: change }; } };
+  }
+  /** After creating an account: show what to hand over. */
+  function showAccess(info, password) {
+    if (!info) return;
+    if (info.existing) return toast(info.email + " already had an account: they sign in with their own password");
+    if (info.access === "email") return toast("Done. " + info.email + " has been emailed a link to set their password");
+    if (info.access === "set") {
+      return dialog("Hand over these sign-in details", [h("p", "Send these to " + info.email + " securely (not in the same message as anything else sensitive)."),
+        h("dl.dgrid", h("div", h("dt", "Sign in at"), h("dd.mono", location.origin + "/login")), h("div", h("dt", "Email"), h("dd.mono", info.email)),
+          h("div", h("dt", "Password"), h("dd.mono", password))),
+        h("p.small.muted", info.require_change ? "They'll be asked to choose their own password when they first sign in." : "They can keep this password. They can change it any time in Security."),
+        h("div.row", copyBtn(function () { return "Sign in at: " + location.origin + "/login\nEmail: " + info.email + "\nPassword: " + password; }, "Copy all"))]);
+    }
+    showTempPassword(info.email, info.temp_password);
   }
   function showTempPassword(email, temp) {
     if (!temp) return toast(email + " already has an account; they'll see it when they log in");
@@ -1007,7 +1045,8 @@
       tableBox.appendChild(table(["Organisation", "Plan", "Status", "Owner", "People", "Created"], rows.map(function (o) {
         return { item: o, cells: [
           h("div.cell-person", h("span.av", { "aria-hidden": "true" }, (o.name || "?").charAt(0).toUpperCase()),
-            h("div", h("b", o.name || "Unnamed", o.suspended ? h("span.status-pill.bad.pf-ml", "Suspended") : null),
+            h("div", h("b", o.name || "Unnamed", o.deletion ? h("span.status-pill.bad.pf-ml", "Deleting " + when(o.deletion.purge_at).split(",")[0])
+              : o.suspended ? h("span.status-pill.bad.pf-ml", "Suspended") : null),
               h("span.small.muted", (o.website || "No website").replace(/^https?:\/\//, "")))),
           o.plan ? h("span", o.plan.name, o.interval ? h("span.small.muted", " · " + (o.interval === "year" ? "yearly" : "monthly")) : null) : "—",
           statusPill(o.status), h("span.small", o.owners.join(", ") || "—"), String(o.members),
@@ -1025,13 +1064,15 @@
     var region = select([["uk", "United Kingdom"], ["us", "United States"]], "uk");
     var planSel = select([["", "None yet: they set up, then pay to go live (default)"]], "");
     loadPlans().then(function (d) { d.plans.filter(function (p) { return p.active && !p.custom && !p.contact_sales; }).forEach(function (p) { planSel.appendChild(h("option", { value: p.id }, p.name + " (active, no payment)")); }); });
+    var access = accessPicker("the owner");
     dialog("New organisation", [field("Business name", name), field("Website", site, "Optional. Leave it blank and we won't read anything yet."),
-      field("Region", region), field("Owner's email", email, "They get a one-time password if they're new."), field("Owner's name", owner), field("Plan", planSel)],
+      field("Region", region), field("Owner's email", email), field("Owner's name", owner), access.el, field("Plan", planSel)],
     [["Cancel", "", function (c) { c(); }], ["Create", "primary", function (c, btn) {
-      busy(btn, api("POST", "/api/platform/orgs", { name: name.value, website: site.value || null, region: region.value, owner_email: email.value,
-        owner_name: owner.value, plan_id: planSel.value || null }).then(function (r) {
+      var a = access.value();
+      busy(btn, api("POST", "/api/platform/orgs", Object.assign({ name: name.value, website: site.value || null, region: region.value, owner_email: email.value,
+        owner_name: owner.value, plan_id: planSel.value || null }, a)).then(function (r) {
         c(); toast("Created " + r.org.name);
-        showTempPassword(r.owner.email, r.owner.temp_password);
+        showAccess(r.owner, a.password);
         location.hash = "#/orgs/" + r.org.id;
       }));
     }]]);
@@ -1052,6 +1093,8 @@
       var titleEl = d.panel.querySelector(".dr-head h2"); if (titleEl) titleEl.textContent = o.name || "Unnamed";
       var cur = b.effective_plan.currency;
       // summary
+      if (o.deletion) body.appendChild(h("div.notice.bad-notice", icon("alert", 16), h("span.grow", "Scheduled for deletion: it's switched off and will be erased on " + when(o.deletion.purge_at) + (o.deletion.by ? " (by " + o.deletion.by + ")" : "") + "."),
+        h("button.btn.sm", { type: "button", onclick: function (e) { act(e.currentTarget, "POST", "/api/platform/orgs/" + id + "/restore", undefined, function () { toast("Restored: " + (o.name || "the business") + " is back"); }); } }, "Restore")));
       body.appendChild(section("Summary", [
         h("div.row.viewas-row", h("button.btn.primary.sm", { type: "button", onclick: function (e) { viewAs(e.currentTarget, o.id, null); } },
           icon("users", 14), "View as owner"), h("span.small.muted", "Opens their dashboard in a new tab, as they see it. Recorded in the audit log.")),
@@ -1091,6 +1134,32 @@
       body.appendChild(section("Billing history", x.events.length ? h("ul.pf-events", x.events.map(function (e) {
         return h("li", h("b", humanise(e.type.replace(/\./g, " "))), h("span.muted.small", " · " + (e.provider || "—") + " · " + when(e.at)));
       })) : h("p.muted.small", "Nothing yet.")));
+      if (!o.deletion) body.appendChild(section("Delete this business", deleteBox(o)));
+    }
+    function deleteBox(o) {
+      var box = h("div.stack", h("p.small.muted", "Removes the business, its conversations, leads, calls, answers and files, and the accounts of people who belong only to it. Needs the deletion key."));
+      box.appendChild(h("div", h("button.btn.danger", { type: "button", onclick: function () {
+        api("GET", "/api/platform/deletion").then(function (s) {
+          if (!s.enabled) return dialog("Deleting is switched off", [h("p", "Deleting a business needs a deletion key, so a stolen admin login alone can't delete anything."),
+            h("ol.small", h("li", "On your computer, in the project folder, run: python scripts/make_delete_key.py"),
+              h("li", "Save the deletion key in your password manager."), h("li", "On Render, set PLATFORM_DELETE_KEY_HASH to the fingerprint it printed, and save.")),
+            h("p.small.muted", "DELETE_GRACE_DAYS sets how long a deleted business can still be restored (default 7; 0 erases at once).")]);
+          if (s.locked_until) return toast("Deleting is locked until " + when(s.locked_until) + " after too many wrong keys", true);
+          var nm = input("text", "", { autocomplete: "off", spellcheck: false, placeholder: o.name });
+          var key = input("password", "", { autocomplete: "off", placeholder: "rdk_…" });
+          dialog("Delete " + (o.name || "this business") + "?", [
+            h("p", s.grace_days ? "It's switched off at once and erased after " + s.grace_days + " day" + (s.grace_days === 1 ? "" : "s") + ". Until then you can Restore it." : "It's erased at once. This can't be undone."),
+            field("Type the business name to confirm", nm), field("Deletion key", key, "From your password manager. Wrong keys are recorded and emailed to every platform admin.")],
+            [["Cancel", "", function (c) { c(); }], ["Delete", "danger", function (c, btn) {
+              busy(btn, api("POST", "/api/platform/orgs/" + id + "/delete", { confirm_name: nm.value, key: key.value }).then(function (r) {
+                c(); toast(r.erased ? "Deleted" : "Scheduled for deletion on " + when(r.purge_at));
+                if (r.erased) { d.close(); if (reload) reload(); } else refresh();
+              }));
+            }]]);
+          setTimeout(function () { nm.focus(); }, 50);
+        }).catch(fail);
+      } }, "Delete business…")));
+      return box;
     }
     function lim(v) { return v == null ? " / ∞" : " / " + v; }
   }
@@ -1259,14 +1328,19 @@
           });
         } }, icon("x", 16)));
     }));
-    var email = input("email", "", { placeholder: "name@business.co.uk", "aria-label": "Email" });
-    var role = select([["rep", "Rep"], ["manager", "Manager"], ["owner", "Owner"]], "rep", { "aria-label": "Role" });
-    var add = h("form.pf-add", { onsubmit: function (e) {
-      e.preventDefault();
-      act(add.querySelector("button"), "POST", "/api/platform/orgs/" + id + "/members", { email: email.value, role: role.value }, function (r) {
-        showTempPassword(r.email, r.temp_password);
-      });
-    } }, email, h("div.pf-role", role), h("button.btn.sm", { type: "submit" }, "Add"));
+    var add = h("button.btn.sm", { type: "button", onclick: function () {
+      var email = input("email", "", { placeholder: "name@business.co.uk" }), nm = input("text", "");
+      var role = select([["rep", "Rep"], ["manager", "Manager"], ["owner", "Owner"]], "rep");
+      var access = accessPicker("them");
+      dialog("Add a person", [field("Email", email), field("Name", nm, "Optional"), field("Role", role), access.el],
+        [["Cancel", "", function (c) { c(); }], ["Add", "primary", function (c, btn) {
+          var a = access.value();
+          act(btn, "POST", "/api/platform/orgs/" + id + "/members", Object.assign({ email: email.value, name: nm.value, role: role.value }, a), function (r) {
+            c(); showAccess(r, a.password);
+          });
+        }]]);
+      setTimeout(function () { email.focus(); }, 50);
+    } }, icon("plus", 14), "Add a person");
     var seats = x.org.team && x.org.team.seat_limit;
     return [list, h("p.muted.small", x.members.length + " of " + (seats == null ? "unlimited" : seats) + " seats used."), add];
   }
@@ -1726,8 +1800,11 @@
           var ready = o[0] === "manual" || P[o[0]].configured;
           return h("label.pf-opt" + (s.active === o[0] ? ".on" : "") + (ready ? "" : ".off"),
             h("input", { type: "radio", name: "pf-provider", checked: s.active === o[0], disabled: !ready, onchange: function () {
-              if (!confirm("Switch new sign-ups and checkouts to " + o[1] + "? Existing subscriptions are not moved.")) { viewBilling2(); return; }
-              api("PUT", "/api/platform/billing/provider", { active: o[0] }).then(function () { toast("New checkouts now use " + o[1]); viewBilling2(); }).catch(fail);
+              ask({ title: "Switch to " + o[1] + "?", icon: "swap", ok: "Switch to " + o[1],
+                text: "New sign-ups and checkouts go through " + o[1] + " from now on.",
+                note: "Businesses already paying stay on their current provider.",
+                action: function () { return api("PUT", "/api/platform/billing/provider", { active: o[0] }); }
+              }).then(function (ok) { if (ok) toast("New checkouts now use " + o[1]); viewBilling2(); });
             } }),
             h("span", h("b", o[1]), h("small.muted", ready ? (s.active === o[0] ? "In use" : "Ready") : "Add its keys on the server first")));
         }))), box.firstChild);
@@ -1740,13 +1817,16 @@
       var foot = key === "manual" ? null : h("div.spread", { style: "margin-top:12px;gap:10px;flex-wrap:wrap" },
         h("span.small.muted", subs + " paying business" + (subs === 1 ? "" : "es") + " on " + title),
         key === active ? null : h("button.btn.sm" + (retired ? "" : ".danger"), { type: "button", onclick: function (e) {
-          var msg = retired ? "Bring " + title + " back? Businesses still on it keep paying there as normal."
-            : "Retire " + title + "? Use this if the account is restricted or down. The " + subs + " business" + (subs === 1 ? "" : "es") +
-              " paying through it will be asked to re-enter their card with " + (S.active || "the active provider") +
-              " (no charge until their paid period ends), and their " + title + " subscription is then cancelled.";
-          if (!confirm(msg)) return;
-          busy(e.currentTarget, api("PUT", "/api/platform/billing/retired", { provider: key, retired: !retired })
-            .then(function () { toast(retired ? title + " is back" : title + " retired"); viewBilling2(); }));
+          ask(retired ? { title: "Bring " + title + " back?", icon: "undo", ok: "Bring back",
+              text: "Businesses still on " + title + " keep paying there as normal." }
+            : { title: "Retire " + title + "?", tone: "danger", icon: "alert", ok: "Retire " + title,
+              text: "Use this if the account is restricted or down. The " + subs + " business" + (subs === 1 ? "" : "es") +
+                " paying through it will be asked to re-enter their card with " + (S.active || "the active provider") + ".",
+              note: "No charge until their paid period ends. Their " + title + " subscription is then cancelled." }
+          ).then(function (ok) {
+            if (ok) return api("PUT", "/api/platform/billing/retired", { provider: key, retired: !retired })
+              .then(function () { toast(retired ? title + " is back" : title + " retired"); viewBilling2(); }).catch(fail);
+          });
         } }, retired ? "Bring back" : "Retire"));
       return h("section.card.pf-prov" + (key === active ? ".on" : ""), h("div.spread", h("h2", { style: "margin:0" }, title), pill), kids, foot);
     }
@@ -1996,8 +2076,9 @@
         }));
         var on = switchEl("On", it.on !== false, function (e) { it.on = e.target.checked; card.classList.toggle("off", !it.on); changed(); });
         var del = it.custom ? h("button.btn.sm.ghost", { type: "button", onclick: function () {
-          if (!confirm("Remove “" + (it.label || "this item") + "”?")) return;
-          items.splice(items.indexOf(it), 1); changed(); drawList();
+          ask({ title: "Remove “" + (it.label || "this item") + "”?", tone: "danger", ok: "Remove",
+            text: "It's taken out of the list. Nothing changes for businesses until you save." })
+            .then(function (ok) { if (ok) { items.splice(items.indexOf(it), 1); changed(); drawList(); } });
         } }, "Remove") : null;
         var card = h("section.card.idn-item" + (it.on === false ? ".off" : ""),
           h("div.spread", h("div.grow", field("What it's about", label)), h("div.row", on, del)),
@@ -2017,8 +2098,12 @@
         changed(); drawList(); list.lastChild.scrollIntoView({ behavior: "smooth", block: "center" });
       } }, icon("plus", 15), "Add an item");
       var reset = h("button.btn.ghost", { type: "button", onclick: function (e) {
-        if (!confirm("Go back to the default identity for every business? Your changes here are lost.")) return;
-        busy(e.currentTarget, api("POST", "/api/platform/identity/reset").then(function (nd) { toast("Back to the defaults"); dirty = false; draw(nd); }));
+        var nd;
+        ask({ title: "Reset to the default identity?", tone: "warn", icon: "refresh", ok: "Reset to defaults",
+          text: "Every business goes back to the default identity answers.",
+          note: "Your changes on this page are lost.",
+          action: function () { return api("POST", "/api/platform/identity/reset").then(function (r) { nd = r; }); }
+        }).then(function (ok) { if (ok) { toast("Back to the defaults"); dirty = false; draw(nd); } });
       } }, "Reset to defaults");
       box.appendChild(h("div.notice", icon("alert", 16), h("span", "Callers can always find out they're talking to an AI: “Are you a person or an AI?” can be reworded but not switched off.")));
       box.appendChild(list);
@@ -2068,8 +2153,9 @@
         var req = switchEl("Required before a business can publish", it.required, function (e) { it.required = e.target.checked; changed(); });
         var on = switchEl("On", it.on !== false, function (e) { it.on = e.target.checked; card.classList.toggle("off", !it.on); changed(); });
         var del = it.custom ? h("button.btn.sm.ghost", { type: "button", onclick: function () {
-          if (!confirm("Remove “" + (it.label || "this topic") + "”?")) return;
-          items.splice(items.indexOf(it), 1); changed(); drawList();
+          ask({ title: "Remove “" + (it.label || "this topic") + "”?", tone: "danger", ok: "Remove",
+            text: "It's taken out of the list. Nothing changes for businesses until you save." })
+            .then(function (ok) { if (ok) { items.splice(items.indexOf(it), 1); changed(); drawList(); } });
         } }, "Remove") : null;
         var card = h("section.card.idn-item" + (it.on === false ? ".off" : ""),
           h("div.spread", h("div.grow", field("Topic", label)), h("div.row", on, del)),
@@ -2090,8 +2176,12 @@
         changed(); drawList(); list.lastChild.scrollIntoView({ behavior: "smooth", block: "center" });
       } }, icon("plus", 15), "Add a topic");
       var reset = h("button.btn.ghost", { type: "button", onclick: function (e) {
-        if (!confirm("Go back to the default topics for every business? Your changes here are lost. Businesses keep their answers to topics that still exist.")) return;
-        busy(e.currentTarget, api("POST", "/api/platform/business-facts/reset").then(function (nd) { toast("Back to the defaults"); dirty = false; draw(nd); }));
+        var nd;
+        ask({ title: "Reset to the default topics?", tone: "warn", icon: "refresh", ok: "Reset to defaults",
+          text: "Every business goes back to the default topics. Your changes on this page are lost.",
+          note: "Businesses keep their answers to topics that still exist.",
+          action: function () { return api("POST", "/api/platform/business-facts/reset").then(function (r) { nd = r; }); }
+        }).then(function (ok) { if (ok) { toast("Back to the defaults"); dirty = false; draw(nd); } });
       } }, "Reset to defaults");
       box.appendChild(list);
       box.appendChild(h("div.row", add, h("span.grow"), reset));
@@ -2297,7 +2387,12 @@
     return h("div.em-toolbar",
       h("button.em-tool", { type: "button", title: "Bold", onclick: function () { wrapSel("**", "**", "bold text"); } }, h("b", "B")),
       h("button.em-tool", { type: "button", title: "Italic", onclick: function () { wrapSel("*", "*", "italic text"); } }, h("i", "I")),
-      h("button.em-tool", { type: "button", title: "Link", onclick: function () { var u = window.prompt("Link address (https://…)", "https://"); if (u) wrapSel("[", "](" + u + ")", "link text"); } }, "Link"),
+      h("button.em-tool", { type: "button", title: "Link", onclick: function () {
+        var s0 = ta.selectionStart, s1 = ta.selectionEnd;
+        ask({ title: "Add a link", icon: "link", ok: "Add link", input: { label: "Link address", type: "url", value: "https://", placeholder: "https://example.com",
+          validate: function (v) { return /^(https?:\/\/[^\s.]+\.[^\s]+|mailto:\S+@\S+|tel:[+\d][\d\s-]+|\{\{[^}]+\}\})$/i.test(v) ? "" : "Enter a full address, like https://example.com"; } } })
+          .then(function (u) { if (u) { ta.focus(); ta.setSelectionRange(s0, s1); wrapSel("[", "](" + u + ")", "link text"); } });
+      } }, "Link"),
       h("button.em-tool", { type: "button", title: "Bulleted list", onclick: function () { wrapSel("\n- ", "", "item"); } }, "• List"),
       h("span.em-tsep"), emVarChips(ta, after));
   }
@@ -2783,8 +2878,11 @@
           }));
         } }, "Start sending");
         var test = h("button.btn", { type: "button", disabled: !st.template_id, onclick: function () {
-          var to = window.prompt("Send a test of this campaign to:"); if (!to) return;
-          busy(test, save(true).then(function () { return api("POST", EM + "/campaigns/" + cid + "/test", { to: to }); }).then(function () { toast("Test queued: check the inbox in a minute"); }));
+          ask({ title: "Send a test email", icon: "mail", ok: "Send test", text: "A copy of this campaign goes to one address, so you can check how it looks.",
+            input: { label: "Send it to", type: "email", value: (me && me.email) || "", placeholder: "you@example.com",
+              validate: function (v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Enter a valid email address"; } },
+            action: function (to) { return save(true).then(function () { return api("POST", EM + "/campaigns/" + cid + "/test", { to: to }); }); }
+          }).then(function (to) { if (to) toast("Test queued: check " + to + " in a minute"); });
         } }, "Send a test");
         return h("div.em-split", h("div.stack", h("section.card.stack", h("h2", "Check everything"),
           row("From", (st.from_name || "") + " <" + st.from_email + "> via " + humanise(st.provider), done.setup(), 0),

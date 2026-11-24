@@ -203,6 +203,8 @@ async def lifespan(_app):
     voice_routes.start_private_sweeper()   # personal reply audio is deleted after a day
     notify.start()     # the mail worker: emails are sent here, never inside a request
     mailer.start()     # campaigns and one-off emails from the platform admin (app/mailer.py)
+    from . import org_deletion
+    org_deletion.start()   # erase businesses whose deletion grace period is over
     indexnow.submit_in_background()   # tell Bing & co. about changed pages
     yield
     notify.stop()

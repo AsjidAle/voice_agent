@@ -25,7 +25,7 @@ from datetime import timedelta
 
 from fastapi import HTTPException
 
-from . import db
+from . import config, db
 
 ROLES = ("rep", "manager", "owner")          # low -> high
 SESSION_DAYS = 30
@@ -120,6 +120,41 @@ def create_user(email, password=None, name="", platform_admin=False):
     if temp:
         doc["temp_password"] = temp
     return doc
+
+
+def create_user_for(email, name, access, password=None, require_change=True):
+    """An account made by a platform admin. access:
+         "set"   the admin chose the password (hands it over); require_change: they pick their own at first login
+         "temp"  a random one-time password, shown once
+         "email" no password to hand over: they get an email link to set their own (valid SETUP_LINK_DAYS)
+    No email code (OTP) is asked for: the admin vouches for the address. -> (user, {"temp_password"?, "link"?})."""
+    if access == "set":
+        if not password:
+            raise HTTPException(422, "Enter a password for them, or choose another option")
+        u = create_user(email, password, name=name)
+        users.update_one({"_id": u["_id"]}, {"$set": {"must_change_password": bool(require_change)}})
+        u["must_change_password"] = bool(require_change)
+        extra = {}
+    elif access == "email":
+        u = create_user(email, secrets.token_urlsafe(24), name=name)
+        extra = {"link": password_setup_link(u)}
+    else:
+        u = create_user(email, None, name=name)
+        extra = {"temp_password": u.pop("temp_password", None)}
+    users.update_one({"_id": u["_id"]}, {"$set": {"email_verified": True, "created_by_admin": True}})
+    return u, extra
+
+
+SETUP_LINK_DAYS = 7
+
+
+def password_setup_link(u, days=SETUP_LINK_DAYS):
+    """A one-time link to choose a password (the reset page), valid for `days`. -> the link."""
+    token = secrets.token_urlsafe(32)
+    password_resets.delete_many({"user_id": u["_id"]})
+    password_resets.insert_one({"_id": hashlib.sha256(token.encode()).hexdigest(), "user_id": u["_id"],
+                                "expires_at": db.now() + timedelta(days=days)})
+    return f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"
 
 
 def add_member(tenant_id, user_id, role, invited_by=None):

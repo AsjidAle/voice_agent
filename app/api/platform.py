@@ -33,6 +33,9 @@ def _org(tenant_id):
 
 # ---------- models ----------
 
+Access = Literal["set", "temp", "email"]
+
+
 class OrgIn(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     website: str | None = Field(None, max_length=300)
@@ -40,6 +43,15 @@ class OrgIn(BaseModel):
     owner_email: str = Field(max_length=200)
     owner_name: str = Field("", max_length=80)
     plan_id: str | None = None
+    # how a new owner gets in (accounts.create_user_for): the admin's own password, a one-time one, or an email link
+    access: Access = "temp"
+    password: str | None = Field(None, max_length=200)
+    require_change: bool = True
+
+
+class DeleteOrgIn(BaseModel):
+    confirm_name: str = Field(max_length=200)
+    key: str = Field(max_length=300)
 
 
 class SuspendIn(BaseModel):
@@ -51,6 +63,9 @@ class MemberIn(BaseModel):
     email: str = Field(max_length=200)
     name: str = Field("", max_length=80)
     role: RoleName = "rep"
+    access: Access = "temp"
+    password: str | None = Field(None, max_length=200)
+    require_change: bool = True
 
 
 class RoleIn(BaseModel):
@@ -503,7 +518,8 @@ def _org_row(t, people):
             "status": entitlements.status_of(t), "interval": b.get("interval"), "provider": b.get("provider"),
             "trial_ends_at": b.get("trial_ends_at"), "current_period_end": b.get("current_period_end"),
             "owners": p["owners"], "members": p["members"], "referral_code": t.get("referral_code"),
-            "referred_by_code": t.get("referred_by_code"), "kb_version": t.get("kb_version") or 0}
+            "referred_by_code": t.get("referred_by_code"), "kb_version": t.get("kb_version") or 0,
+            "deletion": {"purge_at": t["deletion"]["purge_at"], "by": t["deletion"].get("by")} if t.get("deletion") else None}
 
 
 @router.get("/api/platform/orgs")
@@ -527,6 +543,27 @@ def list_orgs(q: str = "", plan: str = "", status: str = "", limit: int = 100, o
     return out({"orgs": [_org_row(t, people) for t in rows], "total": total})
 
 
+def _new_person(email, name, body, tenant):
+    """-> (user, info for the admin). A person who already has an account just joins: their password stays theirs."""
+    u = accounts.users.find_one({"email": email})
+    if u:
+        return u, {"email": email, "existing": True}
+    u, extra = accounts.create_user_for(email, name, body.access, body.password, body.require_change)
+    info = {"email": email, "existing": False, "access": body.access, "temp_password": extra.get("temp_password")}
+    if body.access == "set":
+        info["require_change"] = bool(body.require_change)
+    if extra.get("link"):
+        from .. import email_template, notify
+        first = (name or "").split(" ")[0]
+        text = (f"Hi{' ' + first if first else ''},\n\nYour {config.BRAND_NAME} account for {tenant.get('name') or 'your business'} is ready. "
+                f"Choose your password here (the link works once, for {accounts.SETUP_LINK_DAYS} days):\n\nSet my password: {extra['link']}\n\n"
+                f"Then sign in at {config.PUBLIC_URL.rstrip('/')}/login with {email}.\n\n{config.BRAND_NAME}")
+        notify.send(tenant, "email", email, f"Your {config.BRAND_NAME} account is ready",
+                    text, html=email_template.render(f"Your {config.BRAND_NAME} account is ready", text, label="Welcome"), kind="account")
+        info["emailed"] = True
+    return u, info
+
+
 @router.post("/api/platform/orgs")
 def create_org(body: OrgIn, user=Depends(platform_admin)):
     """A new business with its owner. A blank website means no crawl (set it later in the dashboard)."""
@@ -541,22 +578,57 @@ def create_org(body: OrgIn, user=Depends(platform_admin)):
               "admin_token_hash": admin_hash, "strict_mode": {"chat": False, "voice": True}, "voice": VOICES[body.region],
               "verified": False, "verify_token": "va-verify-" + secrets.token_urlsafe(12), "install": None,
               "forwarding": default_forwarding(), "kb_version": 0, "created_at": db.now(), "created_by": user["_id"]}
+    if body.access == "set":     # check the password before anything is created
+        accounts.check_new_password(body.password or "")
     db.tenants.insert_one(tenant)
-    u = accounts.users.find_one({"email": email})
-    temp = None
-    if not u:
-        u = accounts.create_user(email, None, name=body.owner_name)
-        temp = u.pop("temp_password", None)
+    try:
+        u, owner = _new_person(email, body.owner_name, body, tenant)
+    except HTTPException:
+        db.tenants.delete_one({"_id": tenant["_id"]})
+        raise
     accounts.add_member(tenant["_id"], u["_id"], "owner", invited_by=user["_id"])
     from ..billing import hooks
     hooks.on_tenant_created(tenant)
     if body.plan_id:
         service.set_plan(tenant["_id"], body.plan_id, "active", user_id=user["_id"])
     job_id, message = start_job(tenant["_id"], "start_crawl") if website else (None, None)
-    audit(user, "org.create", tenant["_id"], {"name": tenant["name"], "owner": email, "plan_id": body.plan_id})
-    return out({"org": _org_row(_org(tenant["_id"]), _owners([tenant["_id"]])),
-                "owner": {"email": email, "temp_password": temp, "existing": temp is None},
+    audit(user, "org.create", tenant["_id"], {"name": tenant["name"], "owner": email, "plan_id": body.plan_id,
+                                              "access": None if owner.get("existing") else body.access})
+    return out({"org": _org_row(_org(tenant["_id"]), _owners([tenant["_id"]])), "owner": owner,
                 "job_id": job_id, "message": message})
+
+
+@router.get("/api/platform/deletion")
+def deletion_settings(user=Depends(platform_admin)):
+    from .. import org_deletion
+    a = db.platform_settings.find_one({"_id": "delete_key_attempts"}) or {}
+    return out({"enabled": org_deletion.enabled(), "grace_days": org_deletion.grace_days(),
+                "locked_until": a.get("locked_until") if a.get("locked_until") and a["locked_until"] > db.now() else None})
+
+
+@router.post("/api/platform/orgs/{tenant_id}/delete")
+def delete_org(tenant_id: str, body: DeleteOrgIn, request: Request, user=Depends(platform_admin)):
+    """Schedule (or, with DELETE_GRACE_DAYS=0, do) the deletion of a business. Needs the deletion key (app/org_deletion.py)."""
+    from .. import org_deletion
+    ip = security.client_ip(request)
+    try:
+        rec = org_deletion.schedule(tenant_id, body.confirm_name, body.key, user, ip)
+    except org_deletion.DeletionError as e:
+        audit(user, "org.delete.refused", tenant_id, {"reason": str(e)[:200], "ip": ip})
+        raise HTTPException(e.status, str(e))
+    audit(user, "org.delete", tenant_id, {"purge_at": rec["purge_at"], "ip": ip})
+    return out({"purge_at": rec["purge_at"], "erased": org_deletion.grace_days() == 0})
+
+
+@router.post("/api/platform/orgs/{tenant_id}/restore")
+def restore_org(tenant_id: str, user=Depends(platform_admin)):
+    from .. import org_deletion
+    try:
+        org_deletion.restore(tenant_id)
+    except org_deletion.DeletionError as e:
+        raise HTTPException(e.status, str(e))
+    audit(user, "org.restore", tenant_id)
+    return get_org(tenant_id, user)
 
 
 @router.get("/api/platform/orgs/{tenant_id}")
@@ -610,16 +682,14 @@ def suspend_org(tenant_id: str, body: SuspendIn, user=Depends(platform_admin)):
 def add_member(tenant_id: str, body: MemberIn, user=Depends(platform_admin)):
     _org(tenant_id)
     email = accounts.normal_email(body.email)
-    u = accounts.users.find_one({"email": email})
-    temp = None
-    if not u:
-        u = accounts.create_user(email, None, name=body.name)
-        temp = u.pop("temp_password", None)
+    if body.access == "set" and not accounts.users.find_one({"email": email}):
+        accounts.check_new_password(body.password or "")
+    u, person = _new_person(email, body.name, body, _org(tenant_id))
     accounts.add_member(tenant_id, u["_id"], body.role, invited_by=user["_id"])
     if body.role != "owner":    # a second person: switch team members on for them
         db.tenants.update_one({"_id": tenant_id, "team.multi_user": {"$ne": True}}, {"$set": {"team.multi_user": True}})
-    audit(user, "org.member.add", tenant_id, {"email": email, "role": body.role})
-    return {**get_org(tenant_id, user), "temp_password": temp, "email": email}
+    audit(user, "org.member.add", tenant_id, {"email": email, "role": body.role, "access": None if person.get("existing") else body.access})
+    return {**get_org(tenant_id, user), **person, "temp_password": person.get("temp_password")}
 
 
 def _member(tenant_id, member_id):
