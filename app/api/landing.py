@@ -1258,6 +1258,42 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .pnote{margin:10px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
 .pnote .py{display:none}
 #bill-y:checked ~ .pricing .pnote .pm{display:none}#bill-y:checked ~ .pricing .pnote .py{display:inline}
+
+/* ===== tablets and phones: these come last so they win over the desktop rules above ===== */
+/* top bar: logo left, Sign in / Get started / menu together on the right */
+@media (max-width:960px){.nav-cta{margin-left:auto}.nav .wrap{gap:10px}}
+/* dashboard preview: no sidebar below 1000px, one column on phones */
+@media (max-width:1000px){.studio{padding:40px 32px}.app{grid-template-columns:minmax(0,1fr);border-radius:14px}.app-side{display:none}}
+@media (max-width:680px){.studio{padding:24px 14px}.app-cols{grid-template-columns:minmax(0,1fr)}.app-main{padding:16px}
+ .app-head .save{display:none}.app .tabs{overflow-x:auto;white-space:nowrap;scrollbar-width:none}.app .tabs::-webkit-scrollbar{display:none}
+ .box .two{grid-template-columns:1fr 1fr}.pv .m{max-width:82%}}
+/* "No guesswork": text above the comparison, which gets the full width */
+@media (max-width:1100px){.accwrap{grid-template-columns:minmax(0,1fr);gap:36px}.accwrap>div:first-child{max-width:640px}.vs .rl{white-space:normal}}
+/* phones: each comparison row becomes a card: what happens, then voicemail vs us side by side */
+@media (max-width:640px){
+ .vs{overflow:hidden;margin:0;border-radius:18px}.vs::before{display:none}
+ .vs table,.vs thead,.vs tbody{display:block;width:100%;min-width:0}.vs colgroup{display:none}
+ .vs tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .vs thead th.cap{display:none}
+ .vs thead th,.vs thead th.us{display:block;padding:16px 16px 14px;border-bottom:1px solid var(--line)}
+ .vs thead th.us{background:rgba(59,130,246,.1)}
+ .vs thead th b{font-size:14px}.vs thead th.us b{font-size:15px}
+ .vs .uh{gap:8px}
+ .vs tbody th{grid-column:1/-1;padding:16px 16px 6px;border-bottom:0;color:#fff}
+ .vs tbody td{padding:6px 16px 16px;font-size:14px}
+ .vs tbody td.us{padding-left:16px;background:rgba(59,130,246,.08)}
+ .vs tbody tr{border-bottom:1px solid var(--line)}.vs tbody tr:last-child{border-bottom:0}
+ .vs tbody tr>*{border-bottom:0}
+ .vs .c{gap:8px}
+}
+/* connections diagram: a tidy grid of cards around the logo, no overlaps */
+@media (max-width:1000px){.solo .hub.scatter{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
+ .scatter .node,.scatter .core{grid-column:auto;grid-row:auto}.scatter .core{grid-column:1/-1;margin:0 auto 8px}}
+@media (max-width:640px){.solo .hub.scatter{grid-template-columns:minmax(0,1fr)}}
+/* hero on tablets: copy and preview stacked and centred in a comfortable column */
+@media (min-width:621px) and (max-width:960px){.hero2 .wrap>div:first-child{max-width:640px}}
+/* short screens (e.g. 1024x768): a lower call stage so the pinned tabs stay clear of the top bar */
+@media (max-height:860px) and (min-width:1001px){.stg{min-height:400px}#cases .shead{margin-bottom:24px}.ctabs{margin-bottom:18px}.cap{margin-bottom:16px}}
 """
 
 SCENE = """<div class="scene" aria-hidden="true"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMaxYMid slice">
