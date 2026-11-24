@@ -47,8 +47,11 @@ def get_billing(tenant=Depends(tenant_for_admin)):
 
 
 @router.post("/api/admin/billing/checkout")
-def checkout(body: CheckoutIn, tenant=Depends(tenant_for_admin)):
-    return service.checkout(tenant, body.plan_id, body.interval, (body.coupon or "").strip() or None)
+def checkout(body: CheckoutIn, request: Request, tenant=Depends(tenant_for_admin)):
+    from .. import security
+    # the owner's address lets a provider price by location (Kelviq picks the local currency from it)
+    return service.checkout({**tenant, "_client_ip": security.client_ip(request)}, body.plan_id, body.interval,
+                            (body.coupon or "").strip() or None)
 
 
 @router.post("/api/admin/billing/portal")

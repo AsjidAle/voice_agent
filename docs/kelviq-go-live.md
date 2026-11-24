@@ -23,9 +23,13 @@ Kelviq sells a plan by its **identifier** plus a period (monthly or yearly).
 
 Free trials are set by Reyoz at checkout, so the plans don't need one.
 
-**Tax:** Reyoz prices include VAT / sales tax, as with Paddle and Polar. Reyoz tells Kelviq so on every checkout
-(`taxBehavior: INCLUSIVE`, set by `KELVIQ_TAX_BEHAVIOR`), and each plan price's **Tax behavior** in Kelviq should be
-**Inclusive** too, so tax is never added on top of the price.
+**Tax (important):** by default Kelviq **adds tax on top** of the price at checkout. Reyoz prices include tax, as with
+Paddle and Polar, so on **each plan**: open it › **⋯** (top right) › **Tax behavior** (or click *"Tax added at checkout"*
+under the plan name) › switch on **Include tax in prices** › tick **every currency** (USD, GBP, EUR…) › save. This is a
+dashboard setting only: the API can't change it for plan checkouts.
+
+**Prices:** the USD price must be the Reyoz USD price and the GBP localised price the Reyoz GBP price (Platform admin ›
+Plans). Kelviq shows each buyer the price for where they are.
 
 ## 2. Server API key
 

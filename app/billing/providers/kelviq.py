@@ -185,16 +185,22 @@ class Kelviq(Provider):
         if tenant.get("_carry_days"):              # moving from another provider: no charge until the paid period ends
             trial = max(trial or 0, int(tenant["_carry_days"]))
         self.ensure_customer(tenant)
-        cur = (plan.get("currency") or "usd").upper()
-        body = {"planIdentifier": self.plan_identifier(plan, interval), "chargePeriod": PERIOD[interval],
-                "customerId": tid, "currencyCode": cur,
+        ident = self.plan_identifier(plan, interval)
+        body = {"planIdentifier": ident, "chargePeriod": PERIOD[interval], "customerId": tid,
+                # only the plan and period chosen in Reyoz: the checkout page must not offer a switch to another one
+                "plansEnabled": ident, "billingPeriodsEnabled": PERIOD[interval],
                 "successUrl": success_url("done"), "cancelUrl": success_url("cancelled"),
                 "metadata": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
                              "coupon_code": (coupon or {}).get("code") or ""},
-                "discountsEnabled": False,
-                # our prices already include VAT / sales tax (as with Paddle and Polar): Kelviq takes the tax out of the
-                # price instead of adding it on top
-                "taxBehavior": config.KELVIQ_TAX_BEHAVIOR}
+                "discountsEnabled": False}
+        # Tax: Kelviq adds tax on top unless "Include tax in prices" is on for the plan's currency in the Kelviq
+        # dashboard (Plan > ... > Tax behavior). That's a dashboard setting; the API's taxBehavior is for custom amounts only.
+        country = {"uk": "GB", "us": "US"}.get((tenant.get("region") or "").lower())
+        if country:
+            body["defaultBillingCountry"] = country
+        ip = tenant.get("_client_ip") or ""
+        if ip and ip not in ("127.0.0.1", "::1", "?") and not ip.startswith(("10.", "192.168.")):
+            body["ipAddress"] = ip      # Kelviq prices by location (local currency) from the buyer's address
         if tenant.get("_owner_email"):
             body.update(email=tenant["_owner_email"], lockEmail=True)
         if trial:
@@ -288,7 +294,7 @@ def parse(payload, msg_id):
     who = {"tenant_id": tid, "customer_id": cust.get("customer_id") or tid}
     who = {k: v for k, v in who.items() if v}
     if t == "checkout.completed":
-        plan_id = md.get("plan_id") or plan_for((o.get("plan") or {}).get("identifier"))[0]
+        plan_id = plan_for((o.get("plan") or {}).get("identifier"))[0] or md.get("plan_id")     # what was bought
         ev = {**base, **who, "type": "checkout.completed", "plan_id": plan_id,
               "interval": md.get("interval") if md.get("interval") in ("month", "year") else None,
               "coupon_code": md.get("coupon_code") or None}
