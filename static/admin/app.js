@@ -4044,9 +4044,11 @@
     var cloneSec = section("Your own voice", "Record yourself reading a short paragraph, and your assistant can answer in your voice.");
     cloneSec.appendChild(cloneBox);
     box.appendChild(summary);
-    box.appendChild(voiceSec); box.appendChild(speedSec); box.appendChild(toneSec); box.appendChild(cloneSec);
+    var cloneOff = clone.status === "disabled" || v.clone_enabled === false;   // voice cloning is switched off for now
+    box.appendChild(voiceSec); box.appendChild(speedSec); box.appendChild(toneSec);
+    if (!cloneOff) box.appendChild(cloneSec);
     box.appendChild(bar); box.appendChild(live);
-    drawSummary(); drawLibrary(); drawSpeed(); drawClone();
+    drawSummary(); drawLibrary(); drawSpeed(); if (!cloneOff) drawClone();
 
     // pick up a re-recording that's still running from an earlier save
     api("GET", "/api/admin/jobs").then(function (d) {

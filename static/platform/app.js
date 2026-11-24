@@ -619,7 +619,12 @@
   }
   function boot() {
     if (!token) return route();
-    api("GET", "/api/platform/me").then(function (u) { setMe(u); route(); loadProvider(); })
+    api("GET", "/api/platform/me").then(function (u) {
+      setMe(u);
+      // the Voice engine screen only configures voice cloning, which is switched off for now
+      var ve = document.querySelector('#nav a[href="#/voice-engine"]'); if (ve) ve.hidden = !u.voice_clone_enabled;
+      route(); loadProvider();
+    })
       .catch(function (e) { if (e.status === 403) { toast("This account isn't a platform admin", true); } logout(); });
   }
   function logout() { token = null; me = null; store(TOKEN_KEY, null); route(); }

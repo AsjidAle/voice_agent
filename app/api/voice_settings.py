@@ -43,6 +43,9 @@ def _check_voice(voice, tenant):
     if not voice:
         return None
     if voice == "clone":
+        from .. import config
+        if not config.VOICE_CLONE_ENABLED:
+            raise HTTPException(409, "Voice cloning isn't available. Please choose one of the voices.")
         doc = db.voice_clones.find_one({"tenant_id": tenant["_id"], "status": "ready"}, sort=[("created_at", -1)])
         if not doc:
             raise HTTPException(409, "Your voice copy isn't ready yet.")
@@ -53,11 +56,14 @@ def _check_voice(voice, tenant):
 
 
 def _view(tenant):
+    from .. import config
     voice = tenant.get("voice") or tts.DEFAULT_VOICE.get(tenant.get("region") or "uk")
-    return {"voice": "clone" if voice.startswith("clone:") else voice,
+    if voice.startswith("clone:") and not config.VOICE_CLONE_ENABLED:
+        voice = tts.DEFAULT_VOICE.get(tenant.get("region") or "uk")
+    return {"voice": "clone" if voice.startswith("clone:") else voice, "clone_enabled": config.VOICE_CLONE_ENABLED,
             "speed": tenant.get("voice_speed") or 1.0, "tone": pack.tone_of(tenant),
             "speed_range": list(tts.SPEEDS), "voices": catalog(),
-            "clone_ready": bool(db.voice_clones.find_one({"tenant_id": tenant["_id"], "status": "ready"}, {"_id": 1})),
+            "clone_ready": config.VOICE_CLONE_ENABLED and bool(db.voice_clones.find_one({"tenant_id": tenant["_id"], "status": "ready"}, {"_id": 1})),
             "tones": [{"id": k, "label": t["label"], "about": t["about"]} for k, t in pack.TONES.items()]}
 
 

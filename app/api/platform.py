@@ -115,7 +115,8 @@ class ReferralStatusIn(BaseModel):
 
 @router.get("/api/platform/me")
 def me(user=Depends(platform_admin)):
-    return accounts.public_user(user)
+    from .. import config
+    return {**accounts.public_user(user), "voice_clone_enabled": config.VOICE_CLONE_ENABLED}
 
 
 @router.get("/api/platform/overview")

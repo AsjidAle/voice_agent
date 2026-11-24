@@ -23,7 +23,7 @@ platform admin edits them (Plans screen). Prices are in **US dollars by default*
 |---|---|---|---|---|
 | Starter | $39 / £29 | $390 / £290 | chat, booking | 1 |
 | Pro (highlighted) | $99 / £79 | $990 / £790 | chat, voice_replies, booking, human_handover, custom_branding, team | 3 |
-| Business | $249 / £199 | $2,490 / £1,990 | Pro + live_calls, phone_number, voice_clone | 10 |
+| Business | $249 / £199 | $2,490 / £1,990 | Pro + live_calls, phone_number (voice_clone only when VOICE_CLONE_ENABLED=1) | 10 |
 | Enterprise | contact sales | | everything, unlimited | ∞ |
 
 **Currency:** `plans.currency_for(tenant)` is pounds for UK businesses (sign-up region) and dollars for everyone else;

@@ -94,6 +94,9 @@ PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() =
 POLAR_ACCESS_TOKEN = os.environ.get("POLAR_ACCESS_TOKEN")        # organization access token (polar_oat_...)
 POLAR_WEBHOOK_SECRET = os.environ.get("POLAR_WEBHOOK_SECRET")    # the webhook endpoint's secret (whsec_...)
 POLAR_ENV = "production" if os.environ.get("POLAR_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
+# Voice cloning (the owner's own voice): kept in the code for later, off until VOICE_CLONE_ENABLED=1. While off it isn't
+# sold, shown or usable; businesses choose from the stock voices, and any business that had a cloned voice uses the default.
+VOICE_CLONE_ENABLED = os.environ.get("VOICE_CLONE_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
 KELVIQ_API_KEY = os.environ.get("KELVIQ_API_KEY")                # the server API key (sandbox and production keys differ)
 KELVIQ_WEBHOOK_SECRET = os.environ.get("KELVIQ_WEBHOOK_SECRET")  # the webhook endpoint's signing secret (kq_whsec_...)
 KELVIQ_ENV = "production" if os.environ.get("KELVIQ_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"

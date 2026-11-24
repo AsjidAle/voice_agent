@@ -73,7 +73,10 @@ def parse_spec(voice_spec):
 
 
 def voice_for(tenant):
+    from .. import config
     vid = tenant.get("voice") or DEFAULT_VOICE.get(tenant.get("region"), "af_heart")
+    if vid.startswith(CLONE) and not config.VOICE_CLONE_ENABLED:      # cloning is switched off: a stock voice
+        vid = DEFAULT_VOICE.get(tenant.get("region"), "af_heart")
     return spec(vid, tenant.get("voice_speed") or 1.0)
 
 

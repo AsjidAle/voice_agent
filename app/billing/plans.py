@@ -3,7 +3,7 @@ import re
 
 from fastapi import HTTPException
 
-from .. import db
+from .. import config, db
 from . import store
 
 FEATURE_LABELS = {
@@ -56,9 +56,9 @@ DEFAULTS = [
     {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
      "price": {"month": 34900, "year": 349000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
      "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1, "google_calendars": 2}, "sort": 2},
-    {"_id": "business", "name": "Business", "tagline": "Live calls, a phone number and your own voice",
+    {"_id": "business", "name": "Business", "tagline": "Live calls and a phone number",
      "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
-     "features": _PRO + ["live_calls", "phone_number", "voice_clone", "chat_memory"],
+     "features": _PRO + ["live_calls", "phone_number", "chat_memory"],
      "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3, "google_calendars": 5}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
      "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
@@ -112,9 +112,17 @@ def _migrate_calendars():
         store.plans.update_one({"_id": pid, "limits.google_calendars": {"$exists": False}}, {"$set": {"limits.google_calendars": n}})
 
 
+def _migrate_clone_tagline():
+    """The Business plan stopped promising "your own voice" while cloning is off: update the old default tagline."""
+    if not config.VOICE_CLONE_ENABLED:
+        store.plans.update_many({"tagline": "Live calls, a phone number and your own voice"},
+                                {"$set": {"tagline": "Live calls and a phone number"}})
+
+
 def seed_defaults():
     _migrate_currency()
     _migrate_calendars()
+    _migrate_clone_tagline()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])
@@ -132,9 +140,15 @@ def listed(tenant_id=None):
     return list(store.plans.find(q).sort([("sort", 1), ("price.month", 1)]))
 
 
+def sold_features():
+    """Features that can be sold now: voice cloning only while it's switched on (config.VOICE_CLONE_ENABLED)."""
+    return [f for f in FEATURE_LABELS if f != "voice_clone" or config.VOICE_CLONE_ENABLED]
+
+
 def public(p):
+    sold = set(sold_features())
     return {"id": p["_id"], "name": p["name"], "tagline": p.get("tagline") or "", "price": p["price"],
-            "currency": p.get("currency") or DEFAULT_CURRENCY, "prices": p.get("prices") or {}, "features": [f for f in p.get("features") or [] if f in FEATURE_LABELS],
+            "currency": p.get("currency") or DEFAULT_CURRENCY, "prices": p.get("prices") or {}, "features": [f for f in p.get("features") or [] if f in sold],
             "limits": {k: (p.get("limits") or {}).get(k) for k in LIMIT_KEYS},
             "highlighted": bool(p.get("highlighted")), "contact_sales": bool(p.get("contact_sales"))}
 

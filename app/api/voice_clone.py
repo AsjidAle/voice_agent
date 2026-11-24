@@ -166,8 +166,15 @@ def ready_clone(tenant_id):
 
 # ---------- routes ----------
 
+def _require_enabled():
+    from .. import config
+    if not config.VOICE_CLONE_ENABLED:
+        raise HTTPException(404, "Voice cloning isn't available.")
+
+
 @router.post("/api/admin/voice/clone/script")
 def new_script(body: dict | None = Body(None), tenant=Depends(tenant_for_admin)):
+    _require_enabled()
     """Optional body {"speaker_name"} puts the name in the consent sentence; otherwise the speaker says it."""
     if not security.limiter.allow(f"clone-script:{tenant['_id']}", 10):
         raise HTTPException(429, "Too many scripts, please wait a moment.")
@@ -188,6 +195,7 @@ def new_script(body: dict | None = Body(None), tenant=Depends(tenant_for_admin))
 @router.post("/api/admin/voice/clone")
 async def upload(request: Request, audio: UploadFile = File(...), script_id: str = Form(...),
                  speaker_name: str = Form(""), consent: str = Form(""), tenant=Depends(tenant_for_admin)):
+    _require_enabled()
     tid = tenant["_id"]
     speaker_name = " ".join(speaker_name.split())[:80]
     if consent.strip().lower() != "true":
@@ -272,11 +280,15 @@ def _remove(tenant_id, clone_id):
 
 @router.get("/api/admin/voice/clone")
 def get_clone(tenant=Depends(tenant_for_admin)):
+    from .. import config
+    if not config.VOICE_CLONE_ENABLED:
+        return {"status": "disabled"}
     return view(latest(tenant["_id"]))
 
 
 @router.post("/api/admin/voice/clone/preview")
 async def preview(tenant=Depends(tenant_for_admin)):
+    _require_enabled()
     if not security.limiter.allow(f"preview:{tenant['_id']}", 20):
         raise HTTPException(429, "Too many previews, please wait a moment.")
     doc = ready_clone(tenant["_id"])
