@@ -310,6 +310,46 @@
   function enhanceSelects(root) {
     if (root.tagName === "SELECT") return enhanceSelect(root);
     if (root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll("select:not(.rs-native)"), enhanceSelect);
+    enhanceNumbers(root);
+  }
+  /** Number fields: the browser's own up/down arrows are hidden (they clash with the design); a neat − / + pair sits
+   *  inside the right edge instead. The input stays a real number input, so typing, validation and form values are unchanged. */
+  function enhanceNumber(inp) {
+    if (inp._num || inp.type !== "number" || inp.closest(".num-skip") || !inp.parentNode) return;
+    inp._num = true;
+    var wrap = document.createElement("span");
+    wrap.className = "num-wrap";
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    function step(dir) {
+      if (inp.disabled || inp.readOnly) return;
+      try { if (dir > 0) inp.stepUp(); else inp.stepDown(); }
+      catch (e) { var v = parseFloat(inp.value) || 0; inp.value = String(v + dir * (parseFloat(inp.step) || 1)); }
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      inp.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function btn(dir, label, path) {
+      var b = document.createElement("button");
+      b.type = "button"; b.tabIndex = -1; b.className = "num-btn"; b.setAttribute("aria-label", label);
+      b.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12" aria-hidden="true"><path d="' + path + '" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
+      var timer, rep;
+      b.addEventListener("mousedown", function (e) { e.preventDefault(); step(dir); timer = setTimeout(function () { rep = setInterval(function () { step(dir); }, 70); }, 380); });
+      ["mouseup", "mouseleave"].forEach(function (ev) { b.addEventListener(ev, function () { clearTimeout(timer); clearInterval(rep); }); });
+      b.addEventListener("click", function (e) { if (e.detail === 0) step(dir); });   // keyboard / assistive tech
+      return b;
+    }
+    var box = document.createElement("span");
+    box.className = "num-btns";
+    box.appendChild(btn(-1, "Decrease", "M4 8h8"));
+    box.appendChild(btn(1, "Increase", "M4 8h8M8 4v8"));
+    wrap.appendChild(box);
+    function sync() { wrap.classList.toggle("disabled", !!inp.disabled); }
+    new MutationObserver(sync).observe(inp, { attributes: true, attributeFilter: ["disabled"] });
+    sync();
+  }
+  function enhanceNumbers(root) {
+    if (root.tagName === "INPUT") return enhanceNumber(root);
+    if (root.querySelectorAll) Array.prototype.forEach.call(root.querySelectorAll('input[type="number"]'), enhanceNumber);
   }
   new MutationObserver(function (records) {
     records.forEach(function (r) { r.addedNodes.forEach(function (n) { if (n.nodeType === 1) enhanceSelects(n); }); });
