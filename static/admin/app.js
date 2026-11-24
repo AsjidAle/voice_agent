@@ -2159,10 +2159,16 @@
   }
   /** Filter tabs with counts: items = [[key, label, count]]. */
   function filterTabs(items, current, onpick) {
-    return h("div.ftabs", { role: "tablist" }, items.map(function (it) {
+    var bar = h("div.ftabs", { role: "tablist" }, items.map(function (it) {
       return h("button", { type: "button", role: "tab", "aria-selected": String(it[0] === current), onclick: function () { onpick(it[0]); } },
         it[1], it[2] != null ? h("span.fcount", String(it[2])) : null);
     }));
+    // on phones the row scrolls sideways: keep the selected tab in view
+    requestAnimationFrame(function () {
+      var on = bar.querySelector('[aria-selected="true"]');
+      if (on && bar.scrollWidth > bar.clientWidth) bar.scrollLeft += on.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - on.offsetWidth) / 2;
+    });
+    return bar;
   }
   function emptyState(ic, title, text, action) {
     return h("div.empty-state", h("span.es-ic", icon(ic, 22)), h("b", title), h("p.muted.small", text), action || null);
