@@ -1292,12 +1292,41 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 @media (max-width:1000px){.solo .hub.scatter{grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}
  .scatter .node,.scatter .core{grid-column:auto;grid-row:auto}.scatter .core{grid-column:1/-1;margin:0 auto 8px}}
 @media (max-width:640px){.solo .hub.scatter{grid-template-columns:minmax(0,1fr)}}
-/* hero on tablets: copy and preview stacked and centred in a comfortable column */
-@media (min-width:621px) and (max-width:960px){.hero2 .wrap>div:first-child{max-width:640px}}
-/* tablets: hero preview lines up with the copy; call stage stacks (chat, then what happened) */
-@media (min-width:621px) and (max-width:960px){.h-art{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,230px);gap:20px;align-items:center;padding-top:52px}
- .gw{width:auto}.hbadge{right:18px;top:-46px}.hside{display:flex;width:auto;gap:14px}.hchip{padding:14px;font-size:13.5px}.hnote{display:none}
- .gw-h{padding:16px 18px 14px}.gw-b{padding:18px}.gw-f{padding:12px 18px 16px}}
+/* hero on tablets: clean composition, balanced copy and chat preview, woman photo on the upper right without text clash */
+@media (min-width:621px) and (max-width:960px){
+  .hero2{min-height:0;padding:20px 0 28px}
+  .hero2>.wrap{grid-template-columns:1fr;gap:18px}
+  .hero2 .wrap>div:first-child{max-width:480px;position:relative;z-index:2}
+  .hero2 .kicker{margin-bottom:10px;font-size:12px}
+  .hero2 h1{font-size:clamp(32px,4.2vw,40px);line-height:1.08;margin:0 0 12px;letter-spacing:-.03em}
+  .hero2 .lede{font-size:14.5px;line-height:1.45;margin:0 0 16px;max-width:460px;color:#9cb0d9}
+  .hero2 .ctas .btn{padding:10px 20px;font-size:14px}
+  .hero2 .ticks{margin:12px 0 0;gap:14px;font-size:12px}
+  .h-photo{left:auto;right:0;width:52%;max-width:400px;height:380px;top:0;bottom:auto;opacity:.55;background-position:45% 12%;
+    -webkit-mask-image:linear-gradient(270deg,#000 20%,transparent 95%),linear-gradient(0deg,transparent 0,#000 40%);
+    mask-image:linear-gradient(270deg,#000 20%,transparent 95%),linear-gradient(0deg,transparent 0,#000 40%);
+    -webkit-mask-composite:source-in;mask-composite:intersect}
+  .h-art{display:grid;grid-template-columns:minmax(270px,320px) minmax(180px,210px);gap:16px;justify-content:center;align-items:center;max-width:550px;margin:0 auto;padding-top:22px;min-height:0}
+  .gw{width:100%;max-width:320px;font-size:12px}
+  .hbadge{position:absolute;right:12px;top:-18px;padding:5px 11px;gap:7px;border-radius:10px}
+  .hbadge>span{width:24px;height:24px;border-radius:6px}
+  .hbadge b{font-size:13px;line-height:1.1}
+  .hbadge small{font-size:9.5px}
+  .gw-h{padding:10px 12px 8px;font-size:12px}
+  .gw-h .av{width:26px;height:26px;font-size:11px}
+  .gw-b{padding:10px;gap:8px}
+  .gw-m{padding:6px 9px;font-size:11.5px;line-height:1.35;max-width:88%}
+  .gw-u{padding:5px 9px;font-size:11.5px;line-height:1.35}
+  .gw-r .ba{width:22px;height:22px;font-size:10.5px}
+  .gw .bk{padding:5px 10px;font-size:10.5px;margin-top:5px}
+  .gw-f{padding:6px 9px 8px;gap:6px}
+  .gw-f span.inp{padding:5px 9px;font-size:11px}
+  .gw-f .snd{width:24px;height:24px}
+  .hside{display:flex;flex-direction:column;width:auto;gap:8px}
+  .hchip{padding:9px 11px;font-size:11.5px;line-height:1.28;gap:8px;border-radius:10px}
+  .hchip>span{width:24px;height:24px;border-radius:6px}
+  .hnote{display:none}
+}
 /* tablets: 'What it does' columns start level; 'How it works' steps all readable when the section isn't pinned */
 @media (max-width:1180px){.fx{align-items:start}.fx-side{justify-content:flex-start}}
 .how-scroll:not(.js) .steps2 li{opacity:1;border-left-color:rgba(59,130,246,.35)}
