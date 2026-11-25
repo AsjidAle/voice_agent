@@ -9,3 +9,6 @@ __pycache__/
 .claude/
 dist/
 scratch/
+
+# GeoNames downloads for scripts/import_geo.py
+.geo-download/

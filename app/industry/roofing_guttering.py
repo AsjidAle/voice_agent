@@ -692,6 +692,9 @@ def _format(key, v):
         return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " or " + items[-1]
     if key == "services_offered" and isinstance(v, list):
         return join_list(SERVICES[s][0].lower() if s in SERVICES else (s[:1].lower() + s[1:] if s[1:2].islower() else s) for s in v)
+    if key in ("service_area", "areas_excluded") and isinstance(v, list):
+        from .. import geo
+        return join_list(list(dict.fromkeys(geo.spoken(a) for a in v)))
     if isinstance(v, list):
         return join_list(v)
     s = str(v).strip().rstrip(".")
@@ -860,8 +863,14 @@ def normalise_areas(items, region):
     belong in the radius. -> (areas, notes) where notes are plain-English remarks about what was changed."""
     out, notes, seen = [], [], set()
     raw = []
+    from .. import geo
+    cc = geo.REGION_CC.get(region)
     for it in items or []:
-        raw += re.split(r"\s*[,;\n/]\s*|\s+(?:and|&)\s+(?=[A-Za-z])", str(it or ""))
+        it = str(it or "").strip()
+        if "," in it and "\n" not in it and ";" not in it and it.count(",") <= 2 and geo.resolve(it, cc=cc)["match"]:
+            raw.append(it)                 # one place, written the way the place picker writes it
+            continue
+        raw += re.split(r"\s*[,;\n/]\s*|\s+(?:and|&)\s+(?=[A-Za-z])", it)
     for v in raw:
         v = re.sub(r"\s+", " ", v).strip(" .-–")
         if not v:
@@ -881,6 +890,8 @@ def normalise_areas(items, region):
             notes.append(f"“{v}” expanded to {codes[0]} to {codes[-1]}.")
         elif is_area_code(v, region):
             codes = [v.upper().replace(" ", "")]
+        elif "," in v:
+            codes = [v]
         else:
             codes = [v if any(c.isupper() for c in v[1:]) or not v.islower() else v.title()]
         for c in codes:
@@ -901,9 +912,16 @@ def radius_parts(text):
     return (float(m.group(1)) if m else None, unit, base.group(1).strip() if base else None)
 
 
-def area_status(text, service_area, region, excluded=None):
+def area_status(text, service_area, region, excluded=None, base=None, radius=None):
     """-> ("in"|"out"|"excluded"|"out_unlisted"|"unknown", matched area or place asked about).
-    Areas you don't cover are checked first; then postcode/ZIP prefixes and town names."""
+    With the place data loaded (app/geo.py), where the caller is decides: the "don't cover" list, then the
+    places on the list (a ZIP inside a listed town counts), then the radius from the base. Otherwise, or when
+    no place can be read, the text matching below: postcode/ZIP prefixes and town names."""
+    from .. import geo
+    miles, unit, _b = radius_parts(radius)
+    g = geo.coverage(text, region, service_area or [], excluded or [], base or _b, miles, unit or "miles")
+    if g and g["status"] != "unknown":
+        return {"in_radius": "in"}.get(g["status"], g["status"]), g["what"]
     areas = normalise_areas(service_area or [], region)[0]
     excl = normalise_areas(excluded or [], region)[0]
     if excl:
@@ -951,6 +969,6 @@ def asked_place(text):
     """'Do you cover Bristol?' -> 'Bristol'."""
     m = re.search(r"\b(?:cover|serve|work in|come to|go to|travel to|service|out to|operate in|based in|in)\s+"
                   r"((?:[A-Z][\w'-]+)(?:[ -](?:upon|on|under|in|[A-Z][\w'-]+))*)", text)
-    if m and m.group(1).lower() not in {"my", "the", "your", "this", "i"}:
+    if m and m.group(1).lower() not in {"my", "the", "your", "this", "i"} and not re.match(r"i'?m\b|i am\b|it\b|we\b|we'?re\b", m.group(1), re.I):
         return m.group(1)
     return None

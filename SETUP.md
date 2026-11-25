@@ -21,7 +21,7 @@ It takes 20 to 40 minutes, most of it model downloads (about 2 GB, or 5 GB with 
 | 2 | Get the code | yes |
 | 3 | Install the Python packages | yes |
 | 4 | Download the AI models | yes (voice cloning and the larger LLM are optional) |
-| 5 | Start MongoDB | yes |
+| 5 | Start MongoDB, load the place data | yes (place data: recommended) |
 | 6 | Start the local LLM server | recommended (without it: strict mode, answers only from approved facts) |
 | 7 | Configure `.env` | yes |
 | 8 | Start the app and sign in | yes |
@@ -127,6 +127,22 @@ docker run -d --name voice-agent-mongo -p 127.0.0.1:27017:27017 -v voice-agent-m
 ```
 
 **Check:** `docker exec voice-agent-mongo mongosh --quiet --eval "db.runCommand({ping:1}).ok"` prints `1`.
+
+### Load the place data (towns and postcodes, worldwide)
+
+The service-area check ("Do you cover Salem?", "I'm in 01970") and the place picker in the dashboard use
+GeoNames' free towns and postcodes list (about 237k towns in every country, 1.1M postcodes in ~120 countries),
+loaded into MongoDB. It downloads about 35 MB, takes under a minute, and uses about 400 MB in the database:
+
+```bash
+.venv/bin/python scripts/import_geo.py
+```
+
+Run it once on every new machine or server, and again every few months to refresh (it swaps the new data in
+without downtime). Without it the app still works: areas are matched by name only, and the dashboard's place
+picker and map are hidden. The data is © GeoNames (geonames.org), licensed CC BY 4.0; the dashboard credits it.
+
+**Check:** `docker exec voice-agent-mongo mongosh voice_agent --quiet --eval "db.geo_places.countDocuments()"` prints about 237000.
 
 ## 6. Start the local LLM server
 

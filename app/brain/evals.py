@@ -38,7 +38,8 @@ def fact_cases(fields, region, approved):
             cases.append((q, p(key)))
     areas = fields.get("service_area") or []
     if areas:
-        cases.append((f"Do you cover {areas[0]}?", str(areas[0])))
+        from .. import geo
+        cases.append((f"Do you cover {areas[0]}?", geo.spoken(areas[0])))     # "Salem, MA" is said as "Salem"
     for svc, rng in (fields.get("price_ranges") or {}).items():
         if rng and f"price_{svc}" in {e["template_key"] for e in pack.PACK}:
             q = next(e for e in pack.PACK if e["template_key"] == f"price_{svc}")["questions"][0]

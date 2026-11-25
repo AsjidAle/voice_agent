@@ -982,6 +982,8 @@
 
   // ---------- Icons (stroke, 24px grid) ----------
   var ICONS = {
+    pin: "M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
+    hash: "M5 9h14M5 15h14M10 3 8 21M16 3l-2 18",
     up: "M6 15l6-6 6 6",
     down: "M6 9l6 6 6-6",
     home: "M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9",
@@ -1522,79 +1524,317 @@
     target.appendChild(h("div.sticky-save", saveNote, saveBtn));
   }
 
-  /** "Where you work": the area in a shape the assistant can't misread. Your base, the places and postcodes
-   *  you cover (tags), the ones you don't, a radius (number + unit), what to do outside the area, and a tester
-   *  that shows the assistant's exact reply. */
+  /** "Where you work": where the business is and where it goes, as real places the assistant can't misread.
+   *  Your base and every area entry come from a place picker (towns, postcodes / ZIPs and counties anywhere in
+   *  the world, nearest first), "Add towns within your radius" fills the list in a few clicks, and every entry
+   *  shows how the assistant reads it: one clear place, could be several (pick one), far away, or not a place
+   *  at all. A small map shows the base, the radius and the places; the tester shows the reply and why. */
   function areaCard(fields, know, missingKeys, mark, region, unsaved) {
     var us = region === "us", val = function (k) { return (fields[k] || {}).value; };
-    var card = h("section.card.area-card", h("h2", { style: "margin-top:0" }, "Where you work"),
-      h("p.small.muted", { style: "margin:-4px 0 18px" }, "Your assistant uses this to answer “Do you cover…?”. Clear entries mean it never has to guess."));
-    function badge(key, lab) {        // next to the label's name, before its help text
+    var radiusText = val("service_radius") || "";
+    var rFromSaved = (/\b(?:from|of|around)\s+(.+?)\s*$/i.exec(radiusText) || [])[1] || "";
+    var st = { base: val("base_location") || rFromSaved || "", service_area: (val("service_area") || []).slice(),
+      areas_excluded: (val("areas_excluded") || []).slice(), audit: {}, baseInfo: null, geo: true };
+    var summary = h("div.area-sum");
+    var issues = h("div.area-issues", { hidden: true });
+    var card = h("section.card.area-card",
+      h("div.area-head", h("div", h("h2", { style: "margin:0" }, "Where you work"),
+        h("p.small.muted", { style: "margin:4px 0 0" }, "Your assistant uses this to answer “Do you cover…?”. Pick places from the list so it never has to guess.")), summary),
+      issues);
+    function badge(key, lab) {
       if (know.policy[key] === "mandatory") lab.insertBefore(h("span.req-badge" + (missingKeys[key] ? ".missing" : ""), missingKeys[key] ? "Required · missing" : "Required"), lab.querySelector(".help"));
       return lab;
     }
-    function isCode(t) { return us ? /^\d{3,5}$/.test(t) : /^[A-Za-z]{1,2}(\d[A-Za-z\d]?)?$/.test(t.trim()); }
+    var KIND_ICON = { town: "pin", postcode: "hash", prefix: "hash", region: "globe" };
+    function kindWord(k) { return { town: "Town", postcode: us ? "ZIP" : "Postcode", prefix: us ? "ZIP area" : "Postcode area", region: "County / region" }[k] || "Place"; }
+    function miles(m) { return m == null ? "" : (m < 1 ? "<1" : Math.round(m)) + " mi"; }
+    /** What to save for a picked place. */
+    function saveText(o, forBase) {
+      if (o.kind === "postcode") return forBase ? (o.detail ? o.detail + " " + o.label : o.label) : o.label;
+      return o.label;
+    }
 
-    function tags(key, placeholder) {
-      var items = (val(key) || []).slice(), wrap = h("div.field.area-tags"), box = h("div.tags");
-      var input = h("input", { type: "text", id: "pf-" + key, placeholder: placeholder, "aria-label": placeholder });
-      function changed() { mark(key, items.slice(), wrap); draw(); }
-      function add(raw) {
-        String(raw || "").split(/\s*[,;\n]\s*/).forEach(function (t) {
-          t = t.trim(); if (!t) return;
-          if (!items.some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) items.push(isCode(t) ? t.toUpperCase() : t);
-        });
-        input.value = ""; changed();
+    /** A search box with suggestions. opts: {placeholder, id, onPick(option), onFree(text), inline} */
+    function placePicker(opts) {
+      var input = h("input", { type: "text", id: opts.id, placeholder: opts.placeholder, autocomplete: "off", spellcheck: "false",
+        role: "combobox", "aria-expanded": "false", "aria-autocomplete": "list", "aria-label": opts.placeholder });
+      var menu = h("div.pp-menu", { role: "listbox", hidden: true });
+      var wrap = h("div.pp" + (opts.inline ? ".inline" : ""), input, menu);
+      var results = [], focus = -1, timer = null, seq = 0;
+      function close() { menu.hidden = true; input.setAttribute("aria-expanded", "false"); focus = -1; }
+      function paint() {
+        Array.prototype.forEach.call(menu.querySelectorAll(".pp-opt"), function (el, i) { el.classList.toggle("on", i === focus); if (i === focus) el.scrollIntoView({ block: "nearest" }); });
       }
+      function pick(o) { close(); input.value = ""; opts.onPick(o); }
+      function draw(q) {
+        clear(menu);
+        if (!results.length) {
+          menu.appendChild(h("div.pp-empty", q.length < 2 ? "Keep typing…" : (opts.onFree ? "No place found. Press Enter to add “" + q + "” as typed (your assistant may not recognise it)." : "No place found. Try a town or " + (us ? "ZIP code" : "postcode") + ".")));
+        }
+        results.forEach(function (o, i) {
+          menu.appendChild(h("div.pp-opt", { role: "option", id: (opts.id || "pp") + "-o" + i, onmousedown: function (e) { e.preventDefault(); pick(o); },
+            onmouseenter: function () { focus = i; paint(); } },
+            h("span.pp-ic", icon(KIND_ICON[o.kind] || "pin", 15)),
+            h("span.pp-txt", h("b", o.label), h("small", [kindWord(o.kind), o.detail].filter(Boolean).join(" · "))),
+            o.miles != null ? h("span.pp-mi", miles(o.miles)) : null));
+        });
+        menu.hidden = false; input.setAttribute("aria-expanded", "true"); focus = results.length ? 0 : -1; paint();
+      }
+      function query() {
+        var q = input.value.trim(), mine = ++seq;
+        if (!q) { close(); return; }
+        api("GET", "/api/admin/geo/search?q=" + encodeURIComponent(q) + (st.base ? "&base=" + encodeURIComponent(st.base) : "")).then(function (r) {
+          if (mine !== seq) return;
+          if (!r.available) { st.geo = false; close(); return; }
+          results = r.results || []; draw(q);
+        }).catch(function () {});
+      }
+      input.addEventListener("input", function () { clearTimeout(timer); timer = setTimeout(query, 140); });
+      input.addEventListener("focus", function () { if (input.value.trim()) query(); });
+      input.addEventListener("blur", function () { setTimeout(close, 120); });
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+          if (menu.hidden) { query(); return; }
+          e.preventDefault(); focus = Math.max(0, Math.min(results.length - 1, focus + (e.key === "ArrowDown" ? 1 : -1))); paint();
+        } else if (e.key === "Enter" || (e.key === "," && opts.onFree)) {
+          var q = input.value.trim(); if (!q) return;
+          e.preventDefault();
+          if (!menu.hidden && results[focus]) pick(results[focus]);
+          else if (opts.onFree && (!st.geo || !menu.hidden)) { input.value = ""; close(); opts.onFree(q); }
+          else query();
+        } else if (e.key === "Escape") close();
+        else if (e.key === "Backspace" && !input.value && opts.onBackspace) opts.onBackspace();
+      });
+      input.addEventListener("paste", function (e) {
+        if (!opts.onFree) return;
+        var t = (e.clipboardData || window.clipboardData).getData("text");
+        if (/[;\n]/.test(t) || (t.split(",").length > 2)) { e.preventDefault(); t.split(/\s*[;\n]\s*|\s*,\s*(?![A-Z]{2}\b)/).forEach(function (x) { if (x.trim()) opts.onFree(x.trim(), true); }); refresh(); }
+      });
+      return { el: wrap, input: input };
+    }
+
+    // ----- your base -----
+    var baseWrap = h("div.field.area-base");
+    var baseShow = h("div.base-chosen", { hidden: true });
+    var basePick = placePicker({ id: "pf-base_location", placeholder: us ? "Search your town or ZIP code" : "Search your town or postcode",
+      onPick: function (o) { setBase(saveText(o, true)); } });
+    function setBase(text) {
+      st.base = text; mark("base_location", text, baseWrap); drawBase(); radiusChanged(); refresh();
+    }
+    function drawBase() {
+      clear(baseShow);
+      baseShow.hidden = !st.base; basePick.el.hidden = !!st.base;
+      if (!st.base) return;
+      var b = st.baseInfo;
+      baseShow.appendChild(h("span.bc-pin", icon("pin", 16)));
+      baseShow.appendChild(h("span.bc-txt", h("b", b ? b.label : st.base), h("small", b ? [kindWord(b.kind), b.detail].filter(Boolean).join(" · ") : st.geo ? "Checking…" : "")));
+      baseShow.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function () { baseShow.hidden = true; basePick.el.hidden = false; basePick.input.value = ""; basePick.input.focus(); } }, "Change"));
+    }
+    baseWrap.appendChild(badge("base_location", h("label", { for: "pf-base_location" }, "Your base", h("span.help", "Where you work from. Distances are measured from here."))));
+    baseWrap.appendChild(baseShow); baseWrap.appendChild(basePick.el);
+    basePick.input.addEventListener("keydown", function (e) {     // no place data: type it and press Enter
+      if (e.key === "Enter" && !st.geo && basePick.input.value.trim()) { e.preventDefault(); setBase(basePick.input.value.trim()); }
+    });
+
+    // ----- radius -----
+    var rp = (function (t) { var m = /(\d+(?:\.\d+)?)\s*(miles?|mi|km)/i.exec(t || ""); return m ? { n: m[1], u: /^k/i.test(m[2]) ? "km" : "miles" } : { n: "", u: us ? "miles" : "miles" }; })(radiusText);
+    var rn = h("input", { type: "number", min: "0", max: "200", step: "1", id: "pf-service_radius", value: rp.n, placeholder: "e.g. 25" });
+    var ru = h("select", { "aria-label": "Unit" }, [["miles", "miles"], ["km", "km"]].map(function (o) { return h("option", { value: o[0] }, o[1]); })); ru.value = rp.u;
+    var rWrap = h("div.field", h("label", { for: "pf-service_radius" }, "How far you travel", h("span.help", "Anywhere this close to your base counts as covered, even if it isn't on your list.")),
+      h("div.radius-row", rn, ru, h("span.small.muted", "from your base")),
+      h("div.r-chips", [5, 10, 15, 25, 40].map(function (n) {
+        return h("button.chip", { type: "button", onclick: function () { rn.value = n; radiusChanged(); refresh(); } }, n + (ru.value === "km" ? " km" : " mi"));
+      })));
+    function baseName() {
+      var b = st.baseInfo, t = b ? (b.kind === "postcode" && b.detail ? b.detail : b.label) : st.base;
+      return String(t || "").split(",")[0].replace(/\s+[A-Z0-9]{2,4}(\s*\d[A-Z]{2})?\s*$/i, "").replace(/^\s*[A-Z]{0,2}\d[\dA-Z]*\s+/i, "").trim();
+    }
+    function radiusChanged(fromInput) {
+      if (fromInput !== false && (rn.value || radiusText)) mark("service_radius", rn.value ? rn.value + " " + ru.value + (baseName() ? " from " + baseName() : "") : "", rWrap);
+      nearBtn.disabled = !(st.base && +rn.value > 0 && st.geo);
+      drawMap();
+    }
+    rn.addEventListener("input", function () { radiusChanged(); refreshSoon(); }); ru.addEventListener("change", function () { radiusChanged(); refresh(); });
+
+    // ----- the places lists -----
+    function list(key, opts) {
+      var wrap = h("div.field.area-tags"), box = h("div.tags.smart");
+      var picker = placePicker({ id: "pf-" + key, inline: true, placeholder: opts.placeholder,
+        onPick: function (o) { add(saveText(o)); },
+        onFree: function (t, quiet) { add(t, quiet); },
+        onBackspace: function () { if (st[key].length) { st[key].pop(); changed(); } } });
+      function changed() { mark(key, st[key].slice(), wrap); draw(); refreshSoon(); }
+      function add(t, quiet) {
+        t = String(t || "").trim(); if (!t) return;
+        if (!st[key].some(function (x) { return x.toLowerCase() === t.toLowerCase(); })) st[key].push(t);
+        if (!quiet) changed(); else { mark(key, st[key].slice(), wrap); draw(); }
+      }
+      function replace(i, t) { st[key][i] = t; changed(); }
       function draw() {
         clear(box);
-        items.forEach(function (t, i) {
-          box.appendChild(h("span.tag" + (isCode(t) ? ".code" : ""), h("em", isCode(t) ? (us ? "ZIP" : "Postcode") : "Place"), t,
-            h("button", { type: "button", "aria-label": "Remove " + t, onclick: function () { items.splice(i, 1); changed(); input.focus(); } }, "×")));
+        var aud = st.audit[key] || [];
+        st[key].forEach(function (t, i) {
+          var a = aud[i] && aud[i].entry === t ? aud[i] : null;
+          var s = !st.geo ? "plain" : !a ? "wait" : a.status;
+          var chip = h("span.tag.pt." + s, { title: !a ? t : s === "ok" ? (a.label + (a.detail ? " · " + a.detail : "")) : s === "far" ? a.label + " is " + miles(a.miles) + " from your base" : s === "ambiguous" ? "Could be several places: pick one" : "Not a place your assistant recognises" },
+            s === "ok" || s === "far" ? h("span.pt-ic", icon(KIND_ICON[a.kind] || "pin", 13)) : s === "ambiguous" || s === "unknown" ? h("span.pt-ic", icon("alert", 13)) : null,
+            h("span.pt-name", s === "ok" || s === "far" ? a.label : t),
+            s === "ok" && a.miles != null ? h("small", miles(a.miles)) : null,
+            s === "far" ? h("small", miles(a.miles) + " away") : null,
+            s === "ambiguous" ? h("small", "Which one?") : null,
+            s === "unknown" ? h("small", a && a.far ? "Not near you" : "Not a place") : null,
+            h("button", { type: "button", "aria-label": "Remove " + t, onclick: function (e) { e.stopPropagation(); st[key].splice(i, 1); changed(); picker.input.focus(); } }, "×"));
+          if (s === "ambiguous" || s === "unknown" || s === "far") {
+            chip.classList.add("fixable");
+            chip.addEventListener("click", function () { fixer(chip, a, function (v) { if (v === null) { st[key].splice(i, 1); changed(); } else replace(i, v); }); });
+          }
+          box.appendChild(chip);
         });
-        box.appendChild(input);
+        box.appendChild(picker.el);
       }
-      input.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === ",") { e.preventDefault(); add(input.value); }
-        else if (e.key === "Backspace" && !input.value && items.length) { items.pop(); changed(); }
-      });
-      input.addEventListener("paste", function (e) { var t = (e.clipboardData || window.clipboardData).getData("text"); if (/[,;\n]/.test(t)) { e.preventDefault(); add(t); } });
-      input.addEventListener("blur", function () { if (input.value.trim()) add(input.value); });
-      box.addEventListener("click", function (e) { if (e.target === box) input.focus(); });
+      box.addEventListener("click", function (e) { if (e.target === box) picker.input.focus(); });
+      wrap.appendChild(opts.label); if (opts.extra) wrap.appendChild(opts.extra); wrap.appendChild(box);
       draw();
-      return { wrap: wrap, box: box };
+      return { wrap: wrap, draw: draw, add: add, changed: changed };
     }
 
-    // your base
-    var base = h("input", { type: "text", id: "pf-base_location", value: val("base_location") || "", placeholder: us ? "e.g. Dallas 75201" : "e.g. Leeds LS6" });
-    var baseWrap = h("div.field", badge("base_location", h("label", { for: "pf-base_location" }, "Your base", h("span.help", "The town and " + (us ? "ZIP code" : "postcode") + " you work from."))), base);
-    base.addEventListener("input", function () { mark("base_location", base.value, baseWrap); radiusChanged(); });
-
-    // covered / not covered
-    var cov = tags("service_area", us ? "Type a town, county or ZIP and press Enter" : "Type a town, county or postcode area (LS, LS6) and press Enter");
-    cov.wrap.appendChild(badge("service_area", h("label", { for: "pf-service_area" }, "Areas you cover",
-      h("span.help", us ? "One place per tag. Use ZIP prefixes like 752 to cover a whole area." : "One place per tag. Postcode areas like LS cover every district in them; LS6 covers just that district. Ranges like LS1-LS12 work too."))));
-    cov.wrap.appendChild(cov.box);
-    var exc = tags("areas_excluded", us ? "e.g. a town or ZIP you don't go to" : "e.g. Bradford city centre, BD1");
-    exc.wrap.appendChild(h("label", { for: "pf-areas_excluded" }, "Areas you don't cover", h("span.help", "Optional. Checked first, so these are always turned down, even inside your radius.")));
-    exc.wrap.appendChild(exc.box);
-
-    // radius
-    var rp = (function (t) { var m = /(\d+(?:\.\d+)?)\s*(miles?|mi|km)/i.exec(t || ""); return m ? { n: m[1], u: /^k/i.test(m[2]) ? "km" : "miles" } : { n: "", u: us ? "miles" : "miles" }; })(val("service_radius"));
-    var rn = h("input", { type: "number", min: "0", max: "500", step: "1", id: "pf-service_radius", value: rp.n, placeholder: "e.g. 25" });
-    var ru = h("select", { "aria-label": "Unit" }, [["miles", "miles"], ["km", "km"]].map(function (o) { return h("option", { value: o[0] }, o[1]); })); ru.value = rp.u;
-    var rFrom = h("span.small.muted");
-    var rWrap = h("div.field", h("label", { for: "pf-service_radius" }, "How far you travel", h("span.help", "Optional. For places not on your list, your assistant mentions it and offers to take details so your team can confirm.")),
-      h("div.radius-row", rn, ru, rFrom));
-    function baseTown() { return (base.value || "").replace(us ? /\s*\d{5}.*$/ : /\s*[A-Za-z]{1,2}\d[\dA-Za-z]?(\s*\d[A-Za-z]{2})?\s*$/, "").trim(); }
-    function radiusChanged(fromInput) {
-      rFrom.textContent = baseTown() ? "from " + baseTown() : "from your base";
-      if (fromInput !== false && (rn.value || val("service_radius"))) mark("service_radius", rn.value ? rn.value + " " + ru.value + (baseTown() ? " from " + baseTown() : "") : "", rWrap);
+    /** The "which one?" / "not a place" popover on a flagged chip. */
+    function fixer(anchor, a, done) {
+      var old = document.querySelector(".pt-fix"); if (old) old.remove();
+      var opts = a.status === "ambiguous" ? a.options : (a.suggest || []);
+      var head = a.status === "ambiguous" ? "“" + a.entry + "” could be several places. Which one do you mean?"
+        : a.status === "far" ? a.label + " is " + miles(a.miles) + " from your base. Is that the right place?"
+        : a.far ? "We couldn't find “" + a.entry + "” near you. The closest places with that name are far away."
+        : "“" + a.entry + "” isn't a town, " + (us ? "ZIP" : "postcode") + " or county your assistant recognises, so callers who mention it won't be matched.";
+      var pop = h("div.pt-fix", { role: "dialog", "aria-label": "Fix this place" },
+        h("p", head),
+        opts.length ? h("div.pt-opts", opts.map(function (o) {
+          return h("button.pt-opt", { type: "button", onclick: function () { pop.remove(); done(o.label); } },
+            h("span.pp-ic", icon(KIND_ICON[o.kind] || "pin", 14)), h("span.pp-txt", h("b", o.label), h("small", [kindWord(o.kind), o.detail].filter(Boolean).join(" · "))),
+            o.miles != null ? h("span.pp-mi", miles(o.miles)) : null);
+        })) : null,
+        a.status === "unknown" ? h("p.small.muted", "If it's a real place (a village or neighbourhood), you can keep it: callers who say its name will still be matched.") : null,
+        h("div.row", a.status === "far" ? h("button.btn.sm", { type: "button", onclick: function () { pop.remove(); } }, "Yes, keep it") : null,
+          a.status === "unknown" ? h("button.btn.sm", { type: "button", onclick: function () { pop.remove(); } }, "Keep anyway") : null,
+          h("button.btn.sm.danger", { type: "button", onclick: function () { pop.remove(); done(null); } }, "Remove"),
+          h("button.btn.sm.ghost", { type: "button", onclick: function () { pop.remove(); } }, "Close")));
+      anchor.closest(".field").appendChild(pop);
+      setTimeout(function () {
+        function off(e) { if (!pop.contains(e.target)) { pop.remove(); document.removeEventListener("mousedown", off); } }
+        document.addEventListener("mousedown", off);
+      });
     }
-    rn.addEventListener("input", function () { radiusChanged(); }); ru.addEventListener("change", function () { radiusChanged(); });
-    radiusChanged(false);
 
-    // outside the area
+    // ----- towns within the radius -----
+    var nearPanel = h("div.near-panel", { hidden: true });
+    var nearBtn = h("button.btn.sm", { type: "button", onclick: function () { openNear(); } }, icon("plus", 14), "Add towns within your radius");
+    function openNear() {
+      if (!nearPanel.hidden) { nearPanel.hidden = true; return; }
+      clear(nearPanel).appendChild(h("p.small.muted", "Finding towns…"));
+      nearPanel.hidden = false;
+      busy(nearBtn, api("GET", "/api/admin/geo/nearby?radius=" + encodeURIComponent(rn.value) + "&unit=" + ru.value + "&base=" + encodeURIComponent(st.base)).then(function (r) {
+        clear(nearPanel);
+        var have = {}; (st.audit.service_area || []).forEach(function (a) { if (a.label) have[a.label.toLowerCase()] = 1; });
+        st.service_area.forEach(function (t) { have[t.toLowerCase()] = 1; });
+        var places = (r.places || []).filter(function (p) { return !have[p.label.toLowerCase()]; });
+        if (!places.length) { nearPanel.appendChild(h("p.small.muted", "Every town within " + rn.value + " " + ru.value + " is already on your list.")); return; }
+        var picked = {}; places.forEach(function (p) { picked[p.label] = true; });
+        var count = h("span"), addBtn = h("button.btn.primary.sm", { type: "button" });
+        function upd() { var n = Object.keys(picked).filter(function (k) { return picked[k]; }).length; count.textContent = n + " of " + places.length + " selected"; addBtn.textContent = n ? "Add " + n + " place" + (n === 1 ? "" : "s") : "Add"; addBtn.disabled = !n; }
+        var boxes = [];
+        var grid = h("div.near-grid", places.map(function (p) {
+          var cb = h("input", { type: "checkbox", checked: true, onchange: function () { picked[p.label] = cb.checked; upd(); } });
+          boxes.push([cb, p]);
+          return h("label.near-row", cb, h("span", p.label.split(",")[0]), h("small", miles(p.miles)));
+        }));
+        addBtn.addEventListener("click", function () {
+          places.forEach(function (p) { if (picked[p.label]) cov.add(p.label, true); });
+          cov.changed(); nearPanel.hidden = true; toast("Added. Save to make it live.");
+        });
+        nearPanel.appendChild(h("div.near-head", h("div", h("b", places.length + " towns within " + rn.value + " " + ru.value + " of " + baseName()), h("p.small.muted", "Untick any you don't go to. Nearest first.")),
+          h("div.row", h("button.btn.sm.ghost", { type: "button", onclick: function () { boxes.forEach(function (b) { b[0].checked = true; picked[b[1].label] = true; }); upd(); } }, "All"),
+            h("button.btn.sm.ghost", { type: "button", onclick: function () { boxes.forEach(function (b) { b[0].checked = false; picked[b[1].label] = false; }); upd(); } }, "None"))));
+        nearPanel.appendChild(grid);
+        nearPanel.appendChild(h("div.near-foot", h("span.small.muted", count), h("div.row", h("button.btn.sm.ghost", { type: "button", onclick: function () { nearPanel.hidden = true; } }, "Cancel"), addBtn)));
+        upd();
+      }));
+    }
+
+    var covLabel = badge("service_area", h("label", { for: "pf-service_area" }, "Areas you cover",
+      h("span.help", "Towns, " + (us ? "ZIP codes (or the first 3 digits, like 019)" : "postcodes (LS6, or a whole area like LS)") + " and counties. Places within your radius are covered anyway; list the ones you want to be sure of, or that are further out.")));
+    var cov = list("service_area", { placeholder: us ? "Add a town, ZIP or county" : "Add a town, postcode or county", label: covLabel,
+      extra: h("div.area-tools", nearBtn) });
+    cov.wrap.appendChild(nearPanel);
+    var exc = list("areas_excluded", { placeholder: us ? "e.g. a town or ZIP you don't go to" : "e.g. a town or postcode you don't go to",
+      label: h("label", { for: "pf-areas_excluded" }, "Areas you don't cover", h("span.help", "Optional. Always turned down, even inside your radius.")) });
+
+    // ----- map -----
+    var mapEl = h("div.area-map", { "aria-hidden": "true" });
+    function drawMap() {
+      clear(mapEl);
+      var b = st.baseInfo;
+      if (!st.geo || !b) { mapEl.hidden = true; return; }
+      mapEl.hidden = false;
+      var pts = [];
+      ["service_area", "areas_excluded"].forEach(function (k) {
+        (st.audit[k] || []).forEach(function (a) { if ((a.status === "ok" || a.status === "far") && a.lat != null) pts.push({ a: a, ex: k === "areas_excluded" }); });
+      });
+      var r = +rn.value ? +rn.value * (ru.value === "km" ? 0.621371 : 1) : 0;
+      var cosl = Math.cos(b.lat * Math.PI / 180);
+      function xy(lat, lon) { return [(lon - b.lon) * 69.17 * cosl, -(lat - b.lat) * 69.0]; }
+      var reach = Math.max(r, 3);
+      pts.forEach(function (p) { var c = xy(p.a.lat, p.a.lon); var d = Math.sqrt(c[0] * c[0] + c[1] * c[1]); if (d < 250) reach = Math.max(reach, d); });
+      var W = 560, H = 230, sc = (H / 2 - 18) / reach;
+      var svg = '<svg viewBox="' + (-W / 2) + ' ' + (-H / 2) + ' ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">';
+      for (var g = 1; g <= 3; g++) svg += '<circle class="am-grid" r="' + (g * (H / 2 - 18) / 3) + '"/>';
+      if (r) svg += '<circle class="am-r" r="' + (r * sc) + '"/><text class="am-rl" x="' + (r * sc * 0.707 + 4) + '" y="' + (-r * sc * 0.707 - 4) + '">' + rn.value + ' ' + (ru.value === "km" ? "km" : "mi") + '</text>';
+      var placed = [];
+      pts.forEach(function (p) {
+        var c = xy(p.a.lat, p.a.lon), d = Math.sqrt(c[0] * c[0] + c[1] * c[1]);
+        if (d > reach * 1.02) { c = [c[0] / d * reach, c[1] / d * reach]; }
+        var x = c[0] * sc, y = c[1] * sc, cls = p.ex ? "ex" : p.a.status === "far" ? "far" : p.a.kind === "region" || p.a.kind === "prefix" ? "area" : "in";
+        svg += '<circle class="am-dot ' + cls + '" cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (cls === "area" ? 7 : 4.5) + '"><title>' + p.a.label.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</title></circle>';
+        var nm = p.a.label.split(",")[0].replace(/&/g, "&amp;").replace(/</g, "&lt;");
+        var w = nm.length * 6 + 10;       // label box, to keep labels from overlapping each other and the base
+        if (!placed.some(function (q) { return x + 7 < q[0] + q[2] && q[0] < x + 7 + w && Math.abs(q[1] - y) < 12; }) && !(Math.abs(y) < 12 && x > -w - 8 && x < 40)) {
+          placed.push([x + 7, y, w]);
+          svg += '<text class="am-l ' + cls + '" x="' + (x + 7).toFixed(1) + '" y="' + (y + 4).toFixed(1) + '">' + nm + '</text>';
+        }
+      });
+      svg += '<g class="am-base"><circle r="9"/><circle r="3.5" class="am-core"/></g></svg>';
+      mapEl.innerHTML = svg;
+      mapEl.appendChild(h("div.am-key", h("span.k.in", "Covered"), h("span.k.ex", "Not covered"), r ? h("span.k.r", "Your radius") : null, h("span.k.b", baseName())));
+      mapEl.appendChild(h("a.am-credit", { href: "https://www.geonames.org/", target: "_blank", rel: "noopener" }, "Places: GeoNames"));
+    }
+
+    // ----- how the assistant reads it all -----
+    var timer = null, seq = 0;
+    function refreshSoon() { clearTimeout(timer); timer = setTimeout(refresh, 350); }
+    function refresh() {
+      var mine = ++seq;
+      api("POST", "/api/admin/geo/audit", { service_area: st.service_area, areas_excluded: st.areas_excluded, base_location: st.base }).then(function (r) {
+        if (mine !== seq) return;
+        if (!r.available) { st.geo = false; nearBtn.hidden = true; mapEl.hidden = true; }
+        else { st.audit = { service_area: r.service_area || [], areas_excluded: r.areas_excluded || [] }; st.baseInfo = r.base; }
+        drawBase(); cov.draw(); exc.draw(); drawMap(); drawSummary(); radiusChanged(false);
+      }).catch(function () {});
+    }
+    function drawSummary() {
+      clear(summary); clear(issues);
+      var a = (st.audit.service_area || []).concat(st.audit.areas_excluded || []);
+      var ok = (st.audit.service_area || []).filter(function (x) { return x.status === "ok" || x.status === "far"; }).length;
+      var bad = a.filter(function (x) { return x.status === "unknown" || x.status === "ambiguous"; });
+      summary.appendChild(h("span.as-pill", icon("pin", 13), ok + " place" + (ok === 1 ? "" : "s")));
+      if (+rn.value) summary.appendChild(h("span.as-pill", "+ " + rn.value + " " + (ru.value === "km" ? "km" : "mi") + " radius"));
+      if (st.geo && !st.base) summary.appendChild(h("span.as-pill.warn", "No base yet"));
+      issues.hidden = !bad.length;
+      if (bad.length) issues.appendChild(h("div.notice.warn", icon("alert", 16), h("span",
+        h("b", bad.length + (bad.length === 1 ? " entry needs" : " entries need") + " a look. "),
+        bad.map(function (x) { return "“" + x.entry + "” " + (x.status === "ambiguous" ? "could be several places" : x.far ? "wasn't found near you" : "isn't a place"); }).join(" · "),
+        ". Click it to fix.")));
+    }
+
+    // ----- outside the area -----
     var act = val("outside_area_action") || "take_details";
     var msg = h("textarea", { id: "pf-outside_area_policy", rows: 2, maxlength: 300 });
     msg.value = val("outside_area_policy") || "";
@@ -1611,25 +1851,30 @@
     oWrap.appendChild(h("label", null, "If someone's outside your area", h("span.help", "What your assistant does, and what it adds in its own words.")));
     oWrap.appendChild(seg); oWrap.appendChild(msg);
 
-    // tester
-    var tq = h("input", { type: "text", placeholder: us ? "Try a town or ZIP, e.g. Plano or 75024" : "Try a town or postcode, e.g. Otley or LS6 2AB", "aria-label": "Town or postcode to check" });
+    // ----- tester -----
+    var tq = h("input", { type: "text", placeholder: us ? "Try what a caller might say: “I'm in 01970”, “Salem Mass”, “do you go to Lynn?”" : "Try what a caller might say: “LS6 2AB”, “Otley”, “do you come out to York?”", "aria-label": "What a caller might say" });
     var tOut = h("div.area-reply", { "aria-live": "polite" });
     var tBtn = h("button.btn", { type: "submit" }, "Check");
     var tester = h("form.area-test", { onsubmit: function (e) {
       e.preventDefault(); if (!tq.value.trim()) return tq.focus();
       busy(tBtn, api("POST", "/api/admin/profile/area-check", { place: tq.value }).then(function (r) {
         clear(tOut);
-        tOut.appendChild(h("div.ar-q", "“Do you cover " + r.place + "?”"));
+        tOut.appendChild(h("div.ar-q", "“" + r.place + "”"));
         tOut.appendChild(h("div.ar-a", r.reply));
+        if (r.why) tOut.appendChild(h("p.ar-why." + ({ in: "ok", in_radius: "ok", excluded: "bad", out: "bad" }[r.why.status] || "mut"),
+          icon(r.why.status === "in" || r.why.status === "in_radius" ? "check" : "alert", 14), h("span", h("b", r.why.found), " · " + r.why.how)));
+        else tOut.appendChild(h("p.ar-why.mut", icon("help", 14), "No town or " + (us ? "ZIP" : "postcode") + " recognised in that, so your assistant asks which town they're in."));
         if (unsaved()) tOut.appendChild(h("p.small.muted", { style: "margin:6px 0 0" }, "This uses your saved details. Save first to test your changes."));
       }));
-    } }, h("label", null, "Test it", h("span.help", "See exactly what your assistant says.")), h("div.row", tq, tBtn), tOut);
+    } }, h("label", null, "Test it", h("span.help", "Type what a caller might say. You'll see the reply and why.")), h("div.row", tq, tBtn), tOut);
 
     card.appendChild(h("div.area-grid", baseWrap, rWrap));
+    card.appendChild(mapEl);
     card.appendChild(cov.wrap);
     card.appendChild(exc.wrap);
     card.appendChild(oWrap);
     card.appendChild(tester);
+    drawBase(); radiusChanged(false); drawSummary(); refresh();
     return card;
   }
 

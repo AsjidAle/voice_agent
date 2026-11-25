@@ -8,7 +8,7 @@ import re
 import logging
 import secrets
 from datetime import datetime, timedelta
-from typing import Any, Literal
+from typing import Any, Literal, Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Request
@@ -591,10 +591,78 @@ def area_check(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin
     place = re.sub(r"\s+", " ", str(body.get("place") or "")).strip()[:80]
     if not place:
         raise HTTPException(422, "Type a town or postcode to check")
+    from .. import geo
     from ..brain import respond as R
+    from ..industry.roofing_guttering import radius_parts
     conv = {"_id": "area-check", "state": R._blank_state(), "messages": []}
     reply = R.respond(tenant, conv, f"Do you cover {place}?", "chat", dry_run=True)
-    return {"place": place, "reply": reply.get("text"), "path": reply.get("path")}
+    f = _profile_values(tenant)
+    miles, unit, _b = radius_parts(f.get("service_radius"))
+    g = geo.coverage(place, tenant.get("region") or "uk", f.get("service_area") or [], f.get("areas_excluded") or [],
+                     f.get("base_location") or _b, miles, unit or "miles")
+    why = None
+    if g:
+        p = g.get("place") or {}
+        found = (f"{p['label']} is {geo.spoken(p.get('town'))}" if p.get("kind") == "postcode" else p.get("label") or g["what"])
+        why = {"status": g["status"], "found": found, "how": g["how"], "miles": g.get("miles")}
+    return {"place": place, "reply": reply.get("text"), "path": reply.get("path"), "why": why}
+
+
+def _profile_values(tenant):
+    doc = db.profiles.find_one({"_id": tenant["_id"]}, {"fields": 1}) or {}
+    return {k: (v or {}).get("value") for k, v in (doc.get("fields") or {}).items()}
+
+
+def _geo_base(tenant, base_text=None):
+    """The base the dashboard is working with: what's being typed, else what's saved. -> (centre, place)."""
+    from .. import geo
+    if base_text is not None:
+        text = base_text
+    else:
+        from ..industry.roofing_guttering import radius_parts
+        f = _profile_values(tenant)
+        text = f.get("base_location") or radius_parts(f.get("service_radius"))[2]
+    return geo.base_of(text, tenant.get("region") or "uk") if text else (None, None)
+
+
+@router.get("/api/admin/geo/search")
+def geo_search(q: str = "", base: Optional[str] = None, tenant=Depends(tenant_for_admin)):
+    """The place picker: towns, postcodes / ZIPs and counties anywhere, nearest to the base first."""
+    from .. import geo
+    if not geo.available():
+        return {"available": False, "results": []}
+    centre, bp = _geo_base(tenant, base)
+    cc = (bp or {}).get("cc") or geo.REGION_CC.get(tenant.get("region") or "")
+    return {"available": True, "results": [geo.option(o) for o in geo.search(q[:80], cc=cc, near=centre, limit=8)]}
+
+
+@router.get("/api/admin/geo/nearby")
+def geo_nearby(radius: float = 15, unit: str = "miles", base: Optional[str] = None, tenant=Depends(tenant_for_admin)):
+    """Towns within the radius of the base, nearest first: the "fill from my radius" list."""
+    from .. import geo
+    if not geo.available():
+        return {"available": False, "places": []}
+    centre, bp = _geo_base(tenant, base)
+    if not centre:
+        raise HTTPException(422, "Choose your base first")
+    r = max(1.0, min(float(radius), 200.0))
+    places = geo.nearby(centre, geo.to_miles(r, unit), limit=150)
+    return {"available": True, "base": geo.option(bp) if bp else None,
+            "places": [geo.option(p) for p in places]}
+
+
+@router.post("/api/admin/geo/audit")
+def geo_audit(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+    """How the assistant reads each area entry (as typed, before saving): one place, which one?, or not a place."""
+    from .. import geo
+    if not geo.available():
+        return {"available": False}
+    region = tenant.get("region") or "uk"
+    base_text = body.get("base_location")
+    centre, bp = _geo_base(tenant, base_text)
+    lists = {k: [str(x) for x in (body.get(k) or [])][:300] for k in ("service_area", "areas_excluded")}
+    return {"available": True, "base": geo.option(bp) if bp else None,
+            **{k: geo.audit(v, region, (bp or {}).get("label") if bp else None) for k, v in lists.items()}}
 
 
 @router.post("/api/admin/profile/review/{key}")

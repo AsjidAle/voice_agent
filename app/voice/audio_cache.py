@@ -171,7 +171,8 @@ def _area_lines(tenant):
     profile = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     areas = ((profile.get("fields") or {}).get("service_area") or {}).get("value") or []
     region = tenant.get("region", "uk")
-    towns = [a for a in areas if not pack.is_area_code(a, region)][:100]
+    from .. import geo
+    towns = list(dict.fromkeys(geo.spoken(a) for a in areas if not pack.is_area_code(a, region)))[:100]
     return [f"Yes, we cover {t}." for t in towns] + \
         [pack.fill_template("Would you like me to arrange a {v_quote}?", {}, region)]
 

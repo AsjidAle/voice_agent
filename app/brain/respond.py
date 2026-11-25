@@ -11,6 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
+from .. import geo
 from .. import booking, business_facts, config, db, email_template, embed, handover, identity, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
@@ -1227,13 +1228,15 @@ class _Turn:
         if not place:
             m = re.search(r"\b(?:from|of|around) ([A-Z][A-Za-z' -]+)$", str(f.get("service_radius") or ""))
             place = m.group(1).strip() if m else ""
-        return place
+        # "Marblehead, MA 01945" / "LS6 2AB Leeds" -> "Marblehead" / "Leeds": the town, as people say it
+        spoken = re.sub(r"\b[A-Za-z]{0,2}\d[A-Za-z\d]*(?:\s+\d[A-Za-z]{2})?\b", " ", geo.spoken(place)).strip(" ,·-")
+        return re.sub(r"\s+", " ", spoken) or place
 
     def where_based(self):
         f, place = self.fields, self.base_place()
         areas = f.get("service_area") or []
         areas = [a for a in (areas if isinstance(areas, list) else str(areas).split(",")) if a and str(a).strip()]
-        areas = [str(a).strip() for a in areas if str(a).strip().lower() != place.lower()][:3]
+        areas = list(dict.fromkeys(geo.spoken(a) for a in areas if geo.spoken(a).lower() != place.lower()))[:3]
         m = re.match(r"\s*(\d+\s*(miles?|km|kilometres?))", str(f.get("service_radius") or ""), re.I)
         if place:
             text = f"We're based in {place}"
@@ -1541,18 +1544,41 @@ class _Turn:
                 return self.forward_reply(f"{line} I'm putting you through to them now.", fw)
         return self.start_flow("quote", f"{line} I'll get them to call you straight away.")
 
+    def place_words(self, g):
+        """How to say the caller's place: the town (a ZIP is said as its town), with the state or country only
+        when it isn't the business's own ("Salem, New Hampshire")."""
+        p = g.get("place") or {}
+        name = geo.spoken(p.get("town") or p.get("label")) if p.get("kind") == "postcode" else geo.spoken(p.get("label") or g["what"])
+        if "," in g["what"] and "(" not in g["what"]:           # coverage() already decided it's out of state
+            sub = g["what"].split(",", 1)[1].strip()
+            sub = geo.US_STATES.get(sub, sub)
+            return f"{name}, {sub}"
+        return name or g["what"]
+
     def area_fact(self):
         """'Do you cover X?' from the structured area: not covered first, then the list, then the radius.
         Outside the area, the owner's choice decides: take details anyway, or politely say no."""
         f = self.fields
         areas = pack.normalise_areas(f.get("service_area") or [], self.region)[0]
-        status, what = pack.area_status(self.text, areas, self.region, f.get("areas_excluded"))
         policy = (f.get("outside_area_policy") or "").strip()
         decline = f.get("outside_area_action") == "decline"
         miles, unit, base = pack.radius_parts(f.get("service_radius"))
-        base = base or (f.get("base_location") or "").strip() or None
+        base = geo.spoken(base or (f.get("base_location") or "").strip()) or None
         reach = f"{miles:g} {unit} of {base}" if miles and base else f"{miles:g} {unit}" if miles else None
         src = ["service_area", "areas_excluded", "service_radius", "outside_area_policy"]
+        # where the caller is, from the place data: a ZIP in a listed town, a town inside the radius, how far away
+        g = geo.coverage(self.text, self.region, areas, f.get("areas_excluded"), f.get("base_location") or base, miles, unit or "miles")
+        if g and g["status"] != "unknown":
+            status, what = {"in_radius": "in"}.get(g["status"], g["status"]), self.place_words(g)
+            if status == "out" and g.get("miles") is not None and miles:
+                away = round(g["miles"] if (unit or "miles") == "miles" else g["miles"] / 0.621371)
+                text = f"{what} is about {away} {unit or 'miles'} from us, a bit outside the {miles:g} {unit or 'miles'} we usually cover."
+                if decline:
+                    return self.fact_reply(f"Sorry, {text[0].lower() + text[1:]} {policy}".strip(), src)
+                self.state["offer"] = "quote"
+                return self.fact_reply(f"{text} {policy or 'I can take your details and the team will let you know if they can fit you in.'}".strip(), src)
+        else:
+            status, what = pack.area_status(self.text, areas, self.region, f.get("areas_excluded"))
         if status == "in":
             self.state["offer"] = "quote"
             return self.fact_reply(self.fill(f"Yes, we cover {what}. Would you like me to arrange a {{v_quote}}?"), ["service_area"])
@@ -1937,7 +1963,8 @@ class _Turn:
         st["retries"] = 0
         if "postcode" in got:
             status, what = pack.area_status(st["lead"]["postcode"], self.fields.get("service_area"), self.region,
-                                            self.fields.get("areas_excluded"))
+                                            self.fields.get("areas_excluded"), self.fields.get("base_location"),
+                                            self.fields.get("service_radius"))
             take_anyway = self.fields.get("outside_area_action") != "decline" and status == "out" \
                 and pack.radius_parts(self.fields.get("service_radius"))[0]
             if status == "excluded" or (status == "out" and not take_anyway):
