@@ -724,21 +724,39 @@
    ]
   },
   {
-   "name": "areas: New York is not York",
+   "name": "areas: never a yes or no, the team decides from the address",
    "turns": [
     {
      "say": "Do you operate in New York?",
+     "says": [
+      "address"
+     ],
      "never": [
-      "Yes, we cover York"
+      "Yes, we cover",
+      "we don't cover",
+      "outside the area"
      ]
     },
     {
-     "say": "Do you operate in California?",
+     "say": "Do you cover Leeds?",
      "not_path": [
       "fallback"
      ],
+     "says": [
+      "address"
+     ],
      "never": [
-      "Yes"
+      "Yes, we cover",
+      "we don't cover"
+     ]
+    },
+    {
+     "say": "How far do you travel?",
+     "says": [
+      "address"
+     ],
+     "never": [
+      "miles"
      ]
     }
    ]
@@ -772,6 +790,9 @@
     {
      "say": "What is your policy when someone calls from outside your service area?",
      "says": [
+      "address"
+     ],
+     "never": [
       "outside our area"
      ]
     }

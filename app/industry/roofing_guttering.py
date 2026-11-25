@@ -8,7 +8,6 @@ Placeholders in templates:
     {v_<word>}             region vocabulary, e.g. {v_quote} -> "quote" (uk) / "estimate" (us)
 A template with any blank placeholder is not used: fill_template returns None.
 """
-import difflib
 import re
 
 from .fields import PROFILE_FIELDS, SERVICES  # noqa: F401  (re-exported, see app/models.py)
@@ -178,9 +177,12 @@ INTENTS = {
     "area_check": {
         "action": False,
         "keywords": [r"\b(do|can|will) you (cover|serve|work in|come to|go to|travel to|service)\b",
-                     r"\b(cover|service) (my|this|the) (area|town|postcode|zip)\b", r"\bareas? (do )?you cover\b"],
+                     r"\b(cover|service) (my|this|the) (area|town|postcode|zip)\b", r"\bareas? (do )?you cover\b",
+                     r"\bhow far (do|will|would|can) you (travel|go|come)\b", r"\b(service|travel(l?ing)?) (radius|range|distance)\b",
+                     r"\b(outside|out of|beyond) (your|the) (service )?(area|range|patch)\b"],
         "examples": ["Do you cover Leeds?", "Do you work in my area?", "What areas do you cover?",
-                     "Do you come out to my postcode?", "Is my ZIP code in your service area?"],
+                     "Do you come out to my postcode?", "Is my ZIP code in your service area?",
+                     "How far do you travel?", "What if I'm outside your area?"],
     },
     "credentials": {
         "action": False,
@@ -346,7 +348,7 @@ QUALIFY_FIELDS = [
 ]
 QUALIFY_SETS = {
     "emergency": ["name", "phone", "postcode", "address", "job"],
-    "lead": ["name", "phone", "postcode", "job", "urgency", "property_type", "storeys", "insurance",
+    "lead": ["name", "phone", "postcode", "address", "job", "urgency", "property_type", "storeys", "insurance",
              "preferred_time", "heard_from"],
     "message": ["name", "phone", "job"],
 }
@@ -419,12 +421,8 @@ _FACTS = [
        "For emergencies, the team aims to call you back within {callback_minutes}.",
        when={"emergency_available": True}),
     _e("area", "area_check", ["What areas do you cover?", "Where do you work?", "Which towns do you cover?",
-                              "Do you cover my area?"],
-       "We cover {service_area}. What's your {v_postcode}? I can check for you."),
-    _e("radius", "area_check", ["How far do you travel?", "What's your service radius?", "Do you travel far?"],
-       "We cover about {service_radius}."),
-    _e("outside_area", "area_check", ["What if I'm outside your area?", "Do you ever travel further out?"],
-       "{outside_area_policy}"),
+                              "Do you cover my area?", "How far do you travel?", "What if I'm outside your area?"],
+       "The team confirms that for each job, from the address of the property. Share the address and I'll pass it on."),
     _e("free_quote_yes", "quote", ["Do you do free {v_quotes}?", "Is the {v_quote} free?",
                                    "Do you charge for a {v_quote}?", "Are your {v_quotes} free?"],
        "Yes, our {v_quotes} are free. Would you like me to arrange one?", when={"free_estimate": True}),
@@ -692,9 +690,6 @@ def _format(key, v):
         return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " or " + items[-1]
     if key == "services_offered" and isinstance(v, list):
         return join_list(SERVICES[s][0].lower() if s in SERVICES else (s[:1].lower() + s[1:] if s[1:2].islower() else s) for s in v)
-    if key in ("service_area", "areas_excluded") and isinstance(v, list):
-        from .. import geo
-        return join_list(list(dict.fromkeys(geo.spoken(a) for a in v)))
     if isinstance(v, list):
         return join_list(v)
     s = str(v).strip().rstrip(".")
@@ -810,13 +805,6 @@ def find_postcode(text, region):
     return None
 
 
-def is_area_code(area, region):
-    a = area.strip().upper()
-    if region == "us":
-        return bool(re.fullmatch(r"\d{3,5}", a))
-    return bool(re.fullmatch(r"[A-Z]{1,2}(\d[A-Z\d]?)?", a))
-
-
 # Specific things a visitor can ask about. If the question names one, a matched answer must mention
 # it (or a synonym), otherwise the match is a near-miss: "conservatory roof" is not "skylights".
 # Stems: matched against word starts, so "insur" covers insured/insurance.
@@ -849,120 +837,6 @@ def covers(entry, terms):
         return True
     hay = " ".join([entry.get("answer", "")] + list(entry.get("questions") or [])).lower()
     return all(any(re.search(r"\b" + re.escape(s), hay) for s in _TERM_SYNONYMS[t]) for t in terms)
-
-
-_AREA_FILLER = re.compile(r"\b(?:and|&)?\s*(?:the\s+)?(?:surrounding|nearby|neighbouring|neighboring)(?:\s+(?:areas?|towns?|villages?))?\b|"
-                          r"\b(?:areas?|district|region|and\s+beyond|etc\.?)\s*$|^\s*(?:all\s+(?:of\s+)?|the\s+|greater\s+(?=london\b))", re.I)
-_RADIUS_IN = re.compile(r"(\d+(?:\.\d+)?)\s*(miles?|mi|km|kilomet(?:re|er)s?)\b", re.I)
-
-
-def normalise_areas(items, region):
-    """Owner or website input -> clean, de-duplicated entries the assistant can match. Splits pasted lists
-    ("Leeds, Bradford and York"), drops filler ("Leeds and surrounding areas" -> "Leeds"), upper-cases postcode
-    areas / districts (ls6 -> LS6), expands ranges (LS1-LS5), and leaves out distances ("25 miles"), which
-    belong in the radius. -> (areas, notes) where notes are plain-English remarks about what was changed."""
-    out, notes, seen = [], [], set()
-    raw = []
-    from .. import geo
-    cc = geo.REGION_CC.get(region)
-    for it in items or []:
-        it = str(it or "").strip()
-        if "," in it and "\n" not in it and ";" not in it and it.count(",") <= 2 and geo.resolve(it, cc=cc)["match"]:
-            raw.append(it)                 # one place, written the way the place picker writes it
-            continue
-        raw += re.split(r"\s*[,;\n/]\s*|\s+(?:and|&)\s+(?=[A-Za-z])", it)
-    for v in raw:
-        v = re.sub(r"\s+", " ", v).strip(" .-–")
-        if not v:
-            continue
-        if _RADIUS_IN.search(v):
-            notes.append(f"“{v}” looks like a distance, so it's better as your radius than as a place.")
-            continue
-        cleaned = _AREA_FILLER.sub("", v).strip(" .-–")
-        if cleaned and cleaned.lower() != v.lower():
-            notes.append(f"“{v}” saved as “{cleaned}”.")
-        v = cleaned
-        if not v:
-            continue
-        m = re.fullmatch(r"([A-Za-z]{1,2})(\d{1,2})\s*(?:-|–|to)\s*(?:\1)?(\d{1,2})", v, re.I) if region != "us" else None
-        if m and int(m.group(2)) < int(m.group(3)) <= int(m.group(2)) + 60:
-            codes = [f"{m.group(1).upper()}{n}" for n in range(int(m.group(2)), int(m.group(3)) + 1)]
-            notes.append(f"“{v}” expanded to {codes[0]} to {codes[-1]}.")
-        elif is_area_code(v, region):
-            codes = [v.upper().replace(" ", "")]
-        elif "," in v:
-            codes = [v]
-        else:
-            codes = [v if any(c.isupper() for c in v[1:]) or not v.islower() else v.title()]
-        for c in codes:
-            if c.lower() not in seen:
-                seen.add(c.lower())
-                out.append(c)
-    return out[:300], notes
-
-
-def radius_parts(text):
-    """'25 miles from Leeds' -> (25.0, 'miles', 'Leeds'); missing parts are None."""
-    t = str(text or "")
-    m = _RADIUS_IN.search(t)
-    base = re.search(r"\b(?:from|of|around)\s+([A-Z][\w' -]+?)\s*(?:\.|$|,)", t)
-    unit = None
-    if m:
-        unit = "km" if m.group(2).lower().startswith("k") else "miles"
-    return (float(m.group(1)) if m else None, unit, base.group(1).strip() if base else None)
-
-
-def area_status(text, service_area, region, excluded=None, base=None, radius=None):
-    """-> ("in"|"out"|"excluded"|"out_unlisted"|"unknown", matched area or place asked about).
-    With the place data loaded (app/geo.py), where the caller is decides: the "don't cover" list, then the
-    places on the list (a ZIP inside a listed town counts), then the radius from the base. Otherwise, or when
-    no place can be read, the text matching below: postcode/ZIP prefixes and town names."""
-    from .. import geo
-    miles, unit, _b = radius_parts(radius)
-    g = geo.coverage(text, region, service_area or [], excluded or [], base or _b, miles, unit or "miles")
-    if g and g["status"] != "unknown":
-        return {"in_radius": "in"}.get(g["status"], g["status"]), g["what"]
-    areas = normalise_areas(service_area or [], region)[0]
-    excl = normalise_areas(excluded or [], region)[0]
-    if excl:
-        pc = find_postcode(text, region)
-        low = text.lower()
-        for a in excl:
-            if is_area_code(a, region) and pc:
-                outward = pc.split()[0]
-                if (region == "us" and pc.startswith(a)) or outward == a or (a.isalpha() and re.fullmatch(a + r"\d[A-Z\d]?", outward)):
-                    return "excluded", a
-            elif not is_area_code(a, region) and re.search(r"\b" + re.escape(a.lower()) + r"\b", low):
-                return "excluded", a
-    if not areas:
-        return "unknown", None
-    pc = find_postcode(text, region)
-    if pc:
-        outward = pc.split()[0]
-        codes = [a.strip().upper() for a in areas if is_area_code(a, region)]
-        for a in codes:
-            if region == "us" and pc.startswith(a):
-                return "in", a
-            if region != "us" and (outward == a or (a.isalpha() and re.fullmatch(a + r"\d[A-Z\d]?", outward))):
-                return "in", a
-        if codes:
-            return "out", pc
-    low = text.lower()
-    for a in areas:
-        # "New York" is not York, "Port Talbot" not Talbot: a place-making word in front makes it somewhere else
-        if not is_area_code(a, region) and re.search(r"(?<!\bnew )(?<!\bold )(?<!\bport )(?<!\bfort )(?<!\bsaint )(?<!\bst )"
-                                                     r"(?<!\bmount )(?<!\blake )(?<!\bgreat )(?<!\blittle )(?<!\bupper )(?<!\blower )"
-                                                     r"\b" + re.escape(a.lower().strip()) + r"\b", low):
-            return "in", a
-    place = asked_place(text)
-    if place and not pc:
-        # speech-to-text often misspells town names ("Harrigate"), so allow a close match
-        towns = {a.lower().strip(): a for a in areas if not is_area_code(a, region)}
-        close = difflib.get_close_matches(place.lower(), towns, n=1, cutoff=0.8)
-        if close:
-            return "in", towns[close[0]]
-        return "out_unlisted", place
-    return "unknown", pc
 
 
 def asked_place(text):

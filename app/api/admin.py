@@ -8,7 +8,7 @@ import re
 import logging
 import secrets
 from datetime import datetime, timedelta
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Request
@@ -16,7 +16,7 @@ from pydantic import BaseModel, Field as PField
 
 from .. import config, db, security
 from ..auth import tenant_for_admin
-from ..industry.fields import PROFILE_FIELDS, SERVICES, field_text
+from ..industry.fields import AREA_FIELDS, PROFILE_FIELDS, SERVICES, field_text
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -489,10 +489,6 @@ def recrawl(fresh: bool = False, tenant=Depends(tenant_for_admin)):
 
 # ---------- profile ----------
 
-import contextvars
-_REGION = contextvars.ContextVar("region", default="uk")
-
-
 def coerce(key, value):
     """Owner input -> stored value for the field's kind."""
     kind = PROFILE_FIELDS[key][1]
@@ -504,15 +500,6 @@ def coerce(key, value):
         if isinstance(value, str):
             return {"yes": True, "true": True, "no": False, "false": False}.get(value.strip().lower())
         return bool(value)
-    if key == "outside_area_action":
-        v = str(value).strip()
-        if v not in ("take_details", "decline"):
-            raise HTTPException(422, "Choose whether to take their details anyway or politely say no")
-        return v
-    if key in ("service_area", "areas_excluded"):      # tidy: split lists, drop "and surrounding areas", LS1-LS5 ...
-        from ..industry.roofing_guttering import normalise_areas
-        items = value if isinstance(value, list) else str(value).replace("\n", ",").split(",")
-        return normalise_areas(items, _REGION.get() or "uk")[0] or None
     if kind == "list":
         if isinstance(value, str):
             value = value.replace("\n", ",").split(",")
@@ -542,7 +529,7 @@ def owner_field(value, source_url=None):
 
 def schema(region="uk"):
     fields = [{"key": k, "label": field_text(k, region)[0], "kind": kind, "sensitive": sens, "help": field_text(k, region)[1]}
-              for k, (_lbl, kind, sens, _hlp) in PROFILE_FIELDS.items()]
+              for k, (_lbl, kind, sens, _hlp) in PROFILE_FIELDS.items() if k not in AREA_FIELDS]
     services = [{"key": k, "label": lbl, "category": cat} for k, (lbl, cat, _kw) in SERVICES.items()]
     return {"fields": fields, "services": services}
 
@@ -551,8 +538,10 @@ def schema(region="uk"):
 def get_profile(tenant=Depends(tenant_for_admin)):
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     from .. import questions
-    values = {k: (v or {}).get("value") for k, v in (doc.get("fields") or {}).items()}
-    return {"fields": out(doc.get("fields") or {}), "review": out(doc.get("review") or []),
+    # where they work (AREA_FIELDS) is the platform admin's to see, not the owner's
+    fields = {k: v for k, v in (doc.get("fields") or {}).items() if k not in AREA_FIELDS}
+    values = {k: (v or {}).get("value") for k, v in fields.items()}
+    return {"fields": out(fields), "review": out([r for r in doc.get("review") or [] if r.get("key") not in AREA_FIELDS]),
             "updated_at": out(doc.get("updated_at")), "region": tenant.get("region") or "uk",
             "schema": schema(tenant.get("region") or "uk"),
             "knowledge": questions.knowledge_status(tenant, values)}   # mandatory facts and which are missing
@@ -560,19 +549,12 @@ def get_profile(tenant=Depends(tenant_for_admin)):
 
 @router.patch("/api/admin/profile")
 def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    unknown = [k for k in body if k not in PROFILE_FIELDS]
+    unknown = [k for k in body if k not in PROFILE_FIELDS or k in AREA_FIELDS]
     if unknown:
         raise HTTPException(422, f"Unknown fields: {', '.join(unknown)}")
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     fields = doc.get("fields") or {}
     updates = {}
-    _REGION.set(tenant.get("region") or "uk")
-    notes = []
-    from ..industry.roofing_guttering import normalise_areas
-    for key in ("service_area", "areas_excluded"):
-        if body.get(key):
-            items = body[key] if isinstance(body[key], list) else str(body[key]).replace("\n", ",").split(",")
-            notes += normalise_areas(items, tenant.get("region") or "uk")[1]
     for key, value in body.items():
         old = fields.get(key) or {}
         updates[f"fields.{key}"] = owner_field(coerce(key, value), old.get("source_url"))
@@ -582,91 +564,13 @@ def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_ad
          "$pull": {"review": {"key": {"$in": list(body)}}}},   # an edit settles any open review
         upsert=True)
     rebuilt = refresh_bank(tenant["_id"])
-    return {**get_profile(tenant), "rebuilt": rebuilt, "notes": notes[:8]}
-
-
-@router.post("/api/admin/profile/area-check")
-def area_check(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    """'What will my assistant say if someone asks about X?' Uses the saved profile, saves nothing."""
-    place = re.sub(r"\s+", " ", str(body.get("place") or "")).strip()[:80]
-    if not place:
-        raise HTTPException(422, "Type a town or postcode to check")
-    from .. import geo
-    from ..brain import respond as R
-    from ..industry.roofing_guttering import radius_parts
-    conv = {"_id": "area-check", "state": R._blank_state(), "messages": []}
-    reply = R.respond(tenant, conv, f"Do you cover {place}?", "chat", dry_run=True)
-    f = _profile_values(tenant)
-    miles, unit, _b = radius_parts(f.get("service_radius"))
-    g = geo.coverage(place, tenant.get("region") or "uk", f.get("service_area") or [], f.get("areas_excluded") or [],
-                     f.get("base_location") or _b, miles, unit or "miles")
-    why = None
-    if g:
-        p = g.get("place") or {}
-        found = (f"{p['label']} is {geo.spoken(p.get('town'))}" if p.get("kind") == "postcode" else p.get("label") or g["what"])
-        why = {"status": g["status"], "found": found, "how": g["how"], "miles": g.get("miles")}
-    return {"place": place, "reply": reply.get("text"), "path": reply.get("path"), "why": why}
-
-
-def _profile_values(tenant):
-    doc = db.profiles.find_one({"_id": tenant["_id"]}, {"fields": 1}) or {}
-    return {k: (v or {}).get("value") for k, v in (doc.get("fields") or {}).items()}
-
-
-def _geo_base(tenant, base_text=None):
-    """The base the dashboard is working with: what's being typed, else what's saved. -> (centre, place)."""
-    from .. import geo
-    if base_text is not None:
-        text = base_text
-    else:
-        from ..industry.roofing_guttering import radius_parts
-        f = _profile_values(tenant)
-        text = f.get("base_location") or radius_parts(f.get("service_radius"))[2]
-    return geo.base_of(text, tenant.get("region") or "uk") if text else (None, None)
-
-
-@router.get("/api/admin/geo/search")
-def geo_search(q: str = "", base: Optional[str] = None, tenant=Depends(tenant_for_admin)):
-    """The place picker: towns, postcodes / ZIPs and counties anywhere, nearest to the base first."""
-    from .. import geo
-    if not geo.available():
-        return {"available": False, "results": []}
-    centre, bp = _geo_base(tenant, base)
-    cc = (bp or {}).get("cc") or geo.REGION_CC.get(tenant.get("region") or "")
-    return {"available": True, "results": [geo.option(o) for o in geo.search(q[:80], cc=cc, near=centre, limit=8)]}
-
-
-@router.get("/api/admin/geo/nearby")
-def geo_nearby(radius: float = 15, unit: str = "miles", base: Optional[str] = None, tenant=Depends(tenant_for_admin)):
-    """Towns within the radius of the base, nearest first: the "fill from my radius" list."""
-    from .. import geo
-    if not geo.available():
-        return {"available": False, "places": []}
-    centre, bp = _geo_base(tenant, base)
-    if not centre:
-        raise HTTPException(422, "Choose your base first")
-    r = max(1.0, min(float(radius), 200.0))
-    places = geo.nearby(centre, geo.to_miles(r, unit), limit=150)
-    return {"available": True, "base": geo.option(bp) if bp else None,
-            "places": [geo.option(p) for p in places]}
-
-
-@router.post("/api/admin/geo/audit")
-def geo_audit(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    """How the assistant reads each area entry (as typed, before saving): one place, which one?, or not a place."""
-    from .. import geo
-    if not geo.available():
-        return {"available": False}
-    region = tenant.get("region") or "uk"
-    base_text = body.get("base_location")
-    centre, bp = _geo_base(tenant, base_text)
-    lists = {k: [str(x) for x in (body.get(k) or [])][:300] for k in ("service_area", "areas_excluded")}
-    return {"available": True, "base": geo.option(bp) if bp else None,
-            **{k: geo.audit(v, region, (bp or {}).get("label") if bp else None) for k, v in lists.items()}}
+    return {**get_profile(tenant), "rebuilt": rebuilt}
 
 
 @router.post("/api/admin/profile/review/{key}")
 def resolve_review(key: str, body: ReviewIn, tenant=Depends(tenant_for_admin)):
+    if key in AREA_FIELDS:
+        raise HTTPException(404, "No review item for that field")
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     item = next((r for r in doc.get("review") or [] if r.get("key") == key), None)
     if not item:

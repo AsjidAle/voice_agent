@@ -19,21 +19,22 @@ import secrets
 
 from . import db
 from .industry import roofing_guttering as pack
-from .industry.fields import PROFILE_FIELDS, field_text
+from .industry.fields import AREA_FIELDS, PROFILE_FIELDS, field_text
 
 CALLER_STATUSES = ("mandatory", "optional", "off")
 KNOWLEDGE_STATUSES = ("mandatory", "optional")
 
 # What a new platform starts with. The lead flow's details, in the order they're asked.
 CALLER_DEFAULT = {
-    "name": "mandatory", "phone": "mandatory", "postcode": "mandatory", "job": "mandatory",
+    "name": "mandatory", "phone": "mandatory", "postcode": "mandatory", "address": "mandatory", "job": "mandatory",
     "urgency": "optional", "property_type": "optional", "storeys": "optional", "insurance": "optional",
     "preferred_time": "optional", "heard_from": "optional",
 }
 # Facts the assistant gets asked about most; without them it can only say "the team will call you back".
-KNOWLEDGE_MANDATORY = ("business_name", "phone", "service_area", "office_hours", "services_offered",
+KNOWLEDGE_MANDATORY = ("business_name", "phone", "office_hours", "services_offered",
                        "free_estimate", "emergency_available")
-KNOWLEDGE_DEFAULT = {k: ("mandatory" if k in KNOWLEDGE_MANDATORY else "optional") for k in PROFILE_FIELDS}
+KNOWLEDGE_DEFAULT = {k: ("mandatory" if k in KNOWLEDGE_MANDATORY else "optional") for k in PROFILE_FIELDS
+                     if k not in AREA_FIELDS}       # where they work is for the platform admin only
 # Asked by default on chat only: calls are kept short unless the business marks these required.
 VOICE_SKIP = ("storeys", "heard_from")
 

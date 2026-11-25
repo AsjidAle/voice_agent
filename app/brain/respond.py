@@ -11,7 +11,6 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import geo
 from .. import booking, business_facts, config, db, email_template, embed, handover, identity, llm, notify, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
@@ -719,8 +718,8 @@ class _Turn:
             text = (f"The main number I have is {f['phone']}." if f.get("phone") else "I don't have a phone number to give you.")
             text += f" You can also email {f['email']}." if f.get("email") else ""
             return _reply(text + again, "fact", sources=["phone", "email"])
-        if _AREA_POLICY.search(t) and f.get("outside_area_policy"):
-            return _reply(f"If you're outside our area: {f['outside_area_policy'].rstrip('.')}." + again, "fact", sources=["outside_area_policy"])
+        if _AREA_POLICY.search(t) and not pending:
+            return self.area_fact()
         if _YOU_PERSONALLY.search(t):
             if not pending:
                 st["offer"] = "quote"
@@ -1223,31 +1222,19 @@ class _Turn:
         return ", ".join(chosen) + ", and plenty more"
 
     def base_place(self):
+        """Where the business itself is (from its website), as people say it: "Marblehead, MA 01945" -> "Marblehead"."""
         f = self.fields
         place = (f.get("base_location") or "").strip() if isinstance(f.get("base_location"), str) else ""
-        if not place:
-            m = re.search(r"\b(?:from|of|around) ([A-Z][A-Za-z' -]+)$", str(f.get("service_radius") or ""))
-            place = m.group(1).strip() if m else ""
-        # "Marblehead, MA 01945" / "LS6 2AB Leeds" -> "Marblehead" / "Leeds": the town, as people say it
-        spoken = re.sub(r"\b[A-Za-z]{0,2}\d[A-Za-z\d]*(?:\s+\d[A-Za-z]{2})?\b", " ", geo.spoken(place)).strip(" ,·-")
+        spoken = re.sub(r"\b[A-Za-z]{0,2}\d[A-Za-z\d]*(?:\s+\d[A-Za-z]{2})?\b", " ", place).strip(" ,·-")
         return re.sub(r"\s+", " ", spoken) or place
 
     def where_based(self):
+        """Where the business is. Never which areas it covers: the team decides that from the caller's address."""
         f, place = self.fields, self.base_place()
-        areas = f.get("service_area") or []
-        areas = [a for a in (areas if isinstance(areas, list) else str(areas).split(",")) if a and str(a).strip()]
-        areas = list(dict.fromkeys(geo.spoken(a) for a in areas if geo.spoken(a).lower() != place.lower()))[:3]
-        m = re.match(r"\s*(\d+\s*(miles?|km|kilometres?))", str(f.get("service_radius") or ""), re.I)
         if place:
-            text = f"We're based in {place}"
-            if m:
-                text += f" and work within about {m.group(1)} of it"
-            text += (", including " + (", ".join(areas[:-1]) + " and " + areas[-1] if len(areas) > 1 else areas[0])) if areas else ""
-            return _reply(text + ". Whereabouts are you?", "fact", sources=["profile"])
+            return _reply(f"We're based in {place}. What can we help you with?", "fact", sources=["profile"])
         if f.get("address"):
             return _reply(self.fill("We're based at {address}."), "fact", sources=["profile.address"])
-        if areas:
-            return _reply("We cover " + ", ".join(areas[:-1]) + " and " + areas[-1] + ". Whereabouts are you?", "fact", sources=["profile"])
         return None
 
     def about_business(self, services_only=False):
@@ -1544,74 +1531,18 @@ class _Turn:
                 return self.forward_reply(f"{line} I'm putting you through to them now.", fw)
         return self.start_flow("quote", f"{line} I'll get them to call you straight away.")
 
-    def place_words(self, g):
-        """How to say the caller's place: the town (a ZIP is said as its town), with the state or country only
-        when it isn't the business's own ("Salem, New Hampshire")."""
-        p = g.get("place") or {}
-        name = geo.spoken(p.get("town") or p.get("label")) if p.get("kind") == "postcode" else geo.spoken(p.get("label") or g["what"])
-        if "," in g["what"] and "(" not in g["what"]:           # coverage() already decided it's out of state
-            sub = g["what"].split(",", 1)[1].strip()
-            sub = geo.US_STATES.get(sub, sub)
-            return f"{name}, {sub}"
-        return name or g["what"]
-
     def area_fact(self):
-        """'Do you cover X?' from the structured area: not covered first, then the list, then the radius.
-        Outside the area, the owner's choice decides: take details anyway, or politely say no."""
-        f = self.fields
-        areas = pack.normalise_areas(f.get("service_area") or [], self.region)[0]
-        policy = (f.get("outside_area_policy") or "").strip()
-        decline = f.get("outside_area_action") == "decline"
-        miles, unit, base = pack.radius_parts(f.get("service_radius"))
-        base = geo.spoken(base or (f.get("base_location") or "").strip()) or None
-        reach = f"{miles:g} {unit} of {base}" if miles and base else f"{miles:g} {unit}" if miles else None
-        src = ["service_area", "areas_excluded", "service_radius", "outside_area_policy"]
-        # where the caller is, from the place data: a ZIP in a listed town, a town inside the radius, how far away
-        g = geo.coverage(self.text, self.region, areas, f.get("areas_excluded"), f.get("base_location") or base, miles, unit or "miles")
-        if g and g["status"] != "unknown":
-            status, what = {"in_radius": "in"}.get(g["status"], g["status"]), self.place_words(g)
-            if status == "out" and g.get("miles") is not None and miles:
-                away = round(g["miles"] if (unit or "miles") == "miles" else g["miles"] / 0.621371)
-                text = f"{what} is about {away} {unit or 'miles'} from us, a bit outside the {miles:g} {unit or 'miles'} we usually cover."
-                if decline:
-                    return self.fact_reply(f"Sorry, {text[0].lower() + text[1:]} {policy}".strip(), src)
-                self.state["offer"] = "quote"
-                return self.fact_reply(f"{text} {policy or 'I can take your details and the team will let you know if they can fit you in.'}".strip(), src)
-        else:
-            status, what = pack.area_status(self.text, areas, self.region, f.get("areas_excluded"))
-        if status == "in":
-            self.state["offer"] = "quote"
-            return self.fact_reply(self.fill(f"Yes, we cover {what}. Would you like me to arrange a {{v_quote}}?"), ["service_area"])
-        if status == "excluded":           # the owner's "don't cover" list: always a clear no
-            tail = policy if decline else "Is there anything else I can help with?"
-            return self.fact_reply(f"Sorry, we don't cover {what}. {tail}".strip(), src)
-        if status == "out" and decline:
-            return self.fact_reply(f"Sorry, it looks like {what} is outside the area we cover. {policy}".strip(), src)
-        if status == "unknown" and what and pack.find_postcode(what, self.region) \
-                and not any(pack.is_area_code(a, self.region) for a in areas):
-            # a postcode, but the area is listed as towns only: we can't tell where it is, so ask (never refuse)
-            self.state["offer"] = "quote"
-            return self.fact_reply(self.fill("Which town or village is that in? I'll check whether we cover it."), src)
-        if status in ("out", "out_unlisted", "unknown") and what:
-            towns = [a for a in areas if not pack.is_area_code(a, self.region)]
-            listed = (" We mainly cover " + pack.join_list(towns[:6]) + (" and nearby" if len(towns) > 6 else "") + ".") if towns else ""
-            if reach and not decline:   # not on the list, but it may still be in range
-                self.state["offer"] = "quote"
-                return self.fact_reply(self.fill(f"We work within about {reach}.{listed} If you share your {{v_postcode}} and "
-                                                 f"details, the team will confirm whether {what} is in range."), src)
-            if decline:
-                return self.fact_reply(f"Sorry, {what} isn't in the area we cover.{listed} {policy}".strip(), src)
-            self.state["offer"] = "quote"
-            tail = policy or "I can take your details and the team will confirm."
-            return self.fact_reply(f"I don't see {what} on our list.{listed} {tail}".strip(), src)
-        if reach or areas:
-            self.state["offer"] = "quote"
-            towns = [a for a in areas if not pack.is_area_code(a, self.region)]
-            where = pack.join_list(towns[:6]) if towns else None
-            text = ("We cover " + (where or "") + (f", within about {reach}" if reach and where else f"about {reach}" if reach else "") + ".")
-            return self.fact_reply(self.fill(text + " What's your {v_postcode}? I can check for you."), src)
+        """'Do you cover X?' / 'How far do you travel?'. The assistant never decides where the business works (it
+        would be guessing): it asks for the address and the team confirms. The address is taken with the details."""
+        line = "The team confirms that for each job, from the address of the property."
+        pending = self.state.get("flow") and self.state.get("pending")
+        if pending:                                   # mid-way through their details: answer, then carry on
+            return self.fact_reply(f"{line} {self.question(pending)}", [])
+        if self.state.get("flow"):
+            return None
         self.state["offer"] = "quote"
-        return self.fallback(self.fill("I'll need the team to confirm that. Would you like me to take your details?"))
+        return self.fact_reply(f"{line} If you like, I can take your details and the address now, and they'll let "
+                               "you know if they can come out. Shall I do that?", [])
 
     def knowledge(self, intent):
         """Retrieval gate -> strict mode -> LLM path -> fallback."""
@@ -1961,18 +1892,6 @@ class _Turn:
             del st["lead"][pending]
             return _reply(f"{self.why_needed(pending)} {self.question(pending)}", "flow")
         st["retries"] = 0
-        if "postcode" in got:
-            status, what = pack.area_status(st["lead"]["postcode"], self.fields.get("service_area"), self.region,
-                                            self.fields.get("areas_excluded"), self.fields.get("base_location"),
-                                            self.fields.get("service_radius"))
-            take_anyway = self.fields.get("outside_area_action") != "decline" and status == "out" \
-                and pack.radius_parts(self.fields.get("service_radius"))[0]
-            if status == "excluded" or (status == "out" and not take_anyway):
-                st.update(flow=None, pending=None)
-                policy = self.fields.get("outside_area_policy")
-                return _reply(policy or f"Sorry, it looks like {what} is outside the area we cover, so we can't help "
-                              "this time. Thanks for getting in touch.", "flow",
-                              actions=[{"type": "end"}], sources=["service_area"])
         prefix = ""
         if "phone" in got and self.kind == "voice":
             prefix = f"Thanks, I've got {_spoken_phone(st['lead']['phone'])}."
@@ -2081,8 +2000,6 @@ class _Turn:
         else:                                      # emergencies and messages keep their short fixed sets
             needed = pack.QUALIFY_SETS[st["kind"]]
         for key in needed:
-            if key == "address" and st["lead"].get("postcode") and self.kind == "chat" and st["kind"] != "emergency":
-                continue
             if key not in st["lead"]:
                 if st.get("pending") != key:
                     st.pop("yes_n", None)
@@ -2359,7 +2276,7 @@ _WHY_NEEDED = {
     "name": "It's just so the team knows who they're speaking to.",
     "phone": "It's only so the team can call you back about the job. We don't use it for anything else.",
     "email": "It's only so the team can get back to you about the job.",
-    "postcode": "It helps the team check you're in their area and plan the visit.",
+    "postcode": "It helps the team plan the visit.",
     "address": "It's so the team can find the property when they visit.",
     "heard_from": "It just helps the business know how people find them.",
 }

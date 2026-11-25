@@ -10,5 +10,3 @@ __pycache__/
 dist/
 scratch/
 
-# GeoNames downloads for scripts/import_geo.py
-.geo-download/

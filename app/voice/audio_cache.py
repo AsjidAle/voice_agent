@@ -165,16 +165,11 @@ def record_bank(tenant_id):
 
 
 def _area_lines(tenant):
-    """Sentences of the brain's area answers ("Yes, we cover Harrogate." + the quote offer), so the
-    most common phone question plays instantly. Must match app.brain.respond area_fact wording."""
-    from ..industry import roofing_guttering as pack
-    profile = db.profiles.find_one({"_id": tenant["_id"]}) or {}
-    areas = ((profile.get("fields") or {}).get("service_area") or {}).get("value") or []
-    region = tenant.get("region", "uk")
-    from .. import geo
-    towns = list(dict.fromkeys(geo.spoken(a) for a in areas if not pack.is_area_code(a, region)))[:100]
-    return [f"Yes, we cover {t}." for t in towns] + \
-        [pack.fill_template("Would you like me to arrange a {v_quote}?", {}, region)]
+    """The sentences of the brain's answer to "do you cover X?", so the most common phone question plays
+    instantly. Must match app.brain.respond area_fact wording."""
+    return ["The team confirms that for each job, from the address of the property.",
+            "If you like, I can take your details and the address now, and they'll let you know if they can come out.",
+            "Shall I do that?"]
 
 
 def _progress(job_id, done, total, stage, **extra):

@@ -65,6 +65,11 @@ PROFILE_FIELDS = {
     "permits":               ("Permits / building regs", "text", False, ""),
 }
 
+# Where the business works, as the website scraper found it. Only the platform admin sees these (the business's
+# panel in the platform dashboard), to understand the business. The owner is never asked to confirm them and the
+# assistant never answers from them: it takes the caller's address and the team decides whether they can go.
+AREA_FIELDS = ("base_location", "service_area", "areas_excluded", "service_radius", "outside_area_action", "outside_area_policy")
+
 # US wording for the owner's screen (label, help); PROFILE_FIELDS holds the UK wording
 US_FIELD_TEXT = {
     "service_area":        ("Areas covered", "Towns, counties or ZIP codes"),

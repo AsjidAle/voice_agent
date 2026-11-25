@@ -551,6 +551,17 @@
     cleanups.push(close);
     return { body: body, close: close, panel: panel };
   }
+  /** Where the business is and works, as their website said. Read only: the owner never sees or confirms it,
+   *  and the assistant doesn't use it (it takes each caller's address and the team decides). */
+  function locationBox(rows) {
+    if (!rows.length) return h("p.muted.small", "Nothing found on their website yet.");
+    return [h("p.muted.small", "From their website. Only you see this: the owner isn't asked about it and the assistant doesn't use it."),
+      h("dl.dgrid", { style: "margin-top:10px" }, rows.map(function (r) {
+        var v = Array.isArray(r.value) ? r.value.join(", ") : r.value === "decline" ? "Say no" : r.value === "take_details" ? "Take their details" : String(r.value);
+        return h("div", { style: Array.isArray(r.value) || String(v).length > 40 ? "grid-column:1/-1" : "" }, h("dt", r.label),
+          h("dd", v, /^https?:\/\//.test(r.source_url || "") ? h("a.small.muted", { href: r.source_url, target: "_blank", rel: "noopener", style: "margin-left:8px" }, "source") : null));
+      }))];
+  }
   function section(title, kids) { return h("section.dr-section", h("h3", title), kids); }
 
   /** Modal dialog. buttons: [[label, "primary"|"danger"|"", fn(close)]]. */
@@ -1131,6 +1142,7 @@
           } }, o.suspended ? "Unsuspend" : "Suspend"))]));
       if (o.suspended && o.suspended_reason) body.lastChild.appendChild(h("p.small.bad-text", "Suspended: " + o.suspended_reason));
 
+      body.appendChild(section("Where they work", locationBox(x.location || [])));
       body.appendChild(section("Plan", planEditor(x, act)));
       body.appendChild(section("Features and limits for this organisation", overridesEditor(x, act)));
       body.appendChild(section("Chat widget", widgetEditor(x, act)));

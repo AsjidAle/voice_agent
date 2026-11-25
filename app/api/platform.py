@@ -663,7 +663,27 @@ def get_org(tenant_id: str, user=Depends(platform_admin)):
         "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
         "widget_footer": t.get("widget_footer") or {"mode": "default", "text": "", "url": ""},
         "chat_memory_hours": entitlements.chat_memory_hours(t),
+        "location": _location(tenant_id, t),
     })
+
+
+def _location(tenant_id, t):
+    """Where the business is and works, as its website said (the scraper). For the platform admin only: the
+    owner isn't asked about it and the assistant doesn't use it (the team confirms each caller's address)."""
+    from ..industry.fields import AREA_FIELDS
+    fields = (db.profiles.find_one({"_id": tenant_id}, {"fields": 1}) or {}).get("fields") or {}
+    zip_ = "ZIP codes" if t.get("region") == "us" else "postcodes"
+    labels = {"address": "Address", "base_location": "Base", "service_area": f"Areas covered (towns, {zip_})",
+              "areas_excluded": "Areas not covered", "service_radius": "Radius", "outside_area_action": "Outside the area",
+              "outside_area_policy": "What they tell people outside the area"}
+    rows = []
+    for key in ("address",) + AREA_FIELDS:
+        f = fields.get(key) or {}
+        if f.get("value") in (None, "", []):
+            continue
+        rows.append({"key": key, "label": labels[key], "value": f["value"],
+                     "source_url": f.get("source_url"), "origin": f.get("origin")})
+    return rows
 
 
 @router.post("/api/platform/orgs/{tenant_id}/suspend")
