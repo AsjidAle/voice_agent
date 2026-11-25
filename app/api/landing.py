@@ -275,7 +275,7 @@ h1 span{background:linear-gradient(90deg,#60a5fa,#3b82f6 50%,#818cf8);-webkit-ba
 @media (max-width:1180px){.hside{display:none}.gw{width:min(320px,70%)}.hbadge{right:-10px}}
 @media (max-width:960px){.hero2{min-height:0;padding:28px 0 44px}.hero2>.wrap{grid-template-columns:1fr}
  .h-photo{left:0;width:100%;height:560px;bottom:auto;opacity:.5;background-position:60% 15%;-webkit-mask-image:linear-gradient(0deg,transparent 0,#000 40%);mask-image:linear-gradient(0deg,transparent 0,#000 40%)}
- .h-art{min-height:0;justify-content:center;padding-top:30px}.gw{width:min(380px,100%)}.hbadge{right:0;top:-24px}}
+ .h-art{min-height:0;justify-content:center;padding-top:50px}.gw{width:min(380px,100%)}.hbadge{right:12px;top:-44px}}
 /* widget (light, like the real one) */
 .widget{position:relative;z-index:2;width:min(440px,92%);background:#fff;color:#0d1530;border-radius:20px;box-shadow:0 0 0 1px rgba(255,255,255,.08),0 40px 90px -30px rgba(0,0,0,.8),0 0 80px -20px var(--glow);overflow:hidden}
 .w-h{display:flex;align-items:center;gap:11px;padding:15px 18px;background:#fff;border-bottom:1px solid #e8ecf5}
@@ -564,6 +564,8 @@ main .wrap{max-width:1360px;margin-left:auto;margin-right:auto}
  .tl li{padding-left:56px}.tl .dot{position:absolute;left:0;top:0;margin:0}}
 /* hero keeps full width; dashboard panel: taller, fuller */
 main .hero2>.wrap{max-width:none}
+/* big monitors: keep the header, hero and footer one centred composition instead of pinned to the screen edges */
+@media (min-width:1800px){.nav .wrap,footer .wrap,main .hero2>.wrap,.logos .wrap{max-width:1680px;margin-left:auto;margin-right:auto}.hero2 h1{font-size:clamp(60px,3vw,70px)}.hero2 .lede{font-size:19px;max-width:540px}}
 .studio{padding:48px 0 48px 48px;grid-template-columns:minmax(300px,.55fr) 1.45fr;gap:44px}
 .app{min-height:0;font-size:13px;grid-template-columns:160px 1fr}
 .app-cols{grid-template-columns:1.05fr .95fr}
@@ -1293,12 +1295,17 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 /* hero on tablets: copy and preview stacked and centred in a comfortable column */
 @media (min-width:621px) and (max-width:960px){.hero2 .wrap>div:first-child{max-width:640px}}
 /* tablets: hero preview lines up with the copy; call stage stacks (chat, then what happened) */
-@media (min-width:621px) and (max-width:960px){.h-art{justify-content:flex-start}.gw{width:min(420px,100%)}.hbadge{right:-14px}}
+@media (min-width:621px) and (max-width:960px){.h-art{justify-content:flex-start;padding-top:52px}.gw{width:min(640px,100%)}.hbadge{right:18px;top:-46px}
+ .gw-h{padding:16px 18px 14px}.gw-b{padding:18px}.gw-f{padding:12px 18px 16px}}
+/* tablets: 'What it does' columns start level; 'How it works' steps all readable when the section isn't pinned */
+@media (max-width:1180px){.fx{align-items:start}.fx-side{justify-content:flex-start}}
+.how-scroll:not(.js) .steps2 li{opacity:1;border-left-color:rgba(59,130,246,.35)}
+.how-scroll:not(.js) .steps2 .n{background:#2563eb;border-color:#2563eb}
 @media (max-width:960px){.stg{grid-template-columns:minmax(0,1fr);min-height:0}.chatpane{min-height:380px}.bts{min-height:0}}
 /* connections grid: an odd last card spans the row instead of sitting alone */
 @media (min-width:641px) and (max-width:1000px){.solo .hub.scatter>.node.n4{grid-column:1/-1}}
 /* plan cards keep their own height on tablets; buttons still line up at the bottom of each card */
-@media (max-width:1100px){.plans{align-items:start}}
+/* pricing on tablets: cards in a row share a height so their buttons line up */
 /* short screens (e.g. 1024x768): a lower call stage so the pinned tabs stay clear of the top bar */
 @media (max-height:860px) and (min-width:1001px){.stg{min-height:400px}#cases .shead{margin-bottom:24px}.ctabs{margin-bottom:18px}.cap{margin-bottom:16px}}
 """
