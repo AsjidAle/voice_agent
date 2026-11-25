@@ -1295,7 +1295,8 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 /* hero on tablets: copy and preview stacked and centred in a comfortable column */
 @media (min-width:621px) and (max-width:960px){.hero2 .wrap>div:first-child{max-width:640px}}
 /* tablets: hero preview lines up with the copy; call stage stacks (chat, then what happened) */
-@media (min-width:621px) and (max-width:960px){.h-art{justify-content:flex-start;padding-top:52px}.gw{width:min(640px,100%)}.hbadge{right:18px;top:-46px}
+@media (min-width:621px) and (max-width:960px){.h-art{display:grid;grid-template-columns:minmax(0,1fr) minmax(200px,230px);gap:20px;align-items:center;padding-top:52px}
+ .gw{width:auto}.hbadge{right:18px;top:-46px}.hside{display:flex;width:auto;gap:14px}.hchip{padding:14px;font-size:13.5px}.hnote{display:none}
  .gw-h{padding:16px 18px 14px}.gw-b{padding:18px}.gw-f{padding:12px 18px 16px}}
 /* tablets: 'What it does' columns start level; 'How it works' steps all readable when the section isn't pinned */
 @media (max-width:1180px){.fx{align-items:start}.fx-side{justify-content:flex-start}}
