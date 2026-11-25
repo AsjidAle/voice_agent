@@ -665,6 +665,22 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 .logos ul{flex:0 1 auto;justify-content:center;flex-wrap:nowrap;gap:16px 40px}
 @media (max-width:1280px){.logos ul{flex-wrap:wrap;gap:14px 32px}}
 @media (max-width:960px){main .logos .wrap{align-items:center;text-align:center}.logos ul{justify-content:center;gap:14px 28px}}
+/* the platforms strip: measured on one line; scrolls like a ticker when it doesn't fit (landing.js ticker()) */
+.logos ul.tk-measure{flex-wrap:nowrap!important;max-width:100%;min-width:0;overflow:hidden;justify-content:flex-start}
+main .logos .wrap:has(ul.tk){min-width:0}
+.logos ul.tk{display:block;flex:1 1 auto;min-width:0;max-width:100%;width:100%;overflow:hidden;
+  -webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.logos ul.tk .tk-track{display:flex;width:max-content;animation:tk-run var(--tk-dur,24s) linear infinite}
+.logos ul.tk:hover .tk-track{animation-play-state:paused}
+.logos ul.tk .tk-g{display:flex;flex-wrap:nowrap;align-items:center;gap:0 32px;padding-right:32px}
+.logos ul.tk li{flex:none;white-space:nowrap}
+.logos ul.tk-still{overflow-x:auto;scrollbar-width:none;display:flex;flex-wrap:nowrap!important;justify-content:flex-start;-webkit-mask-image:none;mask-image:none}
+.logos ul.tk-still::-webkit-scrollbar{display:none}
+@keyframes tk-run{to{transform:translateX(-50%)}}
+.logos.tk-on .wrap>p{display:none}
+main .logos.tk-on .wrap{display:block}
+.logos ul .tk-lead{color:var(--ink2);font-weight:400;font-size:14px;letter-spacing:0;padding-right:32px;border-right:1px solid var(--line2)}
+@media (max-width:960px){.logos ul.tk{width:100vw;max-width:100vw;margin-left:calc(50% - 50vw);margin-right:calc(50% - 50vw)}}
 
 /* what it does: one real conversation with notes around it */
 .fx{display:grid;grid-template-columns:minmax(0,1fr) minmax(360px,440px) minmax(0,1fr);gap:56px;align-items:center}
@@ -695,9 +711,43 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 .alert2{display:flex;gap:12px;align-items:flex-start;margin-top:12px;max-width:340px;padding:12px 14px;border-radius:12px;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.28);color:#fff;font-size:14px;font-weight:500}
 .alert2 i{width:8px;height:8px;margin-top:6px;border-radius:50%;background:#f87171;box-shadow:0 0 0 4px rgba(248,113,113,.2);flex:none}
 .alert2 small{display:block;color:#f3b4b4;font-size:12.5px;font-weight:400;margin-top:2px}
-@media (max-width:1180px){.fx{grid-template-columns:1fr 1fr;gap:40px}.fx-chat{grid-column:1/-1;grid-row:1;max-width:520px;width:100%;justify-self:center}
- .fx-side.left .note{text-align:left}.fx-side.left .note p{margin-left:0}.fx-side .note::before,.fx-side .note::after{display:none}}
-@media (max-width:720px){.fx{grid-template-columns:1fr}.fx-side{gap:28px}}
+/* small laptops and tablets (720-1180px): the same three columns as on a laptop, scaled down, connectors kept */
+@media (min-width:720px) and (max-width:1180px){
+ #features .wrap{padding-left:24px;padding-right:24px}
+ .fx{grid-template-columns:minmax(0,1fr) minmax(290px,340px) minmax(0,1fr);gap:30px}
+ .fx-side{gap:30px}
+ .note b{font-size:14.5px;margin-bottom:4px}.note p{font-size:12.5px;line-height:1.55}
+ .fx-side .note::after{width:14px;top:9px}.fx-side.left .note::after{right:-24px}.fx-side.right .note::after{left:-24px}
+ .fx-side .note::before{top:6px}.fx-side.left .note::before{right:-33px}.fx-side.right .note::before{left:-33px}
+ .fx-chat{border-radius:18px}.fc-h{padding:12px 14px;gap:9px}.fc-h .av{width:28px;height:28px;font-size:13px}.fc-h b{font-size:13px}.fc-h small{font-size:11px}
+ .fc-b{padding:13px;gap:8px;font-size:12px}.fc-b .u,.fc-b .a{padding:7px 11px}.fc-b .tag{font-size:10.5px}.fc-b .sl i{font-size:11px;padding:4px 8px}
+ .lead2{max-width:100%;padding:10px 12px;font-size:11.5px}.lead2 em{font-size:10px;padding:2px 6px}.lead2 dl{gap:3px 10px}
+ .alert2{max-width:100%;padding:10px 12px;font-size:12px;gap:9px}.alert2 small{font-size:11px}}
+/* tablets in portrait (720-800px, e.g. 768x1024): a narrower chat column and tighter connectors, so the sides fit */
+@media (min-width:720px) and (max-width:800px){
+ .fx{grid-template-columns:minmax(0,1fr) clamp(280px,38vw,304px) minmax(0,1fr);gap:22px}
+ .fx-side{gap:26px}
+ .note b{font-size:13.5px}.note p{font-size:12px;line-height:1.5}
+ .fx-side .note::after{width:9px}.fx-side.left .note::after{right:-17px}.fx-side.right .note::after{left:-17px}
+ .fx-side.left .note::before{right:-25px}.fx-side.right .note::before{left:-25px}
+ .fx-side.right .note b{font-size:13px}
+ .lead2{padding:9px 10px;font-size:11px}.lead2>div{margin-bottom:6px}.lead2 dl{gap:3px 8px}.lead2 em{font-size:9.5px}
+ .alert2{padding:9px 10px;font-size:11.5px;gap:8px}.alert2 small{font-size:10.5px}
+ .fx-chat .fc-b .u{max-width:74%;padding:7px 11px}.fx-chat .fc-b .a{max-width:78%;padding:7px 11px}}
+/* phones (below 720px): one tidy centred column - the chat, then each point with a blue dot, then the lead and emergency cards */
+@media (max-width:719px){
+ .fx{grid-template-columns:minmax(0,1fr);gap:36px;justify-items:center}
+ .fx-chat{grid-row:1;width:100%;max-width:360px}
+ .fx-side{width:100%;max-width:400px;gap:26px}
+ .fx-side.left .note,.fx-side.right .note{text-align:left;padding-left:20px}
+ .fx-side.left .note p{margin-left:0}
+ .note b{font-size:16px}.note p{font-size:14px;max-width:none}
+ .fx-side .note::after{display:none}
+ .fx-side .note::before{display:block;left:0!important;right:auto!important;top:8px}
+ .lead2,.alert2{max-width:100%}
+ .fx-chat .fc-h{padding:13px 15px}.fx-chat .fc-b{font-size:13px}
+ .fx-chat .fc-b .u{max-width:74%;padding:8px 12px}.fx-chat .fc-b .a{max-width:78%;padding:8px 12px}}
+@media (max-width:420px){.fx-chat{max-width:92%}.fx-side{max-width:92%}}
 
 #features .shead{margin:0 auto 56px;text-align:center}#features .shead .sub{margin-left:auto;margin-right:auto}
 
@@ -837,6 +887,82 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 .how-scroll.js .panel[data-d="1"] *,.how-scroll.js .panel[data-d="2"] *{pointer-events:none}
 @media (prefers-reduced-motion:reduce){.how-scroll.js .panel{transition:opacity .3s ease!important}
  .how-scroll.js .panel[data-d="-1"],.how-scroll.js .panel[data-d="-2"]{transform:none}}
+
+
+/* ===== how it works below laptop size (or on short screens): the same story as tabs =====
+   The desktop version is a pinned scroll story. Where that can't run, the three steps become tabs over one
+   screen at a time; it plays the same way (cards stacked behind, contents arriving, bars filling), moves on by
+   itself every few seconds while it's on screen, and a tap picks a step. landing.js scrollStory() adds .tabs. */
+.how-scroll.tabs .how2{display:flex;flex-direction:column;align-items:stretch;gap:0}
+.how-scroll.tabs .how2>div:first-child{display:contents}
+.how-scroll.tabs .how2>div:first-child>.kicker{order:1;text-align:center}
+.how-scroll.tabs .how2>div:first-child>h2{order:2;text-align:center;margin-left:auto;margin-right:auto}
+.how-scroll.tabs .how2>div:first-child>.sub{order:3;text-align:center;margin-left:auto;margin-right:auto;max-width:560px}
+.how-scroll.tabs .steps2{order:4;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:30px auto 28px;width:100%;max-width:760px}
+.how-scroll.tabs .stage{order:5;width:100%;max-width:760px;margin:0 auto 46px;display:grid}
+.how-scroll.tabs .how2>div:first-child>.btn{order:6;align-self:center;margin-top:6px}
+.how-scroll.tabs .steps2 .fill{display:none}
+.how-scroll.tabs .steps2 li{position:relative;overflow:hidden;display:flex;align-items:center;gap:11px;padding:13px 14px;cursor:pointer;
+ border:1px solid rgba(255,255,255,.1);border-radius:14px;background:rgba(255,255,255,.03);opacity:.62;transition:opacity .3s,background .3s,border-color .3s}
+.how-scroll.tabs .steps2 li:hover{opacity:.85}
+.how-scroll.tabs .steps2 li.on{opacity:1;background:rgba(37,99,235,.13);border-color:rgba(96,165,250,.5)}
+.how-scroll.tabs .steps2 li:focus-visible{outline:2px solid #60a5fa;outline-offset:2px}
+.how-scroll.tabs .steps2 li h3{margin:0;font-size:14.5px;line-height:1.3}
+.how-scroll.tabs .steps2 li p,.how-scroll.tabs .steps2 li small{display:none}
+.how-scroll.tabs .steps2 .n{width:28px;height:28px;font-size:12.5px}
+.how-scroll.tabs .steps2 li::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:0;background:linear-gradient(90deg,#3b82f6,#60a5fa)}
+.how-scroll.tabs .steps2 li.run::after{animation:tab-fill var(--tab-ms,7s) linear forwards}
+.how-scroll.tabs .steps2 li.done .n{background:rgba(37,99,235,.25);border-color:#2563eb;color:#93c5fd}
+@keyframes tab-fill{to{width:100%}}
+.how-scroll.tabs .panel{grid-area:1/1;align-self:stretch;display:flex;flex-direction:column;transform-origin:50% 100%;opacity:0;pointer-events:none;
+ transition:transform .9s cubic-bezier(.19,1,.22,1),opacity .6s cubic-bezier(.4,0,.2,1)}
+.how-scroll.tabs .panel[data-d="0"]{pointer-events:auto}
+.how-scroll.tabs .panel .su-f{margin-top:auto;padding-top:14px}
+.how-scroll.tabs .panel .ad-site{flex:1;display:flex;flex-direction:column}.how-scroll.tabs .panel .ad-body{flex:1}
+@media (max-width:620px){
+ .how-scroll.tabs .steps2{gap:7px;margin:24px auto 24px}
+ .how-scroll.tabs .steps2 li{flex-direction:column;align-items:flex-start;gap:8px;padding:11px 11px 12px}
+ .how-scroll.tabs .steps2 li h3{font-size:12.5px}
+ .how-scroll.tabs .steps2 .n{width:24px;height:24px;font-size:11.5px}
+ .how-scroll.tabs .stage{margin-bottom:38px;transition:height .45s cubic-bezier(.16,1,.3,1)}
+ /* phones: each card at its own height (landing.js sizes the stage to it), no cards peeking behind */
+ .how-scroll.tabs .panel{align-self:start}
+ .how-scroll.tabs .panel .ad-site,.how-scroll.tabs .panel .ad-body{flex:none}
+ .how-scroll.tabs .panel[data-d="1"],.how-scroll.tabs .panel[data-d="2"]{opacity:0}}
+@media (prefers-reduced-motion:reduce){.how-scroll.tabs .panel{transition:opacity .3s ease!important;transform:none!important}
+ .how-scroll.tabs .panel *{animation:none!important}}
+.how-scroll.tabs .panel.on .su-url,.how-scroll.tabs .panel.on .su-prog,.how-scroll.tabs .panel.on .su-found>div,
+.how-scroll.tabs .panel.on .ck-prog,.how-scroll.tabs .panel.on .ck,.how-scroll.tabs .panel.on .ck-q,
+.how-scroll.tabs .panel.on .ad-tabs,.how-scroll.tabs .panel.on .ad-code,.how-scroll.tabs .panel.on .ad-send,.how-scroll.tabs .panel.on .ad-site,
+.how-scroll.tabs .panel.on .su-f{animation:rise .7s cubic-bezier(.16,1,.3,1) both}
+.how-scroll.tabs .panel.on .su-url,.how-scroll.tabs .panel.on .ck-prog,.how-scroll.tabs .panel.on .ad-tabs{animation-delay:.35s}
+.how-scroll.tabs .panel.on .su-prog,.how-scroll.tabs .panel.on .ad-code{animation-delay:.45s}
+.how-scroll.tabs .panel.on .ad-send{animation-delay:.52s}
+.how-scroll.tabs .panel.on .su-found>div:nth-child(1),.how-scroll.tabs .panel.on .ck:nth-child(1),.how-scroll.tabs .panel.on .ad-site{animation-delay:.55s}
+.how-scroll.tabs .panel.on .su-found>div:nth-child(2),.how-scroll.tabs .panel.on .ck:nth-child(2){animation-delay:.63s}
+.how-scroll.tabs .panel.on .su-found>div:nth-child(3),.how-scroll.tabs .panel.on .ck:nth-child(3){animation-delay:.71s}
+.how-scroll.tabs .panel.on .su-found>div:nth-child(4),.how-scroll.tabs .panel.on .ck:nth-child(4){animation-delay:.79s}
+.how-scroll.tabs .panel.on .su-found>div:nth-child(5),.how-scroll.tabs .panel.on .ck-q{animation-delay:.87s}
+.how-scroll.tabs .panel.on .su-f{animation-delay:.95s}
+/* bars and states follow the scroll inside each step (--lp: 0..1, set by landing.js; 1 without it) */
+.how-scroll.tabs .su-prog i{width:calc(min(1, var(--lp, 1) * 1.6) * 100%);transition:width .25s ease-out}
+.how-scroll.tabs .ck-prog i::after{width:calc(min(.8, var(--lp, 1) * 1.1) * 100%);transition:width .25s ease-out}
+.how-scroll.tabs .panel:not(.ready) .su-prog .dn{display:none}
+.how-scroll.tabs .panel:not(.ready) .su-prog .rd{display:inline;color:#2563eb;font-weight:600}
+.how-scroll.tabs .panel[data-step="2"]:not(.ready) .su-f .live{display:none}
+.how-scroll.tabs .panel[data-step="2"]:not(.ready) .su-f .wait{display:inline;color:#6c7590}
+.how-scroll.tabs .panel[data-step="2"]:not(.ready) .ad-bubble,.how-scroll.tabs .panel[data-step="2"]:not(.ready) .ad-launch{opacity:0;transform:translateY(8px)}
+.how-scroll.tabs .ad-bubble,.how-scroll.tabs .ad-launch{transition:opacity .5s ease,transform .6s cubic-bezier(.16,1,.3,1)}
+.how-scroll.tabs .panel::after{content:"";position:absolute;inset:0;border-radius:inherit;background:#050a1a;opacity:var(--dim,0);pointer-events:none}
+.how-scroll.tabs .panel{box-shadow:0 -18px 50px -24px rgba(0,0,0,.65),0 40px 90px -40px rgba(0,0,0,.8),0 0 0 1px rgba(255,255,255,.06)}
+.how-scroll.tabs .panel::after{transition:opacity .8s ease}
+.how-scroll.tabs .panel[data-d="0"]{opacity:1;transform:translate3d(0,0,0) scale(1);z-index:3;--dim:0;transition-delay:0s}
+.how-scroll.tabs .panel[data-d="1"]{opacity:1;transform:translate3d(0,24px,0) scale(.95);z-index:2;--dim:.38}
+.how-scroll.tabs .panel[data-d="2"]{opacity:1;transform:translate3d(0,46px,0) scale(.90);z-index:1;--dim:.62}
+.how-scroll.tabs .panel[data-d="-1"]{opacity:0;transform:translate3d(0,-64px,0) scale(.97);z-index:0;--dim:.3;
+ transition:transform 1s cubic-bezier(.19,1,.22,1),opacity .5s cubic-bezier(.4,0,.2,1)}
+.how-scroll.tabs .panel[data-d="-2"]{opacity:0;transform:translate3d(0,-80px,0) scale(.95);z-index:0}
+.how-scroll.tabs .panel[data-d="1"] *,.how-scroll.tabs .panel[data-d="2"] *{pointer-events:none}
 
 /* step marker inside the cards: a hairline strip on the top edge + a quiet count */
 .setup{position:relative;overflow:hidden}
@@ -986,7 +1112,7 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 .bts li em{margin-left:auto;font-style:normal;font-size:12px;color:#4ade80;font-weight:700;padding-top:2px}
 /* timing (JS adds .js to .calls): everything arrives at its --d */
 .calls.js .cp.on .cm{opacity:0;animation:msgin .5s cubic-bezier(.2,.8,.2,1) var(--d) both}
-.calls.js .cp.on .cm.typing{display:flex;max-height:0;margin-top:0;animation:typing 1s ease var(--d) both}
+.calls.js .cp.on .cm.typing{display:flex;max-height:0;margin-top:0;animation:typing .8s ease var(--d) both}
 @keyframes typing{0%{opacity:0;max-height:0;margin-top:0}12%{opacity:1;max-height:52px;margin-top:12px}82%{opacity:1;max-height:52px;margin-top:12px}100%{opacity:0;max-height:0;margin-top:0}}
 .calls.js .cp.on .bts li{opacity:0;animation:stepin .55s cubic-bezier(.2,.8,.2,1) var(--d) both}
 .calls.js .cp.on .bts li .si{animation:siglow 1.2s ease var(--d) both}
@@ -1037,7 +1163,7 @@ main .logos .wrap{justify-content:center;gap:36px;padding-left:clamp(24px,7vw,20
 #cases.pin>.wrap{position:sticky;top:var(--pin-top,70px)}
 
 /* real calls, scroll-driven: the spacer gives one stretch of scrolling per scenario */
-#cases.pin::after{height:calc(var(--segs,6) * 55vh)}
+#cases.pin::after{height:calc(var(--segs,6) * 39.6vh)}
 .calls.scrolly .cp.on .cm,.calls.scrolly .cp.on .bts li,.calls.scrolly .cp.on .bts-out{animation:none!important;opacity:0;transform:translateY(10px);
  transition:opacity .45s cubic-bezier(.2,.8,.2,1),transform .55s cubic-bezier(.2,.8,.2,1)}
 .calls.scrolly .cp.on .cm.shown,.calls.scrolly .cp.on .bts li.shown,.calls.scrolly .cp.on .bts-out.shown{opacity:1;transform:none}
@@ -1180,6 +1306,12 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 /* outer cards reach past the diagram's edge on wide screens; pull them back in on narrower ones */
 #tools{overflow-x:clip}
 @media (min-width:1001px) and (max-width:1300px){.scatter .n5{left:-2%}.scatter .n6{left:71%}.scatter .n7{left:73%}}
+/* laptops (e.g. 1440x900): phone line, dashboard and the two bottom cards sit lower, clear of the top row */
+@media (min-width:1001px) and (max-width:1599px){
+ .solo .hub.scatter{height:860px}
+ .scatter .n5{top:43%}.scatter .n7{top:31%}.scatter .n6{top:58%}
+ .scatter .n3{top:79%}.scatter .n4{top:84%}
+}
 
 /* no guesswork v2: the comparison sits in one framed panel; our column is lifted out of it */
 .vs{padding:0;border-radius:22px;background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.012));border:1px solid var(--line);margin:22px 0}
@@ -1328,16 +1460,107 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
   .hnote{display:none}
 }
 /* tablets: 'What it does' columns start level; 'How it works' steps all readable when the section isn't pinned */
-@media (max-width:1180px){.fx{align-items:start}.fx-side{justify-content:flex-start}}
+@media (max-width:719px){.fx{align-items:start}.fx-side{justify-content:flex-start}}
 .how-scroll:not(.js) .steps2 li{opacity:1;border-left-color:rgba(59,130,246,.35)}
 .how-scroll:not(.js) .steps2 .n{background:#2563eb;border-color:#2563eb}
 @media (max-width:960px){.stg{grid-template-columns:minmax(0,1fr);min-height:0}.chatpane{min-height:380px}.bts{min-height:0}}
 /* connections grid: an odd last card spans the row instead of sitting alone */
 @media (min-width:641px) and (max-width:1000px){.solo .hub.scatter>.node.n4{grid-column:1/-1}}
+/* "Works with your tools" below 1000px: the same picture as on a laptop - cards around the logo, joined by dashed
+   lines - with 5 cards instead of 7 (phone line covers the mobile card; text and email alerts share a card) */
+.sm-only{display:none}
+@media (max-width:1000px){
+ .sm-only{display:inline}
+ .scatter .node.n3,.scatter .node.n4{display:none}
+ .scatter .hub-lines{display:block}
+}
+@media (min-width:641px) and (max-width:1000px){
+ .solo .hub.scatter{display:block;position:relative;height:640px;max-width:860px;margin:0 auto}
+ .scatter .node,.scatter .core{position:absolute;margin:0}
+ .scatter .node{animation:drift 9s ease-in-out infinite alternate;padding:16px 17px}
+ .scatter .node .nh{font-size:13.5px}.scatter .node small{font-size:11.5px}
+ .scatter .n1{left:0;top:0;width:41%;animation-delay:-2s}
+ .scatter .n2{left:57%;top:3%;width:43%;animation-delay:-4s}
+ .scatter .n5{left:0;top:40%;width:37%;animation-delay:-5s}
+ .scatter .n7{left:63%;top:39%;width:37%;animation-delay:-6s}
+ .scatter .n6{left:28%;top:74%;width:44%;animation-delay:-7s}
+ .scatter .core{left:50%;top:50%;transform:translate(-50%,-50%);grid-column:auto;order:0}
+}
+/* phones: the logo on top, the cards under it, the dashed lines fanning out from the logo to each card */
+@media (max-width:640px){
+ .solo .hub.scatter{display:flex;flex-direction:column;align-items:stretch;gap:18px;height:auto;position:relative}
+ .scatter .node,.scatter .core{position:relative;left:auto!important;top:auto!important;right:auto;width:auto!important;transform:none;animation:none}
+ .scatter .core{align-self:center;margin:0 0 14px;order:-1}
+}
+/* narrow tablets: cards are taller, so the picture is too */
+@media (min-width:641px) and (max-width:760px){
+ .solo .hub.scatter{height:780px}
+ .scatter .n5{top:37%}.scatter .n7{top:37%}.scatter .n6{top:73%}
+}
 /* plan cards keep their own height on tablets; buttons still line up at the bottom of each card */
 /* pricing on tablets: cards in a row share a height so their buttons line up */
 /* short screens (e.g. 1024x768): a lower call stage so the pinned tabs stay clear of the top bar */
 @media (max-height:860px) and (min-width:1001px){.stg{min-height:400px}#cases .shead{margin-bottom:24px}.ctabs{margin-bottom:18px}.cap{margin-bottom:16px}}
+/* ---- hero up to 800px wide (wider screens keep their own layout) ----
+   A narrow screen can't put the copy beside the face, so it's stacked and centred: the photo is a band at the
+   top with her whole face in view, fading out where the copy begins (the copy never sits over her face); the
+   copy centred under it; then the chat preview at full size with the same space above and below it. */
+@media (max-width:800px){
+  .hero2{display:block;min-height:0;padding:0 0 104px}
+  .h-photo{position:relative;inset:auto;left:auto;right:auto;top:auto;bottom:auto;width:100%;max-width:none;
+    height:clamp(290px,52vw,420px);opacity:1;transform:none;background-size:cover;background-position:50% 4%;
+    -webkit-mask-image:linear-gradient(0deg,transparent 0,#000 40%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);
+    mask-image:linear-gradient(0deg,transparent 0,#000 40%),linear-gradient(90deg,transparent 0,#000 16%,#000 84%,transparent 100%);
+    -webkit-mask-composite:source-in;mask-composite:intersect}
+  .hero2>.wrap{display:block;margin-top:clamp(42px,7.5vw,66px)}
+  .hero2 .wrap>div:first-child{position:relative;z-index:2;max-width:600px;margin:0 auto;text-align:center}
+  .hero2 .kicker{margin-bottom:14px;font-size:13px}
+  .hero2 h1{font-size:clamp(31px,5.6vw,44px);line-height:1.08;margin:0 auto 18px;letter-spacing:-.032em;max-width:560px}
+  .hero2 .lede{font-size:clamp(15px,2.1vw,16.5px);line-height:1.62;margin:0 auto 28px;max-width:540px;color:#b4c2e2}
+  .hero2 .ctas{justify-content:center}
+  .hero2 .ctas .btn{padding:13px 24px;font-size:15px}
+  .hero2 .ticks{margin:34px auto 0;gap:10px 20px;font-size:13px;justify-content:center}
+  /* the chat preview at its desktop size, 104px above it and 104px below it (84px each on phones) */
+  .h-art{display:flex;flex-direction:row;justify-content:center;align-items:center;gap:20px;max-width:none;margin:0;padding:104px 0 0;min-height:0}
+  .gw{width:380px;max-width:100%;font-size:13px}
+  .gw-h{padding:14px 14px 12px;font-size:inherit}.gw-h .av{width:32px;height:32px;font-size:13px}.gw-h b{font-size:14.5px}.gw-h small{font-size:12px}
+  .gw-b{padding:16px 14px;gap:12px}
+  .gw-m{padding:10px 12px;font-size:13px;line-height:1.5;max-width:none}
+  .gw-u{padding:9px 13px;font-size:13px;line-height:1.45}
+  .gw-r .ba{width:26px;height:26px;font-size:11px}
+  .gw .bk{padding:6px 13px;font-size:12px;margin-top:10px}
+  .gw-f{padding:10px 14px 14px;gap:9px}.gw-f span.inp{padding:9px 13px;font-size:12px}.gw-f .snd{width:32px;height:32px}
+  /* a taller card with more room around the messages, and narrower bubbles on both sides */
+  .gw-h{padding:18px 16px 16px}
+  .gw-b{padding:24px 16px 22px;gap:18px}
+  .gw-f{padding:14px 16px 18px}
+  .gw-r{gap:10px}
+  .gw-r .gw-m{max-width:76%}
+  .gw-u{max-width:66%}
+  .hbadge{top:-20px;right:16px;padding:8px 13px;gap:9px;border-radius:12px}
+  .hbadge>span{width:30px;height:30px;border-radius:8px}.hbadge b{font-size:16px}.hbadge small{font-size:11px}
+  .gw-h .more{visibility:hidden}
+  .hside{display:flex;flex-direction:column;gap:12px;width:220px}
+  .hchip{flex-direction:row;align-items:center;padding:13px 14px;font-size:13px;line-height:1.35;gap:11px;border-radius:13px}
+  .hchip>span{width:32px;height:32px;border-radius:9px}
+  .hnote{display:none}
+}
+/* too narrow for the chat and the feature cards side by side: the cards go under the chat */
+@media (max-width:700px){
+  .h-art{flex-direction:column;gap:14px}
+  .gw{width:100%;max-width:400px}
+  .hside{width:100%;max-width:400px;gap:10px}
+}
+/* up to 800px: no chat preview and no feature cards here (bigger screens keep both); the hero ends with the copy */
+@media (max-width:800px){.hero2 .h-art{display:none!important}}
+@media (max-width:620px){
+  .hero2{padding-bottom:84px}
+  .h-photo{height:clamp(270px,76vw,380px);background-position:52% 0}
+  .hero2>.wrap{margin-top:40px}
+  .hero2 h1{font-size:clamp(29px,8.4vw,38px)}
+  .hero2 .lede{font-size:15.5px}
+  .hero2 .h-art{padding-top:52px}
+}
 """
 
 SCENE = """<div class="scene" aria-hidden="true"><svg viewBox="0 0 1000 620" preserveAspectRatio="xMaxYMid slice">
@@ -1455,28 +1678,29 @@ def _cases_html(initial):
     tabs, panels = [], []
     for i, c in enumerate(CASES):
         sel = i == 0
-        # timeline (seconds): customer lines, then a typing bubble before each reply
-        t, rows, at = 0.3, [], []
+        # timeline (seconds): customer lines, then a typing bubble before each reply; P sets the pace (0.8 = 20% faster)
+        P = 0.8
+        t, rows, at = 0.3 * P, [], []
         for m in c["msgs"]:
             kind, text = m[0], m[1]
             if kind == "c":
-                rows.append(f'<div class="cm c" style="--d:{t:.1f}s"><div class="bub">{e(text)}</div></div>')
-                at.append(t); t += 1.3
+                rows.append(f'<div class="cm c" style="--d:{t:.2f}s"><div class="bub">{e(text)}</div></div>')
+                at.append(t); t += 1.3 * P
             elif kind == "s":
-                rows.append(f'<div class="cm sys" style="--d:{t:.1f}s">{e(text)}</div>')
-                at.append(t); t += 1.1
+                rows.append(f'<div class="cm sys" style="--d:{t:.2f}s">{e(text)}</div>')
+                at.append(t); t += 1.1 * P
             else:
                 av = f'<span class="av">{initial}</span>' if kind == "a" else '<span class="av p">S</span>'
-                rows.append(f'<div class="cm typing" style="--d:{t:.1f}s">{av}<div class="bub"><i></i><i></i><i></i></div></div>')
-                t += 1.0
+                rows.append(f'<div class="cm typing" style="--d:{t:.2f}s">{av}<div class="bub"><i></i><i></i><i></i></div></div>')
+                t += 1.0 * P
                 slots = "".join(f'<i class="{"on" if j == 1 else ""}">{e(x)}</i>' for j, x in enumerate(m[2])) if len(m) > 2 else ""
-                rows.append(f'<div class="cm {kind}" style="--d:{t:.1f}s">{av}<div class="bub">{e(text)}'
+                rows.append(f'<div class="cm {kind}" style="--d:{t:.2f}s">{av}<div class="bub">{e(text)}'
                             f'{f"<span class=sl>{slots}</span>" if slots else ""}</div></div>')
-                at.append(t); t += 1.6
+                at.append(t); t += 1.6 * P
         otone, otitle, odetail = c["out"]
-        t -= 0.6
-        dur = t + 2.8
-        steps = "".join(f'<li style="--d:{at[min(ix, len(at) - 1)] + 0.45 + k * 0.25:.2f}s"><span class="si">{_icon(ic, 14)}</span>'
+        t -= 0.6 * P
+        dur = (t + 2.8 * P) * 0.9      # the last 10% was just waiting after the result: cut, the conversation itself unchanged
+        steps = "".join(f'<li style="--d:{at[min(ix, len(at) - 1)] + (0.45 + k * 0.25) * P:.2f}s"><span class="si">{_icon(ic, 14)}</span>'
                         f'<div><b>{e(title)}</b><small>{e(detail)}</small></div><em>✓</em></li>'
                         for k, (ix, ic, title, detail) in enumerate(c["steps"]))
         call = c["channel"] == "Call"
@@ -1491,7 +1715,7 @@ def _cases_html(initial):
                       f'<div class="cv-b">{"".join(rows)}</div></div>'
                       f'<div class="bts"><div class="bts-h"><span class="pulse"></span>Behind the scenes<small>{e(c["when"])}</small></div>'
                       f'<ol>{steps}</ol>'
-                      f'<div class="bts-out {otone}" style="--d:{t + 0.3:.1f}s"><small><i></i>Result</small><b>{e(otitle)}</b>'
+                      f'<div class="bts-out {otone}" style="--d:{t + 0.3 * P:.2f}s"><small><i></i>Result</small><b>{e(otitle)}</b>'
                       + (f'<span>{e(odetail)}</span>' if odetail else "") + '</div></div></div></div>')
     return (f'<div class="calls"><div class="ctabs" role="tablist" aria-label="Example calls">{"".join(tabs)}</div>'
             f'<div class="cview">{"".join(panels)}</div></div>')
@@ -1548,7 +1772,7 @@ def _render_home(currency, snap):
     works = "".join(f"<li>{_icon('window', 20)}{e(n)}</li>" for n in WORKS_WITH)
     demo_key = snap.get("demo_key")
     demo_script = ((f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(demo_key)}" data-no-ping async></script>' if demo_key else "")
-                   + '<script src="/landing.js?v=21" defer></script>')
+                   + '<script src="/landing.js?v=30" defer></script>')
     talk = (f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>' if demo_key
             else f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}">Talk to us</a>')
     initial = e(brand[:1])
@@ -1806,7 +2030,7 @@ def _render_home(currency, snap):
     <ul class="ticklist">
       <li><span>{_icon('mic', 18)}</span><div><b>A call button on your website</b><small>One tap and they're talking to it. No app, no download.</small></div></li>
       <li><span>{_icon('phone', 18)}</span><div><b>Your own phone number</b><small>Connect a number and it picks up day and night, passing calls on by your rules.</small></div></li>
-      <li><span>{_icon('users', 18)}</span><div><b>Your voice, if you like</b><small>Pick from a few voices, or record yourself and it'll sound like you.</small></div></li>
+      <li><span>{_icon('users', 18)}</span><div><b>Your voice, if you like</b><small>Pick from a few voices.</small></div></li>
     </ul>
     <a class="btn ghost" href="#top" data-open-demo>{_icon('phone', 17)}Try calling it</a></div>
   <div class="callcard" aria-hidden="true">
@@ -1846,7 +2070,7 @@ def _render_home(currency, snap):
       <div class="evt"><b>Tue 2:00 pm</b><span>Roof inspection · Sam Jones</span></div><small>Google · Outlook · Apple</small></div>
     <div class="node n5"><span class="nh">{_icon('phone', 15)} Your phone line</span>
       <div class="inc"><div><b>Incoming call</b><span>0113 496 0957</span></div><em>Answered</em></div><small>Calls to your business number, answered for you</small></div>
-    <div class="node n6"><span class="nh">{_icon('send', 15)} Text alerts</span>
+    <div class="node n6"><span class="nh">{_icon('send', 15)} <span>Text<span class="sm-only"> &amp; email</span> alerts</span></span>
       <div class="sms">Emergency at LS6 2AB: water coming in. Linda, <span style="white-space:nowrap">07700 900456</span></div><small>For emergencies and handovers</small></div>
     <div class="node n7"><span class="nh">{_icon('chart', 15)} Your dashboard</span>
       <div class="dash"><p><b>Sam Jones</b><span>Gutter repair</span><em>New</em></p><p><b>Linda Hart</b><span>Leak</span><em class="done">Called back</em></p></div><small>Every chat, call and lead in one place</small></div>
@@ -2017,18 +2241,69 @@ LANDING_JS = """(function () {
       target = Math.min(1, Math.max(0, -r.top / (total || 1)));
       kick();
     }
+    /* below laptop size (or on short screens): the steps are tabs over one screen at a time, which plays the same
+       way and moves on by itself every few seconds while it's on screen; a tap picks a step */
+    var TAB_MS = 5250, PLAY_MS = 2400, tabI = 0, tabTimer = 0, tabRaf = 0, tabFrom = 0, seen = false, inView = false;
+    function tabShow(i) {
+      tabI = i;
+      steps.forEach(function (li, k) {
+        li.classList.toggle("on", k === i); li.classList.toggle("done", k < i); li.classList.remove("run");
+        li.setAttribute("aria-selected", String(k === i));
+      });
+      void sec.offsetWidth;                                   // restart the progress line on the active tab
+      if (!reduce && inView) steps[i].classList.add("run");
+      stack(i);
+      panels.forEach(function (p) { p._lp = p._ready = undefined; });
+      fitStage();
+      tabFrom = performance.now();
+      cancelAnimationFrame(tabRaf);
+      (function tick(now) {
+        var t = reduce ? 1 : Math.min(1, (now - tabFrom) / PLAY_MS);
+        paint(i + t);
+        if (t < 1 && sec.classList.contains("tabs")) tabRaf = requestAnimationFrame(tick);
+      })(tabFrom);
+      clearTimeout(tabTimer);
+      if (!reduce) tabTimer = setTimeout(function () { if (sec.classList.contains("tabs") && inView) tabShow((tabI + 1) % N); }, TAB_MS);
+    }
+    var stage = sec.querySelector(".stage"), phone = window.matchMedia("(max-width: 620px)");
+    function fitStage() {                // phones: the stage is as tall as the card on show, not the tallest card
+      if (!stage) return;
+      if (sec.classList.contains("tabs") && phone.matches) stage.style.height = panels[tabI].offsetHeight + "px";
+      else stage.style.removeProperty("height");
+    }
+    window.addEventListener("resize", fitStage);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (es) {
+        inView = es[0].isIntersecting;
+        if (!sec.classList.contains("tabs")) return;
+        if (inView) tabShow(seen ? tabI : 0);                // start (or carry on) when it comes into view
+        else { clearTimeout(tabTimer); steps.forEach(function (li) { li.classList.remove("run"); }); }
+        seen = seen || inView;
+      }, { threshold: 0.3 }).observe(sec.querySelector(".stage") || sec);
+    } else inView = true;
+    sec.style.setProperty("--tab-ms", TAB_MS + "ms");
     function apply() {
       sec.classList.toggle("js", mq.matches);
+      sec.classList.toggle("tabs", !mq.matches);
+      steps.forEach(function (li) {
+        if (mq.matches) { li.removeAttribute("role"); li.removeAttribute("tabindex"); li.removeAttribute("aria-selected"); }
+        else { li.setAttribute("role", "tab"); li.setAttribute("tabindex", "0"); }
+      });
       if (!mq.matches) {
-        steps.forEach(function (li, k) { li.classList.toggle("on", k === 0); li.classList.remove("done"); });
-        panels.forEach(function (p) { p.classList.add("on"); p.classList.remove("ready"); p.removeAttribute("data-d");
-          p.style.removeProperty("--lp"); p._lp = p._ready = undefined; });
+        panels.forEach(function (p) { p.classList.remove("on"); p.style.removeProperty("--lp"); });
+        tabShow(tabI);
         return;
       }
+      clearTimeout(tabTimer); cancelAnimationFrame(tabRaf); fitStage();
+      steps.forEach(function (li) { li.classList.remove("run"); });
       stack(cur); measure(); eased = target; kick();
     }
     steps.forEach(function (li, k) {
+      li.addEventListener("keydown", function (e) {
+        if (sec.classList.contains("tabs") && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); tabShow(k); }
+      });
       li.addEventListener("click", function () {
+        if (sec.classList.contains("tabs")) { tabShow(k); return; }
         if (!sec.classList.contains("js")) return;
         var top = track.getBoundingClientRect().top + window.scrollY, total = track.offsetHeight - window.innerHeight;
         window.scrollTo({ top: top + total * (k + 0.55) / N, behavior: reduce ? "auto" : "smooth" });
@@ -2119,11 +2394,11 @@ LANDING_JS = """(function () {
     function paint() {
       ticking = false;
       if (!scrolly) return;
-      var g = progress() * N, i = Math.min(N - 1, Math.floor(g)), local = Math.min(1, (g - i) / 0.82);
+      var g = progress() * N, i = Math.min(N - 1, Math.floor(g)), local = Math.min(1, (g - i) / 0.911);   // the conversation plays over the same scroll as before; the idle end of each call is 10% shorter
       showPanel(i);
       var sc = scenes[i], now = local * sc.end;
       sc.els.forEach(function (x) {
-        var on = x.typing ? (now >= x.d && now < x.d + 1.0) : now >= x.d;
+        var on = x.typing ? (now >= x.d && now < x.d + 0.8) : now >= x.d;
         if (x.el.classList.contains("shown") !== on) x.el.classList.toggle("shown", on);
       });
       tabs.forEach(function (t, k) { t.style.setProperty("--p", (k < i ? 100 : k > i ? 0 : Math.round(local * 100)) + "%"); });
@@ -2148,8 +2423,10 @@ LANDING_JS = """(function () {
         if (d) { e.preventDefault(); tabs[(cur + d + N) % N].click(); tabs[(cur + d + N) % N].focus(); }
       });
     });
-    box.addEventListener("mouseenter", function () { hovering = true; schedule(); });
-    box.addEventListener("mouseleave", function () { hovering = false; schedule(); });
+    // only a real mouse resting on it pauses the calls; a tap (phones, tablets, device emulation) fires a mouse
+    // "enter" with no "leave", which used to pause them for good
+    box.addEventListener("pointerenter", function (e) { if (e.pointerType === "mouse") { hovering = true; schedule(); } });
+    box.addEventListener("pointerleave", function (e) { if (e.pointerType === "mouse" && hovering) { hovering = false; schedule(); } });
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", mode);
     if (wide.addEventListener) wide.addEventListener("change", mode);
@@ -2199,6 +2476,7 @@ LANDING_JS = """(function () {
       var c = core.getBoundingClientRect(), cx = c.left + c.width / 2 - h.left, cy = c.top + c.height / 2 - h.top, d = "";
       hub.querySelectorAll(".node").forEach(function (n) {
         var r = n.getBoundingClientRect();
+        if (!r.width || getComputedStyle(n).display === "none") return;
         d += '<path d="M' + (r.left + r.width / 2 - h.left).toFixed(1) + " " + (r.top + r.height / 2 - h.top).toFixed(1) + " L" + cx.toFixed(1) + " " + cy.toFixed(1) + '"/>';
       });
       svg.innerHTML = d;
@@ -2240,7 +2518,39 @@ LANDING_JS = """(function () {
       });
     } catch (e) {}
   }
-  function init() { syncAuth(); menu(); bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); }
+  /* "Works on the website you already have": still when every platform fits on one line; when it would
+     wrap, one line that runs right to left like a news ticker (two copies, so the loop is seamless). */
+  function ticker() {
+    var ul = document.querySelector(".logos ul"), sec = document.querySelector(".logos"), lead = sec && sec.querySelector("p");
+    if (!ul) return;
+    var items = ul.innerHTML, still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // when it runs, the line starts with "Works on the website you already have" instead of a row of its own
+    var head = lead ? '<li class="tk-lead">' + lead.innerHTML + "</li>" : "";
+    function fits() {
+      sec.classList.remove("tk-on");
+      ul.className = ""; ul.innerHTML = items; ul.style.removeProperty("--tk-dur");
+      ul.classList.add("tk-measure");
+      var over = ul.scrollWidth > ul.clientWidth + 2;
+      ul.classList.remove("tk-measure");
+      return !over;
+    }
+    function apply() {
+      if (fits()) return;
+      sec.classList.add("tk-on");
+      if (still) { ul.classList.add("tk", "tk-still"); ul.innerHTML = head + items; return; }    // no motion wanted: one line you can swipe
+      ul.classList.add("tk");
+      ul.innerHTML = '<div class="tk-track"><div class="tk-g">' + head + items + '</div><div class="tk-g" aria-hidden="true">' + head + items + "</div></div>";
+      var g = ul.querySelector(".tk-g");
+      ul.style.setProperty("--tk-dur", Math.max(12, Math.round(g.scrollWidth / 45)) + "s");   // about 45px a second
+    }
+    var t, w = window.innerWidth;
+    window.addEventListener("resize", function () {
+      if (window.innerWidth === w) return;                    // phones fire resize on scroll (address bar)
+      w = window.innerWidth; clearTimeout(t); t = setTimeout(apply, 150);
+    });
+    apply();
+  }
+  function init() { syncAuth(); menu(); bindDemo(); scrollStory(); faq(); calls(); statement(); reveal(); hubLines(); ticker(); }
   window.addEventListener("storage", function (e) { if (e.key === "va_admin_token") syncAuth(); });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
