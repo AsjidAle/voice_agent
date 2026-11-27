@@ -3,7 +3,7 @@
   "exported_at": "2026-11-20T00:53:30.162+00:00",
   "sections": {
     "identity": {
-      "updated_at": "2026-11-20T00:51:12.562+00:00",
+      "updated_at": "2026-11-27T05:01:07.585+00:00",
       "data": {
         "items": [
           {
@@ -80,7 +80,7 @@
               "How can you help me?",
               "What are you able to do?"
             ],
-            "answer": "I can answer questions about {business_name}'s services, prices and areas, take your details for a quote, book a visit, or get the team to call you.",
+            "answer": "I can answer questions about {business_name}'s services and prices, take your details for a quote, book a visit, or get the team to call you.",
             "source": "platform",
             "required": false,
             "default": "",
@@ -138,7 +138,7 @@
               "Have we spoken before?",
               "Do you remember our last chat?"
             ],
-            "answer": "I don't remember earlier conversations, but if you leave your details now, the team will have them.",
+            "answer": "Lovely to hear from you. Every enquiry is kept on file for the {business_name} team, so nothing gets lost. How can I help today?",
             "source": "platform",
             "required": false,
             "default": "",
