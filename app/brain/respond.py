@@ -11,7 +11,7 @@ import numpy as np
 
 from datetime import datetime, timedelta
 
-from .. import booking, business_facts, config, db, email_template, embed, handover, identity, llm, notify, questions
+from .. import booking, business_facts, config, db, email_template, embed, handover, identity, llm, notify, pricing, questions
 from ..industry import roofing_guttering as pack
 from . import bank, forwarding, guard, retrieve, understand
 
@@ -164,6 +164,19 @@ _OTHER_NUMBER = re.compile(r"\b(any|another|other|different|second|alternative|d
 _AREA_POLICY = re.compile(r"\b(outside|out of|beyond)\b.{0,15}\b(your )?(service )?(area|range|patch)\b", re.I)
 _DO_YOU_OPERATE = re.compile(r"\b(do|does|can|could|will) (you|your (team|company|business))\b.{0,15}\b(operate|work|cover|serve|travel|go|come)\b", re.I)
 # "does that £6,000 price include scaffolding?": what a price covers is the team's to confirm
+# "how much to repoint my chimney?", "what do you charge per square metre?": a price for a job (the price book)
+_PRICE_ASK = re.compile(r"\b(how much|what (would|will|does|do|is) (it|you|that|this|the job) (cost|charge|be)|what do you charge|"
+                        r"(the |your |a )?(cost|price|prices|pricing|charge|charges|rates?) (of|for|to|on)|ballpark|rough (price|cost|idea)|"
+                        r"price (list|guide)|per (square|hour|day|met(re|er)|f(oo|ee)t|linear))\b", re.I)
+# ...but not the price of the quote itself, payment, finance or the call-out fee (other answers cover those)
+_PRICE_NOT = re.compile(r"\b(free (quote|estimate|inspection|survey)s?|call[- ]?out|deposit|finance|instal?ments?|vat\b|"
+                        r"pay(ment)? (by|with|in|plan|options?|methods?)|by card|in cash|discounts?|"
+                        r"(a|the|your|for) (free )?(quote|estimate|quotes|estimates)\b)", re.I)
+_GERUND = {"replace": "replacing", "fix": "fixing", "repair": "repairing", "clean": "cleaning", "fit": "fitting",
+           "install": "installing", "remove": "removing", "reseal": "resealing", "repoint": "repointing", "renew": "renewing",
+           "paint": "painting", "clear": "clearing", "supply": "supplying", "rebuild": "rebuilding", "re-roof": "re-roofing",
+           "reroof": "re-roofing", "unblock": "unblocking", "treat": "treating", "seal": "sealing", "inspect": "inspecting",
+           "survey": "surveying", "lay": "laying", "build": "building", "strip": "stripping", "felt": "felting"}
 _INCLUDES = re.compile(r"\b(include|includes|included|including|inclusive|on top|extra charge|extras?|additional cost|plus vat)\b", re.I)
 # "can you personally come and climb the ladder?": the assistant can't, the team can
 _YOU_PERSONALLY = re.compile(r"\b(can|could|will|would) you (personally|yourself|come yourself)\b|\byou personally\b", re.I)
@@ -424,6 +437,32 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     return reply
 
 
+def resume_after_no_answer(tenant, conversation, promise):
+    """Back on a phone call after nobody on the team could take it (app/voice/twilio.py): a promise of a call back
+    within office hours, then the details, unless we have them already. The team isn't rung again on this call.
+    -> the line to say (saved to the conversation)."""
+    st = conversation.setdefault("state", _blank_state())
+    for k, v in _blank_state().items():
+        st.setdefault(k, v)
+    st["rang_team"] = True
+    line = f"Sorry, our experts are all with customers right now. I'll make sure one of them calls you back {promise}."
+    if conversation.get("lead_id") or st.get("flow") == "qualify" and st.get("pending") is None:
+        reply = _reply(f"{line} I've passed your details on. Is there anything else I can help with?", "flow")
+    else:
+        lead = st.setdefault("lead", {})
+        lead.setdefault("job", "Asked to speak to someone; nobody was free, so we promised a call back")
+        lead["callback"] = promise                 # said back when the details are done, and shown on the lead
+        t = _Turn(tenant, conversation, "", "phone", False)
+        reply = t.start_flow("human", line)
+    reply["text"] = _tidy(reply["text"])
+    now = db.now()
+    msg = {"role": "agent", "text": reply["text"], "path": reply["path"], "at": now}
+    conversation.setdefault("messages", []).append(msg)
+    rest = {k: v for k, v in conversation.items() if k not in ("_id", "messages") and not k.startswith("_")}
+    db.conversations.update_one({"_id": conversation["_id"]}, {"$set": {**rest, "updated_at": now}, "$push": {"messages": msg}})
+    return reply["text"]
+
+
 _CARRY_ON = re.compile(r"^\W*(or|and|but|also|plus|i mean)\b", re.I)
 _REFERS = re.compile(r"\b(he|she|they|him|her|them|his|hers|their|it|that one)\b", re.I)
 _REFERRED = re.compile(r"\b(he|she|they|him|her|them|his|hers|their|who|someone|somebody|person|guy|it)\b", re.I)
@@ -631,6 +670,9 @@ class _Turn:
         if trap:
             return trap
         r = self.price_outside()
+        if r:
+            return r
+        r = self.price_book_reply()
         if r:
             return r
         intent, score, by = classify(self.text, self.vec)
@@ -1511,6 +1553,9 @@ class _Turn:
         return _reply(text, "fact", sources=keys)
 
     def price_fact(self):
+        r = self.price_book_reply(force=True)
+        if r:
+            return r
         svc = _service_in(self.text)
         ranges = self.fields.get("price_ranges") or {}
         offer = self.fill(" Would you like a {v_quote}?")
@@ -1528,6 +1573,67 @@ class _Turn:
         self.state["offer"] = "quote"
         text = self.fill(entry["answer"])
         return self.fact_reply(text if text.endswith("?") else text + offer, [])
+
+    def price_job(self, line):
+        """How to say what a price line is for: "replacing slipped tiles", "chimney repointing", "a new roof"."""
+        if str(line.get("id", "")).startswith("r_") and line.get("service") in pack.SERVICES:
+            return pack._say(line["service"])                 # an older one-per-service range: the service's own words
+        job = (line.get("job") or "").strip()
+        first, _, rest = job.partition(" ")
+        verb = _GERUND.get(first.lower())
+        if verb:
+            return f"{verb} {rest}".strip().lower() if not any(w.isupper() and len(w) > 1 for w in rest.split()) else f"{verb} {rest}".strip()
+        low = job[:1].lower() + job[1:] if not job[:2].isupper() else job
+        return ("a " + low) if first.lower() == "new" and not low.endswith("s") else low
+
+    def price_book_reply(self, force=False):
+        """A price for a specific job, from the business's price book (app/pricing.py). The words come from the
+        owner's line, never from the AI. A line is never stretched to fit: a per-job price isn't given as a price per
+        square metre, and a price for a semi isn't given as the price for a bungalow. Nothing in the book for the job
+        asked about: no figure, an offer of a quote, and the question is logged so the owner can add a price."""
+        t = self.text
+        if (not force and not _PRICE_ASK.search(t)) or _PRICE_NOT.search(t) or _INCLUDES.search(t) or understand.other_trade(t):
+            return None
+        book, svc = pricing.lines(self.fields), _service_in(t)
+        line, score = pricing.find(self.tenant["_id"], book, t, self.vec, service=svc) if book else (None, 0.0)
+        offer = " " + self.fill("Would you like me to arrange a {v_quote}?")
+        if svc:
+            self.state["price_svc"] = svc
+        if line is None:
+            offered = self.fields.get("services_offered") or []
+            if not svc and score < pricing.MAYBE and not pricing.TRADE.search(t):
+                return None                                 # not clearly a job this business does: the usual handling
+            if svc and offered and svc not in offered:
+                return None                                 # a service they don't offer: answered as such elsewhere
+            self.log_unanswered(fact_topic="price")         # shows in the owner's price book: "Callers asked about..."
+            self.state["offer"] = "quote"
+            return self.fact_reply("That one's priced individually, so the team will give you an exact figure once "
+                                   "they've seen the job." + offer, [])
+        region = self.region
+        asked_unit, asked_prop = pricing.unit_asked(t), pricing.property_asked(t)
+        group = pricing.same_job(book, line)
+        if asked_prop:
+            exact = next((l for l in group if pricing.property_of(l) == asked_prop), None)
+            if exact:
+                line, group = exact, [exact]
+        say, price = self.price_job(line), (lambda l: pricing.price_text(l, region) + pricing.per(l))
+        for_prop = pricing.for_property
+        lead = f"As a guide, the price for {say} is usually"
+        if asked_unit and asked_unit != (line.get("unit") or "job"):
+            text = (f"We don't price {say} {pricing.UNITS[asked_unit][0]}. As a guide, it's usually "
+                    f"{price(line)}{for_prop(line)}.")
+        elif len(group) > 1 and not asked_prop:
+            text = f"{lead} " + pack.join_list([price(l) + for_prop(l) for l in group[:3]]) + "."
+        elif asked_prop and pricing.property_of(line) and pricing.property_of(line) != asked_prop:
+            text = (f"{lead} {price(line)}{for_prop(line)}. For a {pricing.SAY_PROPERTY.get(asked_prop, asked_prop)}, "
+                    "the team will confirm the price once they've seen it.")
+        else:
+            note = line.get("note") if not pricing.legacy(line) else ""
+            text = f"{lead} {price(line)}{for_prop(line)}" + (f", {note[:1].lower() + note[1:]}" if note else "") + "."
+        if "team will confirm" not in text:
+            text += " The final price is confirmed once the team has seen the property."
+        self.state["offer"] = "quote"
+        return self.fact_reply(text + offer, [f"price_book.{l['id']}" for l in group[:3]])
 
     def price_outside(self):
         """The customer names a price or budget outside the owner's range for that service: don't haggle,
@@ -2121,6 +2227,8 @@ class _Turn:
                 actions.append({"type": "booked", "booking_id": st["booking_id"], "when": lead.get("appointment")})
                 text = (f"{thanks} You're booked in for {lead.get('appointment')}. "
                         + (f"The team will call you on {phone} if anything changes." if phone else "See you then."))
+            elif lead.get("callback"):              # after ringing the team: the promise we made, said again
+                text = f"{thanks} I've passed your details on, and one of our experts will call you back {lead['callback']}."
             else:
                 email = lead.get("email") if lead.get("email") not in (None, "not given", "not sure") else None
                 if phone in ("not given", "not sure"):
@@ -2465,6 +2573,8 @@ def _summary(lead, urgency, region):
         parts.append(f"insurance: {lead['insurance']}")
     if lead.get("preferred_time") and lead["preferred_time"] != "not sure":
         parts.append(f"preferred: {lead['preferred_time']}")
+    if lead.get("callback"):
+        parts.append(f"call back promised {lead['callback']}")
     who = " ".join(x for x in [lead.get("name"), lead.get("phone")] if x and x != "not sure")
     if who:
         parts.append(who)

@@ -141,6 +141,26 @@ def match_all(text):
 _cache = {"version": None, "items": None, "vecs": None}
 
 
+# Wording we've since improved. A saved answer still word for word one of these was never customised, so it
+# follows the current default; anything the platform admin rewrote is left alone.
+RETIRED = {
+    "memory": ["I don't remember earlier conversations, but if you leave your details now, the team will have them."],
+    "capabilities": ["I can answer questions about {business_name}'s services, prices and areas, take your details "
+                     "for a quote, book a visit, or get the team to call you."],
+}
+
+
+def _same(a, b):
+    return re.sub(r"[^a-z0-9{}]", "", str(a).lower()) == re.sub(r"[^a-z0-9{}]", "", str(b).lower())
+
+
+def _upgrade(item):
+    key, now = item.get("key"), next((d for d in DEFAULT_ITEMS if d["key"] == item.get("key")), None)
+    if now and any(_same(item.get("answer"), old) for old in RETIRED.get(key, [])):
+        return {**item, "answer": now["answer"]}
+    return item
+
+
 def _fresh(item):
     out = {"label": "", "asks": [], "answer": "", "source": "platform", "required": False, "default": "", "hint": "", "choices": [],
            "on": True, "custom": item.get("key") not in DEFAULT_KEYS}
@@ -154,7 +174,7 @@ def policy():
     """-> {"items": [...], "updated_at"}: the saved rules, or the defaults."""
     doc = db.platform_settings.find_one({"_id": "identity"}) or {}
     items = doc.get("items") or DEFAULT_ITEMS
-    return {"items": [_fresh(i) for i in items], "updated_at": doc.get("updated_at")}
+    return {"items": [_fresh(_upgrade(i)) for i in items], "updated_at": doc.get("updated_at")}
 
 
 def _clean_item(raw, seen):

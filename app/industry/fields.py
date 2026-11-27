@@ -48,6 +48,7 @@ PROFILE_FIELDS = {
     "free_estimate":         ("Free quotes / estimates", "bool", True, ""),
     "callout_fee":           ("Call-out / inspection fee", "text", True, ""),
     "price_ranges":          ("Price ranges", "map", True, "A minimum and maximum for each service you offer"),
+    "price_book":            ("Prices", "book", True, "A guide price for each job you do, as you'd quote it on the phone"),
     "quote_process":         ("How quotes work", "text", False, "Visit, photos, how long it takes"),
     "deposit":               ("Deposit", "text", True, ""),
     "lead_time":             ("Typical wait before a job starts", "text", True, ""),
@@ -68,6 +69,8 @@ PROFILE_FIELDS = {
 # Where the business works, as the website scraper found it. Only the platform admin sees these (the business's
 # panel in the platform dashboard), to understand the business. The owner is never asked to confirm them and the
 # assistant never answers from them: it takes the caller's address and the team decides whether they can go.
+# Kept in step with the price book (app/pricing.py ranges_from) for what still reads it; the owner edits the book.
+DERIVED_FIELDS = ("price_ranges",)
 AREA_FIELDS = ("base_location", "service_area", "areas_excluded", "service_radius", "outside_area_action", "outside_area_policy")
 
 # US wording for the owner's screen (label, help); PROFILE_FIELDS holds the UK wording

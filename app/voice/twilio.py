@@ -3,13 +3,22 @@
     caller -> Twilio number -> POST /api/twilio/voice (signed) -> TwiML <Connect><Stream>
            -> WS /api/twilio/stream/{tenant}: 8 kHz mu-law frames <-> the live-call pipeline in app/voice/call.py
               (VAD -> Parakeet STT -> brain, channel "phone" -> Kokoro TTS -> mu-law back)
-    forward -> REST: update the live call with <Say> + <Dial timeout> to the forwarding number
-            -> POST /api/twilio/dial-status: answered = done; no answer = voicemail (<Record>)
+    forward -> REST: update the live call with <Say> + <Dial timeout> to the first number of the ring plan
+            -> (call screening) the team member hears who's calling and presses 1 to take it (/api/twilio/whisper),
+               so a personal voicemail never "answers" the customer
+            -> POST /api/twilio/dial-status: answered = done; otherwise the next number / round of the ring plan,
+               and when nobody is free: back to the assistant, which promises a call back within office hours and
+               takes the details (or voicemail, if the business prefers)
             -> POST /api/twilio/recording: the voicemail link goes to the owner
+    missed calls -> the business's own number forwards unanswered calls here; the assistant opens with
+               "Sorry we missed you" (ForwardedFrom, or every call when the business says so)
     widget "Call me now" -> REST: ring the team first, then <Dial> the customer's number from the chat
 
 Every webhook is checked against X-Twilio-Signature (HMAC-SHA1 of the URL + sorted POST params with the
 auth token); the media stream carries a short-lived HMAC token instead (WebSockets aren't signed the same way).
+
+The Twilio account: the platform admin's (Platform -> Phone calls, stored with the auth token encrypted), else
+TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN from the server's .env.
 """
 import asyncio
 import base64
@@ -30,7 +39,7 @@ from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
 from .. import config, db, handover, notify, security
-from . import audio_cache, call as live, tts
+from . import audio_cache, call as live, phone, tts
 
 router = APIRouter()
 
@@ -43,18 +52,70 @@ VOICEMAIL_S = 120
 NOT_IN_SERVICE = "Sorry, this number isn't taking calls right now. Please try again later."
 BUSY = "We're very busy right now. Please leave your name, number and a short message after the tone."
 NO_ANSWER = "Sorry, nobody could answer just now. Please leave your name, number and a short message after the tone."
+STILL_TRYING = "Thanks for holding. I'm still trying to reach someone for you."
+NEXT_PERSON = "Let me try someone else on the team."
+MISSED_GREETING = ("Thanks for calling {business_name}, and sorry we couldn't get to the phone. I'm the virtual assistant, "
+                   "and I can help with most things or take your details for the team. How can I help?")
+FLOW_DEFAULT = {"ring_numbers": [], "ring_mode": "in_turn", "ring_seconds": 20, "rounds": 2, "screening": True,
+                "fallback": "ai_callback", "callback_within_minutes": 60, "callback_promise": "",
+                "missed_calls": False, "business_number": "", "missed_greeting": ""}
 VOICEMAIL_THANKS = "Thanks, we've got your message and will call you back. Goodbye."
 
 
 # ---------- settings ----------
 
+_creds = {"at": 0.0, "v": None}
+
+
+def _fernet():
+    from cryptography.fernet import Fernet
+    from .. import security
+    return Fernet(base64.urlsafe_b64encode(hashlib.sha256(security._master() + b"|twilio").digest()))
+
+
+def seal(secret):
+    return _fernet().encrypt(secret.encode()).decode()
+
+
+def _unseal(sealed):
+    if not sealed:
+        return None
+    try:
+        return _fernet().decrypt(sealed.encode()).decode()
+    except Exception:            # another machine's secret (SESSION_SECRET differs): fall back to .env
+        return None
+
+
+def creds():
+    """(account_sid, auth_token): the platform admin's saved account, else the server's .env. Cached 30 s."""
+    if _creds["v"] is None or time.time() - _creds["at"] > 30:
+        doc = db.platform_settings.find_one({"_id": "twilio"}) or {}
+        sid, token = doc.get("account_sid"), _unseal(doc.get("auth_token_sealed"))
+        _creds.update(at=time.time(), v=(sid, token) if sid and token else (config.TWILIO_ACCOUNT_SID, config.TWILIO_AUTH_TOKEN))
+    return _creds["v"]
+
+
+def forget_creds():
+    _creds.update(at=0.0, v=None)
+
+
 def configured():
-    return bool(config.TWILIO_ACCOUNT_SID and config.TWILIO_AUTH_TOKEN)
+    sid, token = creds()
+    return bool(sid and token)
 
 
 def settings(tenant):
     t = tenant.get("telephony") or {}
     return {"provider": "twilio", "phone_number": t.get("phone_number"), "enabled": bool(t.get("enabled"))}
+
+
+def flow(tenant):
+    """The business's call handling: who to ring and how, and what happens when nobody answers."""
+    saved = (tenant.get("telephony") or {}).get("flow") or {}
+    out = {**FLOW_DEFAULT, **{k: v for k, v in saved.items() if k in FLOW_DEFAULT}}
+    if "ring_seconds" not in saved:           # older setting on the Call forwarding page
+        out["ring_seconds"] = int((tenant.get("forwarding") or {}).get("no_answer_seconds") or 20)
+    return out
 
 
 def ready(tenant):
@@ -72,7 +133,7 @@ def public_url(path, **query):
 
 def signature(url, params):
     data = url + "".join(f"{k}{v}" for k, v in sorted(params.items()))
-    mac = hmac.new(config.TWILIO_AUTH_TOKEN.encode(), data.encode(), hashlib.sha1).digest()
+    mac = hmac.new(creds()[1].encode(), data.encode(), hashlib.sha1).digest()
     return base64.b64encode(mac).decode()
 
 
@@ -94,7 +155,7 @@ async def verified_form(request: Request):
 
 def stream_token(tenant_id, call_sid, exp=None):
     exp = exp or int(time.time()) + TOKEN_S
-    mac = hmac.new(config.TWILIO_AUTH_TOKEN.encode(), f"{tenant_id}|{call_sid}|{exp}".encode(), hashlib.sha256)
+    mac = hmac.new(creds()[1].encode(), f"{tenant_id}|{call_sid}|{exp}".encode(), hashlib.sha256)
     return f"{exp}.{mac.hexdigest()[:40]}"
 
 
@@ -108,17 +169,19 @@ def check_stream_token(tenant_id, call_sid, token):
 
 def link_token(*parts):
     """Signs our own callback query strings (tenant, conversation) so they can't be swapped."""
-    return hmac.new(config.TWILIO_AUTH_TOKEN.encode(), "|".join(map(str, parts)).encode(),
-                    hashlib.sha256).hexdigest()[:24]
+    return hmac.new(creds()[1].encode(), "|".join(map(str, parts)).encode(), hashlib.sha256).hexdigest()[:24]
 
 
 # ---------- REST ----------
 
-def _api(path, data):
-    """POST to the Twilio REST API. -> JSON dict or None (errors are logged without secrets)."""
+def _api(path, data=None, method="POST", account=None):
+    """Call the Twilio REST API. -> JSON dict or None (errors are logged without secrets). account: (sid, token)
+    to use instead of the saved one (testing new details before saving them)."""
+    sid, token = account or creds()
     try:
-        with httpx.Client(timeout=10, auth=(config.TWILIO_ACCOUNT_SID, config.TWILIO_AUTH_TOKEN)) as c:
-            r = c.post(f"{API}/Accounts/{config.TWILIO_ACCOUNT_SID}{path}", data=data)
+        with httpx.Client(timeout=10, auth=(sid, token)) as c:
+            r = c.request(method, f"{API}/Accounts/{sid}{path}", data=data if method == "POST" else None,
+                          params=data if method == "GET" else None)
         if r.status_code >= 400:
             print(f"[twilio] {path.split('/')[1]} failed: HTTP {r.status_code} {r.text[:200]}")
             return None
@@ -126,6 +189,44 @@ def _api(path, data):
     except (httpx.HTTPError, ValueError) as e:
         print(f"[twilio] {path.split('/')[1]} failed: {type(e).__name__}")
         return None
+
+
+def list_numbers(account=None):
+    """The phone numbers in the Twilio account: [{sid, number, name, voice_url}], or None if Twilio refused."""
+    res = _api("/IncomingPhoneNumbers.json", {"PageSize": 200}, method="GET", account=account)
+    if res is None:
+        return None
+    return [{"sid": n.get("sid"), "number": n.get("phone_number"), "name": n.get("friendly_name"),
+             "voice_url": n.get("voice_url") or ""} for n in res.get("incoming_phone_numbers") or []]
+
+
+def check_account(sid, token):
+    """-> (ok, account name or Twilio's reason). Used before saving new details."""
+    try:
+        with httpx.Client(timeout=10, auth=(sid, token)) as c:
+            r = c.get(f"{API}/Accounts/{sid}.json")
+    except httpx.HTTPError as e:
+        return False, f"Couldn't reach Twilio ({type(e).__name__})"
+    if r.status_code == 401:
+        return False, "Twilio didn't accept that Account SID and Auth Token"
+    if r.status_code >= 400:
+        return False, f"Twilio said HTTP {r.status_code}"
+    body = r.json()
+    if body.get("status") != "active":
+        return False, f"That Twilio account is {body.get('status') or 'not active'}"
+    return True, body.get("friendly_name") or sid
+
+
+def connect_number(tenant):
+    """Point the business's Twilio number at this server (voice webhook and status callback). -> True if done."""
+    number = settings(tenant).get("phone_number")
+    match = next((n for n in (list_numbers() or []) if n["number"] == number), None)
+    if not match:
+        return False
+    res = _api(f"/IncomingPhoneNumbers/{match['sid']}.json", {
+        "VoiceUrl": public_url("/api/twilio/voice"), "VoiceMethod": "POST",
+        "StatusCallback": public_url("/api/twilio/status"), "StatusCallbackMethod": "POST"})
+    return res is not None
 
 
 def twiml(*verbs):
@@ -148,15 +249,65 @@ def voicemail(tenant, conv_id, text):
                                     f'method="POST"/>', say(VOICEMAIL_THANKS, tenant), "<Hangup/>")
 
 
-def transfer(tenant, conv, call_sid, to, no_answer_s, text="Please hold."):
-    """Swap the live call's TwiML for a <Dial> to the team. -> True if Twilio accepted it."""
-    s = settings(tenant)
-    action = public_url("/api/twilio/dial-status", tenant=tenant["_id"], conv=conv["_id"],
-                        sig=link_token(tenant["_id"], conv["_id"]))
-    body = twiml(say(text, tenant),
-                 f'<Dial timeout="{int(no_answer_s)}" callerId={quoteattr(s["phone_number"] or "")} '
-                 f'action={quoteattr(action)} method="POST"><Number>{escape(to)}</Number></Dial>')
-    return _api(f"/Calls/{call_sid}.json", {"Twiml": body}) is not None
+# ---------- the ring plan: who to ring, how, and what happens when nobody answers ----------
+
+def ring_plan(tenant, first):
+    """-> the numbers to ring, in order: the forwarding rule's number first, then the business's backups. Never the
+    assistant's own number, nor the business number that forwards its missed calls here: either would ring straight
+    back into this call."""
+    f, region = flow(tenant), tenant.get("region") or "uk"
+    blocked = {settings(tenant).get("phone_number")}
+    if f["missed_calls"] and f["business_number"]:
+        blocked.add(handover.dial_number(f["business_number"], region))
+    out = []
+    for n in [first] + list(f["ring_numbers"] or []):
+        d = handover.dial_number(n, region) if n else None
+        if d and d not in blocked and d not in out:
+            out.append(d)
+    return out
+
+
+def attempts(tenant, plan):
+    """How many times the plan rings: each number once per round, or everyone together once per round."""
+    f = flow(tenant)
+    rounds = max(1, min(3, int(f["rounds"] or 1)))
+    return rounds if f["ring_mode"] == "all_at_once" else rounds * max(1, len(plan))
+
+
+def dial_twiml(tenant, conv_id, call_sid, plan, attempt, lead_in):
+    """Attempt `attempt` of the plan: <Say> then <Dial> (one number, or all of them at once), with call screening."""
+    f, s, tid = flow(tenant), settings(tenant), tenant["_id"]
+    numbers = plan if f["ring_mode"] == "all_at_once" else [plan[attempt % len(plan)]]
+    action = public_url("/api/twilio/dial-status", tenant=tid, conv=conv_id, n=attempt, sig=link_token(tid, conv_id, attempt))
+    screen = ""
+    if f["screening"]:
+        url = public_url("/api/twilio/whisper", tenant=tid, conv=conv_id, parent=call_sid, n=attempt,
+                         sig=link_token(tid, conv_id, call_sid, attempt))
+        screen = f" url={quoteattr(url)} method=\"POST\""
+    secs = max(5, min(60, int(f["ring_seconds"] or 20)))
+    return twiml(say(lead_in, tenant) if lead_in else "",
+                 f'<Dial timeout="{secs}" callerId={quoteattr(s["phone_number"] or "")} action={quoteattr(action)} method="POST">'
+                 + "".join(f"<Number{screen}>{escape(n)}</Number>" for n in numbers) + "</Dial>")
+
+
+def transfer(tenant, conv, call_sid, to, no_answer_s=None, text="Please hold."):
+    """Swap the live call's TwiML for the first ring of the plan. -> True if Twilio accepted it. (no_answer_s: the
+    forwarding rule's ring time, kept for older callers; the business's ring plan now sets it.)"""
+    plan = ring_plan(tenant, to)
+    if not plan:
+        return False
+    db.calls.update_one({"call_sid": call_sid, "tenant_id": tenant["_id"]},
+                        {"$set": {"ring_plan": plan, "dial_accepted": None}})
+    return _api(f"/Calls/{call_sid}.json", {"Twiml": dial_twiml(tenant, conv["_id"], call_sid, plan, 0, text)}) is not None
+
+
+def resume_twiml(tenant, conv_id, call_sid, caller):
+    """Nobody on the team could take it: reconnect the caller to the assistant, on the same conversation."""
+    stream = public_url(f"/api/twilio/stream/{tenant['_id']}").replace("https://", "wss://").replace("http://", "ws://")
+    params = {"token": stream_token(tenant["_id"], call_sid), "from": caller or "", "conv": conv_id, "resume": "no_answer"}
+    return twiml("<Connect><Stream url=" + quoteattr(stream) + ">"
+                 + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
+                 + "</Stream></Connect>", "<Hangup/>")
 
 
 def bridge(tenant, conv, team_number, customer_number):
@@ -248,10 +399,29 @@ def ulaw_for_url(url):
 class PhoneCall(live.Call):
     """The browser call's turn-taking, brain and TTS, speaking Twilio Media Streams instead."""
 
-    def __init__(self, ws, tenant, conv, stream_sid, call_sid, max_s):
+    def __init__(self, ws, tenant, conv, stream_sid, call_sid, max_s, opening=None):
         super().__init__(ws, tenant, conv)
         self.stream_sid, self.call_sid, self.max_s = stream_sid, call_sid, max_s
         self.prev, self.channel = 0.0, "phone"
+        self.opening = opening          # None: the usual greeting; "missed": sorry we missed you; "no_answer": back from ringing
+
+    async def greet(self):
+        if not self.opening:
+            return await super().greet()
+        if self.opening == "no_answer":   # the brain says it and starts taking details (saved by the brain)
+            from ..brain import forwarding
+            from ..brain.respond import resume_after_no_answer
+            promise = await run_in_threadpool(forwarding.callback_promise, self.tenant, None, flow(self.tenant))
+            text = await run_in_threadpool(resume_after_no_answer, self.tenant, self.conv, promise)
+        else:
+            fields = await run_in_threadpool(audio_cache._fields, self.tenant)
+            biz = fields.get("business_name") or self.tenant.get("name") or "us"
+            text = (flow(self.tenant)["missed_greeting"] or MISSED_GREETING).replace("{business_name}", biz)
+            self.conv.setdefault("messages", []).append({"role": "agent", "text": text, "path": "greeting", "at": db.now()})
+        await self.send({"type": "agent", "text": text, "path": "greeting", "actions": []})
+        parts = [x for x in tts._SENTENCE.split(text) if x.strip()]
+        for i, sentence in enumerate(parts):
+            await self.play(await self.audio_url(sentence), None, last=i == len(parts) - 1)
 
     async def _twilio(self, obj):
         try:
@@ -309,11 +479,13 @@ class PhoneCall(live.Call):
             self.finish("disconnect")
 
     async def forward(self, action, turn):
-        """Real transfer: the brain's line plays, then Twilio dials the team (voicemail if no answer)."""
+        """Real transfer: the brain's line plays, then Twilio rings the team (the ring plan, then back to the assistant
+        or voicemail). Once the team has been tried on this call, a second request becomes a call back instead."""
         to = handover.dial_number(action.get("to"), self.tenant.get("region") or "uk")
         await self.wait_played()
-        ok = bool(to) and await run_in_threadpool(transfer, self.tenant, self.conv, self.call_sid, to,
-                                                  action.get("no_answer_seconds") or 20)
+        tried = (self.conv.get("state") or {}).get("rang_team")
+        ok = bool(to) and not tried and await run_in_threadpool(transfer, self.tenant, self.conv, self.call_sid, to,
+                                                                action.get("no_answer_seconds") or 20)
         if ok:
             self.forwarded = True
             await run_in_threadpool(_mark_forward, self.tenant, self.conv, to)
@@ -349,6 +521,14 @@ def _limits(tenant):
     return None
 
 
+def _resumed(tenant, call_sid, custom):
+    """-> (conversation, call id) for a call coming back from ringing the team, or None. The conversation must be
+    the one this very call (call_sid, inside the signed stream token) was on."""
+    doc = db.calls.find_one({"tenant_id": tenant["_id"], "call_sid": call_sid, "conversation_id": custom.get("conv")})
+    conv = doc and db.conversations.find_one({"_id": doc["conversation_id"], "tenant_id": tenant["_id"]})
+    return (conv, doc["_id"], doc.get("started_at") or db.now()) if conv else None
+
+
 def _phone_conversation(tenant, caller):
     from ..brain.respond import new_conversation, valid_phone
     conv = new_conversation(tenant, "phone", f"tel:{caller}"[:100])
@@ -374,14 +554,18 @@ async def voice_webhook(request: Request):
         return _xml(voicemail(tenant, conv["_id"], BUSY))
     stream = public_url(f"/api/twilio/stream/{tenant['_id']}").replace("https://", "wss://").replace("http://", "ws://")
     params = {"token": stream_token(tenant["_id"], call_sid), "from": p.get("From", "")}
+    if flow(tenant)["missed_calls"] or p.get("ForwardedFrom"):   # their own line forwarded it: nobody picked up
+        params["opening"] = "missed"
     return _xml(twiml(f"<Connect><Stream url={quoteattr(stream)}>"
                       + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
                       + "</Stream></Connect>", "<Hangup/>"))
 
 
-def _check_link(p, request):
-    tid, conv_id = request.query_params.get("tenant", ""), request.query_params.get("conv", "")
-    if not hmac.compare_digest(request.query_params.get("sig", ""), link_token(tid, conv_id)):
+def _check_link(p, request, *more):
+    """Our own signed callback links: tenant, conversation, and any `more` query values, in order."""
+    q = request.query_params
+    tid, conv_id = q.get("tenant", ""), q.get("conv", "")
+    if not hmac.compare_digest(q.get("sig", ""), link_token(tid, conv_id, *[q.get(k, "") for k in more])):
         raise HTTPException(403, "Invalid link")
     tenant = db.tenants.find_one({"_id": tid})
     if not tenant:
@@ -391,21 +575,63 @@ def _check_link(p, request):
 
 @router.post("/api/twilio/dial-status")
 async def dial_status(request: Request):
-    """<Dial action>: answered -> hang up after; no answer / busy / failed -> voicemail."""
+    """<Dial action>: answered (and accepted, with call screening) -> hang up after. Otherwise the next ring of the
+    plan ("Still trying to reach someone for you"); when it's done, back to the assistant for a call back, or voicemail."""
     p = await verified_form(request)
-    tenant, conv_id = _check_link(p, request)
-    status = p.get("DialCallStatus", "")
-    answered = status in ("completed", "answered")
+    attempt = request.query_params.get("n")
+    tenant, conv_id = _check_link(p, request, "n") if attempt is not None else _check_link(p, request)
+    n = int(attempt or 0)
+    status, call_sid = p.get("DialCallStatus", ""), p.get("CallSid", "")
+    f = flow(tenant)
+    doc = db.calls.find_one({"tenant_id": tenant["_id"], "call_sid": call_sid}) or {}
+    answered = status in ("completed", "answered") and (not f["screening"] or attempt is None or doc.get("dial_accepted") == n)
     latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conv_id}, sort=[("at", -1)])
     if latest:
         db.forward_events.update_one({"_id": latest["_id"]}, {"$set": {
-            "dial_status": status, "decision": "forward" if answered else "message"}})
-    db.calls.update_one({"tenant_id": tenant["_id"], "call_sid": p.get("CallSid")},
-                        {"$set": {"forwarded": answered, "dial_status": status}})
+            "dial_status": status if answered or status != "completed" else "not accepted", "attempts": n + 1,
+            "decision": "forward" if answered else "message"}})
+    db.calls.update_one({"tenant_id": tenant["_id"], "call_sid": call_sid},
+                        {"$set": {"forwarded": answered, "dial_status": status, "dial_attempts": n + 1}})
     if answered:
         return _xml(twiml("<Hangup/>"))
-    db.conversations.update_one({"_id": conv_id}, {"$set": {"outcome": "message"}})
+    plan = doc.get("ring_plan") or []
+    if plan and n + 1 < attempts(tenant, plan):
+        new_round = f["ring_mode"] == "all_at_once" or (n + 1) % len(plan) == 0
+        return _xml(dial_twiml(tenant, conv_id, call_sid, plan, n + 1, STILL_TRYING if new_round else NEXT_PERSON))
+    db.conversations.update_one({"_id": conv_id, "tenant_id": tenant["_id"]},
+                                {"$set": {"outcome": "message", "state.rang_team": True}})
+    if f["fallback"] == "ai_callback" and doc and not _limits(tenant):
+        return _xml(resume_twiml(tenant, conv_id, call_sid, doc.get("from") or p.get("From", "")))
     return _xml(voicemail(tenant, conv_id, NO_ANSWER))
+
+
+@router.post("/api/twilio/whisper")
+async def whisper(request: Request):
+    """Call screening, heard by the team member who picked up: who it is and "press 1 to take the call". Without
+    a 1 (their voicemail answered, or they're busy) the leg hangs up and the next number is tried."""
+    p = await verified_form(request)
+    tenant, conv_id = _check_link(p, request, "parent", "n")
+    conv = db.conversations.find_one({"_id": conv_id, "tenant_id": tenant["_id"]}) or {}
+    q = request.query_params
+    accept = public_url("/api/twilio/whisper-accept", tenant=tenant["_id"], conv=conv_id, parent=q.get("parent"), n=q.get("n"),
+                        sig=link_token(tenant["_id"], conv_id, q.get("parent"), q.get("n")))
+    summary = phone.whisper_summary(conv).rstrip(".")
+    return _xml(twiml(f'<Gather numDigits="1" timeout="8" action={quoteattr(accept)} method="POST">',
+                      say(f"A caller from your assistant is waiting. {summary}. Press 1 to take the call.", tenant),
+                      "</Gather>", say("No problem, I'll try someone else.", tenant), "<Hangup/>"))
+
+
+@router.post("/api/twilio/whisper-accept")
+async def whisper_accept(request: Request):
+    """1 = take the call: noted on the call (dial-status checks it), and the empty reply connects them."""
+    p = await verified_form(request)
+    tenant, conv_id = _check_link(p, request, "parent", "n")
+    q = request.query_params
+    if p.get("Digits") == "1":
+        db.calls.update_one({"tenant_id": tenant["_id"], "call_sid": q.get("parent")},
+                            {"$set": {"dial_accepted": int(q.get("n") or 0), "accepted_by": p.get("To") or p.get("Called")}})
+        return _xml(twiml(say("Connecting you now.", tenant)))
+    return _xml(twiml(say("No problem, I'll try someone else.", tenant), "<Hangup/>"))
 
 
 @router.post("/api/twilio/recording")
@@ -476,15 +702,21 @@ async def media_stream(ws: WebSocket, tenant_id: str):
         live._active -= 1
         return await ws.close(code=4403)
     live._by_tenant[tenant_id] = live._by_tenant.get(tenant_id, 0) + 1
-    started_at, call, call_id = db.now(), None, None
+    started_at, call, call_id, resumed, first_started = db.now(), None, None, None, None
     try:
-        conv = await run_in_threadpool(_phone_conversation, tenant, custom.get("from", ""))
-        call_id = await run_in_threadpool(live._start_call_doc, conv, conv["visitor_id"], started_at)
-        db.calls.update_one({"_id": call_id}, {"$set": {"channel": "phone", "call_sid": call_sid,
-                                                        "from": custom.get("from") or None}})
+        resumed = await run_in_threadpool(_resumed, tenant, call_sid, custom) if custom.get("resume") else None
+        if resumed:                       # back from ringing the team: same conversation, same entry on the Calls page
+            conv, call_id, first_started = resumed
+            db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": None, "end_reason": None}})
+        else:
+            conv = await run_in_threadpool(_phone_conversation, tenant, custom.get("from", ""))
+            call_id = await run_in_threadpool(live._start_call_doc, conv, conv["visitor_id"], started_at)
+            db.calls.update_one({"_id": call_id}, {"$set": {"channel": "phone", "call_sid": call_sid,
+                                                            "from": custom.get("from") or None}})
         await run_in_threadpool(live._silero_session)
         live._tts_executor()
-        call = PhoneCall(ws, tenant, conv, stream_sid, call_sid, max_s)
+        opening = "no_answer" if resumed else ("missed" if custom.get("opening") == "missed" else None)
+        call = PhoneCall(ws, tenant, conv, stream_sid, call_sid, max_s, opening)
         tasks = live.supervise(call, (call.receiver, call.worker, call.watchdog))
         await call.greet()
         try:
@@ -498,8 +730,8 @@ async def media_stream(ws: WebSocket, tenant_id: str):
         live._by_tenant[tenant_id] = max(0, live._by_tenant.get(tenant_id, 1) - 1)
         await run_in_threadpool(security.release_call, tenant_id, lease)
         security.add_call_seconds(tenant_id, (db.now() - started_at).total_seconds())
-        if call:
-            await run_in_threadpool(live._log_call, call_id, call, started_at)
+        if call:   # a resumed call is logged from when it first rang (minutes above count only this part)
+            await run_in_threadpool(live._log_call, call_id, call, first_started if resumed else started_at)
         elif call_id:
             db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": db.now(), "end_reason": "error"}})
         try:

@@ -7,6 +7,7 @@ from .. import db
 from ..industry import roofing_guttering as pack
 from .bank import profile_fields
 
+_LONG = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 _DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 _DEFAULT_HOURS = {d: [(9 * 60, 17 * 60)] for d in range(5)}
 _DAY_RE = r"(mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)[a-z]*"
@@ -86,6 +87,38 @@ def in_office_hours(tenant, fields, at=None):
     local = (at or datetime.now(tenant_tz(tenant))).astimezone(tenant_tz(tenant))
     mins = local.hour * 60 + local.minute
     return any(s <= mins < e for s, e in hours.get(local.weekday(), []))
+
+
+def callback_promise(tenant, fields=None, flow=None, at=None):
+    """When the team will call back, as the assistant says it: "within the hour" in office hours, else when they
+    next open ("first thing tomorrow, from 8am", "on Monday from 9am"). The business's own wording wins."""
+    flow = flow or {}
+    if (flow.get("callback_promise") or "").strip():
+        return flow["callback_promise"].strip().rstrip(".")
+    fields = fields if fields is not None else profile_fields(tenant["_id"])
+    hours = parse_hours(fields.get("office_hours")) or _DEFAULT_HOURS
+    tz = tenant_tz(tenant)
+    now = (at or datetime.now(tz)).astimezone(tz)
+    mins, day = now.hour * 60 + now.minute, now.weekday()
+    within = max(15, int(flow.get("callback_within_minutes") or 60))
+    for s, e in hours.get(day, []):
+        if s <= mins < e:
+            if mins + within <= e:
+                return "within the hour" if within == 60 else f"within {within // 60} hours" if within % 60 == 0 \
+                    else f"within {within} minutes"
+            if e - mins >= 15:
+                return f"before {_clock(e)} today"
+    for ahead in range(0, 8):                     # the next time they open
+        d = (day + ahead) % 7
+        for s, _e in sorted(hours.get(d, [])):
+            if ahead == 0 and s <= mins:
+                continue
+            if ahead == 0:
+                return f"later today, from {_clock(s)}"
+            if ahead == 1:
+                return f"first thing tomorrow, from {_clock(s)}" if s < 12 * 60 else f"tomorrow from {_clock(s)}"
+            return f"on {_LONG[d]} from {_clock(s)}"
+    return "as soon as they can"
 
 
 def _number(rules, fields, to):

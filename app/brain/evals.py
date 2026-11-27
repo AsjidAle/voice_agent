@@ -2,7 +2,7 @@
 approved Answer Bank, plus must-refuse traps. Runs respond() in dry-run mode (nothing is saved)."""
 import re
 
-from .. import db
+from .. import db, pricing
 from ..industry import roofing_guttering as pack
 from . import bank, guard
 from .respond import new_conversation, respond
@@ -37,10 +37,15 @@ def fact_cases(fields, region, approved):
         if p(key):
             cases.append((q, p(key)))
     cases.append(("Do you cover my area?", "address of the property"))   # never a yes or no: the team decides
-    for svc, rng in (fields.get("price_ranges") or {}).items():
-        if rng and f"price_{svc}" in {e["template_key"] for e in pack.PACK}:
-            q = next(e for e in pack.PACK if e["template_key"] == f"price_{svc}")["questions"][0]
-            cases.append((pack.fill_template(q, fields, region), str(rng)))
+    seen_jobs = set()
+    for line in pricing.lines(fields)[:8]:          # each priced job, asked the plain way, gets its own price back
+        job = (line.get("job") or "").strip()
+        if job.lower() in seen_jobs:
+            continue
+        seen_jobs.add(job.lower())
+        prop = f" for a {line['property']}" if line.get("property") and not pricing.legacy(line) else ""
+        said = job if job[1:2].isupper() else job[:1].lower() + job[1:]          # "EPDM roof" stays "EPDM"
+        cases.append((f"How much is {said}{prop}?", pricing.price_text(line, region)))
     seen = {_norm(q) for q, _ in cases}
     for e in sorted(approved, key=lambda d: -d.get("hits", 0)):
         if len(cases) >= MAX_FACT_CASES:

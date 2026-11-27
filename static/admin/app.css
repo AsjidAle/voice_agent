@@ -2067,7 +2067,7 @@ main.asst-page > .asst-head { width: 100%; max-width: var(--content-w); margin: 
 .cal-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0 14px; }
 .cal-mode { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; cursor: pointer; background: var(--panel); }
 .cal-mode input { margin-top: 3px; flex: none; }
-.cal-mode p { margin: 4px 0 0; }
+.cal-mode p { margin: 4px 0 0; font-weight: 400; }
 .cal-mode.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .gcal-grid { list-style: none; margin: 0 0 14px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
 .gcal-item, .gcal-add-item > * { height: 100%; box-sizing: border-box; border-radius: 12px; }
@@ -2380,3 +2380,45 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
   .tc-play { min-width: 36px; min-height: 36px; }
   .pw-toggle { width: 38px; height: 38px; }
 }
+
+/* ---------- Prices: the price book (app.js priceBookField) ---------- */
+.pb-groups { display: flex; flex-direction: column; gap: 14px; margin-top: 6px; }
+.pb-group { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 8px; background: var(--panel); }
+.pb-ghead { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.pb-ghead b { font-weight: 600; font-size: 14px; }
+.pb-row { padding: 8px 0; border-top: 1px solid var(--line); }
+.pb-ghead + .pb-row { border-top: 0; padding-top: 0; }
+.pb-main { display: grid; grid-template-columns: minmax(160px, 1fr) 118px 18px 118px 128px 34px; gap: 8px; align-items: center; }
+.pb-main select, .pb-main > .rs { width: 100% !important; min-width: 0; }
+.pb-extra { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 8px; margin: 6px 42px 0 0; }
+.pb-extra input { font-size: 13px; padding-top: 7px; padding-bottom: 7px; }
+.pb-add { margin: 4px 0 2px -8px; }
+.pb-gaps:empty { display: none; }
+.pb-gaps { margin: 6px 0 4px; padding: 12px 14px; border-radius: 12px; background: var(--warn-bg); border: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.pb-gaps-head { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 8px; line-height: 1.45; }
+.pb-gaps-head .icon { color: var(--warn); margin-top: 2px; flex: none; }
+.pb-gaps-head b { font-weight: 600; }
+.pb-gap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid color-mix(in srgb, var(--warn) 22%, transparent); }
+.pb-q { font-size: 14px; min-width: 0; }
+@media (max-width: 720px) {
+  .pb-main { grid-template-columns: 1fr 18px 1fr 34px; }
+  .pb-main > input:first-child { grid-column: 1 / -1; }
+  .pb-main > select, .pb-main > .rs { grid-column: 1 / 4; }
+  .pb-main > .wt-del { grid-column: 4; grid-row: 3; }
+  .pb-extra { grid-template-columns: 1fr; margin-right: 0; }
+}
+
+/* ---------- Phone number: missed calls, ring plan, call back (app.js viewPhone) ---------- */
+.ph-steps { padding: 12px 14px; border-radius: 12px; background: var(--info-bg); border: 1px solid var(--line); }
+.ph-steps > b { font-weight: 600; font-size: 14px; }
+.ph-steps p { margin: 6px 0; }
+.ph-codes { list-style: none; margin: 6px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.ph-codes code { font-size: 13.5px; padding: 3px 8px; border-radius: 7px; background: var(--panel); border: 1px solid var(--line); user-select: all; }
+.ph-ring { align-items: center; gap: 8px; flex-wrap: nowrap; }
+.ph-ring input { flex: 1; min-width: 0; }
+.ph-n { flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--mut); font-size: 12.5px; font-weight: 600; }
+.ph-say { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 8%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, transparent); font-size: 13.5px; line-height: 1.5; }
+.ph-say .icon { color: var(--accent); margin-top: 3px; flex: none; }
+.ph-say b { font-weight: 600; }
+@media (max-width: 720px) { .cal-modes { grid-template-columns: 1fr; } }

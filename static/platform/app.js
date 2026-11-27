@@ -370,6 +370,7 @@
 
   // ---------- icons (stroke, 24px grid) ----------
   var ICONS = {
+    phone: "M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2",
     home: "M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9",
     org: "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4",
     users: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8",
@@ -644,7 +645,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -1904,6 +1905,58 @@
   }
 
   // ---------- voice cloning & AI hardware engine ----------
+  /** Phone calls: the platform's Twilio account (saved encrypted; .env is the fallback) and its numbers, each given
+   *  to a business in one click (which also points the number's webhooks at this server). How each business's calls
+   *  are handled (ring plan, missed calls, call backs) is set by the business on its Phone number page. */
+  function viewPhoneCalls() {
+    var box = h("div", skForm(3));
+    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box));
+    api("GET", "/api/platform/twilio").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var sid = input("text", d.source === "saved" ? d.account_sid : "", { placeholder: "AC…", autocomplete: "off", spellcheck: false });
+      var tok = input("password", "", { placeholder: d.source === "saved" ? "Saved (" + d.token_hint + "). Leave empty to keep it" : "Auth Token", autocomplete: "new-password" });
+      var save = h("button.btn.primary", { type: "submit" }, d.source === "saved" ? "Check and save" : "Connect Twilio");
+      var status = d.configured
+        ? h("span.status-pill.ok", d.source === "saved" ? "Connected" + (d.account_name ? ": " + d.account_name : "") : "Using the server's .env keys")
+        : h("span.status-pill.muted", "Not connected");
+      box.appendChild(h("form.card.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(save, api("PUT", "/api/platform/twilio", { account_sid: sid.value.trim(), auth_token: tok.value.trim() }).then(function (d2) {
+          toast("Twilio connected"); draw(d2); }));
+      } },
+        h("div.spread", h("h2", "Twilio account"), status),
+        h("p.muted.small", "From the Twilio console's home page (Account Info). The token is checked with Twilio, stored encrypted, and never shown again."),
+        h("div.grid2", field("Account SID", sid), field("Auth Token", tok)),
+        h("div.row.end",
+          d.source === "saved" ? h("button.btn", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("PUT", "/api/platform/twilio", { account_sid: "", auth_token: "" }).then(function (d2) { toast("Removed"); draw(d2); }));
+          } }, "Remove") : null, save)));
+      if (!d.configured) return;
+      var nums = d.numbers;
+      var list = h("section.card.stack", h("h2", "Numbers"),
+        h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number), then give each to a business here. It's connected to this server straight away."));
+      if (nums === null) list.appendChild(h("p.bad-text.small", "Twilio didn't return the numbers. Check the account details above."));
+      else if (!nums.length) list.appendChild(h("p.muted.small", "No numbers in this Twilio account yet."));
+      else nums.forEach(function (n) {
+        var pick = select([["", "Not in use"]].concat(d.businesses.map(function (b) { return [b.id, b.name || b.id]; })), n.business ? n.business.id : "");
+        var go = h("button.btn.sm", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: pick.value || null }).then(function (d2) {
+            toast(pick.value ? n.number + " now answers for " + (pick.options[pick.selectedIndex].text) : n.number + " freed"); draw(d2); }));
+        } }, "Save");
+        list.appendChild(h("div.pf-num",
+          h("div", h("b.mono", n.number), h("div.small.muted", n.name || ""),
+            h("div.small " + (n.connected ? "ok-text" : "muted"), n.connected ? "Connected to this server" : n.voice_url ? "Points elsewhere" : "Not connected")),
+          h("div.row", pick, go)));
+      });
+      box.appendChild(list);
+      box.appendChild(h("section.card.stack", h("h2", "Webhooks"),
+        h("p.muted.small", "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
+        field("A call comes in (HTTP POST)", input("text", d.webhook_url, { readonly: true })),
+        field("Call status changes", input("text", d.status_callback_url, { readonly: true }))));
+    }
+  }
+
   function viewVoiceEngine() {
     var box = h("div", skForm(3));
     main.appendChild(h("div", header("Voice cloning & AI engine", "Switch voice cloning models (F5-TTS studio diffusion vs OpenVoice v2) and toggle compute device hardware acceleration (Apple Silicon MPS / NVIDIA CUDA / CPU)."), box));

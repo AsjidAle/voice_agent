@@ -1405,7 +1405,7 @@
     ["Basics", ["business_name", "phone", "email", "reviews_url", "years_in_business", "address"]],
     ["Hours and emergencies", ["office_hours", "emergency_available", "emergency_hours", "on_call_phone", "callback_minutes"]],
     ["Services", ["services_offered", "services_not_offered", "materials_brands"]],
-    ["Prices and quotes", ["free_estimate", "callout_fee", "quote_process", "deposit", "price_ranges"]],
+    ["Prices and quotes", ["free_estimate", "callout_fee", "quote_process", "deposit", "price_book"]],
     ["Timeline", ["lead_time", "job_duration", "weather_policy"]],
     ["Guarantees and credentials", ["warranty_workmanship", "warranty_manufacturer", "credentials", "license_number", "liability_insurance", "insurance_claims_help"]],
     ["Payment and extras", ["finance", "payment_methods", "cleanup_policy", "permits"]]
@@ -1480,6 +1480,7 @@
 
     saveBtn.addEventListener("click", function () {
       busy(saveBtn, api("PATCH", "/api/admin/profile", edits).then(function (res) {
+        if (GAPS_ADDED.length) { api("POST", "/api/admin/price-gaps/resolve", { ids: GAPS_ADDED.slice() }).catch(function () {}); GAPS_ADDED = []; }
         toast("Saved. Your answers were updated.");
         renderProfile(res); refreshMe();
       }));
@@ -1507,7 +1508,7 @@
         });
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
-        else if (key === "price_ranges") el = pricesField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
+        else if (key === "price_book") el = priceBookField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
         if (know.policy[key] === "mandatory") {
@@ -1527,7 +1528,7 @@
 
   // fields that need the full width (sentences, lists); everything else pairs up on wider screens
   var WIDE_FIELDS = { office_hours: 1, business_name: 1, address: 1, lead_time: 1, job_duration: 1,
-    weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_ranges: 1 };
+    weather_policy: 1, insurance_claims_help: 1, finance: 1, cleanup_policy: 1, permits: 1, services_offered: 1, price_book: 1 };
 
   /** Office hours: a day-by-day summary with an "Edit hours" popup (the same weekly editor as online booking). */
   function hoursField(def, field, onSaved) {
@@ -1753,40 +1754,95 @@
     return wrap;
   }
 
-  function pricesField(def, field, offered, services, mark, region) {
-    var prices = Object.assign({}, (field && field.value) || {});
+  /** Prices: the price book. One line per job, grouped by service, each with a min / max, what it's priced per
+   *  and (optionally) the property it assumes and a note. The assistant matches a caller's question to the line
+   *  by meaning and says it as written (app/pricing.py); questions with no line show at the top to add in a click. */
+  var PB_UNITS = [["job", "per job"], ["m2", "per m²"], ["sqft", "per sq ft"], ["metre", "per metre"], ["foot", "per foot"],
+    ["hour", "per hour"], ["day", "per day"], ["item", "each"]];
+  var GAPS_ADDED = [];
+  function priceBookField(def, field, offered, services, mark, region) {
+    var us = (region || (me && me.region)) === "us", cur = us ? "$" : "£";
+    var lines = ((field && field.value) || []).map(function (l) { return Object.assign({}, l); });
     var keys = (offered && offered.value) || [];
-    var cur = (region || (me && me.region)) === "us" ? "$" : "£";
-    var wrap = h("div.field");
-    wrap.appendChild(fieldHead(def, field, uid()));
-    var list = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || prices[s.key]; });
-    keys.forEach(function (k) {   // the owner's own services, priced under a key made from the name
-      if (!services.some(function (s) { return s.key === k; })) list.push({ key: customKey(k), label: k });
+    var groups = services.filter(function (s) { return keys.indexOf(s.key) >= 0 || lines.some(function (l) { return l.service === s.key; }); })
+      .map(function (s) { return { key: s.key, label: s.label }; });
+    keys.forEach(function (k) { if (!services.some(function (s) { return s.key === k; })) groups.push({ key: k, label: k }); });
+    lines.forEach(function (l) {   // a line for a service no longer listed keeps its own group
+      if (l.service && !groups.some(function (g) { return g.key === l.service; })) {
+        var known = services.filter(function (s) { return s.key === l.service; })[0];
+        groups.push({ key: l.service, label: known ? known.label : l.service });
+      }
     });
-    if (!list.length) wrap.appendChild(h("p.muted.small", "Tick the services you offer above and save, then add rough price ranges here."));
-    var table = h("div.pr-box");
-    if (list.length) {
-      wrap.appendChild(table);
-      table.appendChild(h("div.pr-head", h("span", "Service"), h("span", "Minimum"), h("span"), h("span", "Maximum")));
+    groups.push({ key: "", label: "Other jobs" });
+    var wrap = h("div.field.pb"), id = uid(), body = h("div.pb-groups"), gapsBox = h("div.pb-gaps");
+    var save = function () {
+      mark(def.key, lines.filter(function (l) { return (l.job || "").trim() || l.min || l.max; }).map(function (l) {
+        return { id: l.id, service: l.service || "", job: (l.job || "").trim(), min: l.min === "" ? null : l.min, max: l.max === "" ? null : l.max,
+          unit: l.unit || "job", property: l.property || "", note: l.note || "" };
+      }), wrap);
+    };
+    function row(l) {
+      var num = function (k, label) {
+        return h("div.cur-input", h("span.cur", cur), h("input", { type: "text", inputmode: "decimal", value: l[k] == null ? "" : String(l[k]),
+          placeholder: label, "aria-label": label, oninput: function (e) { e.target.value = e.target.value.replace(/[^\d.,]/g, ""); l[k] = e.target.value.replace(/,/g, ""); save(); } }));
+      };
+      var unit = h("select", { "aria-label": "Priced", onchange: function (e) { l.unit = e.target.value; save(); } },
+        PB_UNITS.map(function (u) { return h("option", { value: u[0] }, u[1]); }));
+      unit.value = l.unit || "job";
+      var txt = function (k, ph, label) {
+        return h("input", { type: "text", value: l[k] || "", placeholder: ph, "aria-label": label, oninput: function (e) { l[k] = e.target.value; save(); } });
+      };
+      return h("div.pb-row",
+        h("div.pb-main", txt("job", "What the job is, e.g. " + (l.service === "gutter_cleaning" ? "Gutter cleaning" : "Replace slipped tiles"), "What the job is"),
+          num("min", "Min"), h("span.pr-to", "to"), num("max", "Max"), unit,
+          h("button.btn.sm.ghost.wt-del", { type: "button", "aria-label": "Remove", title: "Remove", onclick: function () {
+            lines.splice(lines.indexOf(l), 1); draw(); save(); } }, icon("x", 14))),
+        h("div.pb-extra", txt("property", us ? "For (optional), e.g. ranch" : "For (optional), e.g. semi", "Property it's for"),
+          txt("note", "Note (optional), e.g. including scaffolding", "Note")));
     }
-    list.forEach(function (s) {
-      var r = priceRange(prices[s.key]), lo, hi;
-      var update = function () {
-        var a = lo.value.trim(), b = hi.value.trim();
-        prices[s.key] = a && b ? cur + a + " to " + cur + b : a ? "from " + cur + a : b ? "up to " + cur + b : "";
-        if (!prices[s.key]) delete prices[s.key];
-        mark(def.key, Object.assign({}, prices), wrap);
-      };
-      var box = function (v, label) {
-        return h("input", { type: "text", inputmode: "decimal", value: v, placeholder: label, "aria-label": s.label + " " + label.toLowerCase(),
-          oninput: function (e) { e.target.value = e.target.value.replace(/[^\d.,]/g, ""); update(); } });
-      };
-      lo = box(r.min, "Min"); hi = box(r.max, "Max");
-      table.appendChild(h("div.pr-row", h("span.pr-label", s.label),
-        h("div.cur-input", h("span.cur", cur), lo), h("span.pr-to", "to"), h("div.cur-input", h("span.cur", cur), hi)));
-    });
-    wrap.appendChild(h("p.help", "Given as a guide; the assistant always adds that the final price is confirmed after an inspection. "
-      + "If a customer names a price outside the range, it gets the team to call them straight away."));
+    function draw() {
+      body.innerHTML = "";
+      groups.forEach(function (g) {
+        var mine = lines.filter(function (l) { return (l.service || "") === g.key; });
+        if (!g.key && !mine.length && !body.childNodes.length) return;
+        var sec = h("div.pb-group", h("div.pb-ghead", h("b", g.label), mine.length ? null : h("span.small.muted", "No prices yet")));
+        mine.forEach(function (l) { sec.appendChild(row(l)); });
+        sec.appendChild(h("button.btn.sm.ghost.pb-add", { type: "button", onclick: function () {
+          lines.push({ service: g.key, job: g.key && !mine.length ? g.label : "", min: "", max: "", unit: "job", property: "", note: "" });
+          draw(); var r = body.querySelectorAll(".pb-row"); if (r.length) r[r.length - 1].querySelector("input").focus();
+        } }, icon("plus", 14), " Add a price"));
+        body.appendChild(sec);
+      });
+    }
+    function drawGaps(gaps) {
+      gapsBox.innerHTML = "";
+      gaps = gaps.filter(function (g) { return GAPS_ADDED.indexOf(g._id) < 0; });
+      if (!gaps.length) return;
+      gapsBox.appendChild(h("div.pb-gaps-head", icon("alert", 16), h("span", h("b", "Callers asked for prices you haven't added"),
+        h("span.small.muted", " The assistant offered a quote instead. Add a price and it'll answer next time."))));
+      gaps.forEach(function (g) {
+        gapsBox.appendChild(h("div.pb-gap", h("span.pb-q", "“" + g.question + "”"), h("span.small.muted", g.count > 1 ? "asked " + g.count + " times" : "asked once"),
+          h("span.grow"),
+          h("button.btn.sm", { type: "button", onclick: function () {
+            var svc = g.service && groups.some(function (x) { return x.key === g.service; }) ? g.service : "";
+            lines.push({ service: svc, job: g.job, min: "", max: "", unit: "job", property: "", note: "" });
+            GAPS_ADDED.push(g._id); draw(); drawGaps(gaps); save();
+            var r = body.querySelectorAll(".pb-row"); if (r.length) r[r.length - 1].querySelectorAll("input")[1].focus();
+          } }, icon("plus", 14), " Add a price"),
+          h("button.btn.sm.ghost", { type: "button", title: "You don't give a price for this on the phone", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/admin/price-gaps/resolve", { ids: [g._id] }).then(function () {
+              gaps = gaps.filter(function (x) { return x._id !== g._id; }); drawGaps(gaps); }));
+          } }, "Not needed")));
+      });
+    }
+    wrap.appendChild(fieldHead({ label: def.label, help: "A guide price for each job, the way you'd say it on the phone. The assistant finds the right one "
+      + "however the caller asks (\"repoint my chimney\" finds \"Chimney repointing\"), says it exactly as you wrote it and adds that the final "
+      + "price is confirmed once the team has seen the property. It never gives a price for a job that isn't here." }, field, id));
+    wrap.appendChild(gapsBox);
+    wrap.appendChild(body);
+    wrap.appendChild(h("p.help", "If a caller names a price well outside your range, the assistant gets the team to call them straight away."));
+    draw();
+    api("GET", "/api/admin/price-gaps").then(function (r) { drawGaps(r.gaps || []); }).catch(function () {});
     return wrap;
   }
 
@@ -1852,17 +1908,6 @@
     return out;
   }
 
-  // same as custom_key() in app/industry/roofing_guttering.py
-  function customKey(name) { return ("x_" + (name.toLowerCase().match(/[a-z]+/g) || []).join("_")).slice(0, 42); }
-
-  // "£80 to £150 for a semi" / "from £1,200" / "up to $500" -> {min, max} (digits only, for the boxes)
-  function priceRange(text) {
-    var t = String(text || ""), n = (t.match(/\d[\d,]*(?:\.\d+)?\s*k?/gi) || []).map(function (x) {
-      x = x.replace(/[,\s]/g, ""); return /k$/i.test(x) ? String(parseFloat(x) * 1000) : x;
-    });
-    if (/^\s*up to/i.test(t)) return { min: "", max: n[0] || "" };
-    return { min: n[0] || "", max: /^\s*from/i.test(t) && n.length < 2 ? "" : n[1] || "" };
-  }
 
   function show(v) {
     if (v == null || v === "") return "(blank)";
@@ -5077,6 +5122,8 @@
   }
 
   // ---------- Phone number (Twilio) ----------
+  // The assistant's number, missed calls from the business's own line, and what happens when a caller asks for a
+  // person: who to ring and how (the ring plan), and what the assistant does when nobody is free.
   function viewPhone() {
     var box = h("div");
     main.appendChild(h("div", header("Phone number", "Let the assistant answer a real phone number and put callers through to your team."), box));
@@ -5087,26 +5134,118 @@
       if (!t.feature) box.appendChild(h("div.notice", icon("lock", 16), h("span", "Phone numbers are part of the Business plan. ", h("a", { href: "#/billing" }, "See plans"))));
       if (!t.configured) {
         box.appendChild(h("section.card", emptyState("phone", "Phone calls aren't connected on this server",
-          "Whoever runs this server needs to add a Twilio account (TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN). Website chat, voice and website calls work without it.")));
+          "Whoever runs this platform needs to add a Twilio account (Platform admin → Phone calls). Website chat, voice and website calls work without it.")));
         return;
       }
-      var num = h("input", { type: "tel", id: "tel-num", value: t.phone_number || "", placeholder: "+44 113 496 0000" });
+      var f = JSON.parse(JSON.stringify(t.flow || {}));
       var on = !!t.enabled;
-      var save = h("button.btn.primary", { type: "submit", disabled: !t.feature }, "Save");
-      box.appendChild(h("form.card.stack", { onsubmit: function (e) {
-        e.preventDefault();
-        busy(save, api("PUT", "/api/admin/telephony", { phone_number: num.value.trim(), enabled: on }).then(function (t2) { toast("Phone settings saved"); draw(t2); }));
-      } },
-        h("div.spread", h("h2", "Your assistant's number"), h("span.status-pill." + (t.enabled && t.phone_number ? "ok" : "muted"), t.enabled && t.phone_number ? "Answering calls" : "Off")),
-        h("div.field", h("label", { for: "tel-num" }, "Twilio phone number", h("span.help", "The number you bought in Twilio, in international format.")), num),
-        switchEl("Answer calls to this number with the assistant", on, function (e) { on = e.target.checked; }),
-        h("p.muted.small", "When a caller needs a person, the assistant follows your Call forwarding rules and rings your team. If nobody answers, the caller can leave a voicemail, which is emailed to you."),
-        h("div.row.end", save)));
+      var num = h("input", { type: "tel", id: "tel-num", value: t.phone_number || "", placeholder: "+44 113 496 0000" });
+      var save = h("button.btn.primary", { type: "button", disabled: !t.feature }, "Save");
+      save.addEventListener("click", function () {
+        busy(save, api("PUT", "/api/admin/telephony", { phone_number: num.value.trim(), enabled: on, flow: f }).then(function (t2) {
+          toast("Phone settings saved"); clear(box); draw(t2);
+        }));
+      });
+      var choice = function (name, value, opts, onpick) {
+        return h("div.cal-modes", { role: "radiogroup" }, opts.map(function (o) {
+          var lab = h("label.cal-mode" + (value === o[0] ? ".on" : ""),
+            h("input", { type: "radio", name: name, value: o[0], checked: value === o[0], onchange: function () {
+              lab.parentNode.querySelectorAll(".cal-mode").forEach(function (x) { x.classList.remove("on"); });
+              lab.classList.add("on"); onpick(o[0]);
+            } }), h("div", h("b", o[1]), h("p.small.muted", o[2])));
+          return lab;
+        }));
+      };
+
+      // 1. the number
       box.appendChild(h("section.card.stack",
-        h("h2", "Connect it in Twilio"),
-        h("p.muted.small", "In the Twilio console, open your number and paste these into its Voice settings."),
+        h("div.spread", h("h2", "Your assistant's number"), h("span.status-pill." + (t.enabled && t.phone_number ? "ok" : "muted"), t.enabled && t.phone_number ? "Answering calls" : "Off")),
+        h("div.field", h("label", { for: "tel-num" }, "Twilio phone number", h("span.help", "The number from your Twilio account, in international format.")), num),
+        switchEl("Answer calls to this number with the assistant", on, function (e) { on = e.target.checked; }),
+        t.phone_number ? h("p.small " + (t.connected ? "ok-text" : "muted"), t.connected ? "Connected: Twilio sends this number's calls here." :
+          "Not connected in Twilio yet. Saving connects it automatically when the number is in the platform's Twilio account; otherwise paste the two links below into the number's Voice settings in Twilio.") : null));
+
+      // 2. missed calls from their own line
+      var gsm = t.phone_number || "<assistant number>";
+      var missedBody = h("div.stack", { hidden: !f.missed_calls },
+        h("div.field", h("label", { for: "tel-main" }, "Your main number", h("span.help", "The number your customers call today.")),
+          h("input", { id: "tel-main", type: "tel", value: f.business_number || "", placeholder: "+44 113 496 0001", oninput: function (e) { f.business_number = e.target.value.trim(); } })),
+        h("div.ph-steps",
+          h("b", "Then tell your phone to send unanswered calls to the assistant"),
+          h("p.small.muted", "On most mobiles, dial these from the phone itself (the same codes work on EE, Vodafone, O2, Three and most US carriers on GSM, such as AT&T and T-Mobile):"),
+          h("ul.ph-codes",
+            h("li", h("code", "**61*" + gsm + "*11*20#"), h("span.small.muted", " not answered within 20 seconds")),
+            h("li", h("code", "**67*" + gsm + "#"), h("span.small.muted", " when you're on another call")),
+            h("li", h("code", "**62*" + gsm + "#"), h("span.small.muted", " when the phone is off or has no signal"))),
+          h("p.small.muted", "Verizon: dial *71 followed by the number. Landlines and office phone systems: turn on “forward when not answered” in their settings, or ask your provider to set it up.")),
+        h("div.field", h("label", { for: "tel-greet" }, "What the assistant says first (optional)",
+          h("span.help", "Leave empty for: “Thanks for calling, and sorry we couldn't get to the phone…”")),
+          h("textarea", { id: "tel-greet", rows: 2, maxlength: 400, value: f.missed_greeting || "", oninput: function (e) { f.missed_greeting = e.target.value; } })));
+      box.appendChild(h("section.card.stack",
+        h("h2", "Missed calls"),
+        h("p.muted.small", "When nobody picks up on your main number, the call comes to the assistant instead of voicemail. It opens with an apology for the wait and helps from there."),
+        switchEl("Send calls we miss on our main number to the assistant", f.missed_calls, function (e) { f.missed_calls = e.target.checked; missedBody.hidden = !f.missed_calls; }),
+        missedBody));
+
+      // 3. ringing the team
+      var rings = h("div.stack");
+      function drawRings() {
+        clear(rings);
+        (f.ring_numbers || []).forEach(function (n, i) {
+          rings.appendChild(h("div.row.ph-ring", h("span.ph-n", String(i + 2)),
+            h("input", { type: "tel", value: n, placeholder: "+44 7700 900123", "aria-label": "Team number " + (i + 2),
+              oninput: function (e) { f.ring_numbers[i] = e.target.value.trim(); } }),
+            h("button.btn.sm.ghost", { type: "button", "aria-label": "Remove", onclick: function () { f.ring_numbers.splice(i, 1); drawRings(); } }, icon("x", 14))));
+        });
+        if ((f.ring_numbers || []).length < 5) rings.appendChild(h("button.btn.sm", { type: "button", onclick: function () {
+          f.ring_numbers = (f.ring_numbers || []).concat([""]); drawRings(); var ins = rings.querySelectorAll("input"); ins[ins.length - 1].focus();
+        } }, icon("plus", 14), " Add a number"));
+      }
+      drawRings();
+      var secs = h("select", { id: "tel-secs", onchange: function (e) { f.ring_seconds = Number(e.target.value); } },
+        [10, 15, 20, 25, 30, 45].map(function (n) { return h("option", { value: n }, n + " seconds"); }));
+      secs.value = String(f.ring_seconds || 20);
+      var rounds = h("select", { id: "tel-rounds", onchange: function (e) { f.rounds = Number(e.target.value); } },
+        [[1, "Once"], [2, "Twice"], [3, "Three times"]].map(function (o) { return h("option", { value: o[0] }, o[1]); }));
+      rounds.value = String(f.rounds || 2);
+      var known = Object.keys(t.team_numbers || {});
+      box.appendChild(h("section.card.stack",
+        h("h2", "When a caller asks for a person"),
+        h("p.muted.small", "The caller stays on the line while the assistant rings your team. ",
+          "It rings first the number your ", h("a", { href: "#/forwarding" }, "Call forwarding"), " rules pick" + (known.length ? " (" + known.map(humanise).join(", ").toLowerCase() + ")" : "") + ", then these:"),
+        rings,
+        choice("ring-mode", f.ring_mode, [
+          ["in_turn", "One at a time", "Each number rings in turn. Good when one person usually takes calls."],
+          ["all_at_once", "Everyone at once", "All the numbers ring together; the first to pick up gets the call."]], function (v) { f.ring_mode = v; }),
+        h("div.grid2", h("div.field", h("label", { for: "tel-secs" }, "Ring each for"), secs),
+          h("div.field", h("label", { for: "tel-rounds" }, "Go round the list", h("span.help", "Between rounds the caller hears “Still trying to reach someone for you”.")), rounds)),
+        switchEl("Ask whoever answers to press 1 to take the call", f.screening, function (e) { f.screening = e.target.checked; }),
+        h("p.small.muted", "They hear who's calling and why first. If a voicemail picks up or they're busy, the next number is tried, so a customer is never left talking to a voicemail.")));
+
+      // 4. nobody free
+      var when = h("select", { id: "tel-within", onchange: function (e) { f.callback_within_minutes = Number(e.target.value); } },
+        [[30, "Within 30 minutes"], [60, "Within the hour"], [120, "Within 2 hours"], [240, "Within 4 hours"]].map(function (o) { return h("option", { value: o[0] }, o[1]); }));
+      when.value = String(f.callback_within_minutes || 60);
+      var cb = h("div.stack", { hidden: f.fallback !== "ai_callback" },
+        h("div.grid2",
+          h("div.field", h("label", { for: "tel-within" }, "During office hours, promise a call back", h("span.help", "Outside office hours it promises the next time you open.")), when),
+          h("div.field", h("label", { for: "tel-promise" }, "Or always say (optional)", h("span.help", "e.g. “by the end of the day”")),
+            h("input", { id: "tel-promise", type: "text", maxlength: 120, value: f.callback_promise || "", oninput: function (e) { f.callback_promise = e.target.value; } }))),
+        h("div.ph-say", icon("phone", 14), h("span", "Right now it would say: “Sorry, our experts are all with customers right now. I'll make sure one of them calls you back ",
+          h("b", t.callback_example), ".” Then it takes their details and sends them to you.")));
+      box.appendChild(h("section.card.stack",
+        h("h2", "If nobody can take it"),
+        choice("fallback", f.fallback, [
+          ["ai_callback", "The assistant promises a call back (recommended)", "It comes back on the line, says when your team will call, and takes their details for you."],
+          ["voicemail", "Voicemail", "The caller leaves a message after the tone, and it's emailed to you."]], function (v) { f.fallback = v; cb.hidden = v !== "ai_callback"; }),
+        cb));
+
+      if (!t.connected) box.appendChild(h("section.card.stack",
+        h("h2", "Connect it in Twilio by hand"),
+        h("p.muted.small", "Only needed if the number isn't in the platform's Twilio account. In the Twilio console, open the number and paste these into its Voice settings."),
         h("div.field", h("label", null, "A call comes in (webhook, HTTP POST)"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.webhook_url }), copyBtn(function () { return t.webhook_url; }))),
         h("div.field", h("label", null, "Call status changes"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.status_callback_url }), copyBtn(function () { return t.status_callback_url; })))));
+      box.appendChild(h("div.sticky-save", h("span.muted.small", "Changes apply to the next call."), save));
     }
   }
 

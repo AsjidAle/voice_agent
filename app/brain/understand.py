@@ -58,13 +58,22 @@ def normalise(text):
         if low == "4" and out and out[-1].lower().rstrip("?.,!") in ("much", "price", "cost", "quote", "money"):
             out.append("for" + tail)
             continue
-        if len(low) >= 4 and low.isalpha() and low not in _VOCAB:
+        if len(low) >= 4 and low.isalpha() and low not in _VOCAB and low not in _REAL_WORDS:
             m = difflib.get_close_matches(low, _VOCAB, n=1, cutoff=0.84)
             if m and abs(len(m[0]) - len(low)) <= 2:
                 out.append(lead + (m[0].capitalize() if core[:1].isupper() else m[0]) + tail)
                 continue
         out.append(tok)
     return re.sub(r"\s+", " ", " ".join(out)).strip() or text
+
+
+# Real words that sit close to a trade word: never "corrected" ("single garage" is not "shingles garage", and
+# "unavailable" must never become "available"). Only misspellings get fixed.
+_REAL_WORDS = set("""bleak booming booting clan clearing cleansing cleaving coast cooking damages emergence emplace estate fireplace
+float fluttering glittering guard infection injection insertion inspector larking lean leading leaky leaning leaping learning
+leasing leaving looking mossy muttering peaking placement priced pricer prince princes princess proof proofing repairer replacer
+rice roofy shingle shingled shuttering single singles slate slaking slight sputtering stormy sturdy stuttering surveyor tile
+unavailable utter warrant warrants weekender float floats coaster coasts estates""".split())
 
 
 _DIGIT_WORDS = {"zero": "0", "oh": "0", "o": "0", "nought": "0", "one": "1", "two": "2", "three": "3", "four": "4",

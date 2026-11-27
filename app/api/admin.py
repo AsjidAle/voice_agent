@@ -16,7 +16,9 @@ from pydantic import BaseModel, Field as PField
 
 from .. import config, db, security
 from ..auth import tenant_for_admin
-from ..industry.fields import AREA_FIELDS, PROFILE_FIELDS, SERVICES, field_text
+from ..industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, SERVICES, field_text
+
+_NOT_OWNER = set(AREA_FIELDS) | set(DERIVED_FIELDS)   # never shown to or edited by the owner
 
 router = APIRouter()
 log = logging.getLogger(__name__)
@@ -496,6 +498,12 @@ def coerce(key, value):
         return None
     if kind == "text":
         return str(value).strip() or None
+    if kind == "book":
+        from .. import pricing
+        try:
+            return pricing.clean(value)
+        except ValueError as e:
+            raise HTTPException(422, str(e))
     if kind == "bool":
         if isinstance(value, str):
             return {"yes": True, "true": True, "no": False, "false": False}.get(value.strip().lower())
@@ -529,7 +537,7 @@ def owner_field(value, source_url=None):
 
 def schema(region="uk"):
     fields = [{"key": k, "label": field_text(k, region)[0], "kind": kind, "sensitive": sens, "help": field_text(k, region)[1]}
-              for k, (_lbl, kind, sens, _hlp) in PROFILE_FIELDS.items() if k not in AREA_FIELDS]
+              for k, (_lbl, kind, sens, _hlp) in PROFILE_FIELDS.items() if k not in _NOT_OWNER]
     services = [{"key": k, "label": lbl, "category": cat} for k, (lbl, cat, _kw) in SERVICES.items()]
     return {"fields": fields, "services": services}
 
@@ -539,9 +547,16 @@ def get_profile(tenant=Depends(tenant_for_admin)):
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     from .. import questions
     # where they work (AREA_FIELDS) is the platform admin's to see, not the owner's
-    fields = {k: v for k, v in (doc.get("fields") or {}).items() if k not in AREA_FIELDS}
+    fields = {k: v for k, v in (doc.get("fields") or {}).items() if k not in _NOT_OWNER}
+    if "price_book" not in fields:                     # older profiles: their price ranges, as price lines to edit
+        from .. import pricing
+        book = pricing.lines({k: (v or {}).get("value") for k, v in (doc.get("fields") or {}).items()})
+        if book:
+            src = (doc.get("fields") or {}).get("price_ranges") or {}
+            fields["price_book"] = {**{k: v for k, v in src.items() if k != "value"},
+                                    "value": [{k: v for k, v in l.items() if k != "text"} for l in book]}
     values = {k: (v or {}).get("value") for k, v in fields.items()}
-    return {"fields": out(fields), "review": out([r for r in doc.get("review") or [] if r.get("key") not in AREA_FIELDS]),
+    return {"fields": out(fields), "review": out([r for r in doc.get("review") or [] if r.get("key") not in _NOT_OWNER]),
             "updated_at": out(doc.get("updated_at")), "region": tenant.get("region") or "uk",
             "schema": schema(tenant.get("region") or "uk"),
             "knowledge": questions.knowledge_status(tenant, values)}   # mandatory facts and which are missing
@@ -549,7 +564,7 @@ def get_profile(tenant=Depends(tenant_for_admin)):
 
 @router.patch("/api/admin/profile")
 def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    unknown = [k for k in body if k not in PROFILE_FIELDS or k in AREA_FIELDS]
+    unknown = [k for k in body if k not in PROFILE_FIELDS or k in _NOT_OWNER]
     if unknown:
         raise HTTPException(422, f"Unknown fields: {', '.join(unknown)}")
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
@@ -558,6 +573,10 @@ def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_ad
     for key, value in body.items():
         old = fields.get(key) or {}
         updates[f"fields.{key}"] = owner_field(coerce(key, value), old.get("source_url"))
+    if "price_book" in body:                           # keep the older per-service ranges in step
+        from .. import pricing
+        book = updates["fields.price_book"]["value"]
+        updates["fields.price_ranges"] = owner_field(pricing.ranges_from(book, tenant.get("region") or "uk") or None)
     db.profiles.update_one(
         {"_id": tenant["_id"]},
         {"$set": {**updates, "updated_at": db.now()},
@@ -569,7 +588,7 @@ def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_ad
 
 @router.post("/api/admin/profile/review/{key}")
 def resolve_review(key: str, body: ReviewIn, tenant=Depends(tenant_for_admin)):
-    if key in AREA_FIELDS:
+    if key in _NOT_OWNER:
         raise HTTPException(404, "No review item for that field")
     doc = db.profiles.find_one({"_id": tenant["_id"]}) or {}
     item = next((r for r in doc.get("review") or [] if r.get("key") == key), None)
@@ -706,6 +725,24 @@ def dismiss_many(body: IdsIn, tenant=Depends(tenant_for_admin)):
     r = db.unanswered.update_many({"tenant_id": tenant["_id"], "_id": {"$in": body.ids}, "status": "open"},
                                   {"$set": {"status": "dismissed"}})
     return {"dismissed": r.modified_count}
+
+
+@router.get("/api/admin/price-gaps")
+def price_gaps(tenant=Depends(tenant_for_admin)):
+    """Price questions the price book had no line for, most asked first, each with a starting description."""
+    from .. import pricing
+    from ..brain.respond import _service_in
+    items = list(db.unanswered.find({"tenant_id": tenant["_id"], "status": "open", "fact_topic": "price"},
+                                    {"question": 1, "count": 1, "last_at": 1}).sort([("count", -1), ("last_at", -1)]).limit(12))
+    return {"gaps": out([{**i, "job": pricing.gap_job(i["question"]), "service": _service_in(i["question"])} for i in items])}
+
+
+@router.post("/api/admin/price-gaps/resolve")
+def resolve_price_gaps(body: IdsIn, tenant=Depends(tenant_for_admin)):
+    """The owner added a price for these (or said they never will): they leave the list."""
+    r = db.unanswered.update_many({"tenant_id": tenant["_id"], "_id": {"$in": body.ids}, "status": "open", "fact_topic": "price"},
+                                  {"$set": {"status": "answered"}})
+    return {"resolved": r.modified_count}
 
 
 @router.post("/api/admin/unanswered/{item_id}/reopen")

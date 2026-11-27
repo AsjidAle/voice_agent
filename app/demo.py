@@ -37,9 +37,23 @@ PROFILE = {
     "materials_brands": ["Marley", "Redland", "natural slate", "Firestone EPDM", "seamless aluminium gutters"],
     "free_estimate": True,
     "callout_fee": "No call-out fee for quotes. Emergency call-outs are £95, taken off the repair if you go ahead.",
-    "price_ranges": {"gutter_cleaning": "£80 to £150 for a typical semi", "roof_repair": "£150 to £450 for most small repairs",
-                     "reroof": "£6,000 to £12,000 for a semi, depending on materials",
-                     "flat_roofing": "from £1,200 for a single garage roof"},
+    "price_book": [
+        {"id": "p_tiles", "service": "roof_repair", "job": "Replace slipped or broken tiles", "min": 90, "max": 180, "unit": "job", "property": "", "note": ""},
+        {"id": "p_repair", "service": "roof_repair", "job": "Small roof repair or leak fix", "min": 150, "max": 450, "unit": "job", "property": "", "note": ""},
+        {"id": "p_flash", "service": "roof_repair", "job": "Lead flashing replacement", "min": 250, "max": 600, "unit": "job", "property": "", "note": ""},
+        {"id": "p_roof_semi", "service": "reroof", "job": "New roof", "min": 6000, "max": 12000, "unit": "job", "property": "semi", "note": "depending on materials"},
+        {"id": "p_roof_bung", "service": "reroof", "job": "New roof", "min": 4500, "max": 9000, "unit": "job", "property": "bungalow", "note": "depending on materials"},
+        {"id": "p_epdm", "service": "flat_roofing", "job": "EPDM rubber flat roof", "min": 1200, "max": 2200, "unit": "job", "property": "single garage", "note": ""},
+        {"id": "p_flat_m2", "service": "flat_roofing", "job": "Flat roof replacement", "min": 75, "max": 110, "unit": "m2", "property": "", "note": ""},
+        {"id": "p_chimney", "service": "chimney", "job": "Chimney repointing", "min": 350, "max": 800, "unit": "job", "property": "", "note": ""},
+        {"id": "p_fascia", "service": "roofline", "job": "Fascias and soffits replacement", "min": 2500, "max": 4500, "unit": "job", "property": "semi", "note": ""},
+        {"id": "p_velux", "service": "skylights", "job": "Velux window replacement", "min": 700, "max": 1400, "unit": "item", "property": "", "note": ""},
+        {"id": "p_survey", "service": "roof_inspection", "job": "Roof survey with drone", "min": 150, "max": 250, "unit": "job", "property": "", "note": ""},
+        {"id": "p_gc_semi", "service": "gutter_cleaning", "job": "Gutter cleaning", "min": 80, "max": 150, "unit": "job", "property": "semi", "note": ""},
+        {"id": "p_gc_bung", "service": "gutter_cleaning", "job": "Gutter cleaning", "min": 60, "max": 110, "unit": "job", "property": "bungalow", "note": ""},
+        {"id": "p_joint", "service": "gutter_repair", "job": "Gutter joint reseal", "min": 60, "max": 120, "unit": "job", "property": "", "note": ""},
+        {"id": "p_downpipe", "service": "downpipes", "job": "Downpipe replacement", "min": 90, "max": 200, "unit": "item", "property": "", "note": ""},
+    ],
     "quote_process": "We visit, check the roof (with a drone if needed) and send a written quote within 48 hours.",
     "deposit": "No deposit for repairs; 20% for new roofs.",
     "lead_time": "Repairs within a week, new roofs usually 3 to 5 weeks.",
@@ -83,8 +97,10 @@ def ensure():
     else:
         db.tenants.update_one({"_id": DEMO_ID}, {"$set": base})
     now = db.now()
+    from . import pricing
+    profile = {**PROFILE, "price_ranges": pricing.ranges_from(PROFILE["price_book"], "uk")}   # kept in step, as a save does
     fields = {k: {"value": v, "origin": "owner_edit", "pinned": True, "source_url": None, "confidence": 1.0, "updated_at": now}
-              for k, v in PROFILE.items()}
+              for k, v in profile.items()}
     db.profiles.update_one({"_id": DEMO_ID}, {"$set": {"fields": fields, "review": [], "updated_at": now}}, upsert=True)
     from .api.admin import refresh_bank, invalidate
     refresh_bank(DEMO_ID)                         # pack answers from the profile

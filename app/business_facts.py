@@ -62,8 +62,32 @@ DEFAULT_KEYS = {i["key"] for i in DEFAULT_ITEMS}
 _cache = {"version": None}
 
 
+# "If the business hasn't answered" wording we've since improved ("I'm not sure", "I don't have that to hand").
+# A saved line still matching one of these follows the current default; a line the admin rewrote is kept.
+_OLD_GENERIC = ["I don't have that to hand, I'm afraid.", "I don't have that to hand.", "I'm not sure about that one, I'm afraid.",
+                "I'm not sure about that one."]
+RETIRED_MISSING = {
+    "team_size": ["I don't have the exact size of the team to hand, I'm afraid."],
+    "track_record": ["I don't have exact numbers to hand, I'm afraid, but the team can tell you more."],
+    "owner": ["Could you please let me know the issue, so I can assist you better"],
+    "background_checks": ["I don't have the details of staff checks to hand, I'm afraid."],
+}
+
+
+def _same(a, b):
+    return re.sub(r"[^a-z0-9{}]", "", str(a).lower()) == re.sub(r"[^a-z0-9{}]", "", str(b).lower())
+
+
+def _upgrade(item):
+    key, now = item.get("key"), next((d for d in DEFAULT_ITEMS if d["key"] == item.get("key")), None)
+    if now and any(_same(item.get("missing"), old) for old in RETIRED_MISSING.get(key, []) + _OLD_GENERIC):
+        return {**item, "missing": now["missing"]}
+    return item
+
+
 def _fresh(item):
-    out = {"label": "", "asks": [], "answer": "{value}", "missing": "I don't have that to hand, I'm afraid.", "hint": "",
+    item = _upgrade(item)
+    out = {"label": "", "asks": [], "answer": "{value}", "missing": "The team can tell you more about that.", "hint": "",
            "required": False, "on": True, "source": "business", "custom": item.get("key") not in DEFAULT_KEYS}
     out.update(item)
     out["source"] = "business"          # always the business's own answer

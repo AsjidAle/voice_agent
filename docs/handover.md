@@ -67,8 +67,11 @@ behind the call screen shows the waiting banner and starts polling. The `forward
 
 ## 2. Twilio phone numbers (optional)
 
-Without `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` this whole part is off. The webhooks return 404 and
-everything else works as before.
+Without a Twilio account this whole part is off. The webhooks return 404 and everything else works as before.
+The account is entered in **Platform admin → Phone calls** (checked with Twilio, the auth token stored encrypted
+with a key derived from `SESSION_SECRET`), or as `TWILIO_ACCOUNT_SID` and `TWILIO_AUTH_TOKEN` in `.env`, which
+is the fallback. With two machines, set the same `SESSION_SECRET` on both, or the standby can't read the saved
+token and falls back to `.env`.
 
 ### What it does
 
@@ -77,8 +80,11 @@ everything else works as before.
 | Inbound call | `POST /api/twilio/voice` returns `<Connect><Stream>`. The WebSocket `/api/twilio/stream/{tenant}` runs the same VAD → Parakeet → brain (channel `phone`) → Kokoro pipeline as the browser call, converting 8 kHz μ-law to and from the pipeline's PCM (the encoder is bit-exact with `audioop`). Barge-in sends Twilio a `clear`. Playback is tracked with `mark` events. |
 | Limits | The same as browser calls: server call slots, the tenant's `calls_at_once`, and daily call minutes. The call is capped at the smaller of `CALL_MAX_S` and the minutes left today. When busy, callers go to voicemail. Frames over 64 KB are dropped. |
 | Caller ID | When it's a valid number for the region, the caller's number fills `lead.phone`, so the assistant doesn't ask for it. |
-| Transfer | When the brain says "forward", the reply is played, then the live call's TwiML is swapped through the REST API (`POST /Calls/{CallSid}.json`) for `<Say>Please hold.</Say><Dial timeout="no_answer_seconds" callerId="<business number>">`. |
-| No answer | `<Dial action>` → `/api/twilio/dial-status`. No answer, busy or failed goes to voicemail (`<Record>`, up to 2 min). `/api/twilio/recording` then emails the owner the recording link and adds it to the transcript. |
+| Missed calls | The business sets its own line to forward unanswered calls to its Twilio number (dashboard → Phone number shows the GSM codes, e.g. `**61*<number>*11*20#`). Those calls (every call when "missed calls" is on, or any call Twilio marks `ForwardedFrom`) open with "sorry we couldn't get to the phone" instead of the usual greeting. |
+| Transfer (ring plan) | When the brain says "forward", the reply is played, then the live call's TwiML is swapped through the REST API (`POST /Calls/{CallSid}.json`) for `<Dial>`. The plan: the forwarding rule's number, then up to 5 backups; one at a time or all at once; each for 5–60 s; 1–3 rounds ("Thanks for holding. I'm still trying…" between rounds). The plan is stored on the `calls` record; each attempt's number `n` is signed into its callback URL. |
+| Call screening | On (default): each `<Number>` has a whisper `url` (`/api/twilio/whisper`): the team member hears who's calling and presses 1 (`/api/twilio/whisper-accept`). A voicemail or a busy person never gets the customer: without the 1 the leg hangs up and the next attempt runs. |
+| Loop guard | The plan never rings the assistant's own number or the main number that forwards missed calls to it, and saving settings that would do so is refused. A caller is rung through once per call; asking again gets a call back instead. |
+| Nobody free | After the last attempt, by default the caller goes back to the assistant on the same conversation (`<Connect><Stream>` with `resume=no_answer`). It says "Sorry, our experts are all with customers right now. I'll make sure one of them calls you back …" (within N minutes in office hours, else the next opening time; or the business's own words) and takes the details (`lead.callback` holds the promise). Or voicemail: `<Record>`, up to 2 min, and `/api/twilio/recording` emails the owner the link. |
 | Call me now | `POST /api/widget/{key}/conversation/{id}/callback` rings the team number first. When they answer, it `<Dial>`s the customer. The customer's number always comes from the chat (lead state), never from the request, so the endpoint can't be used to ring strangers. It runs once per handover. |
 | Status | `/api/twilio/status` records the final duration and end state on the `calls` record. |
 | Security | Every webhook checks `X-Twilio-Signature` (base64 HMAC-SHA1 of the public URL + the sorted POST params with the auth token). The media stream carries a 2-minute HMAC token in `customParameters`. Our own callback URLs carry a signature over (tenant, conversation). Secrets are never logged. |
@@ -87,10 +93,9 @@ everything else works as before.
 
 1. **Twilio account:** sign up at twilio.com and upgrade from trial (trial calls play a notice and can
    only reach verified numbers).
-2. **Server environment** (`.env`):
+2. **Connect the account:** Platform admin → Phone calls → Account SID and Auth Token (or put them in `.env`).
+   The server's `.env` must have:
    ```
-   TWILIO_ACCOUNT_SID=AC...
-   TWILIO_AUTH_TOKEN=...
    PUBLIC_URL=https://reyoz.com   # must be the exact public https address Twilio calls
    ```
    `PUBLIC_URL` matters: signatures are checked against it, and the stream URL is built from it
@@ -99,16 +104,17 @@ everything else works as before.
    - UK numbers need a regulatory bundle: an address in the number's area, and for some types ID.
      Approval can take 1 to 3 working days.
    - US local numbers need no bundle for voice.
-4. **Point the number at us:** Console → the number → Voice configuration:
-   - "A call comes in": **Webhook**, `POST`, `https://reyoz.com/api/twilio/voice`
-   - "Call status changes": `https://reyoz.com/api/twilio/status`
-
-   Both URLs are returned by `GET /api/admin/telephony` (`webhook_url`, `status_callback_url`). The
-   same webhook serves every business: the business is found by the number that was called (`To`).
-5. **Connect it to the business:** `PUT /api/admin/telephony {"phone_number": "+441234567890", "enabled": true}`.
-   This is owner only. A number can belong to only one business.
-6. **Forwarding numbers:** set them in the forwarding settings (`numbers.on_call`, `office`, `sales`) or
-   in the profile phone fields. Local formats like "01234 567890" are converted to E.164.
+4. **Give the number to a business:** Platform admin → Phone calls → Numbers → choose the business → Save.
+   This also points the number at this server (`VoiceUrl` and `StatusCallback` set through the API), so nothing
+   has to be pasted in the Twilio console. A number can belong to only one business. (By hand instead: the
+   number's Voice configuration, "A call comes in" = Webhook `POST https://reyoz.com/api/twilio/voice`, "Call
+   status changes" = `https://reyoz.com/api/twilio/status`; the same webhook serves every business, found by the
+   number that was called.)
+5. **The business sets how calls are handled** (dashboard → Phone number): missed calls from their main line,
+   the ring plan (backup numbers, one at a time or together, ring time, rounds, press 1 to accept), and what
+   happens when nobody is free (the assistant's call-back promise, or voicemail).
+6. **Forwarding numbers:** the first number rung comes from the Call forwarding rules (`numbers.on_call`,
+   `office`, `sales`, or the profile phone fields). Local formats like "01234 567890" are converted to E.164.
 
 ### Costs (approximate, Twilio list prices; check twilio.com/pricing)
 

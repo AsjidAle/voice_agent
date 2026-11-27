@@ -19,7 +19,7 @@ import secrets
 
 from . import db
 from .industry import roofing_guttering as pack
-from .industry.fields import AREA_FIELDS, PROFILE_FIELDS, field_text
+from .industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, field_text
 
 CALLER_STATUSES = ("mandatory", "optional", "off")
 KNOWLEDGE_STATUSES = ("mandatory", "optional")
@@ -34,7 +34,7 @@ CALLER_DEFAULT = {
 KNOWLEDGE_MANDATORY = ("business_name", "phone", "office_hours", "services_offered",
                        "free_estimate", "emergency_available")
 KNOWLEDGE_DEFAULT = {k: ("mandatory" if k in KNOWLEDGE_MANDATORY else "optional") for k in PROFILE_FIELDS
-                     if k not in AREA_FIELDS}       # where they work is for the platform admin only
+                     if k not in AREA_FIELDS and k not in DERIVED_FIELDS}       # where they work is for the platform admin only
 # Asked by default on chat only: calls are kept short unless the business marks these required.
 VOICE_SKIP = ("storeys", "heard_from")
 
