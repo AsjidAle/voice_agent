@@ -1934,7 +1934,7 @@
           } }, "Remove") : null, save)));
       if (!d.configured) return;
       var nums = d.numbers;
-      var list = h("section.card.stack", h("h2", "Numbers"),
+      var list = h("section.card.stack.pf-numbers", h("h2", "Numbers"),
         h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number), then give each to a business here. It's connected to this server straight away."));
       if (nums === null) list.appendChild(h("p.bad-text.small", "Twilio didn't return the numbers. Check the account details above."));
       else if (!nums.length) list.appendChild(h("p.muted.small", "No numbers in this Twilio account yet."));
@@ -1944,7 +1944,7 @@
           busy(e.currentTarget, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: pick.value || null }).then(function (d2) {
             toast(pick.value ? n.number + " now answers for " + (pick.options[pick.selectedIndex].text) : n.number + " freed"); draw(d2); }));
         } }, "Save");
-        list.appendChild(h("div.pf-num",
+        list.appendChild(h("div.pf-twnum",
           h("div", h("b.mono", n.number), h("div.small.muted", n.name || ""),
             h("div.small " + (n.connected ? "ok-text" : "muted"), n.connected ? "Connected to this server" : n.voice_url ? "Points elsewhere" : "Not connected")),
           h("div.row", pick, go)));

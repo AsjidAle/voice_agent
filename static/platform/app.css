@@ -483,7 +483,14 @@ details.em-block > summary .btn { padding: 2px 8px; }
 }
 @media (max-width: 1100px) { .em-split, .em-designer { grid-template-columns: minmax(0, 1fr); } .em-split > *, .em-designer > * { min-width: 0; } }
 
-/* Phone calls: one row per Twilio number */
-.pf-num { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
-.pf-num .row { gap: 8px; flex-wrap: nowrap; }
-.pf-num select { min-width: 220px; }
+/* Phone calls: one row per Twilio number (not .pf-num: that's the referral tiers' number box) */
+/* the card lets the business picker's list open over the cards below it (cards clip and stack by default) */
+.pf-numbers { overflow: visible; z-index: 2; }
+.pf-twnum { align-self: stretch; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
+.pf-twnum > div:first-child { min-width: 200px; }
+.pf-twnum .row { gap: 8px; flex-wrap: nowrap; align-items: center; }
+.pf-twnum .rs { width: 300px; flex: 0 0 300px; }
+@media (max-width: 640px) {
+  .pf-twnum .row { flex: 1 1 100%; width: 100%; }
+  .pf-twnum .rs { flex: 1 1 0; width: auto; min-width: 0; }
+}
