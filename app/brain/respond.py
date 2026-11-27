@@ -220,6 +220,7 @@ _LIST_SAY = {"roof_repair": "roof repairs", "reroof": "new roofs", "storm_insura
 _NICKNAME = re.compile(r"\b(?:can|could|may|shall) i call you ([A-Za-z][a-z'-]{1,20})\b", re.I)
 _NOT_NICK = {"back", "later", "tomorrow", "now", "again", "today", "tonight", "something", "anything", "that", "it", "this"}
 _UNKNOWN_OFFER = "Would you like someone from the team to call you back about it?"
+_FACT_OFFER = "Shall I arrange for them to give you a quick call?"
 # said again, a fallback is reworded rather than repeated word for word
 _FALLBACK_ALTS = ["I'd rather not guess on that one, but the team will know. Would you like one of them to call you back?",
                   "That's one for the team, I'm afraid. Shall I arrange for someone to call you back about it?",
@@ -1274,7 +1275,8 @@ class _Turn:
         if text.rstrip().endswith("?"):           # the line asks its own question ("what do you need help with?"):
             return _reply(text, "fact", sources=[f"facts.{topic['key']}"])   # their answer is handled as normal
         self.state["offer"] = "human"
-        return _reply(f"{text} {_UNKNOWN_OFFER}", "fact", sources=[f"facts.{topic['key']}"])
+        offer = _FACT_OFFER if re.match(r"(the team|they)\b", text, re.I) else _UNKNOWN_OFFER   # "them" = the team
+        return _reply(f"{text} {offer}", "fact", sources=[f"facts.{topic['key']}"])
 
     def service_named(self):
         """They named a service the business has an approved answer for, in words nothing else matched
