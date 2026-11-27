@@ -2181,7 +2181,7 @@
             field("How callers ask it", asks, "One question per line. Other wordings with the same meaning are understood too."),
             h("div.stack",
               field("The assistant's answer", ans, "Put {value} where the business's answer goes. Just {value} uses their words as they are."),
-              field("If the business hasn't answered", miss, "Said instead, followed by an offer to have the team call back."))),
+              field("If the business hasn't answered", miss, "Said instead, followed by an offer to have the team call back (unless it ends with its own question)."))),
           h("div.grid2.tight", field("Help for the business", hint), h("div.field", h("label", null, " "), req)),
           h("span.small.muted", "Preview:"), pv);
         upd();

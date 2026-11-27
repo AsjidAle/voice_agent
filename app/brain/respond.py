@@ -276,6 +276,8 @@ def _vary(reply, conv, business_name=""):
     """People don't say the exact same sentence twice in a row: a repeat is reworded (fallbacks) or framed
     ("Like I said, ...")."""
     text = reply.get("text") or ""
+    if reply.pop("varied", False):
+        return text
     recent = [m.get("text") for m in (conv.get("messages") or [])[-8:] if m.get("role") == "agent" and m.get("text")]
     if not text or text not in recent:
         return text
@@ -286,7 +288,9 @@ def _vary(reply, conv, business_name=""):
     if path == "identity":
         if text.startswith("I'm an AI"):
             return "That's right, I'm an AI, not a person. What can I help you with?"
-        return "As I said, " + text
+        first = text.split(" ", 1)[0].strip(",.")
+        keep = first in ("I", "I'm", "I've", "I'll", "I'd") or (business_name and text.startswith(business_name.split()[0]))
+        return "As I said, " + (text if keep else text[:1].lower() + text[1:])
     if path in ("bank", "fact", "llm"):
         first = text.split(" ", 1)[0].strip(",.")
         keep = first in ("I", "I'm", "I've", "I'll", "I'd") or (business_name and text.startswith(business_name.split()[0]))
@@ -1267,6 +1271,8 @@ class _Turn:
         self.log_unanswered(fact_topic=topic["key"])
         if pending:
             return _reply(f"{text} {self.question(pending)}", "fact")
+        if text.rstrip().endswith("?"):           # the line asks its own question ("what do you need help with?"):
+            return _reply(text, "fact", sources=[f"facts.{topic['key']}"])   # their answer is handled as normal
         self.state["offer"] = "human"
         return _reply(f"{text} {_UNKNOWN_OFFER}", "fact", sources=[f"facts.{topic['key']}"])
 
@@ -1383,10 +1389,27 @@ class _Turn:
                 text = (f"I'm the virtual assistant for {biz}, here to help with your enquiry. What can I do for you today?" if biz
                         else "I'm the virtual assistant here, ready to help with your enquiry. What can I do for you today?")
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
+        asked = self.state.setdefault("identity_asked", {})
+        n = asked[item["key"]] = asked.get(item["key"], 0) + 1
+        again = n > 1 and item["key"] == "memory"
+        if n > 1:                                  # asked again: never the same speech word for word
+            text = self.identity_again(item, n, text)
         if pending:   # one question at a time: "What can I do for you today?" gives way to the one it was asking
-            text = re.sub(r"\s+(how can i help|what can i do for you)[^.?!]*\?\s*$", "", text, flags=re.I)
+            text = re.sub(r"\s+((how|what) (else )?can i (help|do)|(is there )?anything else)[^.?!]*\?\s*$", "", text, flags=re.I)
             text = f"{text} {self.question(pending)}"
-        return _reply(text, "identity", sources=[f"identity.{item['key']}"])
+        r = _reply(text, "identity", sources=[f"identity.{item['key']}"])
+        if again:
+            r["varied"] = True                     # already reworded: _vary leaves it alone
+        return r
+
+    def identity_again(self, item, n, text):
+        """"Do you remember me?" asked again and again: the full answer once, then a short, calm line that alternates,
+        so it's never the same words twice in a row and never "As I said". Other questions: _vary frames the repeat."""
+        if item["key"] != "memory":
+            return text
+        biz = self.fields.get("business_name") or self.tenant.get("name") or "the business"
+        return [f"The {biz} team has every enquiry on file, so you're in good hands. Is there anything else I can help with?",
+                f"Everything you share reaches the {biz} experts team. What else can I do for you?"][n % 2]
 
     def offer_turn(self):
         offer = self.state.get("offer")
@@ -1974,6 +1997,7 @@ class _Turn:
         if saved["pending"]:
             text = _OFFER_TAIL.sub("", r["text"]).rstrip()
             text = re.sub(r"\s*Is there anything else I can help with\?$", "", text)   # we're carrying on, not wrapping up
+            text = re.sub(r"(?<=[.!])\s+[^.!?]*\?$", "", text)   # one question at a time: theirs gives way to ours
             r["text"] = f"{text} {self.question(saved['pending'])}".strip()
         return r
 
