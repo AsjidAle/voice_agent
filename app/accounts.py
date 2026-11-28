@@ -255,10 +255,13 @@ def check_email_code(u, code):
 
 # ---------- sessions ----------
 
-def new_session(user_id, tenant_id=None):
+def new_session(user_id, tenant_id=None, hours=None, **extra):
+    """A sign-in token (only its hash is stored). hours: a shorter life than SESSION_DAYS; extra: more fields on the
+    session (impersonated_by, ...)."""
     token = "us_" + secrets.token_urlsafe(32)
+    life = timedelta(hours=hours) if hours else timedelta(days=SESSION_DAYS)
     sessions.insert_one({"_id": hashlib.sha256(token.encode()).hexdigest(), "user_id": user_id, "tenant_id": tenant_id,
-                         "created_at": db.now(), "expires_at": db.now() + timedelta(days=SESSION_DAYS)})
+                         "created_at": db.now(), "expires_at": db.now() + life, **extra})
     return token
 
 

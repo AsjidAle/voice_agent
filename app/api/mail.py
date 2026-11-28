@@ -7,14 +7,15 @@ import json
 import re
 from typing import Any
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
+from fastapi import Body, Depends, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
+from .base import ApiRouter
 from .. import config, db, mailer
 from ..auth import platform_admin
-from .platform import audit
+from ..services.common import audit
 
-router = APIRouter()
+router = ApiRouter()
 P = "/api/platform/mail"
 
 

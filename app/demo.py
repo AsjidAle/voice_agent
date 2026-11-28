@@ -5,7 +5,6 @@ full profile, the industry pack's answers approved, every feature switched on an
 configure. It's marked demo: True so it stays out of revenue, organisation lists and billing.
 """
 import logging
-import secrets
 import threading
 from urllib.parse import urlparse
 
@@ -90,8 +89,8 @@ def ensure():
                                       "limits": {"messages_per_month": None, "call_minutes_per_month": None, "seats": None}}},
             "security": {"allow_subdomains": True}}
     if not t:
-        from .api.admin import default_forwarding, VOICES
-        db.tenants.insert_one({"_id": DEMO_ID, **base, "public_key": "pk_" + secrets.token_urlsafe(18),
+        from .services.tenants import default_forwarding, new_public_key, VOICES
+        db.tenants.insert_one({"_id": DEMO_ID, **base, "public_key": new_public_key(),
                                "admin_token_hash": None, "voice": VOICES["uk"], "tone": "friendly",
                                "forwarding": default_forwarding(), "kb_version": 1, "install": None, "created_at": db.now()})
     else:
@@ -102,7 +101,7 @@ def ensure():
     fields = {k: {"value": v, "origin": "owner_edit", "pinned": True, "source_url": None, "confidence": 1.0, "updated_at": now}
               for k, v in profile.items()}
     db.profiles.update_one({"_id": DEMO_ID}, {"$set": {"fields": fields, "review": [], "updated_at": now}}, upsert=True)
-    from .api.admin import refresh_bank, invalidate
+    from .services.knowledge import refresh_bank, invalidate
     refresh_bank(DEMO_ID)                         # pack answers from the profile
     db.answer_bank.update_many({"tenant_id": DEMO_ID, "source": "pack", "status": "suggested"},
                                {"$set": {"status": "approved", "updated_at": now}})

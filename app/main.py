@@ -150,6 +150,7 @@ from fastapi.staticfiles import StaticFiles
 
 from . import config, db, security
 from .api import admin, widget
+from .api import base as api_base
 from .middleware import BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS
 from .api import branding
 from .api import calendar as calendar_api
@@ -212,6 +213,7 @@ async def lifespan(_app):
 
 
 app = FastAPI(title="Voice Agent", lifespan=lifespan)
+api_base.install(app)   # one response shape for the dashboard APIs (app/api/base.py)
 
 # The widget runs on customers' sites: CORS only for each tenant's own websites (app/middleware.py);
 # the origin, session and rate limits are enforced again per request in auth.tenant_for_widget.

@@ -6,9 +6,10 @@ Test conversations live in memory for an hour (they never touch the conversation
 import threading
 import time
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import config, db
 from ..auth import tenant_for_admin
 from ..brain import bank
@@ -16,7 +17,7 @@ from ..brain.respond import new_conversation, respond
 from ..industry.fields import PROFILE_FIELDS
 from .widget import greeting_text, quick_replies
 
-router = APIRouter()
+router = ApiRouter()
 
 TTL = 3600
 MAX_SESSIONS = 500

@@ -70,27 +70,38 @@
     return detail || "";
   }
 
-  function api(method, path, body, extraHeaders) {
-    var headers = Object.assign({}, extraHeaders || {});
+  /** Every call to our API, in one place. The dashboard APIs answer {success, message, data} (app/api/base.py): this
+   *  returns the data, or throws an Error carrying the server's message, the HTTP status and any field errors.
+   *  opts: {json} sends JSON, {body} sends a FormData or file as it is, {headers} adds headers. */
+  function request(method, path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({}, opts.headers || {}), body = opts.body;
     if (token) headers.Authorization = "Bearer " + token;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.status === 401 && token && path.indexOf("/api/admin") === 0) {
-            if (document.body.classList.contains("signed-out")) { token = null; store(TOKEN_KEY, null); }   // trying a key on the login page
-            else logout();
-            var e401 = new Error("Please log in again"); e401.status = 401; throw e401;
-          }
-          if (r.status === 403 && data.detail === "email_unverified") {   // new sign-up: show "Confirm your email"
-            refreshMe().catch(function () {});
-            var ev = new Error("Confirm your email first"); ev.status = 403; ev.quiet = true; throw ev;
-          }
-          if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
-          return data;
-        });
+    if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.json); }
+    return fetch(path, { method: method, headers: headers, body: body }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (res) {
+        var msg = errMessage(res);
+        if (r.status === 401 && token && path.indexOf("/api/admin") === 0) {
+          if (document.body.classList.contains("signed-out")) { token = null; store(TOKEN_KEY, null); }   // trying a key on the login page
+          else logout();
+          var e401 = new Error("Please log in again"); e401.status = 401; throw e401;
+        }
+        if (r.status === 403 && msg === "email_unverified") {   // new sign-up: show "Confirm your email"
+          refreshMe().catch(function () {});
+          var ev = new Error("Confirm your email first"); ev.status = 403; ev.quiet = true; throw ev;
+        }
+        if (!r.ok || res.success === false) {
+          var e = new Error(msg || "Request failed (" + r.status + ")"); e.status = r.status; e.errors = res.errors; throw e;
+        }
+        return res && res.success === true && "data" in res ? res.data : res;
       });
+    });
   }
+  // the error's words: the shared shape's message, or FastAPI's detail from the APIs outside it (widget, webhooks)
+  function errMessage(res) { return !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail); }
+  function api(method, path, body, extraHeaders) { return request(method, path, { json: body, headers: extraHeaders }); }
+  function apiForm(method, path, form) { return request(method, path, { body: form }); }
+  function upload(path, file) { var fd = new FormData(); fd.append("file", file); return request("POST", path, { body: fd }); }
   function fail(e) { if (!e || !e.quiet) toast((e && e.message) || "Something went wrong", true); }
   function unverified() { return !!(me && me.user && me.user.email_verified === false); }
 
@@ -3424,17 +3435,6 @@
   function isCloneVoice(id) { return typeof id === "string" && (id === "clone" || id.indexOf("clone:") === 0); }
   function unavailable(e) { return e && (e.status === 404 || e.status === 405 || e.status === 501); }
 
-  function apiForm(method, path, form) {
-    return fetch(path, { method: method, headers: token ? { Authorization: "Bearer " + token } : {}, body: form })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.status === 401) { logout(); throw new Error("Please log in again"); }
-          if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
-          return data;
-        });
-      });
-  }
-
   /** One audio element for the page: starting a sample stops the one before. Controls subscribe by key. */
   function samplePlayer(say) {
     var audio = new Audio(), cur = null, state = "idle", label = "", seq = 0, subs = [];
@@ -4647,17 +4647,6 @@
     img.src = src;
     if (!dlg.open) dlg.showModal();
     setTimeout(function () { cv.focus(); }, 50);
-  }
-
-  function upload(path, file) {
-    var fd = new FormData(); fd.append("file", file);
-    return fetch(path, { method: "POST", headers: token ? { Authorization: "Bearer " + token } : {}, body: fd })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (!r.ok) throw new Error(errText(data.detail) || "Upload failed (" + r.status + ")");
-          return data;
-        });
-      });
   }
 
   function viewBranding() {

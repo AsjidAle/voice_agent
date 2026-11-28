@@ -2,15 +2,16 @@
 app/auth.py). The Twilio account itself is the platform admin's (app/api/platform.py, Phone calls)."""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import db, handover
 from ..auth import tenant_for_admin
 from ..brain import forwarding
 from ..voice import twilio
 
-router = APIRouter()
+router = ApiRouter()
 
 E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 

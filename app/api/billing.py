@@ -5,17 +5,18 @@ from typing import Literal
 import html
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import config, db
 from ..auth import tenant_for_admin
 from ..billing import credits, entitlements, providers, referrals, service, store
-from .admin import out
+from ..services.common import out
 
-router = APIRouter()
+router = ApiRouter()
 
 
 class CheckoutIn(BaseModel):

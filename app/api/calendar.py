@@ -3,16 +3,17 @@ import re
 from datetime import date, datetime
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import booking, db
 from ..auth import tenant_for_admin
 from ..brain.bank import profile_fields
 from ..brain.forwarding import format_hours, parse_hours, tenant_tz
 
-router = APIRouter()
+router = ApiRouter()
 
 
 class CalendarIn(BaseModel):
@@ -331,7 +332,8 @@ def put_hours(body: HoursIn, tenant=Depends(tenant_for_admin)):
     says and call forwarding uses); optionally online booking follows them too."""
     weekly = _clean_weekly(body.weekly)
     text = format_hours(booking.weekly_minutes(weekly))
-    from .admin import owner_field, refresh_bank
+    from ..services.profile import owner_field
+    from ..services.knowledge import refresh_bank
     db.profiles.update_one({"_id": tenant["_id"]}, {"$set": {"fields.office_hours": owner_field(text or None),
                                                             "updated_at": db.now()},
                                                    "$pull": {"review": {"key": "office_hours"}}}, upsert=True)

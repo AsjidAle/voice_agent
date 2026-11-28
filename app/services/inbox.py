@@ -1,0 +1,125 @@
+"""What came in: leads (and their pipeline), conversations, calls and the notifications sent about them."""
+import logging
+import re
+
+from .. import db
+from ..api.base import Forbidden
+from .common import out, owned
+
+log = logging.getLogger(__name__)
+
+
+def _with_status(lead):
+    lead.setdefault("status", "new")
+    return lead
+
+
+LEAD_STATUSES = ("new", "contacted", "quoted", "won", "lost")
+
+
+def list_leads(tenant):
+    items = [_with_status(lead) for lead in db.leads.find({"tenant_id": tenant["_id"]}).sort("created_at", -1).limit(500)]
+    return {"leads": out(items), "statuses": list(LEAD_STATUSES)}
+
+
+def update_lead(tenant, lead_id, status, note, role, user_id):
+    """Move a lead along the pipeline and/or add a note (kept with who-said-when, newest last)."""
+    owned(db.leads, lead_id, tenant)
+    if status and role == "rep":
+        raise Forbidden("Ask a manager or the owner to change a lead's status.")
+    change = {}
+    if status:
+        change["$set"] = {"status": status, "status_at": db.now()}
+    if note and note.strip():
+        change["$push"] = {"notes": {"text": note.strip(), "at": db.now(), "by": user_id}}
+    if change:
+        db.leads.update_one({"_id": lead_id}, change)
+    return out(_with_status(db.leads.find_one({"_id": lead_id})))
+
+
+def list_conversations(tenant):
+    items = db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(300)
+    result = []
+    for c in items:
+        msgs = c.get("messages") or []
+        first_user = next((m["text"] for m in msgs if m.get("role") == "user"), "")
+        paths = {}
+        for m in msgs:
+            if m.get("role") != "user" and m.get("path"):
+                paths[m["path"]] = paths.get(m["path"], 0) + 1
+        last = msgs[-1] if msgs else {}
+        result.append({"_id": c["_id"], "channel": c.get("channel"), "outcome": c.get("outcome"),
+                       "lead_id": c.get("lead_id"), "messages": len(msgs), "preview": first_user[:140],
+                       "last": {"role": last.get("role"), "text": (last.get("text") or "")[:140]},
+                       "turns": sum(1 for m in msgs if m.get("role") == "user"), "paths": paths,
+                       "name": ((c.get("state") or {}).get("lead") or {}).get("name"),
+                       "privacy_request": (c.get("privacy_request") or {}).get("status") == "open",
+                       "created_at": c.get("created_at"), "updated_at": c.get("updated_at")})
+    return {"conversations": out(result)}
+
+
+def get_conversation(tenant, conversation_id):
+    return out(owned(db.conversations, conversation_id, tenant))
+
+
+def delete_conversation(tenant, conversation_id, user_id):
+    """A customer's deletion request (the assistant records one when asked, app/brain/respond.py forget_me): remove the
+    conversation and everything kept from it: its leads, handovers, routing events and notification copies. A
+    booking keeps its time slot (so it isn't double-booked) but loses the customer's details. Manager or owner."""
+    conv = owned(db.conversations, conversation_id, tenant)
+    tid = tenant["_id"]
+    lead_ids = [d["_id"] for d in db.leads.find({"tenant_id": tid, "conversation_id": conversation_id}, {"_id": 1})]
+    if conv.get("lead_id") and conv["lead_id"] not in lead_ids:
+        lead_ids.append(conv["lead_id"])
+    removed = {
+        "leads": db.leads.delete_many({"tenant_id": tid, "_id": {"$in": lead_ids}}).deleted_count,
+        "handovers": db.handovers.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
+        "forward_events": db.forward_events.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
+        "notifications": db.outbox.delete_many({"tenant_id": tid, "body": {"$regex": re.escape(conversation_id)}}).deleted_count,
+    }
+    db.bookings.update_many({"tenant_id": tid, "$or": [{"conversation_id": conversation_id}, {"lead_id": {"$in": lead_ids}}]},
+                            {"$set": {"customer": {}, "lead_id": None, "conversation_id": None, "anonymised_at": db.now()}})
+    db.unanswered.update_many({"tenant_id": tid, "conversation_ids": conversation_id}, {"$pull": {"conversation_ids": conversation_id}})
+    db.conversations.delete_one({"_id": conversation_id, "tenant_id": tid})
+    try:
+        from ..voice import tts
+        tts.delete_private(tid, conversation_id)       # spoken replies that read back their details
+    except Exception:
+        log.exception("couldn't delete private audio for %s", conversation_id)
+    log.info("conversation %s deleted for %s by %s (%s)", conversation_id, tid, user_id, removed)
+    return {"ok": True, "deleted": conversation_id, "removed": removed}
+
+
+def list_calls(tenant):
+    """Call log: live browser calls (calls collection) plus their caller, outcome and transcript."""
+    calls = list(db.db.calls.find({"tenant_id": tenant["_id"]}).sort("started_at", -1).limit(200))
+    convs = {c["_id"]: c for c in db.conversations.find(
+        {"_id": {"$in": [c["conversation_id"] for c in calls]}}, {"messages": 1, "lead_id": 1, "outcome": 1, "state": 1})}
+    lead_ids = [c.get("lead_id") or (convs.get(c["conversation_id"]) or {}).get("lead_id") for c in calls]
+    leads = {l["_id"]: l for l in db.leads.find({"_id": {"$in": [x for x in lead_ids if x]}})}
+    result = []
+    for c, lead_id in zip(calls, lead_ids):
+        conv = convs.get(c["conversation_id"]) or {}
+        msgs = (conv.get("messages") or [])[c.get("first_message_index") or 0:]
+        lead = leads.get(lead_id) or {}
+        fields = lead.get("fields") or (conv.get("state") or {}).get("lead") or {}
+        ended = c.get("ended_at")
+        duration = c.get("duration_s")
+        if duration is None and c.get("started_at"):
+            duration = int(((ended or db.now()) - c["started_at"]).total_seconds())
+        result.append({
+            "_id": c["_id"], "conversation_id": c["conversation_id"], "started_at": c.get("started_at"),
+            "ended_at": ended, "live": ended is None, "duration_s": duration, "turns": c.get("turns"),
+            "end_reason": c.get("end_reason"), "caller": fields.get("name"), "phone": fields.get("phone"),
+            "outcome": "booked" if c.get("booking_id") else "forwarded" if c.get("forwarded")
+            else "lead" if lead_id else conv.get("outcome"),
+            "summary": lead.get("summary"), "urgency": lead.get("urgency"),
+            "first_question": next((m["text"] for m in msgs if m.get("role") == "user"), ""),
+            "transcript": [{"role": m.get("role"), "text": m.get("text"), "path": m.get("path"), "at": m.get("at")}
+                           for m in msgs[:200]]})
+    return {"calls": out(result)}
+
+
+def list_outbox(tenant):
+    items = db.outbox.find({"tenant_id": tenant["_id"]}).sort("at", -1).limit(100)
+    return {"outbox": out(list(items))}

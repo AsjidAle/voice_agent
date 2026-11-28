@@ -6,11 +6,11 @@ quiet (unless it is taking details, e.g. an emergency); once a team member claim
 assistant never replies in that conversation: visitor messages are only stored for the human. Releasing
 or closing it hands the conversation back to the assistant. One open handover per conversation.
 """
-import importlib
 import re
 from datetime import datetime
 
 from . import config, db, notify
+from .services.common import try_import
 
 OPEN = ("waiting", "active")
 WAIT_S = 180          # nobody has claimed it after this long: the assistant carries on helping
@@ -22,16 +22,9 @@ RESUMED_LINE = "Sorry, nobody from the team is free just yet. I'll keep helping 
 BACK_LINE = "You're back with the virtual assistant. Is there anything else I can help with?"
 
 
-def _try_import(path):
-    try:
-        return importlib.import_module(path)
-    except ImportError:
-        return None
-
-
 def has_feature(tenant, feature):
     """Plan check (app/billing/entitlements.py) when billing exists; otherwise every plan has it."""
-    fn = getattr(_try_import("app.billing.entitlements"), "has_feature", None)
+    fn = getattr(try_import("app.billing.entitlements"), "has_feature", None)
     if fn is None:
         return True
     try:

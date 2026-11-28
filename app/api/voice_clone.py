@@ -16,9 +16,10 @@ import time
 import traceback
 from datetime import timedelta
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import Body, Depends, File, Form, HTTPException, Request, UploadFile
 from starlette.concurrency import run_in_threadpool
 
+from .base import ApiRouter, invalid_input
 from .. import db, security
 from ..auth import tenant_for_admin
 from ..brain.bank import profile_fields
@@ -31,7 +32,7 @@ def _installed():
         raise HTTPException(501, "Voice cloning isn't installed on this server")
 
 
-router = APIRouter(dependencies=[Depends(_installed)])
+router = ApiRouter(dependencies=[Depends(_installed)])
 
 SCRIPT_TTL = timedelta(minutes=15)
 MAX_UPLOAD = 25 * 1024 * 1024  # ~3 min of wav at 48 kHz; opus is far smaller
@@ -214,10 +215,8 @@ async def upload(request: Request, audio: UploadFile = File(...), script_id: str
     data = await audio.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "That recording is too large. Please keep it under 3 minutes.")
-    try:
+    with invalid_input():
         sample = await run_in_threadpool(clone.analyse, data, audio.content_type or "")
-    except ValueError as e:
-        raise HTTPException(422, str(e))
     transcript = await run_in_threadpool(stt.transcribe, data, audio.content_type or "")
     ok, reason, details = verify_reading(script, transcript, speaker_name)
     if not ok:

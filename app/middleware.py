@@ -51,7 +51,7 @@ class BodyLimit:
         limit = self._limit(scope["path"])
         length = _header(scope, b"content-length")
         if length and length.isdigit() and int(length) > limit:
-            return await _too_large(send)
+            return await _too_large(send, scope["path"])
         seen = 0
 
         async def counted():
@@ -66,7 +66,7 @@ class BodyLimit:
             await self.app(scope, counted, send)
         except _TooLarge:
             try:
-                await _too_large(send)
+                await _too_large(send, scope["path"])
             except RuntimeError:
                 pass             # a response had already started
 
@@ -75,9 +75,11 @@ class _TooLarge(Exception):
     pass
 
 
-async def _too_large(send):
+async def _too_large(send, path=""):
+    from .api.base import enveloped        # the dashboard APIs' error shape (app/api/base.py)
+    body = b'{"success":false,"message":"Too large"}' if enveloped(path) else b'{"detail":"Too large"}'
     await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json")]})
-    await send({"type": "http.response.body", "body": b'{"detail":"Too large"}'})
+    await send({"type": "http.response.body", "body": body})
 
 
 def _media_cors(send):

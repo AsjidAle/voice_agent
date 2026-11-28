@@ -3,14 +3,15 @@
 Owner routes go through tenant_for_admin (any role may work the queue: ROLE_RULES); widget routes keep
 the origin + session checks and rate limits of tenant_for_widget and must match the visitor's id.
 """
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import db, handover
 from ..auth import tenant_for_admin, tenant_for_widget
 from ..brain.bank import profile_fields
 
-router = APIRouter()
+router = ApiRouter()
 
 
 class TextIn(BaseModel):

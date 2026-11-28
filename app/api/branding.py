@@ -13,13 +13,14 @@ from urllib.parse import unquote, urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi import Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field as PField, field_validator
 
+from .base import ApiRouter, invalid_input
 from .. import config, db, security
 from ..auth import tenant_for_admin
 
-router = APIRouter()
+router = ApiRouter()
 log = logging.getLogger(__name__)
 
 MEDIA_DIR = config.DATA_DIR / "media"
@@ -247,10 +248,8 @@ def put_branding(body: BrandingIn, tenant=Depends(tenant_for_admin)):
                 raise HTTPException(422, "That logo isn't available any more. Please upload it again.")
     launcher = body.launcher if logo else "icon"
     from .. import identity
-    try:
+    with invalid_input():
         identity.set_assistant_name(tid, body.assistant_name)
-    except ValueError as e:
-        raise HTTPException(422, str(e))
     branding = {"color": body.color, "text_color": text_color_for(body.color), "logo_url": logo,
                 "assistant_name": (body.assistant_name or "").strip() or None,
                 "launcher": launcher, "position": body.position, "theme": body.theme}

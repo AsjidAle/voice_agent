@@ -33,7 +33,7 @@ Then sign up a business at http://localhost:3200/signup, open the dashboard at h
 
 Contracts for every collection and module are in [app/models.py](app/models.py), and the HTTP routes in [app/main.py](app/main.py).
 
-**Billing, coupons, referrals and the platform admin** (plans and feature entitlements, Stripe / Paddle / manual payments, discount codes, the referral program, and the operator UI at `/platform/`): the code is in `app/billing/` and `app/api/platform.py`; a second provider as a safety net is in [docs/payment-failover/README.md](docs/payment-failover/README.md).
+**Billing, coupons, referrals and the platform admin** (plans and feature entitlements, Stripe / Paddle / manual payments, discount codes, the referral program, and the operator UI at `/platform/`): the code is in `app/billing/` and `app/api/platform.py`.
 **Crypto payments (planned):** how each payment is matched to the business that made it, processors, renewals and phases: see [docs/crypto-payments.md](docs/crypto-payments.md).
 
 **Measured on an M1 Pro, CPU only** (real site: 94 pages, 58 approved answers; llama.cpp `-ngl 0 -t 8`):

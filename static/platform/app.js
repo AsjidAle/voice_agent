@@ -81,19 +81,26 @@
     if (Array.isArray(detail)) return detail.map(function (d) { return (d.loc || []).slice(-1)[0] + ": " + d.msg; }).join("; ");
     return typeof detail === "string" ? detail : "";
   }
-  function api(method, path, body) {
-    var headers = {};
+  /** Every call to our API, in one place. The platform APIs answer {success, message, data} (app/api/base.py): this
+   *  returns the data, or throws an Error carrying the server's message, the HTTP status and any field errors.
+   *  opts: {json} sends JSON, {body} sends a file as it is, {headers} adds headers. */
+  function request(method, path, opts) {
+    opts = opts || {};
+    var headers = Object.assign({}, opts.headers || {}), body = opts.body;
     if (token) headers.Authorization = "Bearer " + token;
-    if (body !== undefined) headers["Content-Type"] = "application/json";
-    return fetch(path, { method: method, headers: headers, body: body === undefined ? undefined : JSON.stringify(body) })
-      .then(function (r) {
-        return r.json().catch(function () { return {}; }).then(function (data) {
-          if (r.status === 401 && token && path.indexOf("/api/auth/login") !== 0) { logout(); throw new Error("Please log in again"); }
-          if (!r.ok) { var e = new Error(errText(data.detail) || "Request failed (" + r.status + ")"); e.status = r.status; throw e; }
-          return data;
-        });
+    if (opts.json !== undefined) { headers["Content-Type"] = "application/json"; body = JSON.stringify(opts.json); }
+    return fetch(path, { method: method, headers: headers, body: body }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (res) {
+        if (r.status === 401 && token && path.indexOf("/api/auth/login") !== 0) { logout(); throw new Error("Please log in again"); }
+        if (!r.ok || res.success === false) {
+          var e = new Error(errMessage(res) || "Request failed (" + r.status + ")"); e.status = r.status; e.errors = res.errors; throw e;
+        }
+        return res && res.success === true && "data" in res ? res.data : res;
       });
+    });
   }
+  function errMessage(res) { return !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail); }
+  function api(method, path, body) { return request(method, path, { json: body }); }
   function fail(e) { toast(e.message || "Something went wrong", true); }
   function busy(btn, promise) {
     btn.disabled = true;
@@ -1807,7 +1814,7 @@
         provCard("polar", "Polar", s.active, P.polar.configured, [
           h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
             h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
-          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET. Full steps: docs/payment-failover/README.md.")]),
+          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET.")]),
         provCard("kelviq", "Kelviq", s.active, P.kelviq.configured, [
           h("dl.dgrid", h("div", h("dt", "KELVIQ_API_KEY"), h("dd", yes(P.kelviq.api_key))), h("div", h("dt", "KELVIQ_WEBHOOK_SECRET"), h("dd", yes(P.kelviq.webhook_secret))),
             h("div", h("dt", "KELVIQ_ENV"), h("dd", humanise(P.kelviq.env)))),
@@ -2335,8 +2342,7 @@
     return g;
   }
   function emUpload(file) {
-    return fetch(EM + "/images", { method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": file.type || "application/octet-stream" }, body: file })
-      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(errText(d.detail) || "Upload failed"); return d; }); });
+    return request("POST", EM + "/images", { body: file, headers: { "Content-Type": file.type || "application/octet-stream" } });
   }
   function emPct(n, of) { return of ? Math.round(100 * n / of) + "%" : "–"; }
 

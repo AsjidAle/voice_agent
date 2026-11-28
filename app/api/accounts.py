@@ -4,13 +4,14 @@ import secrets
 from datetime import timedelta
 from typing import Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
+from .base import ApiRouter
 from .. import accounts, config, db, email_template, notify, security
 from ..auth import tenant_for_admin, user_for_session
 
-router = APIRouter()
+router = ApiRouter()
 
 RoleName = Literal["owner", "manager", "rep"]
 
@@ -242,7 +243,7 @@ def _team(tenant):
 
 
 def _out(doc):
-    from .admin import out
+    from ..services.common import out
     return out(doc)
 
 

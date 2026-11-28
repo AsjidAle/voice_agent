@@ -2,17 +2,18 @@
 app/api/voice_clone.py), speaking speed, and the assistant's tone."""
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import Depends, HTTPException
 from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 
+from .base import ApiRouter
 from .. import db, security
 from ..auth import tenant_for_admin
 from ..brain.bank import profile_fields
 from ..industry import roofing_guttering as pack
 from ..voice import audio_cache, tts
 
-router = APIRouter()
+router = ApiRouter()
 
 # Kokoro's English voices. Quality grades from the Kokoro voice notes: the "recommended" ones sound
 # most natural; the rest are fine for variety.
