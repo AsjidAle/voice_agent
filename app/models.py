@@ -135,7 +135,7 @@ voice_clones    the owner's cloned voice (app/voice/clone.py); one per tenant (a
 kb_versions
     _id, tenant_id, number, published_at, eval {"passed", "total", "failures": [...]}
 
-BILLING (app/billing, docs/billing.md)
+BILLING (app/billing)
     tenants.billing   {plan_id, status "trialing"|"active"|"past_due"|"canceled"|"none", provider "stripe"|"paddle"|"manual",
                        customer_id, subscription_id, interval "month"|"year", current_period_end, trial_ends_at,
                        trial_started_at, cancel_at_period_end, discount {code, description, ends_at}|None,

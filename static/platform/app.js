@@ -1803,7 +1803,7 @@
         provCard("paddle", "Paddle", s.active, P.paddle.configured, [
           h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))), h("div", h("dt", "PADDLE_CLIENT_TOKEN"), h("dd", yes(P.paddle.client_token))),
             h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
-          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first). Full steps: docs/billing.md.")]),
+          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first).")]),
         provCard("polar", "Polar", s.active, P.polar.configured, [
           h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
             h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
@@ -1811,7 +1811,7 @@
         provCard("kelviq", "Kelviq", s.active, P.kelviq.configured, [
           h("dl.dgrid", h("div", h("dt", "KELVIQ_API_KEY"), h("dd", yes(P.kelviq.api_key))), h("div", h("dt", "KELVIQ_WEBHOOK_SECRET"), h("dd", yes(P.kelviq.webhook_secret))),
             h("div", h("dt", "KELVIQ_ENV"), h("dd", humanise(P.kelviq.env)))),
-          webhookBox(s.webhook_urls.kelviq, "In Kelviq: Developers > Webhooks > Add endpoint. Events: checkout.completed, subscription.created, subscription.updated, subscription.plan_changed, subscription.paused, subscription.resumed, subscription.cancelled, invoice.paid, invoice.payment_failed. Copy the signing secret (kq_whsec_...) into KELVIQ_WEBHOOK_SECRET. Full steps: docs/kelviq-go-live.md.")])));
+          webhookBox(s.webhook_urls.kelviq, "In Kelviq: Developers > Webhooks > Add endpoint. Events: checkout.completed, subscription.created, subscription.updated, subscription.plan_changed, subscription.paused, subscription.resumed, subscription.cancelled, invoice.paid, invoice.payment_failed. Copy the signing secret (kq_whsec_...) into KELVIQ_WEBHOOK_SECRET.")])));
       box.insertBefore(h("section.card",
         h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
         h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working. If a provider stops working for you, switch here first, then Retire it below to move its paying businesses over."),

@@ -162,7 +162,7 @@ Everything else is optional and explained in `.env.example`:
 | Setting | When you need it |
 |---|---|
 | `SMTP_URL` | Real emails for lead notifications. Without it, emails are only stored in the database `outbox` collection |
-| `BILLING_PROVIDER`, `STRIPE_*`, `PADDLE_*` | Taking payments. The default is `manual`: no payments, and plans switch on straight away. See [docs/billing.md](docs/billing.md) |
+| `BILLING_PROVIDER`, `STRIPE_*`, `PADDLE_*` | Taking payments. The default is `manual`: no payments, and plans switch on straight away. |
 | `TWILIO_*` | Real phone numbers and call forwarding. See [docs/handover.md](docs/handover.md) |
 | `PUBLIC_URL`, `SESSION_SECRET`, `ADMIN_BOOTSTRAP_TOKEN`, `TRUST_PROXY` | Production only (see the end of this guide) |
 
@@ -239,7 +239,7 @@ scripts/download_models.sh            # only fetches what's missing
    - `PUBLIC_SIGNUP=1` if businesses should sign themselves up. It is off by default in production.
    - `SMTP_URL`, your billing provider keys and `TWILIO_*` as needed.
 4. Run uvicorn and llama-server as systemd services (or under Docker). Keep MongoDB and llama-server bound to localhost.
-5. Something must reach the server from outside for Stripe/Paddle webhooks and Twilio. See [docs/billing.md](docs/billing.md) and [docs/handover.md](docs/handover.md).
+5. Something must reach the server from outside for payment webhooks and Twilio. See [docs/handover.md](docs/handover.md).
 
 ## Troubleshooting
 

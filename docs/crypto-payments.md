@@ -3,7 +3,7 @@
 Status: **plan only, not built yet.** Decided: **stablecoins only** (USDT, USDC and the other major stablecoins); no Bitcoin
 or other volatile coins. This document explains how Reyoz can take payments in crypto and, above all, how
 we always know **which business paid**. Part 1 is in plain English. Part 2 is the technical design for whoever builds it,
-written to fit the billing system that already exists ([billing.md](billing.md)).
+written to fit the billing system that already exists (`app/billing/`).
 
 ---
 

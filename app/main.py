@@ -108,7 +108,7 @@ Phone numbers (Twilio, optional; TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN)   app/v
     POST /api/twilio/status        signed status callback: call duration / end on the Calls page
     /widget-call.js    window.VoiceAgentCall.start({base, key, visitorId, conversationId, session, container,
                        onEvent}) -> {hangup()};  (WS url carries ?session=) renders the call screen into `container` (shadow DOM)
-Billing (owner only; docs/billing.md)                                      app/api/billing.py, app/billing/
+Billing (owner only)                                                      app/api/billing.py, app/billing/
     GET  /api/admin/billing            -> {plan: {id, name, price: {month, year}, currency, features, limits, custom},
                                           status, trial_ends_at, current_period_end, cancel_at_period_end, interval,
                                           provider, usage: {messages, call_minutes, seats}, credits: {balance_cents,

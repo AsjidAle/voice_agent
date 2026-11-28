@@ -82,7 +82,7 @@ PUBLIC_SIGNUP = os.environ.get("PUBLIC_SIGNUP", "1" if DEV_MODE else "0") == "1"
 
 ADMIN_BOOTSTRAP_TOKEN = os.environ.get("ADMIN_BOOTSTRAP_TOKEN")  # required to create tenants when PUBLIC_SIGNUP is off
 
-# Billing (app/billing, docs/billing.md). manual = no payments: plans activate straight away (local
+# Billing (app/billing). manual = no payments: plans activate straight away (local
 # testing, enterprise invoicing). Keys are read here only and never logged or returned.
 BILLING_PROVIDER = os.environ.get("BILLING_PROVIDER", "manual").strip().lower()   # stripe | paddle | polar | manual
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY")

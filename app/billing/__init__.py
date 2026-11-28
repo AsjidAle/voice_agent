@@ -1,6 +1,6 @@
 """Billing: plans and entitlements, payment providers, coupons, referrals and the credits ledger.
 
-Guide: docs/billing.md. Collection shapes: app/models.py (BILLING section).
+Collection shapes: app/models.py (BILLING section).
 
     plans.py         default plans, feature keys + labels, plan lookups
     entitlements.py  has_feature(tenant, key), limits(tenant), plan_of(tenant)  (hot path, cached)

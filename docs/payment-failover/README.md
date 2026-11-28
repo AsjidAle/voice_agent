@@ -20,8 +20,7 @@ This guide covers everything, in order:
 12. [Monthly fire drill](#12-monthly-fire-drill)
 
 > Written 21 November 2026 from Paddle's and Polar's own documentation. Both change their forms and rules from time to time;
-> if a screen looks different, follow what the provider asks for. Paddle's go-live steps are in
-> [../paddle-go-live/README.md](../paddle-go-live/README.md), background in [../billing.md](../billing.md).
+> if a screen looks different, follow what the provider asks for.
 
 ---
 
@@ -98,7 +97,7 @@ and `LEGAL_ENTITY` on the website.
 
 ### 2d. Website requirements (both providers check these)
 
-Do the website steps in [../paddle-go-live/README.md](../paddle-go-live/README.md), **Step 1**. In short:
+Both providers review your website before approving you. Check:
 - The refund policy gives **at least 14 days on every payment**: done, at `/legal/refunds`
 - `LEGAL_ENTITY`, `LEGAL_ADDRESS`, `LEGAL_JURISDICTION=Pakistan` set on Render
 - Pricing, Terms, Privacy and Refund policy reachable without logging in (already true)
@@ -106,15 +105,14 @@ Do the website steps in [../paddle-go-live/README.md](../paddle-go-live/README.m
 ### 2e. Tax in Pakistan
 
 Both providers pay you as an exporter of software. Register with **FBR (NTN)** and **PSEB** for the lower tax rate on IT
-export income, bring payouts home through a bank, and keep each provider's monthly payout statements. Details are in
-[../billing.md](../billing.md) ("Tax in Pakistan"). Confirm with a tax adviser.
+export income, bring payouts home through a bank, and keep each provider's monthly payout statements. Confirm with a
+tax adviser.
 
 ---
 
 ## 3. Paddle: sandbox (test) setup
 
-**Already done**, and working. For reference, the full steps are in [../billing.md](../billing.md) (section 1 of the
-Paddle guide). The values you set on Render:
+**Already done**, and working. The values you set on Render:
 
 ```
 PADDLE_ENV=sandbox
@@ -279,7 +277,9 @@ Do this in the **sandbox** for both, before going live and after any change.
 
 ## 9. Going live with both
 
-1. **Paddle live:** follow [../paddle-go-live/README.md](../paddle-go-live/README.md) (Steps 2 to 6).
+1. **Paddle live:** in the live Paddle dashboard, create the products and prices, an API key and a webhook endpoint with
+   the same URL and events as in sandbox; set the live `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_CLIENT_TOKEN` and
+   `PADDLE_ENV=live` on Render, then do one real purchase yourself and refund it.
 2. **Polar live**, once the production account is approved and payouts are connected:
    - In the **production** dashboard (polar.sh), repeat section 5 steps 2 and 3: a production access token, and a
      production webhook endpoint with the same URL and events.
