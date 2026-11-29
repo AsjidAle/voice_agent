@@ -12,7 +12,10 @@ clearly louder than the echo it has been hearing, it ducks the agent's audio and
 HINT_WINDOW_S the server then accepts speech at HINT_THRESHOLD for HINT_MS, tolerating choppy audio.
 
 Utterances are handled one at a time by a per-call worker, so the brain never sees two turns of one
-conversation at once. A barge-in only cancels the remaining audio of a turn, never the brain call.
+conversation at once. A barge-in only cancels the remaining audio of a turn, never the brain call. If what cut in
+turns out to be nothing (a cough, a knock, a burst of echo: too short to be a turn, or no words) or only "mm-hmm",
+"okay", "right", the reply carries on from the start of the sentence it cut (resume), at most RESUME_MAX times.
+A sentence whose audio can't be made is skipped; the rest of the reply is still spoken.
 """
 import asyncio
 import collections
@@ -30,6 +33,7 @@ from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
 from .. import db, handover, security
+from ..brain import hearing
 from . import audio_cache, phone, stt, tts
 from . import routes as voice_routes
 
@@ -79,6 +83,12 @@ IDLE_PROMPT_S = _env("CALL_IDLE_PROMPT_S", 120.0)
 IDLE_HANGUP_S = _env("CALL_IDLE_HANGUP_S", 15.0)
 MAX_CALL_S = _env("CALL_MAX_S", 900.0)
 REPEAT_MIN_MS = 600     # an empty transcript only gets "say that again" if they spoke this long
+RESUME_WITHIN_S = _env("CALL_RESUME_WITHIN_S", 8.0)   # a reply cut by nothing this recently carries on
+RESUME_MAX = 2          # times one reply carries on (an echo that keeps cutting in at the same place)
+# only listening, not answering: the reply they talked over carries on ("mm-hmm", "okay", "right", "go on")
+_LISTENING = re.compile(r"^\W*(m+h?m+|m+-?hm+|uh[- ]?huh|hmm+|ah+|oh+|aha|uh+|um+|er+m*|right|i see|got it|go on|"
+                        r"carry on|alright|all right|cool|great|nice|true|yeah|yep|yes|yup|ok|okay|sure)\W*$", re.I)
+_ANSWER = re.compile(r"^\W*(yeah|yep|yes|yup|ok|okay|sure|no|nope)\W*$", re.I)   # ...unless the cut sentence asked them
 PLAYED_TIMEOUT_S = 30   # never wait longer than this for the client to report playback
 # abuse limits for one call's input (a valid session is not a licence to flood the CPU)
 MAX_QUEUED_TURNS = _env("CALL_MAX_QUEUED_TURNS", 3)   # finished turns waiting for an answer; more are dropped
@@ -219,8 +229,9 @@ class Segmenter:
 
     feed() returns a list of events: ("start", barge: bool) when speech is confirmed,
     ("pause", pcm so far) SPECULATE_MS into a silence (so speech-to-text can start early) and
-    ("end", pcm float32, speech_ms, paused) when the turn is over (blips are dropped silently). `paused` is True
-    when no speech came after the last "pause", so the early transcript covers the whole turn."""
+    ("end", pcm float32, speech_ms, paused) when the turn is over, or ("blip",) when what started was too short to be
+    a turn (dropped: the call may carry on with a reply it cut). `paused` is True when no speech came after the last
+    "pause", so the early transcript covers the whole turn."""
 
     def __init__(self, vad):
         self.vad = vad
@@ -278,7 +289,7 @@ class Segmenter:
         if self.silence_ms >= END_SILENCE_MS or len(self.audio) * WINDOW_MS >= MAX_UTTERANCE_S * 1000:
             pcm, speech_ms, paused = np.concatenate(self.audio), self.speech_ms, self.paused
             self.reset()
-            return ("end", pcm, speech_ms, paused) if speech_ms >= MIN_SPEECH_MS else None
+            return ("end", pcm, speech_ms, paused) if speech_ms >= MIN_SPEECH_MS else ("blip",)
         if (self.silence_ms >= SPECULATE_MS and not self.paused and self.speech_ms >= MIN_SPEECH_MS
                 and SPECULATE_MS < END_SILENCE_MS):
             self.paused = True
@@ -287,6 +298,13 @@ class Segmenter:
 
 
 _CLAUSE = re.compile(r"(?<=[,;:—–])\s+")
+
+
+def _plain(text):
+    """Only what speech synthesis can say: letters, digits and ordinary punctuation."""
+    out = re.sub(r"[^\w\s.,!?;:'’£$€%&@/()-]", " ", text or "")
+    out = re.sub(r"\s+", " ", out).strip()
+    return out if re.search(r"[A-Za-z0-9]", out) and out != (text or "").strip() else ""
 CLAUSE_MIN_WORDS = 3
 
 
@@ -420,6 +438,10 @@ class _Turn:
         self.cancelled = asyncio.Event()
         self.first_audio_at = None      # filler or reply
         self.reply_audio_at = None      # first sentence of the reply itself
+        self.parts = []                 # the reply's pieces in speaking order (speak)
+        self.sent = {}                  # audio id -> index in parts
+        self.heard = set()              # indexes the client finished playing
+        self.resumes = 0                # times this reply carried on after a false barge-in
 
 
 class Call:
@@ -453,6 +475,7 @@ class Call:
         self.channel = "voice"          # brain channel; "phone" for Twilio calls (app/voice/twilio.py)
         self.segmenter = None           # set by receiver(); handle() checks if the caller is mid-sentence
         self.early = None               # speech-to-text started during the caller's pause (Segmenter "pause")
+        self.interrupted = None         # (parts not heard yet, when, resumes) of the reply the last barge-in cut
 
     # -- sending --
     async def send(self, msg):
@@ -468,9 +491,9 @@ class Call:
             await self.send({"type": "state", "state": state})
 
     async def play(self, url, turn=None, last=True):
-        """Queue one audio url on the client."""
+        """Queue one audio url on the client. -> its id (None if the turn was cut or the call is over)."""
         if self.done.is_set() or (turn and turn.cancelled.is_set()):
-            return
+            return None
         self.next_id += 1
         aid = f"a{self.next_id}"
         self.outstanding[aid] = turn
@@ -479,9 +502,12 @@ class Call:
             turn.first_audio_at = time.monotonic()
         await self.send({"type": "audio", "id": aid, "url": url, "last": last})
         await self.set_state("speaking")
+        return aid
 
     def played(self, aid):
-        self.outstanding.pop(aid, None)
+        turn = self.outstanding.pop(aid, None)
+        if turn is not None and aid in turn.sent:
+            turn.heard.add(turn.sent[aid])
         self.last_activity = time.monotonic()
         self._maybe_drained()
 
@@ -530,6 +556,11 @@ class Call:
         turn = self.turn
         if turn:
             turn.cancelled.set()
+            # what they hadn't heard yet, from the start of the sentence that was playing: if this turns out to be
+            # nothing, resume() says it after all
+            left = next((i for i in range(len(turn.parts)) if i not in turn.heard), None)
+            if left is not None and not self.ending:
+                self.interrupted = (turn.parts[left:], time.monotonic(), turn.resumes)
         if self.outstanding:
             await self.send({"type": "stop_audio"})
         self.outstanding.clear()
@@ -570,6 +601,12 @@ class Call:
             elif ev[0] == "pause":
                 if self.early is None or self.early.done():     # one speculative transcription at a time per call
                     self.early = asyncio.ensure_future(self.transcribe(ev[1]))
+            elif ev[0] == "blip":
+                if self.interrupted is not None:          # it cut in, then wasn't a turn after all: carry on
+                    try:
+                        self.utterances.put_nowait(None)
+                    except asyncio.QueueFull:
+                        pass
             elif ev[0] == "end":
                 early, self.early = (self.early if ev[3] else None), None
                 try:
@@ -630,10 +667,14 @@ class Call:
     # -- turns --
     async def worker(self):
         while not self.done.is_set():
-            pcm, speech_ms, ended_at, early = await self.utterances.get()
+            item = await self.utterances.get()
             if self.ending:
                 continue
             try:
+                if item is None:                          # a barge-in by a blip (on_audio)
+                    await self.resume()
+                    continue
+                pcm, speech_ms, ended_at, early = item
                 await self.handle(pcm, speech_ms, ended_at, early)
             except Exception:
                 traceback.print_exc()
@@ -665,6 +706,14 @@ class Call:
                 turn.cancelled, turn.first_audio_at = asyncio.Event(), None
                 self.speaking_turn = True
             t_stt = time.monotonic()
+            # the business's own name back where speech recognition misheard it ("Rails" for "Reyoz"), before the
+            # caller sees their words on screen or the brain reads them
+            transcript = hearing.for_tenant(transcript, self.tenant) if transcript else transcript
+            if self.interrupted is not None and self.only_listening(transcript):
+                filler.cancel()
+                if await self.resume():                   # what cut in was nothing, or "mm-hmm": carry on
+                    return
+            self.interrupted = None                       # they said something: answer that instead
             if not transcript:
                 filler.cancel()
                 if speech_ms >= REPEAT_MIN_MS:
@@ -736,15 +785,68 @@ class Call:
             parts = [text]  # recorded before per-sentence caching: one file is quicker than synthesizing
         # sentences that aren't recorded yet go in clause-sized pieces, so the first is ready sooner
         parts = [p for s in parts for p in ([s] if tts.cached_audio(tid, s, voice=self.voice) else _clauses(s))]
-        for i, sentence in enumerate(parts):
+        await self.speak_parts(parts, turn, last, filler)
+
+    async def speak_parts(self, parts, turn, last=True, filler=None):
+        turn.parts = list(parts)
+        first = True
+        for i, part in enumerate(parts):
             if turn.cancelled.is_set() or self.done.is_set():
                 return
-            url = await self.audio_url(sentence)
-            if i == 0:
+            url = await self.part_audio(part)
+            if url is None:
+                continue                # this piece couldn't be voiced: the rest still is (its text is on screen)
+            if first:
+                first = False
                 if filler:
                     filler.cancel()
                 turn.reply_audio_at = time.monotonic()
-            await self.play(url, turn, last=last and i == len(parts) - 1)
+            aid = await self.play(url, turn, last=last and i == len(parts) - 1)
+            if aid:
+                turn.sent[aid] = i
+
+    async def part_audio(self, part):
+        """The audio url for one piece of a reply, or None when it can't be made: tried as it is, then once more
+        with only plain words and punctuation (symbols speech synthesis has no sound for), never a lost reply."""
+        for text in (part, _plain(part)):
+            if not text:
+                continue
+            try:
+                return await self.audio_url(text)
+            except Exception:
+                traceback.print_exc()
+        print(f"[call:{self.conv['_id']}] no audio for {part[:80]!r}: skipped, the rest of the reply goes on")
+        return None
+
+    def only_listening(self, transcript):
+        """Nothing said, or only "mm-hmm" / "okay"... while the agent talked: not a new turn. A yes or no is an answer
+        when the sentence that was cut asked them something."""
+        if not transcript:
+            return True
+        if not _LISTENING.match(transcript):
+            return False
+        asked = (self.interrupted[0][0] if self.interrupted and self.interrupted[0] else "").rstrip().endswith("?")
+        return not (asked and _ANSWER.match(transcript))
+
+    async def resume(self):
+        """Carry on with the reply a false barge-in cut (barge_in kept what wasn't heard): from the start of the
+        sentence that was cut, if it was cut recently and hasn't been resumed RESUME_MAX times. -> resumed?"""
+        it, self.interrupted = self.interrupted, None
+        if not it or self.done.is_set() or self.ending:
+            return False
+        parts, at, resumes = it
+        if not parts or time.monotonic() - at > RESUME_WITHIN_S or resumes >= RESUME_MAX:
+            return False
+        turn = self.turn = _Turn(time.monotonic())
+        turn.resumes = resumes + 1
+        self.speaking_turn = True
+        try:
+            await self.speak_parts(parts, turn)
+            print(f"[call:{self.conv['_id']}] resumed the reply after a false barge-in ({len(parts)} pieces)")
+        finally:
+            self.speaking_turn = False
+            self._maybe_drained()
+        return True
 
     async def forward(self, action, turn):
         """No phone bridge in a browser call. With a handover (app/handover.py) the widget gets a big
@@ -802,7 +904,11 @@ class Call:
     async def greet(self):
         text, url = self.fixed("greeting")
         await self.send({"type": "agent", "text": text, "path": "greeting", "actions": []})
-        await self.play(url or await self.audio_url(text))
+        turn = self.turn = _Turn(time.monotonic())        # a turn of its own, so a false barge-in can resume it too
+        turn.parts = [text]
+        aid = await self.play(url or await self.audio_url(text), turn)
+        if aid:
+            turn.sent[aid] = 0
         audio_cache.ensure_fixed(self.tenant)
         self.conv.setdefault("messages", []).append({"role": "agent", "text": text, "path": "greeting",
                                                      "at": db.now()})

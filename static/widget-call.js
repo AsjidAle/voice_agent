@@ -377,17 +377,24 @@
       }
     }
 
-    function enqueue(id, url) {
-      if (!st.ctx) return;
-      var ctx = st.ctx;
-      // fetch and decode right away so the next sentence is ready when this one ends
-      var buffer = fetch(absUrl(url)).then(function (r) {
+    // fetch and decode right away so the next sentence is ready when this one ends. A sentence that fails to load
+    // (a network blip, the server busy for a moment) is tried twice more before it's skipped, so its words aren't
+    // left unspoken on the screen.
+    function loadAudio(ctx, url, tries) {
+      return fetch(absUrl(url)).then(function (r) {
         if (!r.ok) throw new Error("audio " + r.status);
         return r.arrayBuffer();
       }).then(function (ab) {
         return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); });
+      }).catch(function (e) {
+        if (tries <= 1 || st.ctx !== ctx) throw e;
+        return new Promise(function (res) { setTimeout(res, 500); }).then(function () { return loadAudio(ctx, url, tries - 1); });
       });
-      st.queue.push({ id: id, buffer: buffer });
+    }
+
+    function enqueue(id, url) {
+      if (!st.ctx) return;
+      st.queue.push({ id: id, buffer: loadAudio(st.ctx, url, 3) });
       playNext();
     }
 
