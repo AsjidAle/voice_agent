@@ -119,8 +119,10 @@ def _unlock():
 
 
 def busy():
-    p = _dir() / ".lock"
-    return p.exists() and time.time() - p.stat().st_mtime <= LOCK_STALE_S
+    try:
+        return time.time() - (_dir() / ".lock").stat().st_mtime <= LOCK_STALE_S
+    except FileNotFoundError:      # none running, or one finished between a check and a read
+        return False
 
 
 def listing():
