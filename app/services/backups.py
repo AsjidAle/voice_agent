@@ -11,7 +11,9 @@ place tables left behind by the old service-area feature (unused since commit 2c
 Restoring is all or nothing: every collection is first loaded into a temporary collection (with its indexes) and
 checked against the manifest's counts; only when all of them loaded does each one replace the live one (a rename).
 A backup of the current data is made first, so a restore can itself be undone. Collections not in the backup are
-emptied, except SKIP, so logged-in admins stay logged in.
+emptied, except SKIP: logins are kept, so an admin whose account is in the backup stays logged in. Restoring one
+made on another server replaces the accounts, so log in again after the restart (the platform admin from
+PLATFORM_ADMIN_EMAIL is created or updated on start-up).
 
 Backups live in data/backups next to a small .json status file each, so the list survives a restore. Settings that
 are stored encrypted (the Twilio auth token, storage keys) can only be read on a server with the same SESSION_SECRET.

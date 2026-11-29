@@ -10,3 +10,8 @@ __pycache__/
 dist/
 scratch/
 
+
+# server settings for deploy/aws (secrets: copied from Render, never committed)
+deploy/aws/app.env
+deploy/aws/*.env
+!deploy/aws/env.example

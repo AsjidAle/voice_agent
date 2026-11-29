@@ -1,0 +1,156 @@
+# Moving Reyoz from Render to AWS
+
+Plan and runbook. One EC2 server runs the whole product (app, database, local AI model, voice) with plain Docker
+Compose, so nothing ties it to AWS: the same files run on any Linux server.
+
+## What moves where
+
+| Part | Today | On AWS |
+|---|---|---|
+| App (website, dashboard, chat) | Render web service (Oregon), web only: no voice, no AI model | EC2 server, Docker container `app` |
+| Voice (browser calls, phone calls) | not running | same server: speech-to-text, text-to-speech in `app`, the AI model in `llm` |
+| Database | MongoDB Atlas | MongoDB 7 in Docker on the same server, on its own encrypted disk |
+| HTTPS | Render | Caddy in Docker, Let's Encrypt certificates, renewed automatically |
+| Files (uploads, cloned voices, backups) | Render's disk (wiped on every restart) | the data disk, `/srv/reyoz/data` |
+| Images in emails | Cloudflare R2 (`media.reyoz.com`) | unchanged, or Amazon S3: switch any time in Platform admin → File storage |
+| Backups | none | daily snapshots of the disks (7 days) + Platform admin → Backups (download a copy) |
+| DNS, email forwarding (hello@…), inbound mail worker | Cloudflare | unchanged: only the `reyoz.com` and `www` records change (see DNS) |
+| Sending email | Brevo | unchanged (Amazon SES later, see Decisions) |
+| Payments, Twilio, Google sign-in | point at `https://reyoz.com` | unchanged: the address stays the same |
+
+Files: [docker-compose.yml](docker-compose.yml) (the stack), [Caddyfile](Caddyfile), [../../Dockerfile](../../Dockerfile)
+(the app image), [bootstrap.sh](bootstrap.sh) (prepares a new server), [provision.sh](provision.sh) (creates the
+AWS resources; dry run by default), [deploy.sh](deploy.sh) (copies the code and settings, starts the stack).
+
+## Decisions
+
+1. **Region.** Recommended: `us-east-1` (N. Virginia). It's the cheapest, and it's next to Twilio's US1 region, which
+   carries every call's audio, so calls have the least delay. Mostly UK customers, or a need to keep UK data in the
+   UK: `eu-west-2` (London), about 15% dearer. Set `REGION=` for provision.sh.
+2. **Server size.** Recommended to start: `c8g.2xlarge` (8 Graviton4 cores, 16 GB). Graviton is ARM, the same as your
+   Mac, so what runs in the local dry run is what runs on the server. Resize later in minutes (stop, change type,
+   start): `m8g.2xlarge` for 32 GB, `c8g.4xlarge` for 16 cores and more calls at once.
+3. **DNS stays at Cloudflare.** Moving the domain itself to Route 53 would break three things that need Cloudflare
+   DNS: email forwarding to Gmail, the inbound-mail worker, and `media.reyoz.com` on R2. Only two records change.
+   If you still want Route 53 later: first move email (Amazon SES receiving or Google Workspace) and images (S3 +
+   CloudFront), then create the Route 53 zone, copy every record, and change the nameservers at the registrar.
+4. **Email sending stays on Brevo** for the move. Amazon SES needs the domain verified and production access
+   approved (often a day or more); switch later by setting `SMTP_URL` to SES's SMTP address.
+
+## Costs (approximate, on-demand, us-east-1; check the AWS pricing calculator)
+
+| Item | Per month |
+|---|---|
+| c8g.2xlarge server, 24/7 | about $230 (about $150 with a 1-year Compute Savings Plan) |
+| Disks: 30 GB root + 100 GB data, gp3 | about $10 |
+| Snapshots (7 days, incremental) | about $2–5 |
+| Elastic IP (in use) | about $4 |
+| Data out (first 100 GB free) | usually $0–5 |
+| **Total** | **about $250** (about $170 with a Savings Plan) |
+
+Render and Atlas stop costing anything once they're switched off (step 8).
+
+## Runbook
+
+### 1. Before you start (once)
+- An AWS account with billing set up, and the AWS CLI logged in on your Mac: `aws configure` with an access key of an
+  IAM user that can manage EC2, read SSM parameters and Service Quotas, and create the snapshot role (or
+  AdministratorAccess for the move, removed after).
+- An SSH key: `ssh-keygen -t ed25519` if `~/.ssh/id_ed25519.pub` doesn't exist.
+- `deploy/aws/app.env` on your Mac: every environment variable from Render (Render → reyoz-app → Environment), with
+  **the same `SESSION_SECRET`**. Encrypted settings saved in the admin (the Twilio token, storage keys) only open
+  with it, and logins stay valid. Not committed to git. The compose file sets `MONGO_URI`, `LLM_URL` and `DATA_DIR`
+  itself, so Render's values for those are ignored. Change `VOICE_WARM` to `1` (or remove it) and `DEMO_ENABLED` to
+  `1` if you want the live demo on the home page.
+
+### 2. Dry run, then create the AWS resources (10 minutes)
+```bash
+deploy/aws/provision.sh              # dry run: login, vCPU quota, instance type, image, every permission. Free.
+DRY_RUN=0 deploy/aws/provision.sh    # creates the server, data disk, Elastic IP, firewall, daily snapshots
+```
+New accounts often have a vCPU quota below 8: the dry run says so; request more in Service Quotas (usually
+approved within hours). The server prepares itself (Docker, disk, about 1.5 GB of model files) for about 10 minutes.
+
+### 3. Test address first
+In Cloudflare DNS add `aws.reyoz.com` → A → the Elastic IP, **DNS only** (grey cloud). In `deploy/aws/app.env` set
+`PUBLIC_URL=https://aws.reyoz.com` and `MAIL_WORKER=off` for now: the test server gets a copy of the real data,
+including emails still waiting to go out, and Render is still sending those. Then:
+```bash
+SITE_NAMES="aws.reyoz.com" deploy/aws/deploy.sh ubuntu@<elastic-ip>
+```
+Open https://aws.reyoz.com and log in with the platform admin from `app.env`.
+
+### 4. Copy the data and test everything there
+- On Render (after this code is deployed there): Platform admin → Backups → Make a backup → Download.
+- On aws.reyoz.com: Platform admin → Backups → Upload a backup → Restore. Then restart the app:
+  `ssh ubuntu@<ip> 'cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env restart app'`
+- **Speech speed, go/no-go for calls.** Live answers that aren't pre-recorded are spoken by the TTS model on the CPU:
+  ```bash
+  ssh ubuntu@<ip> 'cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env exec -T app python -c "
+  import time; from app.voice import tts, stt
+  tts.synthesize(\"Warm up.\", \"bf_emma\")
+  t=time.time(); w=tts.synthesize(\"Thanks for calling. We can repair your roof on Tuesday.\", \"bf_emma\"); a=time.time()-t
+  t=time.time(); stt.transcribe(w, \"audio/wav\"); print(f\"TTS {a:.2f}s STT {time.time()-t:.2f}s\")"'
+  ```
+  The sentence lasts about 4 seconds. Under about 1.5 s for TTS feels natural; over 3 s, try `c8g.4xlarge` or an Intel
+  `c7i.2xlarge` (stop, change type, start, measure again) before the switch-over. For comparison, the dry run measured
+  0.94 s natively on your Mac and 4.6 s in Docker on the Mac (a Linux VM); the real number on Graviton is between.
+- Test: log in as a business owner, website chat, **a browser call**, a transfer to a person (Platform admin → Phone
+  calls: give a spare Twilio number to a test business; it's pointed at aws.reyoz.com while you test), email
+  sending, File storage → Test, System checklist.
+
+### 5. Switch over (about 15 minutes; the site is unavailable for a few of them)
+1. An hour before: in Cloudflare, set the TTL of the `reyoz.com` and `www` records to 1 minute.
+2. In `deploy/aws/app.env` set `PUBLIC_URL=https://reyoz.com` and remove `MAIL_WORKER=off`.
+3. Render: Platform admin → Backups → Make a backup → Download. Then **suspend the Render service** (Render →
+   Settings → Suspend), so nobody writes to the old database during the switch.
+4. AWS: upload that backup and Restore (step 4).
+5. Cloudflare DNS (both **DNS only**, grey cloud):
+   - `reyoz.com`: delete the two A records `216.24.57.16` and `216.24.57.18`; add `A` → the Elastic IP.
+   - `www`: change the CNAME `reyoz-app.onrender.com` to `reyoz.com`.
+   - Leave `media` (R2), the MX records and the TXT records (SPF, DKIM, DMARC) as they are.
+6. `SITE_NAMES="reyoz.com, www.reyoz.com, aws.reyoz.com"` in `/srv/reyoz/compose.env` on the server, then
+   `deploy/aws/deploy.sh ubuntu@<ip>`. Caddy gets the certificates within a minute of the DNS change.
+7. Platform admin → Phone calls: **Save each business's number again**, so Twilio sends its calls to reyoz.com (they
+   were pointed at aws.reyoz.com while testing). Numbers kept for your own use (the Linphone line) aren't touched.
+
+### 6. Check (10 minutes)
+https://reyoz.com loads with a valid certificate; log in; a business's chat answers; a browser call works; a phone
+call to an assigned number reaches the assistant; a payment provider webhook arrives (Platform admin → Audit log or
+the provider's dashboard); a sign-up email arrives; System checklist is green or only recommendations.
+
+### 7. If something is wrong: roll back (5 minutes)
+Cloudflare: put the two Render A records back (`216.24.57.16`, `216.24.57.18`) and the `www` CNAME
+(`reyoz-app.onrender.com`), then resume the Render service. Render still has its database (Atlas) as it was at step
+5.3. Anything written on AWS in between is in the AWS database: make a backup there before rolling back.
+
+### 8. A week later
+Download a last backup from Render, then delete the Render service and the Atlas cluster, and remove `aws.reyoz.com`
+from DNS if you no longer need it.
+
+## Dry run (29 Nov 2026)
+
+- **AWS side** (`provision.sh`, dry run): stopped at step 1. The AWS CLI on the Mac has an invalid key
+  (`InvalidClientTokenId`), so permissions, quota and instance type are still to be checked. Run it again after
+  `aws configure`.
+- **The stack** (this compose file, on the Mac in Docker, ARM like Graviton): all four containers healthy. HTTPS
+  through Caddy, HTTP → HTTPS redirect, the AI model answering the app, the platform admin created from app.env.
+- **Data migration rehearsal:** a backup of the local database (31 collections, 174 records, 8 cloned-voice files)
+  uploaded and restored; record counts match; after the restart the admin logs in again; a restored business's
+  chat answered in 0.6 s.
+- **Speech in the container:** Kokoro TTS → Parakeet STT round trip transcribed the sentence exactly. Speed: see step 4.
+- **Found and fixed:** MongoDB claimed half the machine's memory for its cache by default, now capped at 1 GB
+  (`MONGO_CACHE_GB`). On a Mac only, MongoDB can't keep its files in a folder shared from macOS; dry runs there use a
+  Docker volume for the database. A Linux server's disk is fine.
+
+## Running it
+
+- **Update the code:** `deploy/aws/deploy.sh ubuntu@<ip>` (copies, rebuilds, restarts; a few seconds of restart).
+- **Logs:** `ssh ubuntu@<ip> 'cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env logs -f app'`
+- **Backups:** daily disk snapshots (EC2 → Snapshots, 7 days) plus Platform admin → Backups. Download one now and
+  then and keep it off AWS.
+- **Bigger server:** EC2 → stop → Change instance type → start. The Elastic IP and the data disk stay.
+- **Replace the server:** a new instance with the data disk attached (it's kept when the old one is deleted), run
+  bootstrap.sh, then deploy.sh. Or restore a snapshot onto a new disk.
+- **Leave AWS:** the same compose file runs on any Linux server with Docker: copy `/srv/reyoz` across, or restore a
+  backup there, and point DNS at it.

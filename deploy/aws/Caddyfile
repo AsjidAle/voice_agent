@@ -1,0 +1,9 @@
+# HTTPS for every name in SITE_NAMES (deploy/aws/.env), certificates from Let's Encrypt, renewed automatically.
+# www.<name> redirects to <name>. WebSockets (calls) and large uploads (backups) pass through: no timeouts or limits.
+{$SITE_NAMES} {
+	@www header_regexp www Host ^www\.(.+)$
+	redir @www https://{re.www.1}{uri} permanent
+
+	encode zstd gzip
+	reverse_proxy app:3200
+}

@@ -1,0 +1,76 @@
+# Reyoz on one server: Caddy (HTTPS) -> app -> MongoDB and the local LLM. Plain Docker Compose, so it runs the same
+# on AWS EC2, any other Linux server, or a laptop. Plan and runbook: deploy/aws/README.md.
+#
+#   cd deploy/aws && docker compose up -d --build        (reads deploy/aws/.env; the app's own settings: app.env)
+#
+# Everything that must survive a rebuild lives under REYOZ_HOME (on AWS: its own EBS volume, snapshotted daily):
+#   data/   uploads, cloned voices, backups (the app's DATA_DIR)      mongo/  the database
+#   cache/  speech and embedding models fetched on first use           caddy/  HTTPS certificates
+# MODELS_DIR holds the TTS and LLM files (deploy/aws/bootstrap.sh downloads them).
+name: reyoz
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    environment:
+      SITE_NAMES: ${SITE_NAMES:?set SITE_NAMES, e.g. "reyoz.com, www.reyoz.com"}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ${REYOZ_HOME:-/srv/reyoz}/caddy/data:/data
+      - ${REYOZ_HOME:-/srv/reyoz}/caddy/config:/config
+    depends_on:
+      - app
+
+  app:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    image: reyoz-app:latest
+    restart: unless-stopped
+    env_file: ${APP_ENV_FILE:-./app.env}
+    environment:                       # these win over app.env
+      MONGO_URI: mongodb://reyoz:${MONGO_PASSWORD:?set MONGO_PASSWORD}@mongo:27017/?authSource=admin
+      MONGO_DB: ${MONGO_DB:-voice_agent}
+      LLM_URL: http://llm:8081/v1
+      DATA_DIR: /data
+      TRUST_PROXY: "1"
+    volumes:
+      - ${REYOZ_HOME:-/srv/reyoz}/data:/data
+      - ${REYOZ_HOME:-/srv/reyoz}/cache:/cache
+      - ${MODELS_DIR:-/srv/reyoz/models}:/app/models:ro
+    expose:
+      - "3200"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    # Mongo's cache defaults to half the machine's memory; the AI model and speech need it more (the data is small)
+    command: ["--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-1}"]
+    environment:                       # only used the first time, on an empty data folder
+      MONGO_INITDB_ROOT_USERNAME: reyoz
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:?set MONGO_PASSWORD}
+    volumes:
+      - ${REYOZ_HOME:-/srv/reyoz}/mongo:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand({ping: 1}).ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  llm:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    command: ["-m", "/models/llm/${LLM_FILE:-Qwen3-1.7B-Q4_K_M.gguf}", "--host", "0.0.0.0", "--port", "8081",
+              "-c", "4096", "-t", "${LLM_THREADS:-4}", "-ngl", "0", "--reasoning-budget", "0", "--alias", "qwen3-4b"]
+    volumes:
+      - ${MODELS_DIR:-/srv/reyoz/models}:/models:ro
+    expose:
+      - "8081"

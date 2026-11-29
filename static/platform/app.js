@@ -2075,7 +2075,7 @@
     function restore(b) {
       ask({ title: "Restore this backup?", tone: "danger", icon: "alert", ok: "Restore",
         text: "Everything in the database is replaced with the backup from " + when(b.made_at || b.created_at) + " (" + (b.documents || 0) + " records" + (b.voices ? ", " + b.voices + " voice files" : "") + "). Changes made since then are lost.",
-        note: "A backup of the current data is made first, so you can undo this. Logged-in admins stay logged in. Restart the app afterwards so every setting is reloaded.",
+        note: "A backup of the current data is made first, so you can undo this. Restart the app afterwards so every setting is reloaded. If your account isn't in the backup (one made on another server), you're logged out: log in again after the restart.",
         input: { label: "Type RESTORE to confirm", placeholder: "RESTORE", validate: function (v) { return v.trim().toUpperCase() === "RESTORE" ? "" : "Type RESTORE"; } },
         action: function (v) { return api("POST", "/api/platform/backups/" + encodeURIComponent(b.name) + "/restore", { confirm: v }).then(draw); }
       }).then(function (v) { if (v) toast("Restoring… keep this page open to follow it"); });

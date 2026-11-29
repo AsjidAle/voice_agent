@@ -1,0 +1,17 @@
+# Kept out of the image: mounted at run time (models, data), local-only, or not needed to run the app.
+.git
+.venv
+.env
+.env.*
+!.env.example
+models
+data
+audit
+dist
+node_modules
+**/__pycache__
+*.log
+*.pyc
+.DS_Store
+deploy/aws/.env
+deploy/aws/secrets
