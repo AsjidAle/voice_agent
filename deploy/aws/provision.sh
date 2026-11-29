@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# The AWS side of Reyoz: one EC2 server (Ubuntu 24.04 on Graviton), a data disk that outlives it, a fixed address
-# (Elastic IP), a firewall, and daily snapshots of the disks. Run from your Mac with the AWS CLI logged in.
+# The AWS side of Reyoz: one EC2 server (Ubuntu 24.04, Intel/AMD or Graviton: the image follows the instance type),
+# a data disk that outlives it, a fixed address (Elastic IP), a firewall, and daily snapshots of the disks.
+# Run from your Mac with the AWS CLI logged in.
 #
 #   deploy/aws/provision.sh             DRY RUN (the default): checks the login, quotas, the instance type and every
 #                                       permission (AWS's own --dry-run), and prints what would be made. Costs nothing.
 #   DRY_RUN=0 deploy/aws/provision.sh   makes it all. From then on it costs money (deploy/aws/README.md, Costs).
 #
-# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), INSTANCE_TYPE (t4g.xlarge), DATA_GB (20),
+# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), INSTANCE_TYPE (c5a.2xlarge), DATA_GB (20),
 # NAME (reyoz), PUBKEY (~/.ssh/reyoz-aws.pub), SSH_FROM (your current public IP /32).
 set -euo pipefail
 cd "$(dirname "$0")"
 DRY_RUN=${DRY_RUN:-1}
 export AWS_PROFILE=${AWS_PROFILE:-reyoz}
 REGION=${REGION:-us-east-1}
-TYPE=${INSTANCE_TYPE:-t4g.xlarge}
+TYPE=${INSTANCE_TYPE:-c5a.2xlarge}
 DATA_GB=${DATA_GB:-20}
 ROOT_GB=${ROOT_GB:-20}
 NAME=${NAME:-reyoz}
@@ -48,8 +49,11 @@ fi
 good "account $ACCOUNT"
 
 say "2. What the account allows"
-AMI=$($AWS ssm get-parameter --name /aws/service/canonical/ubuntu/server/24.04/stable/current/arm64/hvm/ebs-gp3/ami-id \
-      --query Parameter.Value --output text 2>/dev/null) && good "Ubuntu 24.04 (arm64) image: $AMI" || bad "can't read the Ubuntu image id (ssm:GetParameter)"
+ARCH=$($AWS ec2 describe-instance-types --instance-types "$TYPE" \
+       --query 'InstanceTypes[0].ProcessorInfo.SupportedArchitectures[0]' --output text 2>/dev/null || echo x86_64)
+[ "$ARCH" = arm64 ] && UARCH=arm64 || UARCH=amd64        # Graviton types run the arm64 image, the rest amd64
+AMI=$($AWS ssm get-parameter --name "/aws/service/canonical/ubuntu/server/24.04/stable/current/$UARCH/hvm/ebs-gp3/ami-id" \
+      --query Parameter.Value --output text 2>/dev/null) && good "Ubuntu 24.04 ($UARCH) image: $AMI" || bad "can't read the Ubuntu image id (ssm:GetParameter)"
 AZS=$($AWS ec2 describe-instance-type-offerings --location-type availability-zone --filters "Name=instance-type,Values=$TYPE" \
       --query 'InstanceTypeOfferings[].Location' --output text 2>/dev/null || true)
 [ -n "$AZS" ] && good "$TYPE is offered in: $AZS" || bad "$TYPE isn't offered in $REGION (or describe-instance-type-offerings isn't allowed)"

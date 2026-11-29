@@ -27,11 +27,12 @@ AWS resources; dry run by default), [deploy.sh](deploy.sh) (copies the code and 
 1. **Region.** Recommended: `us-east-1` (N. Virginia). It's the cheapest, and it's next to Twilio's US1 region, which
    carries every call's audio, so calls have the least delay. Mostly UK customers, or a need to keep UK data in the
    UK: `eu-west-2` (London), about 15% dearer. Set `REGION=` for provision.sh.
-2. **Server size.** Start small while there are no customers: **`t4g.xlarge`** (4 Graviton cores, 16 GB,
-   burstable: it saves CPU credits while idle and spends them on calls; "unlimited" mode, so it never slows to a
-   crawl, and sustained use above the baseline costs a little extra). The dry run used about 3.5 GB of memory, so
-   16 GB leaves room. When real calls start, measure (step 4) and move up with a stop, change type, start:
-   `c8g.xlarge` (4 faster cores), then `c8g.2xlarge` (8 cores). The Elastic IP and the data disk stay.
+2. **Server size: `c5a.2xlarge`** (8 vCPU = 4 AMD EPYC cores with 2 threads each, 16 GB, full speed all the time,
+   Intel/AMD architecture). The dry run used about 3.5 GB of memory, so 16 GB leaves room; the speed keeps the AI
+   answers and speech quick on calls. provision.sh picks the matching Ubuntu image from the instance type, and the
+   app image is built on the server itself. Bigger later (stop, change type, start; the Elastic IP and the data
+   disk stay): `c5a.4xlarge` (16 vCPU, 32 GB). Same price and a newer generation if you ever want it:
+   `c6a.2xlarge`.
 3. **DNS stays at Cloudflare.** Moving the domain itself to Route 53 would break three things that need Cloudflare
    DNS: email forwarding to Gmail, the inbound-mail worker, and `media.reyoz.com` on R2. Only two records change.
    If you still want Route 53 later: first move email (Amazon SES receiving or Google Workspace) and images (S3 +
@@ -41,14 +42,14 @@ AWS resources; dry run by default), [deploy.sh](deploy.sh) (copies the code and 
 
 ## Costs (approximate, on-demand, us-east-1; check the AWS pricing calculator)
 
-| Item | Start: t4g.xlarge | Later: c8g.2xlarge |
-|---|---|---|
-| Server, 24/7 | about $98 | about $230 |
-| Disks: 20 GB root + 20 GB data, gp3 | about $3 | about $3 (grow the data disk any time) |
-| Snapshots (7 days, incremental) | about $1 | about $2–5 |
-| Public IPv4 address (Elastic IP) | about $4 | about $4 |
-| Data out (first 100 GB free) | about $0 | usually $0–5 |
-| **Total per month** | **about $107** | **about $245** |
+| Item | c5a.2xlarge |
+|---|---|
+| Server, 24/7 | about $225 |
+| Disks: 20 GB root + 20 GB data, gp3 | about $3 (grow the data disk any time) |
+| Snapshots (7 days, incremental) | about $1 |
+| Public IPv4 address (Elastic IP) | about $4 |
+| Data out (first 100 GB free) | usually $0–5 |
+| **Total per month** | **about $233** |
 
 A 1-year Compute Savings Plan takes about 30% off the server once usage is steady. Not used, to keep costs down: load
 balancers, NAT gateways, managed databases. Set a budget alert (step 1) so a surprise shows up in your inbox.
@@ -58,7 +59,7 @@ Render and Atlas stop costing anything once they're switched off (step 8).
 ## Runbook
 
 ### 1. Before you start (once, about 10 minutes, in the AWS console)
-1. **Budget alert:** Billing and Cost Management → Budgets → Create budget → "Monthly cost budget" → $150 → your
+1. **Budget alert:** Billing and Cost Management → Budgets → Create budget → "Monthly cost budget" → $300 → your
    email. You get an email at 85% and 100%.
 2. **Permissions for the deploy user:** IAM → Policies → Create policy → JSON → paste
    [iam-policy.json](iam-policy.json) → name it `reyoz-deploy`. It allows EC2, disks, the address, the firewall and
@@ -84,8 +85,9 @@ Render and Atlas stop costing anything once they're switched off (step 8).
 deploy/aws/provision.sh              # dry run: login, vCPU quota, instance type, image, every permission. Free.
 DRY_RUN=0 deploy/aws/provision.sh    # creates the server, data disk, Elastic IP, firewall, daily snapshots
 ```
-The dry run reports the account's vCPU quota (t4g.xlarge needs 4; new accounts usually allow 5 or more). The server
-prepares itself (Docker, disks, about 1.5 GB of model files) for about 10 minutes.
+The dry run reports the account's vCPU quota: c5a.2xlarge needs 8. If the account allows fewer (some new accounts
+start at 5), request an increase in Service Quotas → EC2 → "Running On-Demand Standard instances" (usually approved
+within hours). The server prepares itself (Docker, disks, about 1.5 GB of model files) for about 10 minutes.
 
 ### 3. Test address first
 In Cloudflare DNS add `aws.reyoz.com` → A → the Elastic IP, **DNS only** (grey cloud). In `deploy/aws/app.env` set
@@ -108,9 +110,9 @@ Open https://aws.reyoz.com and log in with the platform admin from `app.env`.
   t=time.time(); w=tts.synthesize(\"Thanks for calling. We can repair your roof on Tuesday.\", \"bf_emma\"); a=time.time()-t
   t=time.time(); stt.transcribe(w, \"audio/wav\"); print(f\"TTS {a:.2f}s STT {time.time()-t:.2f}s\")"'
   ```
-  The sentence lasts about 4 seconds. Under about 1.5 s for TTS feels natural; over 3 s, move up to `c8g.xlarge` or
-  `c8g.2xlarge` (stop, change type, start, measure again) before relying on calls. For comparison, the dry run measured
-  0.94 s natively on your Mac and 4.6 s in Docker on the Mac (a Linux VM); the real number on Graviton is between.
+  The sentence lasts about 4 seconds. Under about 1.5 s for TTS feels natural; over 3 s, move up to `c5a.4xlarge`
+  (stop, change type, start, measure again) before relying on calls. For comparison, the dry run measured
+  0.94 s natively on your Mac and 4.6 s in Docker on the Mac (a Linux VM); this check gives the server's real number.
 - Test: log in as a business owner, website chat, **a browser call**, a transfer to a person (Platform admin → Phone
   calls: give a spare Twilio number to a test business; it's pointed at aws.reyoz.com while you test), email
   sending, File storage → Test, System checklist.
@@ -149,7 +151,8 @@ from DNS if you no longer need it.
 - **AWS side** (`provision.sh`, dry run): stopped at step 1. The AWS CLI on the Mac has an invalid key
   (`InvalidClientTokenId`), so permissions, quota and instance type are still to be checked. Run it again after
   `aws configure`.
-- **The stack** (this compose file, on the Mac in Docker, ARM like Graviton): all four containers healthy. HTTPS
+- **The stack** (this compose file, on the Mac in Docker; the Mac is ARM and the c5a server is Intel/AMD, and all
+  four images are published for both): all four containers healthy. HTTPS
   through Caddy, HTTP → HTTPS redirect, the AI model answering the app, the platform admin created from app.env.
 - **Data migration rehearsal:** a backup of the local database (31 collections, 174 records, 8 cloned-voice files)
   uploaded and restored; record counts match; after the restart the admin logs in again; a restored business's
