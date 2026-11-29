@@ -329,7 +329,7 @@ setup takes about ten minutes. You see every conversation in your dashboard and 
 three things: reassures them, answers their question, and agrees the next step. Here's a script you can use on the phone, in
 chat or in a voicemail greeting.</p>
 <h2>The four-part script</h2>
-<ol><li><strong>Greet and reassure.</strong> "Hi, you're through to Hartley Roofing. We're closed right now, but I can help you."</li>
+<ol><li><strong>Greet and reassure.</strong> "Hi, you're through to Tileford Roofing. We're closed right now, but I can help you."</li>
 <li><strong>Answer the question.</strong> Give the price range, confirm the area you cover, or say how soon you can usually visit.
 Customers decide on answers, not on promises of a callback.</li>
 <li><strong>Take the details.</strong> Name, phone number, postcode and a short description of the job. Read the number back.</li>

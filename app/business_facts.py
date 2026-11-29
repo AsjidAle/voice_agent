@@ -33,7 +33,7 @@ DEFAULT_ITEMS = [
      "asks": ["How many jobs have you done?", "How many roofs have you completed?",
               "How many customers have you had?", "Have you done many jobs like mine?", "How many projects have you completed so far?"],
      "answer": "{value}", "missing": "The team will gladly talk you through the work they've done and share examples of similar jobs."},
-    {"key": "owner", "label": "Who runs the business", "hint": "e.g. Dave Hartley, who started it in 2007",
+    {"key": "owner", "label": "Who runs the business", "hint": "e.g. Dave Mills, who started it in 2007",
      "asks": ["Who owns the company?", "Who's the owner?", "Who runs the business?", "Who's the boss?",
               "Who started the company?", "Is it a family business?"],
      "answer": "The business is run by {value}.",

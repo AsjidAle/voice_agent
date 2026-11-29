@@ -241,8 +241,8 @@ _FALLBACK_ALTS = ["I'd rather not guess on that one, but the team will know. Wou
 
 
 def _hear_fix(text, business_name):
-    """Undo speech recognition's usual slips on the business's own name ("hard roofing" for "Hartley Roofing",
-    "heartly roofing") and on "your services". A window of the caller's words is swapped for the business name
+    """Undo speech recognition's usual slips on the business's own name ("tile ford roofing" for "Tileford Roofing",
+    "tilford roofing") and on "your services". A window of the caller's words is swapped for the business name
     only when it's a close match AND shares a real word with it, so ordinary sentences are never touched."""
     from difflib import SequenceMatcher
     text = _HEARD_SERVICES.sub(lambda m: m.group(1) + " services", text)
@@ -254,7 +254,7 @@ def _hear_fix(text, business_name):
     if len(words) < 2:
         return text
     stop = {"and", "the", "of", "a", "an"}
-    # "Hartley Roofing and Guttering", "Hartley Roofing" (never "Hartley Roofing and": a name doesn't end on "and")
+    # "Tileford Roofing and Guttering", "Tileford Roofing" (never "Tileford Roofing and": a name doesn't end on "and")
     targets = [" ".join(words[:k]) for k in range(len(words), 1, -1) if words[k - 1].lower() not in stop]
     flat_text = " " + re.sub(r"[^a-z]+", " ", text.lower()) + " "
     if any(" " + re.sub(r"[^a-z]+", " ", t.lower()) + " " in flat_text for t in targets):
@@ -399,7 +399,7 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     """One visitor turn -> Reply (app/models.py). Mutates and (unless dry_run) saves the conversation."""
     raw = text = (text or "").strip()
     text = understand.normalise(text)       # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
-    text = _hear_fix(text, tenant.get("name") or "")   # "hard roofing" -> "Hartley Roofing" (speech recognition slips)
+    text = _hear_fix(text, tenant.get("name") or "")   # "tilford roofing" -> "Tileford Roofing" (speech recognition slips)
     text = understand.spoken_digits(text)  # "zero seven seven double oh…" -> "07700…" (numbers read out on calls)
     text = guard.tone_down(text)           # swearing about a problem comes out, so the problem itself gets handled
     conversation.setdefault("state", _blank_state())

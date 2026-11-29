@@ -12,8 +12,8 @@ business knowledge:
   filled in before the business can publish; `default` is used until it is.
 - Each business's values (dashboard, /dashboard#/identity), stored on the tenant as identity.values.
 
-Answers are templates: {me} ("Ava, the virtual assistant for Hartley Roofing" / "the virtual assistant for
-Hartley Roofing"), {assistant_name}, {business_name}, {platform}, {value}, and any other item's key.
+Answers are templates: {me} ("Ava, the virtual assistant for Tileford Roofing" / "the virtual assistant for
+Tileford Roofing"), {assistant_name}, {business_name}, {platform}, {value}, and any other item's key.
 """
 import re
 import secrets
@@ -309,7 +309,7 @@ def set_assistant_name(tenant_id, name):
 
 
 def intro(tenant, business_name=None):
-    """'Ava, the virtual assistant for Hartley Roofing' / 'the virtual assistant for Hartley Roofing'."""
+    """'Ava, the virtual assistant for Tileford Roofing' / 'the virtual assistant for Tileford Roofing'."""
     name, biz = assistant_name(tenant), business_name or (tenant or {}).get("name")
     role = f"the virtual assistant for {biz}" if biz else "the virtual assistant"
     return f"{name}, {role}" if name else role

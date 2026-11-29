@@ -850,7 +850,7 @@
     function drawSignup() {
       var region = "uk";
       var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourbusiness.co.uk", autocomplete: "url" });
-      var biz = h("input", { type: "text", id: "s-name", placeholder: "e.g. Hartley Roofing" });
+      var biz = h("input", { type: "text", id: "s-name", placeholder: "e.g. Tileford Roofing" });
       var you = h("input", { type: "text", id: "s-you", autocomplete: "name", placeholder: "Your name" });
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });

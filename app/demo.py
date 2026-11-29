@@ -13,7 +13,12 @@ from . import config, db
 log = logging.getLogger(__name__)
 
 DEMO_ID = "t_reyoz_demo"
-NAME = "Hartley Roofing & Guttering"
+# The made-up business the demo and the landing page's pictures show. Not a real company: a real roofer's name there
+# reads as if we work for them, or they for us. Change it here; the landing page takes all of it from these.
+SAMPLE = "Tileford Roofing"
+SAMPLE_SHORT = "Tileford"                    # "Sam from Tileford joined the chat", "Tileford assistant"
+SAMPLE_SITE = "tilefordroofing.co.uk"        # only ever shown as text in the pictures, never linked
+NAME = SAMPLE + " & Guttering"
 FEATURES = ["chat", "voice_replies", "live_calls", "booking", "human_handover", "custom_branding", "team"]
 
 PROFILE = {

@@ -12,7 +12,7 @@ from datetime import date
 from fastapi import APIRouter, Request
 from fastapi.responses import HTMLResponse
 
-from .. import config, seo_content
+from .. import config, demo, seo_content
 
 router = APIRouter()
 e = html.escape
@@ -1663,7 +1663,7 @@ CASES = [
     dict(dot="green", tag="A person", cap=('They want to talk to a human.', 'Your team is alerted and takes over the conversation.'), channel="Chat", when="11:20 am", quote="Can I speak to someone?",
          msgs=[("c", "Can I speak to someone?"),
                ("a", "Of course. I've let the team know and someone will pick this up in a moment."),
-               ("s", "Sam from Hartley joined the chat"),
+               ("s", f"Sam from {demo.SAMPLE_SHORT} joined the chat"),
                ("p", "Hi, it's Sam. How can I help?")],
          steps=[(0, "users", "Asked for a person", "Handover requested"),
                 (1, "alert", "Your team was alerted", "Live in your dashboard"),
@@ -1704,7 +1704,7 @@ def _cases_html(initial):
                         f'<div><b>{e(title)}</b><small>{e(detail)}</small></div><em>✓</em></li>'
                         for k, (ix, ic, title, detail) in enumerate(c["steps"]))
         call = c["channel"] == "Call"
-        head = (f'<span class="av">{initial}</span><div><b>Hartley Roofing</b>'
+        head = (f'<span class="av">{initial}</span><div><b>{e(demo.SAMPLE)}</b>'
                 + (f'<small class="live">● On call · <span class="wv"><i></i><i></i><i></i><i></i><i></i></span></small>' if call
                    else f'<small>Website chat · {e(c["when"])}</small>') + '</div>')
         tabs.append(f'<button class="ct" role="tab" id="ct{i}" aria-controls="cp{i}" aria-selected="{str(sel).lower()}" tabindex="{0 if sel else -1}" data-dur="{dur:.1f}">'
@@ -1776,6 +1776,9 @@ def _render_home(currency, snap):
     talk = (f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>' if demo_key
             else f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}">Talk to us</a>')
     initial = e(brand[:1])
+    # the made-up business in the pictures (app/demo.py): never a real company's name or website
+    sample, sample_short, sample_site = e(demo.SAMPLE), e(demo.SAMPLE_SHORT), e(demo.SAMPLE_SITE)
+    sample_key = e("pk_" + demo.SAMPLE_SHORT.lower())
     cases_html = _cases_html(initial)
     photo = next((n for n in ("hero.jpg", "hero.webp", "hero.png") if (config.STATIC_DIR / "site" / n).exists()), None)
     scene = (f'<div class="scene photo" aria-hidden="true" style="background-image:url(/site/{photo})"></div>' if photo else SCENE)
@@ -1786,7 +1789,7 @@ def _render_home(currency, snap):
         'When you put it live, your first month is 30% off. Cancel any time.</div></div>'
         f'<a class="bookd" href="/signup" style="text-decoration:none;color:inherit"><span class="ic">{_icon("gift", 18)}</span>'
         f'<div><b>Get started</b><small>30% off your first month</small></div>{_icon("arrow", 16)}</a>'))
-    preview = (f'<div class="row"><span class="bot">{initial}</span><div class="m a">Hi, you\'re through to Hartley Roofing. How can I help?</div></div>'
+    preview = (f'<div class="row"><span class="bot">{initial}</span><div class="m a">Hi, you\'re through to {sample}. How can I help?</div></div>'
                '<div class="typing"><span>••</span><span>•••</span></div>')
     side = "".join(f'<span class="{"on" if n == "Agents" else ""}">{_icon(i, 15)}{n}</span>' for i, n in [
         ("home", "Home"), ("bot", "Agents"), ("chat", "Conversations"), ("users", "Leads"), ("chart", "Analytics"),
@@ -1865,9 +1868,9 @@ def _render_home(currency, snap):
   <div class="h-art" aria-label="Example conversation">
     <div class="gw">
       <div class="hbadge" aria-hidden="true"><span>{_icon('clock', 18)}</span><div><b>24/7</b><small>Answering</small></div></div>
-      <div class="gw-h"><span class="av">{initial}</span><div><b>Hartley Roofing</b><small>Online ●</small></div><span class="more">{_icon('more', 18)}</span></div>
+      <div class="gw-h"><span class="av">{initial}</span><div><b>{sample}</b><small>Online ●</small></div><span class="more">{_icon('more', 18)}</span></div>
       <div class="gw-b">
-        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">Hi, you're through to Hartley Roofing. What can I help with?</div></div>
+        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">Hi, you're through to {sample}. What can I help with?</div></div>
         <div class="gw-u">Do you do free quotes?</div>
         <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">We do. Someone comes out, checks the roof and sends you a written quote within two days. Shall I book that in?
           <a class="bk" href="#top" data-open-demo>Book a visit</a></div></div>
@@ -1901,7 +1904,7 @@ def _render_home(currency, snap):
       <div class="note"><b>Sticks to what you've approved</b><p>If it isn't in your answers, it says so and takes a message instead.</p></div>
     </div>
     <div class="fx-chat" aria-hidden="true">
-      <div class="fc-h"><span class="av">H</span><div><b>Hartley Roofing</b><small>Replies straight away</small></div></div>
+      <div class="fc-h"><span class="av">{sample[:1]}</span><div><b>{sample}</b><small>Replies straight away</small></div></div>
       <div class="fc-b">
         <div class="u">How much is gutter cleaning on a semi?</div>
         <div class="a">Usually £80 to £150 for a semi, depending on access.<span class="tag">From your price list</span></div>
@@ -1937,7 +1940,7 @@ def _render_home(currency, snap):
   <div class="stage">
 <div class="setup panel on" data-step="0" aria-hidden="true"><div class="edge" data-n="1" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="su-h"><b>Set up your assistant</b><span class="stn"><b>1</b>/3</span></div>
-    <div class="su-url"><span>{_icon('globe', 15)} hartleyroofing.co.uk</span><em>Read my website</em></div>
+    <div class="su-url"><span>{_icon('globe', 15)} {sample_site}</span><em>Read my website</em></div>
     <div class="su-prog"><div><span>Read <em data-count="42">42</em> pages</span><b class="dn">Done ✓</b><b class="rd">Reading…</b></div><i></i></div>
     <div class="su-found">
       <div><h4>Services</h4><p><span>Roof repairs</span><span>Gutter cleaning</span><span>Fascias &amp; soffits</span><span>Flat roofing</span><span>Chimney work</span></p></div>
@@ -1963,14 +1966,14 @@ def _render_home(currency, snap):
     <div class="setup panel" data-step="2" aria-hidden="true"><div class="edge" data-n="3" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="su-h"><b>Add it to your website</b><span class="stn"><b>3</b>/3</span></div>
       <div class="ad-tabs"><span class="on">WordPress</span><span>Wix</span><span>Squarespace</span><span>Any other site</span></div>
-      <div class="ad-code"><code>&lt;script src="https://reyoz.com/widget.js" data-agent="pk_hartley" async&gt;&lt;/script&gt;</code><em>Copy</em></div>
+      <div class="ad-code"><code>&lt;script src="https://reyoz.com/widget.js" data-agent="{sample_key}" async&gt;&lt;/script&gt;</code><em>Copy</em></div>
       <div class="ad-send">{_icon('chat', 14)} Or email it to whoever looks after your website</div>
       <div class="ad-site">
-        <div class="ad-bar"><i></i><i></i><i></i><span>hartleyroofing.co.uk</span></div>
+        <div class="ad-bar"><i></i><i></i><i></i><span>{sample_site}</span></div>
         <div class="ad-body"><div class="sk"><b></b><b class="w70"></b><b class="w50"></b><b class="blk"></b></div>
           <div class="ad-bubble">Hi, can I help with anything?</div><span class="ad-launch">{_icon('chat', 18)}</span></div>
       </div>
-      <div class="su-f"><span class="live">● Live on hartleyroofing.co.uk</span><span class="wait">Waiting for your website…</span><b>You're all set {_icon('check', 14)}</b></div>
+      <div class="su-f"><span class="live">● Live on {sample_site}</span><span class="wait">Waiting for your website…</span><b>You're all set {_icon('check', 14)}</b></div>
     </div>
   </div>
 </div></div></section>
@@ -1983,14 +1986,14 @@ def _render_home(currency, snap):
     <a class="btn ghost" href="/signup">Get started {_icon('arrow', 17)}</a>
   </div>
   <div class="app" aria-hidden="true">
-    <div class="app-side"><div class="who"><i>{initial}</i></div><div class="org">Hartley Roofing {_icon('down', 12)}</div>{side}</div>
+    <div class="app-side"><div class="who"><i>{initial}</i></div><div class="org">{sample} {_icon('down', 12)}</div>{side}</div>
     <div class="app-main">
-      <div class="app-head"><div><b>Hartley assistant</b> <span class="live">● Live</span><small>Last updated 2m ago</small></div><span class="save">Save changes</span></div>
+      <div class="app-head"><div><b>{sample_short} assistant</b> <span class="live">● Live</span><small>Last updated 2m ago</small></div><span class="save">Save changes</span></div>
       <div class="tabs"><span class="on">Configure</span><span>Knowledge</span><span>Test</span><span>Deploy</span><span>Analytics</span></div>
       <div class="app-cols">
         <div class="box"><h4>Assistant</h4>
-          <label>Name</label><div class="fld">Hartley assistant</div>
-          <label>Greeting</label><div class="fld">Hi, you're through to Hartley Roofing. How can I help?</div>
+          <label>Name</label><div class="fld">{sample_short} assistant</div>
+          <label>Greeting</label><div class="fld">Hi, you're through to {sample}. How can I help?</div>
           <div class="two"><div><label>Tone</label><div class="fld">Friendly, to the point</div></div><div><label>Voice</label><div class="fld">Emma · British {_icon('down', 12)}</div></div></div>
           <div class="tg"><span>Answer out of hours</span><i class="sw on"></i></div>
           <div class="tg"><span>Put emergencies through to on-call</span><i class="sw on"></i></div>
@@ -1998,7 +2001,7 @@ def _render_home(currency, snap):
         </div>
         <div class="box prev"><h4>Live preview</h4>
           <div class="pv">
-            <div class="row"><span class="bot">{initial}</span><div class="m a">Hi, you're through to Hartley Roofing. How can I help?</div></div>
+            <div class="row"><span class="bot">{initial}</span><div class="m a">Hi, you're through to {sample}. How can I help?</div></div>
             <div class="urow"><div class="m c">One of my gutters is hanging off after the wind.</div></div>
             <div class="row"><span class="bot">{initial}</span><div class="m a">Sorry to hear that. Please don't climb up to check it. Can I take your name?</div></div>
             <div class="urow"><div class="m c">Dave Turner</div></div>
@@ -2017,7 +2020,7 @@ def _render_home(currency, snap):
 <section id="cases" class="sec" aria-labelledby="cases-h"><div class="wrap">
   <div class="shead">
     <div><p class="kicker">Example calls</p><h2 id="cases-h">Handles the calls you actually get.</h2></div>
-    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for a sample roofing business; try the live demo to see real replies.</p></div>
+    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for {sample}, a made-up roofing business; try the live demo to see real replies.</p></div>
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
@@ -2035,7 +2038,7 @@ def _render_home(currency, snap):
     <a class="btn ghost" href="#top" data-open-demo>{_icon('phone', 17)}Try calling it</a></div>
   <div class="callcard" aria-hidden="true">
     <div class="cc-top"><span>{_icon('phone', 13)} Call from your website</span><span>11:42 pm</span></div>
-    <div class="ring">{_icon('phone', 34)}</div><b>Hartley Roofing</b><span class="st">● On call · 01:12</span>
+    <div class="ring">{_icon('phone', 34)}</div><b>{sample}</b><span class="st">● On call · 01:12</span>
     <div class="wave">{''.join(f'<i style="--h:{h}px"></i>' for h in (8, 14, 24, 18, 32, 12, 26, 10, 20, 30, 16, 12, 22, 8, 18, 28, 14, 10))}</div>
     <div class="lines">
       <div class="me">Hi, one of my gutters is hanging off after the wind.</div>
@@ -2116,7 +2119,7 @@ def _render_home(currency, snap):
   <div class="secui" aria-hidden="true">
     <div class="sx-h"><b>{_icon('shield', 16)} Security</b><span class="ok">● All good</span></div>
     <div class="sx-blk"><h4>Allowed websites</h4>
-      <p class="sx-chips"><i>hartleyroofing.co.uk ✓</i><i>www.hartleyroofing.co.uk ✓</i></p></div>
+      <p class="sx-chips"><i>{sample_site} ✓</i><i>www.{sample_site} ✓</i></p></div>
     <div class="sx-blk"><h4>Blocked today</h4>
       <div class="sx-row"><div><b>copy-site.example</b><span>tried to load your assistant · 11:02</span></div><em class="bad">Blocked</em><u>This is my website</u></div></div>
     <div class="sx-blk"><h4>Daily limits</h4>
@@ -2136,7 +2139,7 @@ def _render_home(currency, snap):
     <div class="faq-ask">
       <span class="fa-ic">{_icon('chat', 18)}</span>
       <b>Ask the assistant itself</b>
-      <p>The chat in the corner is the real thing, set up for a demo roofing business. Ask it what a customer would.</p>
+      <p>The chat in the corner is the real thing, set up for {sample}, a made-up roofing business. Ask it what a customer would.</p>
       <a class="btn primary" href="#" data-open-demo>Try it now {_icon('arrow', 16)}</a>
       <small>Or email <a href="mailto:{e(config.HELLO_EMAIL)}">{e(config.HELLO_EMAIL)}</a></small>
     </div></div>

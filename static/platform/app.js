@@ -1393,7 +1393,7 @@
   function widgetEditor(x, act) {
     var f = x.widget_footer || { mode: "default" };
     var mode = select([["default", "Powered by Reyoz (default)"], ["custom", "Their own text"], ["hidden", "Nothing (hidden)"]], f.mode || "default");
-    var text = input("text", f.text || "", { maxlength: 80, placeholder: "e.g. Hartley Roofing · Est. 1998" });
+    var text = input("text", f.text || "", { maxlength: 80, placeholder: "e.g. Tileford Roofing · Est. 1998" });
     var url = input("url", f.url || "", { placeholder: "https://… (optional)" });
     var custom = h("div.pf-grid2", field("Text under the chat", text, "Up to 80 characters."), field("Link", url, "Optional. Opens in a new tab."));
     var preview = h("p.small.muted");
@@ -2418,7 +2418,7 @@
     var box = h("div", skForm(3));
     main.appendChild(h("div", header("Assistant identity", "How the assistant talks about itself, for every business. These answers come before anything it knows about the business, so it never mixes up who it is with what the business does."), box));
     api("GET", "/api/platform/identity").then(draw).catch(fail);
-    var SAMPLE = { business_name: "Hartley Roofing", assistant_name: "Ava", platform: "Reyoz" };
+    var SAMPLE = { business_name: "Tileford Roofing", assistant_name: "Ava", platform: "Reyoz" };
 
     function draw(d) {
       clear(box);
