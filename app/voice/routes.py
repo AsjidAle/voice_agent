@@ -14,6 +14,7 @@ import anyio
 
 from .. import db, security
 from ..auth import tenant_for_widget
+from ..brain import hearing
 from . import audio_cache, stt, tts
 
 router = APIRouter()
@@ -116,7 +117,7 @@ def _fixed(tenant, name):
 async def transcribe_live(key: str, request: Request, audio: UploadFile = File(...)):
     """The words so far, while the visitor is still recording (sent about once a second). Best effort:
     when the server is busy it returns nothing and the final transcript fills in."""
-    tenant_for_widget(request, key)
+    tenant = tenant_for_widget(request, key)
     data = await audio.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         return {"transcript": ""}
@@ -124,7 +125,7 @@ async def transcribe_live(key: str, request: Request, audio: UploadFile = File(.
         transcript = await _cpu(stt.transcribe, data, audio.content_type or "")
     except (Busy, ValueError):
         transcript = ""
-    return {"transcript": transcript or ""}
+    return {"transcript": hearing.for_tenant(transcript or "", tenant)}
 
 
 @router.post("/api/widget/{key}/transcribe")
@@ -132,7 +133,7 @@ async def transcribe_only(key: str, request: Request, audio: UploadFile = File(.
     """A voice *message* in the chat: speech to text only. The widget shows the words straight away as the
     visitor's message, then sends them through /chat like typed text, so the reply comes back as text.
     (Spoken replies belong to calls.) Not counted as a message here: the /chat that follows is."""
-    tenant_for_widget(request, key)
+    tenant = tenant_for_widget(request, key)
     data = await audio.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         return {"transcript": ""}
@@ -142,7 +143,7 @@ async def transcribe_only(key: str, request: Request, audio: UploadFile = File(.
         raise HTTPException(503, "We're very busy right now. Please type your message instead.")
     except ValueError:
         transcript = ""
-    return {"transcript": transcript or ""}
+    return {"transcript": hearing.for_tenant(transcript or "", tenant)}   # then sent through /chat as typed text
 
 
 @router.post("/api/widget/{key}/voice")
@@ -162,6 +163,7 @@ async def voice_turn(key: str, request: Request, audio: UploadFile = File(...),
         return {**out, "transcript": "", "reply": _reply(text), "audio_url": url, "busy": True}
     except ValueError:
         transcript = ""  # undecodable audio: same as not hearing them
+    transcript = hearing.for_tenant(transcript, tenant)
     if not transcript:
         text, url = _fixed(tenant, "repeat")
         return {**out, "transcript": "", "reply": _reply(text), "audio_url": url}

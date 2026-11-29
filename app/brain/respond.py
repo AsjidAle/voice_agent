@@ -400,6 +400,9 @@ def respond(tenant, conversation, text, channel, dry_run=False):
     raw = text = (text or "").strip()
     text = understand.normalise(text)       # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
     text = _hear_fix(text, tenant.get("name") or "")   # "tilford roofing" -> "Tileford Roofing" (speech recognition slips)
+    if channel in ("voice", "phone"):       # a one-word name: "Rayos" / "Rails" -> "Reyoz" (app/brain/hearing.py)
+        from . import hearing
+        text = hearing.for_tenant(text, tenant)
     text = understand.spoken_digits(text)  # "zero seven seven double oh…" -> "07700…" (numbers read out on calls)
     text = guard.tone_down(text)           # swearing about a problem comes out, so the problem itself gets handled
     conversation.setdefault("state", _blank_state())
