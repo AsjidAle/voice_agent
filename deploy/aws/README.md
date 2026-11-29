@@ -183,9 +183,21 @@ What a caller hears: pre-recorded answers start about 1–1.3 s after they stop 
 3.5–5 s to start (the "one moment" line plays at 1.5 s). Fine for the first customers; `c8g.xlarge` (Graviton4) should
 roughly halve the AI and speech times when calls matter more (stop, change type, start).
 
+### Switched over (29 Nov 2026, about 09:41 UTC)
+`reyoz.com` → A `98.87.31.64` (DNS only); Render suspended; the final copy from Atlas (34 collections, 849 records)
+restored on AWS; the Twilio token opened with Render's `SESSION_SECRET`. Checked after: HTTPS certificates, admin
+login, the 6 businesses, email (Brevo, mail worker), payments (Kelviq, Paddle and Polar ready), Twilio, webhooks
+rejecting unsigned requests. Still to do: `www` CNAME → `reyoz.com` (DNS only); a week later delete the Render
+service and the Atlas cluster (rollback until then: the `reyoz.com` CNAME back to `reyoz-app.onrender.com`,
+resume Render); rotate the keys that were pasted into chat; fix `R2_BUCKET` (it holds a token, not the bucket
+name) in Platform admin → File storage.
+
 ## Running it
 
 - **Update the code:** `deploy/aws/deploy.sh ubuntu@<ip>` (copies, rebuilds, restarts; a few seconds of restart).
+- **SSH stops working:** your public IP changed (SSH is only open to the IP the server was created from). Allow the
+  new one: `aws ec2 authorize-security-group-ingress --profile reyoz --group-id sg-0540c8e5d751182a2 --protocol tcp
+  --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"`, and remove the old rule in EC2 → Security groups.
 - **Logs:** `ssh ubuntu@<ip> 'cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env logs -f app'`
 - **Backups:** daily disk snapshots (EC2 → Snapshots, 7 days) plus Platform admin → Backups. Download one now and
   then and keep it off AWS.
