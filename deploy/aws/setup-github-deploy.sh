@@ -4,15 +4,20 @@
 #   1. the server gets a role that lets AWS Systems Manager run commands on it (no SSH needed for deploys)
 #   2. a private S3 bucket for the release files GitHub uploads (kept 90 days)
 #   3. GitHub's OIDC identity provider, so a workflow can get short-lived AWS credentials (no AWS keys in GitHub)
-#   4. the role the deploy workflow assumes: only from this repository's `production` environment, and only allowed
+#   4. the role the deploy workflow assumes: only from this repository's `production` environment (by its permanent
+#      ids, see SUBJECT), and only allowed
 #      to upload releases to that bucket and run commands on this one server
 #
-# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), REPO (AsjidAle/voice_agent), NAME (reyoz).
+# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), REPO (AsjidAle/voice_agent), NAME (reyoz), and
+# SUBJECT: exactly what GitHub puts in its token's "sub" for the production environment. GitHub now includes the
+# account's and repository's permanent ids (owner@id/repo@id), so a deleted and re-created repository with the same
+# name isn't trusted. To read it: a failed run's AssumeRoleWithWebIdentity event in CloudTrail (userName).
 set -euo pipefail
 export AWS_PROFILE=${AWS_PROFILE:-reyoz}
 REGION=${REGION:-us-east-1}
 REPO=${REPO:-AsjidAle/voice_agent}
 NAME=${NAME:-reyoz}
+SUBJECT=${SUBJECT:-"repo:AsjidAle@106756756/voice_agent@1458090580:environment:production"}
 AWS="aws --region $REGION"
 say() { printf '%s\n' "$*"; }
 
@@ -69,7 +74,7 @@ TRUST=$(cat <<JSON
 {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"$OIDC"},
  "Action":"sts:AssumeRoleWithWebIdentity","Condition":{
   "StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com",
-                  "token.actions.githubusercontent.com:sub":"repo:$REPO:environment:production"}}}]}
+                  "token.actions.githubusercontent.com:sub":"$SUBJECT"}}}]}
 JSON
 )
 PERMS=$(cat <<JSON
