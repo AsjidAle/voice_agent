@@ -141,15 +141,16 @@ jobs:
         run: |
           set -euo pipefail
           # The server runs this with sh: plain POSIX shell until server-deploy.sh (bash) takes over.
-          cmds="$(jq -nc --arg sha "${SHA}" --arg url "${URL}" --arg by "${ACTOR}" '[
+          # Literal paths, and the URL base64-encoded (no quoting to get wrong); the sha is checked first.
+          [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit sha: ${SHA}"; exit 1; }
+          d="/srv/reyoz/releases/${SHA}"
+          cmds="$(jq -nc --arg d "${d}" --arg sha "${SHA}" --arg url "${URL}" --arg by "${ACTOR}" '[
             "set -eu",
-            "R=/srv/reyoz/releases",
-            "mkdir -p $R",
-            ("if [ ! -d $R/" + $sha + " ]; then rm -rf $R/" + $sha + ".tmp; mkdir -p $R/" + $sha + ".tmp; "
-              + "curl -fsS --retry 3 --max-time 300 -o $R/" + $sha + ".tgz '" + $url + "'; "
-              + "tar -xzf $R/" + $sha + ".tgz -C $R/" + $sha + ".tmp; rm -f $R/" + $sha + ".tgz; "
-              + "mv $R/" + $sha + ".tmp $R/" + $sha + "; fi"),
-            ("DEPLOYED_BY=" + $by + " bash $R/" + $sha + "/deploy/aws/server-deploy.sh " + $sha)
+            "mkdir -p /srv/reyoz/releases",
+            ("if [ ! -d " + $d + " ]; then rm -rf " + $d + ".tmp; mkdir -p " + $d + ".tmp; "
+              + "curl -fsS --retry 3 --max-time 300 -o " + $d + ".tgz \"$(echo " + ($url | @base64) + " | base64 -d)\"; "
+              + "tar -xzf " + $d + ".tgz -C " + $d + ".tmp; rm -f " + $d + ".tgz; mv " + $d + ".tmp " + $d + "; fi"),
+            ("DEPLOYED_BY=" + $by + " bash " + $d + "/deploy/aws/server-deploy.sh " + $sha)
           ]')"
           id="$(aws ssm send-command --instance-ids "${INSTANCE_ID}" --document-name AWS-RunShellScript \
                 --comment "deploy ${SHA:0:12} by ${ACTOR}" --timeout-seconds 600 \
