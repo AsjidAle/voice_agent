@@ -70,7 +70,8 @@ answer_bank
 
 conversations
     _id "c_...", tenant_id, channel "chat"|"voice"|"phone", visitor_id,
-    messages [{"role": "user"|"agent"|"human", "text", "path", "at", "answer_id"?, "sources"?}],
+    messages [{"role": "user"|"agent"|"human", "text", "path", "at", "answer_id"?, "sources"?, "layer"?}],
+                   layer: on the assistant's replies, the layer that gave it (app/brain/layers: "pricing", "wrap_up"...)
              role "human" = a team member during a handover (+ "by" user id|None, "name" first name|None);
              agent path "handover" = the waiting line, "released" = back to the assistant; user path "voicemail"
     state    {"flow": None|"qualify", "lead": {field: value}, "asked": [field], "fallbacks": int,

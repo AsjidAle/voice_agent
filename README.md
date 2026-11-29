@@ -340,6 +340,15 @@ Intent and tool selection (lead, booking, forward) use the embedding classifier 
 
 Speech reads phone numbers and postcodes digit by digit ("oh seven seven oh oh…", "L S 1, 4 A B").
 
+**Layers** ([app/brain/layers/](app/brain/layers/__init__.py)). Everything the loop does is sorted into the stages of a
+call, one file each: greeting → service check → project scope → style and color → color details → introduce the owner →
+wrap-up (a price question goes to pricing and back) → confirm and end, with safety checks (first on every message) and
+questions about the business (any stage) alongside. A turn tries its steps in one fixed order (`_Turn.STEPS`), each
+step lives in its layer, and every reply is saved with the layer that gave it (`layer` on the message, `layer=` in the
+call log). `python -m app.brain.layers` lists them. To change one layer: edit its file, run
+`python tests/brain_replies.py record tests/brain_replies.jsonl`, and read `git diff tests/brain_replies.jsonl`: every
+reply that changed, with its layer. `tests/check_brain_replies.py` fails until the new replies are recorded.
+
 ### 6.2 Tools the agent can call
 | Tool | Example |
 |---|---|

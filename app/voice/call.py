@@ -730,7 +730,8 @@ class Call:
                 self.ending = True  # closing lines can't be barged over; the message must still be taken
             await self.speak(reply["text"], turn, last="forward" not in actions, filler=filler)
             ms = lambda t: f"{(t - ended_at) * 1000:.0f}ms" if t else "-"
-            print(f"[call:{self.conv['_id']}] turn {self.turns} path={reply['path']} stt={(t_stt - t0) * 1000:.0f}ms "
+            layer = next((m.get("layer") for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), None)
+            print(f"[call:{self.conv['_id']}] turn {self.turns} path={reply['path']} layer={layer} stt={(t_stt - t0) * 1000:.0f}ms "
                   f"brain={(t_brain - t_stt) * 1000:.0f}ms first_audio={ms(turn.first_audio_at)} "
                   f"reply_audio={ms(turn.reply_audio_at)} (after end of turn)")
             if "forward" in actions:
