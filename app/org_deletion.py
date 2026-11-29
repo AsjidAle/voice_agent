@@ -1,23 +1,22 @@
 """Deleting a business (organisation) from the platform admin, guarded by a second secret.
 
-A platform admin login alone can't delete anything: deletion also needs the DELETION KEY, which the person running the
-platform keeps in a password manager. The server only stores its SHA-256 fingerprint (PLATFORM_DELETE_KEY_HASH on
-Render), so reading the server's settings doesn't reveal the key. Make a key with:
-
-    python scripts/make_delete_key.py
+A platform admin login alone can't delete anything: every deletion is also confirmed with a secret. That's the
+DELETION KEY when one is set (the person running the platform keeps it in a password manager; the server only
+stores its SHA-256 fingerprint, PLATFORM_DELETE_KEY_HASH, so reading the server's settings doesn't reveal it; make
+one with `python scripts/make_delete_key.py`), and otherwise the admin's own password, so a stolen session can't.
 
 Protections:
-  - no key configured: deletion is switched off;
   - the business's exact name must be typed as well;
-  - 5 wrong keys within an hour lock deletion for an hour; every wrong key, lock and deletion is in the audit log
-    and emailed to every platform admin;
-  - a deletion is scheduled: the business is switched off at once and erased after DELETE_GRACE_DAYS (default 7),
-    so a mistake (or an attacker who has both the login and the key) can be undone with Restore in that window.
-    DELETE_GRACE_DAYS=0 erases at once (for clearing test businesses).
+  - 5 wrong secrets within an hour lock deletion for an hour; every wrong secret, lock and deletion is in the audit
+    log and emailed to every platform admin;
+  - the admin chooses: erase now (a hard delete, can't be undone), or schedule it, where the business is switched off
+    at once and erased after DELETE_GRACE_DAYS (default 7), so a mistake can be undone with Restore in that window.
+    A scheduled one can also be erased early. DELETE_GRACE_DAYS=0 always erases at once;
+  - a business with a paying subscription is never deleted: cancel it first, so nobody is charged for it.
 
 Erasing removes every record with the business's tenant_id (conversations, leads, calls, answers, pages, bookings,
 usage, …), its files, and the user accounts that belonged only to it. Kept: the platform audit log, billing events,
-referral and coupon-redemption records (accounting history).
+referral and coupon-redemption records (accounting history). Deleting a single user is app/services/platform_users.py.
 """
 import hashlib
 import hmac
@@ -75,16 +74,28 @@ def _attempts():
     return db.platform_settings.find_one({"_id": "delete_key_attempts"}) or {}
 
 
-def check_key(key, user, ip):
-    """Raises DeletionError unless the key is right and deletion isn't locked."""
-    if not enabled():
-        raise DeletionError(503, "Deleting businesses is switched off. Set PLATFORM_DELETE_KEY_HASH on the server "
-                                 "(make one with scripts/make_delete_key.py).")
+def confirm_with():
+    """What deletions are confirmed with: "key" when a deletion key is set, else "password" (the admin's own)."""
+    return "key" if enabled() else "password"
+
+
+def check_key(secret, user, ip):
+    """Raises DeletionError unless `secret` is right and deletion isn't locked. The secret is the deletion key when
+    one is set, else the admin's own password."""
     now = db.now()
     a = _attempts()
     if a.get("locked_until") and a["locked_until"] > now:
-        raise DeletionError(423, "Deleting is locked for an hour after too many wrong deletion keys.")
-    if key and hmac.compare_digest(fingerprint(key), key_hash()):
+        raise DeletionError(423, "Deleting is locked for an hour after too many wrong attempts.")
+    what = "deletion key" if enabled() else "password"
+    if enabled():
+        ok = bool(secret) and hmac.compare_digest(fingerprint(secret), key_hash())
+    else:
+        u = accounts.users.find_one({"_id": user["_id"]}, {"password_hash": 1}) or {}
+        if not u.get("password_hash"):
+            raise DeletionError(409, "Your account has no password (it signs in with Google). Set one with Reset password "
+                                     "on your user, or set a deletion key (scripts/make_delete_key.py).")
+        ok = bool(secret) and accounts.check_password(secret, u["password_hash"])
+    if ok:
         db.platform_settings.update_one({"_id": "delete_key_attempts"}, {"$set": {"fails": [], "locked_until": None}}, upsert=True)
         return
     fails = [t for t in (a.get("fails") or []) if t > now - WINDOW] + [now]
@@ -94,11 +105,11 @@ def check_key(key, user, ip):
         upd["locked_until"] = now + WINDOW
     db.platform_settings.update_one({"_id": "delete_key_attempts"}, {"$set": upd}, upsert=True)
     who = f"{user.get('email')} from {ip}"
-    _alert(f"{config.BRAND_NAME}: wrong deletion key" + (" (deleting locked)" if locked else ""),
-           f"Someone signed in as {who} tried to delete a business with a wrong deletion key.\n\n"
+    _alert(f"{config.BRAND_NAME}: wrong {what} for a deletion" + (" (deleting locked)" if locked else ""),
+           f"Someone signed in as {who} tried to delete something with a wrong {what}.\n\n"
            + ("Deleting is now locked for an hour.\n\n" if locked else "")
            + "If this wasn't you, change that account's password now and sign out its sessions.")
-    raise DeletionError(423 if locked else 403, "Wrong deletion key." + (" Deleting is locked for an hour." if locked else ""))
+    raise DeletionError(423 if locked else 403, f"Wrong {what}." + (" Deleting is locked for an hour." if locked else ""))
 
 
 def _paid_subscription(t):
@@ -107,8 +118,8 @@ def _paid_subscription(t):
         b.get("status") in ("active", "trialing", "past_due", "paused")
 
 
-def schedule(tenant_id, confirm_name, key, user, ip):
-    """-> the tenant's deletion record. Erases now when the grace period is 0."""
+def schedule(tenant_id, confirm_name, key, user, ip, now=False):
+    """-> the tenant's deletion record. Erases at once with now=True (a hard delete) or a grace period of 0."""
     t = db.tenants.find_one({"_id": tenant_id})
     if not t:
         raise DeletionError(404, "Organisation not found")
@@ -118,7 +129,8 @@ def schedule(tenant_id, confirm_name, key, user, ip):
     if _paid_subscription(t):
         raise DeletionError(409, f"This business still has a paying subscription with {(t['billing'].get('provider') or '').title()}. "
                                  "Cancel it there first, so they aren't charged for an account that no longer exists.")
-    now, days = db.now(), grace_days()
+    days = 0 if now else grace_days()
+    now = db.now()
     rec = {"scheduled_at": now, "purge_at": now + timedelta(days=days), "by": user.get("email"), "ip": ip,
            "was_suspended": bool(t.get("suspended"))}
     db.tenants.update_one({"_id": tenant_id}, {"$set": {"deletion": rec, "suspended": True,
@@ -131,6 +143,20 @@ def schedule(tenant_id, confirm_name, key, user, ip):
     if days == 0:
         purge(tenant_id)
     return rec
+
+
+def erase_now(tenant_id, confirm_name, key, user, ip):
+    """Erase a business that's scheduled for deletion without waiting for the end of its grace period."""
+    t = db.tenants.find_one({"_id": tenant_id})
+    if not t or not t.get("deletion"):
+        raise DeletionError(404, "That business isn't scheduled for deletion")
+    if (confirm_name or "").strip() != (t.get("name") or "").strip():
+        raise DeletionError(422, "Type the business's name exactly to confirm.")
+    check_key(key, user, ip)
+    n = purge(tenant_id)
+    _alert(f"{config.BRAND_NAME}: business erased", f"{user.get('email')} ({ip}) erased \"{t.get('name')}\" ({tenant_id}) "
+                                                    "before the end of its grace period. It can't be restored.")
+    return n
 
 
 def restore(tenant_id):

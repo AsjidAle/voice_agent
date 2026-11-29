@@ -1124,7 +1124,8 @@
       var cur = b.effective_plan.currency;
       // summary
       if (o.deletion) body.appendChild(h("div.notice.bad-notice", icon("alert", 16), h("span.grow", "Scheduled for deletion: it's switched off and will be erased on " + when(o.deletion.purge_at) + (o.deletion.by ? " (by " + o.deletion.by + ")" : "") + "."),
-        h("button.btn.sm", { type: "button", onclick: function (e) { act(e.currentTarget, "POST", "/api/platform/orgs/" + id + "/restore", undefined, function () { toast("Restored: " + (o.name || "the business") + " is back"); }); } }, "Restore")));
+        h("button.btn.sm", { type: "button", onclick: function (e) { act(e.currentTarget, "POST", "/api/platform/orgs/" + id + "/restore", undefined, function () { toast("Restored: " + (o.name || "the business") + " is back"); }); } }, "Restore"),
+        h("button.btn.sm.danger", { type: "button", onclick: function () { deleteDialog(o, true); } }, "Erase now…")));
       body.appendChild(section("Summary", [
         h("div.row.viewas-row", h("button.btn.primary.sm", { type: "button", onclick: function (e) { viewAs(e.currentTarget, o.id, null); } },
           icon("users", 14), "View as owner"), h("span.small.muted", "Opens their dashboard in a new tab, as they see it. Recorded in the audit log.")),
@@ -1168,29 +1169,41 @@
       if (!o.deletion) body.appendChild(section("Delete this business", deleteBox(o)));
     }
     function deleteBox(o) {
-      var box = h("div.stack", h("p.small.muted", "Removes the business, its conversations, leads, calls, answers and files, and the accounts of people who belong only to it. Needs the deletion key."));
-      box.appendChild(h("div", h("button.btn.danger", { type: "button", onclick: function () {
-        api("GET", "/api/platform/deletion").then(function (s) {
-          if (!s.enabled) return dialog("Deleting is switched off", [h("p", "Deleting a business needs a deletion key, so a stolen admin login alone can't delete anything."),
-            h("ol.small", h("li", "On your computer, in the project folder, run: python scripts/make_delete_key.py"),
-              h("li", "Save the deletion key in your password manager."), h("li", "On Render, set PLATFORM_DELETE_KEY_HASH to the fingerprint it printed, and save.")),
-            h("p.small.muted", "DELETE_GRACE_DAYS sets how long a deleted business can still be restored (default 7; 0 erases at once).")]);
-          if (s.locked_until) return toast("Deleting is locked until " + when(s.locked_until) + " after too many wrong keys", true);
-          var nm = input("text", "", { autocomplete: "off", spellcheck: false, placeholder: o.name });
-          var key = input("password", "", { autocomplete: "off", placeholder: "rdk_…" });
-          dialog("Delete " + (o.name || "this business") + "?", [
-            h("p", s.grace_days ? "It's switched off at once and erased after " + s.grace_days + " day" + (s.grace_days === 1 ? "" : "s") + ". Until then you can Restore it." : "It's erased at once. This can't be undone."),
-            field("Type the business name to confirm", nm), field("Deletion key", key, "From your password manager. Wrong keys are recorded and emailed to every platform admin.")],
-            [["Cancel", "", function (c) { c(); }], ["Delete", "danger", function (c, btn) {
-              busy(btn, api("POST", "/api/platform/orgs/" + id + "/delete", { confirm_name: nm.value, key: key.value }).then(function (r) {
-                c(); toast(r.erased ? "Deleted" : "Scheduled for deletion on " + when(r.purge_at));
-                if (r.erased) { d.close(); if (reload) reload(); } else refresh();
-              }));
-            }]]);
-          setTimeout(function () { nm.focus(); }, 50);
-        }).catch(fail);
-      } }, "Delete business…")));
-      return box;
+      return h("div.stack", h("p.small.muted", "Removes the business, its conversations, leads, calls, answers and files, and the accounts of people who belong only to it."),
+        h("div", h("button.btn.danger", { type: "button", onclick: function () { deleteDialog(o, false); } }, "Delete business…")));
+    }
+    /** Delete a business: erase it now (a hard delete) or switch it off and erase it after the grace period. Confirmed
+     *  with its name and the admin's password (or the deletion key, when one is set). eraseScheduled: it's already
+     *  scheduled, so only "erase now" is offered. */
+    function deleteDialog(o, eraseScheduled) {
+      api("GET", "/api/platform/deletion").then(function (s) {
+        if (s.locked_until) return toast("Deleting is locked until " + when(s.locked_until) + " after too many wrong attempts", true);
+        var hard = true, nm = input("text", "", { autocomplete: "off", spellcheck: false, placeholder: o.name });
+        var key = s.confirm_with === "key" ? input("password", "", { autocomplete: "off", placeholder: "rdk_…" })
+          : input("password", "", { autocomplete: "current-password", placeholder: "Your password" });
+        var choice = eraseScheduled || !s.grace_days ? h("p", h("b", "It's erased at once and can't be undone."))
+          : h("div.pf-switch", { role: "radiogroup", "aria-label": "How to delete" }, [
+            ["now", "Erase it permanently now", "Everything is deleted at once. This can't be undone."],
+            ["later", "Switch it off, erase in " + s.grace_days + " day" + (s.grace_days === 1 ? "" : "s"), "It stops working now; Restore brings it back until then."]
+          ].map(function (c) {
+            var lab = h("label.pf-opt" + (c[0] === "now" ? ".on" : ""), h("input", { type: "radio", name: "pf-del", checked: c[0] === "now", onchange: function () {
+              hard = c[0] === "now"; lab.parentNode.querySelectorAll(".pf-opt").forEach(function (x) { x.classList.remove("on"); }); lab.classList.add("on");
+            } }), h("span", h("b", c[1]), h("small.muted", c[2])));
+            return lab;
+          }));
+        dialog((eraseScheduled ? "Erase " : "Delete ") + (o.name || "this business") + "?", [choice,
+          field("Type the business name to confirm", nm),
+          s.confirm_with === "key" ? field("Deletion key", key, "From your password manager. Wrong keys are recorded and emailed to every platform admin.")
+            : field("Your password", key, "The one you log in with. Wrong passwords are recorded and emailed to every platform admin.")],
+          [["Cancel", "", function (c) { c(); }], [eraseScheduled ? "Erase now" : "Delete", "danger", function (c, btn) {
+            var body = { confirm_name: nm.value, key: key.value, now: eraseScheduled || hard };
+            busy(btn, api("POST", "/api/platform/orgs/" + o.id + (eraseScheduled ? "/erase" : "/delete"), body).then(function (r) {
+              c(); toast(r.erased ? (o.name || "The business") + " was erased" : "Switched off; erased on " + when(r.purge_at));
+              if (r.erased) { d.close(); if (reload) reload(); } else refresh();
+            }));
+          }]]);
+        setTimeout(function () { nm.focus(); }, 50);
+      }).catch(fail);
     }
     function lim(v) { return v == null ? " / ∞" : " / " + v; }
   }
@@ -1517,6 +1530,29 @@
         body.appendChild(section("Organisations", u.orgs.length ? h("ul.pf-members", u.orgs.map(function (o) {
           return h("li", h("a.grow", { href: "#/orgs/" + o.tenant_id }, o.name || o.tenant_id), h("span.status-pill.muted", humanise(o.role)));
         })) : h("p.muted.small", "Not in any organisation.")));
+        if (!me || u.id !== me.id) body.appendChild(section("Delete", h("div.stack",
+          h("p.small.muted", "Deletes their login for good: their memberships, sessions and codes. Their past conversations and the audit log stay."),
+          h("div", h("button.btn.danger", { type: "button", onclick: function () { deleteUser(u); } }, "Delete user permanently…")))));
+      }
+      function deleteUser(u) {
+        api("GET", "/api/platform/users/" + u.id + "/deletion").then(function (p) {
+          var em = input("email", "", { autocomplete: "off", spellcheck: false, placeholder: u.email });
+          var key = input("password", "", { autocomplete: p.confirm_with === "key" ? "off" : "current-password", placeholder: p.confirm_with === "key" ? "rdk_…" : "Your password" });
+          var also = h("input", { type: "checkbox" });
+          var names = function (rows) { return rows.map(function (r) { return "“" + r.name + "”"; }).join(", "); };
+          var parts = [h("p", "This can't be undone.")];
+          if (p.needs_owner.length) parts.push(h("div.notice.bad-notice", icon("alert", 16), h("span", "They're the only owner of " + names(p.needs_owner) + ". Make another member the owner first (the business → People).")));
+          if (p.alone.length) parts.push(h("label.row", also, h("span", "Also erase " + names(p.alone) + ": they're the only member" + (p.alone.some(function (r) { return r.paying; }) ? " (cancel its paying subscription first)" : "") + ".")));
+          if (p.recreated_on_restart) parts.push(h("p.small.muted", "This is the platform admin set in the server's PLATFORM_ADMIN_EMAIL: it's created again when the server restarts."));
+          parts.push(field("Type their email to confirm", em), p.confirm_with === "key" ? field("Deletion key", key) : field("Your password", key, "The one you log in with. Wrong passwords are recorded and emailed to every platform admin."));
+          dialog("Delete " + u.email + "?", parts, [["Cancel", "", function (c) { c(); }], ["Delete permanently", "danger", function (c, btn) {
+            busy(btn, api("DELETE", "/api/platform/users/" + u.id, { confirm_email: em.value, key: key.value, delete_orgs: also.checked }).then(function (r) {
+              c(); d.close(); load();
+              toast(u.email + " was deleted" + (r.orgs_erased.length ? ", with " + r.orgs_erased.join(", ") : ""));
+            }));
+          }]]);
+          setTimeout(function () { em.focus(); }, 50);
+        }).catch(fail);
       }
       function patch(body) {
         api("PATCH", "/api/platform/users/" + u.id, body).then(function (u2) { toast("Saved"); render(u2); load(); }).catch(function (e) { fail(e); render(u); });

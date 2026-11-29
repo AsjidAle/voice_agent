@@ -41,7 +41,14 @@ class OrgIn(BaseModel):
 
 class DeleteOrgIn(BaseModel):
     confirm_name: str = Field(max_length=200)
-    key: str = Field(max_length=300)
+    key: str = Field(max_length=300)       # the deletion key, or the admin's own password when none is set
+    now: bool = False                      # erase at once (a hard delete) instead of scheduling it
+
+
+class DeleteUserIn(BaseModel):
+    confirm_email: str = Field(max_length=320)
+    key: str = Field(max_length=300)       # as for deleting a business
+    delete_orgs: bool = False              # also erase businesses where they're the only member
 
 
 class SuspendIn(BaseModel):
@@ -169,7 +176,7 @@ def impersonate(body: ImpersonateIn, user=Depends(platform_admin)):
 def deletion_settings(user=Depends(platform_admin)):
     from .. import org_deletion
     a = db.platform_settings.find_one({"_id": "delete_key_attempts"}) or {}
-    return out({"enabled": org_deletion.enabled(), "grace_days": org_deletion.grace_days(),
+    return out({"enabled": True, "confirm_with": org_deletion.confirm_with(), "grace_days": org_deletion.grace_days(),
                 "locked_until": a.get("locked_until") if a.get("locked_until") and a["locked_until"] > db.now() else None})
 
 
@@ -186,7 +193,13 @@ def create_org(body: OrgIn, user=Depends(platform_admin)):
 
 @router.post("/api/platform/orgs/{tenant_id}/delete")
 def delete_org(tenant_id: str, body: DeleteOrgIn, request: Request, user=Depends(platform_admin)):
-    return orgs.delete(tenant_id, body.confirm_name, body.key, user, security.client_ip(request))
+    return orgs.delete(tenant_id, body.confirm_name, body.key, user, security.client_ip(request), now=body.now)
+
+
+@router.post("/api/platform/orgs/{tenant_id}/erase")
+def erase_org(tenant_id: str, body: DeleteOrgIn, request: Request, user=Depends(platform_admin)):
+    """Erase a business that's scheduled for deletion now, without waiting for its grace period."""
+    return orgs.erase(tenant_id, body.confirm_name, body.key, user, security.client_ip(request))
 
 
 @router.post("/api/platform/orgs/{tenant_id}/restore")
@@ -265,6 +278,18 @@ def list_users(q: str = "", limit: int = 200, user=Depends(platform_admin)):
 @router.patch("/api/platform/users/{user_id}")
 def patch_user(user_id: str, body: UserPatch, user=Depends(platform_admin)):
     return platform_users.update(user_id, body.model_dump(exclude_none=True), user)
+
+
+@router.get("/api/platform/users/{user_id}/deletion")
+def user_deletion_preview(user_id: str, user=Depends(platform_admin)):
+    """What deleting this person would touch (businesses they're alone in, or the only owner of)."""
+    return platform_users.deletion_preview(user_id)
+
+
+@router.delete("/api/platform/users/{user_id}")
+def delete_user(user_id: str, body: DeleteUserIn, request: Request, user=Depends(platform_admin)):
+    """Delete a person's account for good. Confirmed like deleting a business."""
+    return platform_users.delete(user_id, body.confirm_email, body.key, body.delete_orgs, user, security.client_ip(request))
 
 
 @router.post("/api/platform/users/{user_id}/reset-password")

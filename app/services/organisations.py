@@ -203,16 +203,30 @@ def _deletion(fn, *args):
         raise ApiError(str(e), e.status)
 
 
-def delete(tenant_id, confirm_name, key, admin, ip):
-    """Schedule (or, with DELETE_GRACE_DAYS=0, do) the deletion of a business. Needs the deletion key (app/org_deletion.py)."""
+def delete(tenant_id, confirm_name, key, admin, ip, now=False):
+    """Erase a business now (now=True, a hard delete) or schedule its deletion (a grace period to Restore in).
+    Confirmed with the deletion key, or the admin's password when no key is set (app/org_deletion.py)."""
     from .. import org_deletion
     try:
-        rec = _deletion(org_deletion.schedule, tenant_id, confirm_name, key, admin, ip)
+        rec = _deletion(org_deletion.schedule, tenant_id, confirm_name, key, admin, ip, now)
     except ApiError as e:
         audit(admin, "org.delete.refused", tenant_id, {"reason": str(e.detail)[:200], "ip": ip})
         raise
-    audit(admin, "org.delete", tenant_id, {"purge_at": rec["purge_at"], "ip": ip})
-    return out({"purge_at": rec["purge_at"], "erased": org_deletion.grace_days() == 0})
+    erased = now or org_deletion.grace_days() == 0
+    audit(admin, "org.erase" if erased else "org.delete", tenant_id, {"purge_at": rec["purge_at"], "ip": ip})
+    return out({"purge_at": rec["purge_at"], "erased": erased})
+
+
+def erase(tenant_id, confirm_name, key, admin, ip):
+    """Erase a business that's scheduled for deletion now, without waiting for its grace period to end."""
+    from .. import org_deletion
+    try:
+        n = _deletion(org_deletion.erase_now, tenant_id, confirm_name, key, admin, ip)
+    except ApiError as e:
+        audit(admin, "org.erase.refused", tenant_id, {"reason": str(e.detail)[:200], "ip": ip})
+        raise
+    audit(admin, "org.erase", tenant_id, {"records": n, "ip": ip})
+    return out({"erased": True})
 
 
 def restore(tenant_id, admin):

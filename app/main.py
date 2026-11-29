@@ -140,6 +140,11 @@ Platform admin (user session with platform_admin)                           app/
          POST .../{name}/link -> {url} (5 min, signed)   GET .../file/{name}?exp=&sig= (no session)
          POST .../{name}/restore {confirm: "RESTORE"} (background; backs up the current data first)   DELETE .../{name}
          app/services/backups.py
+    POST /api/platform/orgs/{id}/delete {confirm_name, key, now}   now: erase at once (hard delete), else switched off and
+         erased after DELETE_GRACE_DAYS   POST .../erase {confirm_name, key}: a scheduled one, now   key: the deletion key, or
+         the admin's own password when PLATFORM_DELETE_KEY_HASH isn't set (app/org_deletion.py)
+    GET  /api/platform/users/{id}/deletion -> {alone, needs_owner, ...}   DELETE /api/platform/users/{id}
+         {confirm_email, key, delete_orgs}: their login for good (never yourself; businesses they're alone in with them)
     GET  /api/platform/users?q=        PATCH /api/platform/users/{id} {disabled?, platform_admin?, name?}
          POST /api/platform/users/{id}/reset-password -> {temp_password}
     GET|POST /api/platform/plans       PUT|DELETE /api/platform/plans/{id}   (DELETE archives a plan in use)
