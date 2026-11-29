@@ -1061,6 +1061,7 @@
     x: "M6 6l12 12M18 6 6 18",
     card: "M3 6h18v12H3zM3 10h18M7 15h4",
     users: "M16 19v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1M9 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M22 19v-1a4 4 0 0 0-3-3.9M16 3.1a3.5 3.5 0 0 1 0 6.8",
+    person: "M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8",
     gift: "M4 11h16v10H4zM2 7h20v4H2zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
     lock: "M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",
     switch: "M7 7h13l-3-3M17 17H4l3 3",
@@ -2130,9 +2131,14 @@
   // ---------- Inbox building blocks (leads, calls, conversations, unanswered) ----------
   function initials(name) {
     var p = String(name || "").trim().split(/\s+/).filter(Boolean);
-    return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "?";
+    return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "";
   }
-  function avatarEl(name, cls) { return h("span.av" + (cls ? "." + cls : ""), { "aria-hidden": "true" }, initials(name)); }
+  /** Their initials, or a profile icon when we don't have a name (an unknown caller, an unnamed lead). cls: "lg" */
+  function avatarEl(name, cls) {
+    var txt = initials(name);
+    return h("span.av" + (cls ? "." + cls : "") + (txt ? "" : ".anon"), { "aria-hidden": "true" },
+      txt || icon("person", cls === "lg" ? 24 : 18));
+  }
   var CHANNEL = { chat: ["Chat", "chat"], voice: ["Voice", "wave"], web_call: ["Website call", "phone"], phone: ["Phone call", "phone"], phone_bridge: ["Call back", "phone"] };
   function channelEl(ch) {
     var c = CHANNEL[ch] || [humanise(ch || "chat"), "chat"];
@@ -4233,7 +4239,7 @@
         h("tbody", rows.map(function (c) {
           var o = CALL_OUTCOME[c.outcome];
           return h("tr", { tabindex: "0", class: c._id === openId ? "on" : "", onclick: function () { openCall(c); }, onkeydown: function (e) { if (e.key === "Enter") openCall(c); } },
-            h("td", h("div.cell-person", avatarEl(c.caller || "?", c.caller ? "" : "anon"), h("div", h("b", c.caller || "Unknown caller"),
+            h("td", h("div.cell-person", avatarEl(c.caller), h("div", h("b", c.caller || "Unknown caller"),
               c.phone ? h("span.small.muted", c.phone) : h("span.small.muted", "No number given")))),
             h("td.cell-job", h("div.clamp1", c.first_question ? "“" + c.first_question + "”" : h("span.muted", "—"))),
             h("td", c.live ? h("span.path-pill.live", "Live now") : o ? h("span.status-pill." + o[1], o[0]) : h("span.status-pill.muted", humanise(c.outcome || "none"))),
@@ -4245,7 +4251,7 @@
     function openCall(c) {
       openId = c._id;
       var o = CALL_OUTCOME[c.outcome];
-      var d = drawer(h("div.dr-title", avatarEl(c.caller || "?", "lg" + (c.caller ? "" : " anon")), h("div", h("h2", c.caller || "Unknown caller"),
+      var d = drawer(h("div.dr-title", avatarEl(c.caller, "lg"), h("div", h("h2", c.caller || "Unknown caller"),
         h("div.row", c.live ? h("span.path-pill.live", "Live now") : o ? h("span.status-pill." + o[1], o[0]) : null,
           h("span.muted.small", dayAndTime(c.started_at))))));
       var b = d.body;
