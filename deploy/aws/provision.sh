@@ -79,7 +79,8 @@ if [ "$DRY_RUN" = 1 ]; then
   ec2 create-security-group --group-name "$NAME-web" --description "Reyoz: web and SSH" --vpc-id "$VPC"
   SG=$($AWS ec2 describe-security-groups --filters Name=vpc-id,Values="$VPC" Name=group-name,Values=default \
        --query 'SecurityGroups[0].GroupId' --output text 2>/dev/null || echo sg-00000000)
-  ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --key-name "$NAME" --security-group-ids "$SG" \
+  KEYARG=(); $AWS ec2 describe-key-pairs --key-names "$NAME" >/dev/null 2>&1 && KEYARG=(--key-name "$NAME")   # not uploaded yet in a dry run
+  ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" ${KEYARG[@]+"${KEYARG[@]}"} --security-group-ids "$SG" \
       --placement "AvailabilityZone=$AZ" \
       --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$ROOT_GB,VolumeType=gp3}" \
                               "DeviceName=/dev/sdf,Ebs={VolumeSize=$DATA_GB,VolumeType=gp3,DeleteOnTermination=false}"
@@ -105,6 +106,11 @@ if [ "$SG" = "None" ]; then
     "IpProtocol=tcp,FromPort=22,ToPort=22,IpRanges=[{CidrIp=$SSH_FROM}]" >/dev/null
 fi
 good "firewall $SG"
+IID=$($AWS ec2 describe-instances --filters "Name=tag:Name,Values=$NAME" "Name=instance-state-name,Values=pending,running,stopping,stopped" \
+      --query 'Reservations[0].Instances[0].InstanceId' --output text)
+if [ "$IID" != "None" ]; then
+  good "server $IID already exists: reusing it"
+else
 IID=$($AWS ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --key-name "$NAME" --security-group-ids "$SG" \
   --placement "AvailabilityZone=$AZ" --user-data file://bootstrap.sh --metadata-options HttpTokens=required \
   --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$ROOT_GB,VolumeType=gp3,Encrypted=true}" \
@@ -113,9 +119,13 @@ IID=$($AWS ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --key-nam
                        "ResourceType=volume,Tags=[{Key=Name,Value=$NAME},{Key=Snapshots,Value=$NAME-daily}]" \
   --query 'Instances[0].InstanceId' --output text)
 good "server $IID (starting)"
+fi
 $AWS ec2 wait instance-running --instance-ids "$IID"
-ALLOC=$($AWS ec2 allocate-address --domain vpc --tag-specifications "ResourceType=elastic-ip,Tags=[{Key=Name,Value=$NAME}]" \
-        --query AllocationId --output text)
+ALLOC=$($AWS ec2 describe-addresses --filters "Name=tag:Name,Values=$NAME" --query 'Addresses[0].AllocationId' --output text)
+if [ "$ALLOC" = "None" ]; then
+  ALLOC=$($AWS ec2 allocate-address --domain vpc --tag-specifications "ResourceType=elastic-ip,Tags=[{Key=Name,Value=$NAME}]" \
+          --query AllocationId --output text)
+fi
 $AWS ec2 associate-address --instance-id "$IID" --allocation-id "$ALLOC" >/dev/null
 IP=$($AWS ec2 describe-addresses --allocation-ids "$ALLOC" --query 'Addresses[0].PublicIp' --output text)
 good "fixed address $IP"
@@ -123,11 +133,20 @@ if ! ROLE=$($AWS iam get-role --role-name AWSDataLifecycleManagerDefaultRole --q
   $AWS dlm create-default-role --resource-type snapshot >/dev/null
   ROLE=$($AWS iam get-role --role-name AWSDataLifecycleManagerDefaultRole --query Role.Arn --output text)
 fi
-$AWS dlm create-lifecycle-policy --execution-role-arn "$ROLE" --description "$NAME daily disk snapshots" --state ENABLED \
-  --policy-details "{\"ResourceTypes\":[\"VOLUME\"],\"TargetTags\":[{\"Key\":\"Snapshots\",\"Value\":\"$NAME-daily\"}],\
+DETAILS="{\"ResourceTypes\":[\"VOLUME\"],\"TargetTags\":[{\"Key\":\"Snapshots\",\"Value\":\"$NAME-daily\"}],\
 \"Schedules\":[{\"Name\":\"daily\",\"CreateRule\":{\"Interval\":24,\"IntervalUnit\":\"HOURS\",\"Times\":[\"03:00\"]},\
-\"RetainRule\":{\"Count\":7},\"CopyTags\":true}]}" >/dev/null
-good "daily disk snapshots at 03:00 UTC, kept 7 days"
+\"RetainRule\":{\"Count\":7},\"CopyTags\":true}]}"
+if $AWS dlm get-lifecycle-policies --target-tags "Snapshots=$NAME-daily" --query 'Policies[0].PolicyId' --output text 2>/dev/null | grep -q '^policy-'; then
+  good "daily disk snapshots already set up"
+else
+  for try in 1 2 3 4 5 6; do          # a new IAM role takes a few seconds to be usable
+    $AWS dlm create-lifecycle-policy --execution-role-arn "$ROLE" --description "$NAME daily disk snapshots" --state ENABLED \
+      --policy-details "$DETAILS" >/dev/null 2>&1 && break
+    [ "$try" = 6 ] && { bad "couldn't set up the daily snapshots: run this script again in a minute"; break; }
+    sleep 10
+  done
+  [ "$problems" = 0 ] && good "daily disk snapshots at 03:00 UTC, kept 7 days"
+fi
 say ""
 say "Done. The server prepares itself for about 10 minutes (bootstrap.sh). Then:"
 say "  1. Cloudflare DNS: aws.reyoz.com  A  $IP  (DNS only, grey cloud)"
