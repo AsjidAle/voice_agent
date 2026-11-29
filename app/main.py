@@ -132,6 +132,12 @@ Platform admin (user session with platform_admin)                           app/
          interval, current_period_end?, trial_days?}   PUT .../overrides {features_add, features_remove, limits}
          POST .../credits {amount_cents, reason}   POST .../members {email, role}  PATCH|DELETE .../members/{member_id}
          GET|PUT|DELETE .../referral-terms   (PUT {terms, apply_to}; DELETE ?apply_to=)
+    GET|PUT /api/platform/storage      {active: disk|r2|s3, r2: {...}, s3: {...}}  POST .../test/{r2|s3}   where public
+         files go (app/object_storage.py); R2/S3 are checked end to end before switching, secrets stored encrypted
+    GET|POST /api/platform/backups     list | start one (background)   POST .../upload (raw .tar.gz body, 4 GB)
+         POST .../{name}/link -> {url} (5 min, signed)   GET .../file/{name}?exp=&sig= (no session)
+         POST .../{name}/restore {confirm: "RESTORE"} (background; backs up the current data first)   DELETE .../{name}
+         app/services/backups.py
     GET  /api/platform/users?q=        PATCH /api/platform/users/{id} {disabled?, platform_admin?, name?}
          POST /api/platform/users/{id}/reset-password -> {temp_password}
     GET|POST /api/platform/plans       PUT|DELETE /api/platform/plans/{id}   (DELETE archives a plan in use)

@@ -238,8 +238,13 @@ scripts/download_models.sh            # only fetches what's missing
    - `MONGO_URI` pointing at a MongoDB with authentication enabled.
    - `PUBLIC_SIGNUP=1` if businesses should sign themselves up. It is off by default in production.
    - `SMTP_URL`, your billing provider keys and `TWILIO_*` as needed.
+   - `DATA_DIR` on a disk that outlives the machine (uploads, cloned voices, backups), e.g. `/srv/reyoz/data`.
 4. Run uvicorn and llama-server as systemd services (or under Docker). Keep MongoDB and llama-server bound to localhost.
 5. Something must reach the server from outside for payment webhooks and Twilio. See [docs/handover.md](docs/handover.md).
+6. **Backups:** Platform admin → Backups → Make a backup, then Download. A backup is one `.tar.gz` with every collection
+   (in mongodump's BSON format) and the cloned voices. To move to a new server, upload it there and Restore, and copy
+   `SESSION_SECRET` across: encrypted settings (the Twilio token, storage keys) only open with the same secret. If a
+   proxy sits in front, allow large uploads on `/api/platform/backups/upload` (nginx: `client_max_body_size`).
 
 ## Troubleshooting
 

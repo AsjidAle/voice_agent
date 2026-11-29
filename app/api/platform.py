@@ -1,16 +1,18 @@
 """Platform admin API (the SaaS operator): /api/platform/*, every route needs a platform admin
-session (auth.platform_admin). Every change is written to `platform_audit`. UI: static/platform/."""
+session (auth.platform_admin), except a backup's download, which needs the signed 5-minute link a platform admin
+asked for. Every change is written to `platform_audit`. UI: static/platform/."""
 from typing import Any, Literal
 
 from fastapi import Body, Depends, HTTPException, Request
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field, StrictInt
 
-from .base import ApiRouter
+from .base import ApiError, ApiRouter, NotFound
 from .. import accounts, db, security
 from ..auth import platform_admin
 from ..billing import providers, store
 from ..services import organisations as orgs, plan_admin, platform_users, promotions, system_checks
-from ..services import assistant_rules as rules, phone_admin, voice_engine
+from ..services import assistant_rules as rules, backups, phone_admin, storage_admin, voice_engine
 from ..services import insights as insights_service
 from ..services.common import audit, out
 
@@ -502,3 +504,88 @@ def put_twilio(body: TwilioIn, user=Depends(platform_admin)):
 def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
     """Give a Twilio number to a business and point it at this server, free it, or keep it for the platform."""
     return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)
+
+
+# ---------- file storage (server disk, Cloudflare R2, Amazon S3) ----------
+
+class StoreIn(BaseModel):
+    region: str = Field("", max_length=40)
+    account_id: str = Field("", max_length=64)
+    access_key_id: str = Field("", max_length=128)
+    secret_access_key: str = Field("", max_length=256)   # blank: keep the saved one
+    bucket: str = Field("", max_length=63)
+    public_url: str = Field("", max_length=300)
+    endpoint: str = Field("", max_length=300)
+
+
+class StorageIn(BaseModel):
+    active: Literal["disk", "r2", "s3"]
+    r2: StoreIn = Field(default_factory=StoreIn)
+    s3: StoreIn = Field(default_factory=StoreIn)
+
+
+@router.get("/api/platform/storage")
+def get_storage(user=Depends(platform_admin)):
+    return storage_admin.view()
+
+
+@router.put("/api/platform/storage")
+def put_storage(body: StorageIn, user=Depends(platform_admin)):
+    """Save the R2 and S3 details and choose where new files go (checked end to end before switching)."""
+    return storage_admin.save(body.active, body.r2.model_dump(), body.s3.model_dump(), user)
+
+
+@router.post("/api/platform/storage/test/{provider}")
+def test_storage(provider: Literal["r2", "s3"], user=Depends(platform_admin)):
+    """Check a store with its saved details without switching to it."""
+    return storage_admin.test(provider)
+
+
+# ---------- backups (app/services/backups.py) ----------
+
+class RestoreIn(BaseModel):
+    confirm: str = Field("", max_length=20)
+
+
+@router.get("/api/platform/backups")
+def get_backups(user=Depends(platform_admin)):
+    return backups.listing()
+
+
+@router.post("/api/platform/backups")
+def make_backup(user=Depends(platform_admin)):
+    """Start a backup of the whole database in the background; it shows in the list when it's ready."""
+    return backups.start_backup(user)
+
+
+@router.post("/api/platform/backups/upload")
+async def upload_backup(request: Request, user=Depends(platform_admin)):
+    """A backup file sent as the request body (not a form), checked and added to the list. Restoring is a second step."""
+    return await backups.upload(request, user)
+
+
+@router.post("/api/platform/backups/{name}/link")
+def backup_link(name: str, user=Depends(platform_admin)):
+    """A download link for the browser, valid for 5 minutes (downloads can't send the login header)."""
+    return backups.download_link(name, user)
+
+
+@router.get("/api/platform/backups/file/{name}")
+def backup_file(name: str, exp: str = "", sig: str = ""):
+    path = backups.file_for(name, exp, sig)
+    if not path:
+        raise NotFound("This download link has expired. Start the download again from Backups.")
+    return FileResponse(path, media_type="application/gzip", filename=name)
+
+
+@router.post("/api/platform/backups/{name}/restore")
+def restore_backup(name: str, body: RestoreIn, user=Depends(platform_admin)):
+    """Replace the live data with a backup (a backup of the current data is made first). Type RESTORE to confirm."""
+    if body.confirm.strip().upper() != "RESTORE":
+        raise ApiError("Type RESTORE to confirm", 422)
+    return backups.start_restore(name, user)
+
+
+@router.delete("/api/platform/backups/{name}")
+def delete_backup(name: str, user=Depends(platform_admin)):
+    return backups.delete(name, user)

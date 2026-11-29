@@ -39,7 +39,7 @@ def overview(user=Depends(platform_admin)):
                          "inbound": f"{base}/api/mail/inbound"},
             "webhooks_ready": {"resend": bool(config_env("RESEND_WEBHOOK_SECRET")), "brevo": bool(config_env("BREVO_WEBHOOK_TOKEN")),
                                "inbound": bool(config_env("INBOUND_EMAIL_SECRET"))},
-            "storage": "r2" if __import__("app.r2", fromlist=["r2"]).configured() else "database",
+            "storage": __import__("app.object_storage", fromlist=["object_storage"]).active(),
             "counts": {"contacts": mailer.contacts.count_documents({}), "subscribed": mailer.contacts.count_documents({"status": "subscribed"}),
                        "templates": mailer.templates.count_documents({}), "unread": mailer.inbound.count_documents({"read": False})}}
 

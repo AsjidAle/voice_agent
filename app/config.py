@@ -4,7 +4,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS_DIR = ROOT / "models"
-DATA_DIR = ROOT / "data"          # pre-recorded audio and other generated files
+# uploads, cloned voices, pre-recorded audio and backups. On a server, point it at a disk that outlives the machine
+# (e.g. DATA_DIR=/srv/reyoz/data on its own volume)
+DATA_DIR = Path(os.environ.get("DATA_DIR") or ROOT / "data")
 STATIC_DIR = ROOT / "static"
 
 MONGO_URI = os.environ.get("MONGO_URI", "mongodb://localhost:27017")
@@ -105,4 +107,4 @@ KELVIQ_ENV = "production" if os.environ.get("KELVIQ_ENV", "sandbox").strip().low
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 
-DATA_DIR.mkdir(exist_ok=True)
+DATA_DIR.mkdir(parents=True, exist_ok=True)

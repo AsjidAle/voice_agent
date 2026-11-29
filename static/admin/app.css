@@ -1918,7 +1918,7 @@ dialog.flow .dialog-body { padding: 26px; }
 .sticky-save { position: sticky; bottom: 16px; margin: 16px auto 0; box-sizing: border-box; padding: 12px 12px 12px 20px; border: 1px solid var(--line); border-radius: 16px;
   background: color-mix(in srgb, var(--panel) 88%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
   box-shadow: 0 20px 40px -24px rgba(0,0,0,.55); }
-.sticky-save .btn { padding: 9px 20px; }
+.sticky-save .btn { padding: 9px 20px; white-space: nowrap; flex: none; }
 :root[data-theme="dark"] .sticky-save { background: rgba(13,21,47,.86); border-color: rgba(255,255,255,.1); }
 @media (max-width: 768px) { .sticky-save { margin: 12px auto 0; bottom: 10px; } }
 body.imp .sticky-save { bottom: 76px; }

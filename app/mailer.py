@@ -357,15 +357,15 @@ def _vimeo_thumb(url):
 
 
 def _fetch_image(src):
-    """Bytes of a thumbnail we may fetch: our own uploads, R2, YouTube and Vimeo images only (never any address)."""
+    """Bytes of a thumbnail we may fetch: our own uploads (on this server, R2 or S3), YouTube and Vimeo images only
+    (never any address)."""
     from urllib.parse import urlparse
-    import os
+    from . import object_storage
     if _uploaded(src):
         doc = db.media_files.find_one({"_id": src})
         return bytes(doc["data"]) if doc else None
     host = (urlparse(src).hostname or "").lower()
-    r2host = (urlparse(os.environ.get("R2_PUBLIC_URL", "")).hostname or "").lower()
-    if not (src.startswith("https://") and host in {"img.youtube.com", "i.ytimg.com", "i.vimeocdn.com", r2host} - {""}):
+    if not (src.startswith("https://") and host in {"img.youtube.com", "i.ytimg.com", "i.vimeocdn.com"} | object_storage.public_hosts()):
         return None
     try:
         r = httpx.get(src, timeout=8, follow_redirects=False)
@@ -1373,8 +1373,8 @@ def store_inbound(raw: bytes, envelope_to="", envelope_from=""):
 # ---------- images for templates ----------
 
 def store_image(data: bytes):
-    """-> the image's address: on Cloudflare R2 when it's set up (app/r2.py), else /media/mail/<sha1>.<ext> on this
-    server with a copy in the database (Render's disk is wiped on restart)."""
+    """-> the image's address: in the object storage the platform admin chose (R2 or S3, app/object_storage.py), else
+    /media/mail/<sha1>.<ext> on this server with a copy in the database (a server's disk can be wiped)."""
     from bson import Binary
     from .api.branding import MEDIA_DIR
     if len(data) > 3 * 1024 * 1024:
@@ -1390,9 +1390,12 @@ def store_image(data: bytes):
     else:
         raise MailError("Upload a PNG, JPG, GIF or WEBP image")
     name = f"{hashlib.sha1(data).hexdigest()}.{ext}"
-    from . import r2
-    if r2.configured():   # Cloudflare R2: public, permanent, off the app server and its database
-        return r2.put(f"mail/{name}", data, {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[ext])
+    from . import object_storage
+    if object_storage.configured():   # R2 or S3: public, permanent, off the app server and its database
+        try:
+            return object_storage.put(f"mail/{name}", data, {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[ext])
+        except Exception as e:      # the store is down or its keys were revoked: keep the image on this server instead
+            print(f"[mail] object storage upload failed, kept on the server: {e}", flush=True)
     folder = MEDIA_DIR / "mail"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)

@@ -107,13 +107,10 @@ partnerships count as individuals and need consent first. Start new campaigns at
 RESEND_WEBHOOK_SECRET=whsec_...     # Resend › Webhooks › your endpoint › Signing secret
 BREVO_WEBHOOK_TOKEN=...             # any long random string: openssl rand -hex 24
 INBOUND_EMAIL_SECRET=...            # another long random string, also set in the Cloudflare worker
-# Images in emails on Cloudflare R2 (optional; without them images are kept on the server and in the database)
-R2_ACCOUNT_ID=...
-R2_ACCESS_KEY_ID=...
-R2_SECRET_ACCESS_KEY=...
-R2_BUCKET=reyoz-media
-R2_PUBLIC_URL=https://media.reyoz.com
 ```
+
+Images in emails go where Platform admin → **File storage** says: this server (the default, with a copy in the
+database), Cloudflare R2, or Amazon S3 (or another S3-compatible service). See "Images on R2 or S3" below.
 
 ### Delivery events (delivered, opened, clicked, bounced, spam reports)
 
@@ -142,12 +139,25 @@ Email Routing keeps delivering to Gmail exactly as now; a small worker also post
 
 Attachments are listed by name; open them in Gmail. If the admin is down, mail still reaches Gmail.
 
-### Images on Cloudflare R2 (10 GB free)
+### Images on R2 or S3
 
+Choose the store in Platform admin → **File storage** and fill in its details. Saving uploads a test image, loads it
+from the public address and deletes it; if any step fails, nothing changes. The details of both stores are kept
+(secret keys encrypted), so switching later is one click. Values in `.env` (`R2_*`, `S3_*`, listed in
+`app/object_storage.py`) are used when nothing is saved in the admin.
+
+**Cloudflare R2** (10 GB free, no charge for downloads):
 1. R2 › Create bucket `reyoz-media`.
 2. The bucket › Settings › Public access › **Custom domain** › `media.reyoz.com` (better for email than the r2.dev address,
    which Cloudflare rate-limits and spam filters trust less).
-3. R2 › Manage API tokens › Create › **Object Read & Write**, only this bucket. Copy the access key, secret and account id
-   into the `R2_*` settings above.
+3. R2 › Manage API tokens › Create › **Object Read & Write**, only this bucket. Copy the account ID, access key and
+   secret into File storage.
 
-Uploads made before R2 was set up keep working from the server.
+**Amazon S3**:
+1. S3 › Create bucket `reyoz-media` in your region (e.g. `eu-west-2`).
+2. Make objects publicly readable: turn off "Block public access" for this bucket and add a bucket policy allowing
+   `s3:GetObject` on `arn:aws:s3:::reyoz-media/*`, or put CloudFront in front of the bucket and use its address as
+   the public address.
+3. IAM › an access key for a user that may `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on that bucket only.
+
+Images uploaded before a switch keep working from where they were put.

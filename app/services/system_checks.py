@@ -97,6 +97,13 @@ def system_checks():
     add("legal", "Business details", bool(config.LEGAL_ADDRESS) and config.LEGAL_ENTITY != "Reyoz", "Company name and address are set",
         f"{config.LEGAL_ENTITY}, {config.LEGAL_ADDRESS}" if config.LEGAL_ADDRESS else "LEGAL_ADDRESS is empty, so the Terms don't show who you are.",
         "Set LEGAL_ENTITY, LEGAL_ADDRESS and LEGAL_JURISDICTION in .env (needed for Paddle's review).", "warn")
+    from . import backups
+    ready = [b for b in backups.listing()["backups"] if b["status"] == "ready" and b["kind"] != "uploaded"]
+    latest = max((str(b.get("made_at") or b.get("created_at") or "") for b in ready), default="")
+    recent = bool(latest) and latest >= str(now - timedelta(days=7))
+    add("backup", "Data", recent, "There's a recent backup",
+        f"Latest backup: {latest[:16].replace('T', ' ')} UTC." if latest else "No backup has been made on this server yet.",
+        "Platform admin → Backups → Make a backup, then download it and keep it somewhere else.", "warn")
     from ..voice import twilio
     add("phone", "Phone calls", twilio.configured(), "Phone numbers can be connected",
         "Twilio is set up." if twilio.configured() else "Optional. Without Twilio, businesses can't get a phone number; website calls still work.",

@@ -382,6 +382,10 @@
     org: "M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h2a2 2 0 0 1 2 2v10M3 21h18M8 7h4M8 11h4M8 15h4",
     users: "M16 19v-1a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4v1M9.5 10a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7M21 19v-1a4 4 0 0 0-3-3.9M15.5 3.1a3.5 3.5 0 0 1 0 6.8",
     layers: "M12 3 3 8l9 5 9-5zM3 13l9 5 9-5M3 17.5l9 5 9-5",
+    cloud: "M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 8.1 4.5 4.5 0 0 1 17 18z",
+    db: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
+    download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+    upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
     tag: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01",
     gift: "M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
     card: "M3 6h18v12H3zM3 10h18M7 15h3",
@@ -652,7 +656,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -1978,6 +1982,157 @@
     }
   }
 
+  /** File storage: where public files (images in emails) are kept: this server's disk, Cloudflare R2, or Amazon S3
+   *  (or another S3-compatible service through its endpoint). Both stores' details are saved (secrets encrypted) and
+   *  switching checks the chosen one end to end first (app/services/storage_admin.py). */
+  function viewStorage() {
+    var box = h("div", skForm(3));
+    main.appendChild(h("div", header("File storage", "Where images in emails are kept. Switching only changes where new files go: files already uploaded stay where they are."), box));
+    api("GET", "/api/platform/storage").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var choice = d.chosen || d.active, forms = {}, cards = {};
+      var DEFS = {
+        r2: [["account_id", "Account ID", "32 letters and digits", "Cloudflare → R2 → Overview"],
+          ["bucket", "Bucket", "reyoz-media"],
+          ["access_key_id", "Access key ID", "", "R2 → Manage API tokens → Object Read & Write, this bucket only"],
+          ["secret_access_key", "Secret access key"],
+          ["public_url", "Public address", "https://media.example.com", "The bucket's custom domain (best for email) or its r2.dev address"]],
+        s3: [["region", "Region", "eu-west-2", "Where the bucket is, e.g. eu-west-2 (London) or us-east-1"],
+          ["bucket", "Bucket", "reyoz-media"],
+          ["access_key_id", "Access key ID", "AKIA…", "An IAM user that may put, get and delete objects in this bucket"],
+          ["secret_access_key", "Secret access key"],
+          ["public_url", "Public address (optional)", "https://media.example.com", "Leave empty to use the bucket's own address, or use a CloudFront address"],
+          ["endpoint", "Endpoint (only for other S3 services)", "https://s3.example.com", "Empty for Amazon S3. Fill in for MinIO, Wasabi, Backblaze B2 and similar"]]
+      };
+      function storeCard(p, title, help) {
+        var v = d.providers[p], inputs = {};
+        DEFS[p].forEach(function (f) {
+          inputs[f[0]] = f[0] === "secret_access_key"
+            ? input("password", "", { placeholder: v.secret_hint ? "Saved (" + v.secret_hint + "). Leave empty to keep it" : "", autocomplete: "new-password" })
+            : input("text", v[f[0]] || "", { placeholder: f[2] || "", spellcheck: false, autocomplete: "off" });
+        });
+        forms[p] = inputs;
+        var pill = v.complete ? h("span.status-pill." + (d.active === p ? "ok" : "muted"), d.active === p ? "In use" : "Ready") : h("span.status-pill.muted", "Not set up");
+        return (cards[p] = h("section.card.stack", { hidden: choice !== p },
+          h("div.spread", h("h2", title), pill),
+          h("p.muted.small", help),
+          h("div.grid2", DEFS[p].map(function (f) { return field(f[1], inputs[f[0]], f[3]); })),
+          v.from_env.length ? h("p.small.muted", "Now coming from the server's .env: " + v.from_env.map(humanise).join(", ") + ". Saving here takes over.") : null,
+          v.complete ? h("div.row.end", h("button.btn.sm", { type: "button", onclick: function (e) {
+            busy(e.currentTarget, api("POST", "/api/platform/storage/test/" + p).then(function (r) { toast(r.message, !r.ok); }));
+          } }, "Test the saved details")) : null));
+      }
+      var OPTS = [["disk", "This server", "Images stay on the server with a copy in the database. Fine to start with."],
+        ["r2", "Cloudflare R2", "10 GB free, no charge for downloads."],
+        ["s3", "Amazon S3", "Or any S3-compatible service through its endpoint."]];
+      var save = h("button.btn.primary", { type: "button", onclick: function () {
+        var body = { active: choice, r2: {}, s3: {} };
+        ["r2", "s3"].forEach(function (p) { Object.keys(forms[p]).forEach(function (k) { body[p][k] = forms[p][k].value.trim(); }); });
+        busy(save, api("PUT", "/api/platform/storage", body).then(function (d2) {
+          toast(choice === "disk" ? "New images are kept on this server" : "Checked: new images now go to " + d2.names[choice]); draw(d2);
+        }));
+      } }, "Check and save");
+      box.appendChild(h("section.card",
+        h("h2", { style: "margin-top:0" }, "Where new files go"),
+        h("p.small.muted", "Pick a store and save. R2 and S3 are checked first (upload, load from the public address, delete), so a mistake never switches you over. Both stores' details are kept, so you can switch back at any time."),
+        h("div.pf-switch", { role: "radiogroup", "aria-label": "File storage" }, OPTS.map(function (o) {
+          var lab = h("label.pf-opt" + (choice === o[0] ? ".on" : ""),
+            h("input", { type: "radio", name: "pf-storage", checked: choice === o[0], onchange: function () {
+              choice = o[0];
+              box.querySelectorAll(".pf-switch .pf-opt").forEach(function (x) { x.classList.remove("on"); });
+              lab.classList.add("on");
+              cards.r2.hidden = choice !== "r2"; cards.s3.hidden = choice !== "s3";
+            } }),
+            h("span", h("b", o[1]), h("small.muted", d.active === o[0] ? "In use" : o[2])));
+          return lab;
+        })),
+        d.chosen && d.chosen !== d.active ? h("p.small.warn-text", d.names[d.chosen] + " is chosen but its details are incomplete, so files are kept on this server.") : null));
+      box.appendChild(storeCard("r2", "Cloudflare R2", "R2 → Create bucket. Then the bucket → Settings → Public access: connect a custom domain such as media.yourdomain.com (spam filters trust it more than r2.dev)."));
+      box.appendChild(storeCard("s3", "Amazon S3", "S3 → Create bucket. Images in emails must load for anyone: allow public reads of the bucket with a bucket policy, or put CloudFront in front of it and use that address."));
+      box.appendChild(h("div.sticky-save", h("span.muted.small", "Secret keys are stored encrypted and never shown again."), save));
+    }
+  }
+
+  /** Backups: the whole database (and the cloned voices) in one .tar.gz that can be downloaded, and restored here or on
+   *  another server (app/services/backups.py). Making one and restoring run in the background; this page polls. */
+  function viewBackups() {
+    var box = h("div", skForm(2)), timer = null;
+    main.appendChild(h("div", header("Backups", "Download a copy of all the data, or restore one. Use it to move to a new server too."), box));
+    load();
+    function load() { api("GET", "/api/platform/backups").then(draw).catch(fail); }
+    function poll(on) {
+      clearTimeout(timer);
+      if (on) timer = setTimeout(function () { if (document.body.contains(box)) load(); }, 2000);
+    }
+    function size(n) { return n == null ? "" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(n < 104857600 ? 1 : 0) + " MB"; }
+    function when(t) { if (!t) return ""; var d = new Date(String(t).replace(" ", "T")); return isNaN(d) ? String(t) : d.toLocaleString(); }
+    function download(b, btn) {
+      busy(btn, api("POST", "/api/platform/backups/" + encodeURIComponent(b.name) + "/link").then(function (r) {
+        var a = h("a", { href: r.url, download: b.name, hidden: true }); document.body.appendChild(a); a.click(); a.remove();
+      }));
+    }
+    function restore(b) {
+      ask({ title: "Restore this backup?", tone: "danger", icon: "alert", ok: "Restore",
+        text: "Everything in the database is replaced with the backup from " + when(b.made_at || b.created_at) + " (" + (b.documents || 0) + " records" + (b.voices ? ", " + b.voices + " voice files" : "") + "). Changes made since then are lost.",
+        note: "A backup of the current data is made first, so you can undo this. Logged-in admins stay logged in. Restart the app afterwards so every setting is reloaded.",
+        input: { label: "Type RESTORE to confirm", placeholder: "RESTORE", validate: function (v) { return v.trim().toUpperCase() === "RESTORE" ? "" : "Type RESTORE"; } },
+        action: function (v) { return api("POST", "/api/platform/backups/" + encodeURIComponent(b.name) + "/restore", { confirm: v }).then(draw); }
+      }).then(function (v) { if (v) toast("Restoring… keep this page open to follow it"); });
+    }
+    function remove(b) {
+      ask({ title: "Delete this backup?", tone: "danger", ok: "Delete", text: b.name + " is deleted from the server. Copies you downloaded aren't affected.",
+        action: function () { return api("DELETE", "/api/platform/backups/" + encodeURIComponent(b.name)).then(draw); } });
+    }
+    function draw(d) {
+      clear(box);
+      var running = d.busy || d.backups.some(function (b) { return b.status === "running"; }) || (d.restore && d.restore.status === "running");
+      var make = h("button.btn.primary", { type: "button", disabled: d.busy, onclick: function () {
+        busy(make, api("POST", "/api/platform/backups").then(function (d2) { toast("Making a backup…"); draw(d2); }));
+      } }, icon("download", 15), "Make a backup");
+      var file = h("input", { type: "file", accept: ".gz,.tgz,application/gzip", hidden: true, onchange: function () {
+        var f = file.files[0]; if (!f) return;
+        up.disabled = true; up.lastChild.textContent = "Uploading " + size(f.size) + "…";
+        request("POST", "/api/platform/backups/upload", { body: f, headers: { "Content-Type": "application/gzip" } })
+          .then(function (d2) { toast("Uploaded. Restore it from the list when you're ready."); draw(d2); })
+          .catch(function (e) { fail(e); up.disabled = false; up.lastChild.textContent = "Upload a backup"; });
+      } });
+      var up = h("button.btn", { type: "button", disabled: d.busy, onclick: function () { file.click(); } }, icon("upload", 15), h("span", "Upload a backup"));
+      box.appendChild(h("section.card.stack",
+        h("div.spread", h("h2", "Make or upload a backup"), h("div.row", file, up, make)),
+        h("p.small.muted", "A backup holds every business, account, conversation, lead, plan and setting, plus the cloned voices. Left out: logins, one-time codes, caches and the unused postcode tables (" + d.skipped.join(", ") + "). Pre-recorded answer audio isn't included; it's recorded again automatically."),
+        h("p.small.muted", "Keep downloaded backups somewhere safe: they contain customer data. Encrypted settings (the Twilio token, storage keys) can only be read on a server with the same SESSION_SECRET, so copy that to a new server too.")));
+      if (d.restore) {
+        var r = d.restore, rs = r.status;
+        box.appendChild(h("section.card.stack",
+          h("div.spread", h("h2", "Last restore"), h("span.status-pill." + (rs === "done" ? "ok" : rs === "running" ? "warn" : "bad"), rs === "done" ? "Done" : rs === "running" ? "Running" : "Failed")),
+          h("p.small", r.name + (r.by ? " · by " + r.by : "") + (r.started_at ? " · " + when(r.started_at) : "")),
+          rs === "running" ? h("p.small.muted", (r.step || "Working") + "…") : null,
+          rs === "done" ? h("p.small", r.collections + " collections and " + r.documents + " records restored" + (r.voices ? ", " + r.voices + " voice files" : "") + ". The data from before is saved as " + r.safety + ". Restart the app so every setting is reloaded.") : null,
+          rs === "done" && r.emptied && r.emptied.length ? h("p.small.muted", "Not in the backup, so emptied: " + r.emptied.join(", ")) : null,
+          rs === "done" && r.warnings && r.warnings.length ? h("p.small.warn-text", r.warnings.join(" · ")) : null,
+          rs === "error" ? h("p.small.bad-text", r.error || "It stopped before finishing.") : null));
+      }
+      var list = h("section.card.stack", h("h2", "Backups on this server"), h("p.small.muted", "Stored in " + d.folder + "."));
+      if (!d.backups.length) list.appendChild(h("p.muted.small", "No backups yet."));
+      d.backups.forEach(function (b) {
+        var kind = { manual: "Made here", "before-restore": "Made before a restore", uploaded: "Uploaded" }[b.kind] || "";
+        var state = b.status === "running" ? h("span.status-pill.warn", "Making…") : b.status === "error" ? h("span.status-pill.bad", "Failed") : null;
+        var dl = h("button.btn.sm", { type: "button", onclick: function (e) { download(b, e.currentTarget); } }, "Download");
+        list.appendChild(h("div.pf-twnum",
+          h("div", h("b.mono", b.name), state,
+            h("div.small.muted", [kind, b.by ? "by " + b.by : "", b.source && b.kind === "uploaded" ? "from " + b.source : "", b.made_at && b.kind === "uploaded" ? "made " + when(b.made_at) : ""].filter(Boolean).join(" · ")),
+            b.status === "ready" ? h("div.small.muted", size(b.size) + " · " + (b.collections || 0) + " collections · " + (b.documents || 0) + " records" + (b.voices ? " · " + b.voices + " voice files" : "")) : null,
+            b.status === "error" ? h("div.small.bad-text", b.error || "") : null),
+          h("div.row", b.status === "ready" ? dl : null,
+            b.status === "ready" ? h("button.btn.sm", { type: "button", disabled: d.busy, onclick: function () { restore(b); } }, "Restore") : null,
+            b.status !== "running" ? h("button.btn.sm.danger", { type: "button", disabled: d.busy, onclick: function () { remove(b); } }, "Delete") : null)));
+      });
+      box.appendChild(list);
+      poll(running);
+    }
+  }
+
   function viewVoiceEngine() {
     var box = h("div", skForm(3));
     main.appendChild(h("div", header("Voice cloning & AI engine", "Switch voice cloning models (F5-TTS studio diffusion vs OpenVoice v2) and toggle compute device hardware acceleration (Apple Silicon MPS / NVIDIA CUDA / CPU)."), box));
@@ -3244,7 +3399,7 @@
       h("div.stack", h("section.card.stack", h("h2", "Connections"),
         h("div.spread", h("span", "Brevo API key"), status(o.configured.brevo, "Set", "Missing")),
         h("div.spread", h("span", "Resend API key"), status(o.configured.resend, "Set", "Missing")),
-        h("div.spread", h("span", "Image storage"), status(o.storage === "r2", "Cloudflare R2", "On the server (set R2_* to use R2)")),
+        h("div.spread", h("a", { href: "#/storage" }, "Image storage"), status(o.storage !== "disk", o.storage === "s3" ? "Amazon S3" : "Cloudflare R2", "On this server", "muted")),
         h("div.spread", h("span", "Delivery events from Resend"), status(o.webhooks_ready.resend, "Ready", "Set RESEND_WEBHOOK_SECRET")),
         h("div.spread", h("span", "Delivery events from Brevo"), status(o.webhooks_ready.brevo, "Ready", "Set BREVO_WEBHOOK_TOKEN")),
         h("div.spread", h("span", "Copies of received mail (optional)"), status(o.webhooks_ready.inbound, "Ready", "Not used: mail goes to Gmail", "muted")),
