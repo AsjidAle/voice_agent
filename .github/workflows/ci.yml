@@ -1,11 +1,9 @@
-# Checks every change. It never deploys anything: deploying is deploy.yml, run by hand.
-# Runs on pull requests, on pushes to main, by hand (Run workflow), and as the first step of every deploy.
+# The checks, on GitHub. Not on pushes or pull requests (to save Actions minutes): run scripts/check.sh on your
+# machine before pushing; it does the same. Here they run by hand (Run workflow) and as the first step of every
+# deploy (deploy.yml), the last gate before production. It never deploys anything itself.
 name: ci
 
 on:
-  pull_request:
-  push:
-    branches: [main]
   workflow_dispatch:
   workflow_call:
 

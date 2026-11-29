@@ -203,9 +203,10 @@ name) in Platform admin → File storage.
   healthy, or go back to the previous release by itself. The run's summary says what went live.
 - **Roll back:** run the same workflow with `ref` set to an earlier commit on `main` (the last 5 releases are
   still unpacked on the server; older ones download again). `/srv/reyoz/releases/history` lists every deploy.
-- **CI:** [.github/workflows/ci.yml](../../.github/workflows/ci.yml) checks every pull request and push to `main`
-  (compiles, the app starts, scripts parse, the compose file, and `python tests/run.py`, which you can also run
-  locally). It never deploys.
+- **Checks before pushing:** `scripts/check.sh` on your machine (about 15 seconds): compiles, the app starts, scripts
+  parse, the compose file, and the test suites. GitHub doesn't run them on pushes (to save Actions minutes); the
+  same checks, [.github/workflows/ci.yml](../../.github/workflows/ci.yml), run there only by hand and as the first
+  step of every deploy. They never deploy anything.
 - **Optional extra gate:** GitHub → Settings → Environments → `production` → Required reviewers → yourself: each
   deploy then waits for your approval in GitHub before it touches AWS.
 - **The AWS side of deploys** (made once by [setup-github-deploy.sh](setup-github-deploy.sh), safe to rerun): the
