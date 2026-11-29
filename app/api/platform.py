@@ -482,6 +482,7 @@ class TwilioIn(BaseModel):
 class AssignIn(BaseModel):
     number: str = Field(..., max_length=20)
     tenant_id: str | None = Field(None, max_length=64)   # None: free the number
+    keep: bool = False                                    # with no tenant_id: keep it for the platform's own use
 
 
 # ---------- phone calls (Twilio) ----------
@@ -499,5 +500,5 @@ def put_twilio(body: TwilioIn, user=Depends(platform_admin)):
 
 @router.post("/api/platform/twilio/assign")
 def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
-    """Give a Twilio number to a business (or take it back) and point the number at this server."""
-    return phone_admin.assign_number(body.number, body.tenant_id, user)
+    """Give a Twilio number to a business and point it at this server, free it, or keep it for the platform."""
+    return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)

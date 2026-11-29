@@ -99,8 +99,11 @@ Handover to a person (docs/handover.md)                                   app/ha
   Chat Reply actions: {"type": "handover", "id", "status", "number", "since", "agent"}; Reply.path "handover"
   with text "" while a person has the conversation (nothing to show)
 Phone numbers (Twilio, optional; TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN)   app/voice/twilio.py, app/api/telephony.py
-    GET|PUT /api/admin/telephony  (owner) {phone_number: "+44...", enabled} -> {configured, enabled, phone_number,
-            provider, webhook_url, status_callback_url, feature}
+    GET|PUT /api/admin/telephony  (owner) {enabled, flow} -> {configured, enabled, phone_number, provider,
+            webhook_url, status_callback_url, feature, flow, connected, notice}   turning calls on with no number
+            gives the business the first free one for its country (app/services/phone_admin.py give_number)
+    GET|PUT /api/platform/twilio, POST /api/platform/twilio/assign {number, tenant_id|null, keep}   platform admin:
+            the account, and moving / freeing / keeping a number (kept: never given out, never repointed)
     POST /api/twilio/voice         signed webhook (A call comes in)   -> TwiML <Connect><Stream>
     WS   /api/twilio/stream/{tenant}   Twilio Media Streams (8 kHz mu-law JSON frames), token in customParameters
     POST /api/twilio/dial-status   signed <Dial action>: no answer -> voicemail <Record>

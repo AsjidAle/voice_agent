@@ -5128,11 +5128,12 @@
       }
       var f = JSON.parse(JSON.stringify(t.flow || {}));
       var on = !!t.enabled;
-      var num = h("input", { type: "tel", id: "tel-num", value: t.phone_number || "", placeholder: "+44 113 496 0000" });
       var save = h("button.btn.primary", { type: "button", disabled: !t.feature }, "Save");
       save.addEventListener("click", function () {
-        busy(save, api("PUT", "/api/admin/telephony", { phone_number: num.value.trim(), enabled: on, flow: f }).then(function (t2) {
-          toast("Phone settings saved"); clear(box); draw(t2);
+        busy(save, api("PUT", "/api/admin/telephony", { enabled: on, flow: f }).then(function (t2) {
+          if (t2.notice) toast(t2.notice, true);
+          else toast(on && t2.phone_number && !t.phone_number ? "Your number is " + t2.phone_number : "Phone settings saved");
+          clear(box); draw(t2);
         }));
       });
       var choice = function (name, value, opts, onpick) {
@@ -5149,10 +5150,12 @@
       // 1. the number
       box.appendChild(h("section.card.stack",
         h("div.spread", h("h2", "Your assistant's number"), h("span.status-pill." + (t.enabled && t.phone_number ? "ok" : "muted"), t.enabled && t.phone_number ? "Answering calls" : "Off")),
-        h("div.field", h("label", { for: "tel-num" }, "Twilio phone number", h("span.help", "The number from your Twilio account, in international format.")), num),
+        t.phone_number
+          ? h("div.field", h("label", null, "Phone number"), h("b.mono", t.phone_number))
+          : h("p.muted.small", "You get a number automatically when you turn this on and save."),
         switchEl("Answer calls to this number with the assistant", on, function (e) { on = e.target.checked; }),
-        t.phone_number ? h("p.small " + (t.connected ? "ok-text" : "muted"), t.connected ? "Connected: Twilio sends this number's calls here." :
-          "Not connected in Twilio yet. Saving connects it automatically when the number is in the platform's Twilio account; otherwise paste the two links below into the number's Voice settings in Twilio.") : null));
+        t.phone_number ? h("p.small " + (t.connected ? "ok-text" : "muted"), t.connected ? "Connected: calls to this number come to the assistant." :
+          "Not connected yet. Contact support and we'll connect it.") : null));
 
       // 2. missed calls from their own line
       var gsm = t.phone_number || "<assistant number>";
@@ -5229,11 +5232,6 @@
           ["voicemail", "Voicemail", "The caller leaves a message after the tone, and it's emailed to you."]], function (v) { f.fallback = v; cb.hidden = v !== "ai_callback"; }),
         cb));
 
-      if (!t.connected) box.appendChild(h("section.card.stack",
-        h("h2", "Connect it in Twilio by hand"),
-        h("p.muted.small", "Only needed if the number isn't in the platform's Twilio account. In the Twilio console, open the number and paste these into its Voice settings."),
-        h("div.field", h("label", null, "A call comes in (webhook, HTTP POST)"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.webhook_url }), copyBtn(function () { return t.webhook_url; }))),
-        h("div.field", h("label", null, "Call status changes"), h("div.ref-link", h("input", { type: "text", readonly: true, value: t.status_callback_url }), copyBtn(function () { return t.status_callback_url; })))));
       box.appendChild(h("div.sticky-save", h("span.muted.small", "Changes apply to the next call."), save));
     }
   }

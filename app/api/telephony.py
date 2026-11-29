@@ -1,5 +1,6 @@
 """The business's phone number and how its calls are handled (Twilio, optional). Owner only (ROLE_RULES in
-app/auth.py). The Twilio account itself is the platform admin's (app/api/platform.py, Phone calls)."""
+app/auth.py). The Twilio account and its numbers are the platform's (app/services/phone_admin.py): a business
+gets a number automatically when it turns calls on, and can't pick one itself."""
 import re
 
 from fastapi import Depends, HTTPException
@@ -9,11 +10,10 @@ from .base import ApiRouter
 from .. import db, handover
 from ..auth import tenant_for_admin
 from ..brain import forwarding
+from ..services import phone_admin
 from ..voice import twilio
 
 router = ApiRouter()
-
-E164 = re.compile(r"^\+[1-9]\d{7,14}$")
 
 
 class FlowIn(BaseModel):
@@ -31,7 +31,6 @@ class FlowIn(BaseModel):
 
 
 class TelephonyIn(BaseModel):
-    phone_number: str | None = None
     enabled: bool | None = None
     flow: FlowIn | None = None
 
@@ -89,13 +88,6 @@ def put_telephony(body: TelephonyIn, tenant=Depends(tenant_for_admin)):
     update = {"telephony.provider": "twilio"}
     region = tenant.get("region") or "uk"
     number = (tenant.get("telephony") or {}).get("phone_number")
-    if body.phone_number is not None:
-        number = re.sub(r"[\s()-]", "", body.phone_number)
-        if number and not E164.match(number):
-            raise HTTPException(422, "Enter the number in international format, e.g. +441234567890")
-        if number and db.tenants.find_one({"telephony.phone_number": number, "_id": {"$ne": tenant["_id"]}}, {"_id": 1}):
-            raise HTTPException(409, "That number is already connected to another business.")
-        update["telephony.phone_number"] = number or None
     if body.enabled is not None:
         if body.enabled and not handover.has_feature(tenant, "phone_number"):
             raise HTTPException(402, "Phone numbers aren't included in your plan.")
@@ -114,10 +106,10 @@ def put_telephony(body: TelephonyIn, tenant=Depends(tenant_for_admin)):
         f["missed_greeting"] = re.sub(r"\s+", " ", f["missed_greeting"]).strip()
         loop_check(tenant, f, number)
         update["telephony.flow"] = f
+    notice = None
+    if body.enabled and not number and twilio.configured():   # turning calls on: get a number from the platform's
+        if not phone_admin.give_number(tenant):
+            update["telephony.enabled"] = False
+            notice = "No phone numbers are free for your country right now. Contact support and we'll add one."
     db.tenants.update_one({"_id": tenant["_id"]}, {"$set": update})
-    fresh = db.tenants.find_one({"_id": tenant["_id"]})
-    if body.phone_number and twilio.configured():   # point the number at us in Twilio, so nothing has to be pasted
-        ok = twilio.connect_number(fresh)
-        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"telephony.webhooks_set": bool(ok)}})
-        fresh = db.tenants.find_one({"_id": tenant["_id"]})
-    return view(fresh)
+    return {**view(db.tenants.find_one({"_id": tenant["_id"]})), "notice": notice}

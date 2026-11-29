@@ -104,12 +104,20 @@ token and falls back to `.env`.
    - UK numbers need a regulatory bundle: an address in the number's area, and for some types ID.
      Approval can take 1 to 3 working days.
    - US local numbers need no bundle for voice.
-4. **Give the number to a business:** Platform admin → Phone calls → Numbers → choose the business → Save.
-   This also points the number at this server (`VoiceUrl` and `StatusCallback` set through the API), so nothing
-   has to be pasted in the Twilio console. A number can belong to only one business. (By hand instead: the
-   number's Voice configuration, "A call comes in" = Webhook `POST https://reyoz.com/api/twilio/voice`, "Call
-   status changes" = `https://reyoz.com/api/twilio/status`; the same webhook serves every business, found by the
-   number that was called.)
+4. **Numbers go to businesses automatically.** When a business on a plan with phone calls turns on "Answer
+   calls" (dashboard → Phone number) and saves, it gets the first free number for its country (+44 for UK
+   businesses, +1 for US), and the number is pointed at this server (`VoiceUrl` and `StatusCallback` set through
+   the API). Businesses can't type in a number themselves. If no number is free, the switch stays off and they're
+   asked to contact support: buy another number. A number can belong to only one business.
+   - **Free** numbers are ones no business has, not kept, and not set up in Twilio to go somewhere else. A newly
+     bought number counts as free. A number whose calls go to a TwiML Bin, a SIP phone, a TwiML App or a trunk is
+     never given out automatically.
+   - **The admin's override:** Platform admin → Phone calls → Numbers. For each number, choose a business (moves
+     it), "Free: for the next business", or "Kept for us" (never given to a business and never repointed, e.g. the
+     platform's own support line on a SIP phone such as Linphone) → Save.
+   - By hand instead: the number's Voice configuration, "A call comes in" = Webhook
+     `POST https://reyoz.com/api/twilio/voice`, "Call status changes" = `https://reyoz.com/api/twilio/status`. The
+     same webhook serves every business, found by the number that was called.
 5. **The business sets how calls are handled** (dashboard → Phone number): missed calls from their main line,
    the ring plan (backup numbers, one at a time or together, ring time, rounds, press 1 to accept), and what
    happens when nobody is free (the assistant's call-back promise, or voicemail).

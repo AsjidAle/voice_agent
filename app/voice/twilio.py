@@ -192,12 +192,14 @@ def _api(path, data=None, method="POST", account=None):
 
 
 def list_numbers(account=None):
-    """The phone numbers in the Twilio account: [{sid, number, name, voice_url}], or None if Twilio refused."""
+    """The phone numbers in the Twilio account: [{sid, number, name, voice_url, routed}], or None if Twilio refused.
+    routed: the number's calls go to a TwiML App or SIP trunk instead of a voice URL."""
     res = _api("/IncomingPhoneNumbers.json", {"PageSize": 200}, method="GET", account=account)
     if res is None:
         return None
     return [{"sid": n.get("sid"), "number": n.get("phone_number"), "name": n.get("friendly_name"),
-             "voice_url": n.get("voice_url") or ""} for n in res.get("incoming_phone_numbers") or []]
+             "voice_url": n.get("voice_url") or "", "routed": bool(n.get("voice_application_sid") or n.get("trunk_sid"))}
+            for n in res.get("incoming_phone_numbers") or []]
 
 
 def check_account(sid, token):

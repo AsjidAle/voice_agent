@@ -74,3 +74,8 @@ def ensure_indexes():
                           partialFilterExpression={"status": "confirmed"}, name="one_booking_per_time_and_calendar")
     crawl_raw.create_index([("tenant_id", ASCENDING), ("url", ASCENDING)], unique=True)
     crawl_raw.create_index("created_at", expireAfterSeconds=24 * 3600)
+    try:   # one business per phone number: two businesses turning on calls at once can't get the same one
+        tenants.create_index("telephony.phone_number", unique=True, name="one_business_per_number",
+                             partialFilterExpression={"telephony.phone_number": {"$gt": ""}})
+    except Exception as e:   # two businesses already share a number: start anyway, the admin fixes it in Phone calls
+        print(f"[db] one_business_per_number index not created: {e}", flush=True)

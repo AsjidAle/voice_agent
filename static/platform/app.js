@@ -1912,9 +1912,10 @@
   }
 
   // ---------- voice cloning & AI hardware engine ----------
-  /** Phone calls: the platform's Twilio account (saved encrypted; .env is the fallback) and its numbers, each given
-   *  to a business in one click (which also points the number's webhooks at this server). How each business's calls
-   *  are handled (ring plan, missed calls, call backs) is set by the business on its Phone number page. */
+  /** Phone calls: the platform's Twilio account (saved encrypted; .env is the fallback) and its numbers. Businesses
+   *  get a free number automatically when they turn calls on; here the admin moves, frees or keeps one (keeping it
+   *  for the platform's own use, e.g. a support line on a SIP phone). How each business's calls are handled (ring
+   *  plan, missed calls, call backs) is set by the business on its Phone number page. */
   function viewPhoneCalls() {
     var box = h("div", skForm(3));
     main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box));
@@ -1942,18 +1943,31 @@
       if (!d.configured) return;
       var nums = d.numbers;
       var list = h("section.card.stack.pf-numbers", h("h2", "Numbers"),
-        h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number), then give each to a business here. It's connected to this server straight away."));
+        h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number). Businesses get one automatically when they turn on phone calls (a +44 number for UK businesses, +1 for US). Here you can move a number to another business, free it, or keep it for your own use. A number whose calls already go somewhere else in Twilio (a TwiML Bin, a SIP phone) is never given out automatically."));
       if (nums === null) list.appendChild(h("p.bad-text.small", "Twilio didn't return the numbers. Check the account details above."));
       else if (!nums.length) list.appendChild(h("p.muted.small", "No numbers in this Twilio account yet."));
       else nums.forEach(function (n) {
-        var pick = select([["", "Not in use"]].concat(d.businesses.map(function (b) { return [b.id, b.name || b.id]; })), n.business ? n.business.id : "");
+        var KEEP = "__keep";
+        var pick = select([["", "Free: for the next business"], [KEEP, "Kept for us: never given out"]].concat(
+          d.businesses.map(function (b) { return [b.id, b.name || b.id]; })), n.business ? n.business.id : n.kept ? KEEP : "");
         var go = h("button.btn.sm", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: pick.value || null }).then(function (d2) {
-            toast(pick.value ? n.number + " now answers for " + (pick.options[pick.selectedIndex].text) : n.number + " freed"); draw(d2); }));
+          var btn = e.currentTarget, v = pick.value, tid = v && v !== KEEP ? v : null;
+          var send = function () {
+            busy(btn, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: tid, keep: v === KEEP }).then(function (d2) {
+              toast(tid ? n.number + " now answers for " + pick.options[pick.selectedIndex].text : v === KEEP ? n.number + " kept for your own use" : n.number + " freed");
+              draw(d2); }));
+          };
+          if (!(tid && n.elsewhere && !n.business)) return send();
+          confirmBox("Take " + n.number + " over?", "Its calls go somewhere else in Twilio right now (" + (n.voice_url || "a TwiML App or SIP trunk") +
+            "). Giving it to a business points it at this server instead, and that setup stops getting its calls.", "Give it to the business", true)
+            .then(function (ok) { if (ok) send(); });
         } }, "Save");
+        var state = n.business ? [n.connected ? "ok-text" : "warn-text", n.connected ? "Connected to this server" : "Assigned, but its calls don't come here yet: Save again to connect it"]
+          : n.kept ? ["muted", "Kept for your own use" + (n.elsewhere ? ": its calls go elsewhere in Twilio" : "")]
+          : n.elsewhere ? ["muted", "Its calls go elsewhere in Twilio, so it's not given out automatically"]
+          : ["muted", "Free: the next business to turn on calls in its country gets it"];
         list.appendChild(h("div.pf-twnum",
-          h("div", h("b.mono", n.number), h("div.small.muted", n.name || ""),
-            h("div.small " + (n.connected ? "ok-text" : "muted"), n.connected ? "Connected to this server" : n.voice_url ? "Points elsewhere" : "Not connected")),
+          h("div", h("b.mono", n.number), h("div.small.muted", n.name || ""), h("div.small." + state[0], state[1])),
           h("div.row", pick, go)));
       });
       box.appendChild(list);
