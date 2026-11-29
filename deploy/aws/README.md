@@ -167,6 +167,22 @@ from DNS if you no longer need it.
   (`MONGO_CACHE_GB`). On a Mac only, MongoDB can't keep its files in a folder shared from macOS; dry runs there use a
   Docker volume for the database. A Linux server's disk is fine.
 
+## On AWS (29 Nov 2026, t4g.xlarge, us-east-1)
+
+Server `i-025657a279a243d65`, Elastic IP **98.87.31.64**, firewall `sg-0540c8e5d751182a2`, daily snapshots on. The stack
+runs under `aws.reyoz.com` (temporary settings, email sending off). Measured on the server, warm:
+
+| | |
+|---|---|
+| Speech-to-text, a 4-second sentence | 0.36–0.42 s, transcribed exactly |
+| Text-to-speech, the same sentence | 2.1–2.5 s |
+| AI model (Qwen3 1.7B, 4 threads) | writes about 24 tokens/s; a short answer in 1.3–2.1 s (12.8 tokens/s with 2 threads) |
+| Memory | 4.0 GB of 15.7 GB |
+
+What a caller hears: pre-recorded answers start about 1–1.3 s after they stop talking. New AI answers take about
+3.5–5 s to start (the "one moment" line plays at 1.5 s). Fine for the first customers; `c8g.xlarge` (Graviton4) should
+roughly halve the AI and speech times when calls matter more (stop, change type, start).
+
 ## Running it
 
 - **Update the code:** `deploy/aws/deploy.sh ubuntu@<ip>` (copies, rebuilds, restarts; a few seconds of restart).

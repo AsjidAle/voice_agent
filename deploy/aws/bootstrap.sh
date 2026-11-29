@@ -36,7 +36,7 @@ id ubuntu >/dev/null 2>&1 && usermod -aG docker ubuntu
 
 # 4. Folders. The app runs as uid 1000 inside its container, which is the ubuntu user here.
 mkdir -p "$HOME_DIR"/{app,data,cache,mongo,caddy,models/llm}
-chown 1000:1000 "$HOME_DIR"/{app,data,cache}
+chown 1000:1000 "$HOME_DIR" "$HOME_DIR"/{app,data,cache}      # deploy.sh writes the settings files into $HOME_DIR
 
 # 5. Model files (about 1.5 GB; add the 4B model with REYOZ_LLM_4B=1). Speech-to-text downloads itself on first use.
 fetch() { [ -s "$2" ] || { curl -fL --retry 5 -o "$2.part" "$1" && mv "$2.part" "$2"; }; }

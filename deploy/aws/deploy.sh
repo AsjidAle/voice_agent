@@ -21,12 +21,13 @@ rsync -az --delete -e "ssh $SSH_OPTS" --exclude=/.git --exclude=/.venv --exclude
   --exclude=__pycache__ --exclude='*.pyc' --exclude='*.log' --exclude=.DS_Store ./ "$HOST:/srv/reyoz/app/"
 
 echo "2/3 Settings"
-rsync -az -e "ssh $SSH_OPTS" --chmod=F600 deploy/aws/app.env "$HOST:/srv/reyoz/app.env"
+rsync -az -e "ssh $SSH_OPTS" deploy/aws/app.env "$HOST:/srv/reyoz/app.env"   # macOS's rsync has no --chmod
+ssh "$HOST" 'chmod 600 /srv/reyoz/app.env'
 ssh "$HOST" "SITE_NAMES='$SITE_NAMES' bash -s" <<'REMOTE'
 set -euo pipefail
 f=/srv/reyoz/compose.env
 if [ ! -f "$f" ]; then
-  threads=$(( $(nproc) / 2 )); [ "$threads" -ge 2 ] || threads=2      # half the cores for the AI model
+  threads=$(nproc); [ "$threads" -gt 4 ] && threads=$(( threads / 2 ))   # AI model: all of 4 cores (it takes turns with speech), half of more
   sed -e "s|^MONGO_PASSWORD=.*|MONGO_PASSWORD=$(openssl rand -hex 24)|" -e "s|^SITE_NAMES=.*|SITE_NAMES=$SITE_NAMES|" \
       -e "s|^LLM_THREADS=.*|LLM_THREADS=$threads|" \
       /srv/reyoz/app/deploy/aws/env.example > "$f"
