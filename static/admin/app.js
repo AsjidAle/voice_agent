@@ -930,7 +930,8 @@
     ["reading", "Reading each page"],
     ["facts", "Finding your business details"],
     ["indexing", "Making it searchable"],
-    ["answers", "Writing starter answers"]
+    ["answers", "Writing starter answers"],
+    ["checking", "Checking what it can answer"]
   ];
 
   /** " (12 of 37 found)" while visiting pages (the total grows as links turn up), " (3 of 10)" for the other steps. */

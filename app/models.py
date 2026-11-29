@@ -51,14 +51,20 @@ chunks
     _id, tenant_id, page_url, title, heading, text, hash, vector [float]*384, origin "crawl"|"upload",
     stale bool
 
+coverage        one per tenant: what each layer of a call can answer (app/brain/coverage.py), after every crawl
+    _id            tenant_id
+    layers         {layer: {"asked", "answered", "missing": [questions]}}
+    at
+
 answer_bank
     _id            "ab_..."
     tenant_id
     questions      ["Do you do free quotes?", ...]  paraphrases; matched by embedding
     vectors        [[float]*384, ...]               one per question, same order
     answer         final text the agent says (templates already filled)
-    template_key   industry pack key, or None for owner/LLM-written entries
-    source         "pack"|"llm"|"owner"
+    template_key   industry pack key, "site:<hash>" for the website's own questions, or None for owner/LLM-written entries
+    source         "pack"|"llm"|"owner"|"site"   site: the website's own FAQ (app/ingest/site_answers.py)
+    layer          the layer of a call it belongs to (app/brain/layers), set on the website's own questions
     source_ids     chunk ids / profile keys the answer is based on
     status         "suggested"|"approved"|"hidden"      only "approved" is used live
     intent         industry intent key this answers (may trigger an action), or None
@@ -72,6 +78,8 @@ conversations
     _id "c_...", tenant_id, channel "chat"|"voice"|"phone", visitor_id,
     messages [{"role": "user"|"agent"|"human", "text", "path", "at", "answer_id"?, "sources"?, "layer"?}],
                    layer: on the assistant's replies, the layer that gave it (app/brain/layers: "pricing", "wrap_up"...)
+                   decision: {"from", "to", "move", "why", "step", "expected"?, "gap"?} (app/brain/decide.py)
+    stage          {"now": layer, "trail": [layers], "handover": {...}}   where the conversation is (app/brain/decide.py)
              role "human" = a team member during a handover (+ "by" user id|None, "name" first name|None);
              agent path "handover" = the waiting line, "released" = back to the assistant; user path "voicemail"
     state    {"flow": None|"qualify", "lead": {field: value}, "asked": [field], "fallbacks": int,

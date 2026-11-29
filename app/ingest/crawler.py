@@ -30,6 +30,9 @@ PRIORITY_WORDS = [
     ("testimonial", 2), ("guarantee", 2), ("warrant", 2), ("finance", 2), ("emergency", 1),
     ("roof", 2), ("gutter", 2), ("fascia", 3), ("soffit", 3), ("chimney", 3), ("flat", 3),
     ("repair", 3), ("insurance", 3), ("accredit", 2), ("why", 3), ("process", 3),
+    # what the later layers of a call need (app/brain/layers): the look, the people, what happens next
+    ("colour", 2), ("color", 2), ("style", 2), ("material", 2), ("product", 3), ("range", 3), ("finish", 3),
+    ("team", 2), ("owner", 2), ("meet", 2), ("how-it-works", 2), ("what-to-expect", 2), ("next-step", 3),
 ]
 LOW_PRIORITY = re.compile(r"/(blog|news|article|post|gallery|portfolio|project|case-stud|careers?|jobs?|privacy|cookie|terms)", re.I)
 

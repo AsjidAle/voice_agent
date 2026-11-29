@@ -71,8 +71,8 @@ ok(flow[:3] == ["greeting", "service_check", "wrap_up"] and "project_scope" in f
    f"a quote call goes greeting, service check, wrap-up (name), project scope (the job), confirm and end ({flow})")
 
 golden = brain_replies.load(GOLDEN) if os.path.exists(GOLDEN) else {}
-diffs = brain_replies.compare(golden, brain_replies.load(out), fields=("say", "path", "layer", "text", "actions", "answer",
-                                                                      "sources", "state"))
+diffs = brain_replies.compare(golden, brain_replies.load(out), fields=("say", "path", "layer", "stage", "move", "gap",
+                                                                      "text", "actions", "answer", "sources", "state"))
 now = brain_replies.load(out)
 for k, f, a, b in diffs[:15]:
     print(f"   {k} ({(now.get(k) or {}).get('layer') or '?'}) — {f}: {a!r} -> {b!r}"[:300])

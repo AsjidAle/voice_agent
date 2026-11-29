@@ -358,6 +358,23 @@ def install(tenant=Depends(tenant_for_admin)):
             "demo_url": f"{config.PUBLIC_URL}/demo/?key={tenant['public_key']}"}
 
 
+@router.get("/api/admin/coverage")
+def get_coverage(tenant=Depends(tenant_for_admin)):
+    """Which questions each layer of a call can answer, and the ones it can't yet (app/brain/coverage.py)."""
+    from ..brain import coverage
+    return out(coverage.latest(tenant["_id"]))
+
+
+@router.post("/api/admin/coverage")
+def run_coverage(tenant=Depends(tenant_for_admin)):
+    """Check again now (after answering some of the missing ones). A few seconds; limited, as it runs every question."""
+    from ..brain import coverage
+    if not security.limiter.allow(f"coverage:{tenant['_id']}", 1, burst=2):
+        raise HTTPException(429, "That was checked a moment ago. Try again in a minute.")
+    coverage.run(tenant)
+    return out(coverage.latest(tenant["_id"]))
+
+
 @router.post("/api/admin/verify")
 def verify(tenant=Depends(tenant_for_admin)):
     """Look for the tag on the home page now: to verify, or to check it's still there later (a move or a rebuild of

@@ -222,18 +222,28 @@ def _run(job_id, tenant_id, max_pages, resume_stage=None):
             _progress(job_id, "indexing", n_chunks, n_chunks)
             db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.indexing_done": True}})
 
-        # Stage 5: answers
+        # Stage 5: answers: the website's own questions and answers, then the industry pack's
         _progress(job_id, "answers", 0, 1)
+        n_site = _site_answers(tenant_id, raw)
         _rebuild_bank(tenant_id)
         _progress(job_id, "answers", 1, 1)
         db.jobs.update_one({"_id": job_id}, {"$set": {"checkpoint.answers_done": True}})
 
+        # Stage 6: checking what each layer of a call can answer now (app/brain/coverage.py)
+        _progress(job_id, "checking", 0, 1)
+        covered = _coverage(tenant_id)
+        _progress(job_id, "checking", 1, 1)
+
         msg = (f"Read {len(pages)} pages ({len(changed or [])} new or changed, {n_chunks} passages indexed). "
                f"Found {len(found)} facts about the business")
+        if n_site:
+            msg += f" and {n_site} of its own questions and answers"
         if summary.get("review") or summary.get("conflicts"):
             msg += f"; {len(summary.get('review', [])) + len(summary.get('conflicts', []))} need your check"
         if stale:
             msg += f". {stale} pages no longer on the site were marked out of date"
+        if covered:
+            msg += f". {covered}"
         _finish(job_id, "done", msg + ".")
     except _Cancelled:
         log.info("crawl job %s cancelled", job_id)
@@ -336,6 +346,30 @@ def _index(job_id, tenant_id, changed):
     if docs:
         db.chunks.insert_many(docs)
     return total
+
+
+def _site_answers(tenant_id, raw):
+    """The website's own questions and answers into the Answer Bank (app/ingest/site_answers.py). -> how many."""
+    try:
+        from . import site_answers
+        from ..brain import bank
+        pages = raw or _load_raw_pages(tenant_id)
+        found = site_answers.extract(pages)
+        bank.rebuild_site_answers(tenant_id, found)
+        return len(found)
+    except Exception:
+        log.exception("Reading the website's own questions failed for %s", tenant_id)  # the crawl itself still counts
+        return 0
+
+
+def _coverage(tenant_id):
+    """Which questions each layer can answer now, saved for the dashboard. -> one line for the result, or None."""
+    try:
+        from ..brain import coverage
+        return coverage.headline(coverage.run(db.tenants.find_one({"_id": tenant_id})))
+    except Exception:
+        log.exception("Checking what the assistant can answer failed for %s", tenant_id)
+        return None
 
 
 def _rebuild_bank(tenant_id):

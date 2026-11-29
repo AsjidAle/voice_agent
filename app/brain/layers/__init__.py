@@ -77,8 +77,9 @@ FACT_LAYERS = {"team_size": "introduce_owner", "owner": "introduce_owner", "subc
 
 # else, by its words: the first that matches names its layer
 TOPICS = [
-    ("pricing", re.compile(r"\b(price|prices|pricing|cost|costs|charge|charges|fee|fees|how much|quote|quotes|estimate|"
-                           r"cheap|cheaper|expensive|afford|budget|deposit)\b|[£$€]", re.I)),
+    ("pricing", re.compile(r"\b(price|prices|pricing|cost|costs|charge|charges|fee|fees|how much|"   # not "a quote": a visit
+                           r"cheap|cheaper|expensive|afford|budget|deposit|finance|payment plans?|pay monthly|"
+                           r"instal?ments?)\b|[£$€]", re.I)),
     ("color_details", re.compile(r"\b(shade|shades|finish|finishes|matt|gloss|exact colou?r|match(es|ing)? (the|my|our|it)|"
                                  r"ral|sample|samples)\b", re.I)),
     ("style_color", re.compile(r"\b(colou?rs?|styles?|types? of (tiles?|slates?|gutters?|roof)|"
@@ -144,9 +145,9 @@ def layer_for(turn, reply, pending_before=None, flow_before=None):
         if getattr(turn, "side", False):
             return topic_layer(turn.text) or "questions"    # a question part-way through
         return question_layer(pending_before) or "wrap_up"  # their answer to the question asked
-    if layer == "questions":
+    if layer == "questions" and "end" not in actions:
         hit = getattr(turn, "hit", None)
-        about = (INTENT_LAYERS.get(hit[0].get("intent")) if step == "bank_answer" and hit
+        about = (hit[0].get("layer") or INTENT_LAYERS.get(hit[0].get("intent")) if step == "bank_answer" and hit
                  else FACT_LAYERS.get(getattr(turn, "fact_topic", None)) if step in ("business_fact", "business_number")
                  else INTENT_LAYERS.get(getattr(turn, "intent", None)) if step in ("fact_answer", "knowledge_answer")
                  else None)
@@ -154,7 +155,7 @@ def layer_for(turn, reply, pending_before=None, flow_before=None):
         if words in ("style_color", "color_details") and about != "pricing":
             return words                    # no answer is filed under these yet: the words say it ("what colour gutters...")
         return about or words or "questions"
-    if layer == "greeting" and "end" in actions:
+    if layer in ("greeting", "questions") and "end" in actions:
         return "confirm_end"                                # "bye": the call ends here
     return layer
 

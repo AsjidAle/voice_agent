@@ -349,6 +349,17 @@ call log). `python -m app.brain.layers` lists them. To change one layer: edit it
 `python tests/brain_replies.py record tests/brain_replies.jsonl`, and read `git diff tests/brain_replies.jsonl`: every
 reply that changed, with its layer. `tests/check_brain_replies.py` fails until the new replies are recorded.
 
+**Decisions** ([app/brain/decide.py](app/brain/decide.py)), around the layers, never changing what's said: before a
+turn, where the conversation is and what it's waiting for; after it, which layer answered, how the conversation moved
+(next, ahead, stay, aside, back, end), why in words, and the hand-over for the next stage (the service, the details in
+hand by name only, the question being asked). Saved as `stage` on the conversation and `decision` on each reply; a
+`gap` marks a layer that didn't know.
+
+**From the website** ([app/ingest/site_answers.py](app/ingest/site_answers.py)). Each crawl also reads the site's own
+questions and answers (FAQ markup, question blocks, question headings) into the Answer Bank, filed by layer, then
+checks which questions each layer can answer ([app/brain/coverage.py](app/brain/coverage.py): `GET /api/admin/coverage`,
+`python scripts/layer_coverage.py`). The ones it can't are what to add to make that layer clearer.
+
 ### 6.2 Tools the agent can call
 | Tool | Example |
 |---|---|

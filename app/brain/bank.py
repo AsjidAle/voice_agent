@@ -111,6 +111,50 @@ def rebuild_bank(tenant_id):
     return len(inserts) + len(updates)
 
 
+def rebuild_site_answers(tenant_id, found):
+    """The website's own questions and answers (app/ingest/site_answers.py) as entries, one per question and keyed by
+    it ("site:<hash>"), so a new crawl updates them. Approved when the answer is short enough to say, else suggested
+    for the owner to trim. Gone from the site: hidden. The owner's edits and the ones they hid or deleted are left as
+    they are. -> entries added or changed."""
+    import hashlib
+    existing = {d["template_key"]: d for d in db.answer_bank.find(
+        {"tenant_id": tenant_id, "template_key": {"$regex": "^site:"}})}
+    inserts, updates = [], []
+    for f in found:
+        norm = re.sub(r"[^a-z0-9]+", " ", f["question"].lower()).strip()
+        key = "site:" + hashlib.sha1(norm.encode()).hexdigest()[:16]
+        doc = existing.pop(key, None)
+        status = "approved" if f["whole"] else "suggested"
+        if doc is None:
+            inserts.append({"_id": db.new_id("ab"), "tenant_id": tenant_id, "questions": [f["question"]],
+                            "pack_questions": [f["question"]], "vectors": None, "answer": f["answer"], "template_key": key,
+                            "source": "site", "source_ids": [f["url"]], "status": status,
+                            "approved_by": "site" if status == "approved" else None, "intent": None, "layer": f["layer"],
+                            "audio": {}, "hits": 0, "updated_at": db.now()})
+            continue
+        if doc["status"] == "hidden" and doc.get("hidden_reason") != "gone_from_site":
+            continue                                    # the owner hid or deleted it
+        changes = {"layer": f["layer"], "source_ids": [f["url"]]}
+        if doc.get("hidden_reason") == "gone_from_site":
+            changes.update(status=status, hidden_reason=None)   # back on the site
+        if doc.get("source") != "owner" and doc["answer"] != f["answer"]:
+            changes.update(answer=f["answer"], audio={}, status=status,
+                           approved_by="site" if status == "approved" else None)
+        if any(doc.get(k) != v for k, v in changes.items()):
+            updates.append((doc["_id"], changes))
+    for doc in existing.values():                       # no longer on the site
+        if doc.get("source") == "site" and doc["status"] != "hidden":
+            updates.append((doc["_id"], {"status": "hidden", "hidden_reason": "gone_from_site"}))
+    _embed_docs(inserts, [])
+    if inserts:
+        db.answer_bank.insert_many(inserts)
+    for _id, changes in updates:
+        changes["updated_at"] = db.now()
+        db.answer_bank.update_one({"_id": _id}, {"$set": changes})
+    invalidate(tenant_id)
+    return len(inserts) + len(updates)
+
+
 def _embed_docs(new_docs, updates):
     """Embed all question lists in one batch; writes `vectors` into the docs / change sets."""
     groups = [d["questions"] for d in new_docs] + [u[2] for u in updates]

@@ -200,9 +200,13 @@ def record(out_path, trace=True):
                         r = {"text": f"<{type(e).__name__}: {e}>", "path": "<error>"}
                     state = json.dumps(_stable(conv.get("state"), answers), sort_keys=True, default=str)
                     last = (conv.get("messages") or [{}])[-1]
-                    layer = last.get("layer") if last.get("role") == "agent" else None   # saved with the reply
+                    mine = last.get("role") == "agent"
+                    layer = last.get("layer") if mine else None   # saved with the reply
+                    dec = (last.get("decision") or {}) if mine else {}   # where the conversation went (app/brain/decide.py)
                     rows.append({"id": f"{name} [{channel} {i + 1}]", "say": say, "path": r.get("path"),
                                  **({"layer": layer} if layer else {}),
+                                 **({"stage": dec["to"], "move": dec["move"]} if dec else {}),
+                                 **({"gap": dec["gap"]} if dec.get("gap") else {}),
                                  "text": _stable(r.get("text"), answers), "actions": _stable(r.get("actions") or [], answers),
                                  "answer": answers.get(r.get("answer_id"), r.get("answer_id") and "<id>"),
                                  "sources": len(r.get("sources") or []),

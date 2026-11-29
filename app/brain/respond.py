@@ -14,7 +14,7 @@ import re
 
 from .. import db, embed, handover
 from ..industry import roofing_guttering as pack
-from . import bank, guard, layers, understand
+from . import bank, decide, guard, layers, understand
 from .layers.color_details import ColorDetailsLayer
 from .layers.common import (_EMAIL_RE, _intents, _OFFER_TAIL, _phone_key, _PHONE_RE, _remember_topic, _reply,
                             _service_in, _UNKNOWN_OFFER, phone_e164, valid_phone)  # noqa: F401  (other modules import some of these from here)
@@ -180,6 +180,7 @@ def respond(tenant, conversation, text, channel, dry_run=False):
         return quiet
     pending_before, flow_before = conversation["state"].get("pending"), conversation["state"].get("flow")
     t = _Turn(tenant, conversation, text, channel, dry_run)
+    t.decision = decide.before(t)        # where the conversation is and what it's waiting for, before the layers answer
     reply = t.run()
     st = conversation["state"]
     if not st.get("flow") and not st.get("offer") and _OFFER_TAIL.search(reply.get("text") or ""):
@@ -198,7 +199,8 @@ def respond(tenant, conversation, text, channel, dry_run=False):
             reply["text"], st["offer"] = trimmed, None
     reply["text"] = _tidy(reply["text"])
     _remember_topic(st, t.text)
-    _save(conversation, raw, reply, dry_run, layers.layer_for(t, reply, pending_before, flow_before))
+    layer = layers.layer_for(t, reply, pending_before, flow_before)
+    _save(conversation, raw, reply, dry_run, layer, decide.after(t, reply, t.decision, layer))
     return reply
 
 
@@ -260,7 +262,7 @@ def _tidy(text):
     return " ".join(out)
 
 
-def _save(conv, text, reply, dry_run, layer=None):
+def _save(conv, text, reply, dry_run, layer=None, decision=None):
     """Append this turn's messages with $push (not a whole-document replace), so a team member's
     message written meanwhile (app/handover.py) is never overwritten."""
     now = db.now()
@@ -274,6 +276,8 @@ def _save(conv, text, reply, dry_run, layer=None):
             msg["sources"] = reply["sources"]
         if layer:
             msg["layer"] = layer        # which layer gave it (app/brain/layers): for finding where to look
+        if decision:
+            msg["decision"] = decision  # where the conversation went and why (app/brain/decide.py)
         new.append(msg)
     conv["messages"].extend(new)
     conv["updated_at"] = now
