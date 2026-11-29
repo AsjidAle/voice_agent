@@ -1,0 +1,187 @@
+# Deploys reyoz.com (the AWS server). Only by a person pressing "Run workflow": no schedule, never on a push.
+#
+#   ref: blank = the latest main; or a commit or tag on main (an older one is a rollback)
+#
+# Only the GitHub users in the DEPLOYERS repository variable can run it (default: AsjidAle), only from main, after
+# typing "deploy production" and saying why. The CI checks run first. AWS access is a short-lived role that trusts
+# this repository's `production` environment and nothing else (deploy/aws/setup-github-deploy.sh): no AWS keys are
+# stored in GitHub. The release goes to a private S3 bucket and AWS Systems Manager runs
+# deploy/aws/server-deploy.sh on the server, which switches to it and goes back to the release that ran before by
+# itself if the app doesn't come up healthy. Plan and runbook: deploy/aws/README.md.
+name: deploy
+run-name: "production ${{ inputs.ref || 'main' }} by ${{ github.triggering_actor }}: ${{ inputs.reason }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit or tag on main to deploy (blank = the latest main). An older commit rolls back."
+        required: false
+        default: ""
+      reason:
+        description: "Why (shown in the run's name)"
+        required: true
+      confirm:
+        description: "Type: deploy production"
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: us-east-1
+  DEPLOY_ROLE_ARN: arn:aws:iam::301797307205:role/reyoz-github-deploy
+  BUCKET: reyoz-deploy-301797307205
+  INSTANCE_ID: i-025657a279a243d65
+  SITE: https://reyoz.com
+
+jobs:
+  allowed:
+    runs-on: ubuntu-latest
+    steps:
+      - name: who, from where, why
+        env:
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DEPLOYERS: ${{ vars.DEPLOYERS || 'AsjidAle' }}
+          REF: ${{ github.ref }}
+          REASON: ${{ inputs.reason }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ "${REF}" = refs/heads/main ] || fail "run this from main"
+          list="$(tr ', ' '\n' <<< "${DEPLOYERS}" | sed '/^$/d')"
+          grep -qixF -- "${ACTOR}" <<< "${list}" || fail "${ACTOR} may not deploy production"
+          grep -qixF -- "${TRIGGERING_ACTOR}" <<< "${list}" || fail "${TRIGGERING_ACTOR} may not deploy production"
+          [ "${CONFIRM}" = "deploy production" ] || fail "confirm must be exactly: deploy production"
+          [ "${#REASON}" -ge 3 ] || fail "say why in reason"
+
+  checks:
+    needs: allowed
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
+  deploy:
+    needs: [allowed, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    permissions:
+      contents: read
+      id-token: write          # the short-lived AWS role
+    steps:
+      - name: who (again, in the job that holds the AWS role, so a re-run by someone else is refused too)
+        env:
+          ACTOR: ${{ github.actor }}
+          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          DEPLOYERS: ${{ vars.DEPLOYERS || 'AsjidAle' }}
+          REF: ${{ github.ref }}
+          CONFIRM: ${{ inputs.confirm }}
+        run: |
+          set -euo pipefail
+          fail() { echo "::error::$1"; exit 1; }
+          [ "${REF}" = refs/heads/main ] || fail "run this from main"
+          list="$(tr ', ' '\n' <<< "${DEPLOYERS}" | sed '/^$/d')"
+          grep -qixF -- "${ACTOR}" <<< "${list}" || fail "${ACTOR} may not deploy production"
+          grep -qixF -- "${TRIGGERING_ACTOR}" <<< "${list}" || fail "${TRIGGERING_ACTOR} may not deploy production"
+          [ "${CONFIRM}" = "deploy production" ] || fail "confirm must be exactly: deploy production"
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: the commit, which must be on main
+        id: commit
+        env:
+          WANT: ${{ inputs.ref }}
+        run: |
+          set -euo pipefail
+          sha="$(git rev-parse --verify "${WANT:-origin/main}^{commit}" 2> /dev/null)" \
+            || { echo "::error::no commit or tag '${WANT}'"; exit 1; }
+          git merge-base --is-ancestor "${sha}" origin/main || { echo "::error::${sha:0:12} isn't on main"; exit 1; }
+          echo "sha=${sha}" >> "${GITHUB_OUTPUT}"
+          {
+            echo "### Deploying \`${sha:0:12}\` to production"
+            git log -1 --format='%s (%an, %ad)' --date=short "${sha}"
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+      - name: package it
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: git archive --format=tar.gz -o release.tar.gz "${SHA}" -- . ':!audit' ':!dist'
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
+          role-session-name: deploy-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: upload the release
+        id: upload
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          aws s3 cp release.tar.gz "s3://${BUCKET}/releases/${SHA}.tar.gz" --only-show-errors
+          url="$(aws s3 presign "s3://${BUCKET}/releases/${SHA}.tar.gz" --expires-in 1800)"
+          echo "::add-mask::${url}"
+          echo "url=${url}" >> "${GITHUB_OUTPUT}"
+
+      - name: switch the server to it (AWS Systems Manager runs deploy/aws/server-deploy.sh)
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          URL: ${{ steps.upload.outputs.url }}
+          ACTOR: ${{ github.triggering_actor }}
+        run: |
+          set -euo pipefail
+          # The server runs this with sh: plain POSIX shell until server-deploy.sh (bash) takes over.
+          cmds="$(jq -nc --arg sha "${SHA}" --arg url "${URL}" --arg by "${ACTOR}" '[
+            "set -eu",
+            "R=/srv/reyoz/releases",
+            "mkdir -p $R",
+            ("if [ ! -d $R/" + $sha + " ]; then rm -rf $R/" + $sha + ".tmp; mkdir -p $R/" + $sha + ".tmp; "
+              + "curl -fsS --retry 3 --max-time 300 -o $R/" + $sha + ".tgz '" + $url + "'; "
+              + "tar -xzf $R/" + $sha + ".tgz -C $R/" + $sha + ".tmp; rm -f $R/" + $sha + ".tgz; "
+              + "mv $R/" + $sha + ".tmp $R/" + $sha + "; fi"),
+            ("DEPLOYED_BY=" + $by + " bash $R/" + $sha + "/deploy/aws/server-deploy.sh " + $sha)
+          ]')"
+          id="$(aws ssm send-command --instance-ids "${INSTANCE_ID}" --document-name AWS-RunShellScript \
+                --comment "deploy ${SHA:0:12} by ${ACTOR}" --timeout-seconds 600 \
+                --parameters "$(jq -nc --argjson c "${cmds}" '{commands: $c, executionTimeout: ["1800"]}')" \
+                --query Command.CommandId --output text)"
+          echo "Systems Manager command ${id}"
+          status=Pending
+          for _ in $(seq 1 180); do
+            sleep 10
+            status="$(aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
+                      --query Status --output text 2> /dev/null || echo Pending)"
+            case "${status}" in Success|Failed|Cancelled|TimedOut) break ;; esac
+          done
+          echo "----- on the server -----"
+          aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
+            --query StandardOutputContent --output text || true
+          aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
+            --query StandardErrorContent --output text | tail -n 30 || true
+          [ "${status}" = Success ] || { echo "::error::deploy on the server: ${status}"; exit 1; }
+
+      - name: reyoz.com answers
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 30); do
+            if body="$(curl -fsS --max-time 10 "${SITE}/health")"; then
+              echo "${body}"
+              echo "Live: \`${SHA:0:12}\` · ${SITE}/health → ${body}" >> "${GITHUB_STEP_SUMMARY}"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::${SITE}/health doesn't answer"
+          exit 1

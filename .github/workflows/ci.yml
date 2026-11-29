@@ -1,0 +1,61 @@
+# Checks every change. It never deploys anything: deploying is deploy.yml, run by hand.
+# Runs on pull requests, on pushes to main, by hand (Run workflow), and as the first step of every deploy.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      mongo:                      # the test suites work in throwaway databases here
+        image: mongo:7
+        ports: ["27017:27017"]
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.runCommand({ping: 1}).ok'"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      MONGO_URI: mongodb://localhost:27017
+      VOICE_WARM: "0"
+      DEMO_ENABLED: "0"
+      LLM_URL: http://127.0.0.1:9/v1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: install
+        run: pip install -r requirements.txt botocore   # botocore: the storage checks compare signatures with it
+
+      - name: the code compiles and the app starts up
+        run: |
+          python -m compileall -q app scripts tests
+          python -c "import app.main"
+
+      - name: browser scripts parse
+        run: for f in static/*.js static/admin/*.js static/platform/*.js; do node --check "$f"; done
+
+      - name: shell scripts parse
+        run: for f in deploy/aws/*.sh scripts/*.sh; do bash -n "$f"; done
+
+      - name: the server's compose file is valid
+        working-directory: deploy/aws
+        run: MONGO_PASSWORD=ci SITE_NAMES=localhost APP_ENV_FILE=env.example docker compose config --quiet
+
+      - name: test suites (tests/run.py)
+        run: python tests/run.py
