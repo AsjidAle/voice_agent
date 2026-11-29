@@ -195,7 +195,25 @@ name) in Platform admin → File storage.
 
 ## Running it
 
-- **Update the code:** `deploy/aws/deploy.sh ubuntu@<ip>` (copies, rebuilds, restarts; a few seconds of restart).
+- **Deploy (the normal way): GitHub → Actions → deploy → Run workflow.** Leave `ref` blank for the latest `main`,
+  say why, type `deploy production`. Only the users in the `DEPLOYERS` repository variable can (default `AsjidAle`;
+  Settings → Secrets and variables → Actions → Variables to add someone), only from `main`, and never on a schedule
+  or a push. It runs the CI checks first, then uploads the commit to `s3://reyoz-deploy-301797307205` and AWS
+  Systems Manager runs [server-deploy.sh](server-deploy.sh) on the server: switch, rebuild, wait for the app to be
+  healthy, or go back to the previous release by itself. The run's summary says what went live.
+- **Roll back:** run the same workflow with `ref` set to an earlier commit on `main` (the last 5 releases are
+  still unpacked on the server; older ones download again). `/srv/reyoz/releases/history` lists every deploy.
+- **CI:** [.github/workflows/ci.yml](../../.github/workflows/ci.yml) checks every pull request and push to `main`
+  (compiles, the app starts, scripts parse, the compose file, and `python tests/run.py`, which you can also run
+  locally). It never deploys.
+- **Optional extra gate:** GitHub → Settings → Environments → `production` → Required reviewers → yourself: each
+  deploy then waits for your approval in GitHub before it touches AWS.
+- **The AWS side of deploys** (made once by [setup-github-deploy.sh](setup-github-deploy.sh), safe to rerun): the
+  server's `reyoz-server` role (Systems Manager only), the release bucket, GitHub's OIDC provider, and the
+  `reyoz-github-deploy` role, which only this repository's `production` environment can use, only to upload
+  releases and run commands on this server. No AWS keys are stored in GitHub.
+- **Emergency deploy from your Mac** (GitHub down): `deploy/aws/deploy.sh ubuntu@<ip>` copies your working copy
+  as it is, rebuilds and restarts. The next GitHub deploy takes over again.
 - **SSH stops working:** your public IP changed (SSH is only open to the IP the server was created from). Allow the
   new one: `aws ec2 authorize-security-group-ingress --profile reyoz --group-id sg-0540c8e5d751182a2 --protocol tcp
   --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"`, and remove the old rule in EC2 → Security groups.
