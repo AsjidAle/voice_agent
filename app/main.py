@@ -134,6 +134,8 @@ Platform admin (user session with platform_admin)                           app/
          GET|PUT|DELETE .../referral-terms   (PUT {terms, apply_to}; DELETE ?apply_to=)
     GET|PUT /api/platform/storage      {active: disk|r2|s3, r2: {...}, s3: {...}}  POST .../test/{r2|s3}   where public
          files go (app/object_storage.py); R2/S3 are checked end to end before switching, secrets stored encrypted
+         POST .../move   optional: copy the email images already uploaded elsewhere into the store in use, repoint
+         templates, campaigns and messages (originals kept) -> {target, found, moved, failed, updated, existing}
     GET|POST /api/platform/backups     list | start one (background)   POST .../upload (raw .tar.gz body, 4 GB)
          POST .../{name}/link -> {url} (5 min, signed)   GET .../file/{name}?exp=&sig= (no session)
          POST .../{name}/restore {confirm: "RESTORE"} (background; backs up the current data first)   DELETE .../{name}

@@ -535,6 +535,13 @@ def put_storage(body: StorageIn, user=Depends(platform_admin)):
     return storage_admin.save(body.active, body.r2.model_dump(), body.s3.model_dump(), user)
 
 
+@router.post("/api/platform/storage/move")
+def move_storage_files(user=Depends(platform_admin)):
+    """Optional: copy the email images already uploaded elsewhere into the store in use and point emails at the
+    copies. The originals stay, so emails already sent keep their images."""
+    return storage_admin.move_files(user)
+
+
 @router.post("/api/platform/storage/test/{provider}")
 def test_storage(provider: Literal["r2", "s3"], user=Depends(platform_admin)):
     """Check a store with its saved details without switching to it."""

@@ -160,4 +160,7 @@ from the public address and deletes it; if any step fails, nothing changes. The 
    the public address.
 3. IAM › an access key for a user that may `s3:PutObject`, `s3:GetObject` and `s3:DeleteObject` on that bucket only.
 
-Images uploaded before a switch keep working from where they were put.
+Switching only changes where **new** images go. Images uploaded before keep working from where they are. Moving
+them is optional: File storage → Files already uploaded → **Move them**. That copies each image your emails use into
+the store in use and updates templates, campaigns and messages to the copies; the originals are never deleted,
+so emails already sent keep showing their images.

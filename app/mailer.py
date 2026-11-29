@@ -1375,8 +1375,6 @@ def store_inbound(raw: bytes, envelope_to="", envelope_from=""):
 def store_image(data: bytes):
     """-> the image's address: in the object storage the platform admin chose (R2 or S3, app/object_storage.py), else
     /media/mail/<sha1>.<ext> on this server with a copy in the database (a server's disk can be wiped)."""
-    from bson import Binary
-    from .api.branding import MEDIA_DIR
     if len(data) > 3 * 1024 * 1024:
         raise MailError("Images can be up to 3 MB. Emails load faster with images under 500 KB.")
     if data[:8] == b"\x89PNG\r\n\x1a\n":
@@ -1393,9 +1391,19 @@ def store_image(data: bytes):
     from . import object_storage
     if object_storage.configured():   # R2 or S3: public, permanent, off the app server and its database
         try:
-            return object_storage.put(f"mail/{name}", data, {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}[ext])
+            return object_storage.put(f"mail/{name}", data, IMAGE_TYPES[ext])
         except Exception as e:      # the store is down or its keys were revoked: keep the image on this server instead
             print(f"[mail] object storage upload failed, kept on the server: {e}", flush=True)
+    return keep_on_server(name, data)
+
+
+IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "webp": "image/webp"}
+
+
+def keep_on_server(name, data: bytes):
+    """Save an image for emails on this server as media/mail/<name>, with a copy in the database. -> its address."""
+    from bson import Binary
+    from .api.branding import MEDIA_DIR
     folder = MEDIA_DIR / "mail"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)

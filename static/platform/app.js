@@ -385,6 +385,7 @@
     cloud: "M7 18a4.5 4.5 0 0 1-.6-8.96A6 6 0 0 1 17.9 8.1 4.5 4.5 0 0 1 17 18z",
     db: "M12 3c4.4 0 8 1.3 8 3s-3.6 3-8 3-8-1.3-8-3 3.6-3 8-3zM4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3",
     download: "M12 4v11M7 10l5 5 5-5M5 20h14",
+    swap: "M16 3l4 4-4 4M20 7H4M8 21l-4-4 4-4M4 17h16",
     upload: "M12 20V9M7 14l5-5 5 5M5 4h14",
     tag: "M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9zM7.5 7.5h.01",
     gift: "M4 11h16v10H4zM3 7h18v4H3zM12 7v14M12 7S10.5 3 8 3a2 2 0 0 0 0 4M12 7s1.5-4 4-4a2 2 0 0 1 0 4",
@@ -2030,7 +2031,11 @@
         var body = { active: choice, r2: {}, s3: {} };
         ["r2", "s3"].forEach(function (p) { Object.keys(forms[p]).forEach(function (k) { body[p][k] = forms[p][k].value.trim(); }); });
         busy(save, api("PUT", "/api/platform/storage", body).then(function (d2) {
-          toast(choice === "disk" ? "New images are kept on this server" : "Checked: new images now go to " + d2.names[choice]); draw(d2);
+          var where = choice === "disk" ? "this server" : d2.names[choice], e = d2.existing || {};
+          var away = (e.disk || 0) + (e.r2 || 0) + (e.s3 || 0) - (e[choice] || 0);
+          toast((choice === "disk" ? "New images are kept on this server" : "Checked: new images now go to " + where) +
+            (away ? ". " + away + " image" + (away === 1 ? " is" : "s are") + " still where they were: move them below if you like" : ""));
+          draw(d2);
         }));
       } }, "Check and save");
       box.appendChild(h("section.card",
@@ -2048,10 +2053,37 @@
           return lab;
         })),
         d.chosen && d.chosen !== d.active ? h("p.small.warn-text", d.names[d.chosen] + " is chosen but its details are incomplete, so files are kept on this server.") : null));
+      box.appendChild(movedCard(d, function (d2) { clear(box); draw(d2); }));
       box.appendChild(storeCard("r2", "Cloudflare R2", "R2 → Create bucket. Then the bucket → Settings → Public access: connect a custom domain such as media.yourdomain.com (spam filters trust it more than r2.dev)."));
       box.appendChild(storeCard("s3", "Amazon S3", "S3 → Create bucket. Images in emails must load for anyone: allow public reads of the bucket with a bucket policy, or put CloudFront in front of it and use that address."));
       box.appendChild(h("div.sticky-save", h("span.muted.small", "Secret keys are stored encrypted and never shown again."), save));
     }
+  }
+
+  /** "Files already uploaded" on File storage: where the images emails point at are now, and the optional move into
+   *  the store in use (copies; the originals stay, so emails already sent keep their images). */
+  function movedCard(d, redraw) {
+    var e = d.existing || { disk: 0, r2: 0, s3: 0 }, act = d.active, where = act === "disk" ? "this server" : d.names[act];
+    var total = e.disk + e.r2 + e.s3, away = total - (e[act] || 0);
+    var parts = [["disk", "this server"], ["r2", "Cloudflare R2"], ["s3", "Amazon S3"]].filter(function (x) { return e[x[0]]; })
+      .map(function (x) { return e[x[0]] + " on " + x[1]; });
+    var btn = h("button.btn.sm", { type: "button", onclick: function () {
+      ask({ title: "Move " + away + " image" + (away === 1 ? "" : "s") + " to " + where + "?", icon: "swap", ok: "Move them",
+        text: "Each image that's somewhere else is copied to " + where + ", and your email templates, campaigns and messages are updated to use the copies.",
+        note: "The originals stay where they are, so emails already sent keep showing their images.",
+        action: function () {
+          return api("POST", "/api/platform/storage/move").then(function (r) {
+            toast(r.moved + " of " + r.found + " moved to " + where + (r.failed.length ? ". Not moved: " + r.failed.join("; ") : ""), !!r.failed.length);
+            return api("GET", "/api/platform/storage").then(redraw);
+          });
+        } });
+    } }, icon("swap", 14), "Move them to " + where);
+    return h("section.card.stack",
+      h("div.spread", h("h2", "Files already uploaded"), away ? btn : null),
+      h("p.small.muted", total ? "Images your emails use: " + parts.join(" · ") + "." : "No images in your emails yet."),
+      total ? h("p.small" + (away ? ".muted" : ".ok-text"), away
+        ? "Switching doesn't move them: they keep working where they are. Moving is optional: it copies them to " + where + " and points your emails at the copies."
+        : "All of them are on " + where + ".") : null);
   }
 
   /** Backups: the whole database (and the cloned voices) in one .tar.gz that can be downloaded, and restored here or on

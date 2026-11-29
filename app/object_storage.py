@@ -12,8 +12,8 @@ app/services/storage_admin.py). Secrets are stored encrypted. Without saved sett
     S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY, S3_BUCKET, S3_PUBLIC_URL (optional on AWS), S3_ENDPOINT (only
     for services other than AWS)
 
-Requests are signed with AWS Signature V4 using httpx, so no extra library is needed. Files already uploaded stay
-where they were put: switching only changes where new files go."""
+Requests are signed with AWS Signature V4 using httpx, so no extra library is needed. Switching only changes where new
+files go; moving the ones already uploaded is a separate, optional step (storage_admin.move_files)."""
 import base64
 import hashlib
 import hmac
@@ -185,6 +185,15 @@ def put(key, data: bytes, content_type, provider=None, s=None):
     if r.status_code >= 300:
         raise RuntimeError(f"Upload to {provider.upper()} failed ({_why(r)})")
     return f"{public_base(provider, s)}/{key}"
+
+
+def get(key, provider, s=None):
+    """A file's bytes, read with the store's keys (works whether or not the bucket is public)."""
+    s = settings(provider) if s is None else s
+    r = _request("GET", provider, s, key)
+    if r.status_code != 200:
+        raise RuntimeError(f"Read from {provider.upper()} failed ({_why(r)})")
+    return r.content
 
 
 def delete(key, provider=None, s=None):
