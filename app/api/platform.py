@@ -91,7 +91,8 @@ class OverridesIn(BaseModel):
 
 
 class CreditIn(BaseModel):
-    amount_cents: int
+    # negative takes credit back; $/£10,000 either way at most (a positive amount reaches Stripe balances)
+    amount_cents: int = Field(ge=-1_000_000, le=1_000_000)
     currency: Literal["gbp", "usd"] | None = None
     reason: str = Field(min_length=1, max_length=200)
 

@@ -11,8 +11,10 @@ admin pasted product ids in the plan editor (provider_price_ids.polar.month|year
 Webhooks: Standard Webhooks (headers webhook-id, webhook-timestamp, webhook-signature "v1,<base64>"; HMAC-SHA256 over
 "<id>.<timestamp>.<raw body>"). The key is the base64-decoded part after "whsec_" for secrets made from 8 Sep 2026,
 and the UTF-8 bytes of the whole "whsec_…" string for older ones; both are tried. 5 minute tolerance.
-Events used: subscription.* (created, active, updated, canceled, uncanceled, past_due, paused, resumed, revoked) and
-order.paid.
+Events used: subscription.* (created, active, updated, canceled, uncanceled, past_due, paused, resumed, revoked),
+order.paid and order.refunded (holds back a referral reward).
+The business comes from the customer's external id (set only by our server), the plan from the product being paid
+for (plans.for_price): never from metadata, which a checkout made anywhere else could fill in.
 """
 import base64
 import binascii
@@ -25,7 +27,7 @@ import time
 from datetime import datetime
 
 from ... import config, db
-from .. import store
+from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, success_url
 
 log = logging.getLogger(__name__)
@@ -270,16 +272,22 @@ def parse(payload, msg_id):
     t, o = payload.get("type") or "", payload.get("data") or {}
     md, cust = o.get("metadata") or {}, o.get("customer") or {}
     base = {"id": msg_id, "raw_type": t, "occurred_at": _dt(payload.get("timestamp"))}
-    tid = md.get("tenant_id") or cust.get("external_id")
+    # the business: the customer's external id, which only our server sets (external_customer_id at checkout); never
+    # the metadata, which a checkout made anywhere else could fill in
+    tid = cust.get("external_id")
     who = {"tenant_id": tid, "customer_id": o.get("customer_id") or cust.get("id")}
     if t.startswith("subscription."):
         sid, st = o.get("id"), o.get("status")
         if t == "subscription.revoked" or STATUS.get(st) == "canceled":
             return [{**base, **who, "type": "subscription.canceled", "subscription_id": sid}]
         ours = STATUS.get(st)
-        plan_id = md.get("plan_id") or ((o.get("product") or {}).get("metadata") or {}).get("plan_id")
+        # the plan from the product being paid for: one we made or were given, or a product that names its plan
+        plan_id, interval = plans.for_price("polar", o.get("product_id"))
+        plan_id = plan_id or ((o.get("product") or {}).get("metadata") or {}).get("plan_id")
+        if interval is None and o.get("recurring_interval") in ("month", "year"):
+            interval = o["recurring_interval"]
         ev = {**base, **who, "type": "subscription.updated", "subscription_id": sid, "status": ours, "plan_id": plan_id,
-              "interval": o.get("recurring_interval") if o.get("recurring_interval") in ("month", "year") else None,
+              "interval": interval,
               "current_period_end": _dt(o.get("current_period_end")),
               "cancel_at_period_end": bool(o.get("cancel_at_period_end")),
               "trial_ends_at": _dt(o.get("trial_end")) if ours == "trialing" else None,
@@ -288,7 +296,7 @@ def parse(payload, msg_id):
         out = [ev]
         if t == "subscription.created" and tid and ours in ("active", "trialing"):
             out.insert(0, {**ev, "id": f"{msg_id}:checkout", "type": "checkout.completed",
-                           "interval": md.get("interval") or ev.get("interval"), "coupon_code": md.get("coupon_code") or None})
+                           "coupon_code": md.get("coupon_code") or None})
         return out
     if t == "order.paid":
         amount = o.get("total_amount")
@@ -296,6 +304,8 @@ def parse(payload, msg_id):
             amount = o.get("amount") or 0
         return [{**base, **who, "type": "payment.succeeded", "subscription_id": o.get("subscription_id"),
                  "amount_cents": int(amount or 0), "currency": (o.get("currency") or "").lower() or None}]
+    if t == "order.refunded" and o.get("status") == "refunded":    # refunded in full
+        return [{**base, **who, "type": "payment.refunded", "subscription_id": o.get("subscription_id"), "refund": "refund"}]
     if t and not t.startswith(("checkout.", "customer.", "benefit", "product.", "discount.", "order.", "refund.")):
         log.info("polar webhook %s ignored", t)
     return []

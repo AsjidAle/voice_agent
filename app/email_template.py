@@ -7,6 +7,7 @@ email's own content, and a footer that says why the reader is getting it. The pl
 Email clients ignore <style> blocks and SVG, so everything is tables, inline styles and a PNG logo, with system fonts."""
 import html
 import re
+from urllib.parse import urlsplit
 
 from . import config
 
@@ -216,6 +217,27 @@ _LABEL_LINK = re.compile(r"^\s*([^:\n]{1,40}):\s*(https?://\S+)\s*$")
 _FIELD = re.compile(r"^\s*([A-Za-z][\w /()&'-]{0,32}):\s+(.+)$")
 
 
+# links we put in emails ourselves besides our own site: Google Calendar ("Add to Google Calendar", the event)
+_TRUSTED = (("calendar.google.com", ""), ("www.google.com", "/calendar/"))
+
+
+def _ours(url):
+    """May this link be a button? Only our own site's (and Google Calendar's): a button looks like it comes from us,
+    so a link a visitor typed (into their name, job or message) must never become one."""
+    try:
+        u = urlsplit(url)
+    except ValueError:
+        return False
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" and not (u.scheme == "http" and host in ("localhost", "127.0.0.1")):
+        return False
+    ours = {(urlsplit(x).hostname or "").lower() for x in (config.PUBLIC_URL, config.BRAND_URL, site()) if x}
+    ours = {h[4:] if h.startswith("www.") else h for h in ours if h}
+    if any(host == h or host.endswith("." + h) for h in ours):
+        return True
+    return any(host == h and (u.path or "/").startswith(path) for h, path in _TRUSTED)
+
+
 def _body(body):
     brand = (config.BRAND_NAME or "").strip()
     lines = (body or "").replace("\r\n", "\n").rstrip().split("\n")
@@ -237,9 +259,13 @@ def _body(body):
             i += 1; continue
         m = _LABEL_LINK.match(line) or (_URL.fullmatch(line.strip()) and ("Open", line.strip()))
         if m:
-            flush()
             label, url = (m.group(1).strip(), m.group(2)) if hasattr(m, "group") else m
-            out.append(_buttons((label, url))); i += 1; continue
+            if _ours(url):
+                flush()
+                out.append(_buttons((label, url))); i += 1; continue
+            # someone else's link (e.g. one a visitor typed into a booking): an ordinary link showing where it goes,
+            # never a branded button
+            para.append(line.strip()); i += 1; continue
         run = []
         while i < len(lines) and _FIELD.match(lines[i]) and not _URL.search(lines[i]):
             f = _FIELD.match(lines[i]); run.append((f.group(1).strip(), f.group(2).strip())); i += 1

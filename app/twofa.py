@@ -104,6 +104,8 @@ def start_setup(user):
 
 def finish_setup(user, session, email_code, code):
     """Turn it on: the emailed code and a code from the app. This session is verified; every other one ends."""
+    key = "code:" + user["_id"]          # wrong emailed codes, capped per day however many are sent (login_guard)
+    login_guard.check(key, what="codes")
     s = (accounts.users.find_one({"_id": user["_id"]}, {"totp_setup": 1}) or {}).get("totp_setup")
     if not s or s["expires_at"] < db.now():
         raise HTTPException(400, "The setup has expired. Start again.")
@@ -111,6 +113,7 @@ def finish_setup(user, session, email_code, code):
                                               {"$inc": {"totp_setup.tries": 1}}):
         raise HTTPException(429, "Too many wrong codes. Start the setup again.")
     if not hmac.compare_digest(hashlib.sha256((email_code or "").strip().encode()).hexdigest(), s["code_hash"]):
+        login_guard.failed(key)
         raise HTTPException(400, "The code from the email isn't right.")
     step = match(_unseal(s["secret_sealed"]) or "", code)
     if step is None:

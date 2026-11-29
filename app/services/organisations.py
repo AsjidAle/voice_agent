@@ -334,6 +334,8 @@ def set_widget_footer(tenant_id, mode, text, url, admin):
 
 
 def add_credit(tenant_id, amount_cents, currency, reason, admin):
+    if not amount_cents:
+        raise ApiError("Enter an amount: more than 0 to give credit, less than 0 to take it back", 422)
     t = get(tenant_id)
     cur = currency or entitlements.plan_of(t).get("currency") or "gbp"
     credits.add(tenant_id, amount_cents, cur, reason)

@@ -150,18 +150,22 @@ plans       _id slug, name, tagline, price {month, year} (cents), currency "gbp"
 coupons     _id "cp_...", code (uppercase, unique), description, kind "percent"|"amount"|"free_months"|"trial_days",
             value, currency, duration "once"|"repeating"|"forever", duration_months, max_redemptions, redeemed_count,
             expires_at, plan_ids [], issued_to [tenant_id] (empty = anyone), active, created_by, created_at,
-            provider_ids {stripe: {coupon, promotion_code}, paddle: {discount}}, batch?, sync_error?
+            provider_ids {stripe: {coupon, promotion_code}, paddle: {discount, locked}}, batch?, sync_error?
 coupon_redemptions  _id, coupon_id, code, tenant_id, at      unique (coupon_id, tenant_id)
 referrals   _id "rf_...", referrer_tenant_id, referee_tenant_id (unique), code, status "signed_up"|"converted"|
             "rewarded"|"void", terms (snapshot: enabled, referee, referrer, tiers, version, source "program"|"override",
             at), referee_discount (coupon-like dict)|None, referee_discount_used_at, referrer_reward {kind, value,
-            amount_cents, currency, credit_id, conversion_number}|None, created_at, converted_at, rewarded_at
+            amount_cents, currency, credit_id, conversion_number}|None, created_at, converted_at, rewarded_at,
+            paid_cents / paid_currency (the first payment: the reward is never more), reward_due_at (held until then,
+            app/billing/referrals.py release_due), voided_at / void_reason
 credits     _id "cr_...", tenant_id, amount_cents (+ credit, - used), currency, reason, referral_id, at, provider_applied
             pushing_at / first_try_at (push claim, app/billing/credits.py), applied_at, needs_check (couldn't confirm
             with the provider whether an old attempt landed: not re-sent until someone checks)
 billing_settings  _id "referrals": the referral program {enabled, referee, referrer, tiers, version, updated_at, updated_by}
 billing_events    _id, tenant_id, type, provider, event_id, details, at        log of every billing change
 webhook_events    _id "<provider>:<event id>", type, at        processed webhooks (idempotency; TTL 90 days)
+billing_checkouts _id "<provider>:<checkout id>", tenant_id, provider, plan_id, interval, price_id, coupon_code, at,
+                  expires_at (TTL)       checkouts we started (Paddle): their webhooks are matched to a business here
 platform_audit    _id, at, user_id, email, action, target, details           every platform admin change
 
 MODULE INTERFACES

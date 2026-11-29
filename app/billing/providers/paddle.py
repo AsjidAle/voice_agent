@@ -7,8 +7,19 @@ approved domain. Plans without a Paddle price id get a product + price made
 on the fly and remembered in plan.provider_auto.paddle (sandbox) or .paddle_live (live).
 Webhook: header `Paddle-Signature: ts=<ts>;h1=<hex>` = HMAC-SHA256(secret, "<ts>:<raw body>"), 5 min tolerance.
 Events used: subscription.* (created, updated, activated, trialing, past_due, paused, resumed, canceled),
-transaction.completed, transaction.payment_failed.
+transaction.completed, transaction.payment_failed, adjustment.created|updated (refunds and chargebacks).
 Credits: Paddle has no simple customer balance API, so referral credit stays in our ledger.
+
+Nothing in a webhook's custom_data is trusted. The client token is public, and Paddle.js opens a checkout for any of
+our prices with any customData (or changes the items of ours), so custom_data could name any business and any plan.
+Instead:
+  - the business: from the checkout our server created (its transaction id, kept in billing_checkouts, matched in
+    service._find), or from a subscription we already know. A checkout someone opened in their own browser is ignored.
+  - the plan and interval: from the price being paid (plans.for_price), never from what the checkout says; and a
+    checkout of ours paid with any price but the one we set (items changed in the browser, e.g. to a free-trial
+    price) switches nothing on.
+  - discounts: made with enabled_for_checkout false and no code, so they can't be typed in or prefilled with Paddle.js;
+    only our server attaches them, to the transactions it creates.
 """
 import hmac
 import json
@@ -18,7 +29,7 @@ from datetime import datetime
 from urllib.parse import quote
 
 from ... import config, db
-from .. import store
+from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, signed
 
 TOLERANCE_S = 300
@@ -82,7 +93,9 @@ class Paddle(Provider):
         kind, value = c["kind"], c.get("value") or 0
         if kind == "trial_days":
             return None
-        body = {"description": (c.get("description") or c.get("code") or "Discount")[:500], "enabled_for_checkout": True}
+        # enabled_for_checkout false and no code: customers can't type it in or prefill it with Paddle.js (which would
+        # skip our checks: who it's for, which plans, once per business); our server attaches it by id
+        body = {"description": (c.get("description") or c.get("code") or "Discount")[:500], "enabled_for_checkout": False}
         if kind in ("percent", "free_months"):
             body.update(type="percentage", amount=str(100 if kind == "free_months" else value))
         else:
@@ -93,7 +106,6 @@ class Paddle(Provider):
         if dur == "repeating":
             body["maximum_recurring_intervals"] = months
         if not c.get("ephemeral"):
-            body["code"] = c["code"]
             if c.get("max_redemptions"):
                 body["usage_limit"] = int(c["max_redemptions"])
             if c.get("expires_at"):
@@ -102,7 +114,17 @@ class Paddle(Provider):
 
     def sync_coupon(self, c):
         body = self._discount_body(c)
-        return {"discount": self._call("POST", "/discounts", body)["id"]} if body else None
+        return {"discount": self._call("POST", "/discounts", body)["id"], "locked": True} if body else None
+
+    def _lock_discount(self, coupon, ids):
+        """A discount made before they were locked (ids without "locked") could be typed in at Paddle's checkout:
+        switch that off, once."""
+        if ids.get("locked"):
+            return ids
+        self._call("PATCH", f"/discounts/{ids['discount']}", {"enabled_for_checkout": False})
+        ids = {**ids, "locked": True}
+        store.coupons.update_one({"_id": coupon["_id"]}, {"$set": {f"provider_ids.{self.store_key}": ids}})
+        return ids
 
     def _prefill(self, tenant):
         """The Paddle customer and address for this business, so checkout opens straight on the card details
@@ -148,8 +170,10 @@ class Paddle(Provider):
                 trial = left + extra
         if tenant.get("_carry_days"):              # moving from another provider: no charge until the paid period ends
             trial = max(trial or 0, int(tenant["_carry_days"]))
-        body = {"items": [{"price_id": self.price_id(plan, interval, trial), "quantity": 1}],
+        price = self.price_id(plan, interval, trial)
+        body = {"items": [{"price_id": price, "quantity": 1}],
                 "checkout": {"url": f"{config.PUBLIC_URL.rstrip('/')}/pay"},   # our page with Paddle.js
+                # for people reading it in Paddle's dashboard only: webhooks never trust it (see the top of this file)
                 "custom_data": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
                                 "coupon_code": (coupon or {}).get("code")}}
         cid, aid = self._prefill(tenant)
@@ -165,13 +189,13 @@ class Paddle(Provider):
                 if not ids.get("discount"):
                     ids = self.sync_coupon(coupon) or {}
                     store.coupons.update_one({"_id": coupon["_id"]}, {"$set": {f"provider_ids.{self.store_key}": ids}})
-                body["discount_id"] = ids["discount"]
+                body["discount_id"] = self._lock_discount(coupon, ids)["discount"]
         t = self._call("POST", "/transactions", body)
         if not (t.get("checkout") or {}).get("url") or not t.get("id"):
             raise ProviderError("Paddle didn't return a checkout link. Set a default payment link in Paddle > Checkout > "
                                 "Checkout configuration, and (live) get this domain approved.")
         # our own checkout page (/checkout/<txn>): our order summary with Paddle's card form inline
-        return {"url": f"{config.PUBLIC_URL.rstrip('/')}/checkout/{t['id']}",
+        return {"url": f"{config.PUBLIC_URL.rstrip('/')}/checkout/{t['id']}", "checkout_ref": t["id"], "checkout_price": price,
                 "pending": {"transaction_id": t["id"], "customer_id": cid, "address_id": aid}}
 
     def change_plan(self, tenant, plan, interval):
@@ -244,33 +268,58 @@ def _when(value):
         return None
 
 
+_RENEWAL = ("subscription_recurring", "subscription_charge", "subscription_update", "subscription_payment_method_change")
+REFUNDS = ("refund", "chargeback")
+
+
+def _price(item):
+    return (item.get("price") or {}).get("id") or item.get("price_id")
+
+
 def parse(event):
-    """Paddle notification JSON -> [normalised Event] (unknown types -> [])."""
+    """Paddle notification JSON -> [normalised Event] (unknown types -> []). Never from custom_data (top of this file):
+    checkout_ref names the transaction a checkout or subscription came from, which service._find matches to a checkout
+    our server created; match_customer=False: an unknown subscription is never matched through its Paddle customer."""
     t, o = event.get("event_type") or "", event.get("data") or {}
-    base, cd = {"id": event.get("event_id"), "raw_type": t, "occurred_at": _when(event.get("occurred_at"))}, o.get("custom_data") or {}
+    base = {"id": event.get("event_id"), "raw_type": t, "occurred_at": _when(event.get("occurred_at")), "match_customer": False}
     if t == "subscription.canceled":
-        return [{**base, "type": "subscription.canceled", "tenant_id": cd.get("tenant_id"),
-                 "customer_id": o.get("customer_id"), "subscription_id": o.get("id")}]
+        return [{**base, "type": "subscription.canceled", "customer_id": o.get("customer_id"), "subscription_id": o.get("id")}]
     if t.startswith("subscription."):
         item = (o.get("items") or [{}])[0]
+        price = _price(item)
+        plan_id, interval = plans.for_price("paddle", price)
         st = STATUS.get(o.get("status"))
-        ev = {**base, "type": "subscription.updated", "tenant_id": cd.get("tenant_id"), "customer_id": o.get("customer_id"),
-              "subscription_id": o.get("id"), "status": st, "plan_id": cd.get("plan_id"),
+        ev = {**base, "type": "subscription.updated", "customer_id": o.get("customer_id"),
+              "subscription_id": o.get("id"), "status": st, "plan_id": plan_id, "price_id": price,
               "current_period_end": _dt((o.get("current_billing_period") or {}).get("ends_at")),
               "cancel_at_period_end": (o.get("scheduled_change") or {}).get("action") == "cancel",
-              "interval": (o.get("billing_cycle") or {}).get("interval"), "price_id": (item.get("price") or {}).get("id"),
+              "interval": interval or (o.get("billing_cycle") or {}).get("interval"),
               "trial_ends_at": _dt((item.get("trial_dates") or {}).get("ends_at")) if st == "trialing" else None}
-        return [{k: v for k, v in ev.items() if v is not None or k == "cancel_at_period_end"}]
+        ev = {k: v for k, v in ev.items() if v is not None or k == "cancel_at_period_end"}
+        if t == "subscription.created" and o.get("transaction_id"):
+            # made by a checkout: it takes over from any older subscription, but only if that checkout was ours
+            return [{**ev, "id": f"{base['id']}:checkout", "type": "checkout.completed", "checkout_ref": o["transaction_id"]}, ev]
+        return [ev]
     if t in ("transaction.completed", "transaction.payment_failed"):
-        ev = {**base, "tenant_id": cd.get("tenant_id"), "customer_id": o.get("customer_id"),
-              "subscription_id": o.get("subscription_id"), "currency": (o.get("currency_code") or "").lower() or None}
+        first = o.get("origin") not in _RENEWAL         # the checkout's own transaction, not a renewal
+        ev = {**base, "customer_id": o.get("customer_id"), "subscription_id": o.get("subscription_id"),
+              "currency": (o.get("currency_code") or "").lower() or None, "checkout_ref": o.get("id") if first else None}
         if t == "transaction.payment_failed":
             return [{**ev, "type": "payment.failed"}]
         total = ((o.get("details") or {}).get("totals") or {}).get("grand_total") or "0"
         out = []
-        if cd.get("tenant_id"):
-            out.append({**ev, "id": f"{base['id']}:checkout", "type": "checkout.completed", "plan_id": cd.get("plan_id"),
-                        "interval": cd.get("interval"), "coupon_code": cd.get("coupon_code") or None})
+        if first:
+            items = o.get("items") or ((o.get("details") or {}).get("line_items")) or [{}]
+            price = _price(items[0])
+            plan_id, interval = plans.for_price("paddle", price)
+            out.append({**ev, "id": f"{base['id']}:checkout", "type": "checkout.completed", "plan_id": plan_id,
+                        "interval": interval, "price_id": price})
         out.append({**ev, "type": "payment.succeeded", "amount_cents": int(float(total))})
         return out
+    if t in ("adjustment.created", "adjustment.updated"):
+        if o.get("action") in REFUNDS and o.get("status") == "approved":
+            return [{**base, "type": "payment.refunded", "customer_id": o.get("customer_id"),
+                     "subscription_id": o.get("subscription_id"), "checkout_ref": o.get("transaction_id"),
+                     "refund": o.get("action")}]
+        return []
     return []

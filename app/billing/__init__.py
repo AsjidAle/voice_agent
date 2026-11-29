@@ -8,11 +8,11 @@ Collection shapes: app/models.py (BILLING section).
     coupons.py       coupon codes: validation, redemption, provider sync, bulk codes
     referrals.py     referral codes, program terms (versioned), conversions and rewards
     credits.py       credits ledger (balance = sum of entries)
-    providers/       stripe | paddle | manual, chosen by BILLING_PROVIDER
+    providers/       stripe | paddle | polar | kelviq | manual, chosen in the platform admin (or BILLING_PROVIDER)
     hooks.py         on_tenant_created(tenant), called by POST /api/tenants
 """
 from .. import db
-from .store import (billing_events, billing_settings, coupon_redemptions, credits as credits_c, coupons as coupons_c,
+from .store import (billing_events, billing_settings, checkouts, coupon_redemptions, credits as credits_c, coupons as coupons_c,
                     platform_audit, referrals as referrals_c, webhook_events)
 
 
@@ -24,6 +24,9 @@ def ensure_indexes():
     credits_c.create_index([("tenant_id", 1), ("at", -1)])
     billing_events.create_index([("tenant_id", 1), ("at", -1)])
     webhook_events.create_index("at", expireAfterSeconds=90 * 24 * 3600)
+    checkouts.create_index("expires_at", expireAfterSeconds=0)
+    checkouts.create_index("tenant_id")
+    referrals_c.create_index([("status", 1), ("reward_due_at", 1)])
     platform_audit.create_index("at")
     db.tenants.create_index("referral_code", unique=True, sparse=True)
     db.tenants.create_index("billing.customer_id", sparse=True)

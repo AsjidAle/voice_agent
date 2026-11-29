@@ -131,7 +131,31 @@ def seed_defaults():
 def get(plan_id):
     if plan_id == "free":
         return FREE_PLAN
-    return store.plans.find_one({"_id": plan_id}) if plan_id else None
+    return store.plans.find_one({"_id": plan_id}) if isinstance(plan_id, str) and plan_id else None
+
+
+# where each provider remembers the price (Polar: product) ids it made per plan: plan.provider_auto.<key>
+_AUTO_KEYS = {"stripe": ("stripe",), "paddle": ("paddle", "paddle_live"), "polar": ("polar", "polar_live")}
+
+
+def for_price(provider, price_id):
+    """The plan and interval a provider's price id (Polar: product id) belongs to: what's actually being paid for,
+    which a customer can't change, unlike the ids we put in a checkout's metadata. From the ids made on the fly
+    (plan.provider_auto.<key>, keyed "<interval>:...") and the ones pasted in the plan editor
+    (plan.provider_price_ids.<provider>.month|year). -> (plan_id, interval), or (None, None) for an id that isn't ours."""
+    if not isinstance(price_id, str) or not price_id:
+        return None, None
+    for p in store.plans.find({}, {"provider_auto": 1, "provider_price_ids": 1}):
+        pasted = (p.get("provider_price_ids") or {}).get(provider) or {}
+        for interval in ("month", "year"):
+            if pasted.get(interval) == price_id:
+                return p["_id"], interval
+        for key in _AUTO_KEYS.get(provider, ()):
+            for made, value in ((p.get("provider_auto") or {}).get(key) or {}).items():
+                interval = made.split(":", 1)[0]
+                if value == price_id and interval in ("month", "year"):
+                    return p["_id"], interval
+    return None, None
 
 
 def listed(tenant_id=None):
@@ -163,6 +187,28 @@ def slug(name):
     return s
 
 
+MAX_PRICE = 10_000_000      # $/£100,000 a month or a year: anything above is a typo
+
+
+def _price(price):
+    """{"month", "year"} in whole pence or cents, 0 to MAX_PRICE (422 for anything else, in every currency)."""
+    price = price if isinstance(price, dict) else {}
+    out = {}
+    for k in ("month", "year"):
+        v = price.get(k) or 0
+        if isinstance(v, bool) or (isinstance(v, float) and v != v):
+            raise HTTPException(422, "Prices are whole numbers of pence or cents")
+        try:
+            out[k] = int(v)
+        except (TypeError, ValueError, OverflowError):
+            raise HTTPException(422, "Prices are whole numbers of pence or cents")
+        if out[k] < 0:
+            raise HTTPException(422, "Prices can't be negative")
+        if out[k] > MAX_PRICE:
+            raise HTTPException(422, f"Prices go up to {MAX_PRICE // 100:,} (in pounds or dollars)")
+    return out
+
+
 def clean(body, partial=False):
     """Validate plan fields from the platform admin. -> dict of fields to store."""
     out = {}
@@ -171,13 +217,7 @@ def clean(body, partial=False):
         if not out["name"]:
             raise HTTPException(422, "Give the plan a name")
     if "price" in body or not partial:
-        price = body.get("price") or {}
-        try:
-            out["price"] = {"month": int(price.get("month") or 0), "year": int(price.get("year") or 0)}
-        except (TypeError, ValueError):
-            raise HTTPException(422, "Prices are whole numbers of pence or cents")
-        if min(out["price"].values()) < 0:
-            raise HTTPException(422, "Prices can't be negative")
+        out["price"] = _price(body.get("price"))
     if "currency" in body:
         if body["currency"] not in CURRENCIES:
             raise HTTPException(422, "Currency must be usd or gbp")
@@ -187,10 +227,7 @@ def clean(body, partial=False):
         for cur, pr in body["prices"].items():
             if cur not in CURRENCIES or not isinstance(pr, dict) or not (pr.get("month") or pr.get("year")):
                 continue
-            try:
-                out["prices"][cur] = {"month": int(pr.get("month") or 0), "year": int(pr.get("year") or 0)}
-            except (TypeError, ValueError):
-                raise HTTPException(422, "Prices are whole numbers of pence or cents")
+            out["prices"][cur] = _price(pr)
     if "features" in body:
         bad = [f for f in body["features"] or [] if f not in FEATURE_LABELS]
         if bad:
@@ -210,7 +247,10 @@ def clean(body, partial=False):
         if k in body:
             out[k] = bool(body[k])
     if "sort" in body:
-        out["sort"] = int(body["sort"] or 0)
+        try:
+            out["sort"] = max(-10_000, min(10_000, int(body["sort"] or 0)))
+        except (TypeError, ValueError, OverflowError):
+            raise HTTPException(422, "Order: use a whole number")
     if "provider_price_ids" in body and isinstance(body["provider_price_ids"], dict):
         ids = body["provider_price_ids"]
         out["provider_price_ids"] = {p: {i: (str((ids.get(p) or {}).get(i) or "").strip()[:100] or None)

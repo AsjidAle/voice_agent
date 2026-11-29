@@ -184,7 +184,9 @@ def change_password(body: PasswordIn, request: Request, user=Depends(user_for_se
         raise HTTPException(422, "Choose a password you haven't used here before")
     accounts.users.update_one({"_id": user["_id"]}, {"$set": {"password_hash": accounts.hash_password(body.new),
                                                              "must_change_password": False}, "$unset": {"password_reason": ""}})
-    return {"ok": True}
+    # every other device is logged out: whoever knew the old password (or holds an old login) is out too
+    ended = accounts.sessions.delete_many({"user_id": user["_id"], "_id": {"$ne": request.state.session["_id"]}}).deleted_count
+    return {"ok": True, "other_sessions_ended": ended}
 
 
 # ---------- confirming the email after sign-up ----------

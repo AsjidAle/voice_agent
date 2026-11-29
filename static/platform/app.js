@@ -1914,15 +1914,15 @@
         provCard("stripe", "Stripe", s.active, P.stripe.configured, [
           h("dl.dgrid", h("div", h("dt", "STRIPE_SECRET_KEY"), h("dd", yes(P.stripe.secret_key), P.stripe.test_keys ? h("span.status-pill.warn.pf-ml", "Test keys") : null)),
             h("div", h("dt", "STRIPE_WEBHOOK_SECRET"), h("dd", yes(P.stripe.webhook_secret)))),
-          webhookBox(s.webhook_urls.stripe, "In Stripe: Developers > Webhooks > Add endpoint. Events: checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed. Copy the signing secret (whsec_...) into STRIPE_WEBHOOK_SECRET.")]),
+          webhookBox(s.webhook_urls.stripe, "In Stripe: Developers > Webhooks > Add endpoint. Events: checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, charge.refunded. Copy the signing secret (whsec_...) into STRIPE_WEBHOOK_SECRET.")]),
         provCard("paddle", "Paddle", s.active, P.paddle.configured, [
           h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))), h("div", h("dt", "PADDLE_CLIENT_TOKEN"), h("dd", yes(P.paddle.client_token))),
             h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
-          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.* and transaction.completed, transaction.payment_failed. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first).")]),
+          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.*, transaction.completed, transaction.payment_failed, adjustment.created, adjustment.updated. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first).")]),
         provCard("polar", "Polar", s.active, P.polar.configured, [
           h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
             h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
-          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event and order.paid. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET.")]),
+          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event, order.paid and order.refunded. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET.")]),
         provCard("kelviq", "Kelviq", s.active, P.kelviq.configured, [
           h("dl.dgrid", h("div", h("dt", "KELVIQ_API_KEY"), h("dd", yes(P.kelviq.api_key))), h("div", h("dt", "KELVIQ_WEBHOOK_SECRET"), h("dd", yes(P.kelviq.webhook_secret))),
             h("div", h("dt", "KELVIQ_ENV"), h("dd", humanise(P.kelviq.env)))),

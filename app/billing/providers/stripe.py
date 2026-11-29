@@ -4,7 +4,9 @@ Checkout: a Checkout Session in subscription mode. Plans without a Stripe price 
 the fly (POST /v1/prices with product_data) and remembered in plan.provider_auto.stripe.
 Webhook: header `Stripe-Signature: t=<ts>,v1=<hex>` = HMAC-SHA256(secret, "<ts>.<raw body>"), 5 min tolerance.
 Events used: checkout.session.completed, customer.subscription.created|updated|deleted, invoice.paid,
-invoice.payment_failed.
+invoice.payment_failed, charge.refunded (holds back a referral reward).
+The plan comes from the subscription's price (plans.for_price, or the plan_id we put on prices we make), not from the
+subscription's metadata, which stays the same when a customer switches plans in the billing portal.
 """
 import hmac
 import json
@@ -12,7 +14,7 @@ import time
 from datetime import datetime, timezone
 
 from ... import config, db
-from .. import store
+from .. import plans, store
 from . import Provider, ProviderError, WebhookError, http, signed, success_url
 
 API = "https://api.stripe.com/v1"
@@ -228,13 +230,18 @@ def parse(event):
             return [{**base, "type": "subscription.canceled", "tenant_id": meta.get("tenant_id"),
                      "customer_id": o.get("customer"), "subscription_id": o.get("id")}]
         item = ((o.get("items") or {}).get("data") or [{}])[0]
+        price = item.get("price") or {}
+        # the plan from the price being paid (a portal switch changes the price, not our metadata): one of the prices we
+        # made or were given, or a price that names its plan (we set that when we make one; customers can't)
+        plan_id = plans.for_price("stripe", price.get("id"))[0] or (price.get("metadata") or {}).get("plan_id")
         ev = {**base, "type": "subscription.updated", "tenant_id": meta.get("tenant_id"), "customer_id": o.get("customer"),
               "subscription_id": o.get("id"), "status": STATUS.get(o.get("status")),
               "current_period_end": _ts(o.get("current_period_end") or item.get("current_period_end")),
               "cancel_at_period_end": bool(o.get("cancel_at_period_end")), "trial_ends_at": _ts(o.get("trial_end")),
-              "plan_id": meta.get("plan_id"), "interval": ((item.get("price") or {}).get("recurring") or {}).get("interval"),
-              "price_id": (item.get("price") or {}).get("id")}
+              "plan_id": plan_id, "interval": (price.get("recurring") or {}).get("interval"), "price_id": price.get("id")}
         return [{k: v for k, v in ev.items() if v is not None or k in ("cancel_at_period_end",)}]
+    if t == "charge.refunded" and o.get("refunded"):        # refunded in full
+        return [{**base, "type": "payment.refunded", "customer_id": o.get("customer"), "refund": "refund"}]
     if t in ("invoice.paid", "invoice.payment_failed"):
         sub = o.get("subscription") or (((o.get("parent") or {}).get("subscription_details") or {}).get("subscription"))
         ev = {**base, "customer_id": o.get("customer"), "subscription_id": sub, "currency": o.get("currency"),

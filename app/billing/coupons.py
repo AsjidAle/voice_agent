@@ -2,6 +2,7 @@
 at the active provider (Stripe coupon + promotion code, Paddle discount) when that isn't manual.
 In manual mode the discount is only recorded on tenant.billing.discount."""
 import logging
+import math
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -15,6 +16,9 @@ from . import providers, store
 log = logging.getLogger(__name__)
 
 KINDS = ("percent", "amount", "free_months", "trial_days")
+# the most each kind can give: 100%, $/£10,000 off, 36 free months, a 365-day trial
+MAX_VALUE = {"percent": 100, "amount": 1_000_000, "free_months": 36, "trial_days": 365}
+MAX_USES = 1_000_000
 DURATIONS = ("once", "repeating", "forever")
 _CODE_RE = re.compile(r"^[A-Z0-9][A-Z0-9_-]{2,39}$")
 _ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
@@ -70,10 +74,16 @@ def clean(body, partial=False):
         except (TypeError, ValueError):
             raise HTTPException(422, "The amount must be a number")
         kind = out.get("kind") or body.get("kind")
-        if out["value"] <= 0 or (kind == "percent" and out["value"] > 100):
+        v = out["value"]
+        if not math.isfinite(v) or v <= 0:
             raise HTTPException(422, "Use a percentage between 1 and 100" if kind == "percent" else "The amount must be more than 0")
+        if v > MAX_VALUE.get(kind, MAX_VALUE["amount"]):
+            raise HTTPException(422, {"percent": "Use a percentage between 1 and 100", "free_months": "At most 36 free months",
+                                      "trial_days": "A free trial of at most 365 days"}.get(kind) or f"At most {money(MAX_VALUE['amount'])}")
         if kind != "percent":
-            out["value"] = int(out["value"])
+            out["value"] = int(v)
+            if out["value"] < 1:
+                raise HTTPException(422, "Use a whole number, 1 or more")
     for k in ("description",):
         if k in body:
             out[k] = (body[k] or "").strip()[:200]
@@ -82,10 +92,12 @@ def clean(body, partial=False):
     if "duration" in body or not partial:
         out["duration"] = body.get("duration") if body.get("duration") in DURATIONS else "once"
     if "duration_months" in body or not partial:
-        out["duration_months"] = max(1, min(36, int(body.get("duration_months") or 1)))
+        out["duration_months"] = max(1, min(36, _whole(body.get("duration_months") or 1, "Months")))
     if "max_redemptions" in body or not partial:
         mr = body.get("max_redemptions")
-        out["max_redemptions"] = int(mr) if mr not in (None, "", 0) else None
+        out["max_redemptions"] = _whole(mr, "Uses") if mr not in (None, "", 0, "0") else None
+        if out["max_redemptions"] is not None and not 1 <= out["max_redemptions"] <= MAX_USES:
+            raise HTTPException(422, f"Uses: between 1 and {MAX_USES}, or empty for no limit")
     if "expires_at" in body or not partial:
         out["expires_at"] = parse_date(body.get("expires_at"))
     if "plan_ids" in body or not partial:
@@ -93,6 +105,17 @@ def clean(body, partial=False):
     if "active" in body or not partial:
         out["active"] = bool(body.get("active", True))
     return out
+
+
+def _whole(v, what):
+    """A whole number from the admin's form (422, not a crash, for anything else: text, NaN, infinity)."""
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        raise HTTPException(422, f"{what}: use a whole number")
+    if not math.isfinite(f) or f != int(f):
+        raise HTTPException(422, f"{what}: use a whole number")
+    return int(f)
 
 
 def parse_date(v):

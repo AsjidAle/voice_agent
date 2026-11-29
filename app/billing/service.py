@@ -8,6 +8,7 @@ tenant.billing = {plan_id, status trialing|active|past_due|paused|canceled|none,
 """
 import logging
 import math
+import os
 from datetime import timedelta
 
 from fastapi import HTTPException
@@ -70,18 +71,35 @@ def _tenant(tenant_id):
 
 # ---------- provider events ----------
 
-def _find(ev):
-    if ev.get("tenant_id"):
-        t = db.tenants.find_one({"_id": ev["tenant_id"]})
+def _text(v):
+    """Ids from a provider's data, only when they're plain text: custom data is JSON, and {"$ne": null} must never
+    reach a query."""
+    return v if isinstance(v, str) and v else None
+
+
+def _find(provider_name, ev):
+    """-> (the business the event is about or None, our checkout record or None). An event with a checkout_ref
+    (Paddle) belongs to the business the checkout was started for (billing_checkouts), whatever its own data says;
+    a completed checkout we didn't start (one opened with Paddle.js in someone's browser) belongs to nobody."""
+    ref = _text(ev.get("checkout_ref"))
+    if ref:
+        rec = store.checkouts.find_one({"_id": f"{provider_name}:{ref}"})
+        if rec:
+            return db.tenants.find_one({"_id": rec["tenant_id"]}), rec
+        if ev["type"] == "checkout.completed":
+            return None, None
+    tid, sid, cid = _text(ev.get("tenant_id")), _text(ev.get("subscription_id")), _text(ev.get("customer_id"))
+    if tid:
+        t = db.tenants.find_one({"_id": tid})
         if t:
-            return t
-    if ev.get("subscription_id"):
-        t = db.tenants.find_one({"billing.subscription_id": ev["subscription_id"]})
+            return t, None
+    if sid:
+        t = db.tenants.find_one({"billing.subscription_id": sid})
         if t:
-            return t
-    if ev.get("customer_id"):
-        return db.tenants.find_one({"billing.customer_id": ev["customer_id"]})
-    return None
+            return t, None
+    if cid and ev.get("match_customer", True):
+        return db.tenants.find_one({"billing.customer_id": cid}), None
+    return None, None
 
 
 def _utc(dt):
@@ -94,23 +112,46 @@ def apply_event(provider_name, ev):
     The write only lands if billing.last_event_at is still what was read, so two different events applied at the
     same moment can't let the older one overwrite the newer state: the loser reads again and decides again."""
     for _ in range(5):
-        t = _find(ev)
+        t, rec = _find(provider_name, ev)
         if not t:
+            if _too_early(ev):
+                raise RetryLater("This subscription isn't linked to a business yet. Please retry.")
             log.warning("billing event %s (%s) matches no business", ev.get("id"), ev.get("raw_type"))
             return None
-        done = _apply_once(provider_name, ev, t)
+        done = _apply_once(provider_name, ev, t, rec)
         if done is not None:
             return done
     raise BillingBusy(f"billing for this business kept changing while applying {ev.get('id')}")
 
 
-def _apply_once(provider_name, ev, t):
-    """-> tenant_id, or None when another event changed billing first (read and try again)."""
+EARLY_RETRY_S = 900     # how long a subscription event that came before its checkout is asked for again
+
+
+def _too_early(ev):
+    """A subscription event matched only through ids we know (Paddle) may arrive before the checkout that links its
+    subscription to a business: while it's fresh, the provider is asked to send it again."""
+    at = _utc(ev.get("occurred_at"))
+    return ev.get("match_customer") is False and ev["type"] in ("subscription.updated", "subscription.canceled") \
+        and at is not None and (_utc(db.now()) - at).total_seconds() < EARLY_RETRY_S
+
+
+def _apply_once(provider_name, ev, t, rec=None):
+    """-> tenant_id, or None when another event changed billing first (read and try again). rec: our record of the
+    checkout the event came from (Paddle), whose coupon is the one that counts."""
     tid, b, kind = t["_id"], t.get("billing") or empty(), ev["type"]
     cur_sub = b.get("subscription_id")
-    if kind != "checkout.completed" and ev.get("subscription_id") and cur_sub and ev["subscription_id"] != cur_sub:
+    if kind not in ("checkout.completed", "payment.refunded") and ev.get("subscription_id") and cur_sub \
+            and ev["subscription_id"] != cur_sub:
         log_event(tid, "ignored." + kind, provider_name, {"subscription_id": ev["subscription_id"]}, ev.get("id"))
         return tid     # about an older subscription
+    if kind == "checkout.completed" and ev.get("price_id") and (
+            not plans.get(ev.get("plan_id")) or (rec and rec.get("price_id") and ev["price_id"] != rec["price_id"])):
+        # paid with a price that isn't one of our plans', or not the one this checkout was made with (its items were
+        # changed in the browser, e.g. to a free-trial price): nothing is switched on
+        log_event(tid, "ignored.checkout.wrong_price", provider_name,
+                  {"price_id": ev["price_id"], "expected": (rec or {}).get("price_id"),
+                   "action": "Check what was paid in the provider's dashboard, and refund it"}, ev.get("id"))
+        return tid
     # providers don't promise order: an event older than the last one applied must not undo a newer state
     seen = (t.get("billing") or {}).get("last_event_at")       # exactly as stored, for the compare-and-set
     at, last = _utc(ev.get("occurred_at")), _utc(seen)
@@ -119,7 +160,8 @@ def _apply_once(provider_name, ev, t):
         log_event(tid, "ignored.stale." + kind, provider_name, {"occurred_at": at, "last_event_at": last}, ev.get("id"))
         return tid
     after = []          # side effects that must happen once, after the write has landed
-    sets = {"billing.provider": provider_name}
+    # a refund can be for an older payment, through a provider the business has since left
+    sets = {} if kind == "payment.refunded" else {"billing.provider": provider_name}
     if at and not stale:
         sets["billing.last_event_at"] = at
     if kind in ("checkout.completed", "subscription.updated"):
@@ -131,7 +173,7 @@ def _apply_once(provider_name, ev, t):
         if ev.get("plan_id") and not plans.get(ev["plan_id"]):
             sets.pop("billing.plan_id")
     if kind == "checkout.completed":
-        code = ev.get("coupon_code")
+        code = rec.get("coupon_code") if rec else ev.get("coupon_code")
         end = ev.get("current_period_end") or b.get("current_period_end")
         if code == plans.INTRO_OFFER["code"]:
             sets["billing.discount"] = coupons.summary(plans.INTRO_OFFER, end)
@@ -153,10 +195,22 @@ def _apply_once(provider_name, ev, t):
         sets["billing.last_payment_at"] = db.now()
         if not b.get("subscribed_at"):
             sets["billing.subscribed_at"] = db.now()
-        if b.get("status") in ("past_due", "none", "canceled") and not stale:
+        # back on only for a payment of the subscription that's running (not a one-off paid on some other checkout)
+        if b.get("status") in ("past_due", "none", "canceled") and not stale and _text(ev.get("subscription_id")) \
+                and ev["subscription_id"] == cur_sub:
             sets["billing.status"] = "active"
     elif kind == "payment.failed":
-        sets["billing.status"] = "past_due"
+        # only a renewal of the subscription that's running: a card declined at checkout (nothing running yet, or a
+        # plan that has ended) must not turn into past_due, which keeps the plan on as a grace period
+        if _text(ev.get("subscription_id")) and ev["subscription_id"] == cur_sub and b.get("status") in ("active", "trialing", "past_due"):
+            sets["billing.status"] = "past_due"
+        else:
+            log_event(tid, "ignored.payment.failed", provider_name, {"subscription_id": ev.get("subscription_id"),
+                                                                     "status": b.get("status")}, ev.get("id"))
+            return tid
+    elif kind == "payment.refunded":
+        sets["billing.refunded_at"] = db.now()
+        after.append(lambda: referrals.refunded(tid, ev.get("refund") or "refund"))
     if not db.tenants.update_one({"_id": tid, "billing.last_event_at": seen}, {"$set": sets}).matched_count:
         return None                     # another event landed since we read billing: decide again on fresh state
     for fn in after:
@@ -165,8 +219,10 @@ def _apply_once(provider_name, ev, t):
             and b.get("subscription_id") != ev.get("subscription_id"):
         _end_old_subscription(tid, b, provider_name)
     if kind == "payment.succeeded":
-        if (ev.get("amount_cents") or 0) > 0 or ev.get("manual"):
-            referrals.convert(tid)
+        paid = int(ev.get("amount_cents") or 0)
+        # real money only (test-mode payments too, on a developer's machine): the reward waits out the refund window
+        if (paid > 0 and not ev.get("manual")) or (ev.get("manual") and config.DEV_MODE):
+            referrals.convert(tid, paid, ev.get("currency") or b.get("currency") or plans.DEFAULT_CURRENCY)
         if ev.get("credit_used_cents"):     # keyed by the event: a repeat can never take the credit twice
             credits.add(tid, -int(ev["credit_used_cents"]), ev.get("currency") or "usd", "Used on an invoice", push=False,
                         key=f"{provider_name}:{ev.get('id')}:credit_used")
@@ -257,6 +313,11 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
     prov = providers.get(b.get("provider") if live_sub and not moving else None)
     if not prov.configured():
         raise HTTPException(503, "Payments aren't set up yet. Please try again later.")
+    if prov.name == "manual" and not manual_checkout():
+        # "manual" switches a plan on without taking a payment: an owner may only do that on a developer's machine
+        if live_sub and b.get("provider") == "manual":
+            raise HTTPException(409, f"Your plan is billed by our team. Email {config.BILLING_EMAIL} to change it.")
+        raise HTTPException(503, "Payments aren't set up yet. Please try again later.")
     if moving and prov.name == b.get("provider"):
         raise HTTPException(503, "Payments aren't available right now. Please try again later.")
     if live_sub and not moving and prov.name != "manual":
@@ -292,11 +353,26 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
     log_event(tenant["_id"], "checkout.started", prov.name, {"plan_id": plan_id, "interval": interval,
                                                              "coupon": (coupon or {}).get("code"),
                                                              **({"moving_from": b.get("provider")} if moving else {})})
+    if res.get("checkout_ref"):   # its webhooks are matched to this business through this record (_find)
+        now = db.now()
+        store.checkouts.update_one({"_id": f"{prov.name}:{res['checkout_ref']}"}, {"$set": {
+            "tenant_id": tenant["_id"], "provider": prov.name, "plan_id": plan["_id"], "interval": interval,
+            "price_id": res.get("checkout_price"), "coupon_code": (coupon or {}).get("code"), "at": now,
+            "expires_at": now + timedelta(days=CHECKOUT_KEEP_DAYS)}}, upsert=True)
     if res.get("pending"):   # our checkout page shows this plan's summary for the transaction
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"billing.pending_checkout": {
             **res["pending"], "plan_id": plan["_id"], "interval": interval, "currency": plan.get("currency") or cur,
             "at": db.now()}}})
     return {"url": res["url"]}
+
+
+CHECKOUT_KEEP_DAYS = 180     # a checkout record is kept this long: a checkout paid later than that is ignored
+
+
+def manual_checkout():
+    """May owners pick a plan through the "manual" provider (switched on at once, nothing charged)? Only on a
+    developer's machine (DEV_MODE), or where BILLING_MANUAL_CHECKOUT=1 says so on purpose."""
+    return config.DEV_MODE or os.environ.get("BILLING_MANUAL_CHECKOUT", "0") == "1"
 
 
 def must_move(b):
@@ -545,7 +621,8 @@ def owner_view(t):
             "usage": {k: v for k, v in usage(t).items() if k != "since"},
             "credits": credits.view(t["_id"], cur), "discount": d,
             "plans": [plans.public(plans.localise(p, cur)) for p in plans.listed(t["_id"])], "currency": cur, "feature_labels": plans.FEATURE_LABELS,
-            "can_checkout": prov.configured(), "test_mode": prov.name == "manual",
+            "can_checkout": prov.configured() and (prov.name != "manual" or manual_checkout()),
+            "test_mode": prov.name == "manual" and manual_checkout(),
             "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending",
             "live": entitlements.can_go_live(t),
             "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,

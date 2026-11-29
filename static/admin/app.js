@@ -2159,9 +2159,16 @@
     return h("div.empty-state", h("span.es-ic", icon(ic, 22)), h("b", title), h("p.muted.small", text), action || null);
   }
   function downloadCsv(name, rows) {
+    // a cell starting with = + - @ (or a tab or return) is a formula to Excel and Sheets: text a visitor typed
+    // (a name, a message) could run one, or link out, when the owner opens the file. A leading ' keeps it text.
+    // Phone numbers and plain numbers (digits and + - ( ) . only) can't do anything, so they're left as they are.
     var csv = rows.map(function (r) {
-      return r.map(function (v) { v = v == null ? "" : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(",");
-    }).join("\n");
+      return r.map(function (v) {
+        v = v == null ? "" : String(v);
+        if (/^[=+\-@\t\r]/.test(v) && !/^[+\-]?[\d\s().+\-]+$/.test(v)) v = "'" + v;
+        return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+      }).join(",");
+    }).join("\r\n");
     var a = h("a", { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: name });
     document.body.appendChild(a); a.click(); a.remove();
   }
@@ -5880,8 +5887,8 @@
       err.hidden = true;
       if (nw.value !== again.value) { err.textContent = "The new passwords don't match."; err.hidden = false; return again.focus(); }
       if (nw.value === cur.value) { err.textContent = "Choose a password that's different from your current one."; err.hidden = false; return nw.focus(); }
-      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function () {
-        toast("Password changed"); form.reset();
+      busy(btn, api("POST", "/api/auth/password", { current: cur.value, new: nw.value }).then(function (r) {
+        toast(r && r.other_sessions_ended ? "Password changed. You're logged out everywhere else." : "Password changed"); form.reset();
       }));
     } },
       h("h2", { style: "margin-top:0" }, "Password"),

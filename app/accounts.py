@@ -300,16 +300,24 @@ def send_email_code(u, tenant_id=None, background_tasks=None, sync=False):
 
 
 def check_email_code(u, code):
-    """-> True and marks the email confirmed, or raises with a plain reason."""
-    doc = email_codes.find_one({"_id": u["_id"]})
-    if not doc or doc["expires_at"] < db.now():
-        raise HTTPException(400, "That code has expired. Send a new one.")
-    if doc["attempts"] >= CODE_TRIES:
+    """-> True and marks the email confirmed, or raises with a plain reason. Each try is counted before the code is
+    compared (so parallel requests can't get more than CODE_TRIES per code), and wrong codes are capped per account
+    per day however many new codes are sent (login_guard "code")."""
+    from . import login_guard
+    key = "code:" + u["_id"]
+    login_guard.check(key, what="codes")
+    doc = email_codes.find_one_and_update({"_id": u["_id"], "attempts": {"$lt": CODE_TRIES}, "expires_at": {"$gt": db.now()}},
+                                          {"$inc": {"attempts": 1}})
+    if not doc:
+        left = email_codes.find_one({"_id": u["_id"]})
+        if not left or left["expires_at"] < db.now():
+            raise HTTPException(400, "That code has expired. Send a new one.")
         raise HTTPException(429, "Too many wrong codes. Send a new one.")
     if not hmac.compare_digest(doc["code_hash"], _code_hash(u["_id"], (code or "").strip().replace(" ", ""))):
-        email_codes.update_one({"_id": u["_id"]}, {"$inc": {"attempts": 1}})
+        login_guard.failed(key)
         raise HTTPException(400, "That code isn't right. Check the email and try again.")
-    email_codes.delete_one({"_id": u["_id"]})
+    if not email_codes.delete_one({"_id": u["_id"], "code_hash": doc["code_hash"]}).deleted_count:
+        raise HTTPException(400, "That code has expired. Send a new one.")   # replaced by a newer one meanwhile
     users.update_one({"_id": u["_id"]}, {"$set": {"email_verified": True, "email_verified_at": db.now()}})
     return True
 

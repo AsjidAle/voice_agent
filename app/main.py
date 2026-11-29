@@ -230,6 +230,8 @@ async def lifespan(_app):
     mailer.start()     # campaigns and one-off emails from the platform admin (app/mailer.py)
     from . import org_deletion
     org_deletion.start()   # erase businesses whose deletion grace period is over
+    from .billing import referrals
+    referrals.start()      # referral rewards whose 30-day wait is over
     indexnow.submit_in_background()   # tell Bing & co. about changed pages
     yield
     notify.stop()
