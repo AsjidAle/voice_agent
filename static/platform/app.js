@@ -758,10 +758,18 @@
             msg.hidden = true;
             busyBtn(finish, api("POST", "/api/auth/2fa/setup/finish", { email_code: mail.value, code: app.value }).then(done).catch(show));
           });
+          var qr = window.ReyozQR ? window.ReyozQR.svg(r.uri, 200) : null;   // drawn here (static/platform/qr.js): the key stays in the page
+          if (qr) qr.setAttribute("aria-label", "QR code for your authenticator app");
+          var first = qr
+            ? h("li", "Open your authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator), tap + and scan this code:",
+                h("div.pf-qr", qr),
+                h("span.muted", "Can't scan it? Choose “Enter a setup key”, name it Reyoz and type this key:"), h("div.pf-key.mono", key),
+                h("a.small", { href: r.uri }, "On a phone? Open it in the app instead"))
+            : h("li", "In your authenticator app, add an account (“Enter a setup key”), name it Reyoz and type this key:", h("div.pf-key.mono", key),
+                h("a.small", { href: r.uri }, "Or open it in the app on this device"));
           clear(step2).append(
             h("ol.small.pf-steps",
-              h("li", "In your authenticator app, add an account (“Enter a setup key”), name it Reyoz and type this key:", h("div.pf-key.mono", key),
-                h("a.small", { href: r.uri }, "Or open it in the app on this device")),
+              first,
               h("li", "We've emailed a 6-digit code to " + r.email + ". Asked more than once? The newest email counts; the key stays the same."),
               h("li", "Type both codes below.")),
             field("Code from the email", mail), field("Code from the app", app), finish);

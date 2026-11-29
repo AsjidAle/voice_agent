@@ -498,4 +498,6 @@ details.em-block > summary .btn { padding: 2px 8px; }
 
 /* two-step login setup */
 .pf-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 10px; }
+.pf-qr { margin: 10px 0 12px; width: max-content; max-width: 100%; padding: 6px; background: #fff; border-radius: 12px; line-height: 0; }
+.pf-qr svg { display: block; max-width: 100%; height: auto; }
 .pf-key { margin: 6px 0 4px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; letter-spacing: .06em; word-break: break-all; user-select: all; }

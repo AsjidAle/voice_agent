@@ -1,0 +1,8 @@
+{
+ "hi": "81240590f3a630b03aa70a8aaf521ec30c4911af3307da27eeb2126afcb5b39a",
+ "otpauth://totp/Reyoz:a%40b.co": "bd999f649490c9c02c3636c9f1ba6c0eddfc5718f5397c7fe504c853931a8a13",
+ "otpauth://totp/Reyoz:owner%40example.com?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Reyoz&digits=6&period=30": "5683ed3dd03887a5374ad4872d2d204ca6b914bba37e33ae139c7a4da90f4d97",
+ "otpauth://totp/Reyoz:a.very.long.name.for.someone%40example-company-domain.co.uk?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Reyoz&digits=6&period=30": "a6a13bfa61fc40c0a16578f757e9d8537b971093835f4a5a6903b247dba4d94c",
+ "Café ü ★ unicode": "55d7149968b0f8ffda24b7494b61e50e4192b75d33ae379c5d93dd89375ff16e",
+ "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx": "f8a692e420006d88c10e55f6fb2f048c68ad07db0d7c3f134adf4ff3fc04aae2"
+}
