@@ -187,7 +187,8 @@ roughly halve the AI and speech times when calls matter more (stop, change type,
 `reyoz.com` → A `98.87.31.64` (DNS only); Render suspended; the final copy from Atlas (34 collections, 849 records)
 restored on AWS; the Twilio token opened with Render's `SESSION_SECRET`. Checked after: HTTPS certificates, admin
 login, the 6 businesses, email (Brevo, mail worker), payments (Kelviq, Paddle and Polar ready), Twilio, webhooks
-rejecting unsigned requests. Still to do: `www` CNAME → `reyoz.com` (DNS only); a week later delete the Render
+rejecting unsigned requests. Then: `www` CNAME → `reyoz.com` (redirects to reyoz.com, own certificate), `aws.reyoz.com`
+removed from DNS and the server (`SITE_NAMES=reyoz.com, www.reyoz.com`). Still to do: a week later delete the Render
 service and the Atlas cluster (rollback until then: the `reyoz.com` CNAME back to `reyoz-app.onrender.com`,
 resume Render); rotate the keys that were pasted into chat; fix `R2_BUCKET` (it holds a token, not the bucket
 name) in Platform admin → File storage.
