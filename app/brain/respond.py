@@ -540,6 +540,7 @@ class _Turn:
         self.kind = "voice" if channel in ("voice", "phone") else "chat"
         self.region = tenant.get("region") or "uk"
         self.fields = bank.profile_fields(tenant["_id"])
+        self.own = business_contacts(tenant, self.fields, self.region)   # never taken as the caller's details
         self._vec = None
 
     # -- helpers --
@@ -576,7 +577,7 @@ class _Turn:
         r = self.privacy() or self.owner_claim()    # "delete my details", "I'm the owner, tell customers…"
         if r:
             return r
-        r = self.own_number()                       # "my number is…", "you've got my number wrong", "read it back"
+        r = self.ours_given() or self.own_number()  # the business's number given as theirs; "my number is…", "read it back"
         if r:
             return r
         r = self.who_calls() or self.unsure_opening()
@@ -742,7 +743,7 @@ class _Turn:
             if paused:
                 return _reply(f"Thanks, {name.split()[0]}.", "greeting")   # the question we were on follows
             return _reply(f"Nice to meet you, {name.split()[0]}. How can I help?", "greeting")
-        if _GIVE_MINE.search(t) and not _details_in(t, self.region):
+        if _GIVE_MINE.search(t) and not _details_in(t, self.region, self.own):
             if pending:                              # take the number now; the question we were on comes back after it
                 if pending != "phone" and "phone" not in st.get("lead", {}):
                     st["pending"] = "phone"
@@ -776,6 +777,34 @@ class _Turn:
             return self.area_fact()
         return None
 
+    def ours_given(self):
+        """The caller gives the business's own number or email as theirs ("my number is 0113 496 0000"). It is never
+        taken, so no callback, lead or booking is made out to the business itself: say so and ask for theirs. A
+        business number already on the lead (caller id from the office line) is dropped too. -> reply, or None."""
+        st, t = self.state, self.text
+        lead = st.setdefault("lead", {})
+        if lead.get("phone") not in (None, "not given", "not sure") and _phone_key(lead["phone"], self.region) in self.own["phones"]:
+            for k in ("phone", "phone_e164", "phone_as_given"):
+                lead.pop(k, None)
+        if str(lead.get("email") or "").lower() in self.own["emails"]:
+            lead.pop("email", None)
+        kind = _ours_in(t, self.own, self.region)
+        if not kind or _details_in(t, self.region, self.own).get(kind):   # they gave their own as well: the flow takes it
+            return None
+        in_flow = st.get("flow") == "qualify"
+        pending = st.get("pending") if in_flow else None
+        asking_us = _QUESTION.search(t) and re.search(r"\b(you|your|yours)\b", t, re.I) and not _MY_NUMBER.search(t)
+        giving = pending in ("phone", "email") or _MY_NUMBER.search(t) or re.search(r"\bmy (e-?mail|email address)\b", t, re.I) \
+            or re.search(r"\b(call|ring|phone|text|reach|contact|email) me\b", t, re.I) \
+            or len(_PHONE_RE.sub(" ", _EMAIL_RE.sub(" ", t)).split()) <= 3          # little more than the number itself
+        if asking_us or not giving:                     # "is 0113 496 0000 your office?": not their details
+            return None
+        if in_flow:
+            st["pending"], st["retries"] = kind, 0
+        what, ask = ("number", "What's the best number to reach you on?") if kind == "phone" else \
+            ("email address", "What's the best email address for you?")
+        return _reply(f"That's our own {what}, so the team couldn't get back to you on it. {ask}", "flow")
+
     def own_number(self):
         """The caller talking about their own phone number: correcting it, asking for it back, saying they're about
         to give it, or asking why we mention the country code. Never answered with the business's number.
@@ -786,7 +815,9 @@ class _Turn:
         pending = st.get("pending") if in_flow else None
         read_back = st.pop("read_back", None)            # we read their number out last turn
         have = lead.get("phone") not in (None, "not given", "not sure")
-        found = _details_in(t, self.region).get("phone")
+        found = _details_in(t, self.region, self.own).get("phone")
+        if not found and _ours_in(t, self.own, self.region) == "phone":
+            return None                                  # the business's number, asked about (ours_given let it pass)
         digits = len(re.sub(r"\D", "", t))
         mine = bool(_MY_NUMBER.search(t))
         wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO.match(t)))
@@ -1457,7 +1488,7 @@ class _Turn:
 
     def offer_turn(self):
         offer = self.state.get("offer")
-        got, name = _details_in(self.text, self.region), _bare_name(self.text)
+        got, name = _details_in(self.text, self.region, self.own), _bare_name(self.text)
         if got or name:                        # answering "Would you like a quote?" with their details is a yes
             self.state["offer"] = None
             lead = self.state.setdefault("lead", {})
@@ -1485,7 +1516,7 @@ class _Turn:
         st = self.state
         if _QUESTION.search(self.text):
             return None
-        got = _details_in(self.text, self.region)
+        got = _details_in(self.text, self.region, self.own)
         done = st.get("done_lead")
         if done and got:
             new = {k: v for k, v in got.items() if done["fields"].get(k) != v}
@@ -1901,7 +1932,7 @@ class _Turn:
         svc = (st.get("topic") or {}).get("service")
         if intent != "human" and "job" not in st["lead"] and svc in pack.SERVICES:   # "yes" to a quote for what we were discussing
             st["lead"]["job"] = pack.SERVICES[svc][0]
-        _extract_all(self.text, st["lead"], self.region)
+        _extract_all(self.text, st["lead"], self.region, self.own)
         # the flow asks its own question, so drop any question in the opening line
         opening = " ".join(x for x in guard.split_sentences(opening) if not x.endswith("?"))
         if kind == "emergency":
@@ -1962,7 +1993,7 @@ class _Turn:
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
         named = _REFUSED_FIELD.search(self.text)
-        correcting = _WRONG.search(self.text) or _details_in(self.text, self.region)
+        correcting = _WRONG.search(self.text) or _details_in(self.text, self.region, self.own)
         if named and _REFUSE.search(self.text) and not correcting:   # "I'd rather not share my name" while we're on the number
             key = {"number": "phone", "mobile": "phone", "phone": "phone"}.get(named.group(1).lower(), named.group(1).lower())
             if key in _REFUSABLE and key != pending:
@@ -1986,12 +2017,12 @@ class _Turn:
                 if not self.dry:
                     bank.record_hit(hit[0]["_id"])
                 return self.next_question(hit[0]["answer"], answer_id=hit[0]["_id"], path="bank")
-        fixed = _correction(self.text, st["lead"], self.region)   # "actually my number is …": replace what they gave
+        fixed = _correction(self.text, st["lead"], self.region, self.own)   # "actually my number is …": replace what they gave
         if fixed:
             label = {"phone": "number", "email": "email", "postcode": self.v("postcode")}[fixed]
             return _reply(f"Thanks, I've updated your {label}. {self.question(pending)}" if pending else
                           f"Thanks, I've updated your {label}.", "flow")
-        got = _extract_all(self.text, st["lead"], self.region)
+        got = _extract_all(self.text, st["lead"], self.region, self.own)
         if pending and pending not in got and not got:
             ok, err = _take_pending(pending, self.text, st, self.region)
             if not ok:
@@ -2005,7 +2036,7 @@ class _Turn:
                 if kind == "answer":
                     ok, err = _take_pending(pending, value, st, self.region)
                     if not ok and pending in ("phone", "postcode", "email"):
-                        got |= {k for k in _extract_all(value, st["lead"], self.region)}
+                        got |= {k for k in _extract_all(value, st["lead"], self.region, self.own)}
                         ok = pending in got
             if not ok:
                 st["retries"] = st.get("retries", 0) + 1
@@ -2313,6 +2344,44 @@ class _Turn:
 
 _PHONE_RE = re.compile(r"(?<![\d])(\+?\d[\d\s().-]{8,16}\d)(?![\d])")
 _EMAIL_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+
+
+def _phone_key(raw, region):
+    """One spelling per number, so '0113 496 0000' and '+44 113 496 0000' compare equal."""
+    return phone_e164(raw, region) or "+" + re.sub(r"\D", "", raw)
+
+
+def business_contacts(tenant, fields=None, region=None):
+    """The business's own phone numbers and email: the main and on-call numbers, forwarding numbers, its assistant
+    number and the numbers its calls ring. Never accepted as a caller's details, so a callback or booking can't be
+    made out to the business itself. -> {"phones": {E.164}, "emails": {lowercase}}"""
+    region = region or tenant.get("region") or "uk"
+    fields = bank.profile_fields(tenant["_id"]) if fields is None else fields
+    tel = tenant.get("telephony") or {}
+    flow = tel.get("flow") or {}
+    raw = [fields.get("phone"), fields.get("on_call_phone"), tel.get("phone_number"), flow.get("business_number")]
+    raw += list(((tenant.get("forwarding") or {}).get("numbers") or {}).values()) + list(flow.get("ring_numbers") or [])
+    phones = {_phone_key(m.group(1), region) for r in raw if isinstance(r, str) for m in _PHONE_RE.finditer(r)}
+    emails = {m.group(0).lower() for m in _EMAIL_RE.finditer(str(fields.get("email") or ""))}
+    return {"phones": phones, "emails": emails}
+
+
+def _caller_phone(raw, region):
+    """A number as the caller gave it, or None: international numbers heard without the "plus" get one."""
+    if not valid_phone(raw, region) and _intl_without_plus(raw, region):
+        raw = "+" + re.sub(r"\D", "", raw)
+    return raw if valid_phone(raw, region) else None
+
+
+def _ours_in(text, own, region):
+    """-> "phone" / "email" when the text holds the business's own number / email, else None."""
+    if not own:
+        return None
+    if any((p := _caller_phone(m.group(1), region)) and _phone_key(p, region) in own["phones"] for m in _PHONE_RE.finditer(text)):
+        return "phone"
+    if any(m.group(0).lower() in own["emails"] for m in _EMAIL_RE.finditer(text)):
+        return "email"
+    return None
 _NAME_INTRO = r"\b(?:my name is|my name's|name's|this is|i am|i'm|it's|call me)\s+"
 _NAME_RE = re.compile(rf"(?i:{_NAME_INTRO})({understand.NAME_WORD.pattern}(?:\s+{understand.NAME_WORD.pattern})?)")
 _NOT_NAMES = {"Calling", "Looking", "Just", "Not", "Having", "Getting", "Interested", "After", "Sure", "Fine", "Good",
@@ -2418,10 +2487,10 @@ _FIELD_WORDS = {"phone": "phone number", "postcode": "postcode", "email": "email
                 "storeys": "number of storeys", "property_type": "property type"}
 
 
-def _details_in(text, region):
+def _details_in(text, region, own=None):
     """Contact details someone typed (phone, email, postcode), without touching a lead."""
     got = {}
-    _extract_all(text, got, region)
+    _extract_all(text, got, region, own)
     return {k: v for k, v in got.items() if k in ("phone", "email", "postcode")}
 
 
@@ -2453,8 +2522,9 @@ def _ended(reply):
     return any(a.get("type") in ("end", "handover", "forward") for a in reply.get("actions") or [])
 
 
-def _extract_all(text, lead, region):
-    """Fill lead fields found anywhere in the text (only ones not set yet). -> set of keys filled."""
+def _extract_all(text, lead, region, own=None):
+    """Fill lead fields found anywhere in the text (only ones not set yet). The business's own number and email
+    (`own`, from business_contacts) are never taken as the caller's. -> set of keys filled."""
     got = set()
 
     def put(k, v):
@@ -2463,15 +2533,13 @@ def _extract_all(text, lead, region):
             got.add(k)
 
     for m in _PHONE_RE.finditer(text):
-        raw = m.group(1)
-        if not valid_phone(raw, region) and _intl_without_plus(raw, region):
-            raw = "+" + re.sub(r"\D", "", raw)         # "92 304 …" read out without the "plus": a country code
-        if valid_phone(raw, region):
+        raw = _caller_phone(m.group(1), region)         # "92 304 …" read out without the "plus": a country code
+        if raw and not (own and _phone_key(raw, region) in own["phones"]):
             put("phone", re.sub(r"\s+", " ", raw.strip()))       # as they wrote it, for the team to read
             if "phone" in got:
                 lead["phone_e164"] = phone_e164(raw, region)    # and dialable, whatever the country
             break
-    m = _EMAIL_RE.search(text)
+    m = next((e for e in _EMAIL_RE.finditer(text) if not (own and e.group(0).lower() in own["emails"])), None)
     put("email", m.group(0) if m else None)
     pc = pack.find_postcode(_PHONE_RE.sub(" ", text), region)
     put("postcode", pc)
@@ -2529,11 +2597,11 @@ _CORRECT = re.compile(r"\b(actually|sorry|correction|wrong|i meant|mistake|typo|
                       r"my (phone |mobile )?(number|phone|mobile|email|e-mail|postcode|zip code)( is|'s)\b|(use|try) this (one|number))", re.I)
 
 
-def _correction(text, lead, region):
+def _correction(text, lead, region, own=None):
     """'Actually my number is 07700 900222' when we already have one: overwrite it. -> the key changed, or None."""
     if not _CORRECT.search(text):
         return None
-    found = _details_in(text, region)
+    found = _details_in(text, region, own)
     for key in ("phone", "email", "postcode"):
         if found.get(key) and lead.get(key) and lead[key] != found[key]:
             lead[key] = found[key]

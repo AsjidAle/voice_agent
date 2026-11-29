@@ -986,6 +986,101 @@
      ]
     }
    ]
+  },
+  {
+   "name": "the business's own number given as the caller's: not taken, theirs asked for (demo: 0113 496 0000)",
+   "turns": [
+    {
+     "say": "I need a quote for gutter cleaning.",
+     "path": [
+      "flow"
+     ]
+    },
+    {
+     "say": "My name is Sam Lee.",
+     "says": [
+      "number"
+     ]
+    },
+    {
+     "say": "My number is 0113 496 0000.",
+     "says": [
+      "our own number"
+     ],
+     "never": [
+      "postcode"
+     ]
+    },
+    {
+     "say": "+44 113 496 0000",
+     "says": [
+      "our own number"
+     ],
+     "never": [
+      "postcode"
+     ]
+    },
+    {
+     "say": "07700900123",
+     "says": [
+      "postcode"
+     ],
+     "never": [
+      "our own number"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "the business's on-call number or email given as the caller's: not taken (demo: 07700 900000, hello@example.com)",
+   "turns": [
+    {
+     "say": "Can someone call me back?",
+     "path": [
+      "flow"
+     ]
+    },
+    {
+     "say": "Sam Lee",
+     "says": [
+      "number"
+     ]
+    },
+    {
+     "say": "call me on 07700 900000",
+     "says": [
+      "our own number"
+     ]
+    },
+    {
+     "say": "07700900123",
+     "never": [
+      "our own number"
+     ]
+    },
+    {
+     "say": "my email is hello@example.com",
+     "says": [
+      "our own email"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "asking whether a number is the business's isn't giving it",
+   "turns": [
+    {
+     "say": "Is 0113 496 0000 your office number?",
+     "says": [
+      "0113 496 0000"
+     ],
+     "never": [
+      "our own number",
+      "didn't catch",
+      "whole number"
+     ]
+    }
+   ]
   }
  ]
 }

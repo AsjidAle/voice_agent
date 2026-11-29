@@ -530,11 +530,12 @@ def _resumed(tenant, call_sid, custom):
 
 
 def _phone_conversation(tenant, caller):
-    from ..brain.respond import new_conversation, valid_phone
+    from ..brain.respond import _phone_key, business_contacts, new_conversation, valid_phone
     conv = new_conversation(tenant, "phone", f"tel:{caller}"[:100])
     region = tenant.get("region") or "uk"
     national = "0" + caller[3:] if caller.startswith("+44") else caller[2:] if caller.startswith("+1") else caller
-    if caller and valid_phone(national, region):
+    ours = caller and _phone_key(national, region) in business_contacts(tenant, region=region)["phones"]
+    if caller and valid_phone(national, region) and not ours:   # a call from the business's own line: ask instead
         conv["state"]["lead"]["phone"] = national  # caller id: the brain won't need to ask
     db.conversations.insert_one(conv)
     return conv
