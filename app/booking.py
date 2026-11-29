@@ -297,8 +297,23 @@ def calendar_check(url, tz=timezone.utc):
         return [], str(e)
 
 
+class BadCalendar(ValueError):
+    """The feed isn't a complete iCal calendar, or has an event we can't expand: treat it as unreadable (fail closed)."""
+
+
 def _ics_lines(text):
     return re.sub(r"\r?\n[ \t]", "", text).splitlines()      # unfold continued lines
+
+
+def _ics_params(parts):
+    """Property parameters with upper-cased names and values, except TZID's value: zone names are case-sensitive
+    on Linux ("America/New_York" exists, "AMERICA/NEW_YORK" doesn't)."""
+    out = []
+    for p in parts:
+        k, eq, v = p.partition("=")
+        k = k.strip().upper()
+        out.append(f"{k}={v if k == 'TZID' else v.upper()}" if eq else k)
+    return out
 
 
 def parse_ics(text, tz=timezone.utc, start=None, end=None):
@@ -306,11 +321,16 @@ def parse_ics(text, tz=timezone.utc, start=None, end=None):
     DTSTART/DTEND/DURATION in UTC, TZID or as all-day dates (in `tz`, the business's timezone), RRULE (COUNT, UNTIL,
     INTERVAL, BYDAY…), RDATE, EXDATE and moved/cancelled single occurrences (RECURRENCE-ID). Cancelled and "free"
     (TRANSPARENT) events don't block time. Recurrences are expanded in their own timezone, so a 9am weekly meeting
-    stays at 9am across clock changes."""
+    stays at 9am across clock changes. Raises BadCalendar for anything that isn't a whole calendar (a login page, an
+    error page, a cut-off download) or has a repeating event we can't expand, so busy times are never lost silently."""
     start = start or datetime.now(timezone.utc) - timedelta(days=1)
     end = end or datetime.now(timezone.utc) + timedelta(days=EXPAND_DAYS)
+    lines = [ln.strip() for ln in _ics_lines((text or "").lstrip("﻿"))]
+    body = [ln for ln in lines if ln]
+    if not body or body[0].upper() != "BEGIN:VCALENDAR" or "END:VCALENDAR" not in (ln.upper() for ln in body):
+        raise BadCalendar("this isn't an iCal calendar (the address may need signing in, or the download was cut off)")
     events, ev = [], None
-    for line in _ics_lines(text):
+    for line in lines:
         if line == "BEGIN:VEVENT":
             ev = {"exdates": [], "rdates": []}
         elif line == "END:VEVENT" and ev is not None:
@@ -319,7 +339,8 @@ def parse_ics(text, tz=timezone.utc, start=None, end=None):
             ev = None
         elif ev is not None and ":" in line:
             name, value = line.split(":", 1)
-            key, *params = name.upper().split(";")
+            key, *params = name.split(";")
+            key, params = key.strip().upper(), _ics_params(params)
             if key in ("DTSTART", "DTEND", "RECURRENCE-ID"):
                 ev[{"DTSTART": "start", "DTEND": "end", "RECURRENCE-ID": "recurrence_id"}[key]] = _ics_time(value, params, tz)
                 if key == "DTSTART":
@@ -365,9 +386,9 @@ def _occurrences(e, start, end):
             rule = re.sub(r"UNTIL=(\d{8}T\d{6})(;|$)", r"UNTIL=\1Z\2", rule)
         try:
             times = list(rrulestr(rule, dtstart=first).between(start, end, inc=True)) + e["rdates"]
-        except (ValueError, TypeError) as err:
+        except (ValueError, TypeError) as err:     # blocking only the first one would show the repeats as free
             log.warning("unreadable RRULE %r: %s", e["rrule"][:80], err)
-            times = [first] + e["rdates"]          # block at least the first one
+            raise BadCalendar(f"a repeating event couldn't be read ({e['rrule'][:60]})") from err
     return [t for t in times if start <= t < end]
 
 

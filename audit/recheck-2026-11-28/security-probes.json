@@ -1,0 +1,38 @@
+{
+  "role_profile_review": "manager",
+  "private_audio_sentence": {
+    "outer_personal": true,
+    "inner_personal": false,
+    "inner_personalish": false,
+    "public_sentence_cache_branch": true
+  },
+  "untrusted_peer_spoof": "1.1.1.1",
+  "appended_real_ip": "8.8.8.8",
+  "pinned_destination": [
+    "8.8.8.8"
+  ],
+  "private_destination_rejected": true,
+  "calendar_cross_zone": {
+    "actual": [
+      [
+        "2027-01-04T14:00:00+00:00",
+        "2027-01-04T15:00:00+00:00"
+      ],
+      [
+        "2027-01-05T14:00:00+00:00",
+        "2027-01-05T15:00:00+00:00"
+      ]
+    ],
+    "expected_first": "2027-01-04T14:00:00+00:00"
+  },
+  "calendar_invalid_document": [],
+  "calendar_recurring_count": 2,
+  "concurrent_webhook_claims": {
+    "busy": 9,
+    "mine": 1
+  },
+  "calendar_case_sensitive_zone_actual": [
+    "2027-01-04T09:00:00+00:00",
+    "2027-01-05T09:00:00+00:00"
+  ]
+}
