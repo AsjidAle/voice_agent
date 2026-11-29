@@ -7,14 +7,14 @@
 #                                       permission (AWS's own --dry-run), and prints what would be made. Costs nothing.
 #   DRY_RUN=0 deploy/aws/provision.sh   makes it all. From then on it costs money (deploy/aws/README.md, Costs).
 #
-# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), INSTANCE_TYPE (c5a.2xlarge), DATA_GB (20),
+# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), INSTANCE_TYPE (t4g.xlarge), DATA_GB (20),
 # NAME (reyoz), PUBKEY (~/.ssh/reyoz-aws.pub), SSH_FROM (your current public IP /32).
 set -euo pipefail
 cd "$(dirname "$0")"
 DRY_RUN=${DRY_RUN:-1}
 export AWS_PROFILE=${AWS_PROFILE:-reyoz}
 REGION=${REGION:-us-east-1}
-TYPE=${INSTANCE_TYPE:-c5a.2xlarge}
+TYPE=${INSTANCE_TYPE:-t4g.xlarge}
 DATA_GB=${DATA_GB:-20}
 ROOT_GB=${ROOT_GB:-20}
 NAME=${NAME:-reyoz}
