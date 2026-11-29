@@ -11,13 +11,17 @@ def view(tenant):
     events = [{"kind": e["kind"], "detail": e["detail"], "count": e["count"], "last_at": e["last_at"],
                "day": e["day"]} for e in security.recent_events(tenant["_id"])]
     return out({"domains": tenant.get("domains") or [], **s, "dev_mode": config.DEV_MODE,
+                "localhost_testing": config.ALLOW_LOCALHOST,      # offer the localhost switch (never in production)
                 "usage_today": {"messages": used["messages"], "call_minutes": round(used["call_seconds"] / 60, 1)},
                 "events": events})
 
 
 
 def update(tenant, changes):
-    """changes: the settings sent (domains, limits, ...)."""
+    """changes: the settings sent (domains, limits, ...). Localhost testing can't be switched on where the server
+    doesn't allow it (production): that one is ignored, the rest are saved."""
+    if not config.ALLOW_LOCALHOST:
+        changes.pop("allow_localhost", None)
     update = {f"security.{k}": v for k, v in changes.items() if k != "domains"}
     if "domains" in changes:
         update["domains"] = domains_from(changes["domains"])

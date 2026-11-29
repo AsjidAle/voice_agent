@@ -4122,9 +4122,10 @@
         switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
           save({ allow_subdomains: e.target.checked });
         }),
-        switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
+        // only where the server allows testing on localhost (development); never in production
+        s.localhost_testing ? switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
           save({ allow_localhost: e.target.checked });
-        }))));
+        }) : null)));
 
     function meter(label, used, limit) {
       var pct = limit ? Math.min(100, Math.round((used || 0) / limit * 100)) : 0;

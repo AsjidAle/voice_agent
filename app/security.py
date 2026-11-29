@@ -34,7 +34,7 @@ from . import config, db
 
 DEFAULTS = {
     "allow_subdomains": False,     # also allow shop.example.com when example.com is listed
-    "allow_localhost": None,       # None = config.ALLOW_LOCALHOST (on in development)
+    "allow_localhost": None,       # None = on; only where the server allows it (config.ALLOW_LOCALHOST), else always off
     "daily_messages": 3000,        # chat messages + voice turns per day across all visitors
     "daily_call_minutes": 300,
     "calls_at_once": 3,
@@ -48,10 +48,14 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
 
 
 def settings(tenant):
-    """Owner-editable security settings (never includes the session secret)."""
+    """Owner-editable security settings (never includes the session secret). Testing on localhost exists only where
+    the server allows it (config.ALLOW_LOCALHOST, on in development): in production it's off for every business,
+    whatever one chose before, and the dashboard doesn't offer it (a localhost page also skips the paid-plan check)."""
     s = {**DEFAULTS, **{k: v for k, v in (tenant.get("security") or {}).items() if k in DEFAULTS}}
-    if s["allow_localhost"] is None:
-        s["allow_localhost"] = config.ALLOW_LOCALHOST
+    if not config.ALLOW_LOCALHOST:
+        s["allow_localhost"] = False
+    elif s["allow_localhost"] is None:
+        s["allow_localhost"] = True
     return s
 
 
