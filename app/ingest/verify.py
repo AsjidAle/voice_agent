@@ -1,4 +1,8 @@
-"""Domain ownership check: <meta name="voice-agent-verify" content="{verify_token}"> on the homepage."""
+"""Domain ownership check: <meta name="voice-agent-verify" content="{verify_token}"> on the homepage.
+
+It can be run again at any time, also once verified: moving or rebuilding a website can drop the tag, so each check
+records what it finds now (check, record). A home page that can't be opened changes nothing.
+"""
 import logging
 
 import httpx
@@ -24,16 +28,36 @@ def has_token(html, token):
     return False
 
 
-def check_domain(tenant):
-    """Fetch the homepage and look for the verify meta tag. Sets tenants.verified on success."""
+def check(tenant):
+    """Look for the tag on the home page now. -> (result, why)
+    result: "found" | "missing" (the page opened, the tag isn't on it) | "unreachable" (why: in plain words) |
+    "no_website"."""
     token, website = tenant.get("verify_token"), tenant.get("website")
     if not token or not website:
-        return False
+        return "no_website", None
     try:
-        ok = has_token(_homepage(website), token)
+        html = _homepage(website)
+    except httpx.HTTPStatusError as e:
+        log.info("verify fetch for %s: HTTP %s", website, e.response.status_code)
+        return "unreachable", f"it answered with error {e.response.status_code}"
     except httpx.HTTPError as e:
         log.info("verify fetch failed for %s: %s", website, e)
-        return False
-    if ok:
-        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"verified": True}})
-    return ok
+        return "unreachable", "it didn't answer"
+    return ("found" if has_token(html, token) else "missing"), None
+
+
+def record(tenant, result):
+    """found: verified, and when; missing: not verified any more; anything else: unchanged. Only for the website that
+    was checked: one changed in Settings meanwhile starts unverified (app/services/tenants.py) and stays so."""
+    where = {"_id": tenant["_id"], "website": tenant.get("website")}
+    if result == "found":
+        db.tenants.update_one(where, {"$set": {"verified": True, "verified_at": db.now()}})
+    elif result == "missing":
+        db.tenants.update_one(where, {"$set": {"verified": False}, "$unset": {"verified_at": ""}})
+
+
+def check_domain(tenant):
+    """Check the home page now and record the result. -> True when the tag is there."""
+    result, _ = check(tenant)
+    record(tenant, result)
+    return result == "found"

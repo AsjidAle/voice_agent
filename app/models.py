@@ -17,7 +17,9 @@ tenants
     voice          Kokoro voice id, e.g. "bf_emma" (uk) / "af_heart" (us), or "clone:<voice_clones id>"
     voice_speed    0.85..1.25 (default 1.0); audio keys use the spec "bf_emma~110" when not 1.0
     tone           "friendly"|"professional"|"calm"|"upbeat" (industry pack TONES)
-    verified       bool                                         domain ownership confirmed
+    verified       bool                                         domain ownership confirmed (the tag was on the home page at the
+                                                                last check; a check that finds it gone clears it)
+    verified_at    when the tag was last found                  (businesses verified before this was kept: none)
     verify_token   "va-verify-..."                              for <meta name="voice-agent-verify">
     install        {"seen_at": dt, "page": url} | None           set by the widget's first ping
     forwarding     see industry pack FORWARDING_DEFAULT (rules + numbers); each rule has enabled: bool
@@ -173,7 +175,9 @@ MODULE INTERFACES
 app.ingest.pipeline.start_crawl(tenant_id, max_pages=None) -> job_id     runs in a background thread
 app.ingest.pipeline.recrawl(tenant_id) -> job_id                          diff-aware re-crawl
 app.ingest.pipeline.cancel_crawls(tenant_id)                               jobs.status -> "cancelled"
-app.ingest.verify.check_domain(tenant) -> bool                            meta tag check
+app.ingest.verify.check(tenant) -> (result, why)                          meta tag check: found|missing|unreachable|no_website
+app.ingest.verify.record(tenant, result)                                  found: verified + verified_at; missing: unverified
+app.ingest.verify.check_domain(tenant) -> bool                            both, one call
 
 app.industry.roofing_guttering                                            constants + pure functions
     PROFILE_FIELDS, INTENTS, PACK, GUARDRAIL_PATTERNS, FORWARDING_DEFAULT, QUALIFY_FIELDS,

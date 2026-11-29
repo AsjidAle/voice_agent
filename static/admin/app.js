@@ -4588,12 +4588,14 @@
     var status = d.install && d.install.seen_at
       ? h("p.badge.ok", { style: "font-size:14px;padding:6px 12px" }, "Installed ✓ on " + (d.install.page || "your site") + " · " + when(d.install.seen_at))
       : h("p.badge.warn", { style: "font-size:14px;padding:6px 12px" }, "Not seen on your website yet. It shows here a few seconds after a visitor loads a page with the widget.");
+    // also once verified: moving or rebuilding the website can drop the tag, so they can check it's still there
     var verifyBtn = h("button.btn", { type: "button", onclick: function (e) {
       busy(e.currentTarget, api("POST", "/api/admin/verify").then(function (r) {
-        toast(r.verified ? "Website verified" : (r.message || "Not verified yet"), !r.verified);
-        if (r.verified) viewInstall();
+        if (r.result === "found") toast(r.was_verified ? "Still verified: the tag is on your home page" : "Website verified");
+        else toast(r.message || "Not verified yet", true);
+        if (r.result === "found" || r.verified !== d.verified) viewInstall();
       }));
-    } }, "Check now");
+    } }, d.verified ? "Check again" : "Check now");
     root.appendChild(h("div",
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
         h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
@@ -4601,9 +4603,13 @@
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status,
         h("p.small.muted", "Works on: " + (d.domains || []).join(", ") + ". Change this in Settings.")),
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
-        d.verified ? h("p.badge.ok", "Verified ✓") : h("p", "Add this tag inside <head> on your home page, then press “Check now”."),
-        d.verified ? null : h("pre", d.meta_tag),
-        d.verified ? null : h("div.row", copyBtn(function () { return d.meta_tag; }), verifyBtn))));
+        d.verified
+          ? h("div.row", h("span.badge.ok", "Verified ✓"),
+            d.verified_at ? h("span.small.muted", "Found on your home page · " + when(d.verified_at)) : null)
+          : h("p", "Add this tag inside <head> on your home page, then press “Check now”."),
+        d.verified ? h("p.small.muted", "Keep this tag on your home page. Moved or rebuilt your website? Press “Check again” to make sure it's still there.") : null,
+        h("pre", d.meta_tag),
+        h("div.row", copyBtn(function () { return d.meta_tag; }), verifyBtn))));
   }
 
   // ---------- Branding ----------

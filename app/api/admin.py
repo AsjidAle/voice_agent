@@ -353,20 +353,31 @@ def install(tenant=Depends(tenant_for_admin)):
     meta = f'<meta name="voice-agent-verify" content="{tenant["verify_token"]}">'
     return {"snippet": snippet, "meta_tag": meta, "public_key": tenant["public_key"],
             "install": out(tenant.get("install")), "verified": bool(tenant.get("verified")),
+            "verified_at": out(tenant.get("verified_at")),      # when the tag was last found (verified before: none)
             "domains": tenant.get("domains", []), "website": tenant.get("website"),
             "demo_url": f"{config.PUBLIC_URL}/demo/?key={tenant['public_key']}"}
 
 
 @router.post("/api/admin/verify")
 def verify(tenant=Depends(tenant_for_admin)):
+    """Look for the tag on the home page now: to verify, or to check it's still there later (a move or a rebuild of
+    the website can drop it). Found: verified; gone: not any more; home page not opening: nothing changes."""
     mod = try_import("app.ingest.verify")
-    if not mod or not hasattr(mod, "check_domain"):
+    if not mod or not hasattr(mod, "check"):
         return {"verified": bool(tenant.get("verified")), "message": "Domain check isn't available yet."}
-    ok = bool(mod.check_domain(tenant))
-    if ok:
-        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"verified": True}})
-    msg = None if ok else "We couldn't find the meta tag on your home page yet."
-    return {"verified": ok or bool(tenant.get("verified")), "message": msg}
+    if not security.limiter.allow(f"verify:{tenant['_id']}", 2, burst=6):    # each check fetches their website
+        raise HTTPException(429, "That's a lot of checks. Try again in a minute.")
+    was = bool(tenant.get("verified"))
+    result, why = mod.check(tenant)
+    mod.record(tenant, result)
+    msg = {"found": None,
+           "missing": ("We couldn't find the tag on your home page any more, so your website isn't verified now. Add it "
+                       "back inside <head>, then press “Check now”." if was else "We couldn't find the meta tag on your home page yet."),
+           "unreachable": f"We couldn't open your home page ({why}). Nothing has changed: try again in a few minutes.",
+           "no_website": "Add your website's address in Settings first."}[result]
+    now = db.tenants.find_one({"_id": tenant["_id"]}, {"verified": 1, "verified_at": 1}) or {}
+    return {"verified": bool(now.get("verified")), "verified_at": out(now.get("verified_at")), "result": result,
+            "was_verified": was, "message": msg}
 
 
 # ---------- caller questions (app/questions.py) ----------
