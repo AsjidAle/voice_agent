@@ -121,6 +121,7 @@ def delete(user_id, confirm_email, secret, delete_orgs, admin, ip):
     accounts.memberships.delete_many({"user_id": user_id})
     accounts.sessions.delete_many({"user_id": user_id})
     accounts.password_resets.delete_many({"user_id": user_id})
+    accounts.invites.delete_many({"user_id": user_id})
     db.db["email_codes"].delete_many({"_id": user_id})
     accounts.users.delete_one({"_id": user_id})
     audit(admin, "user.delete", user_id, {"email": u["email"], "orgs_erased": erased, "ip": ip})

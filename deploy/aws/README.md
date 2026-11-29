@@ -214,6 +214,13 @@ name) in Platform admin → File storage.
   releases and run commands on this server. No AWS keys are stored in GitHub.
 - **Emergency deploy from your Mac** (GitHub down): `deploy/aws/deploy.sh ubuntu@<ip>` copies your working copy
   as it is, rebuilds and restarts. The next GitHub deploy takes over again.
+- **Platform admin two-step login:** the platform admin needs a code from an authenticator app on every new login
+  (set up on the first login after 29 Nov 2026: an emailed code plus the app's code). Lost phone, or a new
+  `SESSION_SECRET`: on the server `cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env
+  exec app python -m app.twofa reset you@example.com`, then log in and set it up again. Emergency only:
+  `PLATFORM_ADMIN_2FA=0` in `/srv/reyoz/app.env` and a deploy switches the requirement off.
+- **Locked out by wrong passwords:** 10 wrong passwords lock an account for 15 minutes (30 from one address lock
+  that address). "Forgot your password?" lifts an account's lock.
 - **SSH stops working:** your public IP changed (SSH is only open to the IP the server was created from). Allow the
   new one: `aws ec2 authorize-security-group-ingress --profile reyoz --group-id sg-0540c8e5d751182a2 --protocol tcp
   --port 22 --cidr "$(curl -s https://checkip.amazonaws.com)/32"`, and remove the old rule in EC2 → Security groups.

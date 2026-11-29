@@ -36,6 +36,11 @@ memberships = db.db.memberships
 sessions = db.db.sessions
 password_resets = db.db.password_resets   # {_id: sha256(token), user_id, expires_at}; one-time
 email_codes = db.db.email_codes           # {_id: user_id, code_hash, expires_at, attempts}: confirm the email at sign-up
+# A business inviting someone who already has an account: they join only when they accept (never silently, so nobody
+# can pull another person's account into their business). {_id, tenant_id, user_id, role, invited_by, created_at,
+# expires_at}. Accepting turns it into a membership.
+invites = db.db.invites
+INVITE_DAYS = 14
 
 
 def ensure_indexes():
@@ -45,6 +50,11 @@ def ensure_indexes():
     sessions.create_index("expires_at", expireAfterSeconds=0)
     password_resets.create_index("expires_at", expireAfterSeconds=0)
     email_codes.create_index("expires_at", expireAfterSeconds=0)
+    invites.create_index([("tenant_id", 1), ("user_id", 1)], unique=True)
+    invites.create_index("user_id")
+    invites.create_index("expires_at", expireAfterSeconds=0)
+    from . import login_guard
+    login_guard.ensure_indexes()
 
 
 def role_at_least(role, needed):
@@ -57,6 +67,16 @@ def hash_password(password):
     salt = os.urandom(16)
     dk = hashlib.scrypt(password.encode(), salt=salt, n=2 ** 14, r=8, p=1, dklen=32)
     return f"scrypt${salt.hex()}${dk.hex()}"
+
+
+_dummy_hash = []
+
+
+def dummy_hash():
+    """A real hash to check against when an email has no account, so it takes as long as a real login."""
+    if not _dummy_hash:
+        _dummy_hash.append(hash_password(secrets.token_hex(16)))
+    return _dummy_hash[0]
 
 
 def check_password(password, stored):
@@ -157,6 +177,46 @@ def password_setup_link(u, days=SETUP_LINK_DAYS):
     return f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"
 
 
+def invite_existing(tenant_id, user_id, role, invited_by=None):
+    """Invite someone who already has an account; they join when they accept (accept_invite). -> the invite."""
+    if role not in ROLES:
+        raise HTTPException(422, "Unknown role")
+    if memberships.find_one({"tenant_id": tenant_id, "user_id": user_id}):
+        raise HTTPException(409, "That person is already in this business")
+    now = db.now()
+    invites.update_one({"tenant_id": tenant_id, "user_id": user_id},
+                       {"$set": {"role": role, "invited_by": invited_by, "created_at": now,
+                                 "expires_at": now + timedelta(days=INVITE_DAYS)},
+                        "$setOnInsert": {"_id": db.new_id("inv")}}, upsert=True)
+    return invites.find_one({"tenant_id": tenant_id, "user_id": user_id})
+
+
+def invites_for(user_id):
+    """-> [{id, tenant_id, name, role, invited_by, created_at}]: invitations waiting for this person."""
+    rows = list(invites.find({"user_id": user_id, "expires_at": {"$gt": db.now()}}).sort("created_at", -1))
+    names = {t["_id"]: t.get("name") for t in db.tenants.find(
+        {"_id": {"$in": [r["tenant_id"] for r in rows]}, "deletion": {"$exists": False}}, {"name": 1})}
+    who = {u["_id"]: u.get("name") or u["email"] for u in users.find(
+        {"_id": {"$in": [r.get("invited_by") for r in rows if r.get("invited_by")]}}, {"name": 1, "email": 1})}
+    return [{"id": r["_id"], "tenant_id": r["tenant_id"], "name": names[r["tenant_id"]] or "A business", "role": r["role"],
+             "invited_by": who.get(r.get("invited_by")), "created_at": r["created_at"].isoformat()}
+            for r in rows if r["tenant_id"] in names]
+
+
+def accept_invite(invite_id, user_id):
+    """Join the business. -> its tenant id."""
+    inv = invites.find_one_and_delete({"_id": invite_id, "user_id": user_id, "expires_at": {"$gt": db.now()}})
+    if not inv or not db.tenants.find_one({"_id": inv["tenant_id"], "deletion": {"$exists": False}}, {"_id": 1}):
+        raise HTTPException(404, "That invitation isn't there any more")
+    if not memberships.find_one({"tenant_id": inv["tenant_id"], "user_id": user_id}):
+        add_member(inv["tenant_id"], user_id, inv["role"], invited_by=inv.get("invited_by"))
+    return inv["tenant_id"]
+
+
+def decline_invite(invite_id, user_id):
+    invites.delete_one({"_id": invite_id, "user_id": user_id})
+
+
 def add_member(tenant_id, user_id, role, invited_by=None):
     if role not in ROLES:
         raise HTTPException(422, "Unknown role")
@@ -179,6 +239,7 @@ def orgs_for(user_id):
 
 def public_user(u):
     return {"id": u["_id"], "email": u["email"], "name": u.get("name") or "", "platform_admin": bool(u.get("platform_admin")),
+            "two_factor": bool(u.get("totp_sealed")),
             "must_change_password": bool(u.get("must_change_password")),
             "password_reason": (u.get("password_reason") or "temporary") if u.get("must_change_password") else None,
             "email_verified": email_verified(u)}

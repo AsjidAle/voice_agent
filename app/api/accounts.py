@@ -8,7 +8,7 @@ from fastapi import BackgroundTasks, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .base import ApiRouter
-from .. import accounts, config, db, email_template, notify, security
+from .. import accounts, config, db, email_template, login_guard, notify, security, twofa
 from ..auth import tenant_for_admin, user_for_session
 
 router = ApiRouter()
@@ -66,6 +66,7 @@ class MemberPatch(BaseModel):
 def _session_view(user, tenant_id):
     orgs = accounts.orgs_for(user["_id"])
     return {"user": accounts.public_user(user), "orgs": orgs, "tenant_id": tenant_id,
+            "invites": accounts.invites_for(user["_id"]),
             "role": next((o["role"] for o in orgs if o["tenant_id"] == tenant_id), None)}
 
 
@@ -73,11 +74,15 @@ def _session_view(user, tenant_id):
 
 @router.post("/api/auth/login")
 def login(body: LoginIn, request: Request):
-    ip = security.client_ip(request)
-    u = accounts.users.find_one({"email": (body.email or "").strip().lower()})
-    if not u or u.get("disabled") or not accounts.check_password(body.password, u.get("password_hash")):
-        security.check_login_attempts(ip)          # counts towards the per-IP lockout
+    email = (body.email or "").strip().lower()
+    keys = (login_guard.account_key(email), login_guard.address_key(security.client_ip(request)))
+    login_guard.check(*keys)          # before the password: a locked account stays locked, even for the right one
+    u = accounts.users.find_one({"email": email})
+    ok = accounts.check_password(body.password, (u or {}).get("password_hash") or accounts.dummy_hash())
+    if not u or u.get("disabled") or not ok:
+        login_guard.failed(*keys)
         raise HTTPException(401, "Wrong email or password")
+    login_guard.cleared(keys[0])
     u = accounts.flag_if_leaked(u, body.password)   # leaked since it was chosen: change it before going on
     orgs = accounts.orgs_for(u["_id"])
     tenant_id = orgs[0]["tenant_id"] if orgs else None
@@ -94,6 +99,68 @@ def logout(authorization: str = Header(default="")):
 @router.get("/api/auth/me")
 def auth_me(request: Request, user=Depends(user_for_session)):
     return _session_view(user, request.state.session.get("tenant_id"))
+
+
+class TwoFactorIn(BaseModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class TwoFactorSetupIn(BaseModel):
+    email_code: str = Field(min_length=6, max_length=12)
+    code: str = Field(min_length=6, max_length=12)
+
+
+def _not_viewing_as(request):
+    if request.state.session.get("impersonated_by"):
+        raise HTTPException(403, "Not while viewing as a business")
+
+
+@router.get("/api/auth/invites")
+def my_invites(user=Depends(user_for_session)):
+    return {"invites": accounts.invites_for(user["_id"])}
+
+
+@router.post("/api/auth/invites/{invite_id}/accept")
+def accept_invite(invite_id: str, request: Request, user=Depends(user_for_session)):
+    """Join the business; this login then opens it."""
+    _not_viewing_as(request)
+    tid = accounts.accept_invite(invite_id, user["_id"])
+    accounts.sessions.update_one({"_id": request.state.session["_id"]}, {"$set": {"tenant_id": tid}})
+    return _session_view(user, tid)
+
+
+@router.post("/api/auth/invites/{invite_id}/decline")
+def decline_invite(invite_id: str, request: Request, user=Depends(user_for_session)):
+    _not_viewing_as(request)
+    accounts.decline_invite(invite_id, user["_id"])
+    return {"invites": accounts.invites_for(user["_id"])}
+
+
+@router.get("/api/auth/2fa")
+def two_factor_status(request: Request, user=Depends(user_for_session)):
+    return twofa.status(user, request.state.session)
+
+
+@router.post("/api/auth/2fa/setup")
+def two_factor_setup(request: Request, user=Depends(user_for_session)):
+    """Start: a new secret for the authenticator app, and a code emailed to the account."""
+    _not_viewing_as(request)
+    return twofa.start_setup(user)
+
+
+@router.post("/api/auth/2fa/setup/finish")
+def two_factor_setup_finish(body: TwoFactorSetupIn, request: Request, user=Depends(user_for_session)):
+    _not_viewing_as(request)
+    twofa.finish_setup(user, request.state.session, body.email_code, body.code)
+    return {"ok": True}
+
+
+@router.post("/api/auth/2fa/verify")
+def two_factor_verify(body: TwoFactorIn, request: Request, user=Depends(user_for_session)):
+    """The code from the app, for this login (platform admin access needs it)."""
+    _not_viewing_as(request)
+    twofa.verify(user, request.state.session, body.code)
+    return {"ok": True}
 
 
 @router.post("/api/auth/switch")
@@ -200,6 +267,7 @@ def reset_password(body: ResetIn, request: Request):
                                                           "email_verified": True},   # the link proved the address
                                                  "$unset": {"password_reason": ""}})
     accounts.end_all_sessions(u["_id"])
+    login_guard.cleared(login_guard.account_key(u["email"]))   # the link proved the email: lift a lock on it
     orgs = accounts.orgs_for(u["_id"])
     tenant_id = orgs[0]["tenant_id"] if orgs else None
     return {"token": accounts.new_session(u["_id"], tenant_id), **_session_view(u, tenant_id)}
@@ -235,7 +303,11 @@ def _team(tenant):
     order = {"owner": 0, "manager": 1, "rep": 2}
     members.sort(key=lambda x: (order[x["role"]], x["email"]))
     team = tenant.get("team") or {}
-    return {"multi_user": bool(team.get("multi_user")), "members": members,
+    inv = list(accounts.invites.find({"tenant_id": tenant["_id"], "expires_at": {"$gt": db.now()}}))
+    iu = {u["_id"]: u for u in accounts.users.find({"_id": {"$in": [i["user_id"] for i in inv]}}, {"email": 1, "name": 1})}
+    invites = [{"id": i["_id"], "email": iu[i["user_id"]]["email"], "name": iu[i["user_id"]].get("name") or "",
+                "role": i["role"], "sent_at": i["created_at"]} for i in inv if i["user_id"] in iu]
+    return {"multi_user": bool(team.get("multi_user")), "members": members, "invites": invites,
             "limit": team.get("seat_limit"), "roles": {
                 "owner": "Everything, including deleting things, billing and the team",
                 "manager": "Create and change things; can't delete",
@@ -265,18 +337,25 @@ def invite(body: InviteIn, request: Request, tenant=Depends(tenant_for_admin)):
     team = _team(tenant)
     if not team["multi_user"]:
         raise HTTPException(409, "Turn on team members first")
-    if team["limit"] and len(team["members"]) >= team["limit"]:
+    if team["limit"] and len(team["members"]) + len(team["invites"]) >= team["limit"]:
         raise HTTPException(402, f"Your plan includes {team['limit']} users. Upgrade to add more.")
     email = accounts.normal_email(body.email)
     u = accounts.users.find_one({"email": email})
-    temp = None
-    if not u:
-        u = accounts.create_user(email, None, name=body.name)
-        temp = u.pop("temp_password", None)
+    if u:      # an existing account is never added silently: they accept the invitation when they log in
+        accounts.invite_existing(tenant["_id"], u["_id"], body.role, invited_by=request.state.user_id)
+        return {**_out(_team(tenant)), "temp_password": None, "email": email,
+                "message": "They already have an account: they'll see your invitation when they log in, and join once they accept."}
+    u = accounts.create_user(email, None, name=body.name)
+    temp = u.pop("temp_password", None)
     accounts.add_member(tenant["_id"], u["_id"], body.role, invited_by=request.state.user_id)
     return {**_out(_team(tenant)), "temp_password": temp, "email": email,
-            "message": "Share the email and this one-time password with them. They'll choose their own when they log in."
-            if temp else "They already have an account; they'll see this business when they log in."}
+            "message": "Share the email and this one-time password with them. They'll choose their own when they log in."}
+
+
+@router.delete("/api/admin/team/invites/{invite_id}")
+def cancel_invite(invite_id: str, tenant=Depends(tenant_for_admin)):
+    accounts.invites.delete_one({"_id": invite_id, "tenant_id": tenant["_id"]})
+    return _out(_team(tenant))
 
 
 @router.patch("/api/admin/team/{member_id}")

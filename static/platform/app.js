@@ -6,6 +6,7 @@
   var TOKEN_KEY = "va_platform_token";
   var main = document.getElementById("main");
   var me = null;
+  var twoFactor = null;   // "required" (enter the code) | "setup" (first time) when the password worked but the code is due
   var cleanups = [];
 
   // ---------- utilities (same as the owner dashboard) ----------
@@ -668,7 +669,7 @@
     document.getElementById("nav").hidden = !signedIn;
     document.body.classList.toggle("pf-out", !signedIn);
     clear(main);
-    if (!signedIn) return token ? null : viewLogin();
+    if (!signedIn) return token ? (twoFactor ? viewTwoFactor() : null) : viewLogin();
     if (me.must_change_password) return viewChangePassword();
     document.querySelectorAll("#nav .side-scroll a").forEach(function (a) {
       if (a.getAttribute("href") === "#/" + name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
@@ -693,9 +694,18 @@
       var ve = document.querySelector('#nav a[href="#/voice-engine"]'); if (ve) ve.hidden = !u.voice_clone_enabled;
       route(); loadProvider();
     })
-      .catch(function (e) { if (e.status === 403) { toast("This account isn't a platform admin", true); } logout(); });
+      .catch(function (e) {
+        if (e.status === 403 && /^two_factor_(required|setup)$/.test(e.message)) {
+          twoFactor = e.message === "two_factor_setup" ? "setup" : "required"; me = null; return route();
+        }
+        if (e.status === 403) { toast("This account isn't a platform admin", true); }
+        logout();
+      });
   }
-  function logout() { token = null; me = null; store(TOKEN_KEY, null); route(); }
+  function logout() {
+    if (token) api("POST", "/api/auth/logout").catch(function () {});
+    token = null; me = null; twoFactor = null; store(TOKEN_KEY, null); route();
+  }
   function loadProvider() {
     api("GET", "/api/platform/checklist").then(function (c) {
       var el = document.getElementById("sys-count"); if (el) el.textContent = c.problems ? String(c.problems) : "";
@@ -707,6 +717,61 @@
       pill.className = "kb " + (s.active !== "manual" && on.configured ? "live" : "draft");
     }).catch(function () {});
   }
+
+  // ---------- two-step login (app/twofa.py): every platform admin session needs a code from an authenticator app ----------
+  function viewTwoFactor() {
+    var msg = h("div.alert.bad", { role: "alert", hidden: true });
+    function show(err) { msg.textContent = err.message || String(err); msg.hidden = false; }
+    function done() { twoFactor = null; toast("Verified"); boot(); }
+    function codeInput(id, label) {
+      return input("text", "", { id: id, inputmode: "numeric", autocomplete: "one-time-code", pattern: "[0-9 ]*", maxlength: 8, required: true, "aria-label": label, placeholder: "123456" });
+    }
+    var out = h("a.link-btn", { href: "#", onclick: function (e) { e.preventDefault(); logout(); } }, "Log out");
+    var form;
+    if (twoFactor === "required") {
+      var code = codeInput("tf-code", "Code");
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Verify", icon("arrow", 16));
+      form = h("form.stack.pf-login", { onsubmit: function (e) {
+        e.preventDefault(); msg.hidden = true;
+        busyBtn(btn, api("POST", "/api/auth/2fa/verify", { code: code.value }).then(done).catch(show));
+      } },
+        h("div.pf-login-head", logoMark(), h("b", "Reyoz")), h("p.pf-kicker", "Two-step login"),
+        h("h1", "Enter your code."), h("p.pf-sub", "Open your authenticator app and type the 6-digit code for Reyoz."),
+        msg, field("Code from the app", code), btn, h("p.pf-foot", "Lost your phone? See the runbook (deploy/aws/README.md). ", out));
+      setTimeout(function () { code.focus(); }, 30);
+    } else {
+      var start = h("button.btn.primary.block", { type: "button" }, "Email me a setup code", icon("arrow", 16));
+      var step2 = h("div.stack", { hidden: true });
+      form = h("form.stack.pf-login", { onsubmit: function (e) { e.preventDefault(); } },
+        h("div.pf-login-head", logoMark(), h("b", "Reyoz")), h("p.pf-kicker", "Two-step login"),
+        h("h1", "Protect the platform."),
+        h("p.pf-sub", "The platform admin needs a code from an authenticator app (Google Authenticator, 1Password, Authy, Microsoft Authenticator) as well as your password. Setting it up takes a minute; we'll email you a code first, to check it's really you."),
+        msg, start, step2, h("p.pf-foot", out));
+      start.addEventListener("click", function () {
+        msg.hidden = true;
+        busyBtn(start, api("POST", "/api/auth/2fa/setup").then(function (r) {
+          start.hidden = true;
+          var key = r.secret.replace(/(.{4})/g, "$1 ").trim();
+          var mail = codeInput("tf-mail", "Code from the email"), app = codeInput("tf-app", "Code from the app");
+          var finish = h("button.btn.primary.block", { type: "button" }, "Turn on two-step login", icon("check", 16));
+          finish.addEventListener("click", function () {
+            msg.hidden = true;
+            busyBtn(finish, api("POST", "/api/auth/2fa/setup/finish", { email_code: mail.value, code: app.value }).then(done).catch(show));
+          });
+          clear(step2).append(
+            h("ol.small.pf-steps",
+              h("li", "In your authenticator app, add an account (“Enter a setup key”), name it Reyoz and type this key:", h("div.pf-key.mono", key),
+                h("a.small", { href: r.uri }, "Or open it in the app on this device")),
+              h("li", "We've emailed a 6-digit code to " + r.email + "."),
+              h("li", "Type both codes below.")),
+            field("Code from the email", mail), field("Code from the app", app), finish);
+          step2.hidden = false; setTimeout(function () { mail.focus(); }, 30);
+        }).catch(show));
+      });
+    }
+    main.appendChild(h("div.pf-login-wrap", h("div.pf-glow", { "aria-hidden": "true" }), form));
+  }
+  function busyBtn(btn, p) { btn.disabled = true; return p.then(function (v) { btn.disabled = false; return v; }, function (e) { btn.disabled = false; throw e; }); }
 
   // ---------- login ----------
   function viewLogin() {
@@ -722,8 +787,9 @@
           token = r.token; api("POST", "/api/auth/logout").catch(function () {}); token = null;
           throw new Error("This account isn't a platform admin. Business owners log in at /login.");
         }
-        token = r.token; store(TOKEN_KEY, token); setMe(r.user); loadProvider();
-        if (!location.hash || location.hash === "#/") location.hash = "#/overview"; else route();
+        token = r.token; store(TOKEN_KEY, token);
+        if (!location.hash || location.hash === "#/") history.replaceState(null, "", "#/overview");
+        boot();
       }).catch(function (err) { msg.textContent = err.message; msg.hidden = false; }).then(function () { btn.disabled = false; });
     } },
       h("div.pf-login-head", logoMark(), h("b", "Reyoz")),
@@ -1509,6 +1575,7 @@
         return { item: u, cells: [h("div", h("b", u.name || u.email), h("div.small.muted", u.email)),
           h("span.small", u.orgs.map(function (o) { return o.name + " (" + o.role + ")"; }).join(", ") || "—"),
           h("span.row", u.disabled ? h("span.status-pill.bad", "Disabled") : h("span.status-pill.ok", "Active"), u.platform_admin ? h("span.status-pill.violet", "Platform admin") : null,
+            u.two_factor ? h("span.status-pill.info", "2-step") : null,
             u.must_change_password ? h("span.status-pill.muted", "Pending") : null),
           u.last_login_at ? h("span", { title: when(u.last_login_at) }, ago(u.last_login_at)) : "Never"] };
       }), openUser));

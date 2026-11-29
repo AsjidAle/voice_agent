@@ -93,10 +93,14 @@ def user_for_session(request: Request, authorization: str = Header(default="")):
 
 
 def platform_admin(request: Request, authorization: str = Header(default="")):
-    """The SaaS operator: a logged-in user with platform_admin set."""
+    """The SaaS operator: a logged-in user with platform_admin set, on a session where the two-step code was entered
+    (app/twofa.py). Without it: 403 two_factor_setup (not set up yet) or two_factor_required (enter the code)."""
+    from . import twofa
     u = user_for_session(request, authorization)
     if not u.get("platform_admin"):
         raise HTTPException(403, "Platform admins only")
+    if twofa.required() and not request.state.session.get("mfa"):
+        raise HTTPException(403, "two_factor_required" if u.get("totp_sealed") else "two_factor_setup")
     return u
 
 

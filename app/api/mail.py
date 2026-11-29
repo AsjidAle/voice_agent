@@ -428,8 +428,11 @@ def system_emails(page: int = Query(0, ge=0, le=10_000), user=Depends(platform_a
     rows = list(db.outbox.find({"channel": "email"}, {"html": 0}).sort("at", -1).skip(page * 100).limit(100))
     for r in rows:
         r["subject"] = re.sub(r"\b\d{4,8}\b", "••••••", r.get("subject") or "")
+        if r.get("kind") == "account":      # resets, sign-up codes, setup links: may hold a sign-in link or code
+            r["body"] = "(An account email: its text isn't shown, because it can hold a sign-in link or code.)"
+            continue
         r["body"] = re.sub(r"\b\d{6}\b", "••••••", (r.get("body") or "")[:2000])
-        r["body"] = re.sub(r"(token=|/reset[/?#][^\s]*)[\w.-]+", r"\1…", r["body"])
+        r["body"] = re.sub(r"(token=|/reset[/?#])\S+", r"\1…", r["body"])
     return {"emails": J(rows), "total": db.outbox.count_documents({"channel": "email"})}
 
 

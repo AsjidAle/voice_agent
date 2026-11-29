@@ -211,6 +211,7 @@ def summary(tenant, user_id, role, impersonated_by=None):
             "counts": counts, "voices": VOICES, "role": role,
             "user": accounts.public_user(user) if user else None,
             "orgs": accounts.orgs_for(user["_id"]) if user else [],
+            "invites": accounts.invites_for(user["_id"]) if user else [],
             "has_login": bool(accounts.memberships.find_one({"tenant_id": tenant["_id"], "role": "owner"})),
             "billing_status": _billing_status(tenant), "unpublished_changes": unpublished_changes(tenant),
             "impersonated_by": _email_of(impersonated_by)}

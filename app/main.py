@@ -88,7 +88,10 @@ Handover to a person (docs/handover.md)                                   app/ha
     POST /api/admin/handover/{id}/close     -> Item
     GET  /api/admin/handover/{id}/messages?after=<iso> -> {messages: [{role: "user"|"agent"|"human", text, at,
                                                            path?, name?}], status}
-    GET  /api/admin/me                      counts.handover_waiting
+    GET  /api/admin/me                      counts.handover_waiting, invites (waiting for this person)
+    Team: inviting an existing account makes an invitation (accounts.invites), never a membership: they accept it.
+         DELETE /api/admin/team/invites/{id} (owner)   GET /api/auth/invites   POST /api/auth/invites/{id}/accept|decline
+    Login lockouts (app/login_guard.py), checked before the password: 10 wrong per account / 30 per address in 15 min
   Widget (session header; ?visitor_id must own the conversation)
     GET  /api/widget/{key}/conversation/{id}/updates?visitor_id=&after=<iso>   rate-limit kind "poll"
          -> {status: "waiting"|"active"|"closed"|None, handover: {id, status, number, agent ("Sam from X"),
@@ -145,6 +148,9 @@ Platform admin (user session with platform_admin)                           app/
          the admin's own password when PLATFORM_DELETE_KEY_HASH isn't set (app/org_deletion.py)
     GET  /api/platform/users/{id}/deletion -> {alone, needs_owner, ...}   DELETE /api/platform/users/{id}
          {confirm_email, key, delete_orgs}: their login for good (never yourself; businesses they're alone in with them)
+    Platform admin APIs need a session with the two-step code entered (app/twofa.py): else 403 two_factor_setup |
+         two_factor_required. GET /api/auth/2fa  POST /api/auth/2fa/setup -> {secret, uri} (+ an emailed code)
+         POST /api/auth/2fa/setup/finish {email_code, code}   POST /api/auth/2fa/verify {code}
     GET  /api/platform/users?q=        PATCH /api/platform/users/{id} {disabled?, platform_admin?, name?}
          POST /api/platform/users/{id}/reset-password -> {temp_password}
     GET|POST /api/platform/plans       PUT|DELETE /api/platform/plans/{id}   (DELETE archives a plan in use)
@@ -196,6 +202,8 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 async def lifespan(_app):
     security.migrate_plain_tokens()  # before the indexes: the old admin_token index is dropped there
     db.ensure_indexes()
+    from . import notify
+    notify.detach_account_mail()   # account mail (resets, codes) never sits in a business's outbox
     from . import google_calendar
     google_calendar.migrate_legacy()   # one connected Google calendar -> the list of calendars
     accounts.ensure_indexes()

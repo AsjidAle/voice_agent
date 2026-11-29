@@ -121,5 +121,6 @@ def list_calls(tenant):
 
 
 def list_outbox(tenant):
-    items = db.outbox.find({"tenant_id": tenant["_id"]}).sort("at", -1).limit(100)
+    # never account mail (sign-up codes, password resets): it can hold a sign-in link (app/notify.py send)
+    items = db.outbox.find({"tenant_id": tenant["_id"], "kind": {"$ne": "account"}}).sort("at", -1).limit(100)
     return {"outbox": out(list(items))}

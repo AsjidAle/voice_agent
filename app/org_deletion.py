@@ -185,7 +185,7 @@ def purge(tenant_id):
         if accounts.memberships.count_documents({"user_id": uid}) == 0:
             u = accounts.users.find_one({"_id": uid}, {"platform_admin": 1})
             if u and not u.get("platform_admin"):
-                for coll in (accounts.sessions, accounts.password_resets):
+                for coll in (accounts.sessions, accounts.password_resets, accounts.invites):
                     coll.delete_many({"user_id": uid})
                 db.db["email_codes"].delete_many({"_id": uid})
                 accounts.users.delete_one({"_id": uid})

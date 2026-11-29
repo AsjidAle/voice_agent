@@ -480,6 +480,19 @@
       document.querySelectorAll("#acct-menu [data-owner], #nav [data-owner-nav]").forEach(function (el) { el.hidden = data.role !== "owner"; });
       document.getElementById("pw-btn").hidden = !data.user;
       var orgsBox = clear(document.getElementById("acct-orgs"));
+      if ((data.invites || []).length) {
+        orgsBox.appendChild(h("div.acct-orgs-h", "Invitations"));
+        data.invites.forEach(function (inv) {
+          orgsBox.appendChild(h("button", { type: "button", role: "menuitem", onclick: function () { answerInvite(inv, true); } },
+            h("span.acct-av.sm", (inv.name || "?").charAt(0).toUpperCase()), h("span.lbl", inv.name + " · " + humanise(inv.role))));
+        });
+        orgsBox.appendChild(h("hr"));
+        data.invites.forEach(function (inv) {
+          if (seenInvites[inv.id]) return;
+          seenInvites[inv.id] = true;
+          setTimeout(function () { answerInvite(inv, true); }, 600);
+        });
+      }
       if ((data.orgs || []).length > 1) {
         orgsBox.appendChild(h("div.acct-orgs-h", "Switch business"));
         data.orgs.forEach(function (o) {
@@ -500,6 +513,26 @@
     });
   }
 
+  var seenInvites = {};
+  /** An invitation to join a business: accept (join and open it), decline, or decide later. -> Promise<joined?> */
+  function answerInvite(inv, inDashboard) {
+    var by = inv.invited_by ? inv.invited_by + " invited you" : "You've been invited";
+    return ask({ title: "Join " + inv.name + "?", icon: "users", ok: "Accept", cancel: "Not now",
+      text: by + " to join " + inv.name + " as " + humanise(inv.role) + ".",
+      note: "Only accept if you know this business. You can also decline it from the account menu.",
+      action: function () { return api("POST", "/api/auth/invites/" + encodeURIComponent(inv.id) + "/accept"); }
+    }).then(function (ok) {
+      if (ok && inDashboard) { toast("You've joined " + inv.name); return refreshMe().then(function () { go("overview"); return true; }); }
+      if (!ok && inDashboard) {
+        return ask({ title: "Decline the invitation?", ok: "Decline", cancel: "Keep it for later",
+          text: "From " + inv.name + ". They can invite you again." }).then(function (no) {
+          if (!no) return false;
+          return api("POST", "/api/auth/invites/" + encodeURIComponent(inv.id) + "/decline").then(function () { toast("Declined"); return refreshMe(); }).then(function () { return false; });
+        });
+      }
+      return !!ok;
+    });
+  }
   function login(newToken) {
     token = newToken; store(TOKEN_KEY, token);
     return refreshMe();
@@ -611,7 +644,14 @@
         e.preventDefault();
         busy(btn, api("POST", "/api/auth/login", { email: email.value, password: pw.value }).then(function (r) {
           store("va_seen_login", "1");
-          if (!r.orgs.length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
+          if (!r.orgs.length) {
+            if (!(r.invites || []).length) { err.show("Your account isn't part of a business yet. Ask the owner to add you."); return; }
+            token = r.token;      // just for answering the invitation; stored only once they've joined
+            return answerInvite(r.invites[0], false).then(function (joined) {
+              if (!joined) { token = null; err.show("You haven't joined a business yet. Log in again when you're ready to accept the invitation."); return; }
+              return login(r.token).then(function () { openDashboard("#/overview"); });
+            });
+          }
           return login(r.token).then(function () {
             var back = read("va_after_login"); store("va_after_login", null);
             openDashboard(unverified() ? "#/start/verify" : back || "#/overview");
@@ -5271,7 +5311,7 @@
             draw(r); if (r.temp_password) showTempPassword(r.email, r.temp_password); else toast(r.message);
           }));
         } }, email, name, h("div.tb-select", role), inviteBtn,
-          t.limit ? h("span.muted.small", t.members.length + " of " + t.limit + " users on your plan") : null),
+          t.limit ? h("span.muted.small", (t.members.length + (t.invites || []).length) + " of " + t.limit + " users on your plan") : null),
         h("div.table-wrap", h("table.dt.static",
           h("thead", h("tr", h("th", "Person"), h("th", "Role"), h("th", "Status"), h("th", "Last login"), h("th", ""))),
           h("tbody", t.members.map(function (m) {
@@ -5293,7 +5333,16 @@
                   action: function () { return api("DELETE", "/api/admin/team/" + m.id).then(function (r) { t2 = r; }); }
                 }).then(function (ok) { if (ok) { toast(m.email + " removed"); draw(t2); } });
               } }, "Remove")));
-          }))))));
+          }).concat((t.invites || []).map(function (inv) {
+            return h("tr",
+              h("td", h("div.cell-person", avatarEl(inv.name || inv.email), h("div", h("b", inv.name || inv.email.split("@")[0]), h("span.small.muted", inv.email)))),
+              h("td", h("span.small", ROLE_LABEL[inv.role])),
+              h("td", h("span.status-pill.warn", { title: "They already have an account: they join when they accept" }, "Invitation sent")),
+              h("td.small.muted", "Sent " + ago(inv.sent_at)),
+              h("td", { style: "text-align:right" }, h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
+                busy(e.currentTarget, api("DELETE", "/api/admin/team/invites/" + encodeURIComponent(inv.id)).then(function (t2) { toast("Invitation cancelled"); draw(t2); }));
+              } }, "Cancel")));
+          })))))));
       box.appendChild(h("section.card", h("h2", "What each role can do"), h("div.roles", Object.keys(t.roles).map(function (r) {
         return h("div.role-card", h("span.status-pill." + ({ owner: "violet", manager: "info", rep: "muted" })[r], ROLE_LABEL[r]), h("p.small", t.roles[r]));
       }))));

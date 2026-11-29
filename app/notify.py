@@ -58,11 +58,14 @@ def mail_on():
 def send(tenant, channel, to, subject, body, html=None, kind="alert"):
     """Queue a message and return its outbox id straight away. `html`: the email's own design
     (app/email_template.py); without one, the plain text is laid out in the standard design.
-    `kind`: "account" for sign-up codes, password resets and messages to account owners, else "alert"."""
+    `kind`: "account" for sign-up codes, password resets and messages to account owners, else "alert". Account mail
+    belongs to no business (tenant_id None): it can hold a sign-in link, and a business's outbox is readable by its
+    team, so filing it under a business would hand the link to whoever is on that team."""
     now = db.now()
-    doc = {"_id": db.new_id("ob"), "tenant_id": tenant["_id"], "channel": channel, "to": to,
+    account = kind == "account"
+    doc = {"_id": db.new_id("ob"), "tenant_id": None if account else tenant["_id"], "channel": channel, "to": to,
            "subject": subject, "body": body, "status": "logged", "at": now,
-           "kind": "account" if kind == "account" else "alert"}
+           "kind": "account" if account else "alert"}
     if html and channel == "email":
         doc["html"] = html
     if channel == "email" and to and mail_on():
@@ -73,6 +76,11 @@ def send(tenant, channel, to, subject, body, html=None, kind="alert"):
     if doc["status"] == "queued":
         _wake.set()
     return doc["_id"]
+
+
+def detach_account_mail():
+    """Start-up: account mail queued before it was kept out of businesses' outboxes gets no business either."""
+    db.outbox.update_many({"kind": "account", "tenant_id": {"$ne": None}}, {"$set": {"tenant_id": None}})
 
 
 # ---------- the worker (subscriber) ----------
