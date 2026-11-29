@@ -1,0 +1,30 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "ServerDisksAddressFirewallSnapshots",
+      "Effect": "Allow",
+      "Action": ["ec2:*", "dlm:*"],
+      "Resource": "*",
+      "Condition": {"StringEquals": {"aws:RequestedRegion": ["us-east-1", "eu-west-2"]}}
+    },
+    {
+      "Sid": "TheSnapshotScheduleRole",
+      "Effect": "Allow",
+      "Action": ["iam:GetRole", "iam:CreateRole", "iam:AttachRolePolicy", "iam:PassRole"],
+      "Resource": "arn:aws:iam::*:role/AWSDataLifecycleManagerDefaultRole"
+    },
+    {
+      "Sid": "UbuntuImageLookup",
+      "Effect": "Allow",
+      "Action": "ssm:GetParameter",
+      "Resource": "arn:aws:ssm:*::parameter/aws/service/canonical/*"
+    },
+    {
+      "Sid": "QuotaCheck",
+      "Effect": "Allow",
+      "Action": ["servicequotas:GetServiceQuota", "servicequotas:RequestServiceQuotaIncrease"],
+      "Resource": "*"
+    }
+  ]
+}

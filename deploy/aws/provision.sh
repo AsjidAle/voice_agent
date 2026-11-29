@@ -6,16 +6,18 @@
 #                                       permission (AWS's own --dry-run), and prints what would be made. Costs nothing.
 #   DRY_RUN=0 deploy/aws/provision.sh   makes it all. From then on it costs money (deploy/aws/README.md, Costs).
 #
-# Settings (environment): REGION (us-east-1), INSTANCE_TYPE (c8g.2xlarge), DATA_GB (100), NAME (reyoz),
-# PUBKEY (~/.ssh/id_ed25519.pub), SSH_FROM (your current public IP /32).
+# Settings (environment): AWS_PROFILE (reyoz), REGION (us-east-1), INSTANCE_TYPE (t4g.xlarge), DATA_GB (20),
+# NAME (reyoz), PUBKEY (~/.ssh/reyoz-aws.pub), SSH_FROM (your current public IP /32).
 set -euo pipefail
 cd "$(dirname "$0")"
 DRY_RUN=${DRY_RUN:-1}
+export AWS_PROFILE=${AWS_PROFILE:-reyoz}
 REGION=${REGION:-us-east-1}
-TYPE=${INSTANCE_TYPE:-c8g.2xlarge}
-DATA_GB=${DATA_GB:-100}
+TYPE=${INSTANCE_TYPE:-t4g.xlarge}
+DATA_GB=${DATA_GB:-20}
+ROOT_GB=${ROOT_GB:-20}
 NAME=${NAME:-reyoz}
-PUBKEY=${PUBKEY:-$HOME/.ssh/id_ed25519.pub}
+PUBKEY=${PUBKEY:-$HOME/.ssh/reyoz-aws.pub}
 AWS="aws --region $REGION"
 problems=0
 say() { printf '%s\n' "$*"; }
@@ -36,11 +38,11 @@ ec2() {  # ec2 <command> [args]: in a dry run AWS only checks the permission and
 }
 
 say "Reyoz on AWS: $([ "$DRY_RUN" = 1 ] && echo 'DRY RUN, nothing is created' || echo 'CREATING RESOURCES')"
-say "Region $REGION · $TYPE · data disk ${DATA_GB} GB gp3 · name $NAME"
+say "Profile $AWS_PROFILE · region $REGION · $TYPE · disks ${ROOT_GB} + ${DATA_GB} GB gp3 · name $NAME"
 
 say "1. Login"
 if ! ACCOUNT=$($AWS sts get-caller-identity --query Account --output text 2>/dev/null); then
-  bad "the AWS CLI isn't logged in: run 'aws configure' (an access key) or 'aws sso login', then try again"
+  bad "the AWS CLI isn't logged in for profile $AWS_PROFILE: run 'aws configure --profile $AWS_PROFILE', then try again"
   exit 1
 fi
 good "account $ACCOUNT"
@@ -63,7 +65,7 @@ else
 fi
 VPC=$($AWS ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text 2>/dev/null || echo None)
 [ "$VPC" != "None" ] && good "default network (VPC) $VPC" || bad "no default VPC in $REGION: create one (VPC > Actions > Create default VPC)"
-[ -f "$PUBKEY" ] && good "SSH key $PUBKEY" || bad "no SSH public key at $PUBKEY (ssh-keygen -t ed25519)"
+[ -f "$PUBKEY" ] && good "SSH key $PUBKEY" || bad "no SSH public key at $PUBKEY (ssh-keygen -t ed25519 -f ${PUBKEY%.pub})"
 SSH_FROM=${SSH_FROM:-$(curl -fsS https://checkip.amazonaws.com 2>/dev/null | tr -d '[:space:]')/32}
 good "SSH allowed only from $SSH_FROM"
 
@@ -75,7 +77,7 @@ if [ "$DRY_RUN" = 1 ]; then
        --query 'SecurityGroups[0].GroupId' --output text 2>/dev/null || echo sg-00000000)
   ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --key-name "$NAME" --security-group-ids "$SG" \
       --placement "AvailabilityZone=$AZ" \
-      --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3}" \
+      --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$ROOT_GB,VolumeType=gp3}" \
                               "DeviceName=/dev/sdf,Ebs={VolumeSize=$DATA_GB,VolumeType=gp3,DeleteOnTermination=false}"
   ec2 allocate-address --domain vpc
   say "  would also: open ports 80/443 to everyone and 22 to $SSH_FROM, tag the disks for daily snapshots (kept 7 days),"
@@ -101,7 +103,7 @@ fi
 good "firewall $SG"
 IID=$($AWS ec2 run-instances --image-id "$AMI" --instance-type "$TYPE" --key-name "$NAME" --security-group-ids "$SG" \
   --placement "AvailabilityZone=$AZ" --user-data file://bootstrap.sh --metadata-options HttpTokens=required \
-  --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=30,VolumeType=gp3,Encrypted=true}" \
+  --block-device-mappings "DeviceName=/dev/sda1,Ebs={VolumeSize=$ROOT_GB,VolumeType=gp3,Encrypted=true}" \
                           "DeviceName=/dev/sdf,Ebs={VolumeSize=$DATA_GB,VolumeType=gp3,Encrypted=true,DeleteOnTermination=false}" \
   --tag-specifications "ResourceType=instance,Tags=[{Key=Name,Value=$NAME}]" \
                        "ResourceType=volume,Tags=[{Key=Name,Value=$NAME},{Key=Snapshots,Value=$NAME-daily}]" \
@@ -125,5 +127,5 @@ good "daily disk snapshots at 03:00 UTC, kept 7 days"
 say ""
 say "Done. The server prepares itself for about 10 minutes (bootstrap.sh). Then:"
 say "  1. Cloudflare DNS: aws.reyoz.com  A  $IP  (DNS only, grey cloud)"
-say "  2. SITE_NAMES=\"aws.reyoz.com\" deploy/aws/deploy.sh ubuntu@$IP"
+say "  2. SITE_NAMES=\"aws.reyoz.com\" deploy/aws/deploy.sh ubuntu@$IP   (once bootstrap has finished)"
 say "  Next steps: deploy/aws/README.md"
