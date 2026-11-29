@@ -174,7 +174,7 @@ Everything else is optional and explained in `.env.example`:
 nohup .venv/bin/uvicorn app.main:app --port 3200 --env-file .env > app.log 2>&1 &
 ```
 
-The first start takes 10 to 20 seconds while the speech and search models load. A made-up sample business, "Tileford Roofing & Guttering" (app/demo.py), is created automatically for the home page demo.
+The first start takes 10 to 20 seconds while the speech and search models load. A made-up sample business, "Tileford Roofing & Guttering" (app/demo.py), is created automatically for the home page demo. On reyoz.com our own assistant (`SITE_AGENT_KEY`) is in the corner instead; it loads only where that business is in the database, so a local copy shows the demo.
 
 | Page | URL |
 |---|---|

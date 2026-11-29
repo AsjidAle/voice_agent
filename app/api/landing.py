@@ -1,7 +1,8 @@
 """The public home page ("/"): a server-rendered, search-friendly landing page for the platform.
 
-No JavaScript is needed to read it (pricing switches monthly/yearly with CSS). The platform's own demo assistant
-(app/demo.py, created automatically) loads on the page so visitors can try it themselves.
+No JavaScript is needed to read it (pricing switches monthly/yearly with CSS). Visitors can try the real thing in the
+corner: our own assistant (config.SITE_AGENT_KEY, a business on the platform), or the demo assistant (app/demo.py,
+created automatically) where ours isn't set up. One of them, never both: widget.js runs once a page.
 Prices come from the live plans (app/billing), so the page never disagrees with checkout.
 """
 import os
@@ -128,6 +129,20 @@ def _widget_version():
         return int((config.STATIC_DIR / "widget.js").stat().st_mtime)
     except OSError:
         return 0
+
+
+def _widget_tag(key, ping=True):
+    """The install snippet, from our own address (the same file as https://reyoz.com/widget.js there). ping=False:
+    don't record an install (the demo's)."""
+    return (f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(key)}"{"" if ping else " data-no-ping"} async>'
+            '</script>')
+
+
+def site_widget():
+    """Our own assistant for a public page (the industry, blog and legal pages), or "" where it isn't set up."""
+    from .. import site_snapshot
+    key = site_snapshot.get().get("site_key")
+    return _widget_tag(key) if key else ""
 
 
 def _pricing_html(plans, labels):
@@ -1770,11 +1785,18 @@ def _render_home(currency, snap):
     feats = "".join(f'<article class="feat"><div class="ic">{_icon(i, 19)}</div><h3>{e(t)}</h3><p>{e(d)}</p></article>'
                     for i, t, d in FEATURES)
     works = "".join(f"<li>{_icon('window', 20)}{e(n)}</li>" for n in WORKS_WITH)
-    demo_key = snap.get("demo_key")
-    demo_script = ((f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(demo_key)}" data-no-ping async></script>' if demo_key else "")
-                   + '<script src="/landing.js?v=30" defer></script>')
-    talk = (f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>' if demo_key
-            else f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}">Talk to us</a>')
+    # the chat in the corner: our own assistant where it's set up, else the demo (one only: widget.js runs once a page)
+    site_key, demo_key = snap.get("site_key"), snap.get("demo_key")
+    widget_script = ((_widget_tag(site_key) if site_key else _widget_tag(demo_key, ping=False) if demo_key else "")
+                     + '<script src="/landing.js?v=30" defer></script>')
+    if site_key:      # opens our assistant; the email is the fallback while it loads, or if it can't
+        talk = f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}" data-open-demo>Talk to us</a>'
+    elif demo_key:
+        talk = f'<a class="btn ghost" href="#top" data-open-demo>{_icon("play", 19)}Try the demo</a>'
+    else:
+        talk = f'<a class="btn ghost" href="mailto:{e(config.HELLO_EMAIL)}">Talk to us</a>'
+    verify_meta = (f'<meta name="voice-agent-verify" content="{e(config.SITE_VERIFY_TOKEN)}">\n'   # our business's website check
+                   if config.SITE_VERIFY_TOKEN else "")
     initial = e(brand[:1])
     # the made-up business in the pictures (app/demo.py): never a real company's name or website
     sample, sample_short, sample_site = e(demo.SAMPLE), e(demo.SAMPLE_SHORT), e(demo.SAMPLE_SITE)
@@ -1816,7 +1838,7 @@ def _render_home(currency, snap):
 <meta name="twitter:description" content="{e(desc)}">
 <meta name="theme-color" content="#060b1d">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
+{verify_meta}<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
 <style>{CSS}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
@@ -2020,7 +2042,7 @@ def _render_home(currency, snap):
 <section id="cases" class="sec" aria-labelledby="cases-h"><div class="wrap">
   <div class="shead">
     <div><p class="kicker">Example calls</p><h2 id="cases-h">Handles the calls you actually get.</h2></div>
-    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for {sample}, a made-up roofing business; try the live demo to see real replies.</p></div>
+    <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for {sample}, a made-up roofing business{"." if site_key else "; try the live demo to see real replies."}</p></div>
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
@@ -2139,7 +2161,8 @@ def _render_home(currency, snap):
     <div class="faq-ask">
       <span class="fa-ic">{_icon('chat', 18)}</span>
       <b>Ask the assistant itself</b>
-      <p>The chat in the corner is the real thing, set up for {sample}, a made-up roofing business. Ask it what a customer would.</p>
+      <p>{f"The chat in the corner is the real thing: our own receptionist, running on {e(brand)}. Ask it anything you'd ask us." if site_key
+          else f"The chat in the corner is the real thing, set up for {sample}, a made-up roofing business. Ask it what a customer would."}</p>
       <a class="btn primary" href="#" data-open-demo>Try it now {_icon('arrow', 16)}</a>
       <small>Or email <a href="mailto:{e(config.HELLO_EMAIL)}">{e(config.HELLO_EMAIL)}</a></small>
     </div></div>
@@ -2167,7 +2190,7 @@ def _render_home(currency, snap):
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>
     <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation</a><a href="/legal/refunds">Refund Policy</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
 </footer>
-{demo_script}
+{widget_script}
 </body>
 </html>"""
     return page

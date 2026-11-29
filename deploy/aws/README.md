@@ -84,7 +84,8 @@ Render and Atlas stop costing anything once they're switched off (step 8).
   **the same `SESSION_SECRET`**. Encrypted settings saved in the admin (the Twilio token, storage keys) only open
   with it, and logins stay valid. Not committed to git. The compose file sets `MONGO_URI`, `LLM_URL` and `DATA_DIR`
   itself, so Render's values for those are ignored. Change `VOICE_WARM` to `1` (or remove it) and `DEMO_ENABLED` to
-  `1` if you want the live demo on the home page.
+  `1` if you want the live demo on the home page. While our own assistant (`SITE_AGENT_KEY`) is set up, it's in the
+  home page's corner instead of the demo.
 
 ### 2. Dry run, then create the AWS resources (10 minutes)
 ```bash

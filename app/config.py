@@ -26,6 +26,12 @@ HELLO_EMAIL = os.environ.get("HELLO_EMAIL", "hello@reyoz.com")
 LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
 LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
 LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
+# Our own assistant on our public pages (home, industries, blog, legal): a business on the platform like any other,
+# whose Install page gives both values. Public by design (they're in the page). The widget only loads while that
+# business is in this database (app/site_snapshot.py), so development and tests show the demo instead. Set to ""
+# for none; on the home page it takes the demo's place in the corner (widget.js runs once a page).
+SITE_AGENT_KEY = os.environ.get("SITE_AGENT_KEY", "pk_bbENhXRlP4yxUfzJrGXQLkQm").strip()
+SITE_VERIFY_TOKEN = os.environ.get("SITE_VERIFY_TOKEN", "va-verify-pvOxBYoMvv1GoaTg").strip()   # its website check
 
 # llama.cpp server (OpenAI-compatible). The agent works without it: strict mode never calls it,
 # and ingestion falls back to rules-only extraction.

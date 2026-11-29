@@ -10,7 +10,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 
 from .. import config, seo_content as sc
-from .landing import LOGO_SVG
+from .landing import LOGO_SVG, site_widget
 from .pages import CSS as BASE_CSS
 
 router = APIRouter()
@@ -125,6 +125,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
 </footer>
+{site_widget()}
 </body>
 </html>""")
 

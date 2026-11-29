@@ -13,7 +13,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse, PlainTextResponse, Response
 
 from .. import config
-from .landing import LOGO_SVG
+from .landing import LOGO_SVG, site_widget
 
 router = APIRouter()
 
@@ -590,6 +590,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
 </footer>
+{site_widget()}
 </body>
 </html>"""
 

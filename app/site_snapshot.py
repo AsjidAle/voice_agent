@@ -1,7 +1,8 @@
 """What the public landing page needs from the database, kept as a snapshot so page views never touch Mongo.
 
-The database stays the source of truth. A snapshot (the listed plans in each currency, the feature labels and the
-demo assistant's key) is written to DATA_DIR/cache/landing.json and held in memory:
+The database stays the source of truth. A snapshot (the listed plans in each currency, the feature labels, the
+demo assistant's key and our own assistant's, config.SITE_AGENT_KEY, while that business is here) is written to
+DATA_DIR/cache/landing.json and held in memory:
 
 - refresh() reads the database once and rewrites the file atomically. It runs at startup, right after a platform
   admin creates, edits or deletes a plan, and in the background at most every REFRESH_S seconds as a safety net.
@@ -28,9 +29,19 @@ REFRESH_S = 600     # background safety net for changes made outside the platfor
 CHECK_S = 30        # how often a request may stat() the file for a newer version
 
 _lock = threading.Lock()
-_snap = None        # {"version": float, "plans": {cur: [...]}, "labels": {...}, "demo_key": str|None, "built_at": float}
+_snap = None        # {"version": float, "plans": {cur: [...]}, "labels": {...}, "demo_key": str|None,
+                    #  "site_key": str|None, "built_at": float}
 _checked = 0.0
 _refreshing = False
+
+
+def _site_key():
+    """Our own assistant's key (config.SITE_AGENT_KEY), only while that business is in this database and not suspended:
+    elsewhere (development, tests, a deleted business) the pages carry no widget that can't load."""
+    from . import db
+    key = config.SITE_AGENT_KEY
+    t = db.tenants.find_one({"public_key": key}, {"suspended": 1}) if key else None
+    return key if t and not t.get("suspended") else None
 
 
 def _build():
@@ -40,7 +51,7 @@ def _build():
     listed = P.listed()
     return {"version": time.time(), "built_at": time.time(),
             "plans": {cur: [P.public(P.localise(p, cur)) for p in listed] for cur in CURRENCIES},
-            "labels": dict(P.FEATURE_LABELS), "demo_key": demo.public_key()}
+            "labels": dict(P.FEATURE_LABELS), "demo_key": demo.public_key(), "site_key": _site_key()}
 
 
 def _write(snap):
