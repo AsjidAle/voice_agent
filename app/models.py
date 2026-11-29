@@ -157,6 +157,8 @@ referrals   _id "rf_...", referrer_tenant_id, referee_tenant_id (unique), code, 
             at), referee_discount (coupon-like dict)|None, referee_discount_used_at, referrer_reward {kind, value,
             amount_cents, currency, credit_id, conversion_number}|None, created_at, converted_at, rewarded_at
 credits     _id "cr_...", tenant_id, amount_cents (+ credit, - used), currency, reason, referral_id, at, provider_applied
+            pushing_at / first_try_at (push claim, app/billing/credits.py), applied_at, needs_check (couldn't confirm
+            with the provider whether an old attempt landed: not re-sent until someone checks)
 billing_settings  _id "referrals": the referral program {enabled, referee, referrer, tiers, version, updated_at, updated_by}
 billing_events    _id, tenant_id, type, provider, event_id, details, at        log of every billing change
 webhook_events    _id "<provider>:<event id>", type, at        processed webhooks (idempotency; TTL 90 days)

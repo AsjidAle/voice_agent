@@ -90,22 +90,35 @@ def _utc(dt):
 
 
 def apply_event(provider_name, ev):
-    """Apply one normalised provider event (providers/__init__.py) to tenant.billing. -> tenant_id or None."""
-    t = _find(ev)
-    if not t:
-        log.warning("billing event %s (%s) matches no business", ev.get("id"), ev.get("raw_type"))
-        return None
+    """Apply one normalised provider event (providers/__init__.py) to tenant.billing. -> tenant_id or None.
+    The write only lands if billing.last_event_at is still what was read, so two different events applied at the
+    same moment can't let the older one overwrite the newer state: the loser reads again and decides again."""
+    for _ in range(5):
+        t = _find(ev)
+        if not t:
+            log.warning("billing event %s (%s) matches no business", ev.get("id"), ev.get("raw_type"))
+            return None
+        done = _apply_once(provider_name, ev, t)
+        if done is not None:
+            return done
+    raise BillingBusy(f"billing for this business kept changing while applying {ev.get('id')}")
+
+
+def _apply_once(provider_name, ev, t):
+    """-> tenant_id, or None when another event changed billing first (read and try again)."""
     tid, b, kind = t["_id"], t.get("billing") or empty(), ev["type"]
     cur_sub = b.get("subscription_id")
     if kind != "checkout.completed" and ev.get("subscription_id") and cur_sub and ev["subscription_id"] != cur_sub:
         log_event(tid, "ignored." + kind, provider_name, {"subscription_id": ev["subscription_id"]}, ev.get("id"))
         return tid     # about an older subscription
     # providers don't promise order: an event older than the last one applied must not undo a newer state
-    at, last = _utc(ev.get("occurred_at")), _utc(b.get("last_event_at"))
+    seen = (t.get("billing") or {}).get("last_event_at")       # exactly as stored, for the compare-and-set
+    at, last = _utc(ev.get("occurred_at")), _utc(seen)
     stale = bool(at and last and at < last)
     if stale and kind in ("subscription.updated", "subscription.canceled", "payment.failed"):
         log_event(tid, "ignored.stale." + kind, provider_name, {"occurred_at": at, "last_event_at": last}, ev.get("id"))
         return tid
+    after = []          # side effects that must happen once, after the write has landed
     sets = {"billing.provider": provider_name}
     if at and not stale:
         sets["billing.last_event_at"] = at
@@ -127,11 +140,11 @@ def apply_event(provider_name, ev):
             d = referrals.pending_discount(tid)
             if d:
                 sets["billing.discount"] = coupons.summary(d, end)
-                referrals.discount_used(tid)
+                after.append(lambda: referrals.discount_used(tid))
         elif code:
             c = store.coupons.find_one({"code": code})
             if c:
-                coupons.redeem(c, tid)
+                after.append(lambda c=c: coupons.redeem(c, tid))
                 if c["kind"] != "trial_days":
                     sets["billing.discount"] = coupons.summary(c, end)
     elif kind == "subscription.canceled":
@@ -144,7 +157,10 @@ def apply_event(provider_name, ev):
             sets["billing.status"] = "active"
     elif kind == "payment.failed":
         sets["billing.status"] = "past_due"
-    db.tenants.update_one({"_id": tid}, {"$set": sets})
+    if not db.tenants.update_one({"_id": tid, "billing.last_event_at": seen}, {"$set": sets}).matched_count:
+        return None                     # another event landed since we read billing: decide again on fresh state
+    for fn in after:
+        fn()
     if kind == "checkout.completed" and b.get("provider") not in (None, provider_name) and b.get("subscription_id") \
             and b.get("subscription_id") != ev.get("subscription_id"):
         _end_old_subscription(tid, b, provider_name)
@@ -167,6 +183,10 @@ def apply_events(provider_name, events):
 
 class RetryLater(Exception):
     """Another worker is applying this very event now; the provider should deliver it again later."""
+
+
+class BillingBusy(RetryLater):
+    """The business's billing kept changing under this event: let the provider deliver it again."""
 
 
 CLAIM_STALE_S = 600     # a claim this old was left by a worker that died mid-event: it may be taken over

@@ -72,8 +72,15 @@ class Provider:
         """Create the coupon at the provider. -> provider ids to store in coupon.provider_ids[name], or None."""
         return None
 
-    def apply_credit(self, customer_id, amount_cents, currency, reason):
+    def apply_credit(self, customer_id, amount_cents, currency, reason, key):
+        """Add credit to the customer's balance. `key` is stable for one ledger entry: sending the same key again
+        must never add the credit twice."""
         raise NotImplementedError
+
+    def credit_applied(self, customer_id, key):
+        """True when credit `key` is already on the customer's balance, None when the provider can't say. Asked
+        before re-sending a credit whose earlier attempt may have reached the provider."""
+        return None
 
 
 def success_url(state="done"):

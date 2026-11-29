@@ -49,12 +49,13 @@ class Stripe(Provider):
     def configured(self):
         return bool(config.STRIPE_SECRET_KEY)
 
-    def _call(self, method, path, data=None):
+    def _call(self, method, path, data=None, idempotency_key=None):
         if not self.configured():
             raise ProviderError("Stripe isn't set up on this server yet")
         if method == "GET":
             return http("GET", API + path, auth_header=f"Bearer {config.STRIPE_SECRET_KEY}", params=form(data or {}))
-        return http(method, API + path, auth_header=f"Bearer {config.STRIPE_SECRET_KEY}", form=form(data or {}))
+        return http(method, API + path, auth_header=f"Bearer {config.STRIPE_SECRET_KEY}", form=form(data or {}),
+                    headers={"Idempotency-Key": idempotency_key} if idempotency_key else None)
 
     # ---------- prices and discounts ----------
 
@@ -173,9 +174,25 @@ class Stripe(Provider):
     def resume(self, tenant):
         return self._set_cancel(tenant, False)
 
-    def apply_credit(self, customer_id, amount_cents, currency, reason):
+    def apply_credit(self, customer_id, amount_cents, currency, reason, key):
+        # Stripe replays the first result for a repeated Idempotency-Key (kept 24 hours); the metadata lets
+        # credit_applied() find the transaction after that
         self._call("POST", f"/customers/{customer_id}/balance_transactions",
-                   {"amount": -int(amount_cents), "currency": currency, "description": reason[:300]})
+                   {"amount": -int(amount_cents), "currency": currency, "description": reason[:300],
+                    "metadata": {"credit_key": key}}, idempotency_key=f"credit-{customer_id}-{key}")
+
+    def credit_applied(self, customer_id, key):
+        after = None
+        for _ in range(10):                              # newest first, up to 1,000 transactions
+            page = self._call("GET", f"/customers/{customer_id}/balance_transactions",
+                              {"limit": 100, "starting_after": after})
+            rows = page.get("data") or []
+            if any((r.get("metadata") or {}).get("credit_key") == key for r in rows):
+                return True
+            if not page.get("has_more") or not rows:
+                return False
+            after = rows[-1]["id"]
+        return None                                      # too far back to be sure
 
     # ---------- webhooks ----------
 
