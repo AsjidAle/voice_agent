@@ -762,7 +762,7 @@
             h("ol.small.pf-steps",
               h("li", "In your authenticator app, add an account (“Enter a setup key”), name it Reyoz and type this key:", h("div.pf-key.mono", key),
                 h("a.small", { href: r.uri }, "Or open it in the app on this device")),
-              h("li", "We've emailed a 6-digit code to " + r.email + "."),
+              h("li", "We've emailed a 6-digit code to " + r.email + ". Asked more than once? The newest email counts; the key stays the same."),
               h("li", "Type both codes below.")),
             field("Code from the email", mail), field("Code from the app", app), finish);
           step2.hidden = false; setTimeout(function () { mail.focus(); }, 30);

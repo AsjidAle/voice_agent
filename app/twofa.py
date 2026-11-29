@@ -27,6 +27,8 @@ from . import accounts, config, db, login_guard
 
 STEP, DIGITS, DRIFT = 30, 6, 1          # 30-second codes, 6 digits, one step either side for clock drift
 SETUP_MINUTES, SETUP_TRIES = 15, 5
+CLOCK_HINT = 30         # a wrong code that fits the key up to this many steps (15 minutes) away: the phone's clock is
+                        # off. Only ever used to say so in the error, never accepted.
 
 
 def required():
@@ -73,6 +75,25 @@ def match(secret, code, after=-1, now=None):
     return None
 
 
+def _why_not(secret, code, after=-1):
+    """Why an app code didn't match, in words the person can act on: the phone's clock is off (the code fits the key a
+    few minutes away), or the app holds another key (a typo, an older setup, another tab)."""
+    code = "".join(c for c in str(code or "") if c.isdigit())
+    if len(code) != DIGITS:
+        return "Type the 6-digit code from your app."
+    t = int(time.time() // STEP)
+    if any(hmac.compare_digest(code_at(secret, st), code) for st in range(t - DRIFT, t + DRIFT + 1) if st <= after):
+        return "That code was just used. Wait for the next one in your app."
+    for off in range(DRIFT + 1, CLOCK_HINT + 1):
+        for step, way in ((t - off, "behind"), (t + off, "ahead")):
+            if step > after and hmac.compare_digest(code_at(secret, step), code):
+                mins = max(1, round(off * STEP / 60))
+                return (f"Your phone's clock is about {mins} minute{'s' if mins != 1 else ''} {way}. Turn on automatic "
+                        "date and time in the phone's settings, then type the newest code.")
+    return ("That code comes from a different key. In your app, delete every Reyoz entry, add it again with the key on "
+            "this page (check 5 and S, 6 and G, 2 and Z), and type its newest code.")
+
+
 def uri(email, secret):
     brand = quote(config.BRAND_NAME)
     return f"otpauth://totp/{brand}:{quote(email)}?secret={secret}&issuer={brand}&digits={DIGITS}&period={STEP}"
@@ -84,13 +105,17 @@ def status(user, session):
 
 
 def start_setup(user):
-    """A new secret (not in use yet) and a code emailed to the account. -> {secret, uri, email}"""
+    """A secret (not in use yet) and a code emailed to the account. -> {secret, uri, email}
+    Asking again while a setup is still open keeps its key (a second tab or a second click shows the same one, so the
+    app and the server can't end up with different keys); only the emailed code is new, and the newest email counts."""
     from . import email_template, notify, security
     if user.get("totp_sealed"):
         raise HTTPException(409, "Two-step login is already set up. For a new phone, reset it first (deploy/aws/README.md).")
     if not security.limiter.allow(f"2fa-setup:{user['_id']}", 3 / 600, burst=3):
         raise HTTPException(429, "Too many setup emails. Try again in a few minutes.")
-    secret, code = new_secret(), f"{secrets.randbelow(10 ** 6):06d}"
+    open_ = (accounts.users.find_one({"_id": user["_id"]}, {"totp_setup": 1}) or {}).get("totp_setup") or {}
+    secret = _unseal(open_.get("secret_sealed")) if open_.get("expires_at") and open_["expires_at"] > db.now() else None
+    secret, code = secret or new_secret(), f"{secrets.randbelow(10 ** 6):06d}"
     accounts.users.update_one({"_id": user["_id"]}, {"$set": {"totp_setup": {
         "secret_sealed": _seal(secret), "code_hash": hashlib.sha256(code.encode()).hexdigest(),
         "expires_at": db.now() + timedelta(minutes=SETUP_MINUTES), "tries": 0}}})
@@ -115,9 +140,10 @@ def finish_setup(user, session, email_code, code):
     if not hmac.compare_digest(hashlib.sha256((email_code or "").strip().encode()).hexdigest(), s["code_hash"]):
         login_guard.failed(key)
         raise HTTPException(400, "The code from the email isn't right.")
-    step = match(_unseal(s["secret_sealed"]) or "", code)
+    secret = _unseal(s["secret_sealed"]) or ""
+    step = match(secret, code)
     if step is None:
-        raise HTTPException(400, "The code from your app isn't right. Check the phone sets its time automatically.")
+        raise HTTPException(400, _why_not(secret, code))
     accounts.users.update_one({"_id": user["_id"]}, {"$set": {"totp_sealed": s["secret_sealed"], "totp_last_step": step,
                                                              "totp_enabled_at": db.now()}, "$unset": {"totp_setup": ""}})
     accounts.sessions.delete_many({"user_id": user["_id"], "_id": {"$ne": session["_id"]}})
@@ -134,7 +160,7 @@ def verify(user, session, code):
     step = match(secret, code, user.get("totp_last_step", -1))
     if step is None:
         login_guard.failed(key)
-        raise HTTPException(400, "That code isn't right. Use the newest one in your app.")
+        raise HTTPException(400, _why_not(secret, code, user.get("totp_last_step", -1)))
     used = accounts.users.update_one({"_id": user["_id"], "$or": [{"totp_last_step": {"$lt": step}},
                                                                   {"totp_last_step": {"$exists": False}}]},
                                      {"$set": {"totp_last_step": step}})
