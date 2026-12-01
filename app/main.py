@@ -173,7 +173,7 @@ from fastapi.staticfiles import StaticFiles
 from . import config, db, security
 from .api import admin, widget
 from .api import base as api_base
-from .middleware import BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS
+from .middleware import BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS, WidgetHostOnly
 from .api import branding
 from .api import calendar as calendar_api
 from .api import voice_settings
@@ -246,6 +246,7 @@ api_base.install(app)   # one response shape for the dashboard APIs (app/api/bas
 app.add_middleware(WidgetCORS)
 app.add_middleware(BodyLimit)          # oversized uploads are refused as they arrive (app/middleware.py)
 app.add_middleware(SecurityHeaders)
+app.add_middleware(WidgetHostOnly)     # the widget's own subdomain (WIDGET_URL) serves only the widget
 app.add_middleware(HeadAsGet)          # outermost: HEAD gets the GET answer, minus the body
 
 app.include_router(widget.router)

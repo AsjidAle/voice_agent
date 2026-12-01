@@ -7,6 +7,7 @@ SecurityHeaders: nosniff, referrer policy, HSTS on https, and a strict CSP + no 
 dashboard.
 """
 import time
+from urllib.parse import urlparse
 
 from . import config, db, security
 
@@ -133,6 +134,58 @@ _ADMIN_CSP = ("default-src 'self'; script-src 'self' blob:; style-src 'self' 'un
 # the platform admin also previews emails, whose images live on other sites (YouTube thumbnails, websites)
 _PLATFORM_CSP = _ADMIN_CSP.replace("img-src 'self' data: blob:", "img-src 'self' data: blob: https:")
 
+
+def _home_csp():
+    """The home page has our own assistant in the corner, loaded from the widget's address when that's its own
+    subdomain: its script, its requests and live calls (wss), its logos and audio come from there."""
+    w = config.WIDGET_URL
+    if w == config.PUBLIC_URL.rstrip("/") or not w.startswith(("https://", "http://")):
+        return _ADMIN_CSP
+    ws = "wss://" + w.split("://", 1)[1] if w.startswith("https://") else "ws://" + w.split("://", 1)[1]
+    return (_ADMIN_CSP.replace("script-src 'self'", f"script-src 'self' {w}")
+                      .replace("connect-src 'self'", f"connect-src 'self' {w} {ws}")
+                      .replace("img-src 'self'", f"img-src 'self' {w}")
+                      .replace("media-src 'self'", f"media-src 'self' {w}"))
+
+
+def _host(scope):
+    """The Host the request was made to, without a port."""
+    return (_header(scope, b"host") or "").lower().split(":")[0]
+
+
+class WidgetHostOnly:
+    """On the widget's own subdomain (config.WIDGET_URL, e.g. agent.reyoz.com) only the widget is served: widget.js,
+    widget-call.js, its API and live calls (/api/widget/...), the audio and logos it plays and shows (/media/...) and
+    /health. Its home page goes to the website; anything else there is not found. The website, dashboard, admin,
+    billing and phone webhooks stay on the app's own address."""
+    ALLOWED = ("/api/widget/", "/media/")
+    FILES = ("/widget.js", "/widget-call.js", "/health")
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+        widget_host = (urlparse(config.WIDGET_URL).hostname or "").lower()
+        if not widget_host or widget_host == security.own_host() or _host(scope) != widget_host:
+            return await self.app(scope, receive, send)
+        path = scope["path"]
+        if path.startswith(self.ALLOWED) or path in self.FILES:
+            return await self.app(scope, receive, send)
+        if scope["type"] == "websocket":
+            return await send({"type": "websocket.close", "code": 1008})
+        if path == "/robots.txt":     # nothing here for search engines
+            body, status, headers = b"User-agent: *\nDisallow: /\n", 200, [(b"content-type", b"text/plain")]
+        elif path == "/" and scope["method"] in ("GET", "HEAD"):
+            body, status, headers = b"", 302, [(b"location", (config.BRAND_URL or config.PUBLIC_URL).encode())]
+        else:
+            body, status = b'{"success":false,"message":"Not found","data":null}', 404
+            headers = [(b"content-type", b"application/json")]
+        await send({"type": "http.response.start", "status": status,
+                    "headers": headers + [(b"content-length", str(len(body)).encode())]})
+        await send({"type": "http.response.body", "body": body})
+
 # /pay: the admin policy plus Paddle.js and its checkout frame
 _PAY_CSP = ("default-src 'self'; script-src 'self' https://cdn.paddle.com https://*.paddle.com; "
             "style-src 'self' 'unsafe-inline' https://*.paddle.com; img-src 'self' data: https://*.paddle.com; "
@@ -144,6 +197,7 @@ class SecurityHeaders:
     def __init__(self, app):
         self.app = app
         self.https = config.PUBLIC_URL.startswith("https://")
+        self.home_csp = _home_csp()
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
@@ -153,7 +207,8 @@ class SecurityHeaders:
         if self.https:
             extra.append((b"strict-transport-security", b"max-age=31536000; includeSubDomains"))
         if path == "/" or path.startswith(("/admin", "/platform", "/app/", "/login", "/signup", "/reset", "/dashboard")):
-            extra += [(b"content-security-policy", (_PLATFORM_CSP if path.startswith("/platform") else _ADMIN_CSP).encode()),
+            csp = _PLATFORM_CSP if path.startswith("/platform") else self.home_csp if path == "/" else _ADMIN_CSP
+            extra += [(b"content-security-policy", csp.encode()),
                       (b"x-frame-options", b"DENY"),
                       (b"permissions-policy", b"microphone=(self), camera=(), geolocation=()")]
             if path != "/":   # the landing page sets its own short public cache (app/api/landing.py)

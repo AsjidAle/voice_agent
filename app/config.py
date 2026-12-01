@@ -14,6 +14,11 @@ MONGO_DB = os.environ.get("MONGO_DB", "voice_agent")
 
 PORT = int(os.environ.get("PORT", "3200"))
 PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://localhost:{PORT}")
+# Where websites load the chat widget from, and where everything it does goes (chat, voice, calls, its audio and logos):
+# its own subdomain (https://agent.reyoz.com), so widget traffic is apart from the website and dashboard. On that
+# address the app answers only the widget's routes (app/middleware.py, WidgetHostOnly). Unset: the app's own address.
+# Snippets installed with the app's address keep working there.
+WIDGET_URL = (os.environ.get("WIDGET_URL") or PUBLIC_URL).strip().rstrip("/")
 
 # Platform brand: shown as "Powered by" in every widget and filled into the legal pages (app/api/pages.py)
 BRAND_NAME = os.environ.get("BRAND_NAME", "Reyoz")

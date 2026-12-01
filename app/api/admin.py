@@ -344,7 +344,7 @@ def versions(tenant=Depends(tenant_for_admin)):
 
 @router.get("/api/admin/install")
 def install(tenant=Depends(tenant_for_admin)):
-    snippet = (f'<script src="{config.PUBLIC_URL}/widget.js" '
+    snippet = (f'<script src="{config.WIDGET_URL}/widget.js" '
                f'data-agent="{tenant["public_key"]}" async></script>')
     if not tenant.get("verify_token"):     # businesses made without one (the demo): give them one now, once
         tenant["verify_token"] = new_verify_token()

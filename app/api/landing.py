@@ -131,11 +131,17 @@ def _widget_version():
         return 0
 
 
+def _widget_src():
+    """The widget's address as shown to visitors in the install example: the widget's own address when it's public."""
+    return f"{config.WIDGET_URL if config.WIDGET_URL.startswith('https://') else config.BRAND_URL}/widget.js"
+
+
 def _widget_tag(key, ping=True):
-    """The install snippet, from our own address (the same file as https://reyoz.com/widget.js there). ping=False:
-    don't record an install (the demo's)."""
-    return (f'<script src="/widget.js?v={_widget_version()}" data-agent="{e(key)}"{"" if ping else " data-no-ping"} async>'
-            '</script>')
+    """The install snippet, as businesses get it: from the widget's own address when it has one
+    (https://agent.reyoz.com/widget.js), else from ours. ping=False: don't record an install (the demo's)."""
+    base = config.WIDGET_URL if config.WIDGET_URL != config.PUBLIC_URL.rstrip("/") else ""
+    return (f'<script src="{base}/widget.js?v={_widget_version()}" data-agent="{e(key)}"{"" if ping else " data-no-ping"}'
+            ' async></script>')
 
 
 def site_widget():
@@ -1988,7 +1994,7 @@ def _render_home(currency, snap):
     <div class="setup panel" data-step="2" aria-hidden="true"><div class="edge" data-n="3" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="su-h"><b>Add it to your website</b><span class="stn"><b>3</b>/3</span></div>
       <div class="ad-tabs"><span class="on">WordPress</span><span>Wix</span><span>Squarespace</span><span>Any other site</span></div>
-      <div class="ad-code"><code>&lt;script src="https://reyoz.com/widget.js" data-agent="{sample_key}" async&gt;&lt;/script&gt;</code><em>Copy</em></div>
+      <div class="ad-code"><code>&lt;script src="{e(_widget_src())}" data-agent="{sample_key}" async&gt;&lt;/script&gt;</code><em>Copy</em></div>
       <div class="ad-send">{_icon('chat', 14)} Or email it to whoever looks after your website</div>
       <div class="ad-site">
         <div class="ad-bar"><i></i><i></i><i></i><span>{sample_site}</span></div>
