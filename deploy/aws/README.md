@@ -1,5 +1,9 @@
 # Moving Reyoz from Render to AWS
 
+> **Production moved to Hetzner on 2 Dec 2026** (the AWS account was put on hold): see
+> [../hetzner/README.md](../hetzner/README.md). This folder's compose file, `bootstrap.sh`, `deploy.sh` and
+> `server-deploy.sh` are still what runs there; the AWS-only parts below are kept for reference.
+
 Plan and runbook. One EC2 server runs the whole product (app, database, local AI model, voice) with plain Docker
 Compose, so nothing ties it to AWS: the same files run on any Linux server.
 

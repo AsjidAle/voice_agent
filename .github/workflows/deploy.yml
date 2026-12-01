@@ -1,13 +1,16 @@
-# Deploys reyoz.com (the AWS server). Only by a person pressing "Run workflow": no schedule, never on a push.
+# Deploys reyoz.com (the Hetzner server). Only by a person pressing "Run workflow": no schedule, never on a push.
 #
 #   ref: blank = the latest main; or a commit or tag on main (an older one is a rollback)
 #
 # Only the GitHub users in the DEPLOYERS repository variable can run it (default: AsjidAle), only from main, after
-# typing "deploy production" and saying why. The CI checks run first. AWS access is a short-lived role that trusts
-# this repository's `production` environment and nothing else (deploy/aws/setup-github-deploy.sh): no AWS keys are
-# stored in GitHub. The release goes to a private S3 bucket and AWS Systems Manager runs
-# deploy/aws/server-deploy.sh on the server, which switches to it and goes back to the release that ran before by
-# itself if the app doesn't come up healthy. Plan and runbook: deploy/aws/README.md.
+# typing "deploy production" and saying why. The CI checks run first. The release is copied to the server over SSH
+# and deploy/aws/server-deploy.sh switches to it, going back to the release that ran before by itself if the app
+# doesn't come up healthy. SSH on the server is closed to the internet: the job opens port 22 in the Hetzner firewall
+# for this runner's address only, and closes it again at the end, whatever happened. Runbook: deploy/hetzner/README.md.
+#
+# Secrets, in the `production` environment (Settings > Environments > production):
+#   DEPLOY_SSH_KEY   the private key of ~/.ssh/reyoz-github-deploy (its public half is on the server)
+#   HCLOUD_TOKEN     a Hetzner API token (Read & Write) made for GitHub only, to open and close the SSH rule
 name: deploy
 run-name: "production ${{ inputs.ref || 'main' }} by ${{ github.triggering_actor }}: ${{ inputs.reason }}"
 
@@ -32,10 +35,10 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  AWS_REGION: us-east-1
-  DEPLOY_ROLE_ARN: arn:aws:iam::301797307205:role/reyoz-github-deploy
-  BUCKET: reyoz-deploy-301797307205
-  INSTANCE_ID: i-025657a279a243d65
+  SERVER: 5.222.57.77
+  # the server's SSH host key (ssh-keyscan -t ed25519 5.222.57.77): a different key means a different machine, so stop
+  SERVER_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCE3xLrAKxLZLmhd/2kwCyTad72hQ3ytOyLX+RnY9om
+  FIREWALL_ID: "12223191"      # Hetzner firewall reyoz-web
   SITE: https://reyoz.com
 
 jobs:
@@ -73,9 +76,8 @@ jobs:
     environment: production
     permissions:
       contents: read
-      id-token: write          # the short-lived AWS role
     steps:
-      - name: who (again, in the job that holds the AWS role, so a re-run by someone else is refused too)
+      - name: who (again, in the job that holds the secrets, so a re-run by someone else is refused too)
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -90,6 +92,7 @@ jobs:
           grep -qixF -- "${ACTOR}" <<< "${list}" || fail "${ACTOR} may not deploy production"
           grep -qixF -- "${TRIGGERING_ACTOR}" <<< "${list}" || fail "${TRIGGERING_ACTOR} may not deploy production"
           [ "${CONFIRM}" = "deploy production" ] || fail "confirm must be exactly: deploy production"
+          [[ "${TRIGGERING_ACTOR}" =~ ^[A-Za-z0-9-]+$ ]] || fail "unexpected user name"
 
       - uses: actions/checkout@v4
         with:
@@ -116,60 +119,56 @@ jobs:
           SHA: ${{ steps.commit.outputs.sha }}
         run: git archive --format=tar.gz -o release.tar.gz "${SHA}" -- . ':!audit' ':!dist'
 
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ env.DEPLOY_ROLE_ARN }}
-          role-session-name: deploy-${{ github.run_id }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: upload the release
-        id: upload
+      - name: open SSH on the server for this runner only
         env:
-          SHA: ${{ steps.commit.outputs.sha }}
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
         run: |
           set -euo pipefail
-          aws s3 cp release.tar.gz "s3://${BUCKET}/releases/${SHA}.tar.gz" --only-show-errors
-          url="$(aws s3 presign "s3://${BUCKET}/releases/${SHA}.tar.gz" --expires-in 1800)"
-          echo "::add-mask::${url}"
-          echo "url=${url}" >> "${GITHUB_OUTPUT}"
+          [ -n "${HCLOUD_TOKEN}" ] || { echo "::error::the HCLOUD_TOKEN secret isn't set"; exit 1; }
+          ip="$(curl -fsS --retry 3 https://api.ipify.org)"
+          [[ "${ip}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no IPv4 address for this runner"; exit 1; }
+          echo "runner ${ip}"
+          api() { curl -fsS --retry 3 -H "Authorization: Bearer ${HCLOUD_TOKEN}" -H "Content-Type: application/json" "$@"; }
+          rules="$(api "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}" \
+                   | jq --arg ip "${ip}/32" '[.firewall.rules[] | select(.description != "github-deploy")]
+                        + [{direction: "in", protocol: "tcp", port: "22", source_ips: [$ip], description: "github-deploy"}]')"
+          actions="$(api -X POST "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}/actions/set_rules" \
+                     -d "$(jq -nc --argjson r "${rules}" '{rules: $r}')" | jq -r '.actions[].id')"
+          for a in ${actions}; do          # wait until the rule is on the server
+            for _ in $(seq 1 30); do
+              [ "$(api "https://api.hetzner.cloud/v1/actions/${a}" | jq -r .action.status)" = success ] && break
+              sleep 2
+            done
+          done
 
-      - name: switch the server to it (AWS Systems Manager runs deploy/aws/server-deploy.sh)
+      - name: SSH key and the server's identity
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "${DEPLOY_SSH_KEY}" ] || { echo "::error::the DEPLOY_SSH_KEY secret isn't set"; exit 1; }
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
+          echo "${SERVER} ${SERVER_HOST_KEY}" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' \
+            "${SERVER}" > ~/.ssh/config
+
+      - name: switch the server to it (deploy/aws/server-deploy.sh, with rollback)
         env:
           SHA: ${{ steps.commit.outputs.sha }}
-          URL: ${{ steps.upload.outputs.url }}
           ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
-          # The server runs this with sh: plain POSIX shell until server-deploy.sh (bash) takes over.
-          # Literal paths, and the URL base64-encoded (no quoting to get wrong); the sha is checked first.
           [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit sha: ${SHA}"; exit 1; }
-          d="/srv/reyoz/releases/${SHA}"
-          cmds="$(jq -nc --arg d "${d}" --arg sha "${SHA}" --arg url "${URL}" --arg by "${ACTOR}" '[
-            "set -eu",
-            "mkdir -p /srv/reyoz/releases",
-            ("if [ ! -d " + $d + " ]; then rm -rf " + $d + ".tmp; mkdir -p " + $d + ".tmp; "
-              + "curl -fsS --retry 3 --max-time 300 -o " + $d + ".tgz \"$(echo " + ($url | @base64) + " | base64 -d)\"; "
-              + "tar -xzf " + $d + ".tgz -C " + $d + ".tmp; rm -f " + $d + ".tgz; mv " + $d + ".tmp " + $d + "; fi"),
-            ("DEPLOYED_BY=" + $by + " bash " + $d + "/deploy/aws/server-deploy.sh " + $sha)
-          ]')"
-          id="$(aws ssm send-command --instance-ids "${INSTANCE_ID}" --document-name AWS-RunShellScript \
-                --comment "deploy ${SHA:0:12} by ${ACTOR}" --timeout-seconds 600 \
-                --parameters "$(jq -nc --argjson c "${cmds}" '{commands: $c, executionTimeout: ["1800"]}')" \
-                --query Command.CommandId --output text)"
-          echo "Systems Manager command ${id}"
-          status=Pending
-          for _ in $(seq 1 180); do
-            sleep 10
-            status="$(aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
-                      --query Status --output text 2> /dev/null || echo Pending)"
-            case "${status}" in Success|Failed|Cancelled|TimedOut) break ;; esac
-          done
-          echo "----- on the server -----"
-          aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
-            --query StandardOutputContent --output text || true
-          aws ssm get-command-invocation --command-id "${id}" --instance-id "${INSTANCE_ID}" \
-            --query StandardErrorContent --output text | tail -n 30 || true
-          [ "${status}" = Success ] || { echo "::error::deploy on the server: ${status}"; exit 1; }
+          scp -q release.tar.gz "server:/tmp/reyoz-${SHA}.tgz"
+          ssh server "sudo bash -s" <<EOF
+          set -eu
+          d=/srv/reyoz/releases/${SHA}
+          mkdir -p /srv/reyoz/releases
+          if [ ! -d \$d ]; then rm -rf \$d.tmp; mkdir -p \$d.tmp; tar -xzf /tmp/reyoz-${SHA}.tgz -C \$d.tmp; mv \$d.tmp \$d; fi
+          rm -f /tmp/reyoz-${SHA}.tgz
+          DEPLOYED_BY=${ACTOR} bash \$d/deploy/aws/server-deploy.sh ${SHA}
+          EOF
 
       - name: reyoz.com answers
         env:
@@ -186,3 +185,18 @@ jobs:
           done
           echo "::error::${SITE}/health doesn't answer"
           exit 1
+
+      - name: close SSH again (always, even when something above failed)
+        if: always()
+        env:
+          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
+        run: |
+          set -uo pipefail
+          rm -f ~/.ssh/deploy
+          [ -n "${HCLOUD_TOKEN}" ] || exit 0
+          api() { curl -fsS --retry 3 -H "Authorization: Bearer ${HCLOUD_TOKEN}" -H "Content-Type: application/json" "$@"; }
+          rules="$(api "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}" \
+                   | jq '[.firewall.rules[] | select(.description != "github-deploy")]')" || exit 1
+          api -X POST "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}/actions/set_rules" \
+              -d "$(jq -nc --argjson r "${rules}" '{rules: $r}')" > /dev/null
+          echo "SSH closed to the runner"

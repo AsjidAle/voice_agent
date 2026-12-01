@@ -7,7 +7,11 @@ export DEBIAN_FRONTEND=noninteractive
 HOME_DIR=/srv/reyoz
 
 # 1. The data disk (the EBS volume that outlives the server), found by its label, formatted on first boot only.
-if ! blkid -L reyoz-data >/dev/null 2>&1; then
+#    REYOZ_DATA_DISK=0: no separate disk, the data stays on the server's own disk (Hetzner: its daily backups cover
+#    the server's disk, not attached volumes).
+if [ "${REYOZ_DATA_DISK:-1}" = 0 ]; then
+  mkdir -p "$HOME_DIR"
+elif ! blkid -L reyoz-data >/dev/null 2>&1; then
   ROOT_DISK=/dev/$(lsblk -no PKNAME "$(findmnt -no SOURCE /)")
   DATA_DISK=""
   for d in $(lsblk -dpno NAME,TYPE | awk '$2=="disk"{print $1}'); do
@@ -18,8 +22,10 @@ if ! blkid -L reyoz-data >/dev/null 2>&1; then
   mkfs.ext4 -L reyoz-data "$DATA_DISK"
 fi
 mkdir -p "$HOME_DIR"
-grep -q "LABEL=reyoz-data" /etc/fstab || echo "LABEL=reyoz-data $HOME_DIR ext4 defaults,nofail,noatime 0 2" >> /etc/fstab
-mount -a
+if [ "${REYOZ_DATA_DISK:-1}" != 0 ]; then
+  grep -q "LABEL=reyoz-data" /etc/fstab || echo "LABEL=reyoz-data $HOME_DIR ext4 defaults,nofail,noatime 0 2" >> /etc/fstab
+  mount -a
+fi
 
 # 2. Swap on the root disk, so a memory spike slows the server down instead of killing a process.
 if [ ! -f /swapfile ]; then

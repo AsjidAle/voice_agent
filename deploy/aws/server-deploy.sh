@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Runs ON THE SERVER, as root, for each deploy from GitHub Actions (.github/workflows/deploy.yml sends it through AWS
-# Systems Manager). Puts one release in place and restarts the stack; if the app doesn't come up healthy, it goes back
-# to the release that ran before.
+# Runs ON THE SERVER, as root, for each deploy from GitHub Actions (.github/workflows/deploy.yml runs it over SSH on
+# the Hetzner server; on AWS it went through Systems Manager). Puts one release in place and restarts the stack; if
+# the app doesn't come up healthy, it goes back to the release that ran before.
 #
 #   server-deploy.sh <commit sha> [https URL of the release .tar.gz]
 # The workflow unpacks the release into /srv/reyoz/releases/<sha> first and runs this script from there, so each
