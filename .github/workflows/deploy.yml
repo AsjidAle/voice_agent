@@ -3,14 +3,17 @@
 #   ref: blank = the latest main; or a commit or tag on main (an older one is a rollback)
 #
 # Only the GitHub users in the DEPLOYERS repository variable can run it (default: AsjidAle), only from main, after
-# typing "deploy production" and saying why. The CI checks run first. The release is copied to the server over SSH
-# and deploy/aws/server-deploy.sh switches to it, going back to the release that ran before by itself if the app
-# doesn't come up healthy. SSH on the server is closed to the internet: the job opens port 22 in the Hetzner firewall
-# for this runner's address only, and closes it again at the end, whatever happened. Runbook: deploy/hetzner/README.md.
+# typing "deploy production" and saying why. The CI checks run first. Then the job joins the private Tailscale network
+# for this run only (GitHub proves the repository and environment to Tailscale: no Tailscale secret is stored here)
+# and asks the server, over SSH, to deploy one commit. The server's `deploy` login can do nothing else: the server
+# fetches that commit from GitHub itself, checks it's on main, and deploy/aws/server-deploy.sh switches to it (going
+# back to the release before if the app isn't healthy). SSH isn't open to the internet for this; no cloud keys are
+# held here. Runbook: deploy/hetzner/README.md.
 #
-# Secrets, in the `production` environment (Settings > Environments > production):
-#   DEPLOY_SSH_KEY   the private key of ~/.ssh/reyoz-github-deploy (its public half is on the server)
-#   HCLOUD_TOKEN     a Hetzner API token (Read & Write) made for GitHub only, to open and close the SSH rule
+# In the `production` environment (Settings > Environments > production):
+#   secret   DEPLOY_SSH_KEY    the private key of ~/.ssh/reyoz-gh-deploy (the server lets it run only "deploy <sha>")
+#   variable TS_CLIENT_ID      the Tailscale trust credential's client ID (not a secret)
+#   variable TS_AUDIENCE       the Tailscale trust credential's audience (not a secret)
 name: deploy
 run-name: "production ${{ inputs.ref || 'main' }} by ${{ github.triggering_actor }}: ${{ inputs.reason }}"
 
@@ -35,10 +38,9 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  SERVER: 5.222.57.77
+  SERVER: 100.84.139.39          # the server's Tailscale address (100.x.y.z), from `tailscale ip -4` on it
   # the server's SSH host key (ssh-keyscan -t ed25519 5.222.57.77): a different key means a different machine, so stop
   SERVER_HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJCE3xLrAKxLZLmhd/2kwCyTad72hQ3ytOyLX+RnY9om
-  FIREWALL_ID: "12223191"      # Hetzner firewall reyoz-web
   SITE: https://reyoz.com
 
 jobs:
@@ -76,6 +78,7 @@ jobs:
     environment: production
     permissions:
       contents: read
+      id-token: write          # proves this repository and environment to Tailscale
     steps:
       - name: who (again, in the job that holds the secrets, so a re-run by someone else is refused too)
         env:
@@ -114,32 +117,12 @@ jobs:
             git log -1 --format='%s (%an, %ad)' --date=short "${sha}"
           } >> "${GITHUB_STEP_SUMMARY}"
 
-      - name: package it
-        env:
-          SHA: ${{ steps.commit.outputs.sha }}
-        run: git archive --format=tar.gz -o release.tar.gz "${SHA}" -- . ':!audit' ':!dist'
-
-      - name: open SSH on the server for this runner only
-        env:
-          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
-        run: |
-          set -euo pipefail
-          [ -n "${HCLOUD_TOKEN}" ] || { echo "::error::the HCLOUD_TOKEN secret isn't set"; exit 1; }
-          ip="$(curl -fsS --retry 3 https://api.ipify.org)"
-          [[ "${ip}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no IPv4 address for this runner"; exit 1; }
-          echo "runner ${ip}"
-          api() { curl -fsS --retry 3 -H "Authorization: Bearer ${HCLOUD_TOKEN}" -H "Content-Type: application/json" "$@"; }
-          rules="$(api "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}" \
-                   | jq --arg ip "${ip}/32" '[.firewall.rules[] | select(.description != "github-deploy")]
-                        + [{direction: "in", protocol: "tcp", port: "22", source_ips: [$ip], description: "github-deploy"}]')"
-          actions="$(api -X POST "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}/actions/set_rules" \
-                     -d "$(jq -nc --argjson r "${rules}" '{rules: $r}')" | jq -r '.actions[].id')"
-          for a in ${actions}; do          # wait until the rule is on the server
-            for _ in $(seq 1 30); do
-              [ "$(api "https://api.hetzner.cloud/v1/actions/${a}" | jq -r .action.status)" = success ] && break
-              sleep 2
-            done
-          done
+      - name: join the private network (this run only)
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c   # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:ci
 
       - name: SSH key and the server's identity
         env:
@@ -147,28 +130,21 @@ jobs:
         run: |
           set -euo pipefail
           [ -n "${DEPLOY_SSH_KEY}" ] || { echo "::error::the DEPLOY_SSH_KEY secret isn't set"; exit 1; }
+          [[ "${SERVER}" =~ ^100\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::SERVER isn't a Tailscale address"; exit 1; }
           install -d -m 700 ~/.ssh
           printf '%s\n' "${DEPLOY_SSH_KEY}" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
           echo "${SERVER} ${SERVER_HOST_KEY}" > ~/.ssh/known_hosts
-          printf 'Host server\n  HostName %s\n  User ubuntu\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 20\n  ServerAliveInterval 30\n' \
+          printf 'Host server\n  HostName %s\n  User deploy\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n  StrictHostKeyChecking yes\n  ConnectTimeout 30\n  ServerAliveInterval 30\n' \
             "${SERVER}" > ~/.ssh/config
 
-      - name: switch the server to it (deploy/aws/server-deploy.sh, with rollback)
+      - name: the server fetches the commit from GitHub, checks it's on main, and switches to it (with rollback)
         env:
           SHA: ${{ steps.commit.outputs.sha }}
           ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
           [[ "${SHA}" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::not a commit sha: ${SHA}"; exit 1; }
-          scp -q release.tar.gz "server:/tmp/reyoz-${SHA}.tgz"
-          ssh server "sudo bash -s" <<EOF
-          set -eu
-          d=/srv/reyoz/releases/${SHA}
-          mkdir -p /srv/reyoz/releases
-          if [ ! -d \$d ]; then rm -rf \$d.tmp; mkdir -p \$d.tmp; tar -xzf /tmp/reyoz-${SHA}.tgz -C \$d.tmp; mv \$d.tmp \$d; fi
-          rm -f /tmp/reyoz-${SHA}.tgz
-          DEPLOYED_BY=${ACTOR} bash \$d/deploy/aws/server-deploy.sh ${SHA}
-          EOF
+          ssh server "deploy ${SHA} ${ACTOR}"
 
       - name: reyoz.com answers
         env:
@@ -186,17 +162,6 @@ jobs:
           echo "::error::${SITE}/health doesn't answer"
           exit 1
 
-      - name: close SSH again (always, even when something above failed)
+      - name: forget the key
         if: always()
-        env:
-          HCLOUD_TOKEN: ${{ secrets.HCLOUD_TOKEN }}
-        run: |
-          set -uo pipefail
-          rm -f ~/.ssh/deploy
-          [ -n "${HCLOUD_TOKEN}" ] || exit 0
-          api() { curl -fsS --retry 3 -H "Authorization: Bearer ${HCLOUD_TOKEN}" -H "Content-Type: application/json" "$@"; }
-          rules="$(api "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}" \
-                   | jq '[.firewall.rules[] | select(.description != "github-deploy")]')" || exit 1
-          api -X POST "https://api.hetzner.cloud/v1/firewalls/${FIREWALL_ID}/actions/set_rules" \
-              -d "$(jq -nc --argjson r "${rules}" '{rules: $r}')" > /dev/null
-          echo "SSH closed to the runner"
+        run: rm -f ~/.ssh/deploy
