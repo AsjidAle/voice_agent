@@ -376,8 +376,10 @@
   // ---------- routing ----------
   var routes = {
     start: viewStart, overview: viewOverview, progress: function () { location.replace("#/overview"); }, profile: viewProfile, answers: viewAnswers,
-    unanswered: viewUnanswered, leads: viewLeads, conversations: viewConversations,
-    forwarding: viewForwarding, install: viewInstall, branding: viewBranding, test: viewTest, calendar: viewCalendar, calls: viewCalls, security: viewSecurity,
+    unanswered: function () { location.replace("#/overview"); }, leads: viewLeads, conversations: viewConversations,
+    forwarding: viewForwarding, widget: viewWidget, test: viewTest, calendar: viewCalendar, calls: viewCalls,
+    install: function () { location.replace("#/widget/install"); }, branding: function () { location.replace("#/widget/branding"); },
+    security: function () { location.replace("#/widget/security"); },
     voice: function () { location.replace("#/assistant/voice"); },
     settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions,
     assistant: viewAssistant, facts: function () { location.replace("#/profile/facts"); },
@@ -443,7 +445,7 @@
     } else (routes[name] || viewOverview)(parts.slice(1));
     main.focus({ preventScroll: true });
   }
-  var OWNER_ONLY = { phone: "Phone number", team: "Team", billing: "Plan & billing", referrals: "Refer a business", security: "Security" };
+  var OWNER_ONLY = { phone: "Phone number", team: "Team", billing: "Plan & billing", referrals: "Refer a business" };
   window.addEventListener("hashchange", route);
   var lastWaiting = null;
   setInterval(function () {
@@ -585,6 +587,29 @@
     cleanups.push(function () { main.classList.remove("asst-page"); });
     inTab = true;
     try { (tab === "voice" ? viewVoice : viewIdentity)(); } finally { inTab = false; }
+  }
+
+  /** Website widget: putting it on the website (Install), how it looks (Branding) and where and how much it can be
+   *  used (Security, owner only), as three tabs of one screen. */
+  var WIDGET_TABS = [["install", "Install", viewInstall], ["branding", "Branding", viewBranding], ["security", "Security", viewSecurity]];
+  function viewWidget(args) {
+    var owner = !me || !me.role || me.role === "owner";
+    var tabs = WIDGET_TABS.filter(function (t) { return owner || t[0] !== "security"; });
+    var want = (args || [])[0], tab = WIDGET_TABS.filter(function (t) { return t[0] === want; })[0] || tabs[0];
+    main.appendChild(h("div.asst-head",
+      h("h1", "Website widget"), h("p.muted", "Put the chat on your website, make it look like your business, and choose where and how much it can be used.")));
+    main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Website widget" }, tabs.map(function (t) {
+      return h("button", { type: "button", role: "tab", "aria-selected": String(t === tab),
+        onclick: function () { if (t !== tab) location.hash = "#/widget/" + t[0]; } }, t[1]);
+    })));
+    main.classList.add("asst-page", "widget-page");
+    cleanups.push(function () { main.classList.remove("asst-page", "widget-page"); });
+    if (tabs.indexOf(tab) === -1) {
+      main.appendChild(h("div.card", emptyState("lock", "Only the owner can see this", "Ask the business owner if you need something changed here.")));
+      return;
+    }
+    inTab = true;
+    try { tab[2](); } finally { inTab = false; }
   }
 
   // ---------- Start: log in / create an account ----------
@@ -1037,6 +1062,7 @@
 
   // ---------- Icons (stroke, 24px grid) ----------
   var ICONS = {
+    mail: "M4 6.5A1.5 1.5 0 0 1 5.5 5h13A1.5 1.5 0 0 1 20 6.5v11a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5zM4.5 6.5l7.5 6 7.5-6",
     pin: "M12 21s-6.5-5.7-6.5-11a6.5 6.5 0 0 1 13 0c0 5.3-6.5 11-6.5 11zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
     hash: "M5 9h14M5 15h14M10 3 8 21M16 3l-2 18",
     up: "M6 15l6-6 6 6",
@@ -1341,7 +1367,7 @@
       ["Leads captured", k.leads, "lead", "#/leads"],
       ["Calls answered", k.calls, "phone", "#/calls", k.call_minutes.value + " min talked"],
       ["Bookings", k.bookings, "cal", "#/calendar"],
-      ["Answered by AI", k.answer_rate, "spark", "#/unanswered",
+      ["Answered by AI", k.answer_rate, "spark", "#/answers",
         k.answer_rate.replies ? k.answer_rate.replies + " replies" : "No replies yet", true],
       ["Emergencies", k.emergencies, "alert", "#/leads"]
     ];
@@ -1372,9 +1398,9 @@
             h("span.muted.small.nowrap", a.live ? h("span.badge.ok", "Live") : ago(a.at))));
         })) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
 
-    // knowledge + questions to answer
+    // what it knows
     var kn = d.knowledge;
-    box.appendChild(h("div.ov-grid.even",
+    box.appendChild(
       h("section.card", { "aria-labelledby": "kn-h" },
         h("div.card-head", h("h2", { id: "kn-h" }, "What your assistant knows"),
           h("span.kb " + (kn.kb_version ? "live" : "draft"), kn.kb_version ? "Live" : "Draft")),
@@ -1384,12 +1410,7 @@
           })),
         h("p.muted.small", { style: "margin:12px 0 0" },
           crawl && crawl.finished_at ? "Website last read " + ago(crawl.finished_at) + ". " : "",
-          h("a", { href: "#/overview" }, "Read it again"))),
-      h("section.card", { "aria-labelledby": "uq-h" },
-        h("div.card-head", h("h2", { id: "uq-h" }, "Questions it couldn't answer"), h("a.small", { href: "#/unanswered" }, "Answer them")),
-        d.unanswered.length ? h("ul.qlist", d.unanswered.map(function (q) {
-          return h("li", h("span.grow", "“" + q.question + "”"), h("span.badge", q.count + "×"));
-        })) : h("p.muted.small", "Nothing waiting. When a customer asks something it doesn't know, it lands here so you can add the answer."))));
+          h("a", { href: "#/overview" }, "Read it again"))));
     if (web && !webFirst) box.appendChild(web);
   }
 
@@ -2132,16 +2153,26 @@
     return form;
   }
 
-  // ---------- Inbox building blocks (leads, calls, conversations, unanswered) ----------
+  // ---------- Inbox building blocks (leads, calls, conversations) ----------
   function initials(name) {
     var p = String(name || "").trim().split(/\s+/).filter(Boolean);
     return p.length ? (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : "")).toUpperCase() : "";
   }
-  /** Their initials, or a profile icon when we don't have a name (an unknown caller, an unnamed lead). cls: "lg" */
+  /** A detail the customer actually gave: "" for the placeholders the assistant saves ("not given", "not sure"). */
+  function given(v) {
+    v = String(v == null ? "" : v).trim();
+    return /^(not (given|sure|provided)|unknown|none|n\/?a|-+|—)$/i.test(v) ? "" : v;
+  }
+  var AV_HUES = [214, 262, 330, 12, 32, 152, 178, 196];
+  /** A profile badge like the account one: their initials on a colour of their own (the same name, the same
+   * colour), or a profile icon when we don't have a name (an unknown caller, an unnamed lead). cls: "lg" */
   function avatarEl(name, cls) {
-    var txt = initials(name);
-    return h("span.av" + (cls ? "." + cls : "") + (txt ? "" : ".anon"), { "aria-hidden": "true" },
-      txt || icon("person", cls === "lg" ? 24 : 18));
+    name = given(name);
+    var txt = initials(name), hash = 0;
+    for (var i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+    return h("span.av" + (cls ? "." + cls : "") + (txt ? "" : ".anon"),
+      { "aria-hidden": "true", style: txt ? "--av: hsl(" + AV_HUES[hash % AV_HUES.length] + " 62% 52%)" : null },
+      txt || icon("person", cls === "lg" ? 22 : 17));
   }
   var CHANNEL = { chat: ["Chat", "chat"], voice: ["Voice", "wave"], web_call: ["Website call", "phone"], phone: ["Phone call", "phone"], phone_bridge: ["Call back", "phone"] };
   function channelEl(ch) {
@@ -2266,7 +2297,7 @@
     return skWrap(h("div.lb", Object.keys(LEAD_STATUS).map(function (k, i) {
       var cards = [];
       for (var j = 0; j < (i < 2 ? 3 - i : 1); j++) cards.push(h("div.lb-card",
-        h("div.lb-top", sk("34px", 34, "round"), skLines("90px", "70px")),
+        h("div.lb-top", sk("34px", 34, "sq"), skLines("90px", "70px")),
         h("p.lb-job", sk("100%", 11), sk("70%", 11)),
         h("div.lb-meta", sk("60px", 18), sk("44px", 10))));
       return h("section.lb-col", h("header.lb-head", h("span.status-pill." + LEAD_STATUS[k][1], LEAD_STATUS[k][0]), sk("22px", 16)), h("div.lb-list", cards));
@@ -2301,11 +2332,7 @@
       h("div.ov-grid",
         card("Conversations per day", "55%", h("div.sk-chart", bars)),
         card("Recent activity", null, h("ul.feed", feed))),
-      h("div.ov-grid.even",
-        card("What your assistant knows", null, h("div.mini-stats", [0, 1, 2].map(function () { return h("div", sk("36px", 20), h("div.sk-sub", sk("70%", 10))); }))),
-        card("Questions it couldn't answer", null, h("ul.qlist", [0, 1, 2].map(function (i) {
-          return h("li", h("span.grow", sk(["80%", "62%", "70%"][i], 11)), sk("26px", 16));
-        }))))));
+      card("What your assistant knows", null, h("div.mini-stats", [0, 1, 2].map(function () { return h("div", sk("36px", 20), h("div.sk-sub", sk("70%", 10))); })))));
   }
   function skProfile() {
     function card(titleW, nFields) {
@@ -2594,101 +2621,6 @@
   /** Shows a skeleton in box while loading, announced once to screen readers. */
   function skFill(box, el) { clear(box).appendChild(h("div", { role: "status", "aria-label": "Loading" }, el)); return box; }
 
-  // ---------- Unanswered ----------
-  function viewUnanswered() {
-    var status = "open", query = "", sort = "count", selected = {}, data = { unanswered: [], counts: {} };
-    var tabsBox = h("div"), listBox = h("div"), bulk = h("div.bulk", { hidden: true });
-    var sortSel = h("select", { "aria-label": "Sort", onchange: function () { sort = sortSel.value; draw(); } },
-      h("option", { value: "count" }, "Most asked"), h("option", { value: "recent" }, "Newest first"));
-    main.appendChild(h("div",
-      header("Unanswered questions", "Questions your assistant couldn't answer. Answer once and it knows from then on."),
-      h("div.card.table-card",
-        h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search questions", function (q) { query = q; draw(); }), h("div.tb-select", sortSel))),
-        bulk, listBox)));
-
-    function load() {
-      api("GET", "/api/admin/unanswered?status=" + status).then(function (d) { data = d; selected = {}; draw(); refreshMe().catch(function () {}); }).catch(fail);
-    }
-    function draw() {
-      var c = data.counts || {};
-      clear(tabsBox).appendChild(filterTabs([["open", "Open", c.open || 0], ["answered", "Answered", c.answered || 0], ["dismissed", "Dismissed", c.dismissed || 0]],
-        status, function (s) { status = s; load(); }));
-      var items = data.unanswered.filter(function (u) { return !query || u.question.toLowerCase().indexOf(query) !== -1 || (u.answer || "").toLowerCase().indexOf(query) !== -1; });
-      items.sort(sort === "count" ? function (a, b) { return (b.count || 1) - (a.count || 1) || (b.last_at > a.last_at ? 1 : -1); }
-        : function (a, b) { return b.last_at > a.last_at ? 1 : -1; });
-      clear(listBox);
-      drawBulk();
-      if (!items.length) {
-        listBox.appendChild(status === "open" && !query
-          ? emptyState("check", "All caught up", "When a customer asks something your assistant doesn't know, it lands here so you can add the answer.")
-          : emptyState("search", query ? "No matches" : "Nothing here", query ? "Try a different search." : "Nothing in this list yet."));
-        return;
-      }
-      if (status === "open") {
-        var all = h("input", { type: "checkbox", "aria-label": "Select all", checked: items.every(function (u) { return selected[u._id]; }), onchange: function () {
-          items.forEach(function (u) { if (all.checked) selected[u._id] = true; else delete selected[u._id]; }); draw();
-        } });
-        listBox.appendChild(h("div.uq-head", all, h("span.small.muted", items.length + " question" + (items.length > 1 ? "s" : "") + " waiting")));
-      }
-      listBox.appendChild(h("ul.uq-list", items.map(row)));
-    }
-    function drawBulk() {
-      var ids = Object.keys(selected);
-      bulk.hidden = !ids.length || status !== "open";
-      clear(bulk).appendChild(h("div.row", h("b.small", ids.length + " selected"), h("span.grow"),
-        h("button.btn.sm.ghost", { type: "button", onclick: function () { selected = {}; draw(); } }, "Clear"),
-        h("button.btn.sm", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/unanswered/dismiss", { ids: ids }).then(function (r) { toast(r.dismissed + " dismissed"); load(); }));
-        } }, "Dismiss selected")));
-    }
-    function row(u) {
-      var composer = h("div.uq-compose", { hidden: true });
-      var actions = h("div.uq-actions");
-      var conv = (u.conversation_ids || [])[0];
-      if (status === "open") {
-        actions.appendChild(h("button.btn.sm.primary", { type: "button", onclick: function () { openComposer(); } }, icon("edit", 14), "Answer"));
-        actions.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/dismiss").then(function () { toast("Dismissed"); load(); }));
-        } }, "Dismiss"));
-      } else {
-        actions.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/unanswered/" + u._id + "/reopen").then(function () { toast("Moved back to Open"); load(); }));
-        } }, "Reopen"));
-      }
-      function openComposer() {
-        var ta = h("textarea", { rows: 3, placeholder: "Write the answer your customers should get…", "aria-label": "Answer" });
-        var alt = h("input", { type: "text", placeholder: "Other ways people ask this (optional, comma separated)", "aria-label": "Other ways to ask" });
-        var save = h("button.btn.primary.sm", { type: "button" }, "Save answer");
-        function submit() {
-          if (!ta.value.trim()) return ta.focus();
-          var extra = alt.value.split(/[,\n]/).map(function (s) { return s.trim(); }).filter(Boolean);
-          busy(save, api("POST", "/api/admin/unanswered/" + u._id + "/answer", { answer: ta.value.trim(), questions: extra.length ? extra : null })
-            .then(function () { toast("Added to your Answer Bank. Publish to make it live."); load(); }));
-        }
-        save.addEventListener("click", submit);
-        ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit(); });
-        clear(composer).appendChild(h("div.stack", ta, alt,
-          h("div.row", h("span.muted.small", "⌘/Ctrl + Enter to save"), h("span.grow"),
-            h("button.btn.sm.ghost", { type: "button", onclick: function () { composer.hidden = true; actions.hidden = false; } }, "Cancel"), save)));
-        composer.hidden = false; actions.hidden = true; ta.focus();
-      }
-      return h("li.uq" + (selected[u._id] ? ".sel" : ""),
-        status === "open" ? h("input", { type: "checkbox", "aria-label": "Select", checked: !!selected[u._id], onchange: function (e) {
-          if (e.target.checked) selected[u._id] = true; else delete selected[u._id]; draw();
-        } }) : h("span.uq-ic", icon(status === "answered" ? "check" : "x", 14)),
-        h("div.grow",
-          h("div.uq-q", "“" + u.question + "”"),
-          h("div.uq-meta",
-            h("span.count-pill" + ((u.count || 1) > 1 ? ".hot" : ""), "Asked " + (u.count || 1) + "×"),
-            h("span", "Last " + ago(u.last_at)),
-            conv ? h("a", { href: "#/conversations/" + conv }, "See conversation") : null),
-          u.answer ? h("div.uq-answer", h("span.muted.small", "Your answer"), h("p", u.answer)) : null,
-          composer),
-        actions);
-    }
-    load();
-  }
-
   // ---------- Leads ----------
   var URGENCY = { emergency: ["Emergency", "bad"], soon: ["Soon", "warn"], planning: ["Planning", "ok"] };
   var LEAD_STATUS = { new: ["New", "info"], contacted: ["Contacted", "warn"], quoted: ["Quoted", "violet"], won: ["Won", "ok"], lost: ["Lost", "muted"] };
@@ -2781,8 +2713,8 @@
         h("tbody", rows.map(function (l) {
           var f = l.fields || {}, u = URGENCY[l.urgency] || ["—", "info"], st = LEAD_STATUS[l.status] || LEAD_STATUS.new;
           return h("tr", { tabindex: "0", onclick: function () { openLead(l); }, onkeydown: function (e) { if (e.key === "Enter") openLead(l); } },
-            h("td", h("div.cell-person", avatarEl(f.name), h("div", h("b", f.name || "Unnamed"),
-              f.phone ? h("a.small", { href: "tel:" + f.phone, onclick: function (e) { e.stopPropagation(); } }, f.phone) : h("span.small.muted", "No phone")))),
+            h("td", h("div.cell-person", avatarEl(f.name), h("div", given(f.name) ? h("b", f.name) : h("b.unnamed", "Name not given"),
+              given(f.phone) ? h("a.small", { href: "tel:" + f.phone, onclick: function (e) { e.stopPropagation(); } }, f.phone) : h("span.small.muted", "No number")))),
             h("td.cell-job", h("div.clamp1", f.job || l.summary || "—"), f.postcode ? h("span.small.muted", f.postcode) : null),
             h("td", h("span.path-pill." + u[1], u[0])),
             h("td", h("span.status-pill." + st[1], st[0])),
@@ -2812,7 +2744,14 @@
           h("header.lb-head", h("span.status-pill." + LEAD_STATUS[k][1], LEAD_STATUS[k][0]), h("span.lb-count", String(items.length))),
           h("div.lb-list", items.length ? items.map(function (l) {
             var f = l.fields || {}, u = URGENCY[l.urgency];
-            var card = h("article.lb-card", { tabindex: "0", draggable: canMove ? "true" : "false",
+            var name = given(f.name), phone = given(f.phone), email = given(f.email), place = given(f.postcode);
+            var src = CHANNEL[l.channel] || [humanise(l.channel || "chat"), "chat"];
+            var contact = phone ? h("a.lb-contact", { href: "tel:" + phone, draggable: "false", title: "Call " + phone,
+                onclick: function (e) { e.stopPropagation(); } }, icon("phone", 12), phone)
+              : email ? h("a.lb-contact", { href: "mailto:" + email, draggable: "false", title: "Email " + email,
+                onclick: function (e) { e.stopPropagation(); } }, icon("mail", 12), email)
+              : h("span.lb-contact.none", icon("phone", 12), f.phone_as_given ? "Number unclear" : "No contact details");
+            var card = h("article.lb-card" + (l.urgency ? ".u-" + l.urgency : ""), { tabindex: "0", draggable: canMove ? "true" : "false",
               title: canMove ? "Drag to another column to change its status" : null,
               ondragstart: function (e) { dragging = l; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l._id); },
               ondragend: function () { dragging = null; card.classList.remove("dragging"); },
@@ -2823,11 +2762,12 @@
                 if (canMove && e.altKey && e.key === "ArrowRight" && i < keys.length - 1) moveLead(l, keys[i + 1]);
                 if (canMove && e.altKey && e.key === "ArrowLeft" && i > 0) moveLead(l, keys[i - 1]);
               } },
-              h("div.lb-top", avatarEl(f.name), h("div.lb-who", h("b", f.name || "Unnamed"),
-                f.phone ? h("a.small", { href: "tel:" + f.phone, draggable: "false", onclick: function (e) { e.stopPropagation(); } }, f.phone) : h("span.small.muted", "No phone"))),
-              h("p.lb-job", f.job || l.summary || "—"),
-              h("div.lb-meta", u ? h("span.path-pill." + u[1], u[0]) : null, channelEl(l.channel),
-                h("span.small.muted", { title: when(l.created_at) }, ago(l.created_at))));
+              h("div.lb-top", avatarEl(name), h("div.lb-who",
+                name ? h("b", name) : h("b.unnamed", "Name not given"), contact)),
+              (f.job || l.summary) ? h("p.lb-job", f.job || l.summary) : null,
+              place ? h("span.lb-place", icon("pin", 12), place) : null,
+              h("div.lb-meta", u ? h("span.path-pill." + u[1], u[0]) : null,
+                h("span.lb-time", { title: src[0] + " · " + when(l.created_at) }, icon(src[1], 13), ago(l.created_at))));
             return card;
           }) : h("p.lb-empty", canMove ? "Drop a lead here" : "None")));
         return col;
@@ -2842,15 +2782,15 @@
         }).catch(fail);
       } }, Object.keys(LEAD_STATUS).map(function (k) { return h("option", { value: k }, LEAD_STATUS[k][0]); }));
       statusSel.value = l.status || "new";
-      var d = drawer(h("div.dr-title", avatarEl(f.name, "lg"), h("div", h("h2", f.name || "Unnamed lead"),
+      var d = drawer(h("div.dr-title", avatarEl(f.name, "lg"), h("div", h("h2", given(f.name) || "Name not given"),
         h("div.row", h("span.path-pill." + u[1], u[0]), channelEl(l.channel), h("span.muted.small", dayAndTime(l.created_at))))), null);
       var body = d.body;
       var quick = h("div.quick",
-        f.phone ? h("a.btn.primary", { href: "tel:" + f.phone }, icon("phone", 15), "Call") : null,
-        f.phone ? h("a.btn", { href: "sms:" + f.phone }, icon("chat", 15), "Text") : null,
-        f.email ? h("a.btn", { href: "mailto:" + f.email }, "Email") : null,
+        given(f.phone) ? h("a.btn.primary", { href: "tel:" + f.phone }, icon("phone", 15), "Call") : null,
+        given(f.phone) ? h("a.btn", { href: "sms:" + f.phone }, icon("chat", 15), "Text") : null,
+        given(f.email) ? h("a.btn", { href: "mailto:" + f.email }, "Email") : null,
         h("button.btn", { type: "button", onclick: function () {
-          var text = [f.name, f.phone, f.email, f.postcode, f.address, f.job].filter(Boolean).join("\n");
+          var text = [f.name, f.phone, f.email, f.postcode, f.address, f.job].map(given).filter(Boolean).join("\n");
           (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast("Details copied"); }, function () { toast("Couldn't copy", true); });
         } }, "Copy details"));
       body.appendChild(h("div.dr-section", h("div.dr-status", h("label.small", "Status"), statusSel), quick));
@@ -4189,7 +4129,7 @@
               text: "The old key stops working straight away, so the chat disappears from your website until you paste the new install code.",
               note: "You'll be taken to Install to copy the new code.",
               action: function () { return api("POST", "/api/admin/keys/rotate-public"); }
-            }).then(function (ok) { if (ok) { toast("New website key made. Copy the new code from Install."); go("install"); } });
+            }).then(function (ok) { if (ok) { toast("New website key made. Copy the new code from Install."); go("widget/install"); } });
           } }, "New website key")))));
   }
 
@@ -4590,7 +4530,6 @@
   var platform = "HTML";
 
   function viewInstall() {
-    clear(main);
     main.appendChild(header("Install on your website", "One line of code adds the chat button to every page."));
     var box = h("div");
     main.appendChild(box);
@@ -4623,7 +4562,7 @@
       busy(e.currentTarget, api("POST", "/api/admin/verify").then(function (r) {
         if (r.result === "found") toast(r.was_verified ? "Still verified: the tag is on your home page" : "Website verified");
         else toast(r.message || "Not verified yet", true);
-        if (r.result === "found" || r.verified !== d.verified) viewInstall();
+        if (r.result === "found" || r.verified !== d.verified) route();
       }));
     } }, d.verified ? "Check again" : "Check now");
     root.appendChild(h("div",
@@ -4631,7 +4570,7 @@
         h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
       h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status,
-        h("p.small.muted", "Works on: " + (d.domains || []).join(", ") + ". Change this in Settings.")),
+        h("p.small.muted", "Works on: " + (d.domains || []).join(", ") + ". ", h("a", { href: "#/widget/security" }, "Change this on the Security tab"), ".")),
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
         d.verified
           ? h("div.row", h("span.badge.ok", "Verified ✓"),
@@ -4739,7 +4678,6 @@
   }
 
   function viewBranding() {
-    clear(main);
     main.appendChild(header("Branding", "Make the chat button and window look like your business."));
     var box = h("div");
     main.appendChild(box);
@@ -5574,9 +5512,8 @@
         if (reason === "wrong_answers") {
           box.appendChild(h("div.offer.compact", h("div.offer-ic", icon("book", 18)), h("div.grow",
             h("b", "Every answer can be changed"),
-            h("p.small", "Set the exact wording in the Answer Bank, and see what it couldn't answer in Unanswered. It only ever uses answers you approve."),
-            h("div.row", h("a.btn.sm", { href: "#/answers", onclick: function () { f.dlg.close(); } }, "Open Answer Bank"),
-              h("a.btn.sm", { href: "#/unanswered", onclick: function () { f.dlg.close(); } }, "See unanswered")))));
+            h("p.small", "Set the exact wording in the Answer Bank. It only ever uses answers you approve."),
+            h("div.row", h("a.btn.sm", { href: "#/answers", onclick: function () { f.dlg.close(); } }, "Open Answer Bank")))));
         }
         if (b.can_pause) box.appendChild(h("div.offer", h("div.offer-ic", icon("clock", 18)), h("div.grow",
           h("b", "Pause instead ", h("span.rec-tag", "Recommended")),
@@ -5993,7 +5930,7 @@
               it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null,
               it.hint ? h("span.help", it.hint) : null);
             return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"),
-              it.key === "assistant_name" ? h("p.small.muted", { style: "margin:4px 0 0" }, "Shared with ", h("a", { href: "#/branding" }, "Branding"), ": changing it here changes it there too.") : null);
+              it.key === "assistant_name" ? h("p.small.muted", { style: "margin:4px 0 0" }, "Shared with ", h("a", { href: "#/widget/branding" }, "Branding"), ": changing it here changes it there too.") : null);
           })));
       }
       box.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "How it answers about itself"),

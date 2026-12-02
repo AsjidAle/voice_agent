@@ -142,7 +142,7 @@ def insights():
             add("warn", "gone_quiet", f"Paying, but no conversations for {_days((conv_all[tid] or {}).get('last'), now)} days. Churn risk.")
         open_q = (unanswered.get(tid) or {}).get("n", 0)
         if open_q >= 10:
-            add("info", "unanswered", f"{open_q} customer questions the assistant couldn't answer are waiting for them.")
+            add("info", "unanswered", f"{open_q} customer questions the assistant couldn't answer: worth adding the answers to their Answer Bank.")
         if st in ("active", "trialing"):
             lim = (entitlements.limits(t) or {}).get("messages_per_month")
             used = service.usage(t)["messages"] if lim else 0

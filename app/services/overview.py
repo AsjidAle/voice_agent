@@ -72,7 +72,7 @@ def overview(tenant, days=7):
          "done": counts["answers_approved"] > 0 and counts["answers_suggested"] == 0,
          "note": f"{counts['answers_suggested']} waiting" if counts["answers_suggested"] else None},
         {"key": "publish", "label": "Publish your assistant", "done": bool(tenant.get("kb_version")), "href": "#/answers"},
-        {"key": "install", "label": "Add it to your website", "done": bool(tenant.get("verified") or seen), "href": "#/install"},
+        {"key": "install", "label": "Add it to your website", "done": bool(tenant.get("verified") or seen), "href": "#/widget/install"},
         {"key": "forwarding", "label": "Set your on-call number", "href": "#/forwarding",
          "done": bool(numbers.get("on_call") or (fields.get("on_call_phone") or {}).get("value"))},
         {"key": "calendar", "label": "Turn on online booking", "done": bool((tenant.get("calendar") or {}).get("enabled")),
@@ -94,12 +94,9 @@ def overview(tenant, days=7):
     activity = sorted((a for a in activity if a["at"]), key=lambda a: a["at"], reverse=True)[:8]
 
     job = db.jobs.find_one({"tenant_id": tid, "kind": "crawl"}, sort=[("started_at", -1)])
-    top_unanswered = list(db.unanswered.find({"tenant_id": tid, "status": "open"}, {"question": 1, "count": 1, "last_at": 1})
-                          .sort([("count", -1), ("last_at", -1)]).limit(4))
     return out({"days": days, "kpis": kpis, "series": series, "checklist": checklist, "activity": activity,
                 "crawl": job and {"status": job.get("status"), "message": job.get("message"),
                                   "started_at": job.get("started_at"), "finished_at": job.get("finished_at"),
                                   "progress": job.get("progress")},
                 "knowledge": {"pages": pages, "chunks": db.chunks.count_documents({"tenant_id": tid}),
-                              "answers": counts["answers_approved"], "kb_version": tenant.get("kb_version") or 0},
-                "unanswered": top_unanswered})
+                              "answers": counts["answers_approved"], "kb_version": tenant.get("kb_version") or 0}})
