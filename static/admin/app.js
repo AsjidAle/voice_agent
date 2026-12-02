@@ -4330,13 +4330,19 @@
               handed && !handovers[c._id] ? h("span.status-pill.muted", handed + " handed over") : null))));
       });
     }
-    function openConv(id, push) {
+    var drawnAt = null;   // updated_at of the open conversation as last drawn (refresh() redraws it when it changes)
+    function openConv(id, push, quiet) {
       currentId = id;
       if (push && location.hash !== "#/conversations/" + id) history.replaceState(null, "", "#/conversations/" + id);
       shell.classList.add("show-detail");
       listBox.querySelectorAll(".ib-item").forEach(function (b, i) { b.setAttribute("aria-current", String(convs.filter(matches)[i] && convs.filter(matches)[i]._id === id)); });
-      skFill(detail, skTranscript());
+      var listed = convs.filter(function (x) { return x._id === id; })[0];
+      drawnAt = listed ? listed.updated_at : null;
+      var old = quiet ? detail.querySelector(".ib-tx") : null;     // a redraw with new messages: keep the reader's place
+      var atBottom = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 40, oldTop = old ? old.scrollTop : 0;
+      if (!quiet) skFill(detail, skTranscript());
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
+        if (currentId !== id) return;                                // another one was opened meanwhile
         var msgs = c.messages || [], counts = {};
         msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
         var name = ((c.state || {}).lead || {}).name;
@@ -4369,7 +4375,7 @@
           h("button.btn.sm.primary", { type: "button", onclick: deleteConv }, "Delete conversation")));
         var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
         detail.appendChild(tx);
-        tx.scrollTop = tx.scrollHeight;
+        tx.scrollTop = atBottom ? tx.scrollHeight : oldTop;
         var ho = handovers[id];
         if (ho) takeover(ho, tx, name);
       }).catch(fail);
@@ -4382,7 +4388,20 @@
           rs.forEach(function (r) { (r.items || []).forEach(function (it) { handovers[it.conversation_id] = it; }); });
         });
     }
-    timers.push(setInterval(function () { if (!document.hidden) loadHandovers().then(drawList); }, 8000));
+    /** New chats and calls, and new messages in the open one, without a reload: every 5 s while the page is in view.
+     *  The open conversation is left alone while you're chatting in it yourself (takeover() keeps that one up to date). */
+    function refresh() {
+      if (document.hidden || !document.body.contains(shell)) return;
+      Promise.all([api("GET", "/api/admin/conversations"), loadHandovers()]).then(function (all) {
+        var top = listBox.scrollTop;
+        convs = all[0].conversations.filter(function (c) { return c.turns > 0 || handovers[c._id]; });
+        drawList();
+        listBox.scrollTop = top;
+        var cur = currentId && convs.filter(function (c) { return c._id === currentId; })[0];
+        if (cur && cur.updated_at !== drawnAt && !handovers[currentId]) openConv(currentId, false, true);
+      }).catch(function () { /* a blip: the next refresh tries again */ });
+    }
+    timers.push(setInterval(refresh, 5000));
 
     /** Live handover: the owner takes over the chat, replies as themselves, then hands back or closes. */
     function takeover(ho, tx, name) {
