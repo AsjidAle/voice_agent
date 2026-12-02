@@ -46,15 +46,16 @@ def _not_published(tenant, message, **extra):
 def _blocked(tenant):
     """What still has to be filled in before any version can go live (never overridable: these are the facts the
     assistant would otherwise have to guess). -> the refusal, or None."""
-    gaps = [
-        (questions.knowledge_status(tenant)["missing"],
+    gaps = [   # where: the dashboard screen that has these boxes, so "Fill them in" opens the right one
+        (questions.knowledge_status(tenant)["missing"], "profile",
          "Fill in these required details in your Business profile first, so your assistant never has to guess them: "),
-        (identity.missing(tenant), "Fill in your assistant's identity first: "),                  # Assistant identity screen
-        (business_facts.missing(tenant), "Answer these in Business profile › More about your business first: "),
+        (identity.missing(tenant), "identity", "Fill in your assistant's identity first: "),     # Your assistant › Identity
+        (business_facts.missing(tenant), "facts", "Answer these in Business profile › More about your business first: "),
     ]
-    for missing, lead in gaps:
+    for missing, where, lead in gaps:
         if missing:
-            return _not_published(tenant, lead + ", ".join(m["label"] for m in missing) + ".", blocked=True, missing=missing)
+            return _not_published(tenant, lead + ", ".join(m["label"] for m in missing) + ".", blocked=True,
+                                  missing=missing, where=where)
     return None
 
 

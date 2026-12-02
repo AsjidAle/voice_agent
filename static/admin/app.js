@@ -6113,6 +6113,13 @@
     root.appendChild(h("div.sticky-save", note, saveBtn));
   }
 
+  /** Once the screen has drawn the box (it loads its data first), scroll to it and put the cursor in it. */
+  function focusWhenShown(id, tries) {
+    var el = document.getElementById(id);
+    if (el) { el.scrollIntoView({ block: "center" }); el.focus(); return; }
+    if ((tries || 0) < 40) setTimeout(function () { focusWhenShown(id, (tries || 0) + 1); }, 100);
+  }
+
   // ---------- Publish ----------
   /** Publishing lives in the dashboard (Overview's setup step, and the "changes not published" banner), not the header.
    *  after(): called once something was published, so the page showing the button can redraw. */
@@ -6124,7 +6131,13 @@
       if (res.blocked) {
         body.appendChild(h("p", "Your assistant needs these details before it can go live, so it never has to guess them:"));
         body.appendChild(h("ul", (res.missing || []).map(function (m) { return h("li", m.label); })));
-        body.appendChild(h("div.row.end", h("button.btn.primary", { type: "button", onclick: function () { dlg.close(); location.hash = "#/profile"; } }, "Fill them in")));
+        // open the screen that has the missing boxes (Your assistant › Identity for its name, not always the profile)
+        var to = { identity: ["#/assistant/identity", "idn-"], facts: ["#/profile/facts", "bf-"] }[res.where] || ["#/profile", "pf-"];
+        var first = (res.missing || [])[0];
+        body.appendChild(h("div.row.end", h("button.btn.primary", { type: "button", onclick: function () {
+          dlg.close(); location.hash = to[0];
+          if (first) focusWhenShown(to[1] + first.key);
+        } }, "Fill them in")));
         dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
         return;
       }
