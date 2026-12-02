@@ -88,7 +88,7 @@ def _write_meta(name, **fields):
 
 def _new_name(kind):
     stamp = time.strftime("%Y%m%d-%H%M%S", time.gmtime())
-    suffix = {"manual": "", "before-restore": "-before-restore", "uploaded": "-uploaded"}[kind]
+    suffix = {"manual": "", "before-restore": "-before-restore", "uploaded": "-uploaded", "daily": "-daily"}[kind]
     name = f"reyoz-backup-{stamp}{suffix}.tar.gz"
     while (_dir() / name).exists() or _meta_path(name).exists():     # two in the same second
         time.sleep(1)

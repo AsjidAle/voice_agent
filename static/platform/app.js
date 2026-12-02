@@ -2259,7 +2259,7 @@
       var list = h("section.card.stack", h("h2", "Backups on this server"), h("p.small.muted", "Stored in " + d.folder + "."));
       if (!d.backups.length) list.appendChild(h("p.muted.small", "No backups yet."));
       d.backups.forEach(function (b) {
-        var kind = { manual: "Made here", "before-restore": "Made before a restore", uploaded: "Uploaded" }[b.kind] || "";
+        var kind = { manual: "Made here", "before-restore": "Made before a restore", uploaded: "Uploaded", daily: "Daily (automatic)" }[b.kind] || "";
         var state = b.status === "running" ? h("span.status-pill.warn", "Making…") : b.status === "error" ? h("span.status-pill.bad", "Failed") : null;
         var dl = h("button.btn.sm", { type: "button", onclick: function (e) { download(b, e.currentTarget); } }, "Download");
         list.appendChild(h("div.pf-twnum",
