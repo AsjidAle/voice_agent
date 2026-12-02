@@ -2573,18 +2573,6 @@
   function skSecurity() {
     return skWrap(h("div",
       h("section.card.sec-card",
-        h("div.card-head", sk("220px", 16), h("div.sk-sub", sk("60%", 11))),
-        h("div", { style: "margin-top:12px" },
-          [0, 1].map(function (i) {
-            return h("div.spread", { style: "padding:12px 0;border-bottom:1px solid var(--line)" },
-              skLines(["160px", "140px"][i], "90px"),
-              sk("70px", 28, "bubble"));
-          })),
-        h("div.row", { style: "margin-top:14px" }, sk("70%", 38, "bubble"), sk("110px", 38, "bubble")),
-        h("div.stack", { style: "margin-top:14px" },
-          h("div.row", sk("36px", 20, "bubble"), sk("260px", 13)),
-          h("div.row", sk("36px", 20, "bubble"), sk("220px", 13)))),
-      h("section.card.sec-card",
         h("div.card-head", sk("200px", 16), h("div.sk-sub", sk("55%", 11))),
         h("div.sec-meters",
           h("div.meter", h("div.spread", sk("90px", 12), sk("60px", 11)), sk("100%", 12, "bubble")),
@@ -4019,31 +4007,63 @@
 
   function viewSecurity() {
     var box = h("div");
-    main.appendChild(h("div", header("Security", "Choose where your assistant works and how much it can be used, so nobody can misuse it."), box));
+    main.appendChild(h("div", header("Security", "Choose how much your assistant can be used, so nobody can misuse it. The websites it works on are on the Install tab."), box));
     skFill(box, skSecurity());
     api("GET", "/api/admin/security").then(function (s) { renderSecurity(box, s); }).catch(fail);
+  }
+
+  /** Websites allowed to use your assistant (owner only): the list, add one, subdomains, localhost.
+   *  s: GET /api/admin/security; saving draws the card again in its place. */
+  function allowedSitesCard(s) {
+    var wrap = h("div");
+    function draw(s) {
+      clear(wrap);
+      var domains = (s.domains || []).filter(function (d) { return d.indexOf("www.") !== 0; });
+      var list = h("ul.sec-list");
+      var add = h("input", { type: "text", placeholder: "www.yourwebsite.co.uk", "aria-label": "Add a website" });
+      var flags = { allow_subdomains: !!s.allow_subdomains, allow_localhost: !!s.allow_localhost };
+      function save(body, msg) {
+        return api("PUT", "/api/admin/security", body).then(function (s2) { toast(msg || "Saved"); draw(s2); });
+      }
+      function drawList() {
+        clear(list);
+        domains.forEach(function (d, i) {
+          list.appendChild(h("li.sec-row.domain", h("div", h("b", d), h("span.small.muted", " and www." + d)),
+            h("button.btn.sm.danger", { type: "button", disabled: domains.length === 1, onclick: function (e) {
+              var next = domains.slice(0, i).concat(domains.slice(i + 1));
+              busy(e.currentTarget, save({ domains: next }, "Removed " + d));
+            } }, "Remove")));
+        });
+      }
+      drawList();
+      wrap.appendChild(h("section.card.sec-card",
+        h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
+          h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."))),
+        list,
+        h("form.sec-add", { onsubmit: function (e) {
+          e.preventDefault();
+          if (!add.value.trim()) return;
+          busy(e.submitter || add, save({ domains: domains.concat([add.value.trim()]) }, "Website added"));
+        } }, add, h("button.btn", { type: "submit" }, "Add website")),
+        h("div.sec-opts",
+          switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
+            save({ allow_subdomains: e.target.checked });
+          }),
+          // only where the server allows testing on localhost (development); never in production
+          s.localhost_testing ? switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
+            save({ allow_localhost: e.target.checked });
+          }) : null)));
+    }
+    draw(s);
+    return wrap;
   }
 
   function renderSecurity(box, s) {
     clear(box);
     var domains = (s.domains || []).filter(function (d) { return d.indexOf("www.") !== 0; });
-    var list = h("ul.sec-list");
-    var add = h("input", { type: "text", placeholder: "www.yourwebsite.co.uk", "aria-label": "Add a website" });
-    var flags = { allow_subdomains: !!s.allow_subdomains, allow_localhost: !!s.allow_localhost };
     function save(body, msg) {
       return api("PUT", "/api/admin/security", body).then(function (s2) { toast(msg || "Saved"); renderSecurity(box, s2); });
     }
-    function drawList() {
-      clear(list);
-      domains.forEach(function (d, i) {
-        list.appendChild(h("li.sec-row.domain", h("div", h("b", d), h("span.small.muted", " and www." + d)),
-          h("button.btn.sm.danger", { type: "button", disabled: domains.length === 1, onclick: function (e) {
-            var next = domains.slice(0, i).concat(domains.slice(i + 1));
-            busy(e.currentTarget, save({ domains: next }, "Removed " + d));
-          } }, "Remove")));
-      });
-    }
-    drawList();
 
     var ids = { msg: uid(), min: uid(), calls: uid(), ipMsg: uid(), ipMin: uid() };
     var msgs = h("input", { id: ids.msg, type: "number", min: 10, max: 200000, value: s.daily_messages });
@@ -4053,23 +4073,6 @@
     var ipMins = h("input", { id: ids.ipMin, type: "number", min: 1, max: 1000, value: s.ip_daily_call_minutes || 10 });
     var saveLimits = h("button.btn.primary", { type: "submit" }, "Save limits");
 
-    box.appendChild(h("section.card.sec-card",
-      h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
-        h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."))),
-      list,
-      h("form.sec-add", { onsubmit: function (e) {
-        e.preventDefault();
-        if (!add.value.trim()) return;
-        busy(e.submitter || add, save({ domains: domains.concat([add.value.trim()]) }, "Website added"));
-      } }, add, h("button.btn", { type: "submit" }, "Add website")),
-      h("div.sec-opts",
-        switchEl("Also allow subdomains (e.g. shop.yourwebsite.co.uk)", flags.allow_subdomains, function (e) {
-          save({ allow_subdomains: e.target.checked });
-        }),
-        // only where the server allows testing on localhost (development); never in production
-        s.localhost_testing ? switchEl("Allow testing on localhost" + (s.dev_mode ? "" : " (turn off when you're live)"), flags.allow_localhost, function (e) {
-          save({ allow_localhost: e.target.checked });
-        }) : null)));
 
     function meter(label, used, limit) {
       var pct = limit ? Math.min(100, Math.round((used || 0) / limit * 100)) : 0;
@@ -4546,6 +4549,17 @@
       main.appendChild(root);
     }
     var steps = h("div"), tabs = h("div.tabs", { role: "tablist" });
+    // the websites it works on: the owner can change them; anyone else sees the list
+    var sitesBox = h("div");
+    if (!me || !me.role || me.role === "owner") {
+      api("GET", "/api/admin/security").then(function (s) { clear(sitesBox).appendChild(allowedSitesCard(s)); }).catch(fail);
+    } else {
+      var sites = (d.domains || []).filter(function (x) { return x.indexOf("www.") !== 0; });
+      sitesBox.appendChild(h("section.card.sec-card",
+        h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
+          h("p.muted.small", "The chat window, voice and Call button only work on these websites. Only the owner can change them."))),
+        h("ul.sec-list", sites.map(function (x) { return h("li.sec-row.domain", h("div", h("b", x), h("span.small.muted", " and www." + x))); }))));
+    }
     function drawTabs() {
       clear(tabs); clear(steps);
       Object.keys(PLATFORMS).forEach(function (p) {
@@ -4569,8 +4583,8 @@
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
         h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
       h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
-      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status,
-        h("p.small.muted", "Works on: " + (d.domains || []).join(", ") + ". ", h("a", { href: "#/widget/security" }, "Change this on the Security tab"), ".")),
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status),
+      sitesBox,
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
         d.verified
           ? h("div.row", h("span.badge.ok", "Verified ✓"),
