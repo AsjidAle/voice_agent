@@ -40,6 +40,9 @@ jobs:
       - name: install
         run: pip install -r requirements.txt botocore   # botocore: the storage checks compare signatures with it
 
+      - name: ffmpeg (as on the server: call recordings are encoded with it)
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg
+
       - name: the code compiles and the app starts up
         run: |
           python -m compileall -q app scripts tests
@@ -49,7 +52,7 @@ jobs:
         run: for f in static/*.js static/admin/*.js static/platform/*.js; do node --check "$f"; done
 
       - name: shell scripts parse
-        run: for f in deploy/aws/*.sh scripts/*.sh; do bash -n "$f"; done
+        run: for f in deploy/aws/*.sh deploy/hetzner/*.sh scripts/*.sh; do bash -n "$f"; done
 
       - name: the server's compose file is valid
         working-directory: deploy/aws
