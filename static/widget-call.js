@@ -35,11 +35,6 @@
     "@keyframes vc-breathe{50%{opacity:.6}}",
     "@keyframes vc-pulse{0%{transform:scale(1);opacity:.25}100%{transform:scale(1.35);opacity:0}}",
     ".vc-status{font-size:20px;font-weight:600;min-height:28px}",
-    ".vc-caps{width:100%;max-width:420px;display:flex;flex-direction:column;gap:6px;min-height:64px}",
-    ".vc-cap{font-size:14px;padding:6px 10px;border-radius:10px;background:rgba(0,0,0,.14);",
-    "overflow:hidden;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical}",
-    ".vc-cap:empty{display:none}",
-    ".vc-cap b{font-weight:600;opacity:.8;margin-right:4px}",
     ".vc-msg{font-size:15px;max-width:360px}",
     ".vc-btns{display:flex;gap:28px;align-items:flex-start;justify-content:center}",
     ".vc-bottom{display:flex;flex-direction:column;align-items:center;gap:14px}",
@@ -167,15 +162,11 @@
     var status = el("div", "vc-status");
     status.setAttribute("role", "status");
     status.setAttribute("aria-live", "polite");
-    var caps = el("div", "vc-caps");
-    caps.setAttribute("aria-live", "polite");
-    var capUser = el("div", "vc-cap"), capAgent = el("div", "vc-cap");
-    caps.appendChild(capUser); caps.appendChild(capAgent);
     var msg = el("div", "vc-msg");
     msg.hidden = true;
     var xfer = el("div", "vc-xfer");  // after a transfer: call the team (and "call me now" via Twilio)
     xfer.hidden = true;
-    mid.appendChild(orb); mid.appendChild(status); mid.appendChild(caps); mid.appendChild(msg); mid.appendChild(xfer);
+    mid.appendChild(orb); mid.appendChild(status); mid.appendChild(msg); mid.appendChild(xfer);
 
     var btns = el("div", "vc-btns");
     var muteBtn = el("button", "vc-btn vc-mute", '<span class="vc-ic">' + ICON.mic + "</span><span>Mute</span>");
@@ -222,14 +213,6 @@
       status.textContent = st.muted && s === "listening" ? STATUS.muted : (STATUS[s] || "");
     }
     setState("connecting");
-
-    function caption(node, who, text) {
-      node.innerHTML = "";
-      var b = el("b");
-      b.textContent = who;
-      node.appendChild(b);
-      node.appendChild(document.createTextNode(text || ""));
-    }
 
     function emit(evt) {
       try { onEvent(evt); } catch (e) { if (window.console) console.error(e); }
@@ -422,8 +405,8 @@
           setState("listening");
           break;
         case "state": if (!st.over) setState(evt.state); break;
-        case "user": caption(capUser, "You:", evt.text); break;
-        case "agent": caption(capAgent, "Assistant:", evt.text); break;
+        // "user" / "agent": the words aren't shown on the call screen (a call, not a chat); the page keeps them
+        // for the chat history after the call (onEvent above)
         case "audio": enqueue(evt.id, evt.url); break;
         case "stop_audio": stopAudio(); break;
         case "transfer": if (evt.number) st.transfer = evt; break;
@@ -433,7 +416,6 @@
           if (st.transfer && evt.reason === "forwarded") showTransfer(st.transfer);
           break;
         case "busy":
-          if (evt.text) caption(capAgent, "Assistant:", evt.text);
           if (evt.url) enqueue(null, evt.url);
           finish("All our lines are busy right now. Please try again in a few minutes, or use the chat.", true);
           break;
