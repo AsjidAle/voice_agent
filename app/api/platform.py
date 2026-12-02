@@ -580,7 +580,10 @@ def test_storage(provider: Literal["r2", "s3"], user=Depends(platform_admin)):
 def get_recording(user=Depends(platform_admin)):
     from ..voice import recording
     n = db.db.calls.count_documents({"recordings.0": {"$exists": True}})
-    return {"settings": recording.settings(), "recorded_calls": n, "default_notice": recording.NOTICE}
+    waiting = db.db.calls.count_documents({"recordings": {"$elemMatch": {"r2": {"$exists": False}}}})
+    bucket = (recording.r2() or {}).get("bucket")
+    return {"settings": recording.settings(), "recorded_calls": n, "default_notice": recording.NOTICE,
+            "r2_bucket": bucket, "r2_waiting": waiting}
 
 
 @router.put("/api/platform/recording")

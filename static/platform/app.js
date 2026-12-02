@@ -2213,9 +2213,11 @@
         busy(save, api("PUT", "/api/platform/recording", { phone_notice: on.querySelector("input").checked, notice_text: text.value,
           retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Saved"); draw(d2); }));
       } }, "Save");
-      box.appendChild(h("section.card.stack", h("h2", "Phone callers"), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail)."),
+      box.appendChild(h("section.card.stack", h("h2", "Phone callers"), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
         h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded).")));
       box.appendChild(h("section.card.stack", h("h2", "Keeping them"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
+        d.r2_bucket ? h("p.small.ok-text", "Copied to the private R2 bucket " + d.r2_bucket + (d.r2_waiting ? " (" + d.r2_waiting + " calls waiting for their copy)" : ": all of them") + ".")
+          : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
         h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
       box.appendChild(h("div.row", save));
     }

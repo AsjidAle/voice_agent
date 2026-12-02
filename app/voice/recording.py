@@ -13,7 +13,10 @@ disk already), and when a barge-in cut it. After the call, one background thread
 the two sides up (caller left, assistant right), and ffmpeg (nice 19) writes Opus (about 0.2 MB a minute) to
 DATA_DIR/recordings/<tenant>/<call>.ogg. Anything that goes wrong only loses that recording, never the call.
 Recordings are kept for `retention_days` (0 = forever), erased with the business, and not part of the emailed
-backup (size)."""
+backup (size). Off the server, each one is also copied to a private Cloudflare R2 bucket of its own (no public address:
+read with keys only) when RECORDINGS_R2_BUCKET and its keys are set: RECORDINGS_R2_ACCOUNT_ID (else the File storage
+account), RECORDINGS_R2_ACCESS_KEY_ID and RECORDINGS_R2_SECRET_ACCESS_KEY, an R2 token for that bucket only. Copies
+that fail are tried again hourly; a recording missing from the server is fetched back from R2 when it's played."""
 import hashlib
 import hmac
 import os
@@ -151,6 +154,89 @@ def start(tenant, call_id, channel, number=None):
         return None
 
 
+# ---------- the copy in R2 (private bucket) ----------
+
+def r2():
+    """-> the private recordings bucket's settings for app/object_storage.py, or None when it isn't set up."""
+    bucket = os.environ.get("RECORDINGS_R2_BUCKET", "").strip()
+    key_id = os.environ.get("RECORDINGS_R2_ACCESS_KEY_ID", "").strip()
+    secret = os.environ.get("RECORDINGS_R2_SECRET_ACCESS_KEY", "").strip()
+    account = os.environ.get("RECORDINGS_R2_ACCOUNT_ID", "").strip()
+    if not account:
+        try:
+            from .. import object_storage
+            account = object_storage.settings("r2").get("account_id") or ""
+        except Exception:      # noqa: BLE001
+            account = ""
+    if not (bucket and key_id and secret and account):
+        return None
+    return {"account_id": account, "access_key_id": key_id, "secret_access_key": secret, "bucket": bucket, "public_url": ""}
+
+
+def r2_key(rel):
+    return "recordings/" + rel
+
+
+def upload(entry, s=None):
+    """Copy one saved recording to R2 and note it on the call. -> True when it's there."""
+    s = s or r2()
+    path = DIR / entry["file"]
+    if not s or not path.is_file():
+        return False
+    from .. import object_storage
+    r = object_storage._request("PUT", "r2", s, r2_key(entry["file"]), path.read_bytes(),
+                                {"Content-Type": "audio/ogg", "Cache-Control": "private, no-store"})
+    if r.status_code >= 300:
+        raise RuntimeError(f"R2 upload failed ({object_storage._why(r)})")
+    db.db.calls.update_one({"recordings.file": entry["file"]}, {"$set": {"recordings.$.r2": r2_key(entry["file"])}})
+    return True
+
+
+def upload_pending(limit=200):
+    """Copy recordings not in R2 yet (an upload that failed, or ones made before R2 was set up). -> how many."""
+    s = r2()
+    if not s:
+        return 0
+    n = 0
+    for c in db.db.calls.find({"recordings": {"$elemMatch": {"r2": {"$exists": False}}}}, {"recordings": 1}).limit(limit):
+        for e in c.get("recordings") or []:
+            if not e.get("r2"):
+                try:
+                    n += upload(e, s)
+                except Exception:      # noqa: BLE001 - tried again next hour
+                    traceback.print_exc()
+                    return n
+    return n
+
+
+def _fetch_back(rel):
+    """A recording missing from this server (a new server, a restored backup): fetched from R2. -> the path or None."""
+    s = r2()
+    if not s:
+        return None
+    from .. import object_storage
+    try:
+        data = object_storage.get(r2_key(rel), "r2", s)
+    except Exception:      # noqa: BLE001
+        return None
+    path = DIR / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(data)
+    return path
+
+
+def _delete_r2(keys):
+    s = r2()
+    if not s:
+        return
+    from .. import object_storage
+    for k in keys:
+        try:
+            object_storage.delete(k, "r2", s)
+        except Exception:      # noqa: BLE001 - best effort
+            traceback.print_exc()
+
+
 # ---------- after the call: line up, encode, save (one low-priority thread) ----------
 
 _jobs = queue.Queue(maxsize=200)
@@ -252,6 +338,10 @@ def save(rec):
     entry = {"file": f"{rec.tenant_id}/{name}", "seconds": round(total / SR, 1), "bytes": (folder / name).stat().st_size,
              "channel": rec.channel, "mode": rec.mode, "place": rec.place, "made_at": db.now()}
     db.db.calls.update_one({"_id": rec.call_id}, {"$push": {"recordings": entry}})
+    try:
+        upload(entry)                   # the off-server copy; if R2 is down, the hourly sweep tries again
+    except Exception:      # noqa: BLE001
+        traceback.print_exc()
     return entry
 
 
@@ -274,10 +364,16 @@ def file_for(rel, exp, sig):
     except (TypeError, ValueError):
         return None
     path = (DIR / rel).resolve()
-    return path if str(path).startswith(str(DIR.resolve()) + os.sep) and path.is_file() else None
+    if not str(path).startswith(str(DIR.resolve()) + os.sep):
+        return None
+    return path if path.is_file() else _fetch_back(rel)
 
 
 def delete_tenant(tenant_id):
+    """Erase a business's recordings: here and in R2. Called before its calls are deleted (it reads them)."""
+    keys = [e["r2"] for c in db.db.calls.find({"tenant_id": tenant_id, "recordings.r2": {"$exists": True}}, {"recordings": 1})
+            for e in c.get("recordings") or [] if e.get("r2")]
+    _delete_r2(keys)
     folder = DIR / tenant_id
     if ".." not in tenant_id and folder.is_dir():
         shutil.rmtree(folder, ignore_errors=True)
@@ -293,6 +389,9 @@ def sweep(s=None):
         if p.stat().st_mtime < cutoff:
             p.unlink(missing_ok=True)
             n += 1
+    old = db.now() - timedelta(days=days)
+    _delete_r2([e["r2"] for c in db.db.calls.find({"recordings.made_at": {"$lt": old}}, {"recordings": 1})
+                for e in c.get("recordings") or [] if e.get("r2") and e.get("made_at") and e["made_at"] < old])
     if n:
         db.db.calls.update_many({}, {"$pull": {"recordings": {"made_at": {"$lt": db.now() - timedelta(days=days)}}}})
     return n

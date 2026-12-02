@@ -175,6 +175,11 @@ def purge(tenant_id):
     if not t:
         return 0
     user_ids = [m["user_id"] for m in accounts.memberships.find({"tenant_id": tenant_id}, {"user_id": 1})]
+    try:                                # first: it reads the calls to find the copies in R2
+        from .voice import recording
+        recording.delete_tenant(tenant_id)
+    except Exception:      # noqa: BLE001 - files are best effort
+        log.exception("call recordings for %s", tenant_id)
     n = 0
     for name in db.db.list_collection_names():
         if name in KEEP or name.startswith("system."):
@@ -194,11 +199,6 @@ def purge(tenant_id):
         clone.delete_tenant(tenant_id)
     except Exception:      # noqa: BLE001 - files are best effort; the records are what matter
         log.exception("voice clone files for %s", tenant_id)
-    try:
-        from .voice import recording
-        recording.delete_tenant(tenant_id)
-    except Exception:      # noqa: BLE001 - files are best effort
-        log.exception("call recordings for %s", tenant_id)
     media = config.DATA_DIR / "media" / tenant_id
     if ".." not in tenant_id and media.is_dir():
         shutil.rmtree(media, ignore_errors=True)

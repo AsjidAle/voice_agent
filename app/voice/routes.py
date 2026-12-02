@@ -207,6 +207,7 @@ def start_private_sweeper():
                 tts.sweep_private()
                 from . import recording
                 recording.sweep()           # call recordings past their retention (none when kept forever)
+                recording.upload_pending()  # copies to R2 that failed, or made before R2 was set up
             except Exception:
                 traceback.print_exc()
             time.sleep(3600)

@@ -249,6 +249,12 @@ def _with_notice(xml, tenant):
     """Twilio says the recording notice first, before the caller reaches the assistant or voicemail (calls are
     recorded: app/voice/recording.py). The platform admin can switch it off or reword it."""
     text = call_recording.phone_notice()
+    if text and "{business_name}" in text:
+        try:
+            name = audio_cache._fields(tenant).get("business_name") or tenant.get("name") or ""
+        except Exception:      # noqa: BLE001 - the notice must never stop a call being answered
+            name = tenant.get("name") or ""
+        text = " ".join(text.replace("{business_name}", name).split())
     return xml.replace("<Response>", "<Response>" + say(text, tenant), 1) if text else xml
 
 
