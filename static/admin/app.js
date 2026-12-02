@@ -4583,8 +4583,8 @@
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
         h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
       h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
-      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status),
       sitesBox,
+      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status),
       h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
         d.verified
           ? h("div.row", h("span.badge.ok", "Verified ✓"),
