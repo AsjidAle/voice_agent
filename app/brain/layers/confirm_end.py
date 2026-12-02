@@ -7,6 +7,7 @@ import re
 
 from ... import booking, config, db, email_template, notify, questions
 from ...industry import roofing_guttering as pack
+from .. import lead_quality
 from .common import _ACK, _NO, _reply
 from .project_scope import _urgency
 
@@ -48,7 +49,9 @@ class ConfirmEndLayer:
         return None
 
     def finish_lead(self, prefix, path, answer_id):
-        st, lead = self.state, self.state["lead"]
+        st = self.state
+        st["lead"], _ = lead_quality.clean(st["lead"], self.region)   # never "Like" as a name or "8" as a number
+        lead = st["lead"]
         st.update(flow=None, pending=None)
         urgency = lead.get("urgency") if lead.get("urgency") in ("emergency", "soon", "planning") else _urgency(lead.get("urgency", ""))
         summary = _summary(lead, urgency, self.region)
@@ -78,10 +81,14 @@ class ConfirmEndLayer:
                 email = lead.get("email") if lead.get("email") not in (None, "not given", "not sure") else None
                 if phone in ("not given", "not sure"):
                     phone = None
+                ours = self.fields.get("phone")
                 text = f"{thanks} I've passed your details to the team" + (
                     f" and they'll call you on {phone}." if phone and self.kind == "chat"
                     else f" and they'll email you at {email}." if not phone and email
-                    else " and they'll call you back." if phone else ".")
+                    else " and they'll call you back." if phone
+                    # no way to reach them: say so, and how they can reach us, rather than promise a call back
+                    else (f", but I don't have a number for you, so please call us on {ours} if you'd like to talk to them."
+                          if ours else ", but I don't have a number for you, so they may not be able to get back to you."))
             if urgency == "emergency" and self.fields.get("callback_minutes"):
                 text += f" They aim to call back within {pack.placeholder('callback_minutes', self.fields, self.region)}."
         return _reply(f"{prefix} {text}".strip(), path, answer_id=answer_id, actions=actions)

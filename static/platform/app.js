@@ -658,7 +658,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording, "voice-calls": viewVoiceCalls };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording, "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -1405,8 +1405,21 @@
     }
     mode.onchange = text.oninput = url.oninput = draw; draw();
     var hrs = x.chat_memory_hours || 0;
+    var cats = x.categories || [];
+    var cat = select(cats.map(function (c) { return [c.key, c.name]; }), x.category);
+    var catQs = h("p.small.muted");
+    function drawCat() {
+      var c = cats.filter(function (k) { return k.key === cat.value; })[0];
+      catQs.textContent = c ? "The widget suggests: " + c.questions.join(" \u00b7 ") : "";
+    }
+    cat.onchange = drawCat; drawCat();
     return h("div.stack",
       h("p.muted.small", "Only you can change these. The business sees the result on its website but can't edit it."),
+      field("Business category", cat), catQs,
+      h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/category", { category: cat.value },
+          function () { toast("Category saved. Their website shows its questions on the next page load."); });
+      } }, "Save category"), h("a.small", { href: "#/categories", style: "align-self:center" }, "Edit categories")),
       field("Line under the chat", mode), custom, preview,
       h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
         act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/widget-footer", { mode: mode.value, text: text.value, url: url.value },
@@ -2220,6 +2233,96 @@
           : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
         h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
       box.appendChild(h("div.row", save));
+    }
+  }
+
+  /** Lead clean-up (app/brain/lead_quality.py): leads saved with something that isn't a detail ("Like" as a name, "8"
+   *  as a number). Shown first, changed only when you apply; the details from before stay on each lead. */
+  function viewLeadCleanup() {
+    var box = h("div", skForm(1));
+    main.appendChild(h("div", header("Lead clean-up", "Leads saved with words that aren't details, like \u201cLike\u201d as a name or \u201c8\u201d as a phone number."), box));
+    api("GET", "/api/platform/lead-cleanup").then(draw).catch(fail);
+    function show(v) { return v == null ? "(removed)" : String(v); }
+    function when(t) { var d = new Date(String(t || "").replace(" ", "T")); return isNaN(d) ? "" : d.toLocaleString(); }
+    function draw(d) {
+      clear(box);
+      if (!d.leads.length) {
+        box.appendChild(h("section.card", h("p", "Every lead's name, number and email look right. Nothing to clean up.")));
+        return;
+      }
+      var apply = h("button.btn.primary", { type: "button", onclick: function () {
+        ask({ title: "Clean up " + d.leads.length + " lead" + (d.leads.length === 1 ? "" : "s") + "?", ok: "Clean them up",
+          text: "Each change below is made. The details from before are kept on each lead, so nothing is lost."
+        }).then(function (ok) {
+          if (!ok) return;
+          busy(apply, api("POST", "/api/platform/lead-cleanup", { lead_ids: d.leads.map(function (l) { return l.lead_id; }) })
+            .then(function (d2) { toast(d2.cleaned + " lead" + (d2.cleaned === 1 ? "" : "s") + " cleaned up"); draw(d2); }));
+        });
+      } }, "Clean up " + d.leads.length + " lead" + (d.leads.length === 1 ? "" : "s"));
+      box.appendChild(h("section.card.stack",
+        h("div.spread", h("p.small", { style: "margin:0" }, d.leads.length + " lead" + (d.leads.length === 1 ? " has" : "s have") + " details that will change. Nothing changes until you click the button."), apply),
+        h("div.table-wrap", h("table.dt",
+          h("thead", h("tr", h("th", "Business"), h("th", "Saved"), h("th", "Detail"), h("th", "Now"), h("th", "After"))),
+          h("tbody", d.leads.map(function (l) {
+            return l.changes.map(function (c, i) {
+              return h("tr", i ? h("td") : h("td", l.business || l.tenant_id), i ? h("td") : h("td.small", when(l.created_at)),
+                h("td", c.field.replace(/_/g, " ")), h("td", h("code", show(c.before))), h("td", h("code", show(c.after))));
+            });
+          }))))));
+    }
+  }
+
+  /** Business categories (app/business_categories.py): the kinds of business on the platform, and the questions the
+   *  chat widget suggests for each. A business's category is set on its page (Businesses -> a business -> Chat widget). */
+  function viewCategories() {
+    var box = h("div", skForm(2));
+    main.appendChild(h("div", header("Business categories", "The kinds of business on the platform, and the questions their chat widget suggests to visitors."), box));
+    api("GET", "/api/platform/categories").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var items = d.items.map(function (c) { return { key: c.key, name: c.name, questions: c.questions.slice() }; });
+      var def = d.default, list = h("div.stack");
+      function drawItems() {
+        clear(list);
+        items.forEach(function (c, i) {
+          var name = input("text", c.name, { maxlength: d.name_chars, placeholder: "e.g. Plumbers", "aria-label": "Category name" });
+          name.addEventListener("input", function () { c.name = name.value; });
+          var qs = h("textarea", { rows: Math.max(3, c.questions.length + 1), maxlength: (d.question_chars + 1) * d.max_questions,
+            "aria-label": "Widget questions for " + (c.name || "this category") }, c.questions.join("\n"));
+          qs.addEventListener("input", function () { c.questions = qs.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); });
+          var isDef = h("label.row", { style: "gap:6px;align-items:center" },
+            h("input", { type: "radio", name: "cat-default", checked: c.key ? c.key === def : false, onchange: function () { def = c.key || ("new:" + i); } }),
+            h("span.small", "Default for new businesses"));
+          var used = c.key ? (d.in_use[c.key] || 0) : 0;
+          var remove = h("button.btn.sm", { type: "button", disabled: items.length < 2, onclick: function () {
+            if (used) {
+              ask({ title: "Remove \u201c" + c.name + "\u201d?", tone: "warn", ok: "Remove",
+                text: used + (used === 1 ? " business is" : " businesses are") + " in it. They'll use the default category's questions until you give them another one."
+              }).then(function (ok) { if (ok) { items.splice(i, 1); drawItems(); } });
+            } else { items.splice(i, 1); drawItems(); }
+          } }, "Remove");
+          list.appendChild(h("section.card.stack",
+            h("div.spread", h("div", { style: "flex:1" }, field("Name", name)), remove),
+            field("Questions the widget suggests", qs, "One a line, up to " + d.max_questions + ", " + d.question_chars + " characters each. Shown as buttons when a visitor opens the chat. {business_name} becomes the business's name; {v_quote} says \u201cquote\u201d or \u201cestimate\u201d for their country."),
+            h("div.spread", isDef, h("span.small.muted", c.key ? used + (used === 1 ? " business" : " businesses") : "New"))));
+        });
+      }
+      drawItems();
+      var add = h("button.btn", { type: "button", onclick: function () {
+        items.push({ key: "", name: "", questions: [] }); drawItems();
+        var ins = list.querySelectorAll("input[type=text]"); if (ins.length) ins[ins.length - 1].focus();
+      } }, "Add a category");
+      var save = h("button.btn.primary", { type: "button", onclick: function () {
+        var payload = items.map(function (c) { return { key: c.key, name: c.name, questions: c.questions }; });
+        var dk = def;
+        if (String(dk).indexOf("new:") === 0) { var idx = +dk.slice(4); dk = null; payload.unshift(payload.splice(idx, 1)[0]); }
+        busy(save, api("PUT", "/api/platform/categories", { items: payload, default: dk }).then(function (d2) {
+          toast("Saved. Websites show the new questions on the next page load."); draw(d2);
+        }));
+      } }, "Save");
+      box.appendChild(h("p.small.muted", "Each business uses its category's questions. Set a business's category on its page (Businesses \u2192 the business \u2192 Chat widget). Businesses without one use the default."));
+      box.appendChild(list);
+      box.appendChild(h("div.row", { style: "gap:8px" }, add, save));
     }
   }
 

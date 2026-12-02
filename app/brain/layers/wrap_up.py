@@ -77,6 +77,10 @@ _NO_NUMBER_TO_REACH = re.compile(r"\bno (\w+ )?(number|phone|line)\b.{0,15}\b(to
                                  r"\b(don'?t|do not|haven'?t) (have|got) (your|the|a|any) (\w+ )?(number|phone) (for|of|to (reach|call|ring|contact)) "
                                  r"(you|the (team|office|business))\b|"
                                  r"\bhow (can|do|could) i (reach|call|contact|ring|get hold of) (you|the team|the office|them)\b", re.I)
+# "same number", "the one I'm calling from", "you have it": on a website call or chat the number can't be seen
+_SAME_NUMBER = re.compile(r"^\W*(it'?s |use |just use )?(the )?(same|this|that|my) (one|number|phone|mobile)\b(?!\s+is\b)|"
+                          r"\b(the (one|number) i'?m (calling|ringing|phoning) (from|on)|calling (from|on) (it|this)|"
+                          r"you('?ve| have)? (got|have) (it|my number|that)|you (already )?have it|caller id|it'?s on (your|the) screen)\b", re.I)
 _EMAIL_INSTEAD = re.compile(r"\be-?mail me\b|\b(by|via|over|through|on) e-?mail\b|\buse (my )?e-?mail\b|\bsend (me )?an e-?mail\b", re.I)
 
 # details people may decline; "no" to "Is it an insurance claim?" is an answer, not a refusal
@@ -98,6 +102,16 @@ _WHY_NEEDED = {
 }
 _FIELD_WORDS = {"phone": "phone number", "postcode": "postcode", "email": "email", "name": "name",
                 "storeys": "number of storeys", "property_type": "property type"}
+
+
+def _could_be(key, text):
+    """Could this be a try at the detail, kept "as given" for the team when it didn't check out? A part of a number
+    has digits, an email an "@" (or "at"), a postcode a digit. "Leaking roof" or "Like" is none of them."""
+    if key == "phone":
+        return len(re.sub(r"\D", "", text)) >= 5
+    if key == "email":
+        return "@" in text or bool(re.search(r"\bat\b.*\bdot\b", text, re.I))
+    return bool(re.search(r"\d", text)) and len(text) <= 20
 
 
 def _take_pending(key, text, st, region):
@@ -208,6 +222,11 @@ class WrapUpLayer:
         if pending not in ("phone", "email"):
             return None
         lead = st.setdefault("lead", {})
+        if pending == "phone" and _SAME_NUMBER.search(t):
+            st["retries"] = 0                           # caller id only reaches us on phone calls, which never ask
+            where = "this call is through the website" if self.kind == "voice" else "this chat is on the website"
+            return self._done(_reply(f"I'm sorry, I can't see your number from here, as {where}. "
+                                     "What's the best number to reach you on?", "flow"))
         if pending == "phone" and _EMAIL_INSTEAD.search(t) and "email" not in lead:
             lead["phone"], st["pending"], st["retries"] = "not given", "email", 0
             return self._done(_reply(f"Of course. {self.question('email')}", "flow"))
@@ -476,8 +495,8 @@ class WrapUpLayer:
                     return _reply(f"{err} {self.question(pending)}", "flow")
                 # move on. A contact detail that didn't check out is never stored as if it were one (the team would
                 # call a sentence): it's kept, labelled, as the customer said it
-                if pending in ("phone", "email", "postcode"):
-                    st["lead"][f"{pending}_as_given"] = self.text[:80]
+                if pending in ("phone", "email", "postcode") and _could_be(pending, self.text):
+                    st["lead"][f"{pending}_as_given"] = self.text[:80]   # never a sentence that isn't one ("Leaking roof")
                 st["lead"][pending] = "not sure" if pending in ("name", "phone", "email", "postcode") else self.text[:80]
             got.add(pending)
         if pending in got and st["lead"].get(pending) == "not sure" and pending not in _NOT_SURE_OK and self.required(pending) \
@@ -487,7 +506,7 @@ class WrapUpLayer:
             return _reply(f"{self.why_needed(pending)} {self.question(pending)}", "flow")
         st["retries"] = 0
         prefix = ""
-        if "phone" in got and self.kind == "voice":
+        if "phone" in got and self.kind == "voice" and st["lead"].get("phone") not in (None, "not given", "not sure"):
             prefix = f"Thanks, I've got {_spoken_phone(st['lead']['phone'])}."
             st["read_back"] = "phone"
         elif got:

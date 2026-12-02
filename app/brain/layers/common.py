@@ -191,7 +191,12 @@ _NOT_A_NAME_EXTRA = {"the", "a", "an", "my", "your", "our", "and", "or", "but", 
                      "today", "morning", "afternoon", "evening", "monday", "tuesday", "wednesday", "thursday",
                      "friday", "saturday", "sunday", "price", "prices", "cost", "cleaning", "repair", "repairs",
                      "roofing", "guttering", "gutters", "quote", "quotes", "inspection", "survey", "weekend",
-                     "weekends", "insurance", "chimney", "flat", "tiles", "slate", "skylight", "skylights"}
+                     "weekends", "insurance", "chimney", "flat", "tiles", "slate", "skylight", "skylights",
+                     # what a caller says about the call, not who they are ("Callback", "Phone number", "Like")
+                     "callback", "call", "calls", "back", "phone", "number", "mobile", "cell", "email", "e-mail", "message",
+                     "like", "so", "well", "right", "me", "demo", "software", "service", "services", "website", "web",
+                     "appointment", "booking", "person", "human", "team", "manager", "owner", "sir", "madam", "speaking",
+                     "unknown", "anonymous", "nobody", "none", "same", "again", "agent", "assistant", "bot", "robot"}
 
 
 def _ended(reply):

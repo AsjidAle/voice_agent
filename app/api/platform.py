@@ -243,6 +243,15 @@ def set_org_overrides(tenant_id: str, body: OverridesIn, user=Depends(platform_a
     return orgs.set_overrides(tenant_id, body.model_dump(), user)
 
 
+class CategoryIn(BaseModel):
+    category: str = Field(..., max_length=40)
+
+
+@router.put("/api/platform/orgs/{tenant_id}/category")
+def set_org_category(tenant_id: str, body: CategoryIn, user=Depends(platform_admin)):
+    return orgs.set_category(tenant_id, body.category, user)
+
+
 @router.put("/api/platform/orgs/{tenant_id}/widget-footer")
 def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platform_admin)):
     return orgs.set_widget_footer(tenant_id, body.mode, body.text, body.url, user)
@@ -592,6 +601,43 @@ def put_recording(body: dict = Body(...), user=Depends(platform_admin)):
     s = recording.save_settings(body, by=user.get("email"))
     audit(user, "recording.settings", "phone notice on" if s["phone_notice"] else "phone notice off")
     return get_recording(user)
+
+
+# ---------- lead clean-up: details saved before the last check on them (app/brain/lead_quality.py) ----------
+
+@router.get("/api/platform/lead-cleanup")
+def get_lead_cleanup(user=Depends(platform_admin)):
+    from ..brain import lead_quality
+    return {"leads": out(lead_quality.review())}
+
+
+@router.post("/api/platform/lead-cleanup")
+def post_lead_cleanup(body: dict = Body(...), user=Depends(platform_admin)):
+    from ..brain import lead_quality
+    ids = [str(x) for x in (body.get("lead_ids") or [])][:1000]
+    n = lead_quality.apply(ids, by=user.get("email"))
+    audit(user, "leads.cleaned", f"{n} leads")
+    return {"cleaned": n, **get_lead_cleanup(user)}
+
+
+# ---------- business categories: the widget's questions for each kind of business (app/business_categories.py) ----------
+
+@router.get("/api/platform/categories")
+def get_categories(user=Depends(platform_admin)):
+    from .. import business_categories as bc
+    return {**bc.all_categories(), "in_use": bc.in_use(), "max_questions": bc.MAX_QUESTIONS,
+            "question_chars": bc.QUESTION_CHARS, "name_chars": bc.NAME_CHARS}
+
+
+@router.put("/api/platform/categories")
+def put_categories(body: dict = Body(...), user=Depends(platform_admin)):
+    from .. import business_categories as bc
+    try:
+        d = bc.save(body.get("items"), body.get("default"), by=user.get("email"))
+    except ValueError as e:
+        raise ApiError(str(e), 422)
+    audit(user, "categories.saved", ", ".join(i["name"] for i in d["items"]))
+    return get_categories(user)
 
 
 # ---------- voice calls: silence check-ins and pronunciations (app/voice/call_settings.py) ----------

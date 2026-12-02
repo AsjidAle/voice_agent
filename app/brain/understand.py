@@ -401,8 +401,11 @@ _NAME_STOP = {"name", "names", "named", "i", "im", "i'm", "ive", "have", "has", 
 def looks_like_name(text):
     """'Lucy Green', 'it's Lucy', 'my name is Dan Price' -> 'Lucy Green' / 'Lucy' / 'Dan Price'; anything else -> None."""
     t = (text or "").strip().rstrip(".!")
+    t = _NAME_FILLER_START.sub("", t)                  # "Like, John" / "um so it's John" -> "John" / "it's John"
+    t = _NAME_FILLER_END.sub("", t).strip().rstrip(".!,")   # "John, like" / "John you know" -> "John"
     intro = re.match(r"(?i)^(?:it'?s|i'?m|i am|my name is|my name'?s|name'?s|this is|call me)\s+(.+)$", t)
     body = intro.group(1) if intro else re.sub(r"(?i)^(yes|yeah|sure|ok|okay)[,\s]+", "", t)
+    body = _NAME_FILLER_END.sub("", _NAME_FILLER_START.sub("", body)).strip().rstrip(".!,")
     words = body.split()
     if not 0 < len(words) <= 4 or "?" in t:
         return None
@@ -412,6 +415,11 @@ def looks_like_name(text):
         return None
     return " ".join(w[:1].upper() + w[1:] for w in words)
 
+
+# words people fill a pause with around their name (speech recognition writes them down too): never part of the name
+_FILLERS = r"(?:like|um+|uh+|er+|erm+|hmm+|mm+|ah+|oh|so|well|yeah|yes|yep|ok|okay|sure|right|alright|basically|actually|you know|i mean)"
+_NAME_FILLER_START = re.compile(rf"^(?:\s*{_FILLERS}\b[\s,.…-]*)+", re.I)
+_NAME_FILLER_END = re.compile(rf"(?:[\s,.…-]+{_FILLERS})+\s*$", re.I)
 
 # a word of a name in any alphabet: "José", "García", "O'Neil", "Anne-Marie", "李明", "محمد"
 NAME_WORD = re.compile(r"[^\W\d_](?:[^\W\d_]|[.'’-](?=[^\W\d_]))*\.?")
