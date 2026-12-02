@@ -325,8 +325,8 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
     # (app/brain/layers/: which layer each step belongs to is layers.STEP_LAYERS). A step returns a reply, None to let
     # the next one try, or STOP: the turn ends here with no reply.
     STEPS = (
-        "check_input", "hazard", "unclear_input", "foreign_language", "privacy", "owner_claim", "ours_given",
-        "own_number", "who_calls", "unsure_opening", "ask_away", "several_questions", "about_the_assistant",
+        "check_input", "hazard", "unclear_input", "foreign_language", "privacy", "owner_claim", "no_contact", "ours_given",
+        "own_number", "when_to_call", "who_calls", "unsure_opening", "ask_away", "several_questions", "about_the_assistant",
         "human_touch", "introduced_name", "give_number", "when_callback", "whatsapp_number",
         "other_number", "area_policy", "come_yourself", "do_you_operate", "unsupported", "in_flow", "wants_person", "cancel_request", "clear_await",
         "offer_reply", "volunteered", "follow_up", "two_questions", "yes_no", "direct_answer", "complaint", "call_me",

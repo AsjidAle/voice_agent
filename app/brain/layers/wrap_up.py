@@ -6,7 +6,7 @@ not", corrections, details given before they're asked, a question part-way throu
 details: side_question, the way a price question goes to Pricing and comes back here), visit times when the
 calendar is on, and "thanks, bye" part-way through.
 
-Steps, in run() order: ours_given, own_number, give_number, in_flow, cancel_request, volunteered.
+Steps, in run() order: no_contact, ours_given, own_number, give_number, in_flow, cancel_request, volunteered.
 """
 import re
 from datetime import datetime, timedelta
@@ -32,12 +32,13 @@ _GIVE_MINE = re.compile(r"\b(can|could|may|shall|should) i (give|share|leave|sen
                         r"\b(number|phone|mobile|cell|email|details|contact)\b|\b(my|our) (\w+ ){0,3}(mobile|phone|cell) number\W*$", re.I)
 
 # the caller's own number, never the business's: "my phone number is…", "the number you captured is wrong"
-_SAID = r"(have|'?ve|got|captured|took|taken|noted|wrote|written|recorded|saved|heard|typed|put( down)?|took down)"
+_SAID = r"(have|'?ve|got|capture|captured|took|take|taken|note|noted|wrote|write|written|record|recorded|save|saved|heard|typed|put( down)?|took down)"
 _MY_NUMBER = re.compile(rf"\bmy (\w+ ){{0,2}}(number|phone|mobile|cell)\b|\b(number|phone|mobile)\b.{{0,25}}\byou(?: have)? {_SAID}\b|"
                         rf"\byou(?: have)? {_SAID}\b.{{0,15}}\b(my )?(number|phone|mobile)\b", re.I)
 _WRONG = re.compile(r"\b(wrong|incorrect|mistake|mistaken|not (right|correct|it|my number)|isn'?t (right|correct|it|my number)|"
                     r"that'?s not|(update|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
-_READ_BACK = re.compile(r"\b(repeat|read (it |that )?back|say (it |that )?again|confirm|tell me|what('?s| is| was| did)|which)\b", re.I)
+_READ_BACK = re.compile(r"\b(repeat|read (it |that )?back|say (it |that )?again|confirm|tell me|what('?s| is| was| did)|which)\b|"
+                        rf"\byou(?: have)? {_SAID}\b", re.I)    # "is my number you captured right?"
 _CC_WHY = re.compile(r"\bcountry code\b|\b(uk|u\.?k\.?|j|british|english|us|u\.?s\.?|american)\b.{0,6}\bnumber\b|\bnot an? \w+ number\b", re.I)
 
 
@@ -62,6 +63,21 @@ def _renamed(text, lead):
         return True
     return False
 
+
+# asked for a number or an email, they say they haven't got one, or won't give it: "there's no number to reach me",
+# "I don't have a phone", "I'd rather not give it". Not an answer, and not a question to answer with ours
+_NO_CONTACT = re.compile(r"\b(there'?s|there is|i'?ve got|i have|i got|i'?ve) no (\w+ )?(phone|number|mobile|cell|telephone|e-?mail)\b|"
+                         r"\bi (don'?t|dont|do not|haven'?t) (have|own|use|got) (a |an |any )?(\w+ )?(phone|number|mobile|cell|cellphone|"
+                         r"telephone|e-?mail)\b|\bno (phone|mobile|cell|telephone|e-?mail)( number| address)?\b|\bno number\b|"
+                         r"\b(rather|prefer) not (to )?(give|share|say|leave|hand)\b|"
+                         r"\b(won'?t|will not|not going to|don'?t want to|do not want to) (give|share|leave)\b", re.I)
+# "there's no number to reach me", "I can't find your number": give ours, and offer to call them instead
+_NO_NUMBER_TO_REACH = re.compile(r"\bno (\w+ )?(number|phone|line)\b.{0,15}\b(to|i can|we can|for me to) (reach|call|contact|ring|get hold of)\b|"
+                                 r"\b(can'?t|cannot|couldn'?t|could not|don'?t|do not) (find|see|know) (your|the|a|any) (\w+ )?(number|phone)\b|"
+                                 r"\b(don'?t|do not|haven'?t) (have|got) (your|the|a|any) (\w+ )?(number|phone) (for|of|to (reach|call|ring|contact)) "
+                                 r"(you|the (team|office|business))\b|"
+                                 r"\bhow (can|do|could) i (reach|call|contact|ring|get hold of) (you|the team|the office|them)\b", re.I)
+_EMAIL_INSTEAD = re.compile(r"\be-?mail me\b|\b(by|via|over|through|on) e-?mail\b|\buse (my )?e-?mail\b|\bsend (me )?an e-?mail\b", re.I)
 
 # details people may decline; "no" to "Is it an insurance claim?" is an answer, not a refusal
 _NOT_SURE_OK = {"insurance"}   # questions that offer "not sure" as an answer: never pressed for more
@@ -162,6 +178,51 @@ class WrapUpLayer:
             self.state.update(offer=None, no_offer=True)  # "never mind, cancel this request" with nothing under way
             return _reply("No problem, nothing's been passed on. Is there anything else I can help with?", "greeting")
         return None
+
+    def reach_us(self, pending):
+        """'There's no number to reach me': our number, and the offer to call them instead (the first time; said
+        again, it's taken as no number to give). -> reply"""
+        st, phone = self.state, self.fields.get("phone")
+        st["reach_us_said"] = True
+        lead_in = "Of course." if re.match(r"^\W*how\b", self.text, re.I) else "No worries."   # a question, or a problem
+        ours = f"{lead_in} You can reach us directly on {phone}." if phone else lead_in
+        if pending == "phone":
+            st["retries"] = 0
+            return _reply(f"{ours} Or, if you'd prefer the team to call you, just share the best number for you "
+                          "and I'll pass it on.", "flow", sources=["phone"] if phone else [])
+        st["offer"] = "human"                          # "yes" starts taking their details
+        return _reply(f"{ours} Or, if you'd prefer, I can arrange for the team to call you instead. Would you like that?",
+                      "fact", sources=["phone"] if phone else [])
+
+    def no_contact(self):
+        """Asked for their number (or email), they say they haven't got one or won't give it, or ask to be emailed
+        instead; or, at any point, that they've no number to reach us on. Before anything reads "number" in it as a
+        question about ours. -> reply, or None."""
+        st, t = self.state, self.text
+        pending = st.get("pending") if st.get("flow") == "qualify" else None
+        if _details_in(t, self.region, self.own):
+            return None
+        if _NO_NUMBER_TO_REACH.search(t) and not re.search(r"e-?mail", t, re.I) and not st.get("reach_us_said") \
+                and pending in (None, "phone"):      # "how do I contact you by email?" is answered with the email
+            return self._done(self.reach_us(pending))
+        if pending not in ("phone", "email"):
+            return None
+        lead = st.setdefault("lead", {})
+        if pending == "phone" and _EMAIL_INSTEAD.search(t) and "email" not in lead:
+            lead["phone"], st["pending"], st["retries"] = "not given", "email", 0
+            return self._done(_reply(f"Of course. {self.question('email')}", "flow"))
+        m = _NO_CONTACT.search(t)
+        if not m:
+            return None
+        said = m.group(0).lower()
+        about_email = "mail" in said
+        if about_email and pending == "phone":          # "I don't have an email" while we're on the number
+            lead["email"] = "not given"
+            return self._done(_reply(f"No problem. {self.question('phone')}", "flow"))
+        if pending == "email" and not about_email and re.search(r"phone|number|mobile|cell", said):
+            lead["phone"] = "not given"                 # "I don't have a phone" while we're on the email
+            return self._done(_reply(f"No problem. {self.question('email')}", "flow"))
+        return self._done(self.declined(pending))
 
     def give_number(self):
         st, t = self.state, self.text
@@ -361,6 +422,8 @@ class WrapUpLayer:
             return _reply(f"Great. {ask}", "flow")
         if pending and _REPEAT.match(self.text):   # "sorry?" / "what?": they didn't catch the question
             return _reply(f"No problem. {self.question(pending)}", "flow")
+        if pending and (understand.filler_only(self.text) or understand.gibberish(self.text)):
+            return _reply(f"Sorry, I didn't catch that. {self.question(pending)}", "flow")   # "Like…": not an answer
         named = _REFUSED_FIELD.search(self.text)
         correcting = _WRONG.search(self.text) or _details_in(self.text, self.region, self.own)
         if named and _REFUSE.search(self.text) and not correcting:   # "I'd rather not share my name" while we're on the number

@@ -73,6 +73,12 @@ _YES_NO_START = re.compile(r"^\W*(do|does|did|is|are|was|have|has|will|would|can
 _QUOTE_CUE = re.compile(r"\b(roof|roofs|roofing|gutter|gutters|guttering|tile|tiles|slate|slates|chimney|fascia|soffit|leak|leaking|"
                         r"downpipe|flashing|moss|skylight|quote|estimate|price|cost|survey|inspection|visit|repair|fix|job|property|"
                         r"house|home)\b", re.I)
+# a greeting with a name or two after it: "Hey Ray", "Hi Sarah", "Hello Reyoz", "Hey team" (the caller saying hello to
+# the assistant by a name, right or wrong). The words after it must say nothing more: see classify()
+_GREETING_TO = re.compile(r"^\W*(hi|hello|hey|hiya|howdy|good (morning|afternoon|evening))\b[\s!.,]*"
+                          r"(?P<to>[a-z][a-z'’-]*(\s+[a-z][a-z'’-]*)?)[\s!.,]*$", re.I)
+_SAYS_MORE = re.compile(r"\b(thanks?|thank you|cheers|ta|bye|goodbye|help|please|need|want|question|urgent|emergency|asap|now|today|call|book|cancel|speak|talk|"
+                        r"yes|no|not|price|cost|how|what|who|where|when|why|can|could|is|are|do|does)\b", re.I)
 ROUTE_MIN = 0.72        # how close in meaning the AI's pick must be to what was said (measured: right picks 0.74+, wrong 0.63-0.70)
 _FACT_OFFER = "Shall I arrange for them to give you a quick call?"
 
@@ -90,6 +96,9 @@ def classify(text, vec):
             if req and not any(re.search(r, low) for r in req) and not (spec.get("requires_service_ok") and understand.service_in(low)):
                 continue                               # the keyword is there, the context isn't: let meaning decide
             return name, 1.0, "keyword"
+    m = _GREETING_TO.match(low)
+    if m and not _SAYS_MORE.search(m.group("to")) and not _QUOTE_CUE.search(m.group("to")) and not understand.service_in(m.group("to")):
+        return "greeting", 1.0, "keyword"           # "Hey Ray": hello, by name (no other intent's words matched above)
     labels, matrix = _intents()
     best = embed.top_k(vec, matrix, 1)
     if best and best[0][1] >= INTENT_MIN:

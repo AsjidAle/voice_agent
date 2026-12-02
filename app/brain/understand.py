@@ -124,7 +124,8 @@ def spoken_digits(text):
 _FILLER = {"his", "her", "hers", "him", "he", "she", "it", "its", "it's", "on", "in", "at", "of", "to", "for", "from", "by",
            "with", "the", "a", "an", "and", "or", "but", "is", "was", "are", "were", "be", "been", "this", "that", "these",
            "those", "there", "then", "than", "as", "if", "my", "your", "our", "their", "me", "we", "they", "them", "you",
-           "i", "up", "off", "out", "into", "too", "very", "just", "um", "uh", "er", "erm", "hmm", "mm"}
+           "i", "up", "off", "out", "into", "too", "very", "just", "um", "uh", "er", "erm", "hmm", "mm",
+           "like", "so", "well", "know", "basically", "literally"}      # "Like", "so", "you know": words to fill a pause
 
 
 def filler_only(text):

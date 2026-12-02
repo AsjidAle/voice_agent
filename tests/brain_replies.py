@@ -44,6 +44,7 @@ HAND = [  # one each for the branches the code's own question lists don't reach
     "I'm Sarah", "Yes", "No", "Maybe later", "What do you do?", "Tell me about your company", "Where are you based?",
     "Is there a call-out fee?", "Do you need a deposit?", "Can you come this week?", "What happens next?",
     "You're shit, water is pouring through my ceiling right now", "You're useless, my ceiling is falling in",
+    "Hey Ray.", "hey rey", "Hello Sarah", "Could you range me a callback?", "Can someone ring me back?", "There's no number to reach you", "When can I call you?",
 ]
 PAGES = [   # the business's website, as the knowledge search sees it (the AI answers from these)
     "Our roofers are fully insured and every job comes with a 10-year guarantee on workmanship.",
@@ -63,6 +64,8 @@ FLOWS = {   # whole calls, stage by stage
                   "It's the flat roof you fixed last month", "Thanks, bye"],
     "a person asked for": ["Can I speak to a real person?", "Yes please", "Mike", "07700 900111", "Thanks"],
     "privacy": ["What details do you hold on me?", "Delete them please", "Yes"],
+    "no number to reach": ["Could you arrange me a callback?", "John Smith", "There's no number to reach me.", "07700 900666"],
+    "no phone at all": ["Could you arrange me a callback?", "Jo", "I don't have a phone", "jo@example.com"],
     "details declined": ["I'd like a quote", "I'd rather not give my name", "Fine, it's Anna", "No, I don't want to give my number",
                          "OK it's 07700 900222", "LS1 1AA", "Flat 2, 8 Mill Road", "Re-pointing the chimney", "Thanks"],
     "pricing, then booking": ["How much is gutter cleaning?", "And for a new roof?", "Is that expensive?",

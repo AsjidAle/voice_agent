@@ -5,7 +5,7 @@ as a message), passing a live call or chat to someone (handover, or forwarding b
 call them back. Questions about the owner and the team themselves are answered from the business facts by the
 Questions layer and tagged as this layer (layers.TOPICS).
 
-Steps, in run() order: who_calls, when_callback, come_yourself, wants_person, complaint, person_intent, direct_intent.
+Steps, in run() order: when_to_call, who_calls, when_callback, come_yourself, wants_person, complaint, person_intent, direct_intent.
 """
 import re
 
@@ -31,6 +31,16 @@ _WHO_CALLS = re.compile(r"\bwho\b.{0,40}\b(call|ring|phone|contact|get back|come
 # "who would call me, and by when?", "what time would they get back to me?"
 _WHEN_CALLBACK = re.compile(r"\b(when|by when|what time|how (soon|long|quickly)|who)\b.{0,40}\b(call|ring|get back|reach( out)?|"
                             r"contact|hear (back )?from)\b.{0,15}\b(me|us|back)\b", re.I)
+
+# "could you arrange me a callback?", "can someone ring me back?": they've asked for the call back already, so don't
+# offer it to them again; take their details
+_ASKS_CALLBACK = re.compile(r"\b(call ?-?backs?|ring ?-?backs?|(call|ring|phone|get back to) (me|us)( back)?|"
+                            r"(give|gimme) (me|us) a (call|ring|bell)|(call|ring|phone) (me|us) back)\b", re.I)
+
+# "when can I call you?", "what time can I ring the office?": when they're open, and the number. Not a request to be
+# put through now
+_WHEN_TO_CALL = re.compile(r"\b(when|what time|what times|what hours|what days|which days|how late|how early)\b.{0,25}\b(can|could|should|do|may) "
+                           r"(i|we)\b.{0,12}\b(call|ring|phone|reach|contact|get hold of|speak to|talk to)\b", re.I)
 
 # "can you personally come and climb the ladder?": the assistant can't, the team can
 _YOU_PERSONALLY = re.compile(r"\b(can|could|will|would) you (personally|yourself|come yourself)\b|\byou personally\b", re.I)
@@ -80,6 +90,25 @@ class IntroduceOwnerLayer:
                 text += f" For emergencies they aim to call back within {pack.placeholder('callback_minutes', f, self.region)}."
             return _reply(text + again, "fact", sources=["office_hours", "callback_minutes"])
         return None
+
+    def when_to_call(self):
+        """'When can I call you?': the office hours and the number (never "I'll put you through", which a browser call
+        can't do and wasn't asked). -> reply, or None."""
+        f, t = self.fields, self.text
+        if not _WHEN_TO_CALL.search(t):
+            return None
+        _pending, again = self.pending_again()
+        hours = pack.placeholder("office_hours", f, self.region) if f.get("office_hours") else None
+        phone = f.get("phone")
+        if hours and phone:
+            text = f"You can call us on {phone} during office hours, {hours}."
+        elif phone:
+            text = f"You can call us on {phone}."
+        elif hours:
+            text = f"The office is open {hours}."
+        else:
+            text = "The team can call you back instead, if you'd like."
+        return self._done(_reply(text + again, "fact", sources=[k for k in ("office_hours", "phone") if f.get(k)]))
 
     def come_yourself(self):
         st = self.state
@@ -134,6 +163,8 @@ class IntroduceOwnerLayer:
     # -- actions --
     def human(self):
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
+        if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
+            return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
         if self.kind == "voice":
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
