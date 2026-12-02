@@ -7,7 +7,7 @@ platform admin's screen always shows the result of what was just done.
 import re
 from urllib.parse import urlparse
 
-from .. import accounts, config, db
+from .. import accounts, business_categories, config, db
 from ..api.base import ApiError, NotFound
 from ..billing import coupons, credits, entitlements, plans, referrals, service, store
 from .common import audit, find_or_404, out
@@ -145,6 +145,9 @@ def view(tenant_id):
                      "referred": [{**r, "referee_name": names.get(r["referee_tenant_id"])} for r in ref_out]},
         "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
         "widget_footer": t.get("widget_footer") or {"mode": "default", "text": "", "url": ""},
+        "category": business_categories.for_tenant(t)["key"],
+        "categories": [{"key": c["key"], "name": c["name"], "questions": c["questions"]}
+                       for c in business_categories.all_categories()["items"]],
         "chat_memory_hours": entitlements.chat_memory_hours(t),
         "location": _location(tenant_id, t),
     })
@@ -309,6 +312,15 @@ def set_plan(tenant_id, body, admin):
 def set_overrides(tenant_id, overrides, admin):
     o = service.set_overrides(tenant_id, overrides, admin["_id"])
     return _changed(admin, "org.overrides", tenant_id, o)
+
+
+def set_category(tenant_id, key, admin):
+    """The kind of business this is (Platform admin -> Business categories): the widget suggests its questions."""
+    get(tenant_id)
+    if not business_categories.exists(key):
+        raise ApiError("That category doesn't exist any more. Reload the page.", 422)
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"category": key}})
+    return _changed(admin, "org.category", tenant_id, {"category": key})
 
 
 def set_widget_footer(tenant_id, mode, text, url, admin):

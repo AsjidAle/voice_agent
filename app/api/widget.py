@@ -32,10 +32,16 @@ def greeting_text(tenant, kind="chat"):
 
 
 def quick_replies(tenant):
+    """The questions the widget suggests: those of the business's category (Platform admin -> Business categories)."""
+    from .. import business_categories
     region = tenant.get("region") or "uk"
     fields = bank.profile_fields(tenant["_id"])
+    try:
+        questions = business_categories.for_tenant(tenant)["questions"]
+    except Exception:      # noqa: BLE001 - a database blip mustn't stop the widget loading
+        questions = pack.QUICK_REPLIES
     out = []
-    for q in pack.QUICK_REPLIES:
+    for q in questions:
         q = pack.fill_template(q, fields, region)
         if q.startswith("Get a ") and fields.get("free_estimate") is True:
             q = q.replace("Get a ", "Get a free ", 1)
