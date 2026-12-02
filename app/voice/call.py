@@ -34,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import db, handover, security
 from ..brain import hearing
-from . import audio_cache, phone, stt, tts
+from . import audio_cache, phone, recording, stt, tts
 from . import routes as voice_routes
 
 router = APIRouter()
@@ -476,6 +476,7 @@ class Call:
         self.segmenter = None           # set by receiver(); handle() checks if the caller is mid-sentence
         self.early = None               # speech-to-text started during the caller's pause (Segmenter "pause")
         self.interrupted = None         # (parts not heard yet, when, resumes) of the reply the last barge-in cut
+        self.recorder = None            # app/voice/recording.py: set when this call is recorded
 
     # -- sending --
     async def send(self, msg):
@@ -500,6 +501,8 @@ class Call:
         self.drained.clear()
         if turn and turn.first_audio_at is None:
             turn.first_audio_at = time.monotonic()
+        if self.recorder:
+            self.recorder.played(url)
         await self.send({"type": "audio", "id": aid, "url": url, "last": last})
         await self.set_state("speaking")
         return aid
@@ -562,6 +565,8 @@ class Call:
             if left is not None and not self.ending:
                 self.interrupted = (turn.parts[left:], time.monotonic(), turn.resumes)
         if self.outstanding:
+            if self.recorder:
+                self.recorder.stopped()
             await self.send({"type": "stop_audio"})
         self.outstanding.clear()
         self.speaking_turn = False
@@ -586,6 +591,8 @@ class Call:
     async def on_audio(self, segmenter, data):
         if self.muted or self.ending or len(data) < 2 or self.over_pace(len(data)):
             return
+        if self.recorder:
+            self.recorder.heard(data[: len(data) // 2 * 2])
         pcm = np.frombuffer(data[: len(data) // 2 * 2], dtype="<i2").astype(np.float32) / 32768.0
         playing = bool(self.outstanding)
         if playing and time.monotonic() < self.hint_until:
@@ -1015,6 +1022,7 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
         _tts_executor()
         call = Call(ws, tenant, conv)
         call.max_s = max_s              # never longer than the minutes the business has left
+        call.recorder = await run_in_threadpool(recording.start, tenant, call_id, "web_call")
         await call.send({"type": "ready", "conversation_id": conv["_id"]})
         tasks = supervise(call, (call.receiver, call.worker, call.watchdog))
         await call.greet()
@@ -1032,6 +1040,8 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
         duration = (db.now() - started_at).total_seconds()
         security.add_call_seconds(tid, duration, ip=caller_ip)
         if call:
+            if call.recorder:
+                call.recorder.finish()  # saved after the call, in the background
             await run_in_threadpool(_log_call, call_id, call, started_at)
         elif call_id:
             db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": db.now(), "end_reason": "error"}})

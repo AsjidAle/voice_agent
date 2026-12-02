@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field as PField
 from .base import ApiRouter, invalid_input
 from ..services import answers, inbox, profile, publishing, site_security, tenants
 from ..services import overview as overview_service
-from ..services.common import out, try_import
+from ..services.common import audit, out, try_import
 from ..services.knowledge import start_job
 from ..services.tenants import default_forwarding, new_verify_token
 from .. import config, db, security
@@ -36,6 +36,7 @@ class TenantIn(BaseModel):
     email: str | None = PField(None, max_length=200)      # optional: the owner's login (else the sk_ key only)
     password: str | None = PField(None, max_length=200)
     owner_name: str | None = PField(None, max_length=80)
+    accept_terms: bool = False          # the sign-up form's required tick box: Terms and Privacy Policy, incl. call recording
     ref: str | None = PField(None, max_length=40)          # referral code from a ?ref= link
 
 
@@ -99,7 +100,15 @@ def create_tenant(body: TenantIn, request: Request, background_tasks: Background
     if need_code and not (config.ADMIN_BOOTSTRAP_TOKEN and secrets.compare_digest(
             x_bootstrap_token, config.ADMIN_BOOTSTRAP_TOKEN)):
         raise HTTPException(401, "Invalid bootstrap token")
-    return tenants.signup(body, background_tasks)
+    if body.email and not body.accept_terms:
+        raise HTTPException(422, "Tick the box to agree to the Terms and Privacy Policy.")
+    res = tenants.signup(body, background_tasks)
+    if body.accept_terms and res.get("tenant_id"):   # what they agreed to, and when (the legal pages' date then)
+        from .pages import _date
+        db.tenants.update_one({"_id": res["tenant_id"]}, {"$set": {"terms_accepted": {
+            "at": db.now(), "email": body.email, "ip": security.client_ip(request), "version": _date(),
+            "includes": ["terms", "privacy", "call_recording"]}}})
+    return res
 
 
 @router.get("/api/admin/me")

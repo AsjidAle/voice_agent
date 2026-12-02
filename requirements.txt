@@ -11,6 +11,7 @@ numpy>=1.26
 kokoro-onnx>=0.4
 onnx-asr[cpu,hub]>=0.6
 soundfile>=0.12
+phonenumbers>=8.13   # call recording: the caller's country or US state from their number (app/voice/recording.py)
 python-multipart>=0.0.9
 pydantic>=2.7
 cryptography>=42

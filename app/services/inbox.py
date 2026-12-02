@@ -3,6 +3,7 @@ import logging
 import re
 
 from .. import db
+from ..voice import recording
 from ..api.base import Forbidden
 from .common import out, owned
 
@@ -115,6 +116,7 @@ def list_calls(tenant):
             else "lead" if lead_id else conv.get("outcome"),
             "summary": lead.get("summary"), "urgency": lead.get("urgency"),
             "first_question": next((m["text"] for m in msgs if m.get("role") == "user"), ""),
+            "recordings": [{"url": recording.link(r["file"]), "seconds": r.get("seconds")} for r in c.get("recordings") or []],
             "transcript": [{"role": m.get("role"), "text": m.get("text"), "path": m.get("path"), "at": m.get("at")}
                            for m in msgs[:200]]})
     return {"calls": out(result)}

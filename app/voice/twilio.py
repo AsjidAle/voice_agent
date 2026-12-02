@@ -40,6 +40,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import config, db, handover, notify, security
 from . import audio_cache, call as live, phone, tts
+from . import recording as call_recording   # not "recording": that name is the voicemail webhook below
 
 router = APIRouter()
 
@@ -242,6 +243,13 @@ def say(text, tenant=None):
 
 def _xml(body):
     return Response(body, media_type="application/xml")
+
+
+def _with_notice(xml, tenant):
+    """Twilio says the recording notice first, before the caller reaches the assistant or voicemail (calls are
+    recorded: app/voice/recording.py). The platform admin can switch it off or reword it."""
+    text = call_recording.phone_notice()
+    return xml.replace("<Response>", "<Response>" + say(text, tenant), 1) if text else xml
 
 
 def voicemail(tenant, conv_id, text):
@@ -554,14 +562,14 @@ async def voice_webhook(request: Request):
     call_sid = p.get("CallSid", "")
     if _limits(tenant):
         conv = await run_in_threadpool(_phone_conversation, tenant, p.get("From", ""))
-        return _xml(voicemail(tenant, conv["_id"], BUSY))
+        return _xml(_with_notice(voicemail(tenant, conv["_id"], BUSY), tenant))
     stream = public_url(f"/api/twilio/stream/{tenant['_id']}").replace("https://", "wss://").replace("http://", "ws://")
     params = {"token": stream_token(tenant["_id"], call_sid), "from": p.get("From", "")}
     if flow(tenant)["missed_calls"] or p.get("ForwardedFrom"):   # their own line forwarded it: nobody picked up
         params["opening"] = "missed"
-    return _xml(twiml(f"<Connect><Stream url={quoteattr(stream)}>"
-                      + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
-                      + "</Stream></Connect>", "<Hangup/>"))
+    return _xml(_with_notice(twiml(f"<Connect><Stream url={quoteattr(stream)}>"
+                                   + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
+                                   + "</Stream></Connect>", "<Hangup/>"), tenant))
 
 
 def _check_link(p, request, *more):
@@ -720,6 +728,8 @@ async def media_stream(ws: WebSocket, tenant_id: str):
         live._tts_executor()
         opening = "no_answer" if resumed else ("missed" if custom.get("opening") == "missed" else None)
         call = PhoneCall(ws, tenant, conv, stream_sid, call_sid, max_s, opening)
+        caller = custom.get("from") or (db.calls.find_one({"_id": call_id}, {"from": 1}) or {}).get("from")
+        call.recorder = await run_in_threadpool(call_recording.start, tenant, call_id, "phone", caller)
         tasks = live.supervise(call, (call.receiver, call.worker, call.watchdog))
         await call.greet()
         try:
@@ -734,6 +744,8 @@ async def media_stream(ws: WebSocket, tenant_id: str):
         await run_in_threadpool(security.release_call, tenant_id, lease)
         security.add_call_seconds(tenant_id, (db.now() - started_at).total_seconds())
         if call:   # a resumed call is logged from when it first rang (minutes above count only this part)
+            if call.recorder:
+                call.recorder.finish()      # saved after the call, in the background
             await run_in_threadpool(live._log_call, call_id, call, first_started if resumed else started_at)
         elif call_id:
             db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": db.now(), "end_reason": "error"}})

@@ -1,0 +1,94 @@
+"""Call recording (app/voice/recording.py): every browser and phone call is recorded, with the phone caller's place
+noted (country, or US state from the area code); Twilio says the notice to phone callers first unless the platform
+admin switched it off; the live call only appends bytes and notes events; afterwards the two sides line up as the
+caller heard them (replies queue, a barge-in cuts the one playing and drops the rest), into an Opus file; playback
+links are signed and expire. No database: settings, calls and files are stand-ins here."""
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+os.environ.setdefault("SESSION_SECRET", "test-secret")
+import numpy as np  # noqa: E402
+from app.voice import recording as rec  # noqa: E402
+from app.voice import twilio  # noqa: E402  (before the stand-in database below)
+
+ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
+
+
+class FakeDB(dict):            # db.db.calls and db.db["recording_settings"], both ways
+    def __getattr__(self, name):
+        return self[name]
+
+places = {n: rec.place_of(n) for n in ("+14155550123", "+13055550123", "+12065550123", "+15125550123", "+12125550123",
+                                       "+18005550123", "+923001234567", "+442071234567", "+14165550123", "", "garbage")}
+ok(places["+14155550123"] == "US-CA" and places["+13055550123"] == "US-FL" and places["+12065550123"] == "US-WA"
+   and places["+15125550123"] == "US-TX" and places["+12125550123"] == "US-NY" and places["+923001234567"] == "PK"
+   and places["+442071234567"] == "GB" and places["+14165550123"] == "CA" and places["+18005550123"] is None and places[""] is None and places["garbage"] is None,
+   f"the caller's place from the number: US state by area code, else the country; toll-free and junk unknown ({places})")
+
+store = {}
+rec.db.db = FakeDB({"recording_settings": type("C", (), {"find_one": lambda self, q: store.get("doc"),
+                                                         "replace_one": lambda self, q, d, upsert: store.update(doc=d)})()})
+biz = {"_id": "t1"}
+web, tel, tx = rec.start(biz, "c1", "web_call"), rec.start(biz, "c2", "phone", "+14155550123"), rec.start(biz, "c3", "phone", "+15125550123")
+ok(web and web.mode == "silent" and web.place == "browser" and tel and tel.place == "US-CA" and tel.mode == "notice"
+   and tx.place == "US-TX", "every call is recorded: browser calls, and phone calls with the caller's place noted (California too)")
+ok(rec.start(biz, None, "web_call") is None and rec.start(None, "c1", "web_call") is None, "nothing to record without a call")
+s1 = rec.save_settings({"phone_notice": False, "notice_text": "  Calls are   recorded.  ", "retention_days": -5, "junk": 1})
+ok(s1 == {"phone_notice": False, "notice_text": "Calls are recorded.", "retention_days": 0} and rec.phone_notice() is None
+   and rec.start(biz, "c4", "phone", "+15125550123").mode == "silent", "the notice switched off: settings saved, nothing said")
+rec.save_settings({"phone_notice": True, "notice_text": ""})
+ok(rec.phone_notice() == rec.NOTICE, "switched back on: the default notice")
+
+xml = twilio._with_notice(twilio.twiml("<Connect><Stream url=\"wss://x\"></Stream></Connect>"), {"region": "us"})
+ok(xml.index("<Say") < xml.index("<Connect>") and "may be recorded for quality purposes" in xml,
+   "phone: Twilio says the notice before the call reaches the assistant")
+rec.save_settings({"phone_notice": False})
+ok("<Say" not in twilio._with_notice(twilio.twiml("<Hangup/>"), {}), "and says nothing when it's switched off")
+
+r = rec.Recorder("t1", "c1", "web_call", "silent", "browser")
+t = time.perf_counter()
+for _ in range(5000):
+    r.heard(b"\x01\x00" * 320)          # 5000 frames of 20 ms = 100 s of audio
+per_frame_us = (time.perf_counter() - t) / 5000 * 1e6
+ok(len(r.caller) == 5000 * 640 and per_frame_us < 20, f"the live call only appends: {per_frame_us:.2f} µs a frame")
+r.closed = True
+r.heard(b"\x01\x00")
+ok(len(r.caller) == 5000 * 640, "nothing is added after the call is handed over")
+
+SR = rec.SR
+lens = {"a": SR * 2, "b": SR * 2, "c": SR}
+plan = rec.timeline([("play", 0.0, "a"), ("play", 0.1, "b"), ("stop", 2.5), ("play", 5.0, "c")], lens.__getitem__)
+ok(plan == [(0, "a", SR * 2), (SR * 2, "b", SR // 2), (SR * 5, "c", SR)],
+   f"replies queue one after another; a barge-in at 2.5 s cuts the one playing; the next starts when sent ({plan})")
+plan = rec.timeline([("play", 0.0, "a"), ("play", 0.0, "b"), ("stop", 1.0)], lens.__getitem__)
+ok(plan == [(0, "a", SR)], f"a barge-in drops replies that hadn't started ({plan})")
+
+tmp = Path(tempfile.mkdtemp())
+rec.DIR = tmp
+pushed = []
+rec.db.db = FakeDB({"calls": type("C", (), {"find_one": lambda self, q, p=None: {"recordings": [{"file": "x"}] if pushed else []},
+                                     "update_one": lambda self, q, u: pushed.append(u)})()})
+tone = (np.sin(np.arange(SR) * 2 * np.pi * 440 / SR) * 8000).astype(np.int16)
+rec._clip = lambda url: tone
+r = rec.Recorder("t1", "c1", "web_call", "silent", "browser")
+r.caller += (np.ones(SR * 3, dtype=np.int16) * 100).tobytes()
+r.events = [("play", 0.5, "/media/x.wav")]
+entry = rec.save(r)
+f = tmp / "t1" / "c1.ogg"
+ok(entry and f.is_file() and f.stat().st_size > 1000 and entry["seconds"] == 3.0 and pushed[0]["$push"]["recordings"]["file"] == "t1/c1.ogg"
+   and not list((tmp / "t1").glob("*.pcm")), f"saved as Opus, caller and assistant on two channels, recorded on the call ({entry and entry['bytes']} bytes)")
+entry2 = rec.save(r)
+ok(entry2["file"] == "t1/c1-2.ogg", "a second part of the same call (after ringing the team) doesn't overwrite the first")
+
+url = rec.link("t1/c1.ogg")
+q = dict(x.split("=") for x in url.split("?", 1)[1].split("&"))
+ok(rec.file_for("t1/c1.ogg", q["exp"], q["sig"]) == f.resolve() and rec.file_for("t1/c1.ogg", q["exp"], "0" * 32) is None
+   and rec.file_for("t1/c1.ogg", "1", rec._sig("t1/c1.ogg", 1)) is None and rec.file_for("../../etc/passwd", q["exp"], q["sig"]) is None,
+   "playback links: signed, expiring, and only for recordings")
+rec.delete_tenant("t1")
+ok(not (tmp / "t1").exists(), "erased with the business")

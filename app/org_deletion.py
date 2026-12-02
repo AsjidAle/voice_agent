@@ -194,6 +194,11 @@ def purge(tenant_id):
         clone.delete_tenant(tenant_id)
     except Exception:      # noqa: BLE001 - files are best effort; the records are what matter
         log.exception("voice clone files for %s", tenant_id)
+    try:
+        from .voice import recording
+        recording.delete_tenant(tenant_id)
+    except Exception:      # noqa: BLE001 - files are best effort
+        log.exception("call recordings for %s", tenant_id)
     media = config.DATA_DIR / "media" / tenant_id
     if ".." not in tenant_id and media.is_dir():
         shutil.rmtree(media, ignore_errors=True)

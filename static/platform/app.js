@@ -658,7 +658,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -2195,6 +2195,30 @@
       total ? h("p.small" + (away ? ".muted" : ".ok-text"), away
         ? "Switching doesn't move them: they keep working where they are. Moving is optional: it copies them to " + where + " and points your emails at the copies."
         : "All of them are on " + where + ".") : null);
+  }
+
+  /** Call recording (app/voice/recording.py): every browser and phone call is recorded (businesses agree to it in the
+   *  Terms and Privacy Policy at sign-up). Here: the notice Twilio says to phone callers first, and how long to keep them. */
+  function viewRecording() {
+    var box = h("div", skForm(1));
+    main.appendChild(h("div", header("Call recording", "Every browser and phone call is recorded, to investigate problems and refine the assistant."), box));
+    api("GET", "/api/platform/recording").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var s = d.settings;
+      var on = switchEl("Say the notice to phone callers before the assistant answers", s.phone_notice);
+      var text = input("text", s.notice_text, { maxlength: 200, placeholder: d.default_notice });
+      var keep = input("number", s.retention_days, { min: 0, max: 3650 });
+      var save = h("button.btn.primary", { type: "button", onclick: function () {
+        busy(save, api("PUT", "/api/platform/recording", { phone_notice: on.querySelector("input").checked, notice_text: text.value,
+          retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Saved"); draw(d2); }));
+      } }, "Save");
+      box.appendChild(h("section.card.stack", h("h2", "Phone callers"), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail)."),
+        h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded).")));
+      box.appendChild(h("section.card.stack", h("h2", "Keeping them"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
+        h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
+      box.appendChild(h("div.row", save));
+    }
   }
 
   /** Backups: the whole database (and the cloned voices) in one .tar.gz that can be downloaded, and restored here or on

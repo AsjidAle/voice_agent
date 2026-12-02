@@ -860,13 +860,15 @@
         return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
           r === "uk" ? "United Kingdom" : "United States");
       }));
+      var agree = h("input", { type: "checkbox", id: "s-agree", required: true });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Create account");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
         if (!site.value.trim() && !biz.value.trim()) { err.show("Add your business name, or your website so we can read it for you.", [biz]); biz.focus(); return; }
+        if (!agree.checked) { err.show("Tick the box to agree to the Terms and Privacy Policy.", [agree]); agree.focus(); return; }
         var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
         busy(btn, api("POST", "/api/tenants", { website: site.value, name: biz.value || null, region: region, owner_name: you.value || null,
-          email: email.value, password: pw.value, ref: read(REF_KEY) }, headers)
+          email: email.value, password: pw.value, ref: read(REF_KEY), accept_terms: agree.checked }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
@@ -886,9 +888,10 @@
         field("s-email", "Work email", email),
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
-        bootWrap, btn,
-        h("p.small.muted.center.legal-note", "By creating an account you agree to our ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
-          " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), "."));
+        h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
+          " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"),
+          ", including that calls with my assistant are recorded to run and improve the service.")),
+        bootWrap, btn);
       var err = formError(form);
       form.insertBefore(err.el, btn);
       card.appendChild(form);
@@ -4262,6 +4265,12 @@
       b.appendChild(h("div.dr-section", h("div.stat-grid",
         [["Length", c.live ? "In progress" : mmss(c.duration_s)], ["Turns", c.turns || 0], ["Ended", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")],
          ["Phone", c.phone]].filter(function (s) { return s[1] != null && s[1] !== ""; }).map(function (s) { return h("div", h("span.muted.small", s[0]), h("b", String(s[1]))); }))));
+      if ((c.recordings || []).length) b.appendChild(h("div.dr-section", h("h3", "Recording"),
+        c.recordings.map(function (r, i) {
+          return h("div.stack", c.recordings.length > 1 ? h("span.small.muted", "Part " + (i + 1)) : null,
+            h("audio", { controls: true, preload: "none", src: r.url, style: "width:100%" }),
+            h("span.small.muted", "Caller on the left, your assistant on the right · " + mmss(Math.round(r.seconds || 0))));
+        })));
       if (c.summary) b.appendChild(h("div.dr-section", h("h3", "Summary"), h("p.lead-summary", c.summary)));
       b.appendChild(h("div.dr-section", h("div.spread", h("h3", "Transcript"), h("a.small", { href: "#/conversations/" + c.conversation_id }, "Open conversation")),
         transcriptEl(c.transcript, { who: c.caller || "Caller" })));

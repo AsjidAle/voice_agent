@@ -574,6 +574,23 @@ def test_storage(provider: Literal["r2", "s3"], user=Depends(platform_admin)):
     return storage_admin.test(provider)
 
 
+# ---------- call recording (app/voice/recording.py) ----------
+
+@router.get("/api/platform/recording")
+def get_recording(user=Depends(platform_admin)):
+    from ..voice import recording
+    n = db.db.calls.count_documents({"recordings.0": {"$exists": True}})
+    return {"settings": recording.settings(), "recorded_calls": n, "default_notice": recording.NOTICE}
+
+
+@router.put("/api/platform/recording")
+def put_recording(body: dict = Body(...), user=Depends(platform_admin)):
+    from ..voice import recording
+    s = recording.save_settings(body, by=user.get("email"))
+    audit(user, "recording.settings", "phone notice on" if s["phone_notice"] else "phone notice off")
+    return get_recording(user)
+
+
 # ---------- backups (app/services/backups.py) ----------
 
 class RestoreIn(BaseModel):

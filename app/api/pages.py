@@ -17,7 +17,7 @@ from .landing import LOGO_SVG, site_widget
 
 router = APIRouter()
 
-UPDATED = date(2026, 11, 20)
+UPDATED = date(2026, 12, 2)
 
 
 def _v():
@@ -106,6 +106,13 @@ use it only to run, secure and improve the service for you.</li>
 <li>For information about your customers (the people who chat with or call your assistant) you are the controller and we act
 as your processor, following your instructions and our <a href="/legal/privacy">Privacy Policy</a>. You're responsible for
 having a lawful basis to collect it and for your own privacy notice on your website.</li>
+<li>Calls with your assistant, in the browser and by phone, are recorded (both sides). You agree that we use call
+recordings and transcripts to run the service, to investigate problems (for example a call you tell us went wrong, or speech
+that wasn't understood), and to improve the service, including training and testing our own AI models (speech recognition,
+voices and replies), which run on our servers and aren't shared with or sold to third parties. You can play your own
+recordings on your Calls page. Phone callers hear a short notice that the call may be recorded before your assistant
+answers. If the law where you or your callers are requires more than that (for example a mention in your own website's
+privacy notice), that's your responsibility.</li>
 <li>How and when data is deleted is set out in our <a href="/legal/data-deletion">Data Deletion Policy</a>.</li>
 </ul>
 
@@ -178,8 +185,10 @@ calendar and forwarding settings, and phone numbers for alerts and transfers.</l
 <ul>
 <li>Messages and call transcripts, and anything you choose to share such as your name, phone number, email, postcode,
 address and details of the job.</li>
-<li>Voice: your speech is converted to text to reply to you. On phone numbers, the call is carried by our telephony provider
-(Twilio), and if you leave a voicemail it is recorded and shared with the business.</li>
+<li>Voice: calls with an assistant, in the browser and by phone, are recorded (your voice and the assistant's), and your
+speech is converted to text to reply to you. Phone callers hear a short notice that the call may be recorded before the
+assistant answers. On phone numbers, the call is carried by our telephony provider (Twilio), and if you leave a voicemail it
+is recorded and shared with the business.</li>
 <li>A random visitor ID stored in your browser, used to prevent abuse. Usually the conversation isn't stored in your
 browser and reloading the page starts a fresh chat. Some businesses keep the chat in your browser for a few hours (at most 72)
 so a reload doesn't lose it; you can clear it any time with "Start a new chat".</li>
@@ -193,13 +202,17 @@ so a reload doesn't lose it; you can clear it any time with "Start a new chat".<
 <li>To provide accounts, billing, support and service emails (contract).</li>
 <li>To keep the service secure, prevent fraud and abuse and fix problems (legitimate interests).</li>
 <li>To meet legal, tax and accounting duties (legal obligation).</li>
+<li>To investigate problems with calls, for example when a business tells us a call went wrong or speech wasn't understood,
+and to improve the service, including training and testing our own AI models (how the assistant hears, speaks and replies)
+on call recordings and transcripts (legitimate interests). Only our own systems use them for this; they aren't shared with
+or sold to third parties, and the business whose call it was can play it back.</li>
 <li>We do <strong>not</strong> sell personal data, use it for advertising, or use one business's customer conversations to
 answer another business's customers.</li>
 </ul>
 
 <h2 id="ai">4. AI processing</h2>
-<p>The language, speech and voice models that power the assistant run on servers we operate. Conversation content is not
-sent to third-party AI providers. The assistant does not make decisions with legal or similarly significant effects about
+<p>The language, speech and voice models that power the assistant run on servers we operate. Conversation content and call recordings
+are not sent to third-party AI providers, and the models we train on them stay on our own systems. The assistant does not make decisions with legal or similarly significant effects about
 anyone; it answers questions and passes details to the business.</p>
 
 <h2 id="share">5. Who we share it with</h2>
@@ -221,6 +234,7 @@ Agreement or the EU Standard Contractual Clauses.</p>
 <li>Account and business data: while the account is open, then deleted as described in our
 <a href="/legal/data-deletion">Data Deletion Policy</a>.</li>
 <li>Conversations, leads and bookings: kept for the business while its account is open, unless the business deletes them sooner.</li>
+<li>Call recordings: kept while the business's account is open, unless deleted sooner, and erased when the account is deleted.</li>
 <li>Security logs: up to 30 days. Login sessions expire after 30 days.</li>
 <li>Billing records: as long as tax law requires (usually 6 years in the UK).</li>
 </ul>

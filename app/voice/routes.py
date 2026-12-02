@@ -205,10 +205,25 @@ def start_private_sweeper():
         while True:
             try:
                 tts.sweep_private()
+                from . import recording
+                recording.sweep()           # call recordings past their retention (none when kept forever)
             except Exception:
                 traceback.print_exc()
             time.sleep(3600)
     threading.Thread(target=loop, name="private-audio-sweep", daemon=True).start()
+
+
+@router.get("/api/recordings/{tenant_id}/{name}")
+def recording_file(tenant_id: str, name: str, exp: str = "", sig: str = ""):
+    """A call recording, only with a valid, unexpired signature (app/voice/recording.py link(): made for the business's
+    own Calls page, which an <audio> tag can't send the login header to)."""
+    from fastapi import HTTPException
+    from fastapi.responses import FileResponse
+    from . import recording
+    path = recording.file_for(f"{tenant_id}/{name}", exp, sig)
+    if not path:
+        raise HTTPException(404, "This recording link has expired. Open the call again.")
+    return FileResponse(path, media_type="audio/ogg", headers={"Cache-Control": "private, no-store"})
 
 
 @router.get("/api/widget/{key}/greeting")
