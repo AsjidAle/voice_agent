@@ -108,15 +108,25 @@ def synthesize(text, voice):
     vid, speed = parse_spec(voice)
     if vid.startswith(CLONE):
         from . import clone
-        return clone.synthesize(vid[len(CLONE):], text, speed)
-    samples, sr = _get().create(speakable(text.strip(), lang_for(vid)), voice=vid, lang=lang_for(vid), speed=speed)
+        return clone.synthesize(vid[len(CLONE):], spoken(text), speed)
+    samples, sr = _get().create(speakable(spoken(text).strip(), lang_for(vid)), voice=vid, lang=lang_for(vid), speed=speed)
     buf = io.BytesIO()
     sf.write(buf, np.asarray(samples, dtype=np.float32), sr, format="WAV", subtype="PCM_16")
     return buf.getvalue()
 
 
+def spoken(text):
+    """The words as the voice should say them (Platform admin -> Voice calls -> Pronunciations): "SaaS" -> "sass"."""
+    from .call_settings import say_words
+    try:
+        return say_words(text)
+    except Exception:      # noqa: BLE001 - never stop a reply being spoken over a pronunciation list
+        return text
+
+
 def audio_key(voice, text):
-    return hashlib.sha1((voice + text.strip()).encode()).hexdigest()
+    """Keyed on what is said, so changing a pronunciation records the sentences that use it again (and only those)."""
+    return hashlib.sha1((voice + spoken(text.strip())).encode()).hexdigest()
 
 
 def _subdir(voice):
@@ -227,7 +237,7 @@ def is_personal(text, lead=None):
 
 
 def _private_name(tenant_id, conv_id, voice, text):
-    mac = hmac.new(_master(), f"{tenant_id}|{conv_id}|{voice}|{text.strip()}".encode(), hashlib.sha256)
+    mac = hmac.new(_master(), f"{tenant_id}|{conv_id}|{voice}|{spoken(text.strip())}".encode(), hashlib.sha256)
     return mac.hexdigest()[:32]
 
 

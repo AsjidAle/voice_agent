@@ -34,7 +34,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import db, handover, security
 from ..brain import hearing
-from . import audio_cache, phone, recording, stt, tts
+from . import audio_cache, call_settings, phone, recording, stt, tts
 from . import routes as voice_routes
 
 router = APIRouter()
@@ -79,8 +79,6 @@ NOISE_FLOOR_CAP = _env("CALL_NOISE_FLOOR_CAP", 0.025)   # ~ -32 dBFS: the backgr
 PREROLL_MS = 600        # a barge-in is only confirmed after BARGE_MS of confident speech: keep what came before it
 SPECULATE_MS = _env("CALL_SPECULATE_MS", 250)       # start speech-to-text this far into a pause, before the turn ends
 FILLER_AFTER_S = _env("CALL_FILLER_AFTER_S", 1.5)   # "one moment" only for genuinely slow (AI) answers
-IDLE_PROMPT_S = _env("CALL_IDLE_PROMPT_S", 120.0)
-IDLE_HANGUP_S = _env("CALL_IDLE_HANGUP_S", 15.0)
 MAX_CALL_S = _env("CALL_MAX_S", 900.0)
 REPEAT_MIN_MS = 600     # an empty transcript only gets "say that again" if they spoke this long
 RESUME_WITHIN_S = _env("CALL_RESUME_WITHIN_S", 8.0)   # a reply cut by nothing this recently carries on
@@ -98,7 +96,6 @@ MAX_DROPPED_FRAMES = _env("CALL_MAX_DROPPED", 200)    # then the call is ended (
 MAX_BAD_FRAMES = _env("CALL_MAX_BAD_FRAMES", 20)      # malformed control messages before the call is ended
 SUSPENSION_CHECK_S = 15                               # how often a live call rechecks the business is still allowed
 
-STILL_THERE = "Are you still there?"
 TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
 TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
 
@@ -466,7 +463,7 @@ class Call:
         self.turns = 0
         self.started = time.monotonic()
         self.last_activity = time.monotonic()
-        self.prompted_at = None
+        self.checks = 0                 # "are you still there?" said since the caller last made a sound (call_settings)
         self.end_reason = None
         self.forwarded = False
         self.done = asyncio.Event()
@@ -599,7 +596,7 @@ class Call:
             playing = "hint"
         for ev in segmenter.feed(pcm, playing):
             self.last_activity = time.monotonic()
-            self.prompted_at = None
+            self.checks = 0
             # Speech while the agent is still thinking (nothing heard yet) is the caller carrying on after a pause:
             # handle() joins it to the turn. Only talking over audio that has started is a barge-in.
             started = self.turn is not None and self.turn.first_audio_at is not None
@@ -903,11 +900,24 @@ class Call:
             idle = not self.outstanding and not self.speaking_turn and self.utterances.empty()
             if not idle:
                 continue
-            if self.prompted_at is None and now - self.last_activity >= IDLE_PROMPT_S:
-                self.prompted_at = now
-                await self.play(await self.audio_url(STILL_THERE))
-            elif self.prompted_at is not None and now - self.last_activity >= IDLE_HANGUP_S:
+            # the caller has gone quiet: check in (Platform admin -> Voice calls), then say goodbye and end the call.
+            # last_activity moves when the caller makes a sound and when a line finishes playing, so each wait starts
+            # after the assistant stops talking.
+            s, quiet = call_settings.silence(), now - self.last_activity
+            if self.checks < s["checks"]:
+                if quiet >= (s["first_s"] if self.checks == 0 else s["between_s"]):
+                    self.checks += 1
+                    await self.say_line(s["prompts"][min(self.checks, len(s["prompts"])) - 1], "silence_check")
+            elif quiet >= s["between_s"]:
+                self.ending = True
+                await self.say_line(s["goodbye"], "silence_goodbye")
                 await self.end("silence")
+
+    async def say_line(self, text, path):
+        """A line of the assistant's own (not an answer): shown on screen, spoken, and kept in the transcript."""
+        await self.send({"type": "agent", "text": text, "path": path, "actions": []})
+        self.conv.setdefault("messages", []).append({"role": "agent", "text": text, "path": path, "at": db.now()})
+        await self.play(await self.audio_url(text))
 
     async def greet(self):
         text, url = self.fixed("greeting")

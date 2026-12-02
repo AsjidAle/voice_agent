@@ -658,7 +658,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording, "voice-calls": viewVoiceCalls };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -2219,6 +2219,84 @@
         d.r2_bucket ? h("p.small.ok-text", "Copied to the private R2 bucket " + d.r2_bucket + (d.r2_waiting ? " (" + d.r2_waiting + " calls waiting for their copy)" : ": all of them") + ".")
           : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
         h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
+      box.appendChild(h("div.row", save));
+    }
+  }
+
+  /** Voice calls (app/voice/call_settings.py), for every business: what the assistant does when the caller goes quiet,
+   *  and how it says words its voice gets wrong ("SaaS" -> "sass"). Changes reach live calls within 15 seconds. */
+  function viewVoiceCalls() {
+    var box = h("div", skForm(2));
+    main.appendChild(h("div", header("Voice calls", "For every business's browser and phone calls: what happens when the caller goes quiet, and how words are said."), box));
+    api("GET", "/api/platform/voice-calls").then(draw).catch(fail);
+    function draw(d) {
+      clear(box);
+      var s = d.settings, L = d.limits;
+      var first = input("number", s.silence_first_s, { min: L.silence_first_s[0], max: L.silence_first_s[1] });
+      var between = input("number", s.silence_between_s, { min: L.silence_between_s[0], max: L.silence_between_s[1] });
+      var checks = input("number", s.silence_checks, { min: L.silence_checks[0], max: L.silence_checks[1] });
+      var prompts = h("textarea", { rows: 4, maxlength: 1100 }, (s.silence_prompts || []).join("\n"));
+      var bye = h("textarea", { rows: 2, maxlength: 300 }, s.silence_goodbye);
+      var summary = h("p.small.muted");
+      function sum() {
+        var f = parseInt(first.value, 10) || 0, b = parseInt(between.value, 10) || 0, n = parseInt(checks.value, 10) || 0;
+        summary.textContent = "After " + f + " s of silence it checks in, up to " + n + (n === 1 ? " time" : " times") + ", " + b +
+          " s apart. If the caller still says nothing " + b + " s after the last one, it says the goodbye and ends the call (about " +
+          (f + b * n) + " s of silence in all, plus the time the lines take to say). Any sound from the caller starts the count again.";
+      }
+      [first, between, checks].forEach(function (el) { el.addEventListener("input", sum); });
+      sum();
+
+      var rows = (s.pronunciations || []).map(function (p) { return { word: p.word, say: p.say }; });
+      var list = h("div.stack");
+      function drawRows() {
+        clear(list);
+        if (!rows.length) list.appendChild(h("p.small.muted", "No pronunciations: every word is said as the voice reads it."));
+        rows.forEach(function (r, i) {
+          var w = input("text", r.word, { maxlength: 40, placeholder: "Written", "aria-label": "Word as written" });
+          var sy = input("text", r.say, { maxlength: 80, placeholder: "Said as", "aria-label": "How to say it" });
+          w.addEventListener("input", function () { r.word = w.value; });
+          sy.addEventListener("input", function () { r.say = sy.value; });
+          list.appendChild(h("div.row", { style: "gap:8px;align-items:center" }, h("div", { style: "flex:1" }, w), h("span.muted", "→"),
+            h("div", { style: "flex:1" }, sy),
+            h("button.btn.sm", { type: "button", "aria-label": "Remove " + (r.word || "this one"), onclick: function () { rows.splice(i, 1); drawRows(); } }, "Remove")));
+        });
+      }
+      drawRows();
+      var add = h("button.btn.sm", { type: "button", onclick: function () {
+        if (rows.length >= d.max_pronunciations) return toast("Up to " + d.max_pronunciations);
+        rows.push({ word: "", say: "" }); drawRows();
+        var ins = list.querySelectorAll("input"); if (ins.length > 1) ins[ins.length - 2].focus();
+      } }, "Add a word");
+
+      var tryText = input("text", "We're a SaaS company, open 24/7.", { maxlength: 500 });
+      var tryOut = h("p.small");
+      var tryBtn = h("button.btn.sm", { type: "button", onclick: function () {
+        busy(tryBtn, api("POST", "/api/platform/voice-calls/preview", { text: tryText.value }).then(function (r) { tryOut.textContent = "Said as: " + r.spoken; }));
+      } }, "Check");
+
+      var save = h("button.btn.primary", { type: "button", onclick: function () {
+        busy(save, api("PUT", "/api/platform/voice-calls", {
+          silence_first_s: parseInt(first.value, 10), silence_between_s: parseInt(between.value, 10), silence_checks: parseInt(checks.value, 10),
+          silence_prompts: prompts.value.split("\n").map(function (x) { return x.trim(); }).filter(Boolean),
+          silence_goodbye: bye.value,
+          pronunciations: rows.filter(function (r) { return r.word.trim() && r.say.trim(); })
+        }).then(function (d2) { toast("Saved. Live calls use it within 15 seconds."); draw(d2); }));
+      } }, "Save");
+
+      box.appendChild(h("section.card.stack", h("h2", "When the caller goes quiet"),
+        h("div.row", { style: "gap:12px;flex-wrap:wrap" },
+          field("First check-in after (seconds)", first, L.silence_first_s[0] + " to " + L.silence_first_s[1]),
+          field("Then every (seconds)", between, L.silence_between_s[0] + " to " + L.silence_between_s[1]),
+          field("Check-ins before ending the call", checks, L.silence_checks[0] + " to " + L.silence_checks[1])),
+        summary,
+        field("What it says to check in", prompts, "One line each, used in order: the first check-in says the first line, the second the second. If there are more check-ins than lines, the last line is said again."),
+        field("What it says before ending the call", bye, "Said once, then the call ends.")));
+      box.appendChild(h("section.card.stack", h("div.spread", h("h2", "Pronunciations"), add),
+        h("p.small.muted", "Words the voice says wrongly, and how to say them instead: write it the way it sounds (\"SaaS\" → \"sass\"). Only the voice changes: the words on screen and in transcripts stay as written. A word in capitals (\"IT\") only matches in capitals; any other word matches in any case. Also used for what Twilio says on phone calls."),
+        list,
+        h("div.row", { style: "gap:8px;align-items:flex-end" }, h("div", { style: "flex:1" }, field("Try a sentence (with the saved list)", tryText)), tryBtn),
+        tryOut));
       box.appendChild(h("div.row", save));
     }
   }

@@ -594,6 +594,30 @@ def put_recording(body: dict = Body(...), user=Depends(platform_admin)):
     return get_recording(user)
 
 
+# ---------- voice calls: silence check-ins and pronunciations (app/voice/call_settings.py) ----------
+
+@router.get("/api/platform/voice-calls")
+def get_voice_calls(user=Depends(platform_admin)):
+    from ..voice import call_settings as cs
+    return {"settings": cs.settings(fresh=True), "defaults": cs.DEFAULTS, "limits": cs.LIMITS,
+            "max_pronunciations": cs.MAX_PRONUNCIATIONS}
+
+
+@router.put("/api/platform/voice-calls")
+def put_voice_calls(body: dict = Body(...), user=Depends(platform_admin)):
+    from ..voice import call_settings as cs
+    s = cs.save_settings(body, by=user.get("email"))
+    audit(user, "voice_calls.settings", f"{s['silence_checks']} check-ins, {len(s['pronunciations'])} pronunciations")
+    return get_voice_calls(user)
+
+
+@router.post("/api/platform/voice-calls/preview")
+def preview_voice_calls(body: dict = Body(...), user=Depends(platform_admin)):
+    """How a sentence will be said with the pronunciations as saved: {"text"} -> {"spoken"}."""
+    from ..voice import call_settings as cs
+    return {"spoken": cs.say_words(" ".join(str(body.get("text") or "").split())[:500])}
+
+
 # ---------- backups (app/services/backups.py) ----------
 
 class RestoreIn(BaseModel):

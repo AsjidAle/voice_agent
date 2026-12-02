@@ -40,6 +40,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .. import config, db, handover, notify, security
 from . import audio_cache, call as live, phone, tts
+from . import call_settings
 from . import recording as call_recording   # not "recording": that name is the voicemail webhook below
 
 router = APIRouter()
@@ -238,7 +239,7 @@ def twiml(*verbs):
 
 def say(text, tenant=None):
     voice = "Polly.Amy" if (tenant or {}).get("region", "uk") != "us" else "Polly.Joanna"
-    return f"<Say voice={quoteattr(voice)}>{escape(text)}</Say>"
+    return f"<Say voice={quoteattr(voice)}>{escape(call_settings.say_words(text))}</Say>"   # "SaaS" said "sass" here too
 
 
 def _xml(body):
