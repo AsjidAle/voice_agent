@@ -31,6 +31,7 @@ HELLO_EMAIL = os.environ.get("HELLO_EMAIL", "hello@reyoz.com")
 LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
 LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
 LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
+LEGAL_OPERATOR = os.environ.get("LEGAL_OPERATOR", "Asjid Ali, sole proprietor, Pakistan")  # who runs the brand; shown in the footer and legal pages
 # Our own assistant on our public pages (home, industries, blog, legal): a business on the platform like any other,
 # whose Install page gives both values. Public by design (they're in the page). The widget only loads while that
 # business is in this database (app/site_snapshot.py), so development and tests show the demo instead. Set to ""

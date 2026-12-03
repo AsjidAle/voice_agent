@@ -24,6 +24,7 @@ def _v():
     """Values filled into the page text."""
     return {
         "brand": config.BRAND_NAME, "entity": config.LEGAL_ENTITY, "jurisdiction": config.LEGAL_JURISDICTION,
+        "operator": config.LEGAL_OPERATOR,
         "address": config.LEGAL_ADDRESS or "the address shown on our website", "support": config.SUPPORT_EMAIL,
         "privacy": config.PRIVACY_EMAIL, "billing": config.BILLING_EMAIL, "info": config.INFO_EMAIL,
         "hello": config.HELLO_EMAIL, "site": config.BRAND_URL, "app": config.PUBLIC_URL.rstrip("/"),
@@ -45,7 +46,7 @@ PAGES = {
         "body": """
 <p class="lead">These terms are the agreement between {entity} ("{brand}", "we", "us") and the business that creates an
 account ("you"). By creating an account or using {brand} you agree to them. If you use {brand} for a company, you
-confirm you're allowed to agree on its behalf.</p>
+confirm you're allowed to agree on its behalf. {brand} is operated by {operator}.</p>
 
 <h2 id="service">1. What {brand} does</h2>
 <p>{brand} gives your business an AI receptionist. It reads the website you give us, builds a business profile and a
@@ -164,6 +165,7 @@ says otherwise.</li>
 
 <h2 id="who">1. Who we are and our role</h2>
 <ul>
+<li>{brand} is operated by {operator}.</li>
 <li>For business accounts (owners and team members), {entity} is the <strong>controller</strong>.</li>
 <li>For people who talk to a business's assistant, that <strong>business is the controller</strong> and {brand} is its
 <strong>processor</strong>. If you're a customer of one of those businesses, please contact them first; we'll help them answer
@@ -600,7 +602,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 </main>
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
-<span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span></div>
+<span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span><span>{e(v['brand'])} is operated by {e(v['operator'])}.</span></div>
 <nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
 </footer>

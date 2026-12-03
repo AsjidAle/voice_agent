@@ -2189,7 +2189,7 @@ def _render_home(currency, snap):
 <footer>
   <div class="wrap">
     <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
-      <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span></div>
+      <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span><span>{e(brand)} is operated by {e(config.LEGAL_OPERATOR)}.</span></div>
     <nav aria-label="Footer"><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="#faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>
   <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}</div>
