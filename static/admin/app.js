@@ -186,7 +186,7 @@
       }
       var single = !multi && picked[0];
       if (!query) {
-        if (single) shownValue.appendChild(h("span.rs-single", single.textContent));
+        if (single) shownValue.appendChild(h("span.rs-single", optMark(single), single.textContent));
         else if (!picked.length) shownValue.appendChild(h("span.rs-ph", placeholder()));
       }
       clearBtn.hidden = !(clearable() && picked.length && !sel.disabled);
@@ -214,9 +214,14 @@
           class: "rs-opt" + (i === focused ? " focused" : "") + (o.selected ? " selected" : "") + (o.disabled ? " off" : ""),
           "aria-selected": String(o.selected), "aria-disabled": o.disabled ? "true" : null,
           onmousedown: function (e) { e.preventDefault(); choose(i); },
-          onmousemove: function () { if (focused !== i) { focused = i; mark(); } } }, o.textContent));
+          onmousemove: function () { if (focused !== i) { focused = i; mark(); } } }, optMark(o), h("span.rs-label", o.textContent)));
       });
       mark();
+    }
+    /** An option's coloured dot (data-tone: ok, warn, bad, info, violet, orange, muted) or icon (data-icon). */
+    function optMark(o) {
+      var tone = o.getAttribute("data-tone"), ic = o.getAttribute("data-icon");
+      return tone ? h("span.rs-dot." + tone, { "aria-hidden": "true" }) : ic ? h("span.rs-ico", { "aria-hidden": "true" }, icon(ic, 15)) : null;
     }
     function mark() {
       Array.prototype.forEach.call(menu.children, function (el, i) { el.classList.toggle("focused", i === focused); });
@@ -2626,7 +2631,7 @@
 
   // ---------- Leads ----------
   var URGENCY = { emergency: ["Emergency", "bad"], soon: ["Soon", "warn"], planning: ["Planning", "ok"] };
-  var LEAD_STATUS = { new: ["New", "info"], contacted: ["Contacted", "warn"], quoted: ["Quoted", "violet"], won: ["Won", "ok"], lost: ["Lost", "muted"] };
+  var LEAD_STATUS = { new: ["New", "info"], retry: ["Retry needed", "orange"], contacted: ["Contacted", "warn"], quoted: ["Quoted", "violet"], won: ["Won", "ok"], lost: ["Lost", "muted"] };
   var LEAD_FIELD_LABELS = { job: "Job", name: "Name", phone: "Phone", email: "Email", postcode: "Postcode", address: "Address",
     property_type: "Property", storeys: "Storeys", insurance: "Insurance claim", preferred_time: "Preferred time", appointment: "Appointment",
     heard_from: "Heard about you", urgency: "Urgency" };
@@ -2644,9 +2649,10 @@
     }));
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
     var urgSel = h("select", { "aria-label": "Urgency", "data-placeholder": "Any urgency", "data-clearable": "", onchange: function () { urgency = urgSel.value; draw(); } },
-      h("option", { value: "" }, "Any urgency"), Object.keys(URGENCY).map(function (k) { return h("option", { value: k }, URGENCY[k][0]); }));
+      h("option", { value: "" }, "Any urgency"), Object.keys(URGENCY).map(function (k) { return h("option", { value: k, "data-tone": URGENCY[k][1] }, URGENCY[k][0]); }));
     var chSel = h("select", { "aria-label": "Source", "data-placeholder": "Any source", "data-clearable": "", onchange: function () { channel = chSel.value; draw(); } },
-      h("option", { value: "" }, "Any source"), h("option", { value: "chat" }, "Chat"), h("option", { value: "voice" }, "Voice"), h("option", { value: "web_call" }, "Call"));
+      h("option", { value: "" }, "Any source"), h("option", { value: "chat", "data-icon": "chat" }, "Chat"), h("option", { value: "voice", "data-icon": "wave" }, "Voice"),
+      h("option", { value: "web_call", "data-icon": "phone" }, "Call"));
     var exportBtn = h("button.btn", { type: "button", onclick: function () {
       var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
       filtered().forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
@@ -2688,7 +2694,7 @@
       clear(kpiBox).appendChild(kpiRow([
         ["New leads", count(function (l) { return l.status === "new"; }), "lead", "waiting for you"],
         ["This week", count(function (l) { return new Date(l.created_at) > week; }), "cal", "received in 7 days"],
-        ["Emergencies", count(function (l) { return l.urgency === "emergency" && l.status === "new"; }), "alert", "not contacted yet"],
+        ["Emergencies", count(function (l) { return l.urgency === "emergency" && (l.status === "new" || l.status === "retry"); }), "alert", "not reached yet"],
         ["Won", count(function (l) { return l.status === "won"; }), "check", leads.length ? Math.round(count(function (l) { return l.status === "won"; }) / leads.length * 100) + "% of all leads" : "—"]
       ]));
       clear(tabsBox);
@@ -2738,7 +2744,7 @@
 
     function board(rows) {
       var keys = Object.keys(LEAD_STATUS), dragging = null;
-      return h("div.lb", keys.map(function (k) {
+      return h("div.lb", { style: "--cols:" + keys.length }, keys.map(function (k) {
         var items = rows.filter(function (l) { return (l.status || "new") === k; });
         var col = h("section.lb-col", { "aria-label": LEAD_STATUS[k][0],
           ondragover: function (e) { if (!dragging) return; e.preventDefault(); e.dataTransfer.dropEffect = "move"; col.classList.add("over"); },
@@ -2754,7 +2760,7 @@
               : email ? h("a.lb-contact", { href: "mailto:" + email, draggable: "false", title: "Email " + email,
                 onclick: function (e) { e.stopPropagation(); } }, icon("mail", 12), email)
               : h("span.lb-contact.none", icon("phone", 12), f.phone_as_given ? "Number unclear" : "No contact details");
-            var card = h("article.lb-card" + (l.urgency ? ".u-" + l.urgency : ""), { tabindex: "0", draggable: canMove ? "true" : "false",
+            var card = h("article.lb-card", { tabindex: "0", draggable: canMove ? "true" : "false",
               title: canMove ? "Drag to another column to change its status" : null,
               ondragstart: function (e) { dragging = l; card.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", l._id); },
               ondragend: function () { dragging = null; card.classList.remove("dragging"); },
@@ -2783,7 +2789,7 @@
         api("PATCH", "/api/admin/leads/" + l._id, { status: statusSel.value }).then(function (nl) {
           Object.assign(l, nl); toast("Marked as " + LEAD_STATUS[nl.status][0].toLowerCase()); draw(); refreshMe().catch(function () {});
         }).catch(fail);
-      } }, Object.keys(LEAD_STATUS).map(function (k) { return h("option", { value: k }, LEAD_STATUS[k][0]); }));
+      } }, Object.keys(LEAD_STATUS).map(function (k) { return h("option", { value: k, "data-tone": LEAD_STATUS[k][1] }, LEAD_STATUS[k][0]); }));
       statusSel.value = l.status || "new";
       var d = drawer(h("div.dr-title", avatarEl(f.name, "lg"), h("div", h("h2", given(f.name) || "Name not given"),
         h("div.row", h("span.path-pill." + u[1], u[0]), channelEl(l.channel), h("span.muted.small", dayAndTime(l.created_at))))), null);
@@ -4282,6 +4288,7 @@
               handovers[c._id] ? h("span.status-pill." + (handovers[c._id].status === "active" ? "violet" : "bad"),
                 handovers[c._id].status === "active" ? "You're chatting" : "Waiting " + ago(handovers[c._id].waiting_since).replace(" ago", "")) : null,
               c.lead_id ? h("span.status-pill.ok", "Lead") : null,
+              c.recorded ? h("span.status-pill.muted", { title: "This call was recorded" }, icon("wave", 12), "Recording") : null,
               c.privacy_request ? h("span.status-pill.bad", "Deletion requested") : null,
               handed && !handovers[c._id] ? h("span.status-pill.muted", handed + " handed over") : null))));
       });
@@ -4295,6 +4302,7 @@
       var listed = convs.filter(function (x) { return x._id === id; })[0];
       drawnAt = listed ? listed.updated_at : null;
       var old = quiet ? detail.querySelector(".ib-tx") : null;     // a redraw with new messages: keep the reader's place
+      var oldRec = quiet ? detail.querySelector(".ib-rec") : null;  // ...and don't stop a recording that's playing
       var atBottom = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 40, oldTop = old ? old.scrollTop : 0;
       if (!quiet) skFill(detail, skTranscript());
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
@@ -4329,12 +4337,30 @@
           h("div.grow", h("b", "The customer asked for their details to be deleted"),
             h("div.small", "“" + (pr.said || "") + "” · " + ago(pr.at))),
           h("button.btn.sm.primary", { type: "button", onclick: deleteConv }, "Delete conversation")));
+        if ((c.recordings || []).length) detail.appendChild(recBox(c.recordings, oldRec));
         var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
         detail.appendChild(tx);
         tx.scrollTop = atBottom ? tx.scrollHeight : oldTop;
         var ho = handovers[id];
         if (ho) takeover(ho, tx, name);
       }).catch(fail);
+    }
+    /** The call's recording(s), to play back. keep: the box already on screen (a redraw keeps it, so playback carries on). */
+    function recBox(recs, keep) {
+      var key = recs.map(function (r) { return r.url.split("?")[0]; }).join("|");
+      if (keep && keep.getAttribute("data-key") === key) {
+        // same recordings: keep the player (so playback isn't cut off), but give one not yet played the fresh link (links last an hour)
+        keep.querySelectorAll("audio").forEach(function (a, i) { if (a.paused && !a.currentTime && recs[i]) a.src = recs[i].url; });
+        return keep;
+      }
+      return h("div.ib-rec", { "data-key": key },
+        recs.map(function (r, i) {
+          return h("div.ib-rec-row",
+            h("span.ib-rec-label", icon("wave", 15), h("b", recs.length > 1 ? "Call recording, part " + (i + 1) : "Call recording"),
+              h("span.muted.small", mmss(Math.round(r.seconds || 0)))),
+            h("audio", { controls: true, preload: "none", src: r.url, "aria-label": "Play the call recording" }));
+        }),
+        h("p.small.muted", "Caller on the left, your assistant on the right."));
     }
     var handovers = {};   // conversation_id -> open handover (waiting or active)
     function loadHandovers() {

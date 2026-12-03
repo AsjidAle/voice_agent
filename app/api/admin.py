@@ -238,7 +238,7 @@ def dismiss_unanswered(item_id: str, tenant=Depends(tenant_for_admin)):
 
 
 class LeadPatch(BaseModel):
-    status: Literal["new", "contacted", "quoted", "won", "lost"] | None = None
+    status: Literal["new", "retry", "contacted", "quoted", "won", "lost"] | None = None
     note: str | None = PField(None, max_length=1000)
 
 

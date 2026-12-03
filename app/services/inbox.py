@@ -15,7 +15,7 @@ def _with_status(lead):
     return lead
 
 
-LEAD_STATUSES = ("new", "contacted", "quoted", "won", "lost")
+LEAD_STATUSES = ("new", "retry", "contacted", "quoted", "won", "lost")   # retry: tried, couldn't reach them
 
 
 def list_leads(tenant):
@@ -39,7 +39,9 @@ def update_lead(tenant, lead_id, status, note, role, user_id):
 
 
 def list_conversations(tenant):
-    items = db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(300)
+    items = list(db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(300))
+    recorded = set(db.db.calls.distinct("conversation_id", {"tenant_id": tenant["_id"], "recordings.0": {"$exists": True},
+                                                             "conversation_id": {"$in": [c["_id"] for c in items]}}))
     result = []
     for c in items:
         msgs = c.get("messages") or []
@@ -55,12 +57,19 @@ def list_conversations(tenant):
                        "turns": sum(1 for m in msgs if m.get("role") == "user"), "paths": paths,
                        "name": ((c.get("state") or {}).get("lead") or {}).get("name"),
                        "privacy_request": (c.get("privacy_request") or {}).get("status") == "open",
+                       "recorded": c["_id"] in recorded,
                        "created_at": c.get("created_at"), "updated_at": c.get("updated_at")})
     return {"conversations": out(result)}
 
 
 def get_conversation(tenant, conversation_id):
-    return out(owned(db.conversations, conversation_id, tenant))
+    """The conversation, with the recordings of its calls (oldest first) to play back."""
+    conv = out(owned(db.conversations, conversation_id, tenant))
+    calls = db.db.calls.find({"tenant_id": tenant["_id"], "conversation_id": conversation_id, "recordings.0": {"$exists": True}},
+                             {"recordings": 1, "started_at": 1}).sort("started_at", 1)
+    conv["recordings"] = out([{"url": recording.link(r["file"]), "seconds": r.get("seconds"), "call_started_at": c.get("started_at")}
+                              for c in calls for r in c.get("recordings") or []])
+    return conv
 
 
 def delete_conversation(tenant, conversation_id, user_id):
