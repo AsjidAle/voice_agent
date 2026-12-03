@@ -323,6 +323,14 @@ def set_category(tenant_id, key, admin):
     return _changed(admin, "org.category", tenant_id, {"category": key})
 
 
+def set_region(tenant_id, region, admin):
+    """UK or US: currency, spellings, postcodes or ZIP codes. The business picks it at sign-up; after that only the
+    platform admin changes it, here."""
+    get(tenant_id)
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"region": region}})
+    return _changed(admin, "org.region", tenant_id, {"region": region})
+
+
 def set_widget_footer(tenant_id, mode, text, url, admin):
     """The line under this business's chat widget (an upsell): "Powered by Reyoz", their own text and link, or nothing.
     Platform admin only: businesses can't change it from their dashboard."""

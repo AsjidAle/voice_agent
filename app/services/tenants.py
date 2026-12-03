@@ -130,7 +130,7 @@ def _start_job(*args, **kwargs):
 # ---------- settings ----------
 
 def update_settings(tenant, changes):
-    """Name, website, region, voice, domains... A new website clears what was read from the old one and reads the new."""
+    """Name, website, voice, domains... (not region: Platform admin -> the business). A new website clears what was read from the old one and reads the new."""
     if "name" in changes:
         changes["name"] = changes["name"].strip() or tenant.get("name")
     if "domains" in changes:

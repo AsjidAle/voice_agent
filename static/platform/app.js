@@ -1230,6 +1230,10 @@
           } }, o.suspended ? "Unsuspend" : "Suspend"))]));
       if (o.suspended && o.suspended_reason) body.lastChild.appendChild(h("p.small.bad-text", "Suspended: " + o.suspended_reason));
 
+      var regionSel = select([["uk", "United Kingdom"], ["us", "United States"]], o.region || "uk");
+      body.appendChild(section("Region", [h("div.row", regionSel, h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + id + "/region", { region: regionSel.value }, function () { toast("Region saved"); });
+      } }, "Save region"))]));
       body.appendChild(section("Where they work", locationBox(x.location || [])));
       body.appendChild(section("Plan", planEditor(x, act)));
       body.appendChild(section("Features and limits for this organisation", overridesEditor(x, act)));

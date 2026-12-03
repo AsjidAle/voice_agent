@@ -5842,17 +5842,12 @@
     refreshMe().then(function (t) {
       clear(box);
       var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
-      var region = t.region || "uk";
       var save = h("button.btn.primary", { type: "submit" }, "Save settings");
       box.appendChild(h("div",
         h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
-          busy(save, api("PATCH", "/api/admin/settings", { region: region, strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
+          busy(save, api("PATCH", "/api/admin/settings", { strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
         } },
-          h("div.field", h("label", null, "Region"), h("div.radio-row", ["uk", "us"].map(function (r) {
-            return h("label.inline", h("input", { type: "radio", name: "set-region", checked: r === region, onchange: function () { region = r; } }),
-              r === "uk" ? "United Kingdom" : "United States");
-          }))),
           h("div.field", h("label", null, "Strict mode", h("span.help", "Strict: only approved answers, profile facts or “I'll get the team to call you”. Never AI-written answers.")),
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),

@@ -252,6 +252,15 @@ def set_org_category(tenant_id: str, body: CategoryIn, user=Depends(platform_adm
     return orgs.set_category(tenant_id, body.category, user)
 
 
+class RegionIn(BaseModel):
+    region: Literal["uk", "us"]
+
+
+@router.put("/api/platform/orgs/{tenant_id}/region")
+def set_org_region(tenant_id: str, body: RegionIn, user=Depends(platform_admin)):
+    return orgs.set_region(tenant_id, body.region, user)
+
+
 @router.put("/api/platform/orgs/{tenant_id}/widget-footer")
 def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platform_admin)):
     return orgs.set_widget_footer(tenant_id, body.mode, body.text, body.url, user)

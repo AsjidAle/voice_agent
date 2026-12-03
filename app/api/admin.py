@@ -45,10 +45,9 @@ class StrictMode(BaseModel):
     voice: bool
 
 
-class SettingsIn(BaseModel):
+class SettingsIn(BaseModel):       # no region: chosen at sign-up, then only the platform admin changes it
     website: str | None = None
     name: str | None = None
-    region: Literal["uk", "us"] | None = None
     voice: str | None = None
     strict_mode: StrictMode | None = None
     domains: list[str] | None = None
