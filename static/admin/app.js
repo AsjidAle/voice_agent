@@ -2550,25 +2550,14 @@
         h("div.field", sk("180px", 11), sk("100%", 38, "bubble")))));
   }
   function skInstall() {
-    return skWrap(h("div",
-      h("section.card.stack",
-        sk("140px", 16),
-        sk("100%", 52, "bubble"),
-        h("div.row", sk("90px", 32, "bubble"))),
-      h("section.card",
-        sk("160px", 16),
-        h("div", { style: "margin-top:12px" }, skTabs(4)),
-        h("div.stack", { style: "margin-top:14px" },
-          [0, 1, 2].map(function (i) { return skLines(["65%", "75%", "55%"][i], "45%"); }))),
-      h("section.card.stack",
-        sk("150px", 16),
-        sk("100%", 36, "bubble"),
-        h("div.sk-sub", sk("200px", 11))),
-      h("section.card.stack",
-        sk("180px", 16),
-        sk("60%", 12),
-        sk("100%", 42, "bubble"),
-        h("div.row", sk("90px", 32, "bubble"), sk("100px", 32, "bubble")))));
+    function step(lines) {
+      return h("section.card.ins-step", sk("32px", 32, "round"), h("div.ins-body", sk("220px", 16), h("div.sk-sub", sk("60%", 11)), lines));
+    }
+    return skWrap(h("div.ins",
+      h("section.card.ins-summary", [0, 1, 2].map(function () { return h("div.ins-stat", sk("32px", 32, "round"), skLines("120px", "80%")); })),
+      step(h("div", { style: "margin-top:14px" }, sk("100%", 46, "bubble"))),
+      step(h("div", { style: "margin-top:14px" }, sk("100%", 48, "bubble"), h("div", { style: "margin-top:14px" }, skTabs(4)))),
+      step(h("div", { style: "margin-top:14px" }, sk("100%", 44, "bubble")))));
   }
   function skSecurity() {
     return skWrap(h("div",
@@ -4013,7 +4002,7 @@
   }
 
   /** Websites allowed to use your assistant (owner only): the list, add one, subdomains, localhost.
-   *  s: GET /api/admin/security; saving draws the card again in its place. */
+   *  s: GET /api/admin/security; saving draws it again in its place. */
   function allowedSitesCard(s) {
     var wrap = h("div");
     function draw(s) {
@@ -4036,9 +4025,7 @@
         });
       }
       drawList();
-      wrap.appendChild(h("section.card.sec-card",
-        h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
-          h("p.muted.small", "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused."))),
+      wrap.appendChild(h("div.sites",
         list,
         h("form.sec-add", { onsubmit: function (e) {
           e.preventDefault();
@@ -4540,6 +4527,13 @@
     api("GET", "/api/admin/install").then(function (d) { renderInstall(d, box); }).catch(fail);
   }
 
+  /** One step of a set-up: its number (a tick once done), title, a line under it, then what to do. */
+  function stepCard(n, done, title, sub) {
+    return h("section.card.ins-step" + (done ? ".done" : ""),
+      h("span.ins-num", { "aria-label": done ? "Step " + n + ", done" : "Step " + n }, done ? icon("check", 16) : String(n)),
+      h("div.ins-body", h("h2", title), sub ? h("p.ins-sub", sub) : null, Array.prototype.slice.call(arguments, 4)));
+  }
+
   function renderInstall(d, target) {
     var root = target || main;
     clear(root);
@@ -4548,51 +4542,64 @@
       root = h("div");
       main.appendChild(root);
     }
-    var steps = h("div"), tabs = h("div.tabs", { role: "tablist" });
-    // the websites it works on: the owner can change them; anyone else sees the list
+    var seen = d.install && d.install.seen_at;
+    var sites = (d.domains || []).filter(function (x) { return x.indexOf("www.") !== 0; });
+
+    // at a glance: is it on the website, and is the website proven to be theirs
+    function stat(ok, label, value, note) {
+      return h("div.ins-stat" + (ok ? ".ok" : ".warn"),
+        h("span.ins-stat-ic", icon(ok ? "check" : "alert", 16)),
+        h("div", h("span.small.muted", label), h("b", value), note ? h("span.small.muted", note) : null));
+    }
+    var summary = h("section.card.ins-summary",
+      stat(!!seen, "On your website", seen ? "Installed" : "Not seen yet",
+        seen ? (d.install.page || "your site") + " · " + when(d.install.seen_at) : "It shows here a few seconds after a page with the code is opened."),
+      stat(!!d.verified, "Website ownership", d.verified ? "Verified" : "Not verified",
+        d.verified ? (d.verified_at ? "Found on your home page · " + when(d.verified_at) : "Found on your home page") : "Add the tag in step 3, then press “Check now”."),
+      stat(sites.length > 0, "Works on", sites.length ? sites.join(", ") : "No websites yet", sites.length ? "and their www. addresses" : "Add your website in step 1."));
+
+    // 1. the websites it works on: the owner can change them; anyone else sees the list
     var sitesBox = h("div");
     if (!me || !me.role || me.role === "owner") {
+      sitesBox.appendChild(h("p.small.muted", "Loading…"));
       api("GET", "/api/admin/security").then(function (s) { clear(sitesBox).appendChild(allowedSitesCard(s)); }).catch(fail);
     } else {
-      var sites = (d.domains || []).filter(function (x) { return x.indexOf("www.") !== 0; });
-      sitesBox.appendChild(h("section.card.sec-card",
-        h("div.card-head", h("div", h("h2", "Websites allowed to use your assistant"),
-          h("p.muted.small", "The chat window, voice and Call button only work on these websites. Only the owner can change them."))),
-        h("ul.sec-list", sites.map(function (x) { return h("li.sec-row.domain", h("div", h("b", x), h("span.small.muted", " and www." + x))); }))));
+      sitesBox.appendChild(h("ul.sec-list", sites.map(function (x) { return h("li.sec-row.domain", h("div", h("b", x), h("span.small.muted", " and www." + x))); })));
+      sitesBox.appendChild(h("p.small.muted", "Only the owner can change these."));
     }
+
+    // 2. the code, and where to paste it on their kind of website
+    var guide = h("div.ins-guide"), tabs = h("div.tabs", { role: "tablist", "aria-label": "Your website is made with" });
     function drawTabs() {
-      clear(tabs); clear(steps);
+      clear(tabs); clear(guide);
       Object.keys(PLATFORMS).forEach(function (p) {
         tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(p === platform), onclick: function () { platform = p; drawTabs(); } }, p));
       });
-      steps.appendChild(h("ol", PLATFORMS[platform].map(function (s) { return h("li", s); })));
+      guide.appendChild(h("ol", PLATFORMS[platform].map(function (x) { return h("li", x); })));
     }
     drawTabs();
-    var status = d.install && d.install.seen_at
-      ? h("p.badge.ok", { style: "font-size:14px;padding:6px 12px" }, "Installed ✓ on " + (d.install.page || "your site") + " · " + when(d.install.seen_at))
-      : h("p.badge.warn", { style: "font-size:14px;padding:6px 12px" }, "Not seen on your website yet. It shows here a few seconds after a visitor loads a page with the widget.");
-    // also once verified: moving or rebuilding the website can drop the tag, so they can check it's still there
-    var verifyBtn = h("button.btn", { type: "button", onclick: function (e) {
+
+    // 3. the ownership tag; once verified they can check it's still there (a rebuilt website can drop it)
+    var verifyBtn = h("button.btn" + (d.verified ? "" : ".primary"), { type: "button", onclick: function (e) {
       busy(e.currentTarget, api("POST", "/api/admin/verify").then(function (r) {
         if (r.result === "found") toast(r.was_verified ? "Still verified: the tag is on your home page" : "Website verified");
         else toast(r.message || "Not verified yet", true);
         if (r.result === "found" || r.verified !== d.verified) route();
       }));
     } }, d.verified ? "Check again" : "Check now");
-    root.appendChild(h("div",
-      h("section.card.stack", h("h2", { style: "margin-top:0" }, "1. Copy this line"),
-        h("pre", d.snippet), h("div.row", copyBtn(function () { return d.snippet; }))),
-      h("section.card", h("h2", { style: "margin-top:0" }, "2. Add it to your site"), tabs, steps),
-      sitesBox,
-      h("section.card.stack", h("h2", { style: "margin-top:0" }, "3. Check it's working"), status),
-      h("section.card.stack", h("h2", { style: "margin-top:0" }, "Prove you own the website"),
-        d.verified
-          ? h("div.row", h("span.badge.ok", "Verified ✓"),
-            d.verified_at ? h("span.small.muted", "Found on your home page · " + when(d.verified_at)) : null)
-          : h("p", "Add this tag inside <head> on your home page, then press “Check now”."),
-        d.verified ? h("p.small.muted", "Keep this tag on your home page. Moved or rebuilt your website? Press “Check again” to make sure it's still there.") : null,
-        h("pre", d.meta_tag),
-        h("div.row", copyBtn(function () { return d.meta_tag; }), verifyBtn))));
+
+    root.appendChild(h("div.ins",
+      summary,
+      stepCard(1, sites.length > 0, "Choose the websites it works on",
+        "The chat window, voice and Call button only work on these websites. Requests from anywhere else are refused.", sitesBox),
+      stepCard(2, !!seen, "Add the code to every page", "Copy this line, then paste it into your website.",
+        h("div.ins-code", h("pre", d.snippet), copyBtn(function () { return d.snippet; })),
+        h("p.ins-label", "Where to paste it"), tabs, guide),
+      stepCard(3, !!d.verified, "Prove you own the website",
+        d.verified ? "Keep this tag on your home page. Moved or rebuilt your website? Press “Check again” to make sure it's still there."
+          : "Paste this tag inside <head> on your home page, then press “Check now”.",
+        h("div.ins-code", h("pre", d.meta_tag), copyBtn(function () { return d.meta_tag; })),
+        h("div.row", verifyBtn))));
   }
 
   // ---------- Branding ----------

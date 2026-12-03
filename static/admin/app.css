@@ -2451,3 +2451,28 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ph-say .icon { color: var(--accent); margin-top: 3px; flex: none; }
 .ph-say b { font-weight: 600; }
 @media (max-width: 720px) { .cal-modes { grid-template-columns: 1fr; } }
+
+/* Install: what's done at a glance, then three numbered steps (a tick once each is done) */
+.ins-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 14px !important; }
+.ins-stat { display: flex; gap: 12px; align-items: flex-start; min-width: 0; padding: 12px 14px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 70%, transparent); border: 1px solid var(--line); }
+.ins-stat > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ins-stat b { font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ins-stat .small { overflow-wrap: anywhere; }
+.ins-stat-ic { width: 32px; height: 32px; flex: none; border-radius: 9px; display: grid; place-items: center; }
+.ins-stat.ok .ins-stat-ic { background: var(--ok-bg); color: var(--ok); }
+.ins-stat.warn .ins-stat-ic { background: var(--warn-bg); color: var(--warn); }
+.ins-step { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ins-num { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 14px;
+  color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); }
+.ins-step.done .ins-num { color: var(--ok); background: var(--ok-bg); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
+.ins-body { min-width: 0; }
+.ins-body h2 { margin: 4px 0 0; font-size: 16px; }
+.ins-sub { margin: 4px 0 14px; font-size: 13.5px; color: var(--mut); }
+.ins-code { display: flex; gap: 10px; align-items: center; margin-bottom: 14px; }
+.ins-code pre { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; word-break: break-all; }
+.ins-code .btn { flex: none; }
+.ins-label { margin: 4px 0 6px; font-size: 12px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--mut); }
+.ins-guide ol { margin: 12px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.ins-body .sites .sec-list { margin-top: 0; }
+@media (max-width: 900px) { .ins-summary { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .ins-step { gap: 12px; } .ins-code { flex-direction: column; align-items: stretch; } }
