@@ -2771,7 +2771,7 @@
                 if (canMove && e.altKey && e.key === "ArrowRight" && i < keys.length - 1) moveLead(l, keys[i + 1]);
                 if (canMove && e.altKey && e.key === "ArrowLeft" && i > 0) moveLead(l, keys[i - 1]);
               } },
-              h("div.lb-top", avatarEl(name), h("div.lb-who",
+              h("div.lb-top", avatarEl(null), h("div.lb-who",   // a profile icon, not initials
                 name ? h("b", name) : h("b.unnamed", "Name not given"), contact)),
               (f.job || l.summary) ? h("p.lb-job", f.job || l.summary) : null,
               place ? h("span.lb-place", icon("pin", 12), place) : null,
