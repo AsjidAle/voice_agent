@@ -42,7 +42,7 @@ def questions_by_layer(tenant):
     for it in business_facts.DEFAULT_ITEMS:
         add(layers.FACT_LAYERS.get(it["key"]) or "questions", (it.get("asks") or [None])[0])
     for d in db.answer_bank.find({"tenant_id": tenant["_id"], "source": {"$in": ["site", "owner"]},
-                                  "template_key": {"$regex": "^site:"}, "status": {"$ne": "hidden"}},
+                                  "template_key": {"$regex": "^site:"}, "status": {"$nin": ["hidden", "deleted"]}},
                                  {"questions": 1, "layer": 1}):
         add(d.get("layer") or "questions", (d.get("questions") or [None])[0])
     for layer, qs in EXTRA.items():

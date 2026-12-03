@@ -224,7 +224,7 @@ def jobs(tenant):
         "pages": db.pages.count_documents({"tenant_id": tid}),
         "chunks": db.chunks.count_documents({"tenant_id": tid}),
         "facts": len((db.profiles.find_one({"_id": tid}, {"fields": 1}) or {}).get("fields") or {}),
-        "answers": db.answer_bank.count_documents({"tenant_id": tid}),
+        "answers": db.answer_bank.count_documents({"tenant_id": tid, "status": {"$ne": "deleted"}}),
     }
     pipeline = try_import("app.ingest.pipeline")
     resume_stage, _ = pipeline.find_resume_target(tid) if pipeline and hasattr(pipeline, "find_resume_target") else (None, None)

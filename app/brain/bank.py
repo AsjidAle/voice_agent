@@ -69,6 +69,8 @@ def rebuild_bank(tenant_id):
     for entry in pack.PACK + pack.custom_entries(fields):
         key = entry["template_key"]
         doc, r = existing.pop(key, None), pack.render_entry(entry, fields, region)
+        if doc and doc["status"] == "deleted":
+            continue                                    # the business deleted it: never recreated or changed
         if r is None:
             if doc and doc.get("source") == "pack" and doc["status"] != "hidden":
                 updates.append((doc["_id"], {"status": "hidden", "hidden_reason": "missing_facts"}, None))
@@ -98,7 +100,7 @@ def rebuild_bank(tenant_id):
             updates.append((doc["_id"], changes, changes.get("questions")))
 
     for doc in existing.values():  # template no longer in the pack
-        if doc.get("source") == "pack" and doc["status"] != "hidden":
+        if doc.get("source") == "pack" and doc["status"] not in ("hidden", "deleted"):
             updates.append((doc["_id"], {"status": "hidden", "hidden_reason": "retired"}, None))
 
     _embed_docs(to_embed, [u for u in updates if u[2]])
@@ -132,7 +134,7 @@ def rebuild_site_answers(tenant_id, found):
                             "approved_by": "site" if status == "approved" else None, "intent": None, "layer": f["layer"],
                             "audio": {}, "hits": 0, "updated_at": db.now()})
             continue
-        if doc["status"] == "hidden" and doc.get("hidden_reason") != "gone_from_site":
+        if doc["status"] == "deleted" or (doc["status"] == "hidden" and doc.get("hidden_reason") != "gone_from_site"):
             continue                                    # the owner hid or deleted it
         changes = {"layer": f["layer"], "source_ids": [f["url"]]}
         if doc.get("hidden_reason") == "gone_from_site":
@@ -143,7 +145,7 @@ def rebuild_site_answers(tenant_id, found):
         if any(doc.get(k) != v for k, v in changes.items()):
             updates.append((doc["_id"], changes))
     for doc in existing.values():                       # no longer on the site
-        if doc.get("source") == "site" and doc["status"] != "hidden":
+        if doc.get("source") == "site" and doc["status"] not in ("hidden", "deleted"):
             updates.append((doc["_id"], {"status": "hidden", "hidden_reason": "gone_from_site"}))
     _embed_docs(inserts, [])
     if inserts:

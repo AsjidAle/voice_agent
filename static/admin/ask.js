@@ -1,7 +1,8 @@
 /* The confirm / prompt dialog shared by the owner dashboard and the platform admin (both load /app/app.css,
  * where its styles live under ".ask"). Replaces window.confirm / window.prompt / window.alert.
  *
- *   ask({ title, text, ok, cancel, tone, icon, note })                       -> Promise<boolean>
+ *   ask({ title, text, ok, cancel, tone, icon, note, preview })              -> Promise<boolean>
+ *        preview: { title, body } shows the thing being acted on (e.g. the question and answer being deleted)
  *   ask({ ..., input: { label, value, placeholder, type, required, validate } }) -> Promise<string|null>
  *   ask({ ..., action: function (value) { return promise } })                -> runs the action with the OK button
  *        spinning; closes when it resolves (the promise resolves to true / the value), stays open and shows the
@@ -47,7 +48,7 @@
     return n;
   }
   function svg(name, size) {
-    var s = size || 22, span = el("span", "ask-glyph");
+    var s = size || 18, span = el("span", "ask-glyph");
     span.setAttribute("aria-hidden", "true");
     span.innerHTML = '<svg width="' + s + '" height="' + s + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" '
       + 'stroke-linecap="round" stroke-linejoin="round"><path d="' + (ICONS[name] || ICONS.question) + '"/></svg>';
@@ -64,15 +65,26 @@
     dlg.setAttribute("aria-labelledby", id + "-t");
     if (o.text) dlg.setAttribute("aria-describedby", id + "-d");
     var card = el("div", "ask-card");
+    var body = el("div", "ask-body");
+    var head = el("div", "ask-head");
     var badge = el("div", "ask-badge");
-    badge.appendChild(el("span", "ask-ring"));
     badge.appendChild(svg(o.icon || TONE_ICON[tone]));
+    var words = el("div", "ask-words");
     var title = el("h2", "ask-title", o.title || "Are you sure?");
     title.id = id + "-t";
-    card.appendChild(badge);
-    card.appendChild(title);
-    if (o.text) { var d = el("p", "ask-text", o.text); d.id = id + "-d"; card.appendChild(d); }
-    if (o.note) card.appendChild(el("p", "ask-note", o.note));
+    words.appendChild(title);
+    if (o.text) { var d = el("p", "ask-text", o.text); d.id = id + "-d"; words.appendChild(d); }
+    head.appendChild(badge);
+    head.appendChild(words);
+    body.appendChild(head);
+    if (o.preview && (o.preview.title || o.preview.body)) {
+      var pv = el("div", "ask-preview");
+      if (o.preview.title) pv.appendChild(el("p", "ask-preview-title", o.preview.title));
+      if (o.preview.body) pv.appendChild(el("p", "ask-preview-body", o.preview.body));
+      body.appendChild(pv);
+    }
+    if (o.note) body.appendChild(el("p", "ask-note", o.note));
+    card.appendChild(body);
 
     var field = null, err = el("p", "ask-err");
     err.setAttribute("role", "alert");
@@ -87,10 +99,10 @@
       field.autocomplete = "off";
       field.spellcheck = false;
       wrap.appendChild(field);
-      card.appendChild(wrap);
+      body.appendChild(wrap);
       field.addEventListener("input", function () { err.hidden = true; card.classList.remove("ask-bad"); });
     }
-    card.appendChild(err);
+    body.appendChild(err);
 
     var actions = el("div", "ask-actions");
     var cancelBtn = el("button", "ask-btn ask-cancel", o.cancel || "Cancel");

@@ -6,7 +6,7 @@ Two layers:
     knowledge: business profile field key   -> "mandatory" | "optional"
   Mandatory caller questions are always asked and can't be skipped by the business. Mandatory knowledge must be
   filled in before a business can publish, so the assistant never has to guess the basics.
-- Each business's choices (dashboard, /dashboard#/questions), stored on the tenant as `questions`:
+- Each business's choices (dashboard, /dashboard#/answers/questions), stored on the tenant as `questions`:
     caller: {key: {"on": bool, "required": bool}}   for the optional built-in questions
     custom: [{"id", "text", "required", "on"}]       their own questions, asked after the built-in ones
 

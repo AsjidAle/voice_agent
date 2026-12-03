@@ -66,7 +66,9 @@ answer_bank
     source         "pack"|"llm"|"owner"|"site"   site: the website's own FAQ (app/ingest/site_answers.py)
     layer          the layer of a call it belongs to (app/brain/layers), set on the website's own questions
     source_ids     chunk ids / profile keys the answer is based on
-    status         "suggested"|"approved"|"hidden"      only "approved" is used live
+    status         "suggested"|"approved"|"hidden"|"deleted"   only "approved" is used live. "deleted": removed by the
+                   business (kept on record, never listed, used or recreated by a rebuild), with deleted_at,
+                   deleted_by (user id) and status_before_delete
     intent         industry intent key this answers (may trigger an action), or None
     audio          {voice_id: "/media/<file>.wav"}       pre-recorded by voice module
     hits           int

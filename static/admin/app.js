@@ -381,7 +381,8 @@
     install: function () { location.replace("#/widget/install"); }, branding: function () { location.replace("#/widget/branding"); },
     security: function () { location.replace("#/widget/security"); },
     voice: function () { location.replace("#/assistant/voice"); },
-    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals, questions: viewQuestions,
+    settings: viewSettings, phone: viewPhone, team: viewTeam, billing: viewBilling, referrals: viewReferrals,
+    questions: function () { location.replace("#/answers/questions"); },
     assistant: viewAssistant, facts: function () { location.replace("#/profile/facts"); },
     identity: function () { location.replace("#/assistant/identity"); }
   };
@@ -2045,9 +2046,33 @@
     return card;
   }
 
+  // ---------- Questions & answers: the Answer Bank and Caller questions, as two tabs of one screen ----------
+  var QA_TABS = [["bank", "Answer Bank", "#/answers"], ["questions", "Caller questions", "#/answers/questions"]];
+  function viewAnswers(args) {
+    var tab = (args || [])[0] === "questions" ? QA_TABS[1] : QA_TABS[0];
+    main.appendChild(h("div.asst-head",
+      h("h1", "Questions & answers"),
+      h("p.muted", "What your assistant answers when customers ask, and what it asks when it takes their details.")));
+    main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Questions & answers" }, QA_TABS.map(function (t) {
+      return h("button", { type: "button", role: "tab", "aria-selected": String(t === tab), onclick: function () {
+        if (t === tab) return;
+        if (window.onbeforeunload && window.onbeforeunload() !== undefined) {
+          return ask({ title: "Discard your changes?", text: "You have unsaved changes on this tab. If you leave now, they're lost.",
+            tone: "warn", icon: "undo", ok: "Discard changes", cancel: "Keep editing" })
+            .then(function (ok) { if (ok) { window.onbeforeunload = null; location.hash = t[2]; } });
+        }
+        location.hash = t[2];
+      } }, t[1]);
+    })));
+    main.classList.add("asst-page");
+    cleanups.push(function () { main.classList.remove("asst-page"); });
+    inTab = true;
+    try { (tab[0] === "questions" ? viewQuestions : viewAnswerBank)(); } finally { inTab = false; }
+  }
+
   // ---------- Answer Bank ----------
   var answerTab = "suggested";
-  function viewAnswers() {
+  function viewAnswerBank() {
     var list = h("div"), tabs = h("div.tabs", { role: "tablist" });
     var addBox = h("div");
     var approveAll = h("button.btn", { type: "button", onclick: function (e) {
@@ -2106,10 +2131,10 @@
         a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) }, "Approve") : null,
         h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, "Edit"),
         a.status !== "hidden" ? h("button.btn.sm", { type: "button", onclick: setStatus(a, "hidden", reload) }, "Hide") : null,
-        h("button.btn.sm.danger", { type: "button", onclick: function (e) {
-          ask({ title: "Delete this answer?", tone: "danger", ok: "Delete answer",
-            text: (a.questions || [])[0] ? "“" + a.questions[0] + "” is removed from your Answer Bank." : "It's removed from your Answer Bank.",
-            note: "Your assistant stops using it straight away. This can't be undone.",
+        h("button.btn.sm.danger", { type: "button", onclick: function () {
+          ask({ title: "Delete this answer?", tone: "danger", ok: "Delete",
+            text: "Your assistant stops using it straight away, and it won't come back when your answers are refreshed from your profile or website.",
+            preview: { title: (a.questions || [])[0] || "", body: a.answer },
             action: function () { return api("DELETE", "/api/admin/answers/" + a._id); }
           }).then(function (ok) { if (ok) { toast("Answer deleted"); reload(); refreshMe(); } });
         } }, "Delete")));
@@ -6004,9 +6029,8 @@
     }
   }
 
-  // ---------- Caller questions (app/questions.py) ----------
+  // ---------- Caller questions (app/questions.py): a tab of Questions & answers ----------
   function viewQuestions() {
-    clear(main);
     main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
     var box = h("div");
     main.appendChild(box);

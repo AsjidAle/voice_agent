@@ -187,8 +187,9 @@ def update_answer(answer_id: str, body: AnswerPatch, tenant=Depends(tenant_for_a
 
 
 @router.delete("/api/admin/answers/{answer_id}")
-def delete_answer(answer_id: str, tenant=Depends(tenant_for_admin)):
-    return answers.delete_answer(tenant, answer_id)
+def delete_answer(answer_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    return answers.delete_answer(tenant, answer_id, getattr(request.state, "user_id", None),
+                                 getattr(request.state, "impersonated_by", None))
 
 
 @router.post("/api/admin/answers/approve-pack")

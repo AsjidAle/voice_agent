@@ -2,6 +2,9 @@
 
 Answers written by a rep wait as "suggested" until a manager or the owner approves them: what customers hear is
 always approved (the route decides draft_only from the role and passes it in).
+
+Deleting an answer keeps its record with status "deleted" (when, by whom, and the status it had): the business never
+sees it again, the assistant never uses it, and rebuilding the starter or website answers never brings it back.
 """
 from .. import db, pricing
 from ..api.base import ApiError
@@ -9,6 +12,7 @@ from .common import out, owned, try_import
 from .knowledge import clean_questions, embed_questions, invalidate
 
 _BY_COUNT = [("count", -1), ("last_at", -1)]
+VISIBLE = ("suggested", "approved", "hidden")    # every status but "deleted"
 
 
 def _questions(questions):
@@ -22,8 +26,18 @@ def _questions(questions):
 # ---------- answers ----------
 
 def list_answers(tenant, status=None):
-    query = {"tenant_id": tenant["_id"], **({"status": status} if status else {})}
+    if status and status not in VISIBLE:
+        return {"answers": []}
+    query = {"tenant_id": tenant["_id"], "status": status or {"$in": list(VISIBLE)}}
     return {"answers": out(list(db.answer_bank.find(query, {"vectors": 0}).sort([("source", 1), ("updated_at", -1)])))}
+
+
+def _live(answer_id, tenant):
+    """The business's answer, or 404 when it doesn't exist or was deleted."""
+    doc = owned(db.answer_bank, answer_id, tenant)
+    if doc.get("status") == "deleted":
+        raise ApiError("This answer was deleted", 404)
+    return doc
 
 
 def insert_answer(tenant_id, questions, answer, status="approved", intent=None):
@@ -45,7 +59,7 @@ def create_answer(tenant, questions, answer, status, intent, draft_only):
 
 def update_answer(tenant, answer_id, changes):
     """changes: the fields sent (answer, questions, status, ...)."""
-    doc = owned(db.answer_bank, answer_id, tenant)
+    doc = _live(answer_id, tenant)
     if "status" in changes and changes["status"] is None:
         changes.pop("status")
     if "status" in changes:
@@ -72,17 +86,17 @@ def update_answer(tenant, answer_id, changes):
     return out(db.answer_bank.find_one({"_id": answer_id}))
 
 
-def delete_answer(tenant, answer_id):
-    doc = owned(db.answer_bank, answer_id, tenant)
-    if doc.get("template_key"):
-        # pack entries come back on rebuild, so tombstone them as hidden instead
-        db.answer_bank.update_one({"_id": answer_id}, {"$set": {"status": "hidden", "updated_at": db.now()}})
-        result = {"ok": True, "hidden": True}
-    else:
-        db.answer_bank.delete_one({"_id": answer_id})
-        result = {"ok": True, "deleted": True}
+def delete_answer(tenant, answer_id, user_id=None, impersonated_by=None):
+    """Remove an answer from the business: kept on record as "deleted", never shown or used again (the starter and
+    website rebuilds skip it too, so it can't come back). user_id: who (None with the business's API key);
+    impersonated_by: the platform admin, when one did it while viewing as the business."""
+    doc = _live(answer_id, tenant)
+    now = db.now()
+    db.answer_bank.update_one({"_id": answer_id}, {"$set": {
+        "status": "deleted", "deleted_at": now, "deleted_by": user_id, "deleted_by_admin": impersonated_by,
+        "status_before_delete": doc.get("status"), "hidden_reason": None, "updated_at": now}})
     invalidate(tenant["_id"])
-    return result
+    return {"ok": True, "deleted": True}
 
 
 def approve_pack(tenant):
