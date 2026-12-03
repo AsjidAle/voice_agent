@@ -2,6 +2,8 @@
 ### Author: Strategic Advisory (Alex Hormozi Framework)
 ### Target Markets: United States (US) & United Kingdom (UK)
 
+The day-by-day plan that uses these scripts (channels, sequence, email checks, budget) is in [outreach-plan.md](outreach-plan.md).
+
 ---
 
 ## 1. The Core Philosophy: The "Blood in the Water" Principle

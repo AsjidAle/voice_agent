@@ -2,6 +2,8 @@
 ### Product: 24/7 AI Voice Receptionist & Lead Conversion Engine for Roofers
 ### Target Verticals: Roofing, Guttering & Exterior Contractors (US & UK)
 
+How we reach these prospects (channels, the 14-day sequence, email checks, budget): [outreach-plan.md](outreach-plan.md).
+
 ---
 
 ## 1. Executive Summary: The "Bleeding Neck" Principle
