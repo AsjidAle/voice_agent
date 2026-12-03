@@ -17,7 +17,7 @@ Two layers:
 import re
 import secrets
 
-from . import db
+from . import business_categories, db
 from .industry import roofing_guttering as pack
 from .industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, field_text
 
@@ -37,6 +37,12 @@ KNOWLEDGE_DEFAULT = {k: ("mandatory" if k in KNOWLEDGE_MANDATORY else "optional"
                      if k not in AREA_FIELDS and k not in DERIVED_FIELDS}       # where they work is for the platform admin only
 # Asked by default on chat only: calls are kept short unless the business marks these required.
 VOICE_SKIP = ("storeys", "heard_from")
+
+# The built-in questions a business that isn't a roofer is asked about: who they are, how to reach them and what it's
+# about (its own questions come after). The rest are about a property and a roof.
+GENERAL_CALLER = ("name", "phone", "job", "preferred_time", "heard_from")
+GENERAL_TEXT = {"job": "What would you like the team to help you with?",
+                "preferred_time": "When's a good time for the team to contact you?"}
 
 MAX_CUSTOM = 10
 MAX_TEXT = 200
@@ -84,11 +90,14 @@ def tenant_config(tenant):
 def caller_view(tenant):
     """Everything the dashboard's Caller questions screen shows. -> {"builtin": [...], "custom": [...]}."""
     rules, cfg, region = policy()["caller"], tenant_config(tenant), tenant.get("region") or "uk"
+    general = not business_categories.is_roofing(tenant)
     builtin = []
     for key, status in rules.items():
+        if general and key not in GENERAL_CALLER:
+            continue
         mine = cfg["caller"].get(key) or {}
         builtin.append({
-            "key": key, "text": builtin_text(key, region), "policy": status,
+            "key": key, "text": (GENERAL_TEXT.get(key) if general else None) or builtin_text(key, region), "policy": status,
             "on": status == "mandatory" or (status == "optional" and mine.get("on", True)),
             "required": status == "mandatory" or bool(mine.get("required")),
             "calls": status == "mandatory" or bool(mine.get("required")) or key not in VOICE_SKIP,
@@ -132,8 +141,11 @@ def lead_questions(tenant, voice=False):
     """-> [(key, required)] for taking a lead's details, in order. Custom keys are "c_<id>"."""
     rules, cfg = policy()["caller"], tenant_config(tenant)
     order = pack.QUALIFY_SETS["lead"] + [k for k in rules if k not in pack.QUALIFY_SETS["lead"]]
+    general = not business_categories.is_roofing(tenant)
     out = []
     for key in order:
+        if general and key not in GENERAL_CALLER:      # no property, postcode or insurance questions outside roofing
+            continue
         status = rules.get(key, "off")
         if status == "mandatory":
             out.append((key, True))

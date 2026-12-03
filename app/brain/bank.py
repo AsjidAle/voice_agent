@@ -65,10 +65,25 @@ def rebuild_bank(tenant_id):
     existing = {d["template_key"]: d for d in db.answer_bank.find(
         {"tenant_id": tenant_id, "template_key": {"$ne": None}})}
     inserts, updates, to_embed = [], [], []
+    from .. import business_categories, own_site
+    tenant = db.tenants.find_one({"_id": tenant_id}) or {}
+    entries = pack.PACK + pack.custom_entries(fields)
+    if not business_categories.is_roofing(tenant):
+        # a dentist isn't offered "How often should gutters be cleaned?" to approve: only what any business answers.
+        # Roofing starters it was offered before and never took up are retired below; any it approved or edited stay
+        entries = [e for e in entries if e["template_key"] in pack.GENERAL_KEYS]
+        existing = {k: d for k, d in existing.items()
+                    if k in pack.GENERAL_KEYS or k.startswith(own_site.PREFIX)
+                    or (d.get("source") == "pack" and d["status"] == "suggested")}
+    if own_site.is_ours(tenant):
+        entries = entries + own_site.entries()          # our own receptionist: what the product does (app/own_site.py)
 
-    for entry in pack.PACK + pack.custom_entries(fields):
+    for entry in entries:
         key = entry["template_key"]
-        doc, r = existing.pop(key, None), pack.render_entry(entry, fields, region)
+        doc = existing.pop(key, None)
+        # the platform's own facts about its product need no profile and no second approval
+        r = ({"questions": entry["questions"], "answer": entry["answer"], "source_ids": ["platform"]} if entry.get("ours")
+             else pack.render_entry(entry, fields, region))
         if doc and doc["status"] == "deleted":
             continue                                    # the business deleted it: never recreated or changed
         if r is None:
@@ -79,8 +94,8 @@ def rebuild_bank(tenant_id):
             new = {"_id": db.new_id("ab"), "tenant_id": tenant_id, "questions": r["questions"],
                    "pack_questions": r["questions"], "vectors": None, "answer": r["answer"],
                    "template_key": key, "source": "pack", "source_ids": r["source_ids"],
-                   "status": "approved" if _vouched(r["source_ids"], mine) else "suggested",
-                   "approved_by": "profile" if _vouched(r["source_ids"], mine) else None,
+                   "status": "approved" if entry.get("ours") or _vouched(r["source_ids"], mine) else "suggested",
+                   "approved_by": "platform" if entry.get("ours") else "profile" if _vouched(r["source_ids"], mine) else None,
                    "intent": entry["intent"], "audio": {}, "hits": 0, "updated_at": db.now()}
             inserts.append(new)
             to_embed.append(new)
@@ -116,8 +131,9 @@ def rebuild_bank(tenant_id):
 def rebuild_site_answers(tenant_id, found):
     """The website's own questions and answers (app/ingest/site_answers.py) as entries, one per question and keyed by
     it ("site:<hash>"), so a new crawl updates them. Approved when the answer is short enough to say, else suggested
-    for the owner to trim. Gone from the site: hidden. The owner's edits and the ones they hid or deleted are left as
-    they are. -> entries added or changed."""
+    for the owner to trim; a heading from an article or blog post ("check") is suggested too, and one approved from
+    the site before that rule goes back to suggested unless the owner has touched it. Gone from the site: hidden. The
+    owner's edits and the ones they hid or deleted are left as they are. -> entries added or changed."""
     import hashlib
     existing = {d["template_key"]: d for d in db.answer_bank.find(
         {"tenant_id": tenant_id, "template_key": {"$regex": "^site:"}})}
@@ -126,7 +142,7 @@ def rebuild_site_answers(tenant_id, found):
         norm = re.sub(r"[^a-z0-9]+", " ", f["question"].lower()).strip()
         key = "site:" + hashlib.sha1(norm.encode()).hexdigest()[:16]
         doc = existing.pop(key, None)
-        status = "approved" if f["whole"] else "suggested"
+        status = "approved" if f["whole"] and not f.get("check") else "suggested"
         if doc is None:
             inserts.append({"_id": db.new_id("ab"), "tenant_id": tenant_id, "questions": [f["question"]],
                             "pack_questions": [f["question"]], "vectors": None, "answer": f["answer"], "template_key": key,
@@ -142,6 +158,8 @@ def rebuild_site_answers(tenant_id, found):
         if doc.get("source") != "owner" and doc["answer"] != f["answer"]:
             changes.update(answer=f["answer"], audio={}, status=status,
                            approved_by="site" if status == "approved" else None)
+        elif f.get("check") and doc["status"] == "approved" and doc.get("approved_by") == "site" and doc.get("source") != "owner":
+            changes.update(status="suggested", approved_by=None)     # approved by the import alone: the owner decides now
         if any(doc.get(k) != v for k, v in changes.items()):
             updates.append((doc["_id"], changes))
     for doc in existing.values():                       # no longer on the site

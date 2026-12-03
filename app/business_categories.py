@@ -17,6 +17,8 @@ MAX_QUESTIONS = 6
 QUESTION_CHARS = 60
 NAME_CHARS = 40
 
+ROOFING = "roofing"          # the category the roofing and guttering pack belongs to (keys never change)
+
 DEFAULT_ITEMS = [
     {"key": "roofing", "name": "Roofing & guttering", "questions": list(pack.QUICK_REPLIES)},
     {"key": "software", "name": "Software & IT",
@@ -41,6 +43,13 @@ def for_tenant(tenant):
     d = _doc()
     key = (tenant or {}).get("category")
     return next((i for i in d["items"] if i["key"] == key), None) or next(i for i in d["items"] if i["key"] == d["default"])
+
+
+def is_roofing(tenant):
+    """Leak emergencies, the property questions, roof prices and the roofing wording are for businesses in the roofing
+    category (the default one). Any other kind of business gets the plain receptionist: it answers from the
+    business's own answers and website, takes a name, a number and what it's about, and never talks about roofs."""
+    return for_tenant(tenant)["key"] == ROOFING
 
 
 def exists(key):

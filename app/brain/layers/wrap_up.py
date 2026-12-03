@@ -11,15 +11,19 @@ Steps, in run() order: no_contact, ours_given, own_number, give_number, in_flow,
 import re
 from datetime import datetime, timedelta
 
-from ... import booking, db, llm, questions
+from ... import booking, db, embed, llm, questions
 from ...industry import roofing_guttering as pack
 from .. import bank, guard, understand
-from .common import (_caller_phone, _CANCEL_REQUEST, _details_in, _EMAIL_RE, _EMERGENCY, _ended, _extract_all,
-                     _name_in, _NO, _NOT_A_NAME, _NOT_A_NAME_EXTRA, _OFFER_TAIL, _phone_key, _PHONE_RE, _PROPERTY,
-                     _QUESTION, _REPEAT, _reply, _UNSURE, _WANT_HUMAN, _WANT_WORD, _WORDNUM, _YES, phone_e164)
+from .common import (_caller_phone, _CANCEL_REQUEST, country_code_example, _details_in, _EMAIL_RE, _besides, _emergency_in, _ended, _extract_all,
+                     _KEPT_AFTER, _name_in, _NO, _OFFER_TAIL, _without_offer, _phone_key, _PHONE_RE, _postcode_in, _PROPERTY, _QUESTION, _REPEAT, _reply,
+                     _UNSURE,
+                     _WANT_HUMAN, _WANT_WORD, _WORDNUM, _YES, phone_e164)
 from .project_scope import _urgency
 
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
+# "can I cancel any time?", "is there a cancellation fee?": a question about the terms, not "cancel this"
+_CANCEL_TERMS = re.compile(r"\bcancel\w*\b.{0,25}\b(any ?time|whenever|later|fees?|policy|charges?|notice|penalt\w+|easily|if i\b)|"
+                           r"\b(fees?|penalt\w+|charges?|notice)\b.{0,20}\bcancel\w*", re.I)
 _CANCEL = re.compile(r"\b(cancel|stop|never ?mind|forget it|start again|not interested)\b", re.I)
 
 # "stop asking me for my name", "I'm not giving you my number": refusing that detail, not the conversation
@@ -31,14 +35,41 @@ _STOP_ASKING = re.compile(r"\b(?:stop|quit|don'?t keep) asking(?: me)?(?: for)?(
 _GIVE_MINE = re.compile(r"\b(can|could|may|shall|should) i (give|share|leave|send|pass|tell) (you )?(my|a|me)\b.{0,30}"
                         r"\b(number|phone|mobile|cell|email|details|contact)\b|\b(my|our) (\w+ ){0,3}(mobile|phone|cell) number\W*$", re.I)
 
+# "how do I connect my phone number?", "can I keep my mobile number?": how something works, not their number offered
+_HOW_TO_NUMBER = re.compile(r"\b(connect|port|forward|link|keep|transfer|verify|set ?up|use|add|change|register|bring|divert|redirect)\w*\b"
+                            r".{0,20}\b(my|our)\b.{0,25}\b(number|phone|mobile|cell|line)\b", re.I)
+# a phone or mobile *something*: an app, a line, support by phone
+_PHONE_THING = re.compile(r"\b(mobile|phone|iphone|android)\s+(apps?|application|site|version|friendly|support|system|lines?|plans?|"
+                          r"answering|agent|assistant|bot|calls?|service|signal|coverage|contract)\b", re.I)
+
 # the caller's own number, never the business's: "my phone number is…", "the number you captured is wrong"
 _SAID = r"(have|'?ve|got|capture|captured|took|take|taken|note|noted|wrote|write|written|record|recorded|save|saved|heard|typed|put( down)?|took down)"
 _MY_NUMBER = re.compile(rf"\bmy (\w+ ){{0,2}}(number|phone|mobile|cell)\b|\b(number|phone|mobile)\b.{{0,25}}\byou(?: have)? {_SAID}\b|"
-                        rf"\byou(?: have)? {_SAID}\b.{{0,15}}\b(my )?(number|phone|mobile)\b", re.I)
+                        rf"\byou(?: have)? {_SAID}\b(?!\s+(?:an?|any|another|your|some|emergency|out of hours)\b).{{0,15}}"
+                        r"\b(my )?(number|phone|mobile)\b", re.I)     # not "do you have an emergency number?": that's theirs
+_THEIR_NUMBER = re.compile(r"\b(do|have|did) you (have|got)\s+(an?|any|another|some)\b.{0,25}\b(number|phone|line)\b|"
+                           r"\b(emergency|out of hours|24 ?hour|office|contact|direct|free ?phone|whatsapp) (phone |telephone )?(number|line)\b", re.I)
 _WRONG = re.compile(r"\b(wrong|incorrect|mistake|mistaken|not (right|correct|it|my number)|isn'?t (right|correct|it|my number)|"
                     r"that'?s not|(update|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
+# "no" right after we read their number out means it's wrong; "no, that's all thanks", "no thanks", "no I'm fine" end
+# the conversation and say nothing about the number
+_NO_TO_NUMBER = re.compile(r"^\s*(no|nope|nah)\b(?![\s,.!]*(thanks?|thank you|ta|cheers|that'?s (all|it|everything|fine|ok|okay|great|"
+                           r"good|right|correct)|thats (all|it|everything|fine|ok|right)|that (is|will be|would be) (all|it|"
+                           r"everything)|nothing|i'?m (ok|okay|good|fine|all)|we'?re (ok|okay|good|fine|all)|all (good|fine)|bye|"
+                           r"goodbye|problem|worries|need|more|other|further)\b)", re.I)
 _READ_BACK = re.compile(r"\b(repeat|read (it |that )?back|say (it |that )?again|confirm|tell me|what('?s| is| was| did)|which)\b|"
                         rf"\byou(?: have)? {_SAID}\b", re.I)    # "is my number you captured right?"
+# an answer to "when's a good time?" however it's put: "can you call after 5?", "is tomorrow morning ok?", "when you can"
+_TIME_WORD = re.compile(r"\b(today|tonight|tomorrow|mornings?|afternoons?|evenings?|lunch ?time|weekends?|weekdays?|"
+                        r"mon(day)?s?|tue(s|sday)?s?|wed(nesday)?s?|thu(r|rs|rsday)?s?|fri(day)?s?|sat(urday)?s?|sun(day)?s?|"
+                        r"\d{1,2}\s?(am|pm|o'?clock)|\d{1,2}[:.]\d{2}|(after|before|around|about|at|by) \d|"
+                        r"(any|what ?ever|when ?ever|some) ?time|whenever|now|next week|this week|noon|midday|after (work|school)|"
+                        r"(office|working|school) hours|day ?time|any day|all day)\b", re.I)
+_ABOUT_US = re.compile(r"\b(open|opening|closed|close|hours|cost|costs|price|prices|charge|much|cover|insured|guarantee)\b", re.I)
+_WHENEVER = re.compile(r"^\W*(when ?ever|when|how ?ever|what ?ever|which ?ever)\s+(you|they|he|she|someone|anyone|the team|it|is|"
+                       r"suits|works|possible|convenient)\b", re.I)
+# asking the assistant for something, not answering it: "tell me a joke", "give me your number"
+_ASKS_US = re.compile(r"^\W*(please\s+)?(tell|show|give|send|sing|explain|describe|write|read|recite)\s+(me|us)\b", re.I)
 _CC_WHY = re.compile(r"\bcountry code\b|\b(uk|u\.?k\.?|j|british|english|us|u\.?s\.?|american)\b.{0,6}\bnumber\b|\bnot an? \w+ number\b", re.I)
 
 
@@ -57,7 +88,7 @@ def _renamed(text, lead):
     """'My name is José García' after we'd noted a different name: replace it. -> True when changed."""
     if not lead.get("name") or not re.search(r"(?i)\b(my name is|my name's|call me|actually it'?s|it'?s actually)\b", text):
         return False
-    name = _name_in(text)
+    name = _name_in(re.sub(r"(?i)\bactually\b[,\s]*", "", text))
     if name and name != lead["name"]:
         lead["name"] = name
         return True
@@ -81,13 +112,16 @@ _NO_NUMBER_TO_REACH = re.compile(r"\bno (\w+ )?(number|phone|line)\b.{0,15}\b(to
 _SAME_NUMBER = re.compile(r"^\W*(it'?s |use |just use )?(the )?(same|this|that|my) (one|number|phone|mobile)\b(?!\s+is\b)|"
                           r"\b(the (one|number) i'?m (calling|ringing|phoning) (from|on)|calling (from|on) (it|this)|"
                           r"you('?ve| have)? (got|have) (it|my number|that)|you (already )?have it|caller id|it'?s on (your|the) screen)\b", re.I)
-_EMAIL_INSTEAD = re.compile(r"\be-?mail me\b|\b(by|via|over|through|on) e-?mail\b|\buse (my )?e-?mail\b|\bsend (me )?an e-?mail\b", re.I)
+_EMAIL_INSTEAD = re.compile(r"\be-?mail me\b|\b(by|via|over|through|on) e-?mail\b|\buse (my )?e-?mail\b|\bsend (me )?an e-?mail\b|"
+                            r"\b(rather|prefer|preferably|instead|just|only)\b.{0,20}\be-?mail\b|"
+                            r"\be-?mail\b.{0,15}\b(instead|rather|please|is (better|best|easier|fine|good)|would be (better|best|easier)|"
+                            r"works (better|best))\b|\bcan i (just )?(give|leave|send) (you )?(my |an )?e-?mail\b", re.I)
 
 # details people may decline; "no" to "Is it an insurance claim?" is an answer, not a refusal
 _NOT_SURE_OK = {"insurance"}   # questions that offer "not sure" as an answer: never pressed for more
 _REFUSABLE = {"name", "phone", "email", "postcode", "address", "heard_from"}
 _REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather not|rather not|prefer not|i'?d prefer not|"
-                     r"i (would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
+                     r"(i )?(would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
                      r"i'?m not (comfortable|happy)|not comfortable|not sharing|skip|pass|none of your business|"
                      r"that'?s private|no way)\b", re.I)
 _REFUSED_FIELD = re.compile(r"\bmy (name|number|mobile|phone|email|postcode|address)\b", re.I)
@@ -114,23 +148,63 @@ def _could_be(key, text):
     return bool(re.search(r"\d", text)) and len(text) <= 20
 
 
+# after "not sure" / "I don't know": words that add nothing ("I don't know, sorry", "not sure what you mean")
+_NOTHING_MORE = re.compile(r"^(?:[\s,.;:!…-]|\b(?:sorry|really|honestly|to be honest|to be fair|tbh|mate|love|pal|yet|exactly|"
+                           r"off ?hand|off the top of my head|right now|at the moment|i'?m afraid|i'?m sorry|unfortunately|"
+                           r"though|sure|at all|either|what (?:you mean|that means|that is|it is)|how many|which|what)\b)*$", re.I)
+
+
+# an answer about how urgent it is, and nothing else
+_URGENCY_SAID = re.compile(r"\W*(it'?s |i'?m |we'?re )?(just |only |quite |very |really |pretty |not )?(planning( ahead)?|no rush|"
+                           r"not urgent|urgent|asap|as soon as (possible|you can)|within (a|the|this) (week|month)|this week|"
+                           r"next week|whenever|no hurry|an emergency|emergency|right away|straight away|immediately)\W*", re.I)
+
+
+def _unsure_rest(key, t, m):
+    """What follows "not sure…", when it answers the question after all ("not sure, maybe two"; "can't remember,
+    think it was Google"; "not sure, there's a water stain on the ceiling"). -> the answer to use, or None."""
+    rest = t[m.end():].lstrip(" ,.;:!-—…")
+    rest = re.sub(r"(?i)^(?:(?:but|though|so|maybe|perhaps|possibly|probably|i think|i guess|i reckon)\b[\s,]*)+", "", rest).strip()
+    if not rest or _NOTHING_MORE.match(rest) or key in ("name", "phone", "email", "postcode"):
+        return None
+    if key == "storeys":
+        return rest if re.search(r"\d|\b(one|two|three|four|single|double)\b", rest, re.I) else None
+    if key == "insurance":
+        return rest if re.search(r"\b(yes|yeah|yep|no|nope)\b", rest, re.I) else None
+    if key == "property_type":
+        return rest if _PROPERTY.search(rest) else None
+    if key == "job":                                     # all of it: "not sure" is part of what the team should read
+        return t if len(rest.split()) >= 2 else None
+    if key == "address":
+        return rest if re.search(r"\d", rest) or len(rest.split()) >= 2 else None
+    return None if _QUESTION.search(rest) else rest
+
+
 def _take_pending(key, text, st, region):
     """Use the whole answer for the field we just asked. -> (ok, error message)."""
     lead, t = st["lead"], text.strip().rstrip(".!")
-    if _UNSURE.search(t):
-        lead[key] = "not sure"
-        return True, ""
+    m = _UNSURE.search(t)
+    if m:
+        rest = _unsure_rest(key, t, m)
+        if rest is None:
+            if not (key == "job" and st.pop("job_vague", None) and lead.get("job")):   # what they asked for stands as the job
+                lead[key] = "not sure"
+            return True, ""
+        t = rest
     if key == "phone":
+        if 7 <= len(re.sub(r"\D", "", t)) <= 15:        # a number, but not one from here: most often another country's
+            home = "US" if region == "us" else "UK"
+            return False, (f"Sorry, that doesn't look like a full {home} number. If it's from another country, "
+                           f"please include the country code, like {country_code_example(region)}.")
         return False, "Sorry, that doesn't look like a full phone number."
     if key == "email":
         return False, "Sorry, that doesn't look like an email address."
     if key == "postcode":
         return False, f"Sorry, I didn't catch a valid {pack.vocab(region, 'postcode')}."
     if key == "name":
-        name = understand.looks_like_name(t)
-        if name and (_PROPERTY.fullmatch(name.strip()) or any(w.lower() in _NOT_A_NAME_EXTRA for w in name.split())):
-            name = None                                  # "house" / "office" answers a different question
-        if name and name.split()[0].lower().strip(".'") not in _NOT_A_NAME:
+        # said twice, it's their name even if it reads like a word ("will price"): the capitals aren't asked for again
+        name = understand.looks_like_name(t, strict=not st.get("retries"))
+        if name:
             lead["name"] = name
             return True, ""
         return False, "Sorry, I didn't catch your name."
@@ -138,17 +212,30 @@ def _take_pending(key, text, st, region):
         lead["urgency"] = _urgency(t)
         return True, ""
     if key == "storeys":
-        m = re.search(r"\d|one|two|three|four|single|double", t, re.I)
+        m = re.search(r"\d|\b(?:one|two|three|four|single|double)\b", t, re.I)
+        if not m and not st.get("retries") and (_URGENCY_SAID.fullmatch(t) or re.fullmatch(
+                r"\W*(it'?s )?(a |an )?(house|home|flat|apartment|condo|semi|detached|terraced?|commercial|office|shop)\W*", t, re.I)):
+            return False, "Thanks. I meant the number of floors."     # an answer to the question before, not to this one
         lead["storeys"] = str(_WORDNUM.get(m.group(0).lower(), m.group(0))) if m else t[:40]
         return True, ""
+    if key == "property_type" and _URGENCY_SAID.fullmatch(t) and not st.get("retries"):
+        lead["urgency"] = _urgency(t)                                # "just planning": how urgent it is, said a turn late
+        return False, "Thanks, I've noted that."
     if key == "insurance":
         lead["insurance"] = "yes" if re.search(r"\b(yes|yeah|yep|it is)\b", t, re.I) else \
             "no" if re.search(r"\b(no|nope|not a claim)\b", t, re.I) else "not sure"
+        return True, ""
+    if key == "job" and _JUST_YES.fullmatch(t):
+        return False, "Sorry, I didn't catch what it's about."      # "sure" to "what would you like me to pass on?"
+    if key == "job" and st.pop("job_vague", None) and lead.get("job"):
+        lead["job"] = f"{lead['job']}: {t[:200]}"                   # "quote / inspection: a few slipped tiles at the back"
         return True, ""
     lead[key] = t[:200]
     return True, ""
 
 
+_JUST_YES = re.compile(r"(?:yes|yeah|yep|yup|sure|ok(?:ay)?|please|yes please|go on(?: then)?|alright|all right|fine|right|cool|"
+                       r"go ahead|of course|definitely)[\s.!,]*", re.I)
 _CORRECT = re.compile(r"\b(actually|sorry|correction|wrong|i meant|mistake|typo|instead|my (new|correct|right|real) |"
                       r"my (phone |mobile )?(number|phone|mobile|email|e-mail|postcode|zip code)( is|'s)\b|(use|try) this (one|number))", re.I)
 
@@ -227,8 +314,12 @@ class WrapUpLayer:
             where = "this call is through the website" if self.kind == "voice" else "this chat is on the website"
             return self._done(_reply(f"I'm sorry, I can't see your number from here, as {where}. "
                                      "What's the best number to reach you on?", "flow"))
-        if pending == "phone" and _EMAIL_INSTEAD.search(t) and "email" not in lead:
-            lead["phone"], st["pending"], st["retries"] = "not given", "email", 0
+        if pending == "phone" and _EMAIL_INSTEAD.search(t):
+            lead["phone"], st["retries"] = "not given", 0
+            if lead.get("email") not in (None, "not given", "not sure"):      # we have it already: on with the rest
+                return self._done(self.next_question("No problem."))
+            lead.pop("email", None)
+            st["pending"] = "email"
             return self._done(_reply(f"Of course. {self.question('email')}", "flow"))
         m = _NO_CONTACT.search(t)
         if not m:
@@ -246,12 +337,13 @@ class WrapUpLayer:
     def give_number(self):
         st, t = self.state, self.text
         pending, _again = self.pending_again()
-        if _GIVE_MINE.search(t) and not _details_in(t, self.region, self.own):
+        if _GIVE_MINE.search(t) and not _HOW_TO_NUMBER.search(t) and not _details_in(t, self.region, self.own):
             if pending:                              # take the number now; the question we were on comes back after it
                 if pending != "phone" and "phone" not in st.get("lead", {}):
                     st["pending"] = "phone"
                 return _reply("Of course. What's the number, including the country code if it isn't a UK number?", "flow")
-            st.setdefault("lead", {}).setdefault("job", "callback request")
+            if st.get("intent") not in pack.LEAD_INTENTS and "job" not in st.setdefault("lead", {}):
+                st["lead"]["job"], st["job_vague"] = "callback request", True    # the flow asks what it's about
             r = self.start_flow(st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else "human", "Of course.")
             return r
         return None
@@ -295,11 +387,13 @@ class WrapUpLayer:
         read_back = st.pop("read_back", None)            # we read their number out last turn
         have = lead.get("phone") not in (None, "not given", "not sure")
         found = _details_in(t, self.region, self.own).get("phone")
-        if not found and _ours_in(t, self.own, self.region) == "phone":
+        if not found and (_ours_in(t, self.own, self.region) == "phone" or _THEIR_NUMBER.search(t)):
             return None                                  # the business's number, asked about (ours_given let it pass)
+        if not found and _PHONE_THING.search(t) and not _MY_NUMBER.search(t):
+            return None                                  # "do you have a mobile app?", "is there phone support?": not a number
         digits = len(re.sub(r"\D", "", t))
         mine = bool(_MY_NUMBER.search(t))
-        wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO.match(t)))
+        wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO_TO_NUMBER.match(t)) and not understand.goodbye(t))
         about = mine or read_back == "phone" or pending == "phone" or re.search(r"\b(number|phone|mobile)\b", t, re.I)
         intl = "UK" if self.region == "uk" else "US"
         again = f" {self.question(pending)}" if pending and pending != "phone" else ""
@@ -328,6 +422,8 @@ class WrapUpLayer:
                 st["read_back"] = "phone"
                 return _reply(f"Thanks, I've updated your number to {say(found)}.{again}", "flow")
             return None                                  # a first number: the flow takes it
+        if pending == "postcode" and not (mine or wrong) and _postcode_in(t, self.region, "postcode"):
+            return None                                  # "02139-4307": the ZIP code we asked for, not a number half heard
         if digits >= 7 and about and (pending != "phone" or wrong):   # a number, but not all of it
             return ask("Sorry, I didn't catch the whole number.")
         if digits >= 3:
@@ -382,10 +478,18 @@ class WrapUpLayer:
                                     {"$set": {f"fields.{k}": v for k, v in new.items()}})
             what = " and ".join(_FIELD_WORDS.get(k, k) for k in new)
             return _reply(f"Thanks, I've added your {what} to your details for the team.", "flow")
-        if got.get("phone") and not st.get("flow"):
+        if (got.get("phone") or got.get("email")) and not st.get("flow"):      # "my email is sam@example.com, send me the details"
             st.setdefault("lead", {}).update(got)
-            st["lead"].setdefault("job", "callback request")
-            return self.start_flow(st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else "human", "Thanks.")
+            intent = st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else None
+            rest = _besides(self.text, self.region)     # what they said besides the details: "I need an estimate, I'm Fatima"
+            said = len(rest.split()) >= 3
+            if not intent and said:
+                from .questions import classify
+                found = classify(rest, embed.embed_one(rest))[0]
+                intent = found if found in pack.LEAD_INTENTS else None
+            if not intent and "job" not in st["lead"]:   # a number on its own: the flow asks what it's about
+                st["lead"]["job"], st["job_vague"] = (f"callback request: {rest[:160]}" if said else "callback request"), not said
+            return self.start_flow(intent or "human", "Thanks.")
         return None
 
     def flow_turn(self):
@@ -394,7 +498,7 @@ class WrapUpLayer:
             return self.wrap_up()
         if st.pop("await_q", None):                    # they said "I have a question"; this is it
             return self.side_question()
-        if st.get("kind") != "emergency" and _EMERGENCY.search(self.text):     # before "stop" / "cancel" wording
+        if st.get("kind") != "emergency" and not self.general and _emergency_in(self.text):     # before "stop" / "cancel" wording
             st.update(kind="emergency", intent="emergency", retries=0)
             st["lead"]["urgency"] = "emergency"
             st["lead"]["job"] = f"{pack.JOB_LABELS['emergency']}: {self.text[:160]}"
@@ -414,7 +518,7 @@ class WrapUpLayer:
         if stop:
             pending = st.get("pending")
             return self.declined(pending) if pending and pending == key else self.next_question("No problem.")
-        if _CANCEL.search(self.text) and len(self.text) < 160:
+        if _CANCEL.search(self.text) and len(self.text) < 160 and not _CANCEL_TERMS.search(self.text):
             st.update(flow=None, pending=None, offer=None, lead={}, no_offer=True)   # nothing was passed on: drop what we took
             return _reply("No problem, I've cancelled that and won't pass anything on. Is there anything else I can help with?", "flow")
         if _GREETING_ONLY.match(self.text) and st.get("pending"):
@@ -443,6 +547,12 @@ class WrapUpLayer:
             return _reply(f"No problem. {self.question(pending)}", "flow")
         if pending and (understand.filler_only(self.text) or understand.gibberish(self.text)):
             return _reply(f"Sorry, I didn't catch that. {self.question(pending)}", "flow")   # "Like…": not an answer
+        said = bool(pending) and "?" not in self.text      # an answer worded like a question: never asked back at us
+        unsure = said and bool(_UNSURE.match(self.text))    # "do not know", "who knows", "can't remember"
+        timed = pending == "preferred_time" and bool(_TIME_WORD.search(self.text)) and not _ABOUT_US.search(self.text)
+        loose = said and pending in ("preferred_time", "urgency") and bool(_WHENEVER.match(self.text))   # "when you can"
+        # "Will Smith", "Can Yilmaz": a name that starts like a question (twice in small letters and it's taken)
+        a_name = said and pending == "name" and bool(understand.looks_like_name(self.text, strict=False))
         named = _REFUSED_FIELD.search(self.text)
         correcting = _WRONG.search(self.text) or _details_in(self.text, self.region, self.own)
         if named and _REFUSE.search(self.text) and not correcting:   # "I'd rather not share my name" while we're on the number
@@ -460,7 +570,9 @@ class WrapUpLayer:
             r = self.slot_turn()  # before the question check: "Can we do Tuesday?" is an answer here
             if r:
                 return r
-        if _QUESTION.search(self.text) and pending not in ("job",):
+        if pending and pending != "job" and not pending.startswith(questions.CUSTOM_PREFIX) and _ASKS_US.match(self.text):
+            return self.side_question()                    # "tell me a joke", "give me your number": not an answer
+        if _QUESTION.search(self.text) and pending not in ("job",) and not (unsure or timed or loose or a_name):
             if st.get("kind") != "emergency":
                 return self.side_question()
             hit = bank.match(self.tenant["_id"], self.text, self.vec)
@@ -473,10 +585,22 @@ class WrapUpLayer:
             label = {"phone": "number", "email": "email", "postcode": self.v("postcode")}[fixed]
             return _reply(f"Thanks, I've updated your {label}. {self.question(pending)}" if pending else
                           f"Thanks, I've updated your {label}.", "flow")
-        got = _extract_all(self.text, st["lead"], self.region, self.own)
-        if pending and pending not in got and not got:
-            ok, err = _take_pending(pending, self.text, st, self.region)
-            if not ok:
+        got = _extract_all(self.text, st["lead"], self.region, self.own, asked=pending)
+        emailed = pending == "phone" and "email" in got and "phone" not in got and "phone" not in st["lead"]
+        if emailed:
+            # asked for a number, they gave an email address: that's how they want to be reached. Not asked again
+            st["lead"]["phone"] = "not given"
+            got.add("phone")
+        if pending and pending not in got:
+            # what they said besides the details we just took: "April, (0113) 496 0123, YO1 7HH" still answers the
+            # name, "12 Oak Road, LS1 4AB" the address. Only other details ("my number is…")? Then it's asked again.
+            answer = _besides(self.text, self.region) if got else self.text
+            ok = None                                      # None: nothing here for this question
+            if not got or (re.search(r"\w", answer) and pending not in ("phone", "email", "postcode")):
+                ok, err = _take_pending(pending, answer, st, self.region)
+                if not ok and got:
+                    ok = None                              # they gave us something, so it isn't a failed try
+            if ok is False:
                 kind, value = self.interpret(pending)
                 if kind is None and _says_something_else(pending, self.text):
                     return self.side_question()        # not an answer at all ("my neighbour says…"): deal with it
@@ -487,18 +611,28 @@ class WrapUpLayer:
                 if kind == "answer":
                     ok, err = _take_pending(pending, value, st, self.region)
                     if not ok and pending in ("phone", "postcode", "email"):
-                        got |= {k for k in _extract_all(value, st["lead"], self.region, self.own)}
+                        got |= {k for k in _extract_all(value, st["lead"], self.region, self.own, asked=pending)}
                         ok = pending in got
-            if not ok:
+            if ok is False:
                 st["retries"] = st.get("retries", 0) + 1
                 if st["retries"] <= 1:
                     return _reply(f"{err} {self.question(pending)}", "flow")
                 # move on. A contact detail that didn't check out is never stored as if it were one (the team would
                 # call a sentence): it's kept, labelled, as the customer said it
-                if pending in ("phone", "email", "postcode") and _could_be(pending, self.text):
+                kept = pending in ("phone", "email", "postcode") and _could_be(pending, self.text)
+                if kept:
                     st["lead"][f"{pending}_as_given"] = self.text[:80]   # never a sentence that isn't one ("Leaking roof")
-                st["lead"][pending] = "not sure" if pending in ("name", "phone", "email", "postcode") else self.text[:80]
-            got.add(pending)
+                st["lead"][pending] = "not sure" if pending in ("name", "phone", "email", "postcode") else \
+                    "not given" if pending == "job" and _JUST_YES.fullmatch(self.text.strip().rstrip(".!")) else self.text[:80]
+                if pending == "phone" and "email" not in st["lead"]:
+                    # a number that didn't check out twice: the team still needs a way to reach them, so an email
+                    # address is asked for once instead of ending with nothing to call or write to
+                    st["pending"], st["retries"] = "email", 0
+                    lead_in = "I couldn't check that number, so I've noted it as you gave it." if kept else \
+                        "No problem, we'll leave the number."
+                    return _reply(f"{lead_in} {self.question('email')}", "flow")
+            if ok is not None:
+                got.add(pending)
         if pending in got and st["lead"].get(pending) == "not sure" and pending not in _NOT_SURE_OK and self.required(pending) \
                 and pending not in st.setdefault("pressed", []):
             st["pressed"].append(pending)                  # required: say why and ask once more, then accept it
@@ -509,6 +643,13 @@ class WrapUpLayer:
         if "phone" in got and self.kind == "voice" and st["lead"].get("phone") not in (None, "not given", "not sure"):
             prefix = f"Thanks, I've got {_spoken_phone(st['lead']['phone'])}."
             st["read_back"] = "phone"
+        elif "phone" in got and str(st["lead"].get("phone") or "").startswith("+") and "+" not in self.text \
+                and not re.search(r"(?<!\d)00\d", self.text):
+            prefix = f"Thanks, I've noted that as {st['lead']['phone']}."   # the country code is ours: said, so a wrong one gets corrected
+        elif emailed:
+            prefix = "Thanks, I've got your email."
+        elif "email" in got and "@" not in self.text:      # said out loud ("dan at example dot com"): say what we took it as
+            prefix = f"Thanks, I've got {st['lead']['email']}."
         elif got:
             prefix = "Thanks."
         return self.next_question(prefix)
@@ -525,6 +666,7 @@ class WrapUpLayer:
                 return _reply("No problem. The team needs a way to get back to you, though. "
                               + self.question("email"), "flow")
             st.update(flow=None, pending=None)
+            st["lead"] = {k: v for k, v in lead.items() if k in _KEPT_AFTER}   # nothing was passed on: the job isn't kept
             phone = self.fields.get("phone")
             return _reply("That's fine, I won't take any details. If you'd like the team to help, "
                           + (f"you can call them on {phone}, or " if phone else "")
@@ -532,7 +674,8 @@ class WrapUpLayer:
         if self.required(key) and key not in st.setdefault("pressed", []):
             st["pressed"].append(key)
             return _reply(f"{self.why_needed(key)} {self.question(key)}", "flow")
-        lead[key] = "not given"
+        if not (key == "job" and st.pop("job_vague", None) and lead.get("job")):   # what they asked for stands as the job
+            lead[key] = "not given"
         return self.next_question("No problem.")
 
     def required(self, key):
@@ -586,7 +729,7 @@ class WrapUpLayer:
             return r                                   # the side question took over
         st.update(saved, offer=None)
         if saved["pending"]:
-            text = _OFFER_TAIL.sub("", r["text"]).rstrip()
+            text = _without_offer(r["text"])
             text = re.sub(r"\s*Is there anything else I can help with\?$", "", text)   # we're carrying on, not wrapping up
             text = re.sub(r"(?<=[.!])\s+[^.!?]*\?$", "", text)   # one question at a time: theirs gives way to ours
             r["text"] = f"{text} {self.question(saved['pending'])}".strip()
@@ -598,7 +741,12 @@ class WrapUpLayer:
         spec = next(q for q in pack.QUALIFY_FIELDS if q["key"] == key)
         if key == "job" and self.state.get("kind") == "message":
             return "And what would you like me to pass on?"
-        return spec.get(self.region) or spec["uk"]
+        if self.general and key in questions.GENERAL_TEXT:
+            return questions.GENERAL_TEXT[key]
+        text = spec.get(self.region) or spec["uk"]
+        if key == "property_type" and understand.excluded_in("commercial", self.fields.get("services_not_offered")):
+            text = re.sub(r",? or commercial\?$", "?", re.sub(r", (\w+)(,? or commercial\?)$", r" or \1\2", text))
+        return text
 
     def next_question(self, prefix="", path="flow", answer_id=None):
         st = self.state
@@ -606,8 +754,10 @@ class WrapUpLayer:
             needed = [k for k, _ in questions.lead_questions(self.tenant, voice=self.kind == "voice")]
         else:                                      # emergencies and messages keep their short fixed sets
             needed = pack.QUALIFY_SETS[st["kind"]]
+        if st.get("job_vague") and ("job" in st["asked"] or "job" not in needed):
+            st.pop("job_vague")                          # asked once (or not a question this business asks): the label stands
         for key in needed:
-            if key not in st["lead"]:
+            if key not in st["lead"] or (key == "job" and st.get("job_vague")):
                 if st.get("pending") != key:
                     st.pop("yes_n", None)
                 st["pending"] = key

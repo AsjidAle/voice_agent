@@ -73,6 +73,28 @@ ok(s["Do you offer a payment plan?"]["answer"] == "Yes, over 24 months." and s["
 bank.rebuild_site_answers(tid, found)
 ok(site()["Who owns the company?"]["status"] == "approved", "back on the site: back in use")
 
+# a blog post's question headings are put to the reader, not to the business: for the owner to approve, never automatic
+POST = """<html><head><meta property="og:type" content="article"></head><body><h1>Is your website winning you work?</h1>
+<h2>Do you follow up?</h2><p>Every enquiry reaches you with the details already taken. You reply the same day.</p>
+<details><summary>How often should gutters be cleaned?</summary><p>Once or twice a year for most homes.</p></details></body></html>"""
+post = {f["question"]: f for f in site_answers.extract([{"url": "https://tilefordroofing.co.uk/blog/website-checklist", "html": POST},
+                                                         {"url": "https://tilefordroofing.co.uk/faq", "html": PAGE}])}
+ok(post["Do you follow up?"]["check"] and not post["How often should gutters be cleaned?"]["check"]
+   and not post["Can you match my existing tiles?"]["check"],
+   "a question heading in a blog post is marked for the owner to check; FAQ blocks there and headings elsewhere are not")
+bank.rebuild_site_answers(tid, list(post.values()))
+s = site()
+ok(s["Do you follow up?"]["status"] == "suggested" and s["How often should gutters be cleaned?"]["status"] == "approved",
+   "saved as a suggestion, not approved")
+db.answer_bank.update_one({"_id": s["How often should gutters be cleaned?"]["_id"]}, {"$set": {"status": "approved", "approved_by": "site"}})
+db.answer_bank.update_one({"_id": s["Do you follow up?"]["_id"]}, {"$set": {"status": "approved", "approved_by": "site"}})
+bank.rebuild_site_answers(tid, list(post.values()))
+ok(site()["Do you follow up?"]["status"] == "suggested", "one the import approved before this rule goes back to the owner on the next crawl")
+db.answer_bank.update_one({"_id": s["Do you follow up?"]["_id"]}, {"$set": {"status": "approved", "approved_by": "u_owner"}})
+bank.rebuild_site_answers(tid, list(post.values()))
+ok(site()["Do you follow up?"]["status"] == "approved", "one the owner approved stays approved")
+bank.rebuild_site_answers(tid, found)
+
 report = coverage.run(db.tenants.find_one({"_id": tid}))
 ok(set(report) == set(layers.BY_KEY) and all(v["asked"] >= v["answered"] for v in report.values())
    and report["style_color"]["asked"] >= 3 and "What colours do your gutters come in?" not in report["style_color"]["missing"]

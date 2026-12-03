@@ -14,19 +14,15 @@ import re
 
 from .. import db
 from . import understand
-from .layers.common import _EMAIL_RE, _NOT_A_NAME, _NOT_A_NAME_EXTRA, valid_phone
+from .layers.common import _EMAIL_RE, valid_phone
 
 KEEP = {None, "", "not given", "not sure"}
 
 
 def _name(value):
-    n = understand.looks_like_name(str(value))
-    if not n:
-        return None
-    words = [w.lower().strip(".'") for w in n.split()]
-    if words[0] in _NOT_A_NAME or any(w in _NOT_A_NAME_EXTRA for w in words):
-        return None
-    return n
+    """The name as it should be kept, or None when it isn't one. The conversation already checked it (and may have
+    asked twice), so capitals aren't asked for again here: "will price" typed twice is their name."""
+    return understand.looks_like_name(str(value), strict=False)
 
 
 def _digits(text):

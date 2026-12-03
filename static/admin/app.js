@@ -4507,7 +4507,12 @@
     }));
     var secsId = uid();
     var hours = hoursField({ key: "office_hours", label: "Office hours" }, profile.office_hours);
-    var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads"].indexOf(k) < 0; });
+    var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads", "live_chat"].indexOf(k) < 0; });
+    root.appendChild(h("section.card",
+      h("h2", { style: "margin-top:0" }, "When a website visitor asks for a person"),
+      h("p.muted.small", { style: "margin:-4px 0 12px" }, "Off (recommended when you're out on jobs): the visitor is offered a call on your website. They tap Call, hold, and your phone rings. On: you're sent a text and join the chat from your dashboard."),
+      switchEl("I'm available to chat with visitors", !!model.live_chat, function (e) { model.live_chat = e.target.checked; }),
+      h("p.small.muted", { style: "margin:10px 0 0" }, "Ringing your phone from the website needs a phone number here (Phone number page). Without one, visitors who ask for a person are still passed to the chat.")));
     root.appendChild(h("section.card",
       h("h2", { style: "margin-top:0" }, "Phone numbers"), numbers,
       hours,

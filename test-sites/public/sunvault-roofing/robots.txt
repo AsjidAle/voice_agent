@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://sunvault-roofing.reyoz.com/sitemap.xml

@@ -5,18 +5,30 @@ as a message), passing a live call or chat to someone (handover, or forwarding b
 call them back. Questions about the owner and the team themselves are answered from the business facts by the
 Questions layer and tagged as this layer (layers.TOPICS).
 
-Steps, in run() order: when_to_call, who_calls, when_callback, come_yourself, wants_person, complaint, person_intent, direct_intent.
+Steps, in run() order: when_to_call, who_calls, when_callback, what_next, come_yourself, wants_person, complaint,
+person_intent, direct_intent.
 """
 import re
 
 from ... import db, handover
 from ...industry import roofing_guttering as pack
-from .. import forwarding, guard
+from .. import forwarding, guard, understand
 from .common import _OWNER_CLAIM, _PRICE_CUE, _QUESTION, _reply, _WANT_HUMAN, _WANT_WORD
 
 OPENINGS = {"emergency": "leak_now", "existing_job": "existing_job", "warranty_complaint": "complaint",
             "hiring": "hiring", "sales_spam": "sales"}   # pack entry used as the first line of the action
 DIRECT_INTENTS = {"emergency", "human", "existing_job", "warranty_complaint", "sales_spam", "hiring"}
+# someone else speaking to a person: a question about how the business works, not this visitor asking for one
+_OTHERS_ASK = re.compile(r"\b(can|could|do|does|will|would|how do|how can|what if|what happens (if|when))\b.{0,25}"
+                         r"\b((my|our|your|the) )?(customers?|clients?|visitors?|callers?|users?|patients?|guests?|tenants?|they|people|"
+                         r"someone who)\b.{0,25}\b(talk|speak|chat|get through|be put through|reach|ask for)\b", re.I)
+# a word or two that asks for a person and says nothing else: "human", "agent please", "real person", "customer service"
+_JUST_A_PERSON = re.compile(r"^\W*(an? |the |to |to an? |some )?(real |live |actual |human )?(humans?|person|agent|operator|representative|"
+                            r"rep|advis[eo]r|receptionist|customer (service|services|care|support)|support|sales( team)?|manager|"
+                            r"supervisor|someone|somebody|help ?desk|help ?line)( please| pls| plz| now| thanks)?\W*$", re.I)
+_WET = re.compile(r"\b(leak\w*|water\w*|rain\w*|drip\w*|pour\w*|flood\w*|wet|buckets?|soak\w*|gush\w*|damp)\b", re.I)
+_COMING_DOWN = re.compile(r"\b(collaps\w*|cav(e|ed|ing)|fall(s|ing|en)?|fell|came down|com(e|ing) (down|off)|giving way|tree|branch|"
+                          r"debris|blew|blown|ripped|storm|wind|gale|chimney|tiles?|slates?)\b", re.I)
 _COMPLAINT = re.compile(r"\b(bad|poor|terrible|shoddy|awful|rubbish|botched|sloppy) (job|work|workmanship|repair)\b|"
                         r"\b(complain|complaint|not happy with|unhappy with|disappointed with|still leaking after)\b", re.I)
 
@@ -29,6 +41,8 @@ _WHO_CALLS = re.compile(r"\bwho\b.{0,40}\b(call|ring|phone|contact|get back|come
                         r"\b(call|calling|ring|ringing)\b.{0,40}\bname\b", re.I)
 
 # "who would call me, and by when?", "what time would they get back to me?"
+_WHAT_NEXT = re.compile(r"\b(what happens (now|next|then|after( that| this)?)|what('?s| is) (the )?next( step)?|what now|now what|"
+                        r"what do i (need to |have to )?do (now|next)|what will happen|what'?s going to happen)\b", re.I)
 _WHEN_CALLBACK = re.compile(r"\b(when|by when|what time|how (soon|long|quickly)|who)\b.{0,40}\b(call|ring|get back|reach( out)?|"
                             r"contact|hear (back )?from)\b.{0,15}\b(me|us|back)\b", re.I)
 
@@ -58,12 +72,51 @@ def _first_sentences(text, n):
     return " ".join(guard.split_sentences(text)[:n])
 
 
+CALL_OFFER_LINE = ("Of course. The team are out on jobs, so the quickest way to reach them is a call. "
+                   "Tap Call the team below and I'll ring them and put you through.")
+
+# someone asked for by name: "Can I talk to Dave?", "put me through to John", "Is Dave there?"
+_TALK_TO = re.compile(r"\b(?:speak|talk|chat|have a word)\s+(?:to|with)\s+(?P<a>[A-Za-z][\w'’-]+)|"
+                      r"\b(?:put|get|pass)\s+me\s+(?:through\s+|over\s+|on\s+)?(?:to|onto)\s+(?P<b>[A-Za-z][\w'’-]+)", re.I)
+_IS_X_THERE = re.compile(r"^\W*(?:(?:[Hh]i|[Hh]ello|[Hh]ey|[Hh]iya)\W+)?[Ii]s\s+(?P<c>[A-Z][a-z'’-]+)\s+"
+                         r"(?:there|in|around|available|about|free|working|on today|in today)\b"
+                         r"(?!\s+(?:in|for|on|at|to|with|from|outside|across|as|by)\s+(?!(?i:(?:the\s+)?(?:moment|minute|office|shop|yard|"
+                         r"morning|afternoon|evening|week)\b|a\s+(?:quick\s+|brief\s+)?(?:call|chat|word|minute|moment|second|sec)\b|"
+                         r"(?:mon|tues|wednes|thurs|fri|satur|sun)days?\b|today\b|tomorrow\b))\w)")
+# ("…available in Kenya", "…free for small firms": about a thing, not a person)
+_NOT_A_PERSON_WORD = {"someone", "somebody", "anyone", "anybody", "a", "an", "the", "you", "your", "u", "him", "her", "them", "me", "us",
+                      "sales", "support", "accounts", "people", "staff", "one", "my", "our", "whoever", "this", "that", "it",
+                      "customer", "customers", "it's", "its", "there", "anything", "something", "everyone", "god", "myself",
+                      "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march",
+                      "april", "may", "june", "july", "august", "september", "october", "november", "december", "today",
+                      "tomorrow", "tonight", "everything", "nothing", "parking", "delivery", "payment", "finance", "scaffolding",
+                      "christmas", "easter", "google", "facebook", "whatsapp", "english", "spanish"}
+
+
+def _person_asked_for(text):
+    """-> the name of the person they asked for, or None."""
+    m = _TALK_TO.search(text or "")
+    who = (m.group("a") or m.group("b")) if m else None
+    if who and (who.lower() in _NOT_A_PERSON_WORD or not (who[0].isupper() or understand.looks_like_name(who))):
+        who = None
+    if not who:
+        m = _IS_X_THERE.match(text or "")
+        who = m.group("c") if m and m.group("c").lower() not in _NOT_A_PERSON_WORD and understand.looks_like_name(m.group("c")) else None
+    return who
+
+
 class IntroduceOwnerLayer:
     """Introduce the owner: the steps and handlers of this layer (mixed into respond._Turn)."""
 
     def wants_person(self):
+        if _OTHERS_ASK.search(self.text):
+            return None                             # "can customers talk to a real person?": asks what the service does
+        if _JUST_A_PERSON.match(self.text):
+            return self._done(self.human())         # "human", "agent please", "customer service": what people type at a bot
         if _WANT_HUMAN.search(self.text) and _WANT_WORD.search(self.text) and not _OWNER_CLAIM.search(self.text):
             return self._done(self.human())         # "I want a manager", "get me a real human"
+        if _person_asked_for(self.text) and not _OWNER_CLAIM.search(self.text):
+            return self._done(self.human())         # "Can I talk to Dave?", "Is Dave there?": someone by name
         return None
 
     def complaint(self):
@@ -77,6 +130,10 @@ class IntroduceOwnerLayer:
     def direct_intent(self):
         asked = bool(self.hit) and self.intent != "emergency" and bool(_QUESTION.search(self.text))
         if self.intent in DIRECT_INTENTS and (self.by == "keyword" or not self.hit) and not asked:
+            if self.intent == "existing_job" and re.search(pack.EARLIER_MESSAGE, self.text, re.I):
+                # "did you get my message?": what was sent before isn't in front of the assistant, and it says so
+                return self._done(self.action("existing_job", opening="I can't see earlier messages from here, but I can have "
+                                                                       "the team get back to you about it."))
             return self._done(self.action(self.intent))
         return None
 
@@ -90,6 +147,23 @@ class IntroduceOwnerLayer:
                 text += f" For emergencies they aim to call back within {pack.placeholder('callback_minutes', f, self.region)}."
             return _reply(text + again, "fact", sources=["office_hours", "callback_minutes"])
         return None
+
+    def what_next(self):
+        """'So what happens now?': where things stand and what the team does next (never "I don't have that information")."""
+        if not _WHAT_NEXT.search(self.text) or len(self.text.split()) > 12:
+            return None
+        f = self.fields
+        pending, again = self.pending_again()
+        hours = pack.placeholder("office_hours", f, self.region) if f.get("office_hours") else None
+        when = f", usually within office hours ({hours})" if hours else ""
+        if pending:
+            return _reply(f"Once I have your details I'll pass them to the team, and they'll get back to you{when}.{again}",
+                          "fact", sources=["office_hours"])
+        if self.recent_lead():
+            return _reply(f"The team has your details and will be in touch{when}. Is there anything else I can help with?",
+                          "fact", sources=["office_hours"])
+        return _reply(f"Tell me what you need and I'll take a few details, then someone from the team will get back to you{when}. "
+                      "What can I help you with?", "fact", sources=["office_hours"])
 
     def when_to_call(self):
         """'When can I call you?': the office hours and the number (never "I'll put you through", which a browser call
@@ -161,6 +235,21 @@ class IntroduceOwnerLayer:
                       "about prices, the areas we cover or booking a visit. Would you like a call back?", "fallback")
 
     # -- actions --
+    def carry_on(self, lead_in, path="flow", actions=None):
+        """Asked for a person part-way through their details and nobody can take it this second: say so and carry on
+        with the question we were on, so the team has their details whoever picks it up. -> reply, or None when no
+        details are being taken."""
+        st = self.state
+        was = st.get("_side_of") or st
+        if was.get("flow") != "qualify" or not was.get("pending"):
+            return None
+        st.update({k: was.get(k) for k in ("flow", "pending", "intent", "kind")}, offer=None)
+        r = self.next_question(lead_in, path=path)     # the next detail we still need (one they declined isn't asked again)
+        r["actions"] = (r.get("actions") or []) + (actions or [])
+        if st.get("_side_of"):
+            r["same_flow"] = True                    # side_question: the flow carries on as it was
+        return r
+
     def human(self):
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
         if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
@@ -171,17 +260,53 @@ class IntroduceOwnerLayer:
             if fw["decision"] == "forward":
                 return self.forward_reply("Of course, I'll put you through now.", fw)
             if self.state["human_requests"] < 2:
+                r = self.carry_on("I can't put you through right now, but I'm taking your details so the team can call you back.")
+                if r:
+                    return r
                 self.state["offer"] = "human"   # "yes" starts taking details for the call back
                 return _reply("I can't put you through right now, but I can have someone from the team call you back. "
                               "Would you like that? Or tell me what it's about and I may be able to help.", "flow")
         elif handover.enabled(self.tenant):
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
+            ring = self.call_instead(fw)
+            if ring:
+                # the team isn't on the chat (out on jobs): a call on the website instead, which rings their phones
+                forwarding.record(self.tenant, self.conv, "human",
+                                  {"decision": "forward", "to": ring, "reason": "Asked for a person (chat: call offered)"}, self.dry)
+                self.state.update(flow=None, pending=None, offer=None, call_offer=ring)
+                return _reply(CALL_OFFER_LINE, "handover", actions=[{"type": "call_offer"}])
             forwarding.record(self.tenant, self.conv, "human", {**fw, "reason": fw["reason"] + " (chat: handover)"},
                               self.dry)
             ho = self.open_handover("human", {**fw, "reason": "Asked for a person"})
+            r = self.carry_on(f"Of course. {handover.WAITING_LINE_FLOW}", path="handover", actions=[handover.action(ho)])
+            if r:
+                return r
             self.state.update(flow=None, pending=None, offer=None)
             return _reply(handover.WAITING_LINE, "handover", actions=[handover.action(ho)])
         return self.start_flow("human", "Of course. I'll get someone from the team to call you back.")
+
+    def call_instead(self, fw):
+        """Asked for a person in the chat: -> the number to ring when the website call that rings the team's phones
+        should be offered instead of a chat handover, else None. Offered when the business hasn't said it's on the
+        chat (Call forwarding -> "I'm available to chat"), such a call can be made (calls are on, a phone number
+        here, the team not already rung in this conversation) and there's someone to ring now: the number of the
+        forwarding rule that matched, or in office hours the first number the business gave us (a chat handover
+        never waited for a second request either)."""
+        rules = self.tenant.get("forwarding") or {}
+        if rules.get("live_chat") or self.state.get("rang_team"):
+            return None
+        try:
+            from ...api.widget import call_enabled
+            from ...voice import twilio
+            if not (call_enabled(self.tenant) and twilio.ready(self.tenant)):
+                return None
+            to = fw.get("to") if fw.get("decision") == "forward" else None
+            if not to and forwarding.in_office_hours(self.tenant, self.fields):
+                numbers = list((rules.get("numbers") or {}).values()) + list(twilio.flow(self.tenant)["ring_numbers"] or [])
+                to = next((n for n in numbers if n and twilio.ring_plan(self.tenant, n)), None)
+            return to if to and twilio.ring_plan(self.tenant, to) else None
+        except Exception:      # noqa: BLE001 - no phone support on this server: the chat handover as before
+            return None
 
     def open_handover(self, intent, fw):
         """Open (or reuse) this conversation's handover; test mode only pretends."""
@@ -205,6 +330,9 @@ class IntroduceOwnerLayer:
             else:
                 fw = {**fw, "decision": "message", "reason": fw["reason"] + " (chat: callback offered)"}
         forwarding.record(self.tenant, self.conv, intent, fw, self.dry)
+        if opening is None and intent == "emergency" and not _WET.search(self.text) and _COMING_DOWN.search(self.text):
+            # a roof caving in, tiles falling into the street: keep clear of it (not the bucket-and-electrics advice for water)
+            opening = _first_sentences(_approved_pack_text(self.tenant["_id"], "storm_damage") or self.default_opening("storm"), 1)
         if opening is None:
             opening = _approved_pack_text(self.tenant["_id"], OPENINGS.get(intent)) or self.default_opening(intent)
         if ho:
@@ -213,12 +341,16 @@ class IntroduceOwnerLayer:
             return r
         if fw["decision"] == "forward":
             who = "the on-call team" if intent == "emergency" else "the team"
-            return self.forward_reply(f"{_first_sentences(opening, 2)} I'm putting you through to {who} now.", fw,
+            # (not the opening's own question: "Can I take your name?" just before putting them through)
+            lead_in = " ".join(x for x in guard.split_sentences(opening)[:2] if not x.rstrip().endswith("?"))
+            return self.forward_reply(f"{lead_in} I'm putting you through to {who} now.".strip(), fw,
                                       answer_id=answer_id, intent=intent)
         return self.start_flow(intent, opening, answer_id=answer_id)
 
     def default_opening(self, intent):
-        entry = next((e for e in pack.PACK if e["template_key"] == OPENINGS.get(intent)), None)
+        if self.general and intent == "existing_job":    # no "job" for a business that isn't a trade
+            return "I can't see your details from here, but I can have the team get back to you about it."
+        entry = next((e for e in pack.PACK if e["template_key"] == OPENINGS.get(intent, "storm_damage" if intent == "storm" else None)), None)
         return self.fill(entry["answer"]) if entry else "I can help with that."
 
     def forward_reply(self, text, fw, answer_id=None, intent="human"):

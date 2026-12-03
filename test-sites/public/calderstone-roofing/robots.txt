@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://calderstone-roofing.reyoz.com/sitemap.xml

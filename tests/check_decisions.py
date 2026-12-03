@@ -44,8 +44,12 @@ _, d = call(["What colour gutters can I have?", "Thanks, bye"])
 ok(d[0]["to"] == "style_color" and d[1]["move"] == "end" and d[1]["to"] == "confirm_end",
    f"on to Style and color for a colour question, the end on goodbye ({[(x['to'], x['move']) for x in d]})")
 
-_, d = call(["What's the weather tomorrow?"])
+_, d = call(["Is your van electric?"])
 ok(d[0].get("gap") and d[0]["move"] == "aside", f"not known: a gap in the layer it was about ({d[0]})")
+
+_, d = call(["What's the weather tomorrow?"])
+ok(d[0]["step"] == "off_topic" and not d[0].get("gap") and d[0]["move"] == "aside",
+   f"nothing to do with the business: one polite line, not a gap in what the assistant knows ({d[0]})")
 
 _, d = call(["I'd like a quote", "Before that, how much does it cost?"])
 ok(d[1].get("expected") == "wrap_up" and d[1]["move"] == "aside",

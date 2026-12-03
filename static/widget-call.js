@@ -71,7 +71,8 @@
   };
 
   var STATUS = { connecting: "Connecting\u2026", listening: "Listening\u2026", thinking: "Thinking\u2026",
-                 speaking: "Speaking\u2026", muted: "Muted", ended: "Call ended" };
+                 speaking: "Speaking\u2026", muted: "Muted", ended: "Call ended",
+                 ringing: "Ringing the team\u2026", connected: "Connected to the team" };
 
   var END_TEXT = {
     goodbye: "Thanks for calling. The call has ended.",
@@ -79,7 +80,8 @@
     message: "Your details have been passed on. Someone will call you back shortly.",
     silence: "The call ended because we couldn't hear you.",
     time_limit: "The call reached its time limit.",
-    hangup: "You ended the call."
+    hangup: "You ended the call.",
+    bridged: "Your call with the team has ended."
   };
 
   // AudioWorklet that posts ~40 ms Float32 chunks of channel 0 to the main thread
@@ -137,7 +139,8 @@
     var onEvent = typeof opts.onEvent === "function" ? opts.onEvent : function () {};
     var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
                timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
-               pcm: [], playGen: 0, out: null, an: null, anBuf: null, outs: [], echoGain: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null };
+               pcm: [], playGen: 0, out: null, an: null, anBuf: null, outs: [], echoGain: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null,
+               hold: null, tone: null, liveAt: 0 };
 
     // ---------- UI ----------
     container.innerHTML = "";
@@ -209,8 +212,9 @@
 
     function setState(s) {
       st.state = s;
+      if (st.hold && s !== "ended") s = st.hold;      // ringing the team / talking to them: not the assistant's states
       root.setAttribute("data-state", s);
-      status.textContent = st.muted && s === "listening" ? STATUS.muted : (STATUS[s] || "");
+      status.textContent = st.muted && (s === "listening" || s === "connected") ? STATUS.muted : (STATUS[s] || "");
     }
     setState("connecting");
 
@@ -235,6 +239,7 @@
       st.over = true;
       stopMedia();
       if (!keepAudio) stopAudio();
+      stopTone(); st.hold = null;
       if (st.ws && st.ws.readyState <= 1) { try { st.ws.close(); } catch (e) {} }
       setState("ended");
       msg.textContent = text;
@@ -339,7 +344,7 @@
       st.ducked = false;
     }
     function watchTalkOver(rms) {
-      if (!st.current || st.ducked || st.muted) return;
+      if (!st.current || st.ducked || st.muted || st.hold) return;
       st.outs.push(playLevel());
       if (st.outs.length > TALK.delay) st.outs.shift();
       var ref = Math.max.apply(null, st.outs);
@@ -389,6 +394,58 @@
       resetTalkOver();
     }
 
+    // ---------- on hold, then talking to the team (a website call put through to the team's phones) ----------
+    // The ringing tone is made here (two sine tones, 2 s on, 4 s off) so the visitor hears the call is alive while
+    // the team's phones ring. Once someone answers, their voice arrives as binary frames (PCM16, 16 kHz, mono) and
+    // is scheduled back to back, a little ahead of the clock so network jitter doesn't cut words up.
+    function startTone() {
+      if (st.tone || !st.ctx) return;
+      var ctx = st.ctx, g = ctx.createGain(), oscs = [440, 480].map(function (f) {
+        var o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); return o;
+      });
+      g.gain.value = 0; g.connect(ctx.destination);
+      var tone = st.tone = { gain: g, oscs: oscs, timer: null };
+      var burst = function () {
+        if (st.tone !== tone || !st.ctx) return;
+        if (!st.current && !st.queue.length) {       // not over the assistant's "please hold"
+          var t = ctx.currentTime;
+          g.gain.setTargetAtTime(0.06, t, 0.02);
+          g.gain.setTargetAtTime(0, t + 2, 0.02);
+          tone.timer = setTimeout(burst, 6000);
+        } else tone.timer = setTimeout(burst, 300);
+      };
+      burst();
+    }
+    function stopTone() {
+      var tone = st.tone;
+      if (!tone) return;
+      st.tone = null;
+      clearTimeout(tone.timer);
+      tone.oscs.forEach(function (o) { try { o.stop(); o.disconnect(); } catch (e) {} });
+      try { tone.gain.disconnect(); } catch (e) {}
+    }
+    function playLive(ab) {
+      if (!st.ctx || st.over || ab.byteLength < 2) return;
+      var pcm = new Int16Array(ab, 0, ab.byteLength >> 1), buf = st.ctx.createBuffer(1, pcm.length, 16000);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      var src = st.ctx.createBufferSource();
+      src.buffer = buf; src.connect(st.ctx.destination);
+      var now = st.ctx.currentTime;
+      if (st.liveAt < now + 0.02 || st.liveAt > now + 1) st.liveAt = now + 0.12;   // start, or caught up after a gap
+      src.start(st.liveAt);
+      st.liveAt += buf.duration;
+    }
+    function onHold(evt) {
+      if (st.over) return;
+      if (evt.status === "ringing") { st.hold = "ringing"; startTone(); }
+      else if (evt.status === "connected") { stopTone(); stopAudio(); st.hold = "connected"; st.bridged = true; }
+      else { stopTone(); st.hold = null; }           // nobody answered: back with the assistant
+      if (st.subWas == null) st.subWas = sub.textContent;
+      sub.textContent = st.hold === "ringing" ? "Putting you through" : st.hold === "connected" ? "You're talking to the team" : st.subWas;
+      setState(st.hold || "speaking");
+    }
+
     // ---------- socket ----------
     function sendJson(o) {
       if (st.ws && st.ws.readyState === 1) { try { st.ws.send(JSON.stringify(o)); } catch (e) {} }
@@ -410,7 +467,9 @@
         case "audio": enqueue(evt.id, evt.url); break;
         case "stop_audio": stopAudio(); break;
         case "transfer": if (evt.number) st.transfer = evt; break;
+        case "hold": onHold(evt); break;
         case "end":
+          if (st.bridged) { finish(END_TEXT.bridged, true); break; }
           finish(st.transfer && evt.reason === "forwarded" ? "The team knows you're waiting. Tap below to call them now."
             : END_TEXT[evt.reason] || "The call has ended.", true);
           if (st.transfer && evt.reason === "forwarded") showTransfer(st.transfer);
@@ -451,6 +510,7 @@
       var q = "visitor_id=" + encodeURIComponent(opts.visitorId || "");
       if (opts.conversationId) q += "&conversation_id=" + encodeURIComponent(opts.conversationId);
       if (opts.session) q += "&session=" + encodeURIComponent(opts.session);
+      if (opts.transfer) q += "&transfer=1";   // the assistant offered this call in the chat: ring the team straight away
       var wsBase = (base || location.origin).replace(/^http/i, "ws");
       var ws;
       try {
@@ -461,7 +521,7 @@
       ws.binaryType = "arraybuffer";
       st.ws = ws;
       ws.onmessage = function (m) {
-        if (typeof m.data !== "string") return;
+        if (typeof m.data !== "string") { if (st.hold === "connected") playLive(m.data); return; }
         var evt;
         try { evt = JSON.parse(m.data); } catch (e) { return; }
         onServer(evt);

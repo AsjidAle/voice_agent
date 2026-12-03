@@ -132,7 +132,7 @@
     ".ho .dots{flex:none}",
     ".ho .row{display:flex;gap:6px;flex-wrap:wrap}",
     ".ho a.tel,.ho button{border-radius:999px;padding:8px 14px;font-size:13px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;border:1px solid var(--c)}",
-    ".ho a.tel{background:var(--c);color:var(--ct)}.ho a.tel svg{width:16px;height:16px}",
+    ".ho a.tel,.ho button.go{background:var(--c);color:var(--ct)}.ho a.tel svg,.ho button.go svg{width:16px;height:16px}",
     ".ho button{background:transparent;color:var(--fg)}",
     ".note{align-self:center;font-size:12px;color:var(--mut);background:var(--bub);padding:4px 10px;border-radius:999px}",
     ".chips{display:flex;flex-wrap:wrap;gap:6px}",
@@ -382,7 +382,7 @@
       postJSON("/conversation/" + encodeURIComponent(state.conv) + "/release", { visitor_id: state.visitor }).catch(function () {});
     }
     clearTimeout(state.pollTimer);
-    state.ho = null; state.conv = null; state.history = []; state.restored = false;
+    state.ho = null; state.callOffer = false; state.conv = null; state.history = []; state.restored = false;
     forgetChat();
     ui.log.innerHTML = ""; ui.chips = null;
     renderHandover();
@@ -478,7 +478,8 @@
   }
 
   var lastCallAt = 0;
-  function startCall() {
+  function startCall(transfer) {
+    transfer = transfer === true;          // also a click handler: an event isn't "yes"
     var now = Date.now();
     if (state.call || (now - lastCallAt < 1500)) return;
     lastCallAt = now;
@@ -487,10 +488,12 @@
     ui.panel.appendChild(box);
     state.call = { box: box };
     addNote("Call started");
+    if (state.callOffer) { state.callOffer = false; renderHandover(); }
     loadCallScript().then(refreshSession).then(function () {  // fresh token: calls can outlast a page visit
       state.call.ctl = window.VoiceAgentCall.start({
         base: BASE, key: KEY, visitorId: state.visitor, conversationId: state.conv, container: box,
-        session: state.config.session, onEvent: onCallEvent, poweredBy: state.config.powered_by
+        session: state.config.session, onEvent: onCallEvent, poweredBy: state.config.powered_by,
+        transfer: transfer
       });
     }).catch(function (e) { endCall(); addNote(e.message || "Calling isn't available right now"); });
   }
@@ -595,6 +598,9 @@
     var acts = reply.actions || [];
     var ho = acts.filter(function (a) { return a.type === "handover"; })[0];
     if (ho) startHandover(ho);
+    if (acts.some(function (a) { return a.type === "call_offer"; })) {
+      state.callOffer = true; renderHandover();
+    }
     acts.forEach(function (a) {
       if (a.type === "forward" && !ho) addNote("Connecting you to the team…");
       else if (a.type === "lead_saved") addNote("Thanks — the team has your details.");
@@ -670,7 +676,21 @@
   function renderHandover() {
     var ho = state.ho;
     ui.ho.innerHTML = "";
-    if (!ho || ho.status === "closed") { ui.ho.hidden = true; return; }
+    if (!ho || ho.status === "closed") {
+      // the team isn't on the chat: a call here on the website, which rings their phones while the visitor holds
+      if (!state.callOffer || state.call) { ui.ho.hidden = true; return; }
+      ui.ho.hidden = false;
+      var cp = el("p"); cp.textContent = "Talk to the team now";
+      var crow = el("div", "row"), cbtn = el("button", "go"), later = el("button", null, "Keep chatting");
+      cbtn.type = "button"; cbtn.innerHTML = ICON.phone; cbtn.appendChild(document.createTextNode("Call the team"));
+      cbtn.addEventListener("click", function () { startCall(true); });
+      later.type = "button";
+      later.addEventListener("click", function () { state.callOffer = false; renderHandover(); });
+      crow.appendChild(cbtn); crow.appendChild(later);
+      ui.ho.appendChild(cp); ui.ho.appendChild(crow);
+      ui.log.scrollTop = ui.log.scrollHeight;      // the offer takes room: keep the assistant's last words in view
+      return;
+    }
     ui.ho.hidden = false;
     var p = el("p");
     if (ho.status === "active") {

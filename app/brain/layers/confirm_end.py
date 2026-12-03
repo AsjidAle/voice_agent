@@ -1,16 +1,22 @@
 """Layer: Confirm and end. The enquiry passed on ("I've passed your details to the team and they'll call you
 on..."), a visit booked and confirmed, the owner told, and the goodbye ("Anything else?" "No, that's all").
 
-Steps, in run() order: anything_else. The details engine (Wrap-up) ends here: finish_lead, confirm_booking.
+Steps, in run() order: anything_else, more_for_team. The details engine (Wrap-up) ends here: finish_lead,
+confirm_booking. For RECENT_S after their details are passed on, what they add goes on the same enquiry (add_for_team).
 """
 import re
+from datetime import datetime
 
 from ... import booking, config, db, email_template, notify, questions
 from ...industry import roofing_guttering as pack
-from .. import lead_quality
-from .common import _ACK, _NO, _reply
+from .. import lead_quality, understand
+from .common import _ACK, _KEPT_AFTER, _NO, _PRICE_CUE, _QUESTION, _reply
 from .project_scope import _urgency
 
+RECENT_S = 30 * 60        # for this long after their details went to the team, more they say is added to that enquiry
+MAX_ADDED = 3            # the owner is told about this many additions to one enquiry (all of them are saved)
+# a message of these kinds is answered as usual even then: it asks for something we can tell them
+_ANSWERED = {"price", "hours", "area_check", "credentials", "greeting", "smalltalk", "goodbye", "sales_spam", "hiring"}
 _DONE = re.compile(r"^\W*(no,?\s*)?(that'?s (all|it|everything)|nothing( else)?|all good|i'?m (all )?(good|fine|sorted)|"
                    r"that'?s (all|it) (for now|thanks)|no thanks?|nope|no)\W*(thanks?( you)?)?\W*$", re.I)
 
@@ -30,7 +36,8 @@ def _summary(lead, urgency, region):
         parts.append(f"preferred: {lead['preferred_time']}")
     if lead.get("callback"):
         parts.append(f"call back promised {lead['callback']}")
-    who = " ".join(x for x in [lead.get("name"), lead.get("phone")] if x and x != "not sure")
+    reach = lead.get("phone") if lead.get("phone") not in (None, "not given", "not sure") else lead.get("email")   # how to get back to them
+    who = " ".join(x for x in [lead.get("name"), reach] if x and x not in ("not sure", "not given"))
     if who:
         parts.append(who)
     return f"{label}: " + ", ".join(parts)
@@ -52,10 +59,16 @@ class ConfirmEndLayer:
         st = self.state
         st["lead"], _ = lead_quality.clean(st["lead"], self.region)   # never "Like" as a name or "8" as a number
         lead = st["lead"]
+        st.pop("job_vague", None)
+        if not lead.get("job"):
+            lead["job"] = "callback request"
+        if self.general:                               # nothing about a property or a roof is asked or kept
+            for k in ("property_type", "storeys", "insurance", "urgency"):
+                lead.pop(k, None)
         st.update(flow=None, pending=None)
         urgency = lead.get("urgency") if lead.get("urgency") in ("emergency", "soon", "planning") else _urgency(lead.get("urgency", ""))
         summary = _summary(lead, urgency, self.region)
-        first = "" if lead.get("name") in (None, "not given", "not sure") else lead["name"].split(" ")[0]
+        first = understand.greet_name(lead.get("name"))      # "Emily", "Dr Clarke"; nothing for "not given"
         thanks = f"Thanks{' ' + first if first else ''}."
         prefix = "" if prefix == "Thanks." else prefix
         actions = []
@@ -63,14 +76,15 @@ class ConfirmEndLayer:
             self.notify(f"Message: {summary}", summary, lead, sms=False)
             self.conv["outcome"] = "message"
             text = f"{thanks} I've passed your details on to the team."
-        elif self.same_as_done(lead):           # "yes" again after it was passed on: no second, identical lead
+        elif self.recent_lead() and self.same_as_done(lead):   # "yes" again after it was passed on: no second, identical lead
             text = f"{thanks} Your details are already with the team, so they'll be in touch."
         else:
             lead_id = self.save_lead(lead, urgency, summary)
-            st["done_lead"] = {"id": lead_id, "fields": dict(lead)}
+            st["done_lead"] = {"id": lead_id, "fields": dict(lead), "intent": st.get("intent"), "at": db.now().isoformat()}
             actions.append({"type": "lead_saved", "lead_id": lead_id})
             phone = lead.get("phone")
-            if st.get("booking_id"):
+            if st.get("booking_id") and st["booking_id"] != st.get("booking_confirmed"):
+                st["booking_confirmed"] = st["booking_id"]      # a later lead in this conversation isn't this visit
                 self.confirm_booking(st["booking_id"], lead_id, lead)
                 actions.append({"type": "booked", "booking_id": st["booking_id"], "when": lead.get("appointment")})
                 text = (f"{thanks} You're booked in for {lead.get('appointment')}. "
@@ -91,6 +105,9 @@ class ConfirmEndLayer:
                           if ours else ", but I don't have a number for you, so they may not be able to get back to you."))
             if urgency == "emergency" and self.fields.get("callback_minutes"):
                 text += f" They aim to call back within {pack.placeholder('callback_minutes', self.fields, self.region)}."
+        # who they are and where the property is stay for the rest of the conversation; the job that was just
+        # passed on doesn't, so a second request ("and a quote for the gutters too") is taken as a new one
+        st["lead"] = {k: v for k, v in lead.items() if k in _KEPT_AFTER}
         return _reply(f"{prefix} {text}".strip(), path, answer_id=answer_id, actions=actions)
 
     def same_as_done(self, lead):
@@ -98,13 +115,57 @@ class ConfirmEndLayer:
         keys = ("name", "phone", "email", "job", "postcode")
         return bool(done) and all(done.get(k) == lead.get(k) for k in keys)
 
+    def recent_lead(self):
+        """The enquiry this conversation passed to the team a short while ago (within RECENT_S), or None."""
+        done = self.state.get("done_lead") or {}
+        try:
+            age = (db.now() - datetime.fromisoformat(done["at"])).total_seconds()
+        except (KeyError, TypeError, ValueError):
+            return None
+        return done if 0 <= age < RECENT_S else None
+
+    def more_for_team(self):
+        """Their details went to the team a moment ago and they say more ("it's the flat roof you fixed last month",
+        "I'm in all day tomorrow"): it's added to that enquiry, not answered as a question or taken as a second job."""
+        st = self.state
+        if not self.recent_lead() or st.get("flow") or st.get("_side_of") or st.get("multi") or st.get("_rethinking"):
+            return None
+        if _QUESTION.search(self.text) or not 3 <= len(self.text.split()) <= 80 or _PRICE_CUE.search(self.text):
+            return None
+        if self.intent in _ANSWERED:
+            return None
+        return self.add_for_team(self.text)
+
+    def add_for_team(self, note):
+        """Put what they just said on the enquiry the team already has, and tell the owner. -> reply"""
+        done = self.state["done_lead"]
+        fields, note = done["fields"], re.sub(r"\s+", " ", note).strip()[:300]
+        fields["job"] = f"{fields.get('job') or 'enquiry'}; also: {note}"[:900]
+        done["added"] = done.get("added", 0) + 1
+        if not self.dry:
+            db.leads.update_one({"_id": done["id"], "tenant_id": self.tenant["_id"]},
+                                {"$set": {"fields.job": fields["job"], "updated_at": db.now()}})
+            if done["added"] <= MAX_ADDED:
+                who = fields.get("name") if fields.get("name") not in (None, "not given", "not sure") else "A customer"
+                self.notify(f"Lead update: {who} added to their enquiry", f"{who} added: {note}", fields, sms=False)
+        first = understand.greet_name(fields.get("name"))
+        return _reply(f"Thanks{' ' + first if first else ''}, I've added that for the team, so they'll have it when they get "
+                      "in touch. Is there anything else I can help with?", "flow")
+
+    def passed_on(self):
+        """The line for someone whose details the team already has ("yes" again, the same request once more)."""
+        done = (self.state.get("done_lead") or {}).get("fields") or {}
+        first = understand.greet_name(done.get("name"))
+        return _reply(f"Thanks{' ' + first if first else ''}. Your details are already with the team, so they'll be in touch. "
+                      "Is there anything else I can help with?", "flow")
+
     def confirm_booking(self, booking_id, lead_id, lead):
         """Link the booking to its lead and tell the owner, with a one-click 'add to calendar' link."""
         if self.dry:
             return
         db.bookings.update_one({"_id": booking_id}, {"$set": {"lead_id": lead_id, "customer": {
             k: lead.get(k) for k in ("name", "phone", "email", "postcode", "address", "job")}}})
-        from .. import google_calendar
+        from ... import google_calendar
         google_calendar.sync_booking(self.tenant, booking_id)
         b = db.bookings.find_one({"_id": booking_id})
         cals = [google_calendar.label(c) for c in google_calendar.targets(self.tenant, b)] if b.get("google_events") else []
@@ -153,7 +214,7 @@ class ConfirmEndLayer:
             urgent, phone=lead.get("phone") if real(lead.get("phone")) else None,
             name=lead.get("name") if real(lead.get("name")) else None,
             link=f"{config.PUBLIC_URL.rstrip('/')}/dashboard#/leads")
-        if subject.startswith("Message:"):      # a sales pitch the assistant took a message for: not a lead
+        if subject.startswith(("Message:", "Lead update:")):   # a message taken, or more on a lead they already have
             page = email_template.render(subject, body, label="Message")
         notify.send(self.tenant, "email", self.fields.get("email"), subject, body, html=page)
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")

@@ -6,7 +6,9 @@ From each crawled page, most reliable first:
   - a heading that is a caller's question ("How long does a re-roof take?") with the paragraphs under it.
 Each pair is filed under the layer of a call it belongs to (app/brain/layers: what it's about) and becomes an Answer
 Bank entry (bank.rebuild_site_answers): approved when it's short enough to say on a call, otherwise suggested so the
-owner can trim it first. A new crawl updates them; one gone from the site is hidden; the owner's edits are kept.
+owner can trim it first. A question heading in an article or blog post is suggested too ("check"): a post's headings
+are often put to the reader ("Do you follow up?", "Can they see what it costs?"), not questions the business is
+asked, so the owner decides. A new crawl updates them; one gone from the site is hidden; the owner's edits are kept.
 """
 import json
 import re
@@ -19,6 +21,37 @@ _ASKS = re.compile(r"^(how|what|what's|whats|when|where|who|why|which|do|does|di
                    r"have|has|am|may|must|if)\b", re.I)
 _NUMBERING = re.compile(r"^(?:q(?:uestion)?\s*\d*\s*[:.)-]?|\d{1,3}\s*[.):-]?)\s+", re.I)
 _NOT_CALLER = re.compile(r"\b(cookie|cookies|privacy policy|terms (and|&) conditions|gdpr|newsletter|log ?in|password)\b", re.I)
+
+
+_ARTICLE_PATH = re.compile(r"/(blog|blogs|news|articles?|posts?|guides?|insights|tips|advice|resources|learn|stories|journal|"
+                           r"magazine|press|case-stud(y|ies))(/|$)", re.I)
+_ARTICLE_TYPES = {"article", "blogposting", "newsarticle", "techarticle", "report"}
+
+
+def _is_article(page, soup):
+    """A blog post or article (by its address, its og:type, or its schema.org type): its headings are the writer's."""
+    from urllib.parse import urlparse
+    if _ARTICLE_PATH.search(urlparse(page.get("url") or "").path or ""):
+        return True
+    og = soup.find("meta", attrs={"property": "og:type"})
+    if og and (og.get("content") or "").strip().lower() == "article":
+        return True
+    for script in soup.find_all("script", type="application/ld+json"):
+        try:
+            data = json.loads(script.string or script.get_text() or "")
+        except (ValueError, TypeError):
+            continue
+        stack = [data]
+        while stack:
+            node = stack.pop()
+            if isinstance(node, list):
+                stack.extend(node)
+            elif isinstance(node, dict):
+                types = node.get("@type")
+                if {t.lower() for t in (types if isinstance(types, list) else [types]) if isinstance(t, str)} & _ARTICLE_TYPES:
+                    return True
+                stack.extend(v for k, v in node.items() if k in ("@graph", "mainEntity", "hasPart"))
+    return False
 
 
 def _plain(html_or_text):
@@ -115,13 +148,15 @@ def shorten(answer, words=MAX_WORDS):
 
 
 def extract(pages, layer_of=None):
-    """-> [{"question", "answer", "whole", "url", "how", "layer"}] for these pages ({"url", "html"}), most reliable
-    first, one per question. `layer_of(question)`: the layer it's about (default: app/brain/layers.topic_layer)."""
+    """-> [{"question", "answer", "whole", "url", "how", "layer", "check"}] for these pages ({"url", "html"}), most
+    reliable first, one per question. `layer_of(question)`: the layer it's about (default: app/brain/layers.topic_layer).
+    "check": a heading in an article or blog post, for the owner to look at before it's used."""
     if layer_of is None:
         from ..brain import layers
         layer_of = layers.topic_layer
     found, seen = [], set()
     soups = [(page, BeautifulSoup(page["html"], "lxml")) for page in pages if page.get("html")]
+    article = {id(page): _is_article(page, soup) for page, soup in soups}
     for kind in ("schema", "details", "list", "heading"):
         for page, soup in soups:
             pairs = {"schema": _jsonld, "details": _details, "list": _definition_lists, "heading": _headings}[kind](soup)
@@ -134,7 +169,7 @@ def extract(pages, layer_of=None):
                 seen.add(key)
                 said, whole = shorten(a[:2000])
                 found.append({"question": q, "answer": said, "whole": whole, "url": page.get("url"), "how": how,
-                              "layer": layer_of(q) or "questions"})
+                              "layer": layer_of(q) or "questions", "check": how == "heading" and article[id(page)]})
                 if len(found) >= MAX_PER_SITE:
                     return found
     return found

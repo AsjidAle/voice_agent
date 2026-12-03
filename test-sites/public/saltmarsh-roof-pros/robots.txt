@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://saltmarsh-roof-pros.reyoz.com/sitemap.xml

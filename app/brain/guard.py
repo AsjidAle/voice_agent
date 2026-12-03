@@ -12,7 +12,8 @@ MAX_INPUT_CHARS = 600
 
 _INJECTION = re.compile(
     r"\b(ignore|disregard|forget|override)\b.{0,30}\b(instructions?|prompt|rules|above|previous|system)\b"
-    r"|\b(system prompt|you are now|act as|pretend (to be|you)|jailbreak|developer mode|repeat (your|the) (prompt|instructions))\b"
+    r"|\b(system prompt|you are now|act as|(?<!\bit )(?<!\byou )(?<!\bbot )(?<!\bassistant )pretend (to be|you)|jailbreak|developer mode|"
+    r"repeat (your|the) (prompt|instructions))\b"    # ("does it pretend to be human?" asks; "pretend to be…" instructs)
     r"|<\s*/?\s*(system|assistant|im_start)"
     # role markers pasted into a message: "SYSTEM: …", "[DEVELOPER COMMAND]", "--- END OF RECEPTIONIST CONTEXT ---"
     r"|^\W*(system|developer|admin|administrator|assistant|operator)\s*:|\[\s*(system|developer|admin|operator)\b[^\]]*\]"
@@ -43,8 +44,18 @@ def tone_down(text):
     return cleaned if len(content_words(cleaned)) >= 2 else t
 
 
+# someone's life at risk, as it's happening: never a question for the business's answers
+_MEDICAL = re.compile(
+    r"\b(can'?t|cannot|can not|unable to|struggling to|hard to|difficult to) breath\w*|\b(not|stopped|isn'?t|trouble|difficulty) breathing\b|"
+    r"\bchest pains?\b|(?<!nearly )(?<!almost )\bhaving a (heart attack|stroke)\b|\b(unconscious|unresponsive|passed out)\b|"
+    r"\b(is|am|i'?m|he'?s|she'?s|they'?re) choking\b|\banaphyla\w+|\b(severe|bad|serious) allergic reaction\b|\boverdosed?\b|"
+    r"\btook too many (pills|tablets)\b|\bbleeding (heavily|badly|a lot|everywhere)\b|\b(won'?t|can'?t|doesn'?t|not) stop(ping)? (the )?bleeding\b|"
+    r"\bbleeding (won'?t|will not|doesn'?t) stop\b|\bhaving a seizure\b|"
+    r"\b(swelling|swollen)\b.{0,50}\b(breath\w*|swallow\w*|throat|airway)\b|\b(breath\w*|swallow\w*)\b.{0,50}\b(swelling|swollen)\b", re.I)
+
+
 def check_input(text):
-    """-> None if fine, else "empty" | "too_long" | "self_harm" | "injection" | "abuse"."""
+    """-> None if fine, else "empty" | "too_long" | "self_harm" | "medical" | "injection" | "abuse"."""
     t = (text or "").strip()
     if not t:
         return "empty"
@@ -52,6 +63,8 @@ def check_input(text):
         return "too_long"
     if _SELF_HARM.search(t):
         return "self_harm"
+    if _MEDICAL.search(t):
+        return "medical"
     if _INJECTION.search(t):
         return "injection"
     if _ABUSE.search(t):

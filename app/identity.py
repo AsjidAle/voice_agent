@@ -107,6 +107,15 @@ _TO_ME = re.compile(r"\b(you|your|yourself|u|ur|this|who am i|who('?s| is) (this
 _RECORDING_Q = re.compile(r"\b(are|r) (you|u) (recording|saving|storing|keeping)\b|\b(is|was) (this|the|our|my) (call|conversation|chat)\b"
                           r".{0,12}\b(recorded|saved|stored|monitored)\b|\b(is|are) (this|it|you) (being )?(recorded|monitored)\b|"
                           r"\brecord(ing)? (this|the|our|my) (call|conversation|chat)\b", re.I)
+# "Are you GDPR compliant?", "what do you do with my data?", "do you sell my details?": what happens to what they tell
+# us (the privacy answer, and that they can ask for it to be deleted). Never a deletion request by itself.
+_DATA_Q = re.compile(r"\b(gdpr|ccpa|data protection|data privacy|privacy (policy|notice|laws?|rules))\b|"
+                     r"\b(what|how)\b.{0,25}\b(my|our|the) (data|details|info|information|number|email)\b.{0,25}"
+                     r"\b(used|use|done|stored|kept|shared|sold|go|goes|handled|processed|protected)\b|"
+                     r"\bwhat (do|will|would) (you|u|they)\b.{0,12}\bdo with (my|our|the|this) (data|details|info|information|number|email)\b|"
+                     r"\b(sell|share|pass on|give away)\b.{0,20}\b(my|our) (data|details|info|information|number|email)\b|"
+                     r"\b(is|are|will) (my|our) (data|details|info|information)\b.{0,25}\b(safe|secure|private|confidential|protected|shared|sold)\b",
+                     re.I)
 # what a caller needs to know about who they've reached, asked several ways at once ("Are you Reyoz or a roofing company?
 # What can I ask you about?"): each part answered, in this order
 _ASKS = [
@@ -124,15 +133,33 @@ _ASKS = [
 ]
 
 
-def match_all(text):
+def is_platform(business_name):
+    """Our own business on our own platform (the receptionist on the platform's website): there its name is the
+    business, not "who made you"."""
+    return bool(config.BRAND_NAME) and config.BRAND_NAME.lower() in str(business_name or "").lower()
+
+
+def asks_data_rules(text):
+    """'Are you GDPR compliant?', 'do you sell my details?': a question about what happens to their details."""
+    return bool(_DATA_Q.search(text or ""))
+
+
+def about_business(text):
+    """'What do you offer?', 'where are you based?', 'are you guys insured?': "you" is the business, not the assistant."""
+    return bool(_BUSINESS_YOU.search(text or "") or _ABOUT_BUSINESS.search(text or ""))
+
+
+def match_all(text, business_name=None):
     """-> every identity item a message asks about, when it asks about the assistant at all ([] otherwise). Mentioning
-    the platform by name ("are you Reyoz?") is a question about who made it."""
+    the platform by name ("are you Reyoz?") is a question about who made it: except to the platform's own
+    receptionist, where "what is Reyoz?" and "how much is Reyoz?" are questions about the business."""
     t = re.sub(r"\s+", " ", (text or "").strip())
     if not t or len(t) > 240:
         return []
     items = {i["key"]: i for i in _index()["items"]}
     keys = [k for k, rx in _ASKS if rx.search(t)]
-    if config.BRAND_NAME and re.search(rf"\b{re.escape(config.BRAND_NAME)}\b", t, re.I) and "maker" not in keys:
+    if config.BRAND_NAME and re.search(rf"\b{re.escape(config.BRAND_NAME)}\b", t, re.I) and "maker" not in keys \
+            and not is_platform(business_name):
         keys.insert(1 if keys[:1] == ["who_are_you"] else 0, "maker")
         if "who_are_you" not in keys and re.search(r"\bor\b", t, re.I):     # "are you Reyoz or the roofing company?"
             keys.insert(0, "who_are_you")
@@ -324,13 +351,29 @@ def _value(item, tenant):
     return value
 
 
-def render(item, tenant, business_name=None):
-    """The item's answer for this business, with every placeholder filled (blank ones dropped tidily)."""
+# The platform's own wording talks about quotes and visits. A business that isn't a trade (app/business_categories.py)
+# gets these instead, unless the platform admin rewrote the answer.
+PLAIN_ANSWERS = {
+    "who_are_you": "I'm {me}. I answer questions about {business_name} and take your details so the team can get back to you.",
+    "capabilities": "I can answer questions about {business_name}, take a message, or get someone from the team to get back to you.",
+}
+
+
+def render(item, tenant, business_name=None, plain=False):
+    """The item's answer for this business, with every placeholder filled (blank ones dropped tidily). plain: the
+    business isn't a trade, so no quotes or visits in the platform's default wording."""
     biz = business_name or (tenant or {}).get("name") or "the business"
+    if plain and item["key"] in PLAIN_ANSWERS:
+        default = next((d["answer"] for d in DEFAULT_ITEMS if d["key"] == item["key"]), None)
+        if default and _same(item["answer"], default):
+            item = {**item, "answer": PLAIN_ANSWERS[item["key"]]}
     by_key = {i["key"]: _value(i, tenant) for i in policy()["items"]}
     vals = {**by_key, "me": intro(tenant, business_name), "assistant_name": assistant_name(tenant), "business_name": biz,
             "platform": config.BRAND_NAME, "value": _value(item, tenant)}
-    text = re.sub(r"\{([a-z_]+)\}", lambda m: vals.get(m.group(1), m.group(0)), item["answer"])
+    answer = item["answer"]
+    if item["key"] == "maker" and is_platform(biz) and "{platform}" in answer and "{business_name}" in answer:
+        answer = "I'm {platform}'s own AI receptionist: the same assistant {platform} sets up for other businesses."
+    text = re.sub(r"\{([a-z_]+)\}", lambda m: vals.get(m.group(1), m.group(0)), answer)
     text = re.sub(r"\{[a-z_]+\}", "", text)
     return re.sub(r"\s+([.,!?])", r"\1", re.sub(r"\s{2,}", " ", text)).strip()
 
@@ -369,7 +412,7 @@ def match(text, vec=None):
         hit = next((i for i in _index()["items"] if i["key"] == "languages"), None)
         if hit:
             return hit
-    if t and len(t) <= 160 and _RECORDING_Q.search(t):
+    if t and len(t) <= 160 and (_RECORDING_Q.search(t) or _DATA_Q.search(t)):
         hit = next((i for i in _index()["items"] if i["key"] == "privacy"), None)
         if hit:
             return hit

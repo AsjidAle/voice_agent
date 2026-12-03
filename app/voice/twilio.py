@@ -550,7 +550,10 @@ def _phone_conversation(tenant, caller):
     from ..brain.respond import _phone_key, business_contacts, new_conversation, valid_phone
     conv = new_conversation(tenant, "phone", f"tel:{caller}"[:100])
     region = tenant.get("region") or "uk"
-    national = "0" + caller[3:] if caller.startswith("+44") else caller[2:] if caller.startswith("+1") else caller
+    # caller id from the business's own country is kept the way it's dialled there; any other stays international
+    # ("+44 7700 900123" ringing a US business is never "07700 900123", which isn't a number there)
+    home = "+1" if region == "us" else "+44"
+    national = caller if not caller.startswith(home) else caller[2:] if home == "+1" else "0" + caller[3:]
     ours = caller and _phone_key(national, region) in business_contacts(tenant, region=region)["phones"]
     if caller and valid_phone(national, region) and not ours:   # a call from the business's own line: ask instead
         conv["state"]["lead"]["phone"] = national  # caller id: the brain won't need to ask

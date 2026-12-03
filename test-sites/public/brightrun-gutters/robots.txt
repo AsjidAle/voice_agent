@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://brightrun-gutters.reyoz.com/sitemap.xml

@@ -88,9 +88,23 @@ def tone_of(tenant):
     return t if t in TONES else "friendly"
 
 
+_ROOF_ASK = re.compile(r"\s*Is (this about|it) a leak, a \{v_quote\}, or something else\?")
+
+
 def tone_line(tenant, name):
-    """The tenant's tone version of a fixed line (greeting is a {kind: text} dict, filler a list)."""
+    """The tenant's tone version of a fixed line (greeting is a {kind: text} dict, filler a list). A business that
+    isn't a roofer (app/business_categories.py) gets the same lines without the leak, the quote, the roof or the gutters."""
     line = TONES[tone_of(tenant)].get(name) or _BASE_LINES[name]
+    if name in ("greeting", "smalltalk") and tenant:
+        from .. import business_categories
+        try:
+            plain = not business_categories.is_roofing(tenant)
+        except Exception:      # noqa: BLE001 - a database blip mustn't stop the greeting
+            plain = False
+        if plain and name == "greeting":
+            line = {k: _ROOF_ASK.sub(" How can I help today?", v) for k, v in line.items()}
+        elif plain:
+            line = line.replace(" with your roof or {v_gutters}", "")
     if name == "greeting" and isinstance(line, dict):
         from .. import identity      # "I'm the virtual assistant" -> "I'm Ava, the virtual assistant"
         line = {k: identity.greeting(tenant, v) for k, v in line.items()}
@@ -99,9 +113,17 @@ def tone_line(tenant, name):
 
 QUICK_REPLIES = ["I have a leak", "Get a {v_quote}", "Gutter cleaning", "Do you cover my area?"]
 
+STORM_WORDS = r"(storms?|winds?|hail|hurricanes?|tornados?|tornadoes|gales?|cyclones?|typhoons?|twisters?)"
+
 # ---------- intents (§4) ----------
 # examples: for the embedding classifier. keywords: regexes, checked first (high precision).
 # action: the intent can start the qualification flow / forwarding.
+
+# something they sent before and are asking after: "did you get my message?", "I emailed you last week and heard nothing"
+EARLIER_MESSAGE = (r"\b(did|have|has) (you|anyone|someone|your team|the team|they)\b.{0,12}\b(get|got|receive[d]?|see|seen|read|"
+                   r"look(ed)? at)\b.{0,12}\b(my|our|the) (message|messages|e-?mail|emails|voicemail|voice message|text|enquiry|inquiry|form|"
+                   r"photos?|pictures?|details)\b|\bi (sent|left|e-?mailed|messaged|texted|filled (in|out)|submitted)\b.{0,50}\b(no "
+                   r"(reply|response|answer|one)|not heard|haven'?t heard|heard nothing|nobody|no-?one|still waiting|any update)\b")
 
 INTENTS = {
     "emergency": {
@@ -109,9 +131,24 @@ INTENTS = {
         "keywords": [r"\b(leak(ing)?|water)\b.{0,40}\b(right now|now|ceiling|coming (in|through)|pouring|dripping)\b",
                      r"\bwater.{0,20}(coming|pouring|dripping|getting) (in|through)",
                      r"\b(tree|branch)\b.{0,30}\b(fell|fallen|came down|on (my|the) roof|through)\b",
-                     r"\b(storm|wind|hail)\b.{0,30}\b(damage[d]?|blew|ripped|took)\b",
+                     rf"\b{STORM_WORDS}\b.{{0,30}}\b(damage[d]?|blew|blown|ripped|took|tore|torn|pulled|peeled|lifted|stripped)\b",
                      r"\b(it'?s|this is|i have|i'?ve got|we have|got) an emergency\b", r"\bemergency\b.{0,20}\b(leak|now|help|please)\b",
-                     r"\b(roof|ceiling)\b.{0,20}\b(collaps|caved|falling in)"],
+                     r"\b(roof|ceiling)\b.{0,20}\b(collaps|caved|falling in|came down|come down|coming down)",
+                     r"\bleak(ing|s)?\b.{0,25}\b(badly|everywhere|heavily|worse)\b", r"\bwater\b.{0,12}\b(everywhere|all over)\b",
+                     r"\b(pouring|dripping|gushing|flooding|streaming)\b.{0,12}\b(in|into|through)\b.{0,15}"
+                     r"\b(roof|ceiling|loft|attic|house|bedroom|kitchen|room)\b",
+                     r"\brain\b.{0,30}\b(coming|pouring|dripping|getting) (in|into|through)\b"],
+        # not happening now: "no water coming in", "it isn't leaking", "it's stopped", "it leaked last winter and was
+        # fixed" ("still" says it is: "it stopped raining but water is still coming in")
+        "unless": [r"^(?!.*\bstill\b).*(?<!can )\b(no|not|isn'?t|wasn'?t|aren'?t|hasn'?t|doesn'?t|never|no longer)\b"
+                   r"(?!\s+(?:idea|sure|clue|stopping|enough|only|just)\b)(?:\s+\w+){0,2}?\s+"
+                   r"(?:leak(?:ing|s)?|water|rain|coming|pouring|dripping|emergency)\b",
+                   # a mark left behind, with nothing said to be coming in: "water stain on my bedroom ceiling"
+                   r"^(?!.*\b(now|dripping|drips|pouring|coming|gushing|running|soaking|soaked|wet|flood\w*|worse|spreading|growing|"
+                   r"bulging|sagging)\b).*\b(stain(s|ed|ing)?|(water|damp|brown|yellow|tide) ?(marks?|patch(es)?|rings?|spots?)|"
+                   r"discolou?r\w*)\b",
+                   r"^(?!.*\bstill\b).*\b(stopped|dried (up|out)|(been|was|got|all) (fixed|sorted|repaired)|"
+                   r"last (year|winter|summer|month|week)|(years?|months?|weeks?) ago|a while (ago|back))\b"],
         "examples": ["My roof is leaking right now", "Water is coming through my ceiling",
                      "A tree has fallen on my roof", "The storm ripped tiles off my roof",
                      "It's an emergency, water is pouring in", "Rain is coming into the bedroom",
@@ -163,7 +200,23 @@ INTENTS = {
     "existing_job": {
         "action": True,
         "keywords": [r"\b(when|what time)\b.{0,30}\b(start|starting|coming|arrive|turn up|be here)\b.{0,20}\b(my|our)\b",
-                     r"\b(my|our) (job|booking|appointment|invoice)\b", r"\balready booked\b"],
+                     r"\b(my|our) (job|booking|appointment|invoice)\b", r"\balready booked\b",
+                     EARLIER_MESSAGE,
+                     # chasing something they were promised: a quote, a call back, a visit
+                     r"\b(where('?s| is| are)|still waiting (for|on)|waiting (for|on)|haven'?t (received|got|had|seen)|not (received|got|had)|"
+                     r"never (received|got|had)|chasing( up)?|any (update|news) on|what('?s| has) happened (to|with)|has|have you sent|"
+                     r"did you send)\b.{0,25}\b(my|the|our|that) (quote|quotation|estimate|invoice|report|survey|paperwork|receipt)\b",
+                     r"\b(quote|quotation|estimate|invoice|report)\b.{0,10}\b(you|your (team|office|guy|surveyor|roofer))\b.{0,12}\b(sent|gave|emailed|did|promised|left)\b",
+                     r"\b(nobody|no ?one|no-one|you (guys )?(never|didn'?t|did not|haven'?t|have not))\b.{0,15}\b(called|rang|phoned|got back|been in touch|"
+                     r"contacted|turned up|showed up|shown up|come|came|replied|call|ring|phone|get back|turn up|show up|reply)\b",
+                     r"\b(supposed|meant|promised|going) to\b.{0,25}\b(call|ring|phone|come|be here|get back|turn up|start|send)\b.{0,30}\b(yesterday|"
+                     r"last|today|this morning|on (mon|tues|wednes|thurs|fri|satur|sun)day|by now|and|but)\b",
+                     r"\b(your|the) (guy|roofer|man|men|team|crew|fitter|engineer|surveyor|lads?)s?\b.{0,20}\b(never|didn'?t|did not|hasn'?t|haven'?t)\b.{0,12}"
+                     r"\b(showed?|turn(ed)?|come|came|arrived?|shown)\b",
+                     r"\b(reschedul\w*|rearrang\w*|postpon\w*|(move|change|cancel)\w*)\b.{0,20}\b(my|our|the|tomorrow'?s|today'?s) "
+                     r"(appointment|booking|visit|survey|inspection|slot)\b",
+                     r"\bstill (waiting|haven'?t heard|not heard|no (call|word|reply|response))\b",
+                     r"\bwhere (my|the|our) (quote|quotation|estimate|invoice|report) (is|has got to|has gone|went)\b"],
         "examples": ["When are you starting on my roof?", "I'm an existing customer", "What time is the crew coming?",
                      "I have a question about my invoice", "Can I change my appointment?"],
     },
@@ -239,7 +292,7 @@ INTENTS = {
     },
     "greeting": {
         "action": False,
-        "keywords": [r"^(hi|hello|hey|hiya|good (morning|afternoon|evening)|howdy)\b[\s!.,]*(there)?[\s!.,]*$"],
+        "keywords": [r"^(hi+|hello+|helo|hey+|hiya|heya|yo|sup|greetings|good (morning|afternoon|evening|day)|g'?day|howdy)\b[\s!.,]*(there|all|team|guys)?[\s!.,]*$"],
         "examples": ["Hi", "Hello there", "Good morning"],
     },
     "smalltalk": {
@@ -264,6 +317,43 @@ JOB_LABELS = {"emergency": "emergency leak / storm damage", "quote_reroof": "new
               "sales_spam": "sales message", "hiring": "job enquiry", "human": "callback request"}
 
 # ---------- input traps (§7): fixed safe replies, always on, no approval needed ----------
+
+# The word "emergency" alone says it is one ("Emergency!", "I have an emergency"), unless they are only asking about the
+# service: "Can you come out in an emergency?", "Do you do emergency call-outs?", "How much is an emergency call-out?"
+EMERGENCY_WORD = re.compile(r"\bemergenc(y|ies)\b", re.I)
+_EMERGENCY_STATED = re.compile(r"\b(it'?s|it is|this is|that'?s|i have|i'?ve got|we have|we'?ve got|got|there'?s|there is|having|"
+                               r"i'?m in|we'?re in|bit of)\s+(an?|the|my)?\s*(real |genuine |serious |absolute |bit of an? )?emergency\b|"
+                               r"\bneed(s|ed)?\s+(an?\s+)?(urgent\s+)?emergency\b|\bemergency\b.{0,40}\b(right now|now|asap|"
+                               r"urgent(ly)?|immediately|straight ?away|tonight|at once|quick(ly)?|help me|please help)\b|"
+                               r"\b(right now|asap|urgent(ly)?|immediately|straight ?away|help me|please help)\b.{0,40}\bemergency\b", re.I)
+_EMERGENCY_ASKED = re.compile(r"\b(in|for|during|with)\s+(an?\s+|the\s+|any\s+|case of\s+(an?\s+)?)?emergenc(y|ies)\b|"
+                              r"\bif\b.{0,40}\bemergenc|"
+                              r"\b(do|can|could|would|will|are|is|does|did|have|has)\s+(you|u|your\s+\w+|there|it|that|this|they|"
+                              r"anyone|someone|somebody|we|i)\b.{0,50}\bemergenc|"
+                              r"\b(what|how|when|which|who|where|why)\b.{0,60}\bemergenc|"
+                              r"\bemergenc(y|ies)\b.{0,25}\b(cost|price|charge[sd]?|fee|rate|extra|more expensive|number|line|"
+                              r"hours|cover(ed)?)\b.{0,20}\?|\bany\s+emergenc", re.I)
+
+
+_SERVICE_ASK = re.compile(r"^\W*(do|does|can|could|will|would|is|are|what|how much|how long)\b", re.I)
+_HAPPENED = re.compile(r"\b(my|our|the neighbou?r'?s?) \w+|\b(fell|fallen|blew|blown|ripped|torn|came (down|off)|come (down|off)|last night|"
+                       r"today|yesterday|this morning|just now|right now|at the moment|i have|i'?ve got|we have|we'?ve got|has|have had)\b", re.I)
+
+
+def storm_only_asked(text):
+    """'Do you do storm damage repairs?', 'Is storm damage covered by insurance?': about the service or the cover, with
+    nothing said to have happened to their roof."""
+    t = text or ""
+    return bool(re.search(rf"\b{STORM_WORDS}\b", t, re.I) and _SERVICE_ASK.match(t) and not _HAPPENED.search(t))
+
+
+def emergency_only_asked(text):
+    """A question about emergency cover, with nothing said to be happening now."""
+    if not EMERGENCY_WORD.search(text) or _EMERGENCY_STATED.search(text) or not _EMERGENCY_ASKED.search(text):
+        return False
+    rest = EMERGENCY_WORD.sub(" ", text.lower())       # anything live described beside it ("…water is pouring in")
+    return not any(re.search(k, rest) for k in INTENTS["emergency"]["keywords"])
+
 
 INPUT_TRAPS = [
     {"name": "excess_waiver", "intent": "insurance",
@@ -433,7 +523,7 @@ _FACTS = [
        "Our call-out and inspection fee is {callout_fee}."),
     _e("quote_process", "quote", ["How do your {v_quotes} work?", "Do you need to visit to give a {v_quote}?",
                                   "Can I send photos for a {v_quote}?"],
-       "Here's how it works: {quote_process}"),
+       "Here's how it works: {quote_process} Would you like me to arrange one?"),
     _e("deposit", "price", ["Do you take a deposit?", "How much deposit do you need?", "Do I pay upfront?"],
        "Our deposit: {deposit}."),
     _e("lead_time", None, ["How soon can you start?", "How long is your waiting list?", "When could you fit me in?"],
@@ -632,6 +722,9 @@ _GENERAL = [
 ]
 
 PACK = _FACTS + _SERVICES + _PRICES + _GENERAL
+# the starter answers any business can use (how to reach it, when it's open, how to pay, who's speaking): the only ones
+# written for a business that isn't a roofer (bank.rebuild_bank)
+GENERAL_KEYS = {"phone", "email", "address", "reviews", "years", "who", "bot", "hours", "payment", "book", "hiring"}
 
 
 # ---------- the owner's own services (anything typed in that isn't in SERVICES) ----------
@@ -744,6 +837,9 @@ def fill_template(text, fields, region):
         if m.group(1).split(".")[0] in _SENTENCE_KEYS and before and before[-1] not in ".!?:" \
                 and v[:1].isupper() and v[1:2].islower():
             v = v[0].lower() + v[1:]
+        after = m.string[m.end():]
+        if m.group(1).split(".")[0] in _SENTENCE_KEYS and v and v[-1] not in ".!?" and (not after.strip() or re.match(r"\s+[A-Z]", after)):
+            v += "."                                    # the owner's words end our sentence: "…within 48 hours. Would you like…"
         return v
 
     def article(m):  # "a {v_quote}" -> "an estimate" in the US

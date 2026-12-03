@@ -114,5 +114,7 @@ def widget_chat(body: ChatIn, request: Request, tenant=Depends(tenant_for_widget
         raise HTTPException(429, "Too many messages, please wait a moment.")
     security.use_message(tenant, ip, request.url.path)
     conv = load_conversation(tenant, body.conversation_id, "chat", body.visitor_id)
+    if not conv.get("country") and security.client_country(request):
+        conv["country"] = security.client_country(request)     # for a phone number written the way it's dialled at home
     reply = respond(tenant, conv, body.text, "chat")
     return {"conversation_id": conv["_id"], "reply": reply}

@@ -12,9 +12,10 @@ Everything except the LLM path is instant (one embedding, numpy, a couple of Mon
 """
 import re
 
-from .. import db, embed, handover
+from .. import business_categories, db, embed, handover, own_site
 from ..industry import roofing_guttering as pack
 from . import bank, decide, guard, layers, understand
+from .layers import common
 from .layers.color_details import ColorDetailsLayer
 from .layers.common import (_EMAIL_RE, _intents, _OFFER_TAIL, _phone_key, _PHONE_RE, _remember_topic, _reply,
                             _service_in, _UNKNOWN_OFFER, phone_e164, valid_phone)  # noqa: F401  (other modules import some of these from here)
@@ -43,12 +44,16 @@ _FALLBACK_ALTS = ["I'd rather not guess on that one, but the team will know. Wou
                   "I don't have that to hand. Can I get someone from the team to give you a call about it?"]
 
 
-def _hear_fix(text, business_name):
+def _hear_fix(text, business_name, spoken=True, servers=True):
     """Undo speech recognition's usual slips on the business's own name ("tile ford roofing" for "Tileford Roofing",
-    "tilford roofing") and on "your services". A window of the caller's words is swapped for the business name
-    only when it's a close match AND shares a real word with it, so ordinary sentences are never touched."""
+    "tilford roofing") and, on a call, on "your services". A window of the caller's words is swapped for the business
+    name only when it's a close match AND shares a real word with it, so ordinary sentences are never touched.
+    What was typed was never misheard ("where are your servers?" in a chat asks about servers), and for a software
+    business "your servers" is its own word on a call too (`servers` False)."""
     from difflib import SequenceMatcher
-    text = _HEARD_SERVICES.sub(lambda m: m.group(1) + " services", text)
+    if spoken:
+        text = _HEARD_SERVICES.sub(lambda m: m.group(0) if not servers and m.group(2).lower() == "servers"
+                                   else m.group(1) + " services", text)
     stripped = re.sub(r"\s{2,}", " ", _HESITATION.sub("", text)).strip()
     if re.search(r"[A-Za-z]{2,}", stripped):         # "uh" on its own stays: that's hesitation, handled as such
         text = stripped
@@ -158,9 +163,22 @@ def warm():
 
 def respond(tenant, conversation, text, channel, dry_run=False):
     """One visitor turn -> Reply (app/models.py). Mutates and (unless dry_run) saves the conversation."""
+    # where the visitor is, when the website's edge said: for a phone number written the way it's dialled at home
+    token = common.VISITOR_COUNTRY.set(conversation.get("country"))
+    try:
+        return _respond(tenant, conversation, text, channel, dry_run)
+    finally:
+        common.VISITOR_COUNTRY.reset(token)
+
+
+def _respond(tenant, conversation, text, channel, dry_run):
     raw = text = (text or "").strip()
-    text = understand.normalise(text)       # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
-    text = _hear_fix(text, tenant.get("name") or "")   # "tilford roofing" -> "Tileford Roofing" (speech recognition slips)
+    st0 = conversation.get("state") or {}
+    # a name, an address, an email or "my mate Dave" is taken as typed: never "corrected" ("Ty Leake" is not "thanks Leak")
+    typed = st0.get("flow") == "qualify" and st0.get("pending") in ("name", "address", "email", "heard_from")
+    text = understand.normalise(text, as_typed=typed)   # "hw much 4 guttr cleanin" -> "how much for gutter cleaning"
+    # "tilford roofing" -> "Tileford Roofing" (speech recognition slips)
+    text = _hear_fix(text, tenant.get("name") or "", spoken=channel in ("voice", "phone"), servers=not own_site.is_ours(tenant))
     if channel in ("voice", "phone"):       # a one-word name: "Rayos" / "Rails" -> "Reyoz" (app/brain/hearing.py)
         from . import hearing
         text = hearing.for_tenant(text, tenant)
@@ -300,6 +318,7 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
         self.region = tenant.get("region") or "uk"
         self.fields = bank.profile_fields(tenant["_id"])
         self.own = business_contacts(tenant, self.fields, self.region)   # never taken as the caller's details
+        self.general = not business_categories.is_roofing(tenant)        # not a roofer: none of the roofing pack's steps
         self._vec = None
 
     # -- helpers --
@@ -317,6 +336,11 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
         return pack.vocab(self.region, word)
 
     def strict(self):
+        """Answers only from what's approved, never the AI reading the website? On calls, unless switched off; and
+        always for our own receptionist (app/own_site.py: our website is mostly marketing and legal pages, which the
+        small model reads badly, and its product answers are written out)."""
+        if own_site.is_ours(self.tenant):
+            return True
         modes = self.tenant.get("strict_mode") or {}
         return modes.get(self.kind, self.kind == "voice")
 
@@ -325,18 +349,25 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
     # (app/brain/layers/: which layer each step belongs to is layers.STEP_LAYERS). A step returns a reply, None to let
     # the next one try, or STOP: the turn ends here with no reply.
     STEPS = (
-        "check_input", "hazard", "unclear_input", "foreign_language", "privacy", "owner_claim", "no_contact", "ours_given",
-        "own_number", "when_to_call", "who_calls", "unsure_opening", "ask_away", "several_questions", "about_the_assistant",
-        "human_touch", "introduced_name", "give_number", "when_callback", "whatsapp_number",
+        "check_input", "hazard", "emergency_now", "unclear_input", "foreign_language", "privacy", "owner_claim", "leak_report", "no_contact", "ours_given",
+        "own_number", "when_to_call", "who_calls", "unsure_opening", "ask_away", "several_questions", "about_our_product", "about_the_assistant",
+        "human_touch", "introduced_name", "give_number", "when_callback", "what_next", "whatsapp_number",
         "other_number", "area_policy", "come_yourself", "do_you_operate", "unsupported", "in_flow", "wants_person", "cancel_request", "clear_await",
-        "offer_reply", "volunteered", "follow_up", "two_questions", "yes_no", "direct_answer", "complaint", "call_me",
-        "wants_visit", "needs_service", "say_again", "anything_else", "acknowledged", "trap", "price_outside",
+        "offer_reply", "volunteered", "follow_up", "two_questions", "yes_no", "leave_message", "direct_answer", "complaint", "call_me",
+        "wants_visit", "needs_service", "say_again", "anything_else", "acknowledged", "off_topic", "trap", "price_outside",
         "price_book_reply", "understand_intent", "small_talk", "person_intent", "business_number", "direct_intent",
-        "area_check", "business_fact", "bank_answer", "fact_answer", "lead_intent", "knowledge_answer",
+        "area_check", "business_fact", "more_for_team", "bank_answer", "our_plans", "fact_answer", "lead_intent", "knowledge_answer",
     )
+
+    # roofing and guttering only: water near electrics, where the roofers travel to, work they don't do, the pack's
+    # warnings (ladders, asbestos, insurance excess), roof prices. Skipped for every other kind of business.
+    ROOFING_STEPS = frozenset({"hazard", "emergency_now", "leak_report", "area_policy", "come_yourself", "do_you_operate", "unsupported", "needs_service",
+                               "trap", "price_outside", "price_book_reply", "area_check"})
 
     def run(self):
         for step in self.STEPS:
+            if self.general and step in self.ROOFING_STEPS:
+                continue
             r = getattr(self, step)()
             if r is STOP or r:
                 self.step = step             # the step that answered: its layer is this reply's (layers.layer_for)

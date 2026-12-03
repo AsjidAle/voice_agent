@@ -65,6 +65,29 @@ button on your screen to call them now." and ends with reason `forwarded`. The c
 behind the call screen shows the waiting banner and starts polling. The `forward_events` entry gets
 `via: "handover"` and the `calls` record `forwarded: true`, so the Calls page shows "Forwarded".
 
+### Put through to the team's phone (website calls)
+
+When the business has a phone number here (`twilio.ready`), a website visitor is put through to a person on the
+team's own phone without leaving the page (`app/voice/web_transfer.py`):
+
+- **On a browser call**, "forward" puts the visitor on hold (`{"type": "hold", "status": "ringing"}`; the call
+  screen says "Ringing the team…" and plays a ringing tone) and rings the team with the ring plan of the Phone
+  number page (the rule's number, then the backups; rounds, ring time, call screening). Whoever picks up hears
+  "A visitor on your website is waiting to talk to you…" and presses 1. Their phone and the browser are then
+  joined through a Twilio media stream (`status: "connected"`; their voice reaches the browser as binary frames,
+  PCM16 16 kHz). Nobody picks up: `status: "no_answer"`, and the assistant is back on the same call, promising a
+  call back and taking details. Only when nothing can be rung does the tap-to-call screen above apply.
+- **In the chat**, asking for a person gets the offer of that call instead of a chat handover: the reply carries
+  the action `{"type": "call_offer"}` and the widget shows **Call the team**. The call it starts
+  (`?transfer=1`) skips the greeting and goes straight to ringing. This is the default, because the team is
+  usually out on jobs. The business turns it off with **Call forwarding → I'm available to chat with visitors**
+  (`forwarding.live_chat`); then the chat is handed over as in section 1. The call is offered when a forwarding
+  rule says to forward, or in office hours when the business has given any number; otherwise section 1 applies.
+
+Webhooks: `POST /api/twilio/web-answer`, `/web-accept`, `/web-leg` and `WS /api/twilio/web-bridge/{tenant}`,
+each checked by Twilio's signature and our own. The bridge is kept in memory, so it needs the single server
+process the app runs as. Checks: `tests/check_web_transfer.py` (Twilio faked).
+
 ## 2. Twilio phone numbers (optional)
 
 Without a Twilio account this whole part is off. The webhooks return 404 and everything else works as before.

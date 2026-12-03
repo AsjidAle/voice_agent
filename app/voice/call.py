@@ -97,6 +97,7 @@ MAX_BAD_FRAMES = _env("CALL_MAX_BAD_FRAMES", 20)      # malformed control messag
 SUSPENSION_CHECK_S = 15                               # how often a live call rechecks the business is still allowed
 
 TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
+TRANSFER_HOLD = "I'm ringing the team for you now. Please hold."
 TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
 
 _active = 0  # open calls; only touched on the event loop
@@ -474,12 +475,21 @@ class Call:
         self.early = None               # speech-to-text started during the caller's pause (Segmenter "pause")
         self.interrupted = None         # (parts not heard yet, when, resumes) of the reply the last barge-in cut
         self.recorder = None            # app/voice/recording.py: set when this call is recorded
+        self.bridge = None              # app/voice/web_transfer.py: set while the team is being rung or is on the line
 
     # -- sending --
     async def send(self, msg):
         try:
             async with self.send_lock:
                 await self.ws.send_json(msg)
+        except Exception:
+            self.finish("disconnect")
+
+    async def send_bytes(self, data):
+        """Live audio for the browser (the team member's voice on a transferred call): 16 kHz PCM16 frames."""
+        try:
+            async with self.send_lock:
+                await self.ws.send_bytes(data)
         except Exception:
             self.finish("disconnect")
 
@@ -586,6 +596,10 @@ class Call:
         return True
 
     async def on_audio(self, segmenter, data):
+        if self.bridge is not None:      # on hold, or talking to the team: the assistant isn't listening
+            if not self.muted and len(data) >= 2:
+                await self.bridge.from_browser(data)
+            return
         if self.muted or self.ending or len(data) < 2 or self.over_pace(len(data)):
             return
         if self.recorder:
@@ -856,6 +870,8 @@ class Call:
     async def forward(self, action, turn):
         """No phone bridge in a browser call. With a handover (app/handover.py) the widget gets a big
         tap-to-call button (plus "call me now" when Twilio can bridge); otherwise take a message."""
+        if self.channel == "voice" and await self.ring_team(action, turn):
+            return
         self.forwarded = True
         ho = await run_in_threadpool(handover.open_for, self.conv["_id"])
         if ho and ho.get("to_number"):
@@ -871,6 +887,56 @@ class Call:
         await self.say_fixed("callback", turn)
         self.speaking_turn = False
         await self.end("forwarded")
+
+    async def ring_team(self, action, turn):
+        """Hold the visitor and ring the team's phones (app/voice/web_transfer.py). -> True when that dealt with the
+        transfer: they talked and the call is over, or nobody answered and the assistant is back taking details.
+        False: nothing could be rung (no phone number here, or the team was already tried), so carry on as before."""
+        from . import twilio, web_transfer
+        to = handover.dial_number(action.get("to"), self.tenant.get("region") or "uk")
+        if not to or (self.conv.get("state") or {}).get("rang_team") or not twilio.ready(self.tenant):
+            return False
+        await self.wait_played()
+        was, self.ending = self.ending, True     # on hold: no silence checks, no time limit, nothing to barge over
+        result = await web_transfer.ring(self, to)
+        if result == "failed":
+            self.ending = was
+            return False
+        self.speaking_turn = False
+        if result == "connected":
+            await self.end("forwarded")
+        elif result == "no_answer" and not self.done.is_set():
+            from ..brain import forwarding
+            from ..brain.respond import resume_after_no_answer
+            await self.send({"type": "hold", "status": "no_answer"})
+            promise = await run_in_threadpool(forwarding.callback_promise, self.tenant, None, twilio.flow(self.tenant))
+            text = await run_in_threadpool(resume_after_no_answer, self.tenant, self.conv, promise)
+            self.ending = False              # the assistant is listening again, on the same call
+            if self.segmenter is not None:
+                self.segmenter.reset()
+            self.last_activity, self.checks = time.monotonic(), 0
+            await self.send({"type": "agent", "text": text, "path": "flow", "actions": []})
+            parts = [x for x in tts._SENTENCE.split(text) if x.strip()]
+            for i, sentence in enumerate(parts):
+                await self.play(await self.audio_url(sentence), None, last=i == len(parts) - 1)
+        return True
+
+    async def start_transfer(self):
+        """A call started from the chat's "Call the team" button (the visitor asked for a person and was offered the
+        call): no greeting, straight to ringing the team. -> False when it can't be done (greet as usual)."""
+        from . import twilio
+        st = self.conv.get("state") or {}
+        if not st.get("call_offer") or st.get("rang_team") or not twilio.ready(self.tenant):
+            return False
+        to = st["call_offer"]                # the number the chat's offer was made for (introduce_owner.call_instead)
+        if not isinstance(to, str):
+            return False
+        self.ending = True                   # like any transfer: nothing to barge over
+        await self.say_line(TRANSFER_HOLD, "handover")
+        if not await self.ring_team({"type": "forward", "to": to}, None):
+            self.ending = False
+            return False
+        return True
 
     # -- timers --
     async def still_allowed(self):
@@ -940,11 +1006,16 @@ def _mark_handover(tenant, conv):
     db.conversations.update_one({"_id": conv["_id"]}, {"$set": {"outcome": "forwarded", "updated_at": db.now()}})
 
 
-def _open_conversation(tenant, conversation_id, visitor_id):
+def _open_conversation(tenant, conversation_id, visitor_id, country=None):
     from ..brain.respond import load_conversation
     conv = load_conversation(tenant, conversation_id, "voice", visitor_id)
+    new_country = country if country and not conv.get("country") else None
+    if new_country:
+        conv["country"] = new_country                      # for a phone number said the way it's dialled at home
     if not db.conversations.find_one({"_id": conv["_id"]}, {"_id": 1}):
         db.conversations.insert_one(conv)
+    elif new_country:
+        db.conversations.update_one({"_id": conv["_id"]}, {"$set": {"country": new_country}})
     return conv
 
 
@@ -996,7 +1067,7 @@ async def _busy(ws, tenant):
 
 @router.websocket("/api/widget/{key}/call")
 async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id: str | None = None,
-                  session: str = ""):
+                  session: str = "", transfer: str = ""):
     global _active
     await ws.accept()
     tenant, error = await run_in_threadpool(_tenant_for_ws, ws, key, session)
@@ -1026,7 +1097,8 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
     _by_tenant[tid] = _by_tenant.get(tid, 0) + 1
     started_at, call, call_id = db.now(), None, None
     try:
-        conv = await run_in_threadpool(_open_conversation, tenant, conversation_id, visitor_id[:100])
+        conv = await run_in_threadpool(_open_conversation, tenant, conversation_id, visitor_id[:100],
+                                       security.client_country(ws))
         call_id = await run_in_threadpool(_start_call_doc, conv, visitor_id[:100], started_at)
         await run_in_threadpool(_silero_session)
         _tts_executor()
@@ -1035,7 +1107,9 @@ async def call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversation_id
         call.recorder = await run_in_threadpool(recording.start, tenant, call_id, "web_call")
         await call.send({"type": "ready", "conversation_id": conv["_id"]})
         tasks = supervise(call, (call.receiver, call.worker, call.watchdog))
-        await call.greet()
+        if not (transfer == "1" and await call.start_transfer()):
+            if not call.done.is_set():
+                await call.greet()
         try:
             await asyncio.wait_for(call.done.wait(), max_s + 60)
         except asyncio.TimeoutError:

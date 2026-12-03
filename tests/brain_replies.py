@@ -73,7 +73,7 @@ FLOWS = {   # whole calls, stage by stage
                          "OK it's 07700 900222", "LS1 1AA", "Flat 2, 8 Mill Road", "Re-pointing the chimney", "Thanks"],
     "pricing, then booking": ["How much is gutter cleaning?", "And for a new roof?", "Is that expensive?",
                               "Can you book me in for gutter cleaning then?", "Sam", "07700 900333", "LS2 7AB", "1 Kirk Lane",
-                              "Just a clean", "No", "Detached", "One", "No", "Afternoons", "A friend", "Yes"],
+                              "No rush", "Detached", "One", "No", "Afternoons", "A friend", "Yes"],
     "area first": ["Do you cover my area?", "LS1 4AB", "Great, can I get a quote?", "Priya", "07700 900444", "Thanks"],
     "anything else": ["How much is gutter cleaning?", "Thanks", "No that's all"],
     "yes to an offer": ["Do you do free quotes?", "Yes please", "Lee", "07700 900555"],

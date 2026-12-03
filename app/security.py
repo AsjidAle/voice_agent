@@ -18,6 +18,7 @@ import hashlib
 import hmac
 import ipaddress
 import os
+import re
 import secrets
 import socket
 import threading
@@ -263,6 +264,14 @@ def _trusted_proxy(ip):
     if a.is_private or a.is_loopback:
         return True
     return any(a in ipaddress.ip_network(n.strip(), strict=False) for n in config.TRUSTED_PROXIES if n.strip())
+
+
+def client_country(request):
+    """The visitor's country ("GB", "IN") from the edge's header (Cloudflare's CF-IPCountry), or None: no header, an
+    unknown location ("XX") or Tor ("T1"). Only a hint for reading a phone number written the way it's dialled at
+    home; nothing is allowed or refused by it."""
+    v = (request.headers.get("cf-ipcountry") or "").strip().upper()
+    return v if re.fullmatch(r"[A-Z]{2}", v) and v not in ("XX", "T1") else None
 
 
 def client_ip(request):

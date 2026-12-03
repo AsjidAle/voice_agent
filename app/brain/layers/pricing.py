@@ -2,14 +2,15 @@
 price or budget outside its range. Asked at any point; part-way through taking details it's answered and the
 details carry on (Wrap-up).
 
-Steps, in run() order: price_outside, price_book_reply. Price facts are answered by the Questions layer's fact step
-through price_fact here.
+Steps, in run() order: price_outside, price_book_reply, our_plans. Price facts are answered by the Questions layer's
+fact step through price_fact here. our_plans is for one business only: our own receptionist on our own website
+(config.SITE_AGENT_KEY), asked what the plans cost.
 """
 import re
 
-from ... import pricing
+from ... import config, pricing
 from ...industry import roofing_guttering as pack
-from .. import forwarding, understand
+from .. import bank, forwarding, understand
 from .common import _AMOUNT, _INCLUDES, _service_in
 
 # "how much to repoint my chimney?", "what do you charge per square metre?": a price for a job (the price book)
@@ -21,11 +22,74 @@ _PRICE_ASK = re.compile(r"\b(how much|what (would|will|does|do|is) (it|you|that|
 _PRICE_NOT = re.compile(r"\b(free (quote|estimate|inspection|survey)s?|call[- ]?out|deposit|finance|instal?ments?|vat\b|"
                         r"pay(ment)? (by|with|in|plan|options?|methods?)|by card|in cash|discounts?|"
                         r"(a|the|your|for) (free )?(quote|estimate|quotes|estimates)\b)", re.I)
+# how they'd pay, not how much: "do you take cash?", "can I pay by card?", "is a bank transfer ok?"
+_PAY_METHOD = (r"(cash|cards?|credit cards?|debit cards?|bank transfers?|bacs|cheques?|paypal|apple pay|google pay|contactless|amex|"
+               r"american express|visa|mastercard|venmo|zelle|direct debit)")
+_PAY_HOW = re.compile(rf"\b(pay|paying|paid|payment|payments)\b.{{0,30}}\b({_PAY_METHOD}|checks?)\b|"
+                      rf"\b{_PAY_METHOD}\b.{{0,30}}\b(pay|paying|payment|payments|accepted|ok|okay|fine)\b|"
+                      rf"\b(accept|take|taking)\s+(a |any |my |personal )?({_PAY_METHOD}|checks?)\b|"
+                      r"\b(how|ways?) (can|do|could|should|to) (i|we) pay\b|\bpayment (methods?|options?|types?)\b|"
+                      r"\bmethods? of payment\b", re.I)
+# spreading the cost: "can I pay in instalments?", "do you do payment plans?", "is there finance?"
+_PAY_SPREAD = re.compile(r"\b(instal?ments?|monthly (payments?|instal?ments?)|pay(ing)? monthly|payment plans?|financ(e|ing)|"
+                         r"spread (the )?(cost|payments?)|pay(ing)? (it )?(off|in stages|in parts|over time|later|bit by bit)|"
+                         r"on credit|credit (terms|agreement)|interest[- ]free|klarna|clearpay|buy now,? pay later)\b", re.I)
+# the quote itself: when it comes, how it's sent, whether someone has to visit first
+_QUOTE_WORD = re.compile(r"\b(quotes?|quotations?|estimates?)\b", re.I)
+_QUOTE_HOW = re.compile(r"\b(how long|how soon|how quick\w*|when (will|would|do|can|should)|takes?|receive|get it|come through|"
+                        r"send|sent|e-?mail\w*|post(ed)?|in writing|written|on paper|how do(es)?|works?|process|need to (visit|come|see)|"
+                        r"visit first|have to (visit|come)|over the phone|by phone|from (photos?|pictures?)|without (a )?visit(ing)?)\b", re.I)
+
+
+def own_answer_key(text):
+    """How they'd pay, spreading the cost, or how a quote works -> the business's own answer for it ("payment",
+    "finance", "quote_process": the industry pack's template keys), else None. The Questions layer gives that answer
+    when no approved answer sits closer (questions.understand_intent): never the price of a job or the deposit."""
+    t = text or ""
+    if len(t) > 160:
+        return None
+    if _PAY_SPREAD.search(t):
+        return "finance"
+    if _PAY_HOW.search(t):
+        return "payment"
+    if _QUOTE_WORD.search(t) and _QUOTE_HOW.search(t) and not _PRICE_ASK.search(t) \
+            and not re.search(r"\b(valid\w*|expir\w*|honou?r\w*|stands?|good for|lasts?|binding|chang\w*|go up)\b", t, re.I):
+        return "quote_process"                          # not "how long is the quote valid?": that isn't in how it works
+    return None
+
+
 _GERUND = {"replace": "replacing", "fix": "fixing", "repair": "repairing", "clean": "cleaning", "fit": "fitting",
            "install": "installing", "remove": "removing", "reseal": "resealing", "repoint": "repointing", "renew": "renewing",
            "paint": "painting", "clear": "clearing", "supply": "supplying", "rebuild": "rebuilding", "re-roof": "re-roofing",
            "reroof": "re-roofing", "unblock": "unblocking", "treat": "treating", "seal": "sealing", "inspect": "inspecting",
            "survey": "surveying", "lay": "laying", "build": "building", "strip": "stripping", "felt": "felting"}
+
+
+# Our own receptionist, asked about our plans: "how much is it?", "what's in Pro?", "do you have a yearly price?"
+_PLAN_ASK = re.compile(r"\b(how much|pric(e|es|ed|ing)|costs?|charges?|fees?|(?<!success )(?<!conversion )(?<!response )(?<!answer )rates?|"
+                       r"plans?|packages?|subscriptions?|tiers?|"
+                       r"(per|a|each) (month|year)|monthly|yearly|annual(ly)?|expensive|cheap(er|est)?|afford(able)?)\b", re.I)
+# the same, without the bare word "plan" ("is there a free plan?" asks about free, not what a plan costs)
+_PLAN_ASK_PRICE = re.compile(r"\b(how much|pric(e|es|ed|ing)|costs?|charges?|fees?|(?<!success )(?<!conversion )(?<!response )(?<!answer )rates?|"
+                             r"expensive|cheap(er|est)?)\b", re.I)
+# what a named plan has, or two plans compared: "what do I get with Pro?", "Starter vs Business", "the difference between…"
+_PLAN_ABOUT = re.compile(r"\b(differen\w+|vs\.?|versus|compar\w+|what do (i|we|you) get|what'?s (in|included|on)|included?|includes|"
+                         r"features?|which (one|plan|is)|better|best|right for|suit\w*|should i|recommend\w*|what (is|does)|tell me about|"
+                         r"more about|limits?|how many)\b", re.I)
+# trying it without paying, and leaving: both in the approved answer to "Is there a contract?"
+_FREE_OR_CANCEL = re.compile(r"\b(free trial|trial( period)?|try (it|this|you|that)( out)?|test (it|this)( out)?|(is|are) (it|this|you|that) "
+                             r"free|free (plan|version|tier|account|option)|free to (use|try|start|set ?up)|for free|cancel\w*|"
+                             r"contracts?|commit\w*|tied in|lock(ed)?[- ]in|minimum (term|period)|notice period)\b", re.I)
+_PLAN_YEARLY = re.compile(r"\b(year(ly)?|annual(ly)?|per year|a year|12 months)\b", re.I)
+_PLAN_WORD = r"\s+(plan|tier|package|option|subscription|version|one)\b"
+# plan names that are also everyday words ("for my business"): only a plan when the word "plan" follows
+_PLAN_COMMON = {"business", "basic", "standard", "team", "free", "plus", "growth", "premium", "starter"}
+_MONEY = {"gbp": "£", "usd": "$", "eur": "€"}
+
+
+def _money(cents, currency):
+    sym = _MONEY.get((currency or "usd").lower(), "")
+    return f"{sym}{cents / 100:,.0f}" if cents % 100 == 0 else f"{sym}{cents / 100:,.2f}"
 
 
 def _num(n, k):
@@ -56,6 +120,15 @@ def price_bounds(text):
     return min(nums[:2]), max(nums[:2])
 
 
+# how much of it a plan allows: "is there a limit on chats?", "how many users can I have?", "we get 500 calls a day"
+_PLAN_LIMITS = re.compile(
+    r"\b(limit(s|ed)?|caps?|capped|allowances?|quota|unlimited|fair use|run out|go over|exceed\w*|overage)\b|"
+    r"\bhow many (chats?|messages?|conversations?|calls?|minutes?|users?|seats?|logins?|staff|team members?|people|visitors?|"
+    r"enquir\w+|leads?)\b|\b\d[\d,]*k? (calls?|chats?|messages?|conversations?|enquir\w+|visitors?|customers?) (a|per|each|every) "
+    r"(day|week|month|hour)\b|\b(high|large|big|heavy) (volume|traffic)\b|\bhandle (that|this|the) (volume|many|much)\b", re.I)
+_PLAN_SEATS = re.compile(r"\b(users?|seats?|logins?|staff|team members?|colleagues?|employees?|people)\b(?!.{0,20}\b(call|chat|message|visit))", re.I)
+
+
 class PricingLayer:
     """Pricing: the steps and handlers of this layer (mixed into respond._Turn)."""
 
@@ -80,6 +153,112 @@ class PricingLayer:
         self.state["offer"] = "quote"
         text = self.fill(entry["answer"])
         return self.fact_reply(text if text.endswith("?") else text + offer, [])
+
+    def our_plans(self):
+        """Our own receptionist on our own website: what the plans cost, from the live price list (the one the pricing
+        section of the page shows, in the visitor's currency), never from memory or the AI. An approved answer that
+        fits the question has already been given by now (bank_answer comes first)."""
+        key = config.SITE_AGENT_KEY
+        t = self.text
+        if not key or self.tenant.get("public_key") != key or len(t) > 240:
+            return None
+        if _FREE_OR_CANCEL.search(t) and not _PLAN_ASK_PRICE.search(t):
+            # "is there a free trial?", "can I cancel any time?": our own approved answer on contracts says both
+            entry = next((e for e in bank._index.get(self.tenant["_id"])[0]
+                          if any(re.search(r"\bcontract\b", q, re.I) for q in e.get("questions") or [])), None)
+            if entry:
+                r = self.bank_reply(entry, 1.0)
+                if not re.search(r"\b(contracts?|commit\w*|tied in|lock(ed)?[- ]in|minimum (term|period)|notice period)\b", t, re.I):
+                    # the answer opens with the "No." to its own question: not the answer to "can I cancel any time?"
+                    rest = re.sub(r"^\s*(no|yes)[.!,]\s+", "", r["text"], flags=re.I)
+                    r["text"] = rest[:1].upper() + rest[1:]
+                return r
+        from ... import site_snapshot
+        from ...billing import plans as billing_plans
+        try:
+            from ... import own_site
+            # in the currency they name ("what's that in pounds?"), else pounds for a visitor in the UK, dollars elsewhere
+            plans, labels = site_snapshot.plans_for(own_site.named_currency(t) or ("gbp" if self.conv.get("country") == "GB" else "usd"))
+        except Exception:      # noqa: BLE001 - no price list to read: the usual handling
+            return None
+        paid = [p for p in plans if not p.get("contact_sales") and (p.get("price") or {}).get("month")]
+        if not paid:
+            return None
+        yearly = bool(_PLAN_YEARLY.search(t))
+
+        def price(p):
+            cur = p.get("currency")
+            if yearly and p["price"].get("year"):
+                return f"{_money(p['price']['year'], cur)} a year"
+            return f"{_money(p['price']['month'], cur)} a month"
+
+        def named(p):
+            m = re.search(rf"\b{re.escape(p['name'])}\b({_PLAN_WORD})?", t, re.I)
+            return bool(m) and (bool(m.group(1)) or p["name"].lower() not in _PLAN_COMMON
+                                or bool(re.search(rf"\b(the|your|on|for)\s+{re.escape(p['name'])}\b(?!\s+(i|we|my|our)\b)", t, re.I)
+                                        and p["name"].lower() != "business"))
+        asked = [p for p in plans if named(p)]
+        mentioned = [p for p in plans if re.search(rf"\b{re.escape(p['name'])}\b", t, re.I)]
+        if len(mentioned) >= 2:                        # "starter vs business", "the difference between Starter and Pro"
+            asked = mentioned
+        if _PLAN_LIMITS.search(t) and not self.state.get("flow"):
+            # "is there a limit on chats?", "we get 500 calls a day, can it handle that?": each plan's allowance
+            lim = lambda p: p.get("limits") or {}                                           # noqa: E731
+            if _PLAN_SEATS.search(t):
+                parts = [f"{p['name']} has {lim(p)['seats']} user" + ("s" if lim(p)["seats"] != 1 else "") for p in paid if lim(p).get("seats")]
+            else:
+                parts = []
+                for p in paid:
+                    has = [f"{lim(p)[k]:,} {w}" for k, w in (("messages_per_month", "messages"), ("call_minutes_per_month", "call minutes"))
+                           if lim(p).get(k)]
+                    if has:
+                        parts.append(f"{p['name']} includes {' and '.join(has)} a month")
+            if parts:
+                self.state["fallbacks"], self.state["offer"] = 0, "quote"
+                text = (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + "."
+                return self.fact_reply(f"Each plan has a monthly allowance: {text} If you need more than that, the team can "
+                                       "work out a plan around your volume. Would you like someone to contact you about it?", ["plans"])
+        if not _PLAN_ASK.search(t) and not (len(mentioned) >= 2 or (asked and _PLAN_ABOUT.search(t))):
+            return None
+        self.state["fallbacks"] = 0
+        if len(asked) == 1 and asked[0].get("contact_sales"):
+            self.state["offer"] = "quote"
+            return self.fact_reply(f"{asked[0]['name']} is priced around your branches and volume, so the team works out a "
+                                   "price with you. Would you like someone to contact you about it?", ["plans"])
+        asked = [p for p in asked if not p.get("contact_sales")]
+
+        def includes(p, most=None):
+            lim, has = p.get("limits") or {}, []
+            if lim.get("messages_per_month"):
+                has.append(f"{lim['messages_per_month']:,} messages a month")
+            if lim.get("call_minutes_per_month"):
+                has.append(f"{lim['call_minutes_per_month']:,} call minutes a month")
+            if lim.get("seats"):
+                has.append(f"{lim['seats']} user" + ("s" if lim["seats"] != 1 else ""))
+            has += [(labels.get(f) or f)[:1].lower() + (labels.get(f) or f)[1:] for f in p.get("features") or []]
+            return has[:most] if most else has
+        if len(asked) == 1:
+            p = asked[0]
+            has = includes(p)
+            other = p["price"].get("month" if yearly else "year")
+            both = f", or {_money(other, p.get('currency'))} a {'month' if yearly else 'year'}" if other else ""
+            text = f"{p['name']} is {price(p)}{both}."
+            if has:
+                text += f" It includes {pack.join_list(has)}."
+            return self.fact_reply(text, ["plans"])
+        if len(asked) == 2 and _PLAN_ABOUT.search(t):   # two plans side by side: the price and what each one has
+            text = " ".join(f"{p['name']} is {price(p)}" + (f", with {pack.join_list(includes(p, 5))}." if includes(p) else ".")
+                            for p in asked)
+            return self.fact_reply(text, ["plans"])
+        show = asked if len(asked) > 1 else paid
+        parts = [f"{p['name']} is {price(p)}" + (f" ({p['tagline'][:1].lower() + p['tagline'][1:]})" if p.get("tagline") else "")
+                 for p in show]
+        text = pack.join_list(parts) + "."
+        if not yearly and len(asked) <= 1:
+            offer = billing_plans.INTRO_OFFER
+            if offer.get("kind") == "percent" and offer.get("value"):
+                text += f" Your first month is {offer['value']}% off."
+        return self.fact_reply(text, ["plans"])
 
     def price_job(self, line):
         """How to say what a price line is for: "replacing slipped tiles", "chimney repointing", "a new roof"."""

@@ -112,6 +112,13 @@ Phone numbers (Twilio, optional; TWILIO_ACCOUNT_SID + TWILIO_AUTH_TOKEN)   app/v
     POST /api/twilio/dial-status   signed <Dial action>: no answer -> voicemail <Record>
     POST /api/twilio/recording     signed <Record action>: voicemail link to the owner
     POST /api/twilio/status        signed status callback: call duration / end on the Calls page
+  A website call put through to the team's phones (app/voice/web_transfer.py): the visitor holds in the browser
+  while the ring plan rings; whoever presses 1 is joined to them live. WS /api/widget/{key}/call?transfer=1 starts
+  a call that goes straight to ringing (the chat's "Call the team" button, after the visitor asked for a person).
+    POST /api/twilio/web-answer    signed: a team member picked up -> who's waiting, "press 1" (<Gather>)
+    POST /api/twilio/web-accept    signed: 1 pressed -> <Connect><Stream> to web-bridge
+    POST /api/twilio/web-leg       signed status callback: that leg ended
+    WS   /api/twilio/web-bridge/{tenant}   the team member's audio, relayed to and from the browser call
     /widget-call.js    window.VoiceAgentCall.start({base, key, visitorId, conversationId, session, container,
                        onEvent}) -> {hangup()};  (WS url carries ?session=) renders the call screen into `container` (shadow DOM)
 Billing (owner only)                                                      app/api/billing.py, app/billing/
@@ -163,6 +170,7 @@ Static
     widget.js <script> attributes: data-agent (public key, required), data-open (start open),
     data-no-ping (don't record an install, used by the demo page)
 """
+import logging
 import os
 from contextlib import asynccontextmanager
 
@@ -193,6 +201,7 @@ from .voice import routes as voice_routes
 from .api import handover as handover_api
 from .api import telephony as telephony_api
 from .voice import twilio as twilio_routes
+from .voice import web_transfer as web_transfer_routes
 
 MEDIA_DIR = config.DATA_DIR / "media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -214,6 +223,11 @@ async def lifespan(_app):
     platform_config.apply_on_start()   # config/platform.json: settings made in the local platform admin
     from .brain import bank
     bank.refresh_reworded()   # pack answers reworded since businesses' banks were filled
+    from . import own_site
+    try:
+        own_site.ensure()     # our own receptionist's answers about the product (app/own_site.py)
+    except Exception:         # noqa: BLE001 - never stops the app starting
+        logging.getLogger(__name__).exception("Couldn't refresh our own receptionist's product answers")
     from . import site_snapshot
     if os.environ.get("DEMO_ENABLED", "1") == "1":   # 0 on web-only hosting: the static site has no live demo
         demo.ensure_in_background()   # the home page's live demo assistant
@@ -262,6 +276,7 @@ app.include_router(accounts_api.router)
 app.include_router(handover_api.router)
 app.include_router(telephony_api.router)
 app.include_router(twilio_routes.router)
+app.include_router(web_transfer_routes.router)
 app.include_router(billing_api.router)
 app.include_router(platform_api.router)
 app.include_router(mail_api.router)
