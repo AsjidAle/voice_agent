@@ -2071,7 +2071,7 @@
   }
 
   // ---------- Answer Bank ----------
-  var answerTab = "suggested";
+  var answerTab = "answers";      // "answers": suggested (waiting for approval, listed first) and approved together; or "hidden"
   function viewAnswerBank() {
     var list = h("div"), tabs = h("div.tabs", { role: "tablist" });
     var addBox = h("div");
@@ -2091,14 +2091,14 @@
     function load() {
       Promise.all(["suggested", "approved", "hidden"].map(function (s) { return api("GET", "/api/admin/answers?status=" + s); }))
         .then(function (res) {
-          var by = { suggested: res[0].answers, approved: res[1].answers, hidden: res[2].answers };
+          var by = { answers: res[0].answers.concat(res[1].answers), hidden: res[2].answers };
           clear(tabs);
-          ["suggested", "approved", "hidden"].forEach(function (s) {
+          ["answers", "hidden"].forEach(function (s) {
             tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(answerTab === s), onclick: function () { answerTab = s; load(); } },
               humanise(s) + " (" + by[s].length + ")"));
           });
           clear(list);
-          if (!by[answerTab].length) list.appendChild(h("p.empty", answerTab === "suggested" ? "Nothing waiting for you." : "No answers here yet."));
+          if (!by[answerTab].length) list.appendChild(h("p.empty", "No answers here yet."));
           by[answerTab].forEach(function (a) { list.appendChild(answerCard(a, load)); });
         }).catch(fail);
     }
@@ -2122,7 +2122,8 @@
         h("div", { style: "min-width:0;flex:1" },
           h("div.qa-q", a.questions[0]),
           a.questions.length > 1 ? h("div.qa-alt", "Also: " + a.questions.slice(1).join(" · ")) : null),
-        h("div.badges", a.approved_by === "profile" && a.status === "approved" ? h("span.badge.ok", { title: "It only repeats facts you set in your profile" }, "Approved from your profile") : null,
+        h("div.badges", a.status === "suggested" ? h("span.badge.warn", "Needs approval") : null,
+          a.approved_by === "profile" && a.status === "approved" ? h("span.badge.ok", { title: "It only repeats facts you set in your profile" }, "Approved from your profile") : null,
           h("span.badge", src), a.intent ? h("span.badge", humanise(a.intent)) : null,
           a.hits ? h("span.badge.ok", a.hits + " uses") : null)));
       card.appendChild(h("p.qa-a", a.answer));
