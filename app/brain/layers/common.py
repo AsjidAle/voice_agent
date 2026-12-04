@@ -276,7 +276,15 @@ def valid_phone(raw, region):
     s, digits = _dialled(raw)
     if s.startswith("+") or digits.startswith("00"):
         d = digits[2:] if not s.startswith("+") else digits
-        return 8 <= len(d) <= 15 and d[0] != "0"
+        if not (8 <= len(d) <= 15 and d[0] != "0"):
+            return False
+        try:                                            # "+92 304 92313": not a number in Pakistan, so asked for again
+            import phonenumbers
+            return phonenumbers.is_valid_number(phonenumbers.parse("+" + d, None))
+        except ImportError:
+            return True
+        except Exception:        # noqa: BLE001 - no such country code
+            return False
     if _abroad(raw, region):
         return True
     if region == "us":                                  # an area code never starts with 0 or 1 ("0412 345 678" is Australian)

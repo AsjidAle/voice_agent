@@ -157,4 +157,29 @@ for text in ("yo", "good day", "heya"):
     r, _c = say(text, tenant=dentist)
     ok(r["path"] == "greeting" and r["text"].startswith("Hi"), f"{text!r} is a hello")
 
+# ---------- a caller's number, heard on a call (from a real call) ----------
+from app.brain.layers.common import valid_phone  # noqa: E402
+
+ok(not valid_phone("+9230492313", "us") and valid_phone("+923141223331", "us") and valid_phone("+61 412 345 678", "uk"),
+   "a number with a country code has to be a real number of that country ('+92 304 92313' is short)")
+r, conv = talk("I'd like a call back", "My name is Astid", "plus nine two three zero four nine two three one three", channel="voice")
+ok(conv["state"].get("pending") == "phone" and "starting with the country code" in r["text"] and "US number" not in r["text"]
+   and "UK number" not in r["text"], f"a short number with a country code is asked for again, not passed on ({r['text'][:60]!r})")
+r, conv = say("plus nine two three one four one double two triple three one", conv, channel="voice")
+ok(conv["state"]["lead"].get("phone") == "+923141223331", f"'double two triple three' is heard as digits ({conv['state']['lead'].get('phone')})")
+r, conv = talk("I'd like a call back", "My name is Sam Jones", "07700 900123", "my gutter is blocked", "LS6 2AB", channel="voice")
+for _ in range(6):
+    if conv["state"].get("done_lead"):
+        break
+    r, conv = say("no", conv, channel="voice")
+if conv["state"].get("done_lead"):
+    job = conv["state"]["done_lead"]["fields"].get("job")
+    r, conv = say("could you please upgrade my number?", conv, channel="voice")
+    ok("right number" in r["text"], f"'upgrade my number' after details are taken asks for the number ({r['text'][:50]!r})")
+    r, conv = say("the one that I give to you", conv, channel="voice")
+    ok(conv["state"]["done_lead"]["fields"].get("job") == job and "added that for the team" not in r["text"],
+       f"what they say next isn't filed as a note for the team ({r['text'][:50]!r})")
+else:
+    ok(False, f"the enquiry was never passed on ({r['text'][:60]!r})")
+
 db._client.drop_database(os.environ["MONGO_DB"])

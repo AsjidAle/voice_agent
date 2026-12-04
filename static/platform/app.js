@@ -658,12 +658,13 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups, recording: viewRecording, "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups,  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
+    if (name === "recording") name = "phone";      // call recording is on the Phone calls page; old links still land there
     var signedIn = !!(token && me);
     document.getElementById("top").hidden = !signedIn;
     document.getElementById("nav").hidden = !signedIn;
@@ -2050,9 +2051,10 @@
    *  for the platform's own use, e.g. a support line on a SIP phone). How each business's calls are handled (ring
    *  plan, missed calls, call backs) is set by the business on its Phone number page. */
   function viewPhoneCalls() {
-    var box = h("div", skForm(3));
-    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box));
+    var box = h("div", skForm(3)), rec = h("div");
+    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box, rec));
     api("GET", "/api/platform/twilio").then(draw).catch(fail);
+    recordingInto(rec);
     function draw(d) {
       clear(box);
       var sid = input("text", d.source === "saved" ? d.account_sid : "", { placeholder: "AC…", autocomplete: "off", spellcheck: false });
@@ -2214,12 +2216,12 @@
         : "All of them are on " + where + ".") : null);
   }
 
-  /** Call recording (app/voice/recording.py): every browser and phone call is recorded (businesses agree to it in the
+  /** Call recording, on the Phone calls page (app/voice/recording.py): every browser and phone call is recorded (businesses agree to it in the
    *  Terms and Privacy Policy at sign-up). Here: the notice Twilio says to phone callers first, and how long to keep them. */
-  function viewRecording() {
-    var box = h("div", skForm(1));
-    main.appendChild(h("div", header("Call recording", "Every browser and phone call is recorded, to investigate problems and refine the assistant."), box));
-    api("GET", "/api/platform/recording").then(draw).catch(fail);
+  function recordingInto(box) {
+    api("GET", "/api/platform/recording").then(draw).catch(function () {
+      clear(box); box.appendChild(h("section.card.stack", h("h2", "Call recording"), h("p.bad-text.small", "Couldn't load the recording settings. Reload the page to try again.")));
+    });
     function draw(d) {
       clear(box);
       var s = d.settings;
@@ -2230,9 +2232,10 @@
         busy(save, api("PUT", "/api/platform/recording", { phone_notice: on.querySelector("input").checked, notice_text: text.value,
           retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Saved"); draw(d2); }));
       } }, "Save");
-      box.appendChild(h("section.card.stack", h("h2", "Phone callers"), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
+      box.appendChild(h("section.card.stack", h("h2", "Call recording"),
+        h("p.muted.small", "Every browser and phone call is recorded, to investigate problems and refine the assistant."), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
         h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded).")));
-      box.appendChild(h("section.card.stack", h("h2", "Keeping them"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
+      box.appendChild(h("section.card.stack", h("h2", "Keeping recordings"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
         d.r2_bucket ? h("p.small.ok-text", "Copied to the private R2 bucket " + d.r2_bucket + (d.r2_waiting ? " (" + d.r2_waiting + " calls waiting for their copy)" : ": all of them") + ".")
           : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
         h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));

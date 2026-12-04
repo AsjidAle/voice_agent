@@ -50,7 +50,7 @@ _MY_NUMBER = re.compile(rf"\bmy (\w+ ){{0,2}}(number|phone|mobile|cell)\b|\b(num
 _THEIR_NUMBER = re.compile(r"\b(do|have|did) you (have|got)\s+(an?|any|another|some)\b.{0,25}\b(number|phone|line)\b|"
                            r"\b(emergency|out of hours|24 ?hour|office|contact|direct|free ?phone|whatsapp) (phone |telephone )?(number|line)\b", re.I)
 _WRONG = re.compile(r"\b(wrong|incorrect|mistake|mistaken|not (right|correct|it|my number)|isn'?t (right|correct|it|my number)|"
-                    r"that'?s not|(update|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
+                    r"that'?s not|(update|upgrade|change|fix|correct) (it|that|my)|re-?enter)\b", re.I)
 # "no" right after we read their number out means it's wrong; "no, that's all thanks", "no thanks", "no I'm fine" end
 # the conversation and say nothing about the number
 _NO_TO_NUMBER = re.compile(r"^\s*(no|nope|nah)\b(?![\s,.!]*(thanks?|thank you|ta|cheers|that'?s (all|it|everything|fine|ok|okay|great|"
@@ -194,6 +194,9 @@ def _take_pending(key, text, st, region):
     if key == "phone":
         if 7 <= len(re.sub(r"\D", "", t)) <= 15:        # a number, but not one from here: most often another country's
             home = "US" if region == "us" else "UK"
+            if re.search(r"(^|\s)(\+|00)\s?[1-9]", t):   # they did give a country code: the rest wasn't a whole number
+                return False, ("Sorry, I don't think I got the whole number: it looks a digit or two short. Could you give "
+                               "it once more, starting with the country code?")
             return False, (f"Sorry, that doesn't look like a full {home} number. If it's from another country, "
                            f"please include the country code, like {country_code_example(region)}.")
         return False, "Sorry, that doesn't look like a full phone number."
@@ -385,6 +388,7 @@ class WrapUpLayer:
         in_flow = st.get("flow") == "qualify"
         pending = st.get("pending") if in_flow else None
         read_back = st.pop("read_back", None)            # we read their number out last turn
+        awaited = st.pop("number_awaited", None)         # we asked for their number again last turn (details already taken)
         have = lead.get("phone") not in (None, "not given", "not sure")
         found = _details_in(t, self.region, self.own).get("phone")
         if not found and (_ours_in(t, self.own, self.region) == "phone" or _THEIR_NUMBER.search(t)):
@@ -394,7 +398,7 @@ class WrapUpLayer:
         digits = len(re.sub(r"\D", "", t))
         mine = bool(_MY_NUMBER.search(t))
         wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO_TO_NUMBER.match(t)) and not understand.goodbye(t))
-        about = mine or read_back == "phone" or pending == "phone" or re.search(r"\b(number|phone|mobile)\b", t, re.I)
+        about = mine or awaited or read_back == "phone" or pending == "phone" or re.search(r"\b(number|phone|mobile)\b", t, re.I)
         intl = "UK" if self.region == "uk" else "US"
         again = f" {self.question(pending)}" if pending and pending != "phone" else ""
         voice = self.kind == "voice"
@@ -405,8 +409,13 @@ class WrapUpLayer:
                 lead.pop(k, None)
             if in_flow:
                 st["pending"], st["retries"] = "phone", 0
+            else:
+                st["number_awaited"] = (awaited or 0) + 1   # what they say next is the number, not a note for the team
             st["phone_asks"] = st.get("phone_asks", 0) + 1
             if st["phone_asks"] > 1:                    # don't read the same instructions out again
+                if "didn't catch" in lead_in:           # they did say a number: say it wasn't all heard
+                    return _reply(f"{lead_in} Could you say it again, one digit at a time?" if voice
+                                  else f"{lead_in} Could you type it again?", "flow")
                 return _reply("Go ahead, I'm listening. Just the digits, one at a time." if voice else "Go ahead.", "flow")
             how = "say it digit by digit" if voice else "type it in"
             return _reply(f"{lead_in} Please {how}, starting with the country code if it isn't a {intl} number.", "flow")
@@ -430,6 +439,9 @@ class WrapUpLayer:
             return None
         if wrong and about:
             return ask("Sorry about that. What's the right number?")
+        if awaited and awaited < 3 and not in_flow and not _QUESTION.search(t) and not understand.goodbye(t) \
+                and len(t.split()) <= 12:
+            return ask("Sure, go ahead. What's your number?")   # "the one I gave you", "ok here it is": still waiting for it
         if _READ_BACK.search(t) and (mine or re.search(r"\b(number|phone|mobile)\b", t, re.I)) and \
                 (mine or re.search(rf"\byou\b.{{0,12}}\b{_SAID}\b", t, re.I)):
             if have:

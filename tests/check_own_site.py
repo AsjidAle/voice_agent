@@ -23,7 +23,8 @@ CASES = {
     "which_parts": ["can I use just the chat", "can I use just the calling agent", "do I have to use both"],
     "doubts": ["I don't trust AI", "my customers hate bots", "will it annoy my customers", "sounds too good to be true"],
     "replace_staff": ["will it replace my staff", "will it replace my receptionist", "do I still need a receptionist"],
-    "how_it_works": ["how does it work", "how does Reyoz work", "tell me more about it", "how this thing working", "send me detail",
+    "how_it_works": ["what do you sell", "Tell me what do you sell?", "what do you offer", "what are your services", "what do you guys do",
+                     "how does it work", "how does Reyoz work", "tell me more about it", "how this thing working", "send me detail",
                      "sir i want to know about ur services"],
     "discounts": ["any discount?", "student discount?", "do you have a promo code", "any discount for pakistan"],
     "who_for": ["does it work for a dental clinic", "is this suitable for a small law firm", "I run a salon, would this help me",
@@ -31,7 +32,7 @@ CASES = {
                 "would it work for my business", "will this work", "we're a travel agency in Doha. can we use Reyoz?", "we're too small for this",
                 "I'm a sole trader", "does it work for ecommerce", "does it work for real estate agents",
                 "I own a pool cleaning service in Nairobi and miss a lot of calls. Can this help?"],
-    "countries": ["Is Reyoz available in Kenya", "can I use it in Pakistan", "do you work internationally", "is it available worldwide",
+    "countries": ["Do you cover my area?", "Is Reyoz available in Kenya", "can I use it in Pakistan", "do you work internationally", "is it available worldwide",
                   "can I sign up from Germany", "we're based in Dubai, can we use it", "do you support businesses in Australia",
                   "is this only for the UK"],
     "phone_numbers": ["can I get a phone number in Spain", "can I keep my existing number", "how do I connect my phone number",
@@ -380,5 +381,28 @@ for text, start in (("is this British Gas", "No, this is Brightside Dental"), ("
                     ("is this customer service for Sky", "No, this is Brightside Dental"), ("is this Brightside", "Yes, this is Brightside Dental")):
     r, _c = say(text, tenant=other)
     ok(r["text"].startswith(start), f"{text!r} -> {r['text'][:45]!r}")
+
+# ---- our own business filed as a roofer (as it was in production): still our own receptionist, never a roofer's
+from app import business_categories  # noqa: E402
+from app.api.widget import quick_replies  # noqa: E402
+
+db.tenants.update_one({"_id": ours["_id"]}, {"$set": {"category": "roofing"}})
+filed = db.tenants.find_one({"_id": ours["_id"]})
+ok(not business_categories.is_roofing(filed) and business_categories.is_roofing({"category": "roofing"}),
+   "our own business is never treated as a roofer, whatever category it's filed under")
+ok(quick_replies(filed) == [f"What does {config.BRAND_NAME} do?", "How much does it cost?", "Book a demo", "Talk to someone"],
+   f"the widget on our own website suggests questions about the product ({quick_replies(filed)})")
+for text in quick_replies(filed)[:2] + ["What plans do you offer?", "what plans are there", "which plans do you have"]:
+    r, _c = say(text, tenant=filed)
+    ok(r["path"] != "fallback" and ("$" in r["text"] or "writes your business profile" in r["text"]),
+       f"{text!r} is answered ({r['path']}: {r['text'][:45]!r})")
+r, _c = say("How are you?", tenant=filed)
+ok("roof" not in r["text"].lower() and "gutter" not in r["text"].lower(), f"small talk never mentions roofs ({r['text'][:50]!r})")
+for text in ("I have a leak", "Gutter cleaning", "my roof is leaking"):
+    r, conv = say(text, tenant=filed)
+    ok(r["text"].startswith("That's not something I can help with here") and not conv["state"].get("flow"),
+       f"{text!r} on our own website: told where they are ({r['text'][:45]!r})")
+ok(own_site.topic("could you please upgrade my number") is None and own_site.topic("how do I upgrade") == "change_plan",
+   "'upgrade my number' isn't a question about changing plan")
 
 db._client.drop_database(os.environ["MONGO_DB"])

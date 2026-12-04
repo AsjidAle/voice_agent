@@ -355,7 +355,9 @@ class QuestionsLayer:
             if wrong:
                 return self._done(_reply(wrong, "fact", sources=["own_site.wrong_place"]))
         if not entry and own_site.price_asked(t):
-            return None                                 # "pricing for my company": the live price list (our_plans)
+            # "pricing for my company", "what plans do you offer?": the live price list, before a product answer
+            # that merely shares its words is picked
+            return (self.our_plans() if not pending and not st.get("flow") else None) or None
         if not entry and not (_asks_about_us(t, name) or own_site.about_here(t) or identity.match_all(t, name)):
             # by the closest product answer, unless it's about us in our own words ("what is Reyoz?": about_us_reply),
             # this conversation ("is this call recorded?") or the assistant itself ("are you a bot?")

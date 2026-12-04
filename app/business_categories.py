@@ -17,6 +17,7 @@ MAX_QUESTIONS = 6
 QUESTION_CHARS = 60
 NAME_CHARS = 40
 
+OURS = "ours"                # our own business on our own platform (app/own_site.py): never a roofer
 ROOFING = "roofing"          # the category the roofing and guttering pack belongs to (keys never change)
 
 DEFAULT_ITEMS = [
@@ -40,6 +41,9 @@ def all_categories():
 
 def for_tenant(tenant):
     """The business's category (the default one when it has none, or its own was removed)."""
+    from . import own_site
+    if own_site.is_ours(tenant):     # our own receptionist on our own website: about the product, whatever it's filed under
+        return {"key": OURS, "name": "Our own website", "questions": own_site.quick_replies()}
     d = _doc()
     key = (tenant or {}).get("category")
     return next((i for i in d["items"] if i["key"] == key), None) or next(i for i in d["items"] if i["key"] == d["default"])

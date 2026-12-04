@@ -23,6 +23,12 @@ import re
 from . import config
 
 PREFIX = "own_"
+# the questions the widget suggests on our own website (a business's own come from its category)
+QUICK_REPLIES = ["What does {brand} do?", "How much does it cost?", "Book a demo", "Talk to someone"]
+
+
+def quick_replies():
+    return [q.replace("{brand}", config.BRAND_NAME or "Reyoz") for q in QUICK_REPLIES]
 
 
 def is_ours(tenant):
@@ -743,6 +749,11 @@ _HOW_IT_WORKS = re.compile(
     rf"^\W*(so |ok |okay |and |but )?(how|what)\b.{{0,8}}\b(does|do|is|did)\s+{_IT}\s+(actually |really |even )?(work|works|do|does)\b\W*$|"
     rf"^\W*(so |ok |okay )?how\s+{_IT}\s+(thing\s+)?(work|works|working)\W*$|\bhow (it|this) (all )?works\b|"
     rf"\b(tell|know|learn|hear|explain)\b.{{0,12}}\b(more )?about (it|this|reyoz|(your|ur) (service|services|product|ai|assistant|bot|software))\b|"
+    rf"\bwhat (exactly |is it |all )?(do|does|can)\s+(you|u|ya|y'?all|reyoz|this|it)( guys| people| all)?( actually| really| even)?\s+"
+    rf"(sell|offer|provide|make|have to offer)\b(?! (for|about|with|if|when|to)\b)\W*$|"
+    rf"\bwhat (do|does) (you|u|ya|y'?all) (guys|people|all|lot) do\b|"
+    rf"\bwhat (are|r) (your|ur|the) (services|products|offerings?)\b|\bwhat (services|products) (do|does) (you|u|reyoz)\b|"
+    rf"\bwhat (is|'?s) (it|that) (you|u) (do|sell|offer)\b|"
     rf"^\W*(tell me more|more info\w*|more details?|details? (please|pls|plz))\W*$|\bwhat (is|'?s) (reyoz|this (thing|service|product))\b\W*$|"
     rf"^\W*(pls |plz |please |kindly |can you |could you )?(send|share|give) (me )?(the |more |some )?(details?|info\w*)\W*(please|pls|plz)?\W*$", re.I)
 _WHO_FOR = re.compile(
@@ -871,7 +882,8 @@ _TOPICS = [
     ("honest_ai", lambda t: _HONEST.search(t) and re.search(rf"\b{_IT}\b|\bcustomers?\b|\bcallers?\b|\bpeople\b", t, re.I)),
     ("refund", lambda t: _REFUND.search(t) and not _SHOP_ORDER.search(t)),
     ("pause", lambda t: _PAUSE.search(t)),
-    ("change_plan", lambda t: _CHANGE_PLAN.search(t)),
+    ("change_plan", lambda t: _CHANGE_PLAN.search(t)
+     and not re.search(r"\b(my|the|that) (phone |cell |mobile |contact )?(number|details|email|name|address)\b", t, re.I)),
     ("cancel", lambda t: _CANCEL.search(t) and not _CANCEL_HERE.search(t)),
     ("free_trial", lambda t: _FREE.search(t)),
     ("setup_fee", lambda t: _SETUP_FEE.search(t)),
@@ -911,7 +923,8 @@ _TOPICS = [
     ("outbound", lambda t: _OUTBOUND.search(t)),
     ("phone_numbers", lambda t: _PHONE_HOW.search(t) or (_PLACE.search(t) and _PHONE_WORD.search(t))),
     ("languages", lambda t: _LANGUAGE.search(t)),
-    ("countries", lambda t: (_PLACE.search(t) and _PLACE_ASK.search(t)) or _SELF_PLACE.search(t)),
+    ("countries", lambda t: (_PLACE.search(t) and _PLACE_ASK.search(t)) or _SELF_PLACE.search(t)
+     or re.search(r"\b(cover|serve|available in|work in|operate in) (my|our) (area|country|region|city|town|state)\b", t, re.I)),
     ("recording", lambda t: _RECORDING.search(t) and not _THIS_CHAT.search(t)),
     ("team", lambda t: _TEAM.search(t)),
     ("customise", lambda t: _CUSTOMISE.search(t)),
@@ -984,6 +997,8 @@ _WRONG_PLACE = re.compile(
     r"reminders?|requests?))|"
     r"\b(fix|repair|mend|service|unlock|replace)\b.{0,10}\bmy (laptop|computer|pc|phone|iphone|screen|car|van|roof|boiler|tv|"
     r"washing machine|fridge|sink|toilet|window|door|bike|watch|tablet)\b|"
+    r"\b(i have|i'?ve got|we have|we'?ve got|there'?s|got) (a |an )?(roof |water |bad |small |big )?leak\b|"
+    r"\b(my|our|the) (roof|ceiling|gutters?|guttering|chimney) (is|are|has|have|needs?) \w+|^\W*(gutter|roof) (cleaning|repairs?|leak)\W*$|"
     r"\b(balance (check|enquiry|inquiry|code)|check (my )?balance|recharge|top[- ]?up|sim card|data (bundle|package)|ussd|"
     r"mobile credit|airtime)\b|"
     r"\b(apply|application|how to apply|requirements?|eligib\w+)\b.{0,25}\b(visa|passport|loan|mortgage|credit card|scholarship|"
@@ -1030,8 +1045,15 @@ def wrong_place(text):
     return None
 
 
+_PLANS_ASKED = re.compile(r"\b(what|which)( are| kind of| sort of)?( the| your)? (pricing )?(plans|packages|tiers|subscriptions)\b|"
+                          r"\b(your|the|available|different) (pricing )?(plans|packages|tiers)\b\W*$|"
+                          r"\b(plans|packages|tiers) (do|have|are) (you|there|available)\b|"
+                          r"^\W*(the |your )?(pricing )?(plans|packages)( please| pls)?\W*$", re.I)
+
+
 def price_asked(text):
-    return bool(_PRICE_ASKED.search(text or ""))
+    """'How much is it?', 'what plans do you offer?': the live price list answers (pricing.py our_plans)."""
+    return bool(_PRICE_ASKED.search(text or "") or _PLANS_ASKED.search(text or ""))
 
 
 def about_here(text):
