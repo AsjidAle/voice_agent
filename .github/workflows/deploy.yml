@@ -3,8 +3,10 @@
 #   ref: blank = the latest main; or a commit or tag on main (an older one is a rollback)
 #
 # Only the GitHub users in the DEPLOYERS repository variable can run it (default: AsjidAle), only from main, after
-# typing "deploy production" and saying why. The CI checks run first. Then the job joins the private Tailscale network
-# for this run only (GitHub proves the repository and environment to Tailscale: no Tailscale secret is stored here)
+# typing "deploy production" and saying why. No checks run here (to save Actions minutes: one short job, about a
+# minute): scripts/check.sh is run on the developer's machine before every push (docs/before-you-push.md), the image
+# installs the versions those checks passed with (constraints.txt), and the server goes back to the release before
+# if the new one isn't healthy. The job joins the private Tailscale network for this run only (GitHub proves the repository and environment to Tailscale: no Tailscale secret is stored here)
 # and asks the server, over SSH, to deploy one commit. The server's `deploy` login can do nothing else: the server
 # fetches that commit from GitHub itself, checks it's on main, and deploy/aws/server-deploy.sh switches to it (going
 # back to the release before if the app isn't healthy). SSH isn't open to the internet for this; no cloud keys are
@@ -44,10 +46,15 @@ env:
   SITE: https://reyoz.com
 
 jobs:
-  allowed:
+  deploy:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      id-token: write          # proves this repository and environment to Tailscale
     steps:
-      - name: who, from where, why
+      - name: who, from where, why (in the job that holds the secrets, so a re-run by someone else is refused too)
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
@@ -64,37 +71,6 @@ jobs:
           grep -qixF -- "${TRIGGERING_ACTOR}" <<< "${list}" || fail "${TRIGGERING_ACTOR} may not deploy production"
           [ "${CONFIRM}" = "deploy production" ] || fail "confirm must be exactly: deploy production"
           [ "${#REASON}" -ge 3 ] || fail "say why in reason"
-
-  checks:
-    needs: allowed
-    uses: ./.github/workflows/ci.yml
-    permissions:
-      contents: read
-
-  deploy:
-    needs: [allowed, checks]
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    environment: production
-    permissions:
-      contents: read
-      id-token: write          # proves this repository and environment to Tailscale
-    steps:
-      - name: who (again, in the job that holds the secrets, so a re-run by someone else is refused too)
-        env:
-          ACTOR: ${{ github.actor }}
-          TRIGGERING_ACTOR: ${{ github.triggering_actor }}
-          DEPLOYERS: ${{ vars.DEPLOYERS || 'AsjidAle' }}
-          REF: ${{ github.ref }}
-          CONFIRM: ${{ inputs.confirm }}
-        run: |
-          set -euo pipefail
-          fail() { echo "::error::$1"; exit 1; }
-          [ "${REF}" = refs/heads/main ] || fail "run this from main"
-          list="$(tr ', ' '\n' <<< "${DEPLOYERS}" | sed '/^$/d')"
-          grep -qixF -- "${ACTOR}" <<< "${list}" || fail "${ACTOR} may not deploy production"
-          grep -qixF -- "${TRIGGERING_ACTOR}" <<< "${list}" || fail "${TRIGGERING_ACTOR} may not deploy production"
-          [ "${CONFIRM}" = "deploy production" ] || fail "confirm must be exactly: deploy production"
           [[ "${TRIGGERING_ACTOR}" =~ ^[A-Za-z0-9-]+$ ]] || fail "unexpected user name"
 
       - uses: actions/checkout@v4

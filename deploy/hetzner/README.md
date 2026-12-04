@@ -14,7 +14,8 @@ are shared, only creating the server differs ([provision.sh](provision.sh)).
 | Fallback | Render (suspended) + Atlas: resume Render, point both records at `reyoz-app.onrender.com` |
 
 ## Deploy (the normal way): GitHub → Actions → deploy → Run workflow
-Leave `ref` blank for the latest `main`, say why, type `deploy production`. The CI checks run first. Then the job
+Leave `ref` blank for the latest `main`, say why, type `deploy production`. No checks run on GitHub (to save Actions
+minutes): run `scripts/check.sh` before pushing ([docs/before-you-push.md](../../docs/before-you-push.md)). The job
 joins the private Tailscale network for that run only and asks the server to deploy the commit. **Roll back:** the same
 workflow with `ref` set to an earlier commit on `main`.
 

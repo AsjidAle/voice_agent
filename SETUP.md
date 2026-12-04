@@ -86,7 +86,7 @@ All later commands run from this `voice-agent` folder.
 
 ```bash
 uv venv --python 3.11 .venv
-uv pip install --python .venv/bin/python -r pyproject.toml
+uv pip install --python .venv/bin/python -r pyproject.toml -c constraints.txt    # constraints.txt: the tested versions, as on the server
 ```
 
 **Optional:** to add an inaudible watermark to cloned-voice audio, also run the next command. It installs CPU-only torch, about 1 GB.
@@ -200,6 +200,11 @@ tail -n 20 app.log                   # no tracebacks
 
 Then open http://localhost:3200/ in a browser, click the chat bubble and ask "Do you do free quotes?". You should get an answer within a second or two.
 
+## Before you push
+
+Run `scripts/check.sh` and push only when it ends with "All checks passed". GitHub runs no checks on a push or a deploy,
+so this is the gate: see [docs/before-you-push.md](docs/before-you-push.md).
+
 ## Stopping and starting again
 
 ```bash
@@ -213,7 +218,7 @@ nohup .venv/bin/uvicorn app.main:app --port 3200 --env-file .env > app.log 2>&1 
 
 ```bash
 git pull
-uv pip install --python .venv/bin/python -r pyproject.toml
+uv pip install --python .venv/bin/python -r pyproject.toml -c constraints.txt    # constraints.txt: the tested versions, as on the server
 scripts/download_models.sh            # only fetches what's missing
 # then restart the app (see above)
 ```

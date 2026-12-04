@@ -1,4 +1,5 @@
 # Generated from pyproject.toml for hosts that install with pip (Render). Keep in step with it.
+# Install with the tested versions: pip install -r requirements.txt -c constraints.txt
 fastapi>=0.115
 # fastapi 0.165 calls opentelemetry's get_logger in a way 1.46.0 no longer accepts: every request fails.
 opentelemetry-api>=1.44,<1.46

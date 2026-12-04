@@ -257,5 +257,18 @@ async def offer_checks():
     ok(not await p2.start_transfer() and len(rang) == 1, "and the team isn't rung a second time in that conversation")
     web_transfer.ring = real
 
+    # a transfer that can't be made at all (nobody to ring, or the dial failed), and no name or number taken yet
+    cold = new_conversation(t, "voice", "v-cold")
+    db.conversations.insert_one(dict(cold))
+    p = Probe(cold, "failed")
+    web_transfer.ring = fake_ring
+    await p.forward({"type": "forward", "to": None, "reason": "Asked for a person"}, None)
+    web_transfer.ring = real
+    said = " ".join(p.said)
+    ok(p.ended is None and not p.ending and "call" in said.lower() and "name" in said.lower()
+       and "passed your details" not in said and (p.conv.get("state") or {}).get("flow") == "qualify",
+       f"a transfer that can't be made: the call carries on and asks for the caller's details, never \"I've passed your "
+       f"details on\" and goodbye ({p.said})")
+
 asyncio.run(offer_checks())
 db._client.drop_database("va_test_web_transfer")

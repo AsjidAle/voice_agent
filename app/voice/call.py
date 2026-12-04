@@ -884,9 +884,32 @@ class Call:
             self.speaking_turn = False
             return await self.end("forwarded")
         await run_in_threadpool(phone.execute_forward, self.tenant, self.conv, action)
-        await self.say_fixed("callback", turn)
         self.speaking_turn = False
-        await self.end("forwarded")
+        # Nobody can be put on the line. Never "someone will call you back" and goodbye to a caller whose name and
+        # number we don't have: say so, promise the call back and take the details, on the same call.
+        try:
+            await self.back_for_details()
+        except Exception as e:      # noqa: BLE001 - the brain couldn't carry on: the old closing line, then end
+            print(f"[call:{self.conv['_id']}] couldn't carry on after a failed transfer: {e!r}")
+            await self.say_fixed("callback", turn)
+            await self.end("forwarded")
+
+    async def back_for_details(self):
+        """The team couldn't be put on the line: the assistant is back, promises a call back and asks for the details
+        it doesn't have yet (app/brain/respond.py resume_after_no_answer). The call carries on."""
+        from . import twilio
+        from ..brain import forwarding
+        from ..brain.respond import resume_after_no_answer
+        promise = await run_in_threadpool(forwarding.callback_promise, self.tenant, None, twilio.flow(self.tenant))
+        text = await run_in_threadpool(resume_after_no_answer, self.tenant, self.conv, promise)
+        self.ending = False              # the assistant is listening again, on the same call
+        if self.segmenter is not None:
+            self.segmenter.reset()
+        self.last_activity, self.checks = time.monotonic(), 0
+        await self.send({"type": "agent", "text": text, "path": "flow", "actions": []})
+        parts = [x for x in tts._SENTENCE.split(text) if x.strip()]
+        for i, sentence in enumerate(parts):
+            await self.play(await self.audio_url(sentence), None, last=i == len(parts) - 1)
 
     async def ring_team(self, action, turn):
         """Hold the visitor and ring the team's phones (app/voice/web_transfer.py). -> True when that dealt with the
@@ -906,19 +929,8 @@ class Call:
         if result == "connected":
             await self.end("forwarded")
         elif result == "no_answer" and not self.done.is_set():
-            from ..brain import forwarding
-            from ..brain.respond import resume_after_no_answer
             await self.send({"type": "hold", "status": "no_answer"})
-            promise = await run_in_threadpool(forwarding.callback_promise, self.tenant, None, twilio.flow(self.tenant))
-            text = await run_in_threadpool(resume_after_no_answer, self.tenant, self.conv, promise)
-            self.ending = False              # the assistant is listening again, on the same call
-            if self.segmenter is not None:
-                self.segmenter.reset()
-            self.last_activity, self.checks = time.monotonic(), 0
-            await self.send({"type": "agent", "text": text, "path": "flow", "actions": []})
-            parts = [x for x in tts._SENTENCE.split(text) if x.strip()]
-            for i, sentence in enumerate(parts):
-                await self.play(await self.audio_url(sentence), None, last=i == len(parts) - 1)
+            await self.back_for_details()
         return True
 
     async def start_transfer(self):
