@@ -2065,6 +2065,15 @@
       var status = d.configured
         ? h("span.status-pill.ok", d.source === "saved" ? "Connected" + (d.account_name ? ": " + d.account_name : "") : "Using the server's .env keys")
         : h("span.status-pill.muted", "Not connected");
+      var hook = function (label, url) {
+        return field(label, h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
+      };
+      // the addresses Twilio calls, under the account they belong to (once it's connected)
+      var hooks = d.configured ? h("div.stack", { style: "border-top:1px solid var(--line);padding-top:16px;margin-top:4px" },
+        h("h3", { style: "margin:0" }, "Webhooks"),
+        h("p.muted.small", { style: "margin:0" }, "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
+        hook("A call comes in (HTTP POST)", d.webhook_url),
+        hook("Call status changes", d.status_callback_url)) : null;
       box.appendChild(h("form.card.stack", { onsubmit: function (e) {
         e.preventDefault();
         busy(save, api("PUT", "/api/platform/twilio", { account_sid: sid.value.trim(), auth_token: tok.value.trim() }).then(function (d2) {
@@ -2076,15 +2085,9 @@
         h("div.row.end",
           d.source === "saved" ? h("button.btn", { type: "button", onclick: function (e) {
             busy(e.currentTarget, api("PUT", "/api/platform/twilio", { account_sid: "", auth_token: "" }).then(function (d2) { toast("Removed"); draw(d2); }));
-          } }, "Remove") : null, save)));
+          } }, "Remove") : null, save),
+        hooks));
       if (!d.configured) return;
-      var hook = function (label, url) {
-        return field(label, h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
-      };
-      box.appendChild(h("section.card.stack", h("h2", "Webhooks"),
-        h("p.muted.small", "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
-        hook("A call comes in (HTTP POST)", d.webhook_url),
-        hook("Call status changes", d.status_callback_url)));
       var nums = d.numbers;
       var count = function (f) { return (nums || []).filter(f).length; };
       var withBiz = count(function (n) { return n.business; }), kept = count(function (n) { return !n.business && n.kept; });
@@ -2249,16 +2252,17 @@
       var keep = input("number", s.retention_days, { min: 0, max: 3650 });
       var save = h("button.btn.primary", { type: "button", onclick: function () {
         busy(save, api("PUT", "/api/platform/recording", { phone_notice: on.querySelector("input").checked, notice_text: text.value,
-          retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Saved"); draw(d2); }));
-      } }, "Save");
+          retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Recording settings saved"); draw(d2); }));
+      } }, "Save recording settings");
       box.appendChild(h("section.card.stack", h("h2", "Call recording"),
         h("p.muted.small", "Every browser and phone call is recorded, to investigate problems and refine the assistant."), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
-        h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded).")));
-      box.appendChild(h("section.card.stack", h("h2", "Keeping recordings"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
+        h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded)."),
+        h("div.stack", { style: "border-top:1px solid var(--line);padding-top:16px;margin-top:4px" },
+          h("h3", { style: "margin:0" }, "Keeping recordings"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
         d.r2_bucket ? h("p.small.ok-text", "Copied to the private R2 bucket " + d.r2_bucket + (d.r2_waiting ? " (" + d.r2_waiting + " calls waiting for their copy)" : ": all of them") + ".")
           : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
-        h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
-      box.appendChild(h("div.row", save));
+        h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")),
+        h("div.row.end", save)));
     }
   }
 
