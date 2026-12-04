@@ -1,8 +1,10 @@
 """Reyoz's HTML emails. Each important email has its own design (sign-up code, password reset, new lead, a customer
 asking for a person, a discount code); anything else is laid out from its plain text by `render()`.
 
-Every email is built the same way: the navy Reyoz header with the email's label, a white card with a headline, the
-email's own content, and a footer that says why the reader is getting it. The plain text is always sent too.
+Every email is built the same way: the Reyoz logo centred on a light grey page, a white card (a picture on top, the
+email's label, a headline, the email's own content with links in the brand's blue), and a centred footer that says why
+the reader is getting it, with the copyright line and links. The plain text is always sent too. The platform admin's
+email designer has the same design (app/mailer.py, header "plain", and the saved "Reyoz notice" template).
 
 Email clients ignore <style> blocks and SVG, so everything is tables, inline styles and a PNG logo, with system fonts."""
 import html
@@ -13,7 +15,8 @@ from . import config
 
 # the site's colours (app/api/landing.py)
 NAVY, NAVY2, BLUE, BLUE_DK = "#0a1129", "#111b3a", "#2563eb", "#1d4ed8"
-INK, INK2, MUTED, LINE, PAGE = "#0b1220", "#3d4657", "#6b7385", "#e6eaf1", "#f2f4f8"
+INK, INK2, MUTED, LINE, PAGE = "#0b1220", "#3d4657", "#6b7385", "#e6eaf1", "#f4f5f7"
+RADIUS = 4            # the card's corners
 FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace"
 
@@ -34,7 +37,7 @@ def _p(text, size=16, color=INK2, margin="0 0 18px", raw=False):
 
 
 def _h1(text):
-    return (f'<h1 style="margin:0 0 14px;font:700 26px/1.25 {FONT};letter-spacing:-.4px;color:{INK}">{e(text)}</h1>')
+    return (f'<h1 style="margin:0 0 16px;font:700 24px/1.3 {FONT};letter-spacing:-.3px;color:{INK}">{e(text)}</h1>')
 
 
 def _button(label, url, secondary=False):
@@ -99,37 +102,62 @@ def _linkify(text):
 
 # ---------- the frame ----------
 
-def layout(label, preheader, inner, reason):
-    """The whole email around `inner`: header with `label`, the card, and the footer with `reason`."""
+HERO_W = 200          # the picture at the top of the card, as shown (the file is twice that, for sharp screens)
+
+
+def hero_url():
+    return f"{site()}/site/email-hero.png"
+
+
+def logo_row(font=FONT):
+    """The Reyoz mark and name, centred above the card."""
+    s, brand = site(), e(config.BRAND_NAME or "Reyoz")
+    return (f'<a href="{e(s)}" style="text-decoration:none"><img src="{e(s)}/site/favicon-192.png" width="32" height="32" alt="" '
+            f'style="display:inline-block;vertical-align:middle;border:0;border-radius:8px"><span style="display:inline-block;'
+            f'vertical-align:middle;margin-left:10px;font:700 21px/1 {font};letter-spacing:-.3px;color:{INK}">{brand}</span></a>')
+
+
+def hero_html():
+    return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" '
+            f'style="padding:0 0 26px"><img src="{e(hero_url())}" width="{HERO_W}" alt="" style="display:block;width:{HERO_W}px;'
+            f'max-width:60%;height:auto;border:0"></td></tr></table>')
+
+
+def legal_lines():
+    """'Copyright © 2026 Reyoz' and the registered address, for the foot of every email."""
+    from datetime import datetime, timezone
+    entity, address = e(config.LEGAL_ENTITY or config.BRAND_NAME or ""), e(config.LEGAL_ADDRESS or "")
+    return f"Copyright &copy; {datetime.now(timezone.utc).year} {entity}." + (f"<br>{address}" if address else "")
+
+
+def layout(label, preheader, inner, reason, hero=True):
+    """The whole email around `inner`: the logo, a white card (a picture on top unless `hero` is off, then the
+    email's `label` and its content) on a light grey page, and a centred footer with `reason`."""
     s, brand = site(), e(config.BRAND_NAME or "Reyoz")
     support = e(config.SUPPORT_EMAIL or "")
-    entity, address = e(config.LEGAL_ENTITY or config.BRAND_NAME or ""), e(config.LEGAL_ADDRESS or "")
+    link = f"color:{MUTED};text-decoration:none"
+    eyebrow = (f'<div style="margin:0 0 10px;font:600 11px/1 {FONT};letter-spacing:.12em;text-transform:uppercase;color:{BLUE}">'
+               f'{e(label)}</div>') if label and hero else ""     # a lead or a waiting customer carries its own coloured tag
     return f"""<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
 <meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>{brand}</title>
-<style>@media (max-width:480px){{.card{{padding:28px 22px 26px!important}}.head{{padding:18px 20px!important}}h1{{font-size:23px!important}}}}</style></head>
+<style>@media (max-width:480px){{.card{{padding:30px 22px 28px!important}}h1{{font-size:22px!important}}}}</style></head>
 <body style="margin:0;padding:0;background:{PAGE};-webkit-text-size-adjust:100%;-ms-text-size-adjust:100%">
 <div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">{e(preheader)}&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;&#8199;&#65279;&#847;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{PAGE}">
-<tr><td align="center" style="padding:28px 12px 36px">
+<tr><td align="center" style="padding:30px 12px 40px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
-  <tr><td class="head" style="background:{NAVY};border-radius:14px 14px 0 0;border-top:3px solid {BLUE};padding:20px 28px">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
-      <td style="vertical-align:middle"><a href="{e(s)}" style="text-decoration:none">
-        <img src="{e(s)}/site/favicon-192.png" width="30" height="30" alt="" style="display:inline-block;vertical-align:middle;border:0;border-radius:8px">
-        <span style="display:inline-block;vertical-align:middle;margin-left:10px;font:700 19px/1 {FONT};letter-spacing:-.3px;color:#ffffff">{brand}</span></a></td>
-      <td align="right" style="vertical-align:middle;font:600 11px/1 {FONT};letter-spacing:.12em;text-transform:uppercase;color:#8fb4ff">{e(label)}</td>
-    </tr></table></td></tr>
-  <tr><td class="card" style="background:#ffffff;border:1px solid {LINE};border-top:0;border-radius:0 0 14px 14px;padding:36px 36px 34px">
-    {inner}
+  <tr><td align="center" style="padding:0 0 22px">{logo_row()}</td></tr>
+  <tr><td class="card" style="background:#ffffff;border-radius:{RADIUS}px;padding:40px 40px 38px;text-align:left">
+    {hero_html() if hero else ""}{eyebrow}{inner}
   </td></tr>
-  <tr><td style="padding:24px 12px 0;font:12.5px/1.65 {FONT};color:{MUTED};text-align:center">
-    {e(reason)}<br>
-    <a href="mailto:{support}" style="color:{INK2};text-decoration:none">Help: {support}</a>
-    &nbsp;·&nbsp; <a href="{e(s)}/legal/privacy" style="color:{INK2};text-decoration:none">Privacy</a>
-    &nbsp;·&nbsp; <a href="{e(s)}" style="color:{INK2};text-decoration:none">{e(s.replace("https://", ""))}</a><br>
-    {f'<span style="color:#98a0b1">{entity}, {address}</span>' if address else ""}
+  <tr><td style="padding:26px 16px 0;font:12.5px/1.7 {FONT};color:{MUTED};text-align:center">
+    {e(reason)}<br><br>
+    {legal_lines()}<br><br>
+    <a href="{e(s)}" style="{link}">{e(s.replace("https://", ""))}</a> &nbsp;|&nbsp;
+    <a href="mailto:{support}" style="{link}">Support</a> &nbsp;|&nbsp;
+    <a href="{e(s)}/legal/privacy" style="{link}">Privacy</a>
   </td></tr>
 </table></td></tr></table></body></html>"""
 
@@ -181,7 +209,7 @@ def new_lead(business, summary, rows, urgent, phone=None, name=None, link=None):
              + (_p("Urgent jobs are also sent to your on-call number by text.", size=13, color=MUTED, margin="16px 0 0")
                 if urgent else ""))
     return layout("Urgent lead" if urgent else "New lead", summary, inner,
-                  f"You're getting this because your assistant took a new enquiry for {business}.")
+                  f"You're getting this because your assistant took a new enquiry for {business}.", hero=False)
 
 
 def handover(business, who, reason, channel, last_message, link, urgent):
@@ -193,7 +221,7 @@ def handover(business, who, reason, channel, last_message, link, urgent):
              + _rows([("Reason", reason), ("Channel", channel)])
              + _buttons(("Reply now", link)))
     return layout("Customer waiting", f"{who} is waiting for a reply.", inner,
-                  f"You're getting this because a customer asked for a person on {business}'s assistant.")
+                  f"You're getting this because a customer asked for a person on {business}'s assistant.", hero=False)
 
 
 def discount(business, code, description, link, message=None):

@@ -2924,8 +2924,8 @@
   var EM_BLOCKS = [["heading", "Heading", "A title"], ["text", "Text", "Paragraphs, lists, links"], ["image", "Image", "Upload or link"],
     ["buttons", "Buttons", "1 to 4 in a row"], ["columns", "Image + text", "Side by side"], ["video", "Video", "Picture with play button"],
     ["divider", "Divider", "A line"], ["spacer", "Space", "Empty space"], ["html", "HTML", "Your own code"]];
-  var EM_STYLE = { layout: "designed", bg: "#f2f4f8", card: "#ffffff", text: "#3d4657", heading: "#0b1220", accent: "#2563eb", button_text: "#ffffff",
-    link: "#2563eb", font: "system", header: "brand", header_bg: "#0a1129", logo_url: "", logo_width: 140, radius: 14 };
+  var EM_STYLE = { layout: "designed", bg: "#f4f5f7", card: "#ffffff", text: "#3d4657", heading: "#0b1220", accent: "#2563eb", button_text: "#ffffff",
+    link: "#2563eb", font: "system", header: "plain", header_bg: "#0a1129", logo_url: "", logo_width: 140, radius: 4 };
   var EM_VARS = [["{{first_name|there}}", "First name"], ["{{name}}", "Full name"], ["{{business|your business}}", "Business"], ["{{email}}", "Email"], ["{{phone}}", "Phone"]];
   function emNewBlock(type) {
     return { heading: { type: "heading", text: "A headline", size: "large", align: "left" },
@@ -3066,7 +3066,7 @@
           col("text", "Text"), col("card", "Email background"), col("bg", "Page background"), col("header_bg", "Header bar"))),
         h("section.card.stack", h("h2", "Text and shape"), h("div.grid2", field("Font", fonts), personal ? null : h("div.field", h("label", null, "Rounded corners"), radius))),
         personal ? null : h("section.card.stack", h("h2", "Header"),
-          emSeg([["brand", "Reyoz bar"], ["logo", "Your logo"], ["none", "None"]], st.header, function (v) { st.header = v; drawPanel(); changed(); }),
+          emSeg([["plain", "Reyoz logo"], ["brand", "Reyoz bar"], ["logo", "Your logo"], ["none", "None"]], st.header, function (v) { st.header = v; drawPanel(); changed(); }),
           st.header === "logo" ? h("div.grid2", emImageField("Logo", st.logo_url, function (u) { st.logo_url = u; changed(); }), field("Logo width (px)", logoW)) : null));
     }
 

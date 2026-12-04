@@ -175,9 +175,10 @@ FONTS = {"system": "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetic
          "arial": "Arial,Helvetica,sans-serif", "helvetica": "'Helvetica Neue',Helvetica,Arial,sans-serif",
          "verdana": "Verdana,Geneva,sans-serif", "trebuchet": "'Trebuchet MS',Tahoma,sans-serif",
          "georgia": "Georgia,'Times New Roman',serif", "times": "'Times New Roman',Times,serif"}
-DEFAULT_STYLE = {"layout": "designed", "bg": "#f2f4f8", "card": "#ffffff", "text": "#3d4657", "heading": "#0b1220",
-                 "accent": "#2563eb", "button_text": "#ffffff", "link": "#2563eb", "font": "system", "header": "brand",
-                 "header_bg": "#0a1129", "logo_url": "", "logo_width": 140, "radius": 14}
+# the same design as our own emails (app/email_template.py): the logo centred on a light grey page, a white card
+DEFAULT_STYLE = {"layout": "designed", "bg": "#f4f5f7", "card": "#ffffff", "text": "#3d4657", "heading": "#0b1220",
+                 "accent": "#2563eb", "button_text": "#ffffff", "link": "#2563eb", "font": "system", "header": "plain",
+                 "header_bg": "#0a1129", "logo_url": "", "logo_width": 140, "radius": 4}
 
 
 def _uploaded(v):
@@ -204,13 +205,13 @@ def clean_style(st):
             out[k] = st[k].lower()
     out["layout"] = _pick(st.get("layout"), ("designed", "personal"), "designed")
     out["font"] = _pick(st.get("font"), FONTS, "system")
-    out["header"] = _pick(st.get("header"), ("brand", "logo", "none"), "brand")
+    out["header"] = _pick(st.get("header"), ("plain", "brand", "logo", "none"), "plain")
     logo = str(st.get("logo_url") or "").strip()
     if logo and not _img_ok(logo):
         raise MailError("The logo must be an uploaded image or an https:// address")
     out["logo_url"] = logo
     out["logo_width"] = _num(st.get("logo_width"), 40, 300, 140)
-    out["radius"] = _num(st.get("radius"), 0, 24, 14)
+    out["radius"] = _num(st.get("radius"), 0, 24, DEFAULT_STYLE["radius"])
     return out
 
 
@@ -591,7 +592,9 @@ def _layout(st, preheader, inner, footer_html):
                 f'{head_css}</head><body style="margin:0;padding:0;background:#ffffff">{pre}'
                 f'<div style="max-width:600px;padding:16px;font:15px/1.6 {F};color:#222222">{inner}{footer_html}</div></body></html>')
     r = st["radius"]
-    if st["header"] == "brand":
+    if st["header"] == "plain":      # the Reyoz mark and name, centred above the card
+        top, card_r = f'<tr><td align="center" style="padding:0 0 22px">{email_template.logo_row(F)}</td></tr>', f"{r}px"
+    elif st["header"] == "brand":
         top = (f'<tr><td style="background:{st["header_bg"]};border-radius:{r}px {r}px 0 0;border-top:3px solid {st["accent"]};padding:20px 28px">'
                f'<a href="{E(site)}" style="text-decoration:none"><img src="{E(site)}/site/favicon-192.png" width="30" height="30" alt="" '
                f'style="display:inline-block;vertical-align:middle;border:0;border-radius:8px"><span style="display:inline-block;vertical-align:middle;'
@@ -623,8 +626,7 @@ def _footer(st, url, unsubscribe, personal):
     entity, address = E(config.LEGAL_ENTITY or config.BRAND_NAME or ""), E(config.LEGAL_ADDRESS or "")
     parts = [E(s["footer"]) + (f' <a href="{E(url)}" style="color:{email_template.INK2}">Unsubscribe</a>' if unsubscribe else "")]
     parts.append(f'<a href="{E(email_template.site())}" style="color:{email_template.INK2};text-decoration:none">{E(email_template.site().replace("https://", ""))}</a>')
-    if address:
-        parts.append(f'<span style="color:#98a0b1">{entity}, {address}</span>')
+    parts.append(email_template.legal_lines())
     return "<br>".join(parts)
 
 
@@ -1240,6 +1242,38 @@ def run_forever():
         _wake.clear()
 
 
+STARTER = "notice_v1"
+
+
+def starter_template():
+    """A saved template in the design of our own emails: logo, picture, a short message with links, the footer.
+    Something to duplicate and write over."""
+    site = email_template.site()
+    return clean_template({
+        "name": "Reyoz notice (logo, picture, message)", "subject": "A quick note from Reyoz", "label": "Update",
+        "preheader": "A short message from the Reyoz team.", "mode": "blocks", "style": dict(DEFAULT_STYLE),
+        "blocks": [
+            {"type": "image", "url": email_template.hero_url(), "alt": "", "width": 36, "round": False},
+            {"type": "text", "text": "Hi {{first_name|there}},"},
+            {"type": "text", "text": "Write your message here. Keep it to a few short paragraphs: what happened, what it means "
+                                     "for {{business|your business}}, and what to do next."},
+            {"type": "text", "text": f"More information is in the [help pages]({site}/guides)."},
+            {"type": "text", "text": f"For anything else, reply to this email or visit [{site.replace('https://', '')}]({site})."},
+        ]})
+
+
+def ensure_starter():
+    """Put the starter template in once. Deleted later, it stays deleted."""
+    marks = db.db["mail_marks"]
+    if marks.find_one({"_id": f"starter_{STARTER}"}):
+        return False
+    t = starter_template()
+    t.update(_id=db.new_id("mt"), created_at=db.now(), updated_at=db.now(), starter=STARTER)
+    templates.insert_one(t)
+    marks.insert_one({"_id": f"starter_{STARTER}", "at": db.now(), "template_id": t["_id"]})
+    return True
+
+
 def start():
     import os
     global _thread
@@ -1247,6 +1281,7 @@ def start():
         return
     try:
         ensure_indexes()
+        ensure_starter()
     except Exception as e:      # noqa: BLE001
         print(f"[mailer] indexes: {e}")
     _stop.clear()
