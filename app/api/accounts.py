@@ -313,7 +313,7 @@ def _team(tenant):
             "limit": team.get("seat_limit"), "roles": {
                 "owner": "Everything, including deleting things, billing and the team",
                 "manager": "Create and change things; can't delete",
-                "rep": "Can add things and work their leads; can't change or delete"}}
+                "rep": "Can add answers, try the assistant and work their leads; can't change settings or delete"}}
 
 
 def _out(doc):

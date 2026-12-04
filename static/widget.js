@@ -967,7 +967,10 @@
       else if (wasOpen) toggle(true, true);
       if (state.config.voice_enabled) loadFiller();
       if (state.ho) { renderHandover(); schedulePoll(0); }  // a person may have replied while the page was away
-      if (!script.hasAttribute("data-no-ping")) {
+      // record the install: once a day per browser is plenty (every page load used to hit the request limit
+      // of a visitor browsing several pages, and the console filled with 429s)
+      if (!script.hasAttribute("data-no-ping") && Date.now() - (load("ping", 0) || 0) > 86400000) {
+        save("ping", Date.now());
         postJSON("/ping", { page: location.href }).catch(function () { /* optional */ });
       }
       window.VoiceAgent = { open: function () { toggle(true); }, close: function () { toggle(false); },

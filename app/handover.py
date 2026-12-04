@@ -93,10 +93,10 @@ def _notify_owner(tenant, ho, conv, fields=None):
                                    ho["reason"] or "Asked for a person",
                                    {"voice": "Phone call", "web_call": "Website call"}.get(ho["channel"], "Website chat"),
                                    said[-1][:300] if said else None, link, ho["urgent"])
-    notify.send(tenant, "email", fields.get("email"), subject, body, html=page)
+    notify.send(tenant, "email", fields.get("email"), subject, body, html=page, conversation_id=conv["_id"])
     to = (fields.get("on_call_phone") if ho["urgent"] else None) or fields.get("phone")
     if to:
-        notify.send(tenant, "sms", to, subject, f"{subject}. Reply: {link}")
+        notify.send(tenant, "sms", to, subject, f"{subject}. Reply: {link}", conversation_id=conv["_id"])
 
 
 def _agent_name(tenant, user_id):

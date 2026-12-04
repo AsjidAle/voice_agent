@@ -215,8 +215,11 @@ class LevelGate:
             cap = min(NOISE_FLOOR_CAP, self.voice * 0.4) if self.voice else NOISE_FLOOR_CAP
             self.floor = min(float(np.percentile(self.room, self.PERCENTILE)), cap)
         if len(self.room) + len(self.echo) < self.WARMUP:   # the greeting starts at once: its echo counts too
-            self.loud = True
-            return 0.0
+            # a caller who speaks in the call's first half second, before the greeting plays, is still heard:
+            # clear speech above the starting floor counts (their opening words used to be dropped)
+            if playing or p < THRESHOLD or rms < self.threshold(False):
+                self.loud = True
+                return 0.0
         loud = rms >= self.threshold(playing)
         if loud and in_speech and not playing and p >= THRESHOLD:
             self.voice = rms if self.voice is None else 0.97 * self.voice + 0.03 * rms

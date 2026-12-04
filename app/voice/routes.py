@@ -150,6 +150,9 @@ async def transcribe_only(key: str, request: Request, audio: UploadFile = File(.
 async def voice_turn(key: str, request: Request, audio: UploadFile = File(...),
                      conversation_id: str | None = Form(None), visitor_id: str = Form("")):
     tenant = tenant_for_widget(request, key)
+    visitor_id = visitor_id.strip()
+    if not visitor_id or len(visitor_id) > 100:      # the same rule as a typed message (app/api/widget.py ChatIn)
+        raise HTTPException(422, "visitor_id is required.")
     ip = security.client_ip(request)
     security.check_debounce(tenant, "voice", ip, request.url.path)
     security.use_message(tenant, ip, request.url.path)

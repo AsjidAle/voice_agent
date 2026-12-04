@@ -66,6 +66,8 @@ def _num(s):
         v = float(str(s).replace(",", "").replace("£", "").replace("$", "").strip())
     except ValueError:
         return None
+    if v != v or v in (float("inf"), float("-inf")):
+        return v                                        # "nan", "1e999": clean() refuses them by name
     return int(v) if v == int(v) else v
 
 
@@ -102,6 +104,9 @@ def _val(fields, key):
     return v
 
 
+MAX_PRICE = 10_000_000      # no job costs more; a slip of the keyboard ("1e12") is refused, not quoted to customers
+
+
 def clean(book):
     """Owner input -> stored lines. Raises ValueError with a plain reason."""
     if not isinstance(book, list):
@@ -118,6 +123,9 @@ def clean(book):
             raise ValueError("Every price needs a description of the job")
         if lo is None and hi is None:
             raise ValueError(f"“{job}” needs a price")
+        for v in (lo, hi):
+            if v is not None and not (0 <= v <= MAX_PRICE):   # (also inf and nan: no comparison with them is true)
+                raise ValueError(f"“{job}”: a price can't be negative" if v < 0 else f"“{job}”: that price doesn't look right")
         if lo is not None and hi is not None and lo > hi:
             lo, hi = hi, lo
         unit = raw.get("unit") if raw.get("unit") in UNITS else "job"
@@ -169,6 +177,18 @@ def for_property(line):
 
 def per(line):
     return UNITS.get(line.get("unit") or "job", UNITS["job"])[1]
+
+
+def note_of(line):
+    """The owner's note for a line, unless it only repeats the unit ("Per square metre" on a per square metre
+    price, which read "per square metre, per square metre")."""
+    note = (line.get("note") or "").strip()
+    said = re.sub(r"[^a-z0-9 ]+", "", note.lower().replace("meter", "metre").replace("m²", "m2")).strip()
+    said = re.sub(r"^(priced |price |charged |is |its )+", "", said)
+    unit = line.get("unit") or "job"
+    same = {UNITS.get(unit, UNITS["job"])[0], f"per {unit}", unit,
+            {"m2": "per sq m", "sqft": "per sq ft"}.get(unit, "")}
+    return "" if said in same else note
 
 
 def unit_asked(text):

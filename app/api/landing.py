@@ -1863,25 +1863,6 @@ def _render_home(currency, snap):
       <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {_icon('arrow', 16)}</a></div>
     </nav></details>
 </div></header>
-<script>
-(function(){{
-  try {{
-    var t = sessionStorage.getItem("va_imp_token") || localStorage.getItem("va_admin_token");
-    if (t && (t.indexOf("us_") === 0 || t.indexOf("sk_") === 0)) {{
-      document.querySelectorAll("a[href='/login']").forEach(function(a){{
-        a.setAttribute("data-auth-login", "1");
-        a.textContent = "Dashboard";
-        a.href = "/dashboard";
-        a.classList.remove("ghost");
-        a.classList.add("primary");
-      }});
-      document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup']").forEach(function(a){{
-        a.style.display = "none";
-      }});
-    }}
-  }} catch (e) {{}}
-}})();
-</script>
 
 <main id="main">
 <section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">

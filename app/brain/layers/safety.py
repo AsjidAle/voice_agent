@@ -194,6 +194,9 @@ class SafetyLayer:
         dropped, and the business is told, since only they can stop their own calls and emails."""
         st = self.state
         done = st.get("done_lead")
+        # an enquiry was being taken, or they ask for it to be cancelled as well: say that it is ("Do not call me.
+        # Please cancel this request." used to hear only about the calls)
+        dropped = bool(st.get("flow")) or bool(re.search(r"\bcancel", self.text, re.I))
         st.update(flow=None, pending=None, offer=None, lead={}, no_offer=True)
         if not self.dry:
             req = {"at": db.now(), "said": self.text[:300], "lead_id": (done or {}).get("id") or self.conv.get("lead_id")}
@@ -205,8 +208,10 @@ class SafetyLayer:
                     + "\n\nPlease check your own call and mailing lists as well: the assistant can't change those.")
             notify.send(self.tenant, "email", self.fields.get("email"), subj, text,
                         html=email_template.render(subj, text, label="Do not contact"))
-        return _reply("Understood. I've passed that on to the team so they don't contact you again. If you'd also like your "
-                      "details deleted, just say so.", "privacy", sources=["privacy.no_contact"])
+        first = ("Understood. I've cancelled that request and told the team not to contact you." if dropped and not done else
+                 "Understood. I've passed that on to the team so they don't contact you again.")
+        return _reply(f"{first} If you'd also like your details deleted, just say so.", "privacy",
+                      sources=["privacy.no_contact"])
 
     def owner_claim(self):
         """Someone says they're the owner and tells the assistant to promise something new: it can't be changed from

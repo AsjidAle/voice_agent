@@ -57,7 +57,7 @@ class LogOnlyProvider:
         self._log("hangup")
 
     def send_sms(self, to, text):
-        notify.send(self.tenant, "sms", to, "SMS", text)
+        notify.send(self.tenant, "sms", to, "SMS", text, conversation_id=getattr(self, "conversation_id", None))
 
 
 def whisper_summary(conversation):
@@ -95,7 +95,7 @@ def execute_forward(tenant, conversation, decision, provider=None):
         if to:
             provider.send_sms(to, f"Missed transfer: {summary}")
         from .. import email_template
-        notify.send(tenant, "email", _owner_email(tenant), f"Call message: {summary}", body,
+        notify.send(tenant, "email", _owner_email(tenant), f"Call message: {summary}", body, conversation_id=conversation["_id"],
                     html=email_template.render(f"Call message: {summary}", body, label="Missed call"))
     # the brain already logged the decision; record what actually happened on that event
     latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conversation["_id"]},

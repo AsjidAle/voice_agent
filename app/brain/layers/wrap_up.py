@@ -126,6 +126,10 @@ _REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather
                      r"that'?s private|no way)\b", re.I)
 _REFUSED_FIELD = re.compile(r"\bmy (name|number|mobile|phone|email|postcode|address)\b", re.I)
 _WHY = re.compile(r"\bwhy\b.{0,25}\b(need|want|ask|do you|is that|that for)\b|\bwhat('?s| is| do you need) (it|that|this) for\b", re.I)
+# a bare word of agreement, where a detail was asked for
+_JUST_AGREES = re.compile(r"^\s*(yes|yeah|yep|yup|perfect|positive|correct|exactly|great|good|fine|okay|ok|sure|right|"
+                          r"alright|all right|lovely|brilliant|of course|absolutely|definitely)[\s!.?,]*$", re.I)
+
 _WHY_NEEDED = {
     "name": "It's just so the team knows who they're speaking to.",
     "phone": "It's only so the team can call you back about the job. We don't use it for anything else.",
@@ -591,7 +595,8 @@ class WrapUpLayer:
                 return r
         if pending and pending != "job" and not pending.startswith(questions.CUSTOM_PREFIX) and _ASKS_US.match(self.text):
             return self.side_question()                    # "tell me a joke", "give me your number": not an answer
-        if _QUESTION.search(self.text) and pending not in ("job",) and not (unsure or timed or loose or a_name):
+        if (_QUESTION.search(self.text) and pending not in ("job",) and not (unsure or timed or loose or a_name)
+                and not _JUST_AGREES.match(self.text)):
             if st.get("kind") != "emergency":
                 return self.side_question()
             hit = bank.match(self.tenant["_id"], self.text, self.vec)
@@ -620,7 +625,10 @@ class WrapUpLayer:
                 if not ok and got:
                     ok = None                              # they gave us something, so it isn't a failed try
             if ok is False:
-                kind, value = self.interpret(pending)
+                # "Perfect." / "Yes." / "Positive?" to "what's your name?" is neither an answer nor a question:
+                # it's asked again, and the local AI isn't consulted (it read these as questions and the call
+                # wandered off to a greeting)
+                kind, value = (None, None) if _JUST_AGREES.match(self.text) else self.interpret(pending)
                 if kind is None and _says_something_else(pending, self.text):
                     return self.side_question()        # not an answer at all ("my neighbour says…"): deal with it
                 if kind == "refuse" and pending in _REFUSABLE:

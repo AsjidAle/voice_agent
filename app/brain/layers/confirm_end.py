@@ -189,11 +189,13 @@ class ConfirmEndLayer:
         subj = f"Booked: {lead.get('appointment')}, {lead.get('name') or 'customer'}"
         to = questions.lead_alerts(self.tenant, self.fields)
         if to:
-            notify.send(self.tenant, "email", to, subj, body, html=email_template.render(subj, body, label="New booking"))
+            notify.send(self.tenant, "email", to, subj, body, html=email_template.render(subj, body, label="New booking"),
+                        conversation_id=self.conv.get("_id"))
         if lead.get("phone"):
             name = self.fields.get("business_name") or "us"
             notify.send(self.tenant, "sms", lead["phone"], "Booking confirmed",
-                        f"Your {b['title'].lower()} with {name} is booked for {lead.get('appointment')}.")
+                        f"Your {b['title'].lower()} with {name} is booked for {lead.get('appointment')}.",
+                        conversation_id=self.conv.get("_id"))
 
     def save_lead(self, lead, urgency, summary):
         lead_id = db.new_id("l")
@@ -229,7 +231,7 @@ class ConfirmEndLayer:
             page = email_template.render(subject, body, label="Message")
         email_to = questions.lead_alerts(self.tenant, self.fields)     # None: the business turned these emails off
         if email_to:
-            notify.send(self.tenant, "email", email_to, subject, body, html=page)
+            notify.send(self.tenant, "email", email_to, subject, body, html=page, conversation_id=self.conv.get("_id"))
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")
         if sms and to:
-            notify.send(self.tenant, "sms", to, subject, summary)
+            notify.send(self.tenant, "sms", to, subject, summary, conversation_id=self.conv.get("_id"))

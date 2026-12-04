@@ -528,6 +528,8 @@ def _service_in(text):
              "roof_repair": ["repair", "fix", "leak", "tiles", "slates", "shingles"]}
     for svc, (_label, _cat, kws) in pack.SERVICES.items():
         if any(k in low for k in kws + [x for x in extra.get(svc, []) if " " in x]):   # specific words first
+            if svc == "reroof" and any(k in low for k in pack.SERVICES["flat_roofing"][2]):
+                return "flat_roofing"                      # "a flat roof replacement" is flat roofing, not a re-roof
             return svc
     if understand.other_trade(text):          # "boiler repair" is not a roof repair
         return None

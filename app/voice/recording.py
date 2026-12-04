@@ -369,6 +369,25 @@ def file_for(rel, exp, sig):
     return path if path.is_file() else _fetch_back(rel)
 
 
+def delete_for_conversation(tenant_id, conversation_id):
+    """Erase the recordings of one conversation's calls, here and in R2 (a customer's deletion request). Called before
+    those calls are deleted (it reads them). -> files removed."""
+    n, keys = 0, []
+    for c in db.db.calls.find({"tenant_id": tenant_id, "conversation_id": conversation_id}, {"recordings": 1}):
+        for e in c.get("recordings") or []:
+            if e.get("r2"):
+                keys.append(e["r2"])
+            rel = str(e.get("file") or "")
+            path = (DIR / rel).resolve()
+            if rel.startswith(f"{tenant_id}/") and str(path).startswith(str(DIR.resolve()) + os.sep) and path.is_file():
+                path.unlink(missing_ok=True)
+                n += 1
+            elif e.get("r2"):
+                n += 1
+    _delete_r2(keys)
+    return n
+
+
 def delete_tenant(tenant_id):
     """Erase a business's recordings: here and in R2. Called before its calls are deleted (it reads them)."""
     keys = [e["r2"] for c in db.db.calls.find({"tenant_id": tenant_id, "recordings.r2": {"$exists": True}}, {"recordings": 1})

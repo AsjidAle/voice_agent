@@ -55,7 +55,7 @@ def mail_on():
 
 # ---------- publishing (called from requests: never blocks on the mail service) ----------
 
-def send(tenant, channel, to, subject, body, html=None, kind="alert"):
+def send(tenant, channel, to, subject, body, html=None, kind="alert", conversation_id=None):
     """Queue a message and return its outbox id straight away. `html`: the email's own design
     (app/email_template.py); without one, the plain text is laid out in the standard design.
     `kind`: "account" for sign-up codes, password resets and messages to account owners, else "alert". Account mail
@@ -66,6 +66,8 @@ def send(tenant, channel, to, subject, body, html=None, kind="alert"):
     doc = {"_id": db.new_id("ob"), "tenant_id": None if account else tenant["_id"], "channel": channel, "to": to,
            "subject": subject, "body": body, "status": "logged", "at": now,
            "kind": "account" if account else "alert"}
+    if conversation_id:                  # so a customer's deletion request removes this copy too (services/inbox.py)
+        doc["conversation_id"] = conversation_id
     if html and channel == "email":
         doc["html"] = html
     if channel == "email" and to and mail_on():

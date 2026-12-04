@@ -221,9 +221,20 @@ class SecurityHeaders:
         elif path.startswith(("/api/admin", "/api/tenants", "/api/platform", "/api/billing")):
             extra.append((b"cache-control", b"no-store"))
 
+        # every other page (guides, blog, legal, unsubscribe) and every "not found" gets the same baseline: found
+        # out from the response, since those addresses aren't a fixed list
+        open_path = any(k == b"content-security-policy" for k, _ in extra) or path.startswith("/demo")
+
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
-                message["headers"] = list(message.get("headers") or []) + extra
+                headers = list(message.get("headers") or [])
+                more = extra
+                if not open_path and not any(k.lower() == b"content-security-policy" for k, _ in headers):
+                    ctype = next((v for k, v in headers if k.lower() == b"content-type"), b"")
+                    if ctype.startswith(b"text/html") or message.get("status") == 404:
+                        more = extra + [(b"content-security-policy", self.home_csp.encode()),
+                                        (b"x-frame-options", b"DENY")]
+                message["headers"] = headers + more
             await send(message)
         await self.app(scope, receive, send_with_headers)
 

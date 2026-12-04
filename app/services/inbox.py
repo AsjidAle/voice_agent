@@ -74,18 +74,40 @@ def get_conversation(tenant, conversation_id):
 
 def delete_conversation(tenant, conversation_id, user_id):
     """A customer's deletion request (the assistant records one when asked, app/brain/respond.py forget_me): remove the
-    conversation and everything kept from it: its leads, handovers, routing events and notification copies. A
+    conversation and everything kept from it: its leads, handovers, routing events, notification copies, and its
+    calls with their recordings. A
     booking keeps its time slot (so it isn't double-booked) but loses the customer's details. Manager or owner."""
     conv = owned(db.conversations, conversation_id, tenant)
     tid = tenant["_id"]
     lead_ids = [d["_id"] for d in db.leads.find({"tenant_id": tid, "conversation_id": conversation_id}, {"_id": 1})]
     if conv.get("lead_id") and conv["lead_id"] not in lead_ids:
         lead_ids.append(conv["lead_id"])
+    # the customer's own phone numbers and email addresses (the lead's, the caller's): a notification sent TO one of
+    # them, or one filed before copies carried the conversation's id, is found by it
+    contacts = set()
+    for lead in db.leads.find({"tenant_id": tid, "_id": {"$in": lead_ids}}, {"fields": 1}):
+        f = lead.get("fields") or {}
+        contacts |= {str(f.get(k)).strip() for k in ("phone", "phone_e164", "email") if f.get(k)}
+    for c in db.calls.find({"tenant_id": tid, "conversation_id": conversation_id}, {"caller": 1}):
+        if c.get("caller"):
+            contacts.add(str(c["caller"]).strip())
+    contacts = sorted(x for x in contacts if len(x) >= 6 and x not in ("not given", "not sure"))
+    mine = [{"conversation_id": conversation_id}, {"body": {"$regex": re.escape(conversation_id)}}]
+    if contacts:
+        mine.append({"to": {"$in": contacts}})
+    recordings = 0
+    try:
+        from ..voice import recording
+        recordings = recording.delete_for_conversation(tid, conversation_id)   # before the calls go: it reads them
+    except Exception:
+        log.exception("couldn't delete call recordings for %s", conversation_id)
     removed = {
         "leads": db.leads.delete_many({"tenant_id": tid, "_id": {"$in": lead_ids}}).deleted_count,
         "handovers": db.handovers.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
         "forward_events": db.forward_events.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,
-        "notifications": db.outbox.delete_many({"tenant_id": tid, "body": {"$regex": re.escape(conversation_id)}}).deleted_count,
+        "notifications": db.outbox.delete_many({"tenant_id": tid, "$or": mine}).deleted_count,
+        "recordings": recordings,
+        "calls": db.calls.delete_many({"tenant_id": tid, "conversation_id": conversation_id}).deleted_count,   # the caller's number
     }
     db.bookings.update_many({"tenant_id": tid, "$or": [{"conversation_id": conversation_id}, {"lead_id": {"$in": lead_ids}}]},
                             {"$set": {"customer": {}, "lead_id": None, "conversation_id": None, "anonymised_at": db.now()}})

@@ -314,7 +314,7 @@ class PricingLayer:
             text = (f"{lead} {price(line)}{for_prop(line)}. For a {pricing.SAY_PROPERTY.get(asked_prop, asked_prop)}, "
                     "the team will confirm the price once they've seen it.")
         else:
-            note = line.get("note") if not pricing.legacy(line) else ""
+            note = pricing.note_of(line) if not pricing.legacy(line) else ""
             text = f"{lead} {price(line)}{for_prop(line)}" + (f", {note[:1].lower() + note[1:]}" if note else "") + "."
         if "team will confirm" not in text:
             text += " The final price is confirmed once the team has seen the property."

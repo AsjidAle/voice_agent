@@ -19,8 +19,9 @@ _KINDS = {"config": "config", "ping": "ping", "chat": "chat", "voice": "voice", 
           "updates": "poll", "release": "chat", "callback": "call", "transcribe": "voice", "live": "listen"}
 
 
-# (method, path regex, lowest role allowed). First match wins; otherwise GET -> rep, POST -> rep (create),
-# PUT/PATCH -> manager (update), DELETE -> owner. Keep owner-only things here explicitly.
+# (method, path regex, lowest role allowed). First match wins; otherwise GET -> rep, POST/PUT/PATCH -> manager
+# (anything that changes the business), DELETE -> owner. A POST a rep may make is listed here by name, so a new
+# endpoint is never open to reps by accident. Keep owner-only things here explicitly.
 ROLE_RULES = [
     ("*", r"^/api/admin/(team|billing|keys|security|referrals?)(/|$)", "owner"),
     ("POST", r"^/api/admin/billing/(checkout|portal)$", "owner"),
@@ -35,9 +36,11 @@ ROLE_RULES = [
     ("POST", r"^/api/admin/bookings/[^/]+/cancel$", "manager"),
     ("POST", r"^/api/admin/(branding|voice)(/|$)", "manager"),
     ("POST", r"^/api/admin/handover/", "rep"),
+    ("POST", r"^/api/admin/test/(chat|reset|speak)$", "rep"),          # trying the assistant out changes nothing
+    ("POST", r"^/api/admin/answers$", "rep"),                           # a rep may add an answer (never change one)
     ("*", r"^/api/admin/telephony", "owner"),
 ]
-_DEFAULT_ROLE = {"GET": "rep", "HEAD": "rep", "POST": "rep", "PUT": "manager", "PATCH": "manager", "DELETE": "owner"}
+_DEFAULT_ROLE = {"GET": "rep", "HEAD": "rep", "POST": "manager", "PUT": "manager", "PATCH": "manager", "DELETE": "owner"}
 
 
 def needed_role(method, path):

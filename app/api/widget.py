@@ -1,6 +1,6 @@
 """Widget API (public key in the path; Origin checked in auth.tenant_for_widget)."""
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .. import config, db, security
 from ..auth import tenant_for_widget
@@ -20,6 +20,13 @@ class ChatIn(BaseModel):
     conversation_id: str | None = None
     visitor_id: str = Field(min_length=1, max_length=100)
     text: str = Field(max_length=2000)
+
+    @field_validator("text")
+    @classmethod
+    def _not_blank(cls, v):       # spaces and line breaks alone aren't a message (they used up the visitor's allowance)
+        if not v.strip():
+            raise ValueError("Please type a message.")
+        return v
 
 
 def greeting_text(tenant, kind="chat"):
