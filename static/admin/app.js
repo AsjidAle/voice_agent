@@ -879,16 +879,16 @@
       pw.focus();
     }
     function drawSignup() {
-      var region = "uk";
-      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourbusiness.co.uk", autocomplete: "url" });
+      var region = "us";
+      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourbusiness.com", autocomplete: "url" });
       var biz = h("input", { type: "text", id: "s-name", placeholder: "e.g. Tileford Roofing" });
       var you = h("input", { type: "text", id: "s-you", autocomplete: "name", placeholder: "Your name" });
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
       var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
-      var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["uk", "us"].map(function (r) {
-        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "uk", onchange: function () { region = r; } }),
+      var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["us", "uk"].map(function (r) {
+        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "us", onchange: function () { region = r; } }),
           r === "uk" ? "United Kingdom" : "United States");
       }));
       var agree = h("input", { type: "checkbox", id: "s-agree", required: true });
@@ -920,8 +920,7 @@
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
         h("div.field", h("label", null, "Where are you based?"), radios),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
-          " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"),
-          ", including that calls with my assistant are recorded to run and improve the service.")),
+          " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
         bootWrap, btn);
       var err = formError(form);
       form.insertBefore(err.el, btn);

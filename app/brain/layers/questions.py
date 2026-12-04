@@ -659,6 +659,10 @@ class QuestionsLayer:
             acts = [("Wants a quote, a demo, a meeting or someone to contact them", "quote"), acts[1]]
         for label, name in acts:
             options.append((label, ("act", name), closeness(intents_.get(name, {}).get("examples") or [])))
+        # A pick is only ever used when it's also close in meaning to what was said (the check below). When nothing on
+        # the list is that close, whatever the AI picks is thrown away: don't make the caller wait seconds for it.
+        if not any(sim >= (0.60 if h[0] == "act" else ROUTE_MIN) for _, h, sim in options):
+            return None
         menu = "\n".join(f"{n}. {label}" for n, (label, _, _) in enumerate(options, 1))
         try:
             out = llm.chat([{"role": "system", "content":

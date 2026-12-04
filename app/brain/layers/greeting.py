@@ -24,6 +24,11 @@ _INTRO_PREFIX = re.compile(r"^\W*(?:(?:hi|hello|hey)\W+)?(?:my name is|my name'?
 _HOW_ARE_YOU = re.compile(r"^\W*((hi|hello|hey|hiya|morning|good (morning|afternoon|evening))\W+)?(and )?(how are (you|u|ya)( doing| keeping| getting on)?"
                           r"( today| this (morning|afternoon|evening))?|how('?s| is) (it going|your day|things|everything)|"
                           r"(you|u) (alright|all right|ok|okay)|how do you do|you good)\W*$", re.I)
+# "I'm here", "yes I'm still here", "I'm listening": they're on the line (said after a pause, or after we checked)
+_IM_HERE = re.compile(r"^\W*((yes|yeah|yep|yup|hello|hi|hey|sorry|ok|okay|sure)\W+){0,3}(i'?m|i am|we'?re|we are) (still |right )?"
+                      r"(here|there|listening|on the line)( (yes|still|now))?\W*$", re.I)
+# after "are you still there?" a name misheard in front, or a bare yes, means the same: "Jari, I'm here", "yes", "still here"
+_STILL_HERE = re.compile(r"^\W*(\w+\W+){0,2}((i'?m|i am) (still |right )?(here|there|listening)|still (here|there)|yes|yeah|yep|hello|hi)\W*$", re.I)
 _HEAR_ME = re.compile(r"^\W*((hello|hi|hey)\W+)*(can (you|u) hear me( ok(ay)?| alright)?|are (you|u) (still )?there|"
                       r"is (anyone|anybody|someone|somebody) there|(you|u) there|hello\?+)\W*$", re.I)
 # someone of their own they'd ask first. "the manager", "the team", "the boss" with no "my" are ours: "speak to manager"
@@ -214,6 +219,11 @@ class GreetingLayer:
         line = self.fill(pack.tone_line(self.tenant, "smalltalk"))
         return re.sub(r" with your roof or \w+", "", line) if self.general else line
 
+    def checked_in(self):
+        """We just asked whether they're still on the line (the call's silence check)."""
+        last = next((m for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), None) or {}
+        return last.get("path") == "silence_check" or bool(re.search(r"\bstill there\b|\bcan'?t hear (you|anything)\b", last.get("text") or "", re.I))
+
     def human_touch(self):
         """Everyday conversation a receptionist just handles: "how are you?", "can you hear me?", "hmm", "that's
         great", "tell me about the company", "where are you based?". Mid-way through taking details, only the
@@ -224,6 +234,9 @@ class GreetingLayer:
         if _HEAR_ME.match(t):
             yes = "Yes, I can hear you." if self.kind == "voice" else "Yes, I'm here."
             return _reply(yes + (again or " How can I help?"), "greeting")
+        if _IM_HERE.match(t) or (self.checked_in() and _STILL_HERE.match(t)):
+            # "yes, I'm here" after "are you still there?": carry on, never "I don't have that information"
+            return _reply("Thanks." + (again or " How can I help?"), "greeting")
         if _HOW_ARE_YOU.match(t):
             line = self.smalltalk_line()
             if pending:

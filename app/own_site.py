@@ -936,7 +936,7 @@ _TOPICS = [
     ("company", lambda t: _COMPANY.search(t)),
     ("trust", lambda t: _TRUST.search(t)),
     ("contact", lambda t: _SUPPORT.search(t) or (_PROBLEM.search(t) and not _THEIR_OLD.search(t))),
-    ("signup", lambda t: _SIGNUP.search(t) and not _WANTS_HELP.search(t)),
+    ("signup", lambda t: (_SIGNUP.search(t) or _WHERE_START.search(t)) and not _WANTS_HELP.search(t)),
     ("how_it_works", lambda t: _HOW_IT_WORKS.search(t) and not _WANTS_HELP.search(t)),
     ("which_parts", lambda t: _WHICH_PARTS.search(t)),
     ("why_use", lambda t: _WHY_USE.search(t)),
@@ -944,6 +944,10 @@ _TOPICS = [
     ("who_for", lambda t: _WHO_FOR.search(t) and not _PRICE_ASKED.search(t)),
     ("who_for", lambda t: _SELF_BIZ.search(t) and not _SELLER.search(t) and len(t.split()) <= 14),
 ]
+
+
+# "where do I paste my website?", "where do I put my link?": the first step of signing up
+_WHERE_START = re.compile(r"\b(where|how)\b.{0,25}\b(paste|put|enter|add|type|give|submit)\b.{0,20}\b(my|our|the) (web ?site|site|url|link|web ?address|domain)\b", re.I)
 
 
 def wants_demo(text):

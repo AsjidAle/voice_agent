@@ -39,9 +39,9 @@ _HESITATION = re.compile(r"(?<![\w'])(uh+|um+|uhm+|erm+|er|ah+|hmm+)(?![\w'])[,.
 _HEARD_SERVICES = re.compile(r"\b(your|the|our) (statuses|status|servers|surfaces|service is|services is|serve ices)\b", re.I)
 
 # said again, a fallback is reworded rather than repeated word for word
-_FALLBACK_ALTS = ["I'd rather not guess on that one, but the team will know. Would you like one of them to call you back?",
-                  "That's one for the team, I'm afraid. Shall I arrange for someone to call you back about it?",
-                  "I don't have that to hand. Can I get someone from the team to give you a call about it?"]
+_FALLBACK_ALTS = ["The team will be able to answer that. Would you like one of them to call you back?",
+                  "That's best answered by the team. Shall I arrange for someone to call you back about it?",
+                  "The team can go through that with you. Can I get someone to give you a call about it?"]
 
 
 def _hear_fix(text, business_name, spoken=True, servers=True):

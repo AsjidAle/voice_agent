@@ -402,6 +402,28 @@ for text in ("I have a leak", "Gutter cleaning", "my roof is leaking"):
     r, conv = say(text, tenant=filed)
     ok(r["text"].startswith("That's not something I can help with here") and not conv["state"].get("flow"),
        f"{text!r} on our own website: told where they are ({r['text'][:45]!r})")
+# ---- from a real call: no wait for the AI when it can't help, no "I'd rather not guess", "I'm here" after a check-in
+for text in ("I just want to know where to paste my website.", "where do I put my link"):
+    r, _c = say(text, tenant=filed, channel="voice")
+    ok("Get started" in r["text"], f"{text!r} is told how to start ({r['path']}: {r['text'][:45]!r})")
+conv = new_conversation(filed, "voice", "v-here")
+conv["messages"] = [{"role": "agent", "text": "Are you still there?", "path": "silence_check"}]
+for text in ("Jari, I'm here.", "yes", "still here"):
+    r = respond(filed, dict(conv, messages=list(conv["messages"])), text, "voice", dry_run=True)
+    ok(r["path"] == "greeting" and r["text"] == "Thanks. How can I help?", f"{text!r} after 'are you still there?' carries on ({r['text'][:45]!r})")
+r, _c = say("yes I'm here", tenant=filed, channel="voice")
+ok(r["text"] == "Thanks. How can I help?", "'yes I'm here' at any time carries on")
+del asked_ai[:]
+r, conv = say("purple monkey dishwasher telescope", tenant=filed, channel="voice")
+ok(r["path"] == "fallback" and not asked_ai, f"nothing close to answer with: the reply doesn't wait for the AI ({len(asked_ai)} calls)")
+r2, conv = say("zebra umbrella saxophone lantern", conv, tenant=filed, channel="voice")
+both = (r["text"] + " " + r2["text"]).lower()
+ok("guess" not in both and "don't have that information" not in both and "afraid" not in both and r["text"] != r2["text"],
+   f"an answer it doesn't have is passed to the team in plain words ({r['text'][:50]!r} / {r2['text'][:40]!r})")
+from app.industry import roofing_guttering as rg  # noqa: E402
+lines = [rg.FALLBACK, rg.FALLBACK_REPEAT] + rg.FILLER + [v for t in rg.TONES.values() for k in ("fallback",) if (v := t.get(k))] \
+    + [f for t in rg.TONES.values() for f in t.get("filler") or []]
+ok(not any(re.search(r"guess|\bsure\b|^okay", x, re.I) for x in lines), "no tone says 'I'd rather not guess', or 'Sure.' while it looks for an answer")
 ok(own_site.topic("could you please upgrade my number") is None and own_site.topic("how do I upgrade") == "change_plan",
    "'upgrade my number' isn't a question about changing plan")
 
