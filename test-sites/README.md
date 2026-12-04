@@ -39,18 +39,33 @@ The websites are written to `test-sites/public/<slug>/`. To look at one locally,
 python3 -m http.server 8000 --directory test-sites/public/copperbend-roofing
 ```
 
-## Put them online (free): Cloudflare Pages
+## Put them online: our own server
 
-reyoz.com's DNS is already on Cloudflare, so Cloudflare Pages is the simplest free host: free for static sites,
-HTTPS included, and the `<slug>.reyoz.com` DNS record is created for you.
+The websites are served by the same server as reyoz.com (Caddy serves `test-sites/public/<slug>/` as static files for
+`<slug>.reyoz.com`: [deploy/aws/Caddyfile](../deploy/aws/Caddyfile), names in `DEMO_SITE_NAMES` in
+[deploy/aws/docker-compose.yml](../deploy/aws/docker-compose.yml)). They go out with every normal deploy; nothing
+else to run.
 
-1. Sign in to Cloudflare from this machine, once: `npx wrangler login` (use the account that holds reyoz.com).
-2. Upload every website: `test-sites/deploy.sh`. Each one becomes a Pages project called `rz-<slug>`, live at
-   `https://rz-<slug>.pages.dev`.
-3. For each project, add its domain: Cloudflare dashboard → Workers & Pages → `rz-<slug>` → Custom domains →
-   Set up a custom domain → `<slug>.reyoz.com`. Cloudflare adds the DNS record; HTTPS works within a few minutes.
+Each website needs one DNS record in Cloudflare (reyoz.com → DNS → Records), **DNS only** (grey cloud), like
+reyoz.com itself:
 
-To update later, run `test-sites/deploy.sh` again (or `test-sites/deploy.sh <slug>` for one).
+| Type | Name | Target |
+|---|---|---|
+| CNAME | `copperbend-roofing` | `reyoz.com` |
+| CNAME | `wrenfield-roofing` | `reyoz.com` |
+| CNAME | `saltmarsh-roof-pros` | `reyoz.com` |
+| CNAME | `brightrun-gutters` | `reyoz.com` |
+| CNAME | `sunvault-roofing` | `reyoz.com` |
+| CNAME | `calderstone-roofing` | `reyoz.com` |
+| CNAME | `oakmere-roofline` | `reyoz.com` |
+| CNAME | `redbrick-flat-roofing` | `reyoz.com` |
+
+(An A record to the server's address, `5.222.57.77`, works the same; the CNAME follows reyoz.com if the server ever
+moves.) Once a record exists, the server gets that website's HTTPS certificate by itself within a minute or two.
+
+To change a website: edit its file in `sites/`, run `python3 test-sites/build.py`, commit `public/`, deploy. To add
+one: also add its name to `DEMO_SITE_NAMES` and a DNS record. (`deploy.sh` here uploads to Cloudflare Pages instead;
+not used while the server hosts them.)
 
 ## Sign the businesses up and install the widget
 
@@ -61,4 +76,4 @@ Do this the normal way, as a customer would:
 2. In the business's dashboard → Website widget → Install, copy the install code and the verification tag.
 3. Paste both, exactly as copied, into `test-sites/widget/<slug>.html` (one file per business, already there). The
    build puts the `<meta>` tag in every page's `<head>` and the install code at the end of every page.
-4. Deploy again (`test-sites/deploy.sh <slug>`), then press the check on the Install screen.
+4. Run `python3 test-sites/build.py`, commit and deploy, then press the check on the Install screen.

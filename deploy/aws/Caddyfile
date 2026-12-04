@@ -7,3 +7,16 @@
 	encode zstd gzip
 	reverse_proxy app:3200
 }
+
+# The demo roofer websites (test-sites/): static pages, one folder per name, served by Caddy itself. The first label
+# of the name is the folder ("copperbend-roofing.reyoz.com" -> test-sites/public/copperbend-roofing). Each name needs
+# a DNS record pointing at this server before its certificate can be issued (test-sites/README.md).
+{$DEMO_SITE_NAMES} {
+	root * /srv/demo/{http.request.host.labels.2}
+	encode zstd gzip
+	file_server
+	handle_errors {
+		rewrite * /404.html
+		file_server
+	}
+}

@@ -19,8 +19,11 @@ services:
       - "${HTTPS_PORT:-443}:443/udp"
     environment:
       SITE_NAMES: ${SITE_NAMES:?set SITE_NAMES, e.g. "reyoz.com, www.reyoz.com"}
+      # the demo roofer websites (test-sites/public/<first label of the name>), served as static files
+      DEMO_SITE_NAMES: ${DEMO_SITE_NAMES:-copperbend-roofing.reyoz.com, wrenfield-roofing.reyoz.com, saltmarsh-roof-pros.reyoz.com, brightrun-gutters.reyoz.com, sunvault-roofing.reyoz.com, calderstone-roofing.reyoz.com, oakmere-roofline.reyoz.com, redbrick-flat-roofing.reyoz.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../../test-sites/public:/srv/demo:ro
       - ${REYOZ_HOME:-/srv/reyoz}/caddy/data:/data
       - ${REYOZ_HOME:-/srv/reyoz}/caddy/config:/config
     depends_on:
