@@ -1111,6 +1111,7 @@
     logout: "M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4",
     collapse: "M11 17l-5-5 5-5M18 17l-5-5 5-5",
     spark: "M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M5.6 18.4l2.8-2.8M15.6 8.4l2.8-2.8",
+    trash: "M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v5M14 11v5",
     eye: "M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6",
     eyeOff: "M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22"
   };
@@ -2296,36 +2297,57 @@
   }
 
   // ---------- Answer Bank ----------
-  var answerTab = "answers";      // "answers": suggested (waiting for approval, listed first) and approved together; or "hidden"
+  var answerTab = "all";      // all | review (waiting for approval) | live | hidden
   function viewAnswerBank() {
-    var list = h("div"), tabs = h("div.tabs", { role: "tablist" });
-    var addBox = h("div");
-    var approveAll = h("button.btn", { type: "button", onclick: function (e) {
+    var list = h("div.qa-list"), tabs = h("div.qa-tabs"), stats = h("div"), addBox = h("div");
+    var all = [], query = "";
+    var approveAll = h("button.btn", { type: "button", hidden: true, onclick: function (e) {
       busy(e.currentTarget, api("POST", "/api/admin/answers/approve-pack").then(function (r) {
         toast(r.approved + " answers approved"); load(); refreshMe();
       }));
-    } }, "Approve all starter answers");
-    var addBtn = h("button.btn.primary", { type: "button", onclick: function () { clear(addBox).appendChild(answerForm(null, load, function () { clear(addBox); })); } }, "Add an answer");
+    } }, icon("check", 15), "Approve all starter answers");
+    var addBtn = h("button.btn.primary", { type: "button", onclick: function () {
+      clear(addBox).appendChild(answerForm(null, function () { clear(addBox); load(); }, function () { clear(addBox); }));
+    } }, icon("plus", 15), "Add an answer");
+    var search = searchBox("Search questions and answers", function (q) { query = q; draw(); });
     main.appendChild(h("div",
-      header("Answer Bank", "Approved answers are used word for word, instantly, in chat and on calls. Answers that only repeat facts you set in your profile (like your office hours) are approved automatically; the rest wait for you.", [approveAll, addBtn]),
+      h("div.qa-top",
+        h("p.muted", "Approved answers are used word for word, instantly, in chat and on calls. Answers that only repeat facts from your profile, like your office hours, are approved for you; the rest wait for your OK."),
+        h("div.row", approveAll, addBtn)),
       publishBanner(function () { route(); }),
-      addBox, tabs, list));
+      stats, addBox, h("div.qa-bar", tabs, search), list));
 
     skFill(list, skAnswers());
 
+    function kind(a) { return a.status === "suggested" ? "review" : a.status === "hidden" ? "hidden" : "live"; }
+    function draw() {
+      var by = { review: [], live: [], hidden: [] };
+      all.forEach(function (a) { by[kind(a)].push(a); });
+      by.all = by.review.concat(by.live, by.hidden);
+      var uses = all.reduce(function (n, a) { return n + (a.hits || 0); }, 0);
+      approveAll.hidden = !by.review.some(function (a) { return a.source === "pack"; });
+      clear(stats).appendChild(kpiRow([
+        ["Live answers", by.live.length, "check", "Used word for word"],
+        ["Waiting for you", by.review.length, "clock", by.review.length ? "Not used until you approve" : "Nothing to review"],
+        ["Times used", uses, "chat", "In chat and on calls"],
+        ["Hidden", by.hidden.length, "eyeOff", "Kept, but never said"]]));
+      clear(tabs).appendChild(filterTabs([["all", "All", by.all.length], ["review", "Needs approval", by.review.length],
+        ["live", "Live", by.live.length], ["hidden", "Hidden", by.hidden.length]], answerTab, function (k) { answerTab = k; draw(); }));
+      var rows = by[answerTab].filter(function (a) {
+        return !query || (a.questions.join(" ") + " " + a.answer).toLowerCase().indexOf(query) >= 0;
+      });
+      clear(list);
+      if (!rows.length) {
+        list.appendChild(h("section.card", query ? emptyState("search", "Nothing matches “" + query + "”", "Try other words, or look in another tab.")
+          : answerTab === "review" ? emptyState("check", "You're all caught up", "No answers are waiting for your approval.")
+          : answerTab === "hidden" ? emptyState("eyeOff", "Nothing hidden", "An answer you hide is kept here, and your assistant stops using it.")
+          : emptyState("chat", "No answers yet", "Add the questions customers ask most, with the answer you'd give yourself.")));
+        return;
+      }
+      rows.forEach(function (a) { list.appendChild(answerCard(a, load)); });
+    }
     function load() {
-      Promise.all(["suggested", "approved", "hidden"].map(function (s) { return api("GET", "/api/admin/answers?status=" + s); }))
-        .then(function (res) {
-          var by = { answers: res[0].answers.concat(res[1].answers), hidden: res[2].answers };
-          clear(tabs);
-          ["answers", "hidden"].forEach(function (s) {
-            tabs.appendChild(h("button", { type: "button", role: "tab", "aria-selected": String(answerTab === s), onclick: function () { answerTab = s; load(); } },
-              humanise(s) + " (" + by[s].length + ")"));
-          });
-          clear(list);
-          if (!by[answerTab].length) list.appendChild(h("p.empty", "No answers here yet."));
-          by[answerTab].forEach(function (a) { list.appendChild(answerCard(a, load)); });
-        }).catch(fail);
+      api("GET", "/api/admin/answers").then(function (res) { all = res.answers || []; draw(); }).catch(fail);
     }
     load();
   }
@@ -2339,31 +2361,47 @@
   }
 
   function answerCard(a, reload) {
-    var card = h("article.card");
+    var state = a.status === "suggested" ? "review" : a.status === "hidden" ? "off" : "live";
+    var card = h("article.card.qa-card." + state);
     var src = { pack: "Starter answer", llm: "Written by AI", owner: "Written by you" }[a.source] || a.source;
     function viewMode() {
       clear(card);
-      card.appendChild(h("div.spread",
-        h("div", { style: "min-width:0;flex:1" },
-          h("div.qa-q", a.questions[0]),
-          a.questions.length > 1 ? h("div.qa-alt", "Also: " + a.questions.slice(1).join(" · ")) : null),
-        h("div.badges", a.status === "suggested" ? h("span.badge.warn", "Needs approval") : null,
-          a.approved_by === "profile" && a.status === "approved" ? h("span.badge.ok", { title: "It only repeats facts you set in your profile" }, "Approved from your profile") : null,
-          h("span.badge", src), a.intent ? h("span.badge", humanise(a.intent)) : null,
-          a.hits ? h("span.badge.ok", a.hits + " uses") : null)));
-      card.appendChild(h("p.qa-a", a.answer));
+      var pill = state === "review" ? h("span.path-pill.warn", "Needs approval")
+        : state === "off" ? h("span.path-pill.info", "Hidden")
+        : h("span.path-pill.ok", a.approved_by === "profile" ? { title: "It only repeats facts you set in your profile" } : null,
+            a.approved_by === "profile" ? "Live · from your profile" : "Live");
+      var alts = a.questions.slice(1), altBox = null;
+      if (alts.length) {
+        altBox = h("div.qa-alts", h("span.qa-alts-l", "Also asked as"));
+        var more = alts.length > 3 ? h("button.qa-chip.more", { type: "button", onclick: function () { drawAlts(true); } }, "+" + (alts.length - 2) + " more") : null;
+        var drawAlts = function (open) {
+          while (altBox.childNodes.length > 1) altBox.removeChild(altBox.lastChild);
+          (open || !more ? alts : alts.slice(0, 2)).forEach(function (q) { altBox.appendChild(h("span.qa-chip", q)); });
+          if (more && !open) altBox.appendChild(more);
+        };
+        drawAlts(false);
+      }
+      card.appendChild(h("div.qa-headrow",
+        h("span.qa-mark", { "aria-hidden": "true" }, icon("help", 16)),
+        h("div.qa-qwrap", h("h3.qa-q", a.questions[0]), altBox),
+        pill));
+      card.appendChild(h("div.qa-ans", h("span.qa-ans-l", "Your assistant says"), h("p.qa-a", a.answer)));
       if ((a.source_ids || []).length && a.source !== "owner") card.appendChild(factsLine(a, reload));
-      card.appendChild(h("div.row",
-        a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) }, "Approve") : null,
-        h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, "Edit"),
-        a.status !== "hidden" ? h("button.btn.sm", { type: "button", onclick: setStatus(a, "hidden", reload) }, "Hide") : null,
-        h("button.btn.sm.danger", { type: "button", onclick: function () {
-          ask({ title: "Delete this answer?", tone: "danger", ok: "Delete",
-            text: "Your assistant stops using it straight away, and it won't come back when your answers are refreshed from your profile or website.",
-            preview: { title: (a.questions || [])[0] || "", body: a.answer },
-            action: function () { return api("DELETE", "/api/admin/answers/" + a._id); }
-          }).then(function (ok) { if (ok) { toast("Answer deleted"); reload(); refreshMe(); } });
-        } }, "Delete")));
+      card.appendChild(h("div.qa-foot",
+        h("div.qa-meta", h("span", src), a.intent ? h("span", humanise(a.intent)) : null,
+          h("span" + (a.hits ? ".used" : ""), a.hits ? "Used " + a.hits + (a.hits === 1 ? " time" : " times") : "Not used yet")),
+        h("div.row",
+          a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) },
+            icon("check", 14), state === "off" ? "Use again" : "Approve") : null,
+          h("button.btn.sm", { type: "button", onclick: function () { clear(card).appendChild(answerForm(a, reload, viewMode)); } }, icon("edit", 14), "Edit"),
+          a.status !== "hidden" ? h("button.btn.sm", { type: "button", onclick: setStatus(a, "hidden", reload) }, icon("eyeOff", 14), "Hide") : null,
+          h("button.icon-btn.rm", { type: "button", "aria-label": "Delete this answer", title: "Delete", onclick: function () {
+            ask({ title: "Delete this answer?", tone: "danger", ok: "Delete",
+              text: "Your assistant stops using it straight away, and it won't come back when your answers are refreshed from your profile or website.",
+              preview: { title: (a.questions || [])[0] || "", body: a.answer },
+              action: function () { return api("DELETE", "/api/admin/answers/" + a._id); }
+            }).then(function (ok) { if (ok) { toast("Answer deleted"); reload(); refreshMe(); } });
+          } }, icon("trash", 16)))));
     }
     viewMode();
     return card;
@@ -6268,24 +6306,79 @@
   function viewFacts() {
     var box = h("div");
     skFill(box, skFacts());
-    main.appendChild(h("div", header("More about your business", "Callers ask these too. Answer the ones that apply, in your own words. Leave a box empty and your assistant will say it doesn't have that to hand and offer a call back. It never guesses."), box));
+    main.appendChild(h("div", header("More about your business", "Things callers ask that your details don't cover. Answer the ones that apply, in your own words. Leave one empty and your assistant says it doesn't have that to hand and offers a call back. It never guesses."), box));
     api("GET", "/api/admin/business-facts").then(draw).catch(fail);
+    var filter = "all";
     function draw(d) {
       clear(box);
       var vals = {}, dirty = false;
       var save = h("button.btn.primary", { type: "button", disabled: true }, "Save answers");
       var note = h("span.small.muted", "No changes");
-      if (!d.items.length) { box.appendChild(emptyState("list", "Nothing to answer", "There are no extra questions to fill in right now.")); return; }
-      var items = d.items.slice().sort(function (a, b) { return (b.asked || 0) - (a.asked || 0); });
-      box.appendChild(h("section.card.stack", items.map(function (it) {
+      if (!d.items.length) { box.appendChild(h("section.card", emptyState("list", "Nothing to answer", "There are no extra questions to fill in right now."))); return; }
+      // what needs you first: required and empty, then asked by real callers, then the rest; answered ones last
+      function rank(it) { return it.value ? 3 : it.required ? 0 : it.asked ? 1 : 2; }
+      var items = d.items.slice().sort(function (a, b) { return rank(a) - rank(b) || (b.asked || 0) - (a.asked || 0); });
+      var total = items.length, done = items.filter(function (i) { return i.value; }).length;
+      var reqMissing = items.filter(function (i) { return i.required && !i.value; }).length;
+      var waiting = items.filter(function (i) { return i.asked && !i.value; }).length;
+      var pct = Math.round(done * 100 / total);
+
+      box.appendChild(h("section.card.pfx-sum" + (reqMissing ? ".warn" : ""),
+        h("div.pfx-ring", { style: "--p:" + pct, role: "img", "aria-label": done + " of " + total + " answered" }, h("b", pct + "%")),
+        h("div.pfx-sum-main",
+          h("h2", reqMissing ? reqMissing + (reqMissing === 1 ? " required answer is" : " required answers are") + " missing"
+            : waiting ? "Callers asked " + (waiting === 1 ? "one thing" : waiting + " things") + " you haven't answered"
+            : done === total ? "Every question is answered" : "Your assistant can answer " + done + " of " + total),
+          h("p.muted", reqMissing ? "Your assistant can't go live until " + (reqMissing === 1 ? "it's" : "they're") + " filled in. " + (reqMissing === 1 ? "It's" : "They're") + " first in the list."
+            : waiting ? "They were told you'd call back. Answer these and next time your assistant handles it."
+            : "Each answer here is one less question passed to your team.")),
+        h("div.pfx-sum-facts",
+          h("div", h("b", done + "/" + total), h("span", "Answered")),
+          h("div" + (waiting ? ".warn" : ""), h("b", String(waiting)), h("span", "Asked by callers")),
+          h("div" + (reqMissing ? ".bad" : ""), h("b", String(reqMissing)), h("span", "Required missing")))));
+
+      var rows = [], count = h("span.pfx-count");
+      var tabsBox = h("div.mf-tabs");
+      function apply() {
+        rows.forEach(function (r) { r.el.hidden = filter === "todo" ? !!r.it.value : filter === "done" ? !r.it.value : false; });
+        var shown = rows.filter(function (r) { return !r.el.hidden; }).length;
+        empty.hidden = shown > 0;
+        clear(tabsBox).appendChild(filterTabs([["all", "All", total], ["todo", "To answer", total - done], ["done", "Answered", done]], filter,
+          function (k) { filter = k; apply(); }));
+      }
+      var empty = h("div", { hidden: true }, emptyState("check", filter === "done" ? "Nothing answered yet" : "All answered", "Nothing to show in this list."));
+      count.textContent = done + " of " + total + " answered";
+      if (done === total) count.classList.add("ok");
+      var listEl = h("div.mf-list", items.map(function (it) {
         var inp = h("textarea", { id: "bf-" + it.key, rows: 2, maxlength: 400, placeholder: it.hint || "" });
         inp.value = it.value || "";
-        inp.addEventListener("input", function () { vals[it.key] = inp.value; dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; });
-        var asked = it.asked && !it.value ? h("span.req-badge.missing", "Asked " + it.asked + (it.asked === 1 ? " time" : " times")) : null;
-        var lab = h("label", { for: "bf-" + it.key }, it.label,
-          it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null, asked);
-        return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "For questions like “" + it.example + "”"));
-      })));
+        var left = h("span.mf-left");
+        function counter() { var n = inp.value.length; left.textContent = n > 320 ? (400 - n) + " characters left" : ""; }
+        inp.addEventListener("input", function () { vals[it.key] = inp.value; dirty = true; save.disabled = false; note.textContent = "Unsaved changes"; counter(); });
+        counter();
+        var status = it.value ? h("span.pfx-st.done", icon("check", 12), "Answered")
+          : it.required || it.asked ? h("div.mf-flags",
+              it.required ? h("span.pfx-st.miss", "Required") : null,
+              it.asked ? h("span.pfx-st.check", "Asked " + it.asked + (it.asked === 1 ? " time" : " times")) : null) : null;
+        var same = String(it.example || "").replace(/\W+/g, "").toLowerCase() === String(it.label).replace(/\W+/g, "").toLowerCase();
+        var el = h("div.mf-row" + (it.value ? "" : it.required || it.asked ? ".todo" : ""),
+          h("div.mf-q",
+            h("label", { for: "bf-" + it.key }, it.label,
+              it.required ? h("span.pfx-req", { title: "Required before your assistant can go live", "aria-label": "required" }, "*") : null),
+            it.example && !same ? h("p.mf-ex", icon("chat", 13), h("span", "“" + it.example + "”")) : null,
+            status),
+          h("div.mf-a", inp, left));
+        rows.push({ it: it, el: el });
+        return el;
+      }));
+      box.appendChild(h("section.card.pfx-sec.mf-card",
+        h("header.pfx-head",
+          h("span.pfx-ic", icon("chat", 18)),
+          h("div.grow", h("h2", "Questions callers ask"), h("p.small.muted", "The question on the left, what your assistant should say on the right.")),
+          count),
+        h("div.mf-toolbar", tabsBox),
+        listEl, empty));
+      apply();
       box.appendChild(h("div.sticky-save", note, save));
       save.addEventListener("click", function () {
         busy(save, api("PUT", "/api/admin/business-facts", { values: vals }).then(function (nd) {
@@ -6298,8 +6391,9 @@
   }
 
   // ---------- Caller questions (app/questions.py): a tab of Questions & answers ----------
+  var CQ_LEDE = "What your assistant asks when it takes someone's details, in this order. Emergencies always use a short set, so urgent callers aren't held up.";
   function viewQuestions() {
-    main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
+    main.appendChild(header("Caller questions", CQ_LEDE));
     var box = h("div");
     main.appendChild(box);
     skFill(box, skQuestions());
@@ -6311,11 +6405,12 @@
     clear(root);
     if (!target) {
       clear(main);
-      main.appendChild(header("Caller questions", "What your assistant asks when it takes someone's details. Emergencies always use a short set so urgent callers aren't held up."));
+      main.appendChild(header("Caller questions", CQ_LEDE));
       root = h("div");
       main.appendChild(root);
     }
     var caller = {}, custom = JSON.parse(JSON.stringify(d.custom || []));
+    var max = d.max_custom || 10;
     var saveBtn = h("button.btn.primary", { type: "button", disabled: true }, "Save questions");
     var note = h("span.muted.small", "No changes");
     function changed() { saveBtn.disabled = false; note.textContent = "Unsaved changes"; }
@@ -6328,51 +6423,89 @@
       }));
       return g;
     }
+    var REQ = [["skippable", "Skippable"], ["required", "Required"]];
 
-    var rows = d.builtin.filter(function (q) { return q.policy !== "off"; }).map(function (q) {
-      var state = { on: q.on, required: q.required };
-      if (q.policy === "mandatory") {
-        return h("div.cq-row", h("div.cq-text", h("b", "“" + q.text + "”"), h("span.small.muted", "Always asked")),
-          h("span.req-badge", { title: "Set for every business so leads always have the basics" }, "Mandatory"));
-      }
-      var reqSeg = seg("Required or skippable", [["skippable", "Skippable"], ["required", "Required"]], state.required ? "required" : "skippable", function (v) {
-        state.required = v === "required"; caller[q.key] = { on: state.on, required: state.required }; changed();
+    // 1. the standard questions: numbered in the order they're asked; a switched-off one loses its number
+    var shown = d.builtin.filter(function (q) { return q.policy !== "off"; });
+    var states = shown.map(function (q) { return { on: q.on, required: q.required }; });
+    var stdCount = h("span.pfx-count"), nums = [], rowEls = [];
+    function renumber() {
+      var n = 0;
+      states.forEach(function (s, i) {
+        nums[i].textContent = s.on ? String(++n) : "–";
+        rowEls[i].classList.toggle("off", !s.on);
       });
-      reqSeg.hidden = !state.on;
-      var hint = h("span.small.muted", !q.calls && !state.required ? "Chat only: skipped on calls unless required" : "Optional");
-      return h("div.cq-row", h("div.cq-text", h("b", "“" + q.text + "”"), hint),
-        h("div.cq-ctl", reqSeg, switchEl("Ask this", state.on, function (e) {
-          state.on = e.target.checked; reqSeg.hidden = !state.on; caller[q.key] = { on: state.on, required: state.required }; changed();
-        })));
+      stdCount.textContent = n + " of " + shown.length + " asked";
+    }
+    var rows = shown.map(function (q, i) {
+      var state = states[i], num = h("span.cq-num", { "aria-hidden": "true" });
+      nums.push(num);
+      var row;
+      if (q.policy === "mandatory") {
+        row = h("div.cq-row", num, h("div.cq-text", h("b", "“" + q.text + "”"), h("span.small.muted", "So every lead has the basics")),
+          h("span.cq-always", { title: "Set for every business, so leads always have the basics" }, icon("lock", 13), "Always asked"));
+      } else {
+        var reqSeg = seg("Required or skippable", REQ, state.required ? "required" : "skippable", function (v) {
+          state.required = v === "required"; caller[q.key] = { on: state.on, required: state.required }; changed(); setHint();
+        });
+        reqSeg.hidden = !state.on;
+        var hint = h("span.small.muted");
+        var setHint = function () {
+          hint.textContent = !state.on ? "Not asked" : !q.calls && !state.required ? "Asked in chat only. On calls it's skipped unless required."
+            : state.required ? "Asked once more, with the reason, if they're not sure" : "Moves on if they're not sure";
+        };
+        setHint();
+        row = h("div.cq-row", num, h("div.cq-text", h("b", "“" + q.text + "”"), hint),
+          h("div.cq-ctl", reqSeg, switchEl("Ask this", state.on, function (e) {
+            state.on = e.target.checked; reqSeg.hidden = !state.on; caller[q.key] = { on: state.on, required: state.required }; changed(); setHint(); renumber();
+          })));
+      }
+      rowEls.push(row);
+      return row;
     });
-    root.appendChild(h("section.card", h("h2", { style: "margin-top:0" }, "Standard questions"),
-      h("p.small.muted", "Required: if the caller isn't sure, your assistant explains why it's needed and asks once more. Skippable: it moves straight on."),
-      h("div.cq-list", rows)));
+    renumber();
+    root.appendChild(h("section.card.pfx-sec.cq-card",
+      h("header.pfx-head",
+        h("span.pfx-ic", icon("list", 18)),
+        h("div.grow", h("h2", "Standard questions"), h("p.small.muted", "Asked one at a time, top to bottom.")),
+        stdCount),
+      h("div.cq-list", rows),
+      h("p.cq-legend.small.muted", h("b", "Required"), ": if they're not sure, your assistant explains why it's needed and asks once more. ",
+        h("b", "Skippable"), ": it moves straight on.")));
 
+    // 2. their own questions
     var list = h("div.cq-list");
-    var addBtn = h("button.btn", { type: "button" }, icon("plus", 15), "Add a question");
+    var ownCount = h("span.pfx-count");
+    var addBtn = h("button.btn.sm", { type: "button" }, icon("plus", 15), "Add a question");
     function drawCustom() {
       clear(list);
-      if (!custom.length) list.appendChild(h("p.small.muted", "None yet. For example: “Is there safe parking at the property?”"));
+      ownCount.textContent = custom.length + " of " + max;
+      if (!custom.length) list.appendChild(h("div.cq-none", h("span.es-ic", icon("plus", 18)),
+        h("div", h("b", "Nothing of your own yet"), h("p.small.muted", "Anything your team needs before they call back. For example: “Is there safe parking at the property?”"))));
       custom.forEach(function (c, i) {
         var inp = h("input", { type: "text", value: c.text, maxlength: 200, placeholder: "Type your question", "aria-label": "Question " + (i + 1),
           oninput: function () { c.text = inp.value; changed(); } });
-        list.appendChild(h("div.cq-row",
+        list.appendChild(h("div.cq-row" + (c.on === false ? ".off" : ""),
+          h("span.cq-num.own", { "aria-hidden": "true" }, String(i + 1)),
           h("div.cq-text.grow", inp),
           h("div.cq-ctl",
-            seg("Required or skippable", [["skippable", "Skippable"], ["required", "Required"]], c.required ? "required" : "skippable", function (v) { c.required = v === "required"; changed(); }),
-            switchEl("Ask this", c.on !== false, function (e) { c.on = e.target.checked; changed(); }),
-            h("button.icon-btn", { type: "button", "aria-label": "Remove this question", onclick: function () { custom.splice(i, 1); changed(); drawCustom(); } }, icon("x", 15)))));
+            seg("Required or skippable", REQ, c.required ? "required" : "skippable", function (v) { c.required = v === "required"; changed(); }),
+            switchEl("Ask this", c.on !== false, function (e) { c.on = e.target.checked; changed(); e.target.closest(".cq-row").classList.toggle("off", !c.on); }),
+            h("button.icon-btn.rm", { type: "button", "aria-label": "Remove this question", title: "Remove", onclick: function () { custom.splice(i, 1); changed(); drawCustom(); } }, icon("trash", 16)))));
       });
-      addBtn.disabled = custom.length >= (d.max_custom || 10);
+      addBtn.disabled = custom.length >= max;
     }
     addBtn.addEventListener("click", function () {
       custom.push({ text: "", required: false, on: true }); changed(); drawCustom();
       var inputs = list.querySelectorAll("input[type=text]"); if (inputs.length) inputs[inputs.length - 1].focus();
     });
     drawCustom();
-    root.appendChild(h("section.card", h("div.spread", h("h2", { style: "margin:0" }, "Your own questions"), addBtn),
-      h("p.small.muted", "Asked after the standard questions, before the time that suits them. Answers appear on the lead. Up to " + (d.max_custom || 10) + "."), list));
+    root.appendChild(h("section.card.pfx-sec.cq-card",
+      h("header.pfx-head",
+        h("span.pfx-ic", icon("edit", 18)),
+        h("div.grow", h("h2", "Your own questions"), h("p.small.muted", "Asked after the standard ones, before the time that suits them. The answers appear on the lead.")),
+        ownCount, addBtn),
+      list));
 
     saveBtn.addEventListener("click", function () {
       busy(saveBtn, api("PUT", "/api/admin/questions", { caller: caller, custom: custom }).then(function (nd) {
