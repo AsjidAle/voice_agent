@@ -2480,7 +2480,7 @@
             h("input", { type: "radio", name: "cat-default", checked: c.key ? c.key === def : false, onchange: function () { def = c.key || ("new:" + i); } }),
             h("span.small", "Default for new businesses"));
           var used = c.key ? (d.in_use[c.key] || 0) : 0;
-          var remove = h("button.btn.sm", { type: "button", disabled: items.length < 2, onclick: function () {
+          var remove = h("button.btn.sm.danger", { type: "button", disabled: items.length < 2, onclick: function () {
             if (used) {
               ask({ title: "Remove \u201c" + c.name + "\u201d?", tone: "warn", ok: "Remove",
                 text: used + (used === 1 ? " business is" : " businesses are") + " in it. They'll use the default category's questions until you give them another one."
@@ -2488,9 +2488,12 @@
             } else { items.splice(i, 1); drawItems(); }
           } }, "Remove");
           list.appendChild(h("section.card.stack",
-            h("div.spread", h("div", { style: "flex:1" }, field("Name", name)), remove),
+            field("Name", name),
             field("Questions the widget suggests", qs, "One a line, up to " + d.max_questions + ", " + d.question_chars + " characters each. Shown as buttons when a visitor opens the chat. {business_name} becomes the business's name; {v_quote} says \u201cquote\u201d or \u201cestimate\u201d for their country."),
-            h("div.spread", isDef, h("span.small.muted", c.key ? used + (used === 1 ? " business" : " businesses") : "New"))));
+            // every card ends the same way: the default choice on the left; how many use it, then Remove, on the right
+            h("div.spread.pf-cat-foot", isDef,
+              h("div.row", { style: "gap:12px;align-items:center" },
+                h("span.small.muted", c.key ? used + (used === 1 ? " business" : " businesses") : "New"), remove))));
         });
       }
       drawItems();
@@ -2508,7 +2511,7 @@
       } }, "Save");
       box.appendChild(h("p.small.muted", "Each business uses its category's questions. Set a business's category on its page (Businesses \u2192 the business \u2192 Chat widget). Businesses without one use the default."));
       box.appendChild(list);
-      box.appendChild(h("div.row", { style: "gap:8px" }, add, save));
+      box.appendChild(h("div.spread", { style: "margin-top:14px" }, add, save));
     }
   }
 

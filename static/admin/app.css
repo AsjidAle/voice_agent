@@ -2539,3 +2539,67 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .ins-body .sites .sec-list { margin-top: 0; }
 @media (max-width: 900px) { .ins-summary { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .ins-step { gap: 12px; } .ins-code { flex-direction: column; align-items: stretch; } }
+
+/* ---------- Business profile (Your details): summary, section list, section cards, one quiet status per field ---------- */
+.pfx-sum { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 22px; align-items: center; padding: 22px 26px !important; }
+.pfx-sum.warn { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
+.pfx-ring { --p: 0; width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; flex: none;
+  background: conic-gradient(var(--accent) calc(var(--p) * 1%), color-mix(in srgb, var(--accent) 14%, var(--line)) 0); position: relative; }
+.pfx-ring::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: var(--panel); }
+.pfx-ring b { position: relative; font-size: 17px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pfx-sum.warn .pfx-ring { background: conic-gradient(var(--bad) calc(var(--p) * 1%), color-mix(in srgb, var(--bad) 14%, var(--line)) 0); }
+.pfx-sum-main h2 { margin: 0 0 3px; font-size: 19px; letter-spacing: -.01em; }
+.pfx-sum-main p { margin: 0; max-width: 70ch; }
+.pfx-sum-facts { display: flex; }
+.pfx-sum-facts > div { display: flex; flex-direction: column; gap: 1px; padding: 2px 20px; border-left: 1px solid var(--line); min-width: 104px; }
+.pfx-sum-facts b { font-size: 21px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pfx-sum-facts span { font-size: 12.5px; color: var(--mut); white-space: nowrap; }
+.pfx-sum-facts .bad b { color: var(--bad); } .pfx-sum-facts .warn b { color: var(--warn); }
+@media (max-width: 980px) { .pfx-sum { grid-template-columns: auto minmax(0, 1fr); } .pfx-sum-facts { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; }
+  .pfx-sum-facts > div:first-child { border-left: 0; padding-left: 0; } }
+
+.pfx-layout { display: grid; grid-template-columns: 232px minmax(0, 1fr); gap: 22px; align-items: start; }
+.pfx-nav { position: sticky; top: 14px; display: flex; flex-direction: column; gap: 2px; padding: 8px; border: 1px solid var(--glass-border, var(--line)); border-radius: 16px; background: var(--glass-bg, var(--panel)); }
+.pfx-navi { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 10px; border: 0; border-radius: 10px; background: none; color: var(--ink); font: inherit; font-size: 13.5px; text-align: left; cursor: pointer; }
+.pfx-navi:hover { background: color-mix(in srgb, var(--soft) 80%, transparent); }
+.pfx-navi:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pfx-navic { color: var(--mut); display: inline-flex; flex: none; }
+.pfx-navn { flex: none; font-size: 11.5px; color: var(--mut); font-variant-numeric: tabular-nums; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; display: inline-flex; align-items: center; justify-content: center; background: color-mix(in srgb, var(--mut) 10%, transparent); }
+.pfx-navn.ok { color: var(--ok); background: var(--ok-bg); padding: 0; }
+.pfx-navn.bad { color: var(--bad); background: var(--bad-bg); font-weight: 700; padding: 0; }
+@media (max-width: 1100px) {
+  .pfx-layout { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .pfx-nav { position: static; flex-direction: row; overflow-x: auto; padding: 6px; scrollbar-width: none; }
+  .pfx-navi { width: auto; white-space: nowrap; flex: none; }
+}
+
+.asst-page section.card.pfx-sec { padding: 0; scroll-margin-top: 14px; }
+.pfx-sec:focus { outline: none; }
+.pfx-head { display: flex; align-items: center; gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--line); }
+.pfx-head h2 { margin: 0 !important; font-size: 16.5px; letter-spacing: -.005em; }
+.pfx-head p { margin: 2px 0 0; }
+.pfx-ic { flex: none; width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 20%, transparent); }
+.pfx-count { flex: none; font-size: 12.5px; font-weight: 600; color: var(--mut); padding: 4px 10px; border-radius: 999px; background: color-mix(in srgb, var(--mut) 9%, transparent); white-space: nowrap; }
+.pfx-count.ok { color: var(--ok); background: var(--ok-bg); } .pfx-count.bad { color: var(--bad); background: var(--bad-bg); }
+.pfx-sec > .pf-grid { padding: 20px 24px 8px; gap: 2px 24px; }
+.pfx-site .site-row { padding: 18px 24px 20px; }
+.pfx-head .btn { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; flex: none; }
+@media (max-width: 640px) { .pfx-head { padding: 16px; flex-wrap: wrap; } .pfx-sec > .pf-grid { padding: 16px 16px 4px; } .pfx-site .site-row { padding: 16px; } .pfx-count { margin-left: 52px; } }
+
+/* a field: label and its help on the left, where the detail came from on the right, in one calm line */
+.pfx-sec .field { margin-bottom: 18px; }
+.pfx-sec .field-head { align-items: flex-start; flex-wrap: nowrap; gap: 12px; margin-bottom: 6px; }
+.pfx-sec .field-head label { margin: 0; font-size: 13.5px; font-weight: 620; }
+.pfx-sec .field-head .help { font-weight: 400; margin-top: 2px; }
+.pfx-sec .badges { flex: none; flex-wrap: nowrap; padding-top: 1px; }
+.pfx-st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--mut); white-space: nowrap; text-decoration: none; cursor: default; }
+.pfx-st svg { width: 12px; height: 12px; flex: none; opacity: .8; }
+.pfx-st > span { display: inline-flex; }
+a.pfx-st { cursor: pointer; } a.pfx-st:hover { color: var(--accent); text-decoration: underline; }
+.pfx-st.check { color: var(--warn); font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--warn-bg); }
+.pfx-req { color: var(--bad); font-weight: 700; margin-left: 3px; cursor: help; }
+.pfx-req.missing { margin-left: 8px; font-size: 11px; letter-spacing: .02em; padding: 2px 8px; border-radius: 999px; background: var(--bad-bg); cursor: default; vertical-align: middle; }
+.pfx-sec input::placeholder, .pfx-sec textarea::placeholder { color: color-mix(in srgb, var(--mut) 70%, transparent); }
+.pfx-sec .hours-sum { background: color-mix(in srgb, var(--bg) 60%, var(--panel)); border-radius: 12px; padding: 14px 16px; }
+.pfx-sec fieldset.field h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--mut); margin: 14px 0 6px; }
+.pfx-save { border-radius: 14px 14px 0 0; }

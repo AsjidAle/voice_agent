@@ -1635,6 +1635,21 @@
     ["Guarantees and credentials", ["warranty_workmanship", "warranty_manufacturer", "credentials", "license_number", "liability_insurance", "insurance_claims_help"]],
     ["Payment and extras", ["finance", "payment_methods", "cleanup_policy", "permits"]]
   ];
+  // [icon, what the section is for]
+  var GROUP_META = {
+    "Basics": ["profile", "Who you are and how customers reach you."],
+    "Hours and emergencies": ["clock", "When you're open, and what happens when it can't wait."],
+    "Services": ["list", "What you do, and what you don't, so nobody is promised the wrong job."],
+    "Prices and quotes": ["card", "How quotes work and the guide prices your assistant may give."],
+    "Timeline": ["cal", "How soon you can start and how long jobs take."],
+    "Guarantees and credentials": ["shield", "What backs your work: warranties, accreditations and insurance."],
+    "Payment and extras": ["gift", "How customers pay, and the small things they ask about."],
+    "Other": ["help", "Everything else your assistant can use."]
+  };
+  // what an empty field invites (never "Not set")
+  var FIELD_HINT = { business_name: "Your trading name", phone: "The number customers call", email: "name@yourbusiness.com",
+    reviews_url: "https://\u2026", years_in_business: "e.g. 15", address: "Street, town and postcode",
+    emergency_hours: "e.g. 24/7", on_call_phone: "Mobile for emergencies", callback_minutes: "e.g. 30" };
   var ORIGIN = { crawl: ["From your website", ""], llm: ["Suggested by AI", "warn"], owner_edit: ["Set by you", "ok"] };
 
   var profileBox = null;
@@ -1644,9 +1659,9 @@
     var tab = (args || [])[0] === "facts" || (args || [])[0] === "more" ? "facts" : "profile";
     main.appendChild(h("div.asst-head",
       h("h1", "Business profile"),
-      h("p.muted", "Everything your assistant knows about your business, from core details to custom questions.")));
+      h("p.muted", "The facts your assistant quotes to customers. It never says anything about your business that isn't here.")));
     main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Business profile" },
-      [["profile", "Business profile"], ["facts", "More about you"]].map(function (t) {
+      [["profile", "Your details"], ["facts", "More about you"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab),
           onclick: function () {
             if (t[0] !== tab) {
@@ -1679,9 +1694,7 @@
       skFill(profileBox, skProfile());
     } else {
       profileBox = h("div.pf-content");
-      main.appendChild(h("div",
-        header("Business profile", "Your assistant only quotes facts from here. Anything you change is locked, so re-reading your website never overwrites it."),
-        profileBox));
+      main.appendChild(h("div", profileBox));
       skFill(profileBox, skProfile());
     }
     api("GET", "/api/admin/profile").then(function (data) { renderProfile(data); }).catch(fail);
@@ -1713,23 +1726,75 @@
 
     var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
     know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
-    // missing required facts are flagged on the fields themselves ("Required" + "Not set"), no banner on top
     if ((data.review || []).length) target.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
     GROUPS.forEach(function (g) { g[1].forEach(function (k) { grouped[k] = true; }); });
     var others = schema.fields.filter(function (f) { return !grouped[f.key]; }).map(function (f) { return f.key; });
     var groups = others.length ? GROUPS.concat([["Other", others]]) : GROUPS;
+    function filled(key) {
+      var f = fields[key], v = f ? f.value : null;
+      if (v == null || v === "") return false;
+      if (Array.isArray(v)) return v.length > 0;
+      if (typeof v === "object") return Object.keys(v).length > 0;
+      return true;
+    }
+    var total = 0, done = 0, toCheck = 0;
+    var stats = groups.map(function (g) {
+      var keys = g[1].filter(function (k) { return byKey[k]; });
+      var n = keys.filter(filled).length, miss = keys.filter(function (k) { return missingKeys[k]; }).length;
+      total += keys.length; done += n;
+      keys.forEach(function (k) { if (needsCheck(fields[k])) toCheck++; });
+      return { name: g[0], keys: keys, done: n, missing: miss, id: "pf-sec-" + g[0].toLowerCase().replace(/[^a-z]+/g, "-") };
+    });
+    var required = know.missing.length, pct = total ? Math.round(done * 100 / total) : 0;
 
-    target.appendChild(websiteCard());
-    groups.forEach(function (g) {
+    // 1. how complete the profile is, and the one thing to do next
+    target.appendChild(h("section.card.pfx-sum" + (required ? ".warn" : ""),
+      h("div.pfx-ring", { style: "--p:" + pct, role: "img", "aria-label": pct + "% of your details filled in" }, h("b", pct + "%")),
+      h("div.pfx-sum-main",
+        h("h2", required ? required + (required === 1 ? " required detail is" : " required details are") + " missing"
+          : pct === 100 ? "Your profile is complete" : "Your assistant has what it needs"),
+        h("p.muted", required ? "Your assistant can't go live until " + (required === 1 ? "it's" : "they're") + " filled in. Jump to "
+            + know.missing.slice(0, 3).map(function (m) { return (byKey[m.key] || {}).label || m.key; }).join(", ") + "."
+          : done + " of " + total + " details filled in. The more you add, the fewer questions it has to pass to your team.")),
+      h("div.pfx-sum-facts",
+        h("div", h("b", done + "/" + total), h("span", "Details filled")),
+        h("div" + (required ? ".bad" : ""), h("b", String(required)), h("span", "Required missing")),
+        h("div" + (toCheck ? ".warn" : ""), h("b", String(toCheck)), h("span", "To check")))));
+
+    // 2. the sections, with a list of them alongside on wide screens
+    var nav = h("nav.pfx-nav", { "aria-label": "Sections" });
+    var col = h("div.pfx-col");
+    function jump(id) {
+      var el = document.getElementById(id);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "start" }); el.focus({ preventScroll: true }); }
+    }
+    nav.appendChild(h("button.pfx-navi", { type: "button", onclick: function () { jump("pf-sec-website"); } },
+      h("span.pfx-navic", icon("globe", 15)), h("span.grow", "Website")));
+    col.appendChild(websiteCard());
+    groups.forEach(function (g, gi) {
+      var st = stats[gi], meta = GROUP_META[g[0]] || GROUP_META.Other;
+      if (!st.keys.length) return;
+      var all = st.done === st.keys.length;
+      nav.appendChild(h("button.pfx-navi", { type: "button", onclick: function () { jump(st.id); } },
+        h("span.pfx-navic", icon(meta[0], 15)), h("span.grow", g[0]),
+        st.missing ? h("span.pfx-navn.bad", { title: st.missing + " required missing" }, "!")
+          : all ? h("span.pfx-navn.ok", { title: "All filled in" }, icon("check", 12))
+          : h("span.pfx-navn", st.done + "/" + st.keys.length)));
       var grid = h("div.pf-grid");
-      var card = h("section.card", h("h2", { style: "margin-top:0" }, g[0]), grid);
+      var card = h("section.card.pfx-sec", { id: st.id, tabindex: "-1", "aria-labelledby": st.id + "-h" },
+        h("header.pfx-head",
+          h("span.pfx-ic", icon(meta[0], 18)),
+          h("div.grow", h("h2", { id: st.id + "-h" }, g[0]), h("p.muted.small", meta[1])),
+          h("span.pfx-count" + (st.missing ? ".bad" : all ? ".ok" : ""),
+            st.missing ? st.missing + " required missing" : all ? "Complete" : st.done + " of " + st.keys.length + " filled")),
+        grid);
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
         var el;
         if (key === "office_hours") el = hoursField(byKey[key], fields[key], function () {
-          if (!Object.keys(edits).length) loadProfile();       // fresh badges and review list
+          if (!Object.keys(edits).length) loadProfile();       // fresh status and review list
         });
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
@@ -1738,14 +1803,18 @@
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
         if (know.policy[key] === "mandatory") {
           var lab = el.querySelector("label");
-          if (lab) lab.appendChild(h("span.req-badge" + (missingKeys[key] ? ".missing" : ""), missingKeys[key] ? "Required · missing" : "Required"));
+          // a quiet star while it's filled in; said in words only when it's missing
+          if (lab) lab.insertBefore(missingKeys[key] ? h("span.pfx-req.missing", "Required")
+            : h("span.pfx-req", { title: "Required: your assistant can't go live without it", "aria-label": "required" }, "*"),
+            lab.querySelector(".help"));      // beside the name, before the line of help under it
           if (missingKeys[key]) el.classList.add("req-missing");
         }
         grid.appendChild(el);
       });
-      target.appendChild(card);
+      col.appendChild(card);
     });
-    target.appendChild(h("div.sticky-save", saveNote, saveBtn));
+    target.appendChild(h("div.pfx-layout", nav, col));
+    target.appendChild(h("div.sticky-save.pfx-save", saveNote, saveBtn));
   }
 
   // text fields that read better as one line per item (saved joined with "; ", which the assistant can say)
@@ -1768,7 +1837,7 @@
         body.appendChild(h("p.small", "“" + v.office_hours + "”"));
         body.appendChild(h("p.small.muted", "We couldn't read these as opening times. Set them with the editor so booking and call forwarding can use them."));
       } else if (!any) {
-        body.appendChild(h("p.small.muted", "Not set yet."));
+        body.appendChild(h("p.small.muted", "No opening hours yet. Add them so customers hear when you're open."));
       } else {
         body.appendChild(h("ul.hours-days", DAYS.map(function (name, d) {
           var r = v.weekly[d] || [];
@@ -1866,24 +1935,30 @@
         action: function () { return api("PATCH", "/api/admin/settings", { website: v }); }
       }).then(function (ok) { if (ok) { toast("Reading your new website"); refreshMe().catch(function () {}); go("overview"); } });
     } }, "Use this website");
-    return h("section.card",
-      h("h2", { style: "margin-top:0" }, "Website"),
-      h("div.field", h("label", { for: "pf-website" }, "Your website",
-        h("span.help", owner ? "Changed address or a typo? Enter the right one and we'll read it again."
-          : "Only the business owner can change this.")),
-        h("div.site-row", site, owner ? btn : null)),
-      h("p.small.muted", { style: "margin:0" }, h("a", { href: "#/overview" }, "Read my website again"), " to pick up recent changes."));
+    return h("section.card.pfx-sec.pfx-site", { id: "pf-sec-website", tabindex: "-1" },
+      h("header.pfx-head",
+        h("span.pfx-ic", icon("globe", 18)),
+        h("div.grow", h("h2", "Website"), h("p.muted.small", owner ? "Where your assistant reads your details from. Changed address or a typo? Enter the right one."
+          : "Where your assistant reads your details from. Only the business owner can change it.")),
+        h("a.btn.sm", { href: "#/overview" }, icon("refresh", 14), "Read it again")),
+      h("div.site-row", h("label.sr-only", { for: "pf-website" }, "Your website"), site, owner ? btn : null));
   }
 
+  function needsCheck(field) {
+    return !!field && field.origin !== "owner_edit" && (field.origin === "llm" || (typeof field.confidence === "number" && field.confidence < 0.7));
+  }
+  /** Where a detail came from, said once and quietly: yours (kept when the website is read again), found on your
+   *  website (with the page), or a guess to check. An empty detail says nothing: the field itself invites it. */
   function badges(field) {
-    if (!field) return h("div.badges", h("span.badge.warn", "Not set"));
-    var o = ORIGIN[field.origin] || [field.origin || "", ""];
-    var low = field.origin !== "owner_edit" && typeof field.confidence === "number" && field.confidence < 0.7;
-    return h("div.badges",
-      o[0] ? h("span", { class: "badge " + o[1] }, o[0]) : null,
-      low ? h("span.badge.warn", "Please check") : null,
-      field.pinned ? h("span.badge.ok", { title: "Locked: re-reading your website won't change this", html: LOCK + " Locked" }) : null,
-      field.source_url ? h("a.badge", { href: field.source_url, target: "_blank", rel: "noopener" }, "Source") : null);
+    if (!field || field.value == null || field.value === "") return h("div.badges");
+    if (needsCheck(field)) return h("div.badges", h("span.pfx-st.check",
+      { title: "We weren't sure about this one. Check it, and change it if it's wrong: saving it makes it yours." }, icon("alert", 13), "Please check"));
+    if (field.origin === "owner_edit" || field.pinned) return h("div.badges", h("span.pfx-st.yours",
+      { title: "You set this. Reading your website again never changes it." }, h("span", { html: LOCK }), "Yours"));
+    if (field.origin === "crawl") return h("div.badges", field.source_url
+      ? h("a.pfx-st.site", { href: field.source_url, target: "_blank", rel: "noopener", title: "Found on this page of your website. Change it here and it becomes yours." }, icon("globe", 13), "From your website")
+      : h("span.pfx-st.site", { title: "Found on your website. Change it here and it becomes yours." }, icon("globe", 13), "From your website"));
+    return h("div.badges");
   }
 
   function fieldHead(def, field, id) {
@@ -1894,7 +1969,7 @@
     var id = "pf-" + def.key, value = field ? field.value : null, input;
     var wrap = h("div.field");
     if (def.kind === "bool") {
-      input = h("select", { id: id }, h("option", { value: "" }, "Not set"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
+      input = h("select", { id: id }, h("option", { value: "" }, "Choose\u2026"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
       input.value = value === true ? "yes" : value === false ? "no" : "";
       input.addEventListener("change", function () { mark(def.key, input.value || null, wrap); });
     } else if (MULTILINE_TEXT[def.key]) {
@@ -1918,7 +1993,10 @@
     } else {
       var type = /phone/.test(def.key) ? "tel" : /url/.test(def.key) ? "url" : def.key === "years_in_business" ? "number" : "text";
       input = h("input", { id: id, type: type, min: type === "number" ? 0 : null, max: type === "number" ? 200 : null,
-        inputmode: type === "number" ? "numeric" : null });
+        inputmode: type === "number" ? "numeric" : null,
+        placeholder: /^e\.g\./.test(def.help || "") ? def.help : FIELD_HINT[def.key] || "Add this detail" });
+      // an example is shown once, in the empty field, not also as a line above it
+      if (/^e\.g\./.test(def.help || "")) def = { key: def.key, label: def.label, kind: def.kind };
       input.value = value == null ? "" : String(value);
       input.addEventListener("input", function () { mark(def.key, input.value, wrap); });
     }
@@ -1947,7 +2025,7 @@
     var chips = h("div.own-chips"), inp = h("input", { type: "text", maxlength: 60, placeholder: "e.g. Solar panel cleaning", "aria-label": "Add a service" });
     function drawChips() {
       clear(chips);
-      if (!own.length) chips.appendChild(h("span.small.muted", "None yet."));
+      if (!own.length) chips.appendChild(h("span.small.muted", "Nothing added yet."));
       own.forEach(function (name, i) {
         chips.appendChild(h("span.own-chip", name, h("button", { type: "button", "aria-label": "Remove " + name, title: "Remove", onclick: function () {
           own.splice(i, 1); drawChips(); save();
