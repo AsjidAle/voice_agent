@@ -2,6 +2,7 @@
   /* light: the landing page's blue on clean white */
   --bg: #f5f7fb; --panel: #fff; --ink: #0d1530; --mut: #5e6a85; --line: #e4e9f2;
   --accent: #2563eb; --accent-ink: #fff; --soft: #eef3ff;
+  --viz-1: #257de0; --viz-2: #f47230; --viz-3: #00b894; --viz-4: #f2a600; --viz-5: #ee7fac; --viz-6: #008a17;
   --ok: #15803d; --ok-bg: #e7f6ec; --warn: #8a5a00; --warn-bg: #fdf1d8;
   --bad: #b91c1c; --bad-bg: #fdecec; --info-bg: #eef1f7;
   --radius: 16px; --shadow: 0 1px 2px rgba(13,21,48,.04), 0 8px 24px -12px rgba(13,21,48,.12);
@@ -16,6 +17,7 @@
 /* dark: the landing page's navy. Follows the device unless the person picked Light or Dark in Settings. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
+    --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
     --bg: #060b1d; --panel: #0d152f; --ink: #eef2fb; --mut: #8f9bba; --line: rgba(255,255,255,.09);
     --accent: #3b82f6; --accent-ink: #fff; --soft: rgba(59,130,246,.13);
     --ok: #4ade80; --ok-bg: rgba(74,222,128,.12); --warn: #f2c14e; --warn-bg: rgba(242,193,78,.12);
@@ -31,6 +33,7 @@
   }
 }
 :root[data-theme="dark"] {
+  --viz-1: #338ced; --viz-2: #e76624; --viz-3: #00a888; --viz-4: #d28e05; --viz-5: #e24d8b; --viz-6: #0aac23;
   --bg: #060b1d; --panel: #0d152f; --ink: #eef2fb; --mut: #8f9bba; --line: rgba(255,255,255,.09);
   --accent: #3b82f6; --accent-ink: #fff; --soft: rgba(59,130,246,.13);
   --ok: #4ade80; --ok-bg: rgba(74,222,128,.12); --warn: #f2c14e; --warn-bg: rgba(242,193,78,.12);
@@ -581,6 +584,25 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .chart-svg .axis { fill: var(--mut); font-size: 11px; }
 .chart-svg .bar { fill: var(--accent); }
 .chart-pick { flex: none; width: auto; max-width: 100%; padding: 6px 30px 6px 10px; font-size: 13px; }
+.dnt-wrap { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 6px 0 2px; }
+.dnt { position: relative; width: 190px; max-width: 46%; flex: none; }
+.dnt-svg { display: block; width: 100%; height: auto; }
+.dnt-svg .seg { stroke: var(--panel); stroke-width: 2; stroke-linejoin: round; transition: opacity .12s; }
+.dnt-svg .seg.dim { opacity: .35; }
+.dnt-mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; pointer-events: none; padding: 0 30%; }
+.dnt-mid b { font-size: 26px; line-height: 1.1; color: var(--ink); }
+.dnt-legend { list-style: none; margin: 0; padding: 0; flex: 1; min-width: 200px; }
+.dnt-legend li { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; font-size: 14px; color: var(--ink); outline-offset: -2px; }
+.dnt-legend li + li { border-top: 1px solid var(--line); }
+.dnt-legend li.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+.dnt-legend li.none { color: var(--mut); }
+.dnt-legend li > i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.dnt-legend li > .small { width: 38px; text-align: right; }
+.rows-chart { list-style: none; margin: 4px 0 0; padding: 0; }
+.rows-chart li { display: grid; grid-template-columns: minmax(84px, 26%) minmax(0, 1fr) 34px 40px; align-items: center; gap: 10px; padding: 7px 0; font-size: 14px; }
+.rows-chart .rc-track { height: 12px; border-radius: 4px; background: color-mix(in srgb, var(--mut) 12%, transparent); overflow: hidden; }
+.rows-chart .rc-track i { display: block; height: 100%; min-width: 0; border-radius: 0 4px 4px 0; background: var(--accent); }
+.rows-chart b, .rows-chart .small { text-align: right; }
 .chart-hit { position: absolute; inset: 0 0 22px 0; }
 .chart-hit span { position: absolute; top: 0; bottom: 0; border-radius: 6px; outline-offset: -2px; }
 .chart-hit span.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }

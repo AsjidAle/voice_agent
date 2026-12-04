@@ -134,8 +134,8 @@ def jobs(tenant=Depends(tenant_for_admin)):
 # ---------- overview ----------
 
 @router.get("/api/admin/overview")
-def overview(days: int = 7, tenant=Depends(tenant_for_admin)):
-    return overview_service.overview(tenant, days)
+def overview(days: int = 7, tz: str = "UTC", tenant=Depends(tenant_for_admin)):
+    return overview_service.overview(tenant, days, tz)
 
 
 @router.post("/api/admin/crawl")

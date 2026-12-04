@@ -658,14 +658,15 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups,  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: function (parts) { viewStorage(parts, "backups"); },  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     if (name === "recording") name = "phone";      // call recording is on the Phone calls page; old links still land there
-    var navName = name === "facts" ? "identity" : name;      // business facts is a tab of Assistant identity
+    // business facts is a tab of Assistant identity, backups a tab of Storage
+    var navName = name === "facts" ? "identity" : name === "backups" ? "storage" : name;
     var signedIn = !!(token && me);
     document.getElementById("top").hidden = !signedIn;
     document.getElementById("nav").hidden = !signedIn;
@@ -2138,9 +2139,28 @@
   /** File storage: where public files (images in emails) are kept: this server's disk, Cloudflare R2, or Amazon S3
    *  (or another S3-compatible service through its endpoint). Both stores' details are saved (secrets encrypted) and
    *  switching checks the chosen one end to end first (app/services/storage_admin.py). */
-  function viewStorage() {
-    var box = h("div", skForm(3));
-    main.appendChild(h("div", header("File storage", "Where images in emails are kept. Switching only changes where new files go: files already uploaded stay where they are."), box));
+  /** Storage: where files are kept, and the backups of all the data, as two tabs of one page. */
+  function viewStorage(parts, startTab) {
+    var boxes = { files: h("div", skForm(3)), backups: h("div", skForm(2)) };
+    var about = { files: "Where images in emails are kept. Switching only changes where new files go: files already uploaded stay where they are.",
+      backups: "Download a copy of all the data, or restore one. Use it to move to a new server too." };
+    var lead = h("p.muted.small");
+    var tabs = h("div.seg", { role: "group", "aria-label": "What to show" }, [["files", "File storage"], ["backups", "Backups"]].map(function (o) {
+      return h("button", { type: "button", "data-v": o[0], onclick: function () { show(o[0]); } }, o[1]);
+    }));
+    function show(tab) {
+      tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === tab)); });
+      boxes.files.hidden = tab !== "files"; boxes.backups.hidden = tab !== "backups";
+      lead.textContent = about[tab];
+    }
+    main.appendChild(h("div", header("Storage", "Where files are kept, and backups of all the data."),
+      h("div.stack", { style: "margin-bottom:14px" }, tabs, lead), boxes.files, boxes.backups));
+    show(startTab === "backups" ? "backups" : "files");
+    storageInto(boxes.files);
+    backupsInto(boxes.backups);
+  }
+
+  function storageInto(box) {
     api("GET", "/api/platform/storage").then(draw).catch(fail);
     function draw(d) {
       clear(box);
@@ -2436,9 +2456,8 @@
 
   /** Backups: the whole database (and the cloned voices) in one .tar.gz that can be downloaded, and restored here or on
    *  another server (app/services/backups.py). Making one and restoring run in the background; this page polls. */
-  function viewBackups() {
-    var box = h("div", skForm(2)), timer = null;
-    main.appendChild(h("div", header("Backups", "Download a copy of all the data, or restore one. Use it to move to a new server too."), box));
+  function backupsInto(box) {
+    var timer = null;
     load();
     function load() { api("GET", "/api/platform/backups").then(draw).catch(fail); }
     function poll(on) {

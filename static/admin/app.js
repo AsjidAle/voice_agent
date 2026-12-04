@@ -1282,7 +1282,7 @@
     var inflight = false;
     function load() {
       if (inflight) return; inflight = true;
-      api("GET", "/api/admin/overview?days=" + days).then(function (d) { renderOverview(body, d, web); })
+      api("GET", "/api/admin/overview?days=" + days + "&tz=" + encodeURIComponent(localZone())).then(function (d) { renderOverview(body, d, web); })
         .catch(fail).then(function () { inflight = false; });
     }
     load();
@@ -1427,63 +1427,155 @@
   }
 
   /** Single-series bar chart (conversations per day) with a hover tooltip and a hidden table. */
-  // What the overview's chart can show, a day at a time: [key, title, one, many]. The choice is kept on this device.
+  function localZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch (e) { return "UTC"; } }
+
+  // What the overview's chart can show; the user picks one, and the choice is kept on this device.
+  //   per day: [key, title, one, many]: a bar for each day
+  //   split:   how the period's conversations or leads divide: a ring (parts of a whole) or ranked bars (stages)
+  //   busy:    when conversations start: by hour of the day, or by day of the week
   var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
     ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
     ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
+  var SPLITS = [["channels", "How people get in touch", "ring", "conversation", "conversations"],
+    ["outcomes", "How conversations end", "ring", "conversation", "conversations"],
+    ["urgency", "How urgent leads are", "ring", "lead", "leads"],
+    ["pipeline", "Where leads stand", "rows", "lead", "leads"]];
+  var BUSY = [["hours", "Busiest hours"], ["weekdays", "Busiest days of the week"]];
+  var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+  function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
+  function hourText(hr) { return (hr % 12 || 12) + (hr < 12 ? " am" : " pm"); }
 
   function chartCard(d, k) {
-    var saved = read("ov-chart"), cur = CHARTS.filter(function (c) { return c[0] === saved; })[0] || CHARTS[0];
+    var bd = d.breakdowns || {}, known = {};
+    CHARTS.concat(SPLITS, BUSY).forEach(function (c) { known[c[0]] = c; });
+    var cur = known[read("ov-chart")] ? read("ov-chart") : CHARTS[0][0];
     var title = h("h2", { id: "act-h" }), sub = h("p.muted.small"), body = h("div");
-    var pick = h("select.chart-pick", { "aria-label": "What the chart shows" }, CHARTS.map(function (c) {
-      return h("option", { value: c[0] }, c[1]);
-    }));
-    pick.value = cur[0];
-    pick.addEventListener("change", function () {
-      cur = CHARTS.filter(function (c) { return c[0] === pick.value; })[0] || CHARTS[0];
-      store("ov-chart", cur[0] === CHARTS[0][0] ? null : cur[0]);
-      draw();
-    });
+    function group(label, items) { return h("optgroup", { label: label }, items.map(function (c) { return h("option", { value: c[0] }, c[1]); })); }
+    var pick = h("select.chart-pick", { "aria-label": "What the chart shows" },
+      group("Per day", CHARTS), group("Breakdowns", SPLITS), group("Busy times", BUSY));
+    pick.value = cur;
+    pick.addEventListener("change", function () { cur = pick.value; store("ov-chart", cur === CHARTS[0][0] ? null : cur); draw(); });
+    function period() { return " in the last " + d.days + " days"; }
     function draw() {
-      var total = d.series.reduce(function (n, s) { return n + (s[cur[0]] || 0); }, 0);
-      title.textContent = cur[1] + " per day";
-      sub.textContent = total + " in the last " + d.days + " days"
-        + (cur[0] === "conversations" ? " · " + k.leads.value + " became leads"
-          : cur[0] === "leads" && k.conversations.value ? " · from " + k.conversations.value + " conversations"
-          : cur[0] === "call_minutes" && k.calls.value ? " · across " + k.calls.value + " call" + (k.calls.value === 1 ? "" : "s") : "");
-      clear(body).appendChild(barChart(d.series, cur));
+      var c = known[cur], el;
+      if (CHARTS.indexOf(c) >= 0) {
+        var total = d.series.reduce(function (n, s) { return n + (s[cur] || 0); }, 0);
+        title.textContent = c[1] + " per day";
+        sub.textContent = total + period()
+          + (cur === "conversations" ? " · " + k.leads.value + " became leads"
+            : cur === "leads" && k.conversations.value ? " · from " + k.conversations.value + " conversations"
+            : cur === "call_minutes" && k.calls.value ? " · across " + count(k.calls.value, "call", "calls") : "");
+        el = columnChart(d.series.map(function (s) {
+          var dt = new Date(s.day + "T00:00:00"), v = s[cur] || 0;
+          return { value: v, cell: s.day,
+            tick: d.series.length > 10 ? dt.getDate() + "/" + (dt.getMonth() + 1) : dt.toLocaleDateString(undefined, { weekday: "short" }),
+            head: dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), text: count(v, c[2], c[3]),
+            more: cur === "conversations" ? count(s.leads, "lead", "leads") + " · " + count(s.calls, "call", "calls") : null,
+            row: CHARTS.map(function (m) { return s[m[0]] || 0; }) };
+        }), { every: d.series.length > 10 ? 5 : 1, first: "Day", cols: CHARTS.map(function (m) { return m[1]; }) });
+      } else if (SPLITS.indexOf(c) >= 0) {
+        var parts = bd[cur] || [], sum = parts.reduce(function (n, p) { return n + p.n; }, 0);
+        title.textContent = c[1];
+        sub.textContent = count(sum, c[3], c[4]) + period();
+        el = !sum ? chartEmpty("No " + c[4] + period() + ".") : c[2] === "ring" ? ringChart(parts, sum, c) : rowsChart(parts, sum, c);
+      } else {
+        var vals = bd[cur] || [], all = vals.reduce(function (n, v) { return n + v; }, 0), top = Math.max.apply(null, vals.concat([0]));
+        var best = vals.indexOf(top), hoursView = cur === "hours";
+        title.textContent = c[1];
+        sub.textContent = !all ? "When conversations start" + period()
+          : "Most conversations start " + (hoursView ? "between " + hourText(best) + " and " + hourText((best + 1) % 24) : "on a " + WEEKDAYS[best]) + " · your local time";
+        el = !all ? chartEmpty("No conversations" + period() + ".") : columnChart(vals.map(function (v, i) {
+          return { value: v, cell: hoursView ? hourText(i) + " to " + hourText((i + 1) % 24) : WEEKDAYS[i],
+            tick: hoursView ? hourText(i).replace(" ", "") : WEEKDAYS[i].slice(0, 3),
+            head: hoursView ? hourText(i) + " to " + hourText((i + 1) % 24) : WEEKDAYS[i], text: count(v, "conversation", "conversations"),
+            more: all ? Math.round(100 * v / all) + "% of them" : null, row: [v] };
+        }), { every: hoursView ? 3 : 1, first: hoursView ? "Hour" : "Day", cols: ["Conversations"], narrow: hoursView });
+      }
+      clear(body).appendChild(el);
     }
     draw();
     return h("section.card", { "aria-labelledby": "act-h" }, h("div.card-head", h("div", title, sub), pick), body);
   }
+  function chartEmpty(text) { return h("div.empty.small", icon("chat", 22), h("p", text)); }
+  function chartTable(first, cols, rows) {
+    return h("details.small.chart-table", h("summary.muted", "Show as table"),
+      h("table", h("thead", h("tr", h("th", first), cols.map(function (c) { return h("th", c); }))),
+        h("tbody", rows.map(function (r) { return h("tr", h("td", r[0]), r[1].map(function (v) { return h("td", String(v)); })); }))));
+  }
 
-  function barChart(series, metric) {
-    metric = metric || CHARTS[0];
-    var key = metric[0];
-    function said(v) { return v + " " + (v === 1 ? metric[2] : metric[3]); }
+  /** Parts of one whole, as a ring: each part keeps its own colour (by its place in the list, never by size), with a
+   *  gap between parts, the total in the middle, and a legend that names every part with its number and share. */
+  function ringChart(parts, sum, c) {
+    var R = 80, r = 52, C = 100, at = -Math.PI / 2, svg = '<svg viewBox="0 0 200 200" class="dnt-svg" role="img" aria-label="' + c[1] + '">';
+    var live = parts.filter(function (p) { return p.n > 0; });
+    function pt(rad, ang) { return (C + rad * Math.cos(ang)).toFixed(2) + "," + (C + rad * Math.sin(ang)).toFixed(2); }
+    parts.forEach(function (p, i) {
+      if (!p.n) return;
+      var span = p.n / sum * Math.PI * 2, a0 = at, a1 = at + span, big = span > Math.PI ? 1 : 0;
+      at = a1;
+      if (live.length === 1) { a1 = a0 + Math.PI * 2 - 0.0001; big = 1; }
+      svg += '<path class="seg" data-i="' + i + '" style="fill:var(--viz-' + (i + 1) + ')" d="M' + pt(R, a0) + 'A' + R + ',' + R + ' 0 ' + big + ' 1 ' + pt(R, a1)
+        + 'L' + pt(r, a1) + 'A' + r + ',' + r + ' 0 ' + big + ' 0 ' + pt(r, a0) + 'Z"/>';
+    });
+    svg += "</svg>";
+    var big = h("b"), small = h("span.muted.small");
+    function centre(p) { big.textContent = String(p ? p.n : sum); small.textContent = p ? p.label : (sum === 1 ? c[3] : c[4]); }
+    centre(null);
+    var ring = h("div.dnt", { html: svg }, h("div.dnt-mid", big, small));
+    var rows = parts.map(function (p, i) {
+      return h("li", { tabindex: "0", "data-i": String(i), class: p.n ? "" : "none" },
+        h("i", { style: "background:var(--viz-" + (i + 1) + ")" }), h("span.grow", p.label),
+        h("b", String(p.n)), h("span.muted.small", Math.round(100 * p.n / sum) + "%"));
+    });
+    var legend = h("ul.dnt-legend", rows), wrap = h("div.dnt-wrap", ring, legend);
+    function focus(i) {
+      wrap.querySelectorAll(".seg").forEach(function (s) { s.classList.toggle("dim", i != null && s.getAttribute("data-i") !== String(i)); });
+      rows.forEach(function (li, n) { li.classList.toggle("on", i != null && n === +i); });
+      centre(i == null ? null : parts[+i]);
+    }
+    wrap.addEventListener("mouseover", function (e) { var t = e.target.closest("[data-i]"); focus(t ? t.getAttribute("data-i") : null); });
+    wrap.addEventListener("mouseleave", function () { focus(null); });
+    wrap.addEventListener("focusin", function (e) { var t = e.target.closest("[data-i]"); focus(t ? t.getAttribute("data-i") : null); });
+    wrap.addEventListener("focusout", function () { focus(null); });
+    return h("div", wrap, chartTable("", [c[4].charAt(0).toUpperCase() + c[4].slice(1), "Share"],
+      parts.map(function (p) { return [p.label, [p.n, Math.round(100 * p.n / sum) + "%"]]; })));
+  }
+
+  /** Stages in their own order, one bar each on the same scale, with the number and its share at the end of the row. */
+  function rowsChart(parts, sum, c) {
+    var top = Math.max.apply(null, parts.map(function (p) { return p.n; }).concat([1]));
+    return h("div", h("ul.rows-chart", parts.map(function (p) {
+      return h("li", { title: p.label + ": " + count(p.n, c[3], c[4]) + " (" + Math.round(100 * p.n / sum) + "%)" },
+        h("span.rc-name", p.label), h("span.rc-track", h("i", { style: "width:" + (p.n / top * 100) + "%" })),
+        h("b", String(p.n)), h("span.muted.small", Math.round(100 * p.n / sum) + "%"));
+    })), chartTable("", [c[4].charAt(0).toUpperCase() + c[4].slice(1), "Share"],
+      parts.map(function (p) { return [p.label, [p.n, Math.round(100 * p.n / sum) + "%"]]; })));
+  }
+
+  /** One bar for each item, left to right. items: [{value, tick (under the bar), head/text/more (the hover card),
+   *  cell (first table cell), row (the table's values)}]; opt: {every: label every nth bar, first, cols: table headings}. */
+  function columnChart(items, opt) {
     var W = main.clientWidth < 640 ? 360 : 640, H = W < 640 ? 180 : 200, padL = 28, padB = 22, padT = 10;
-    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s[key] || 0; })));
+    var max = Math.max(1, Math.max.apply(null, items.map(function (s) { return s.value; })));
     var step = max <= 4 ? 1 : Math.ceil(max / 4);
     var top = step * Math.ceil(max / step);
-    var n = series.length, slot = (W - padL) / n, bw = Math.max(4, Math.min(28, slot - 2));
+    var n = items.length, slot = (W - padL) / n, bw = Math.max(4, Math.min(28, slot - 2));
     var y = function (v) { return padT + (H - padT - padB) * (1 - v / top); };
     var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" class="chart-svg" aria-hidden="true">';
     for (var g = 0; g <= top; g += step) {
       svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '" class="grid"/>'
         + '<text x="' + (padL - 6) + '" y="' + (y(g) + 4) + '" class="axis" text-anchor="end">' + g + '</text>';
     }
-    var labelEvery = n > 10 ? 5 : 1;
-    series.forEach(function (s, i) {
-      var x = padL + i * slot + (slot - bw) / 2, v = s[key] || 0, yy = y(v), hgt = H - padB - yy;
+    var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+    items.forEach(function (s, i) {
+      var x = padL + i * slot + (slot - bw) / 2, v = s.value, yy = y(v), hgt = H - padB - yy;
       if (v > 0) {
         var r = Math.min(4, bw / 2, hgt);
         svg += '<path class="bar" d="M' + x + ',' + (H - padB) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy
           + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yy + ' ' + (x + bw) + ',' + (yy + r) + 'V' + (H - padB) + 'Z"/>';
       }
-      if (i % labelEvery === 0 || i === n - 1) {
-        var dt = new Date(s.day + "T00:00:00");
-        svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" class="axis" text-anchor="middle">'
-          + (n > 10 ? dt.getDate() + "/" + (dt.getMonth() + 1) : dt.toLocaleDateString(undefined, { weekday: "short" })) + '</text>';
+      if (i % opt.every === 0 || (i === n - 1 && !opt.narrow)) {
+        svg += '<text x="' + (x + bw / 2) + '" y="' + (H - 6) + '" class="axis" text-anchor="middle">' + esc(s.tick) + '</text>';
       }
     });
     svg += '<line x1="' + padL + '" x2="' + W + '" y1="' + (H - padB) + '" y2="' + (H - padB) + '" class="base"/></svg>';
@@ -1491,15 +1583,12 @@
     var tip = h("div.tip", { hidden: true });
     var hit = h("div.chart-hit");
     var wrap = h("div.chart", { html: svg }, hit, tip);
-    series.forEach(function (s, i) {
+    items.forEach(function (s, i) {
       hit.appendChild(h("span", { style: "left:" + ((padL + i * slot) / W * 100) + "%;width:" + (slot / W * 100) + "%",
-        tabindex: "0", "aria-label": s.day + ": " + said(s[key] || 0),
+        tabindex: "0", "aria-label": s.head + ": " + s.text,
         onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide }));
       function show(e) {
-        var dt = new Date(s.day + "T00:00:00");
-        clear(tip).appendChild(h("div", h("b", dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })),
-          h("div", said(s[key] || 0)),
-          key === "conversations" ? h("div.muted", s.leads + " lead" + (s.leads === 1 ? "" : "s") + " · " + s.calls + " call" + (s.calls === 1 ? "" : "s")) : null));
+        clear(tip).appendChild(h("div", h("b", s.head), h("div", s.text), s.more ? h("div.muted", s.more) : null));
         tip.hidden = false;
         var pct = (padL + (i + 0.5) * slot) / W * 100;
         tip.style.left = Math.min(85, Math.max(15, pct)) + "%";
@@ -1507,10 +1596,7 @@
       }
       function hide(e) { tip.hidden = true; e.currentTarget.classList.remove("on"); }
     });
-    var table = h("details.small.chart-table", h("summary.muted", "Show as table"),
-      h("table", h("thead", h("tr", h("th", "Day"), CHARTS.map(function (c) { return h("th", c[1]); }))),
-        h("tbody", series.map(function (s) { return h("tr", h("td", s.day), CHARTS.map(function (c) { return h("td", String(s[c[0]] || 0)); })); }))));
-    return h("div", wrap, table);
+    return h("div", wrap, chartTable(opt.first, opt.cols, items.map(function (s) { return [s.cell, s.row]; })));
   }
 
   // ---------- Business profile ----------
