@@ -583,7 +583,16 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .chart-svg .base { stroke: var(--mut); stroke-opacity: .5; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart-svg .axis { fill: var(--mut); font-size: 11px; }
 .chart-svg .bar { fill: var(--accent); }
-.chart-pick { flex: none; width: auto; max-width: 100%; padding: 6px 30px 6px 10px; font-size: 13px; }
+.ch-head { flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+.ch-head > .seg { flex: none; }
+.ch-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.ch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-chips button { font: inherit; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--mut); cursor: pointer; transition: color .15s, border-color .15s, background .15s; }
+.ch-chips button:hover { color: var(--ink); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.ch-chips button[aria-pressed="true"] { background: var(--soft); border-color: var(--accent); color: var(--ink); font-weight: 600; }
+.chart-svg .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.chart-svg .area { fill: var(--accent); opacity: .12; }
+.chart-svg .dot { fill: var(--accent); stroke: var(--panel); stroke-width: 2; }
 .dnt-wrap { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 6px 0 2px; }
 .dnt { position: relative; width: 190px; max-width: 46%; flex: none; }
 .dnt-svg { display: block; width: 100%; height: auto; }

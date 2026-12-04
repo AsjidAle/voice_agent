@@ -1450,14 +1450,31 @@
     CHARTS.concat(SPLITS, BUSY).forEach(function (c) { known[c[0]] = c; });
     var cur = known[read("ov-chart")] ? read("ov-chart") : CHARTS[0][0];
     var title = h("h2", { id: "act-h" }), sub = h("p.muted.small"), body = h("div");
-    function group(label, items) { return h("optgroup", { label: label }, items.map(function (c) { return h("option", { value: c[0] }, c[1]); })); }
-    var pick = h("select.chart-pick", { "aria-label": "What the chart shows" },
-      group("Per day", CHARTS), group("Breakdowns", SPLITS), group("Busy times", BUSY));
-    pick.value = cur;
-    pick.addEventListener("change", function () { cur = pick.value; store("ov-chart", cur === CHARTS[0][0] ? null : cur); draw(); });
+    // three kinds of chart as tabs, and under them one button for each chart of that kind (no dropdown to open)
+    var GROUPS = [["Per day", CHARTS], ["Breakdown", SPLITS], ["Busy times", BUSY]];
+    var style = read("ov-chart-style") === "line" ? "line" : "bars";       // how a per-day chart is drawn
+    var tabs = h("div.seg.sm", { role: "group", "aria-label": "Kind of chart" }), chips = h("div.ch-chips", { role: "group", "aria-label": "What the chart shows" });
+    var styleSeg = h("div.seg.sm.ch-style", { role: "group", "aria-label": "Draw it as" }, [["bars", "Bars"], ["line", "Line"]].map(function (o) {
+      return h("button", { type: "button", "data-v": o[0], onclick: function () { style = o[0]; store("ov-chart-style", style === "bars" ? null : style); draw(); } }, o[1]);
+    }));
+    function groupOf(key) { return GROUPS.filter(function (g) { return g[1].indexOf(known[key]) >= 0; })[0]; }
+    function choose(key) { cur = key; store("ov-chart", cur === CHARTS[0][0] ? null : cur); draw(); }
+    function controls() {
+      var g = groupOf(cur);
+      clear(tabs); clear(chips);
+      GROUPS.forEach(function (x) {
+        tabs.appendChild(h("button", { type: "button", "aria-pressed": String(x === g), onclick: function () { if (x !== groupOf(cur)) choose(x[1][0][0]); } }, x[0]));
+      });
+      g[1].forEach(function (c) {
+        chips.appendChild(h("button", { type: "button", "aria-pressed": String(c[0] === cur), onclick: function () { choose(c[0]); } }, c[1]));
+      });
+      styleSeg.hidden = g[1] !== CHARTS;
+      styleSeg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === style)); });
+    }
     function period() { return " in the last " + d.days + " days"; }
     function draw() {
       var c = known[cur], el;
+      controls();
       if (CHARTS.indexOf(c) >= 0) {
         var total = d.series.reduce(function (n, s) { return n + (s[cur] || 0); }, 0);
         title.textContent = c[1] + " per day";
@@ -1472,7 +1489,7 @@
             head: dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), text: count(v, c[2], c[3]),
             more: cur === "conversations" ? count(s.leads, "lead", "leads") + " · " + count(s.calls, "call", "calls") : null,
             row: CHARTS.map(function (m) { return s[m[0]] || 0; }) };
-        }), { every: d.series.length > 10 ? 5 : 1, first: "Day", cols: CHARTS.map(function (m) { return m[1]; }) });
+        }), { every: d.series.length > 10 ? 5 : 1, first: "Day", cols: CHARTS.map(function (m) { return m[1]; }), line: style === "line" });
       } else if (SPLITS.indexOf(c) >= 0) {
         var parts = bd[cur] || [], sum = parts.reduce(function (n, p) { return n + p.n; }, 0);
         title.textContent = c[1];
@@ -1494,7 +1511,8 @@
       clear(body).appendChild(el);
     }
     draw();
-    return h("section.card", { "aria-labelledby": "act-h" }, h("div.card-head", h("div", title, sub), pick), body);
+    return h("section.card", { "aria-labelledby": "act-h" }, h("div.card-head.ch-head", h("div", title, sub), tabs),
+      h("div.ch-bar", chips, styleSeg), body);
   }
   function chartEmpty(text) { return h("div.empty.small", icon("chat", 22), h("p", text)); }
   function chartTable(first, cols, rows) {
@@ -1567,9 +1585,16 @@
         + '<text x="' + (padL - 6) + '" y="' + (y(g) + 4) + '" class="axis" text-anchor="end">' + g + '</text>';
     }
     var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"); };
+    if (opt.line) {
+      var pts = items.map(function (s, i) { return [padL + (i + 0.5) * slot, y(s.value)]; });
+      var d = pts.map(function (p, i) { return (i ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1); }).join("");
+      svg += '<path class="area" d="' + d + 'L' + pts[n - 1][0].toFixed(1) + ',' + (H - padB) + 'L' + pts[0][0].toFixed(1) + ',' + (H - padB) + 'Z"/>'
+        + '<path class="line" d="' + d + '"/>';
+      if (n <= 14) pts.forEach(function (p) { svg += '<circle class="dot" cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.5"/>'; });
+    }
     items.forEach(function (s, i) {
       var x = padL + i * slot + (slot - bw) / 2, v = s.value, yy = y(v), hgt = H - padB - yy;
-      if (v > 0) {
+      if (v > 0 && !opt.line) {
         var r = Math.min(4, bw / 2, hgt);
         svg += '<path class="bar" d="M' + x + ',' + (H - padB) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy
           + 'H' + (x + bw - r) + 'Q' + (x + bw) + ',' + yy + ' ' + (x + bw) + ',' + (yy + r) + 'V' + (H - padB) + 'Z"/>';
