@@ -658,13 +658,14 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: viewFacts, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups,  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: viewBackups,  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     if (name === "recording") name = "phone";      // call recording is on the Phone calls page; old links still land there
+    var navName = name === "facts" ? "identity" : name;      // business facts is a tab of Assistant identity
     var signedIn = !!(token && me);
     document.getElementById("top").hidden = !signedIn;
     document.getElementById("nav").hidden = !signedIn;
@@ -673,7 +674,7 @@
     if (!signedIn) return token ? (twoFactor ? viewTwoFactor() : null) : viewLogin();
     if (me.must_change_password) return viewChangePassword();
     document.querySelectorAll("#nav .side-scroll a").forEach(function (a) {
-      if (a.getAttribute("href") === "#/" + name) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+      if (a.getAttribute("href") === "#/" + navName) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     (routes[name] || viewOverview)(parts.slice(1));
     main.focus({ preventScroll: true });
@@ -2628,9 +2629,29 @@
   // ---------- the assistant's identity (app/identity.py) ----------
   /** Who the assistant is, for every business: its name, that it's an AI, who made it, privacy and so on.
    *  Each item: how callers ask it, the answer, and whether the platform answers it or each business fills it in. */
-  function viewIdentity() {
-    var box = h("div", skForm(3));
-    main.appendChild(h("div", header("Assistant identity", "How the assistant talks about itself, for every business. These answers come before anything it knows about the business, so it never mixes up who it is with what the business does."), box));
+  function viewIdentity(parts, startTab) {
+    var dirtyOf = {}, boxes = { identity: h("div", skForm(3)), facts: h("div", skForm(3)) };
+    var about = { identity: IDN_ABOUT, facts: FACTS_ABOUT };
+    var lead = h("p.muted.small");
+    var tabs = h("div.seg", { role: "group", "aria-label": "What to edit" }, [["identity", "Identity"], ["facts", "Business facts"]].map(function (o) {
+      return h("button", { type: "button", "data-v": o[0], onclick: function () { show(o[0]); } }, o[1]);
+    }));
+    function show(tab) {
+      tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === tab)); });
+      boxes.identity.hidden = tab !== "identity"; boxes.facts.hidden = tab !== "facts";
+      lead.textContent = about[tab];
+    }
+    main.appendChild(h("div", header("Assistant identity", "What the assistant says about itself, and the questions each business answers about itself. Each tab is saved on its own."),
+      h("div.stack", tabs, lead), boxes.identity, boxes.facts));
+    show(startTab === "facts" ? "facts" : "identity");
+    identityInto(boxes.identity, dirtyOf);
+    factsInto(boxes.facts, dirtyOf);
+    window.onbeforeunload = function () { return Object.keys(dirtyOf).some(function (k) { return dirtyOf[k](); }) ? "" : undefined; };
+    cleanups.push(function () { window.onbeforeunload = null; });
+  }
+  var IDN_ABOUT = "How the assistant talks about itself, for every business. These answers come before anything it knows about the business, so it never mixes up who it is with what the business does.";
+
+  function identityInto(box, dirtyOf) {
     api("GET", "/api/platform/identity").then(draw).catch(fail);
     var SAMPLE = { business_name: "Tileford Roofing", assistant_name: "Ava", platform: "Reyoz" };
 
@@ -2718,15 +2739,14 @@
           toast("Identity saved for every business"); dirty = false; draw(nd);
         }));
       });
-      window.onbeforeunload = function () { return dirty ? "" : undefined; };
-      cleanups.push(function () { window.onbeforeunload = null; });
+      dirtyOf.identity = function () { return dirty; };
     }
   }
 
   // ---------- business facts (app/business_facts.py) ----------
-  function viewFacts() {
-    var box = h("div", skForm(3));
-    main.appendChild(h("div", header("Business facts", "Questions callers ask that the business profile doesn't cover, like “How big is your team?”. Each business answers them once in its dashboard. If a business hasn't answered one, the assistant says so honestly and offers a call back, and never guesses."), box));
+  var FACTS_ABOUT = "Questions callers ask that the business profile doesn't cover, like “How big is your team?”. Each business answers them once in its dashboard. If a business hasn't answered one, the assistant says so honestly and offers a call back, and never guesses.";
+
+  function factsInto(box, dirtyOf) {
     api("GET", "/api/platform/business-facts").then(draw).catch(fail);
 
     function draw(d) {
@@ -2795,8 +2815,7 @@
           toast("Topics saved for every business"); dirty = false; draw(nd);
         }));
       });
-      window.onbeforeunload = function () { return dirty ? "" : undefined; };
-      cleanups.push(function () { window.onbeforeunload = null; });
+      dirtyOf.facts = function () { return dirty; };
     }
   }
 
