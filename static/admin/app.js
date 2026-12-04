@@ -1387,9 +1387,11 @@
     // chart + activity
     box.appendChild(h("div.ov-grid",
       chartCard(d, k),
-      h("section.card", { "aria-labelledby": "feed-h" },
-        h("div.card-head", h("h2", { id: "feed-h" }, "Recent activity"), h("a.small", { href: "#/leads" }, "View all")),
-        d.activity.length ? h("ul.feed", d.activity.map(function (a) {
+      // as tall as the chart beside it, never taller: more than fits scrolls inside the card
+      h("section.card.feed-card", { "aria-labelledby": "feed-h" },
+        h("div.card-head", h("h2", { id: "feed-h" }, "Recent activity"),
+          h("a.btn.sm.feed-all", { href: "#/leads" }, "View all", icon("arrow", 14))),
+        d.activity.length ? h("div.feed-scroll", { tabindex: "0", role: "group", "aria-label": "Recent activity, newest first" }, h("ul.feed.compact", d.activity.map(function (a) {
           var ic = a.kind === "lead" ? (a.urgency === "emergency" ? "alert" : "lead") : a.kind === "call" ? "phone" : "cal";
           var what = a.kind === "lead" ? (a.urgency === "emergency" ? "Urgent lead" : "New lead")
             : a.kind === "call" ? (a.live ? "Live call" : "Call answered") : "Booking";
@@ -1398,7 +1400,7 @@
             h("span.grow", h("b", what), a.title && a.kind !== "call" ? " · " + a.title : "",
               a.text ? h("span.feed-sub", a.kind === "booking" && a.start ? a.text + " · " + when(a.start) : a.text) : null),
             h("span.muted.small.nowrap", a.live ? h("span.badge.ok", "Live") : ago(a.at))));
-        })) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
+        }))) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
 
     // what it knows
     var kn = d.knowledge;

@@ -658,15 +658,15 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: function (parts) { viewStorage(parts, "backups"); },  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": viewLeadCleanup };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: function (parts) { viewStorage(parts, "backups"); },  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": function (parts) { viewIdentity(parts, "lead-cleanup"); } };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
     var parts = location.hash.replace(/^#\/?/, "").split("/");
     var name = parts[0] || "overview";
     if (name === "recording") name = "phone";      // call recording is on the Phone calls page; old links still land there
-    // business facts is a tab of Assistant identity, backups a tab of Storage
-    var navName = name === "facts" ? "identity" : name === "backups" ? "storage" : name;
+    // business facts and lead clean-up are tabs of Assistant, backups a tab of Storage
+    var navName = name === "facts" || name === "lead-cleanup" ? "identity" : name === "backups" ? "storage" : name;
     var signedIn = !!(token && me);
     document.getElementById("top").hidden = !signedIn;
     document.getElementById("nav").hidden = !signedIn;
@@ -1929,72 +1929,147 @@
 
   // ---------- billing settings ----------
   function viewBilling2() { clear(main); viewBilling(); }
+  /** Billing settings: which payment provider takes new sign-ups, and each provider's keys (set on the server, only
+   *  shown here as set or missing), webhook address and set-up steps. One row per provider, opened for its details. */
   function viewBilling() {
-    var box = h("div", skForm(3));
+    var box = h("div.pf-bill", skForm(3));
     main.appendChild(h("div", header("Billing settings", "Which payment provider takes the money. Secret keys stay on the server (environment variables), never here."), box));
     api("GET", "/api/platform/billing/provider").then(function (s) {
       clear(box);
-      provCard.s = s;
-      function yes(v) { return v ? h("span.status-pill.ok", "Set") : h("span.status-pill.bad", "Missing"); }
-      var P = s.providers;
-      box.appendChild(h("div.pf-providers",
-        provCard("manual", "Manual (no payments)", s.active, true, [h("p.small.muted", "Plans activate as soon as they're chosen. For testing, and for enterprise customers you invoice yourself.")]),
-        provCard("stripe", "Stripe", s.active, P.stripe.configured, [
-          h("dl.dgrid", h("div", h("dt", "STRIPE_SECRET_KEY"), h("dd", yes(P.stripe.secret_key), P.stripe.test_keys ? h("span.status-pill.warn.pf-ml", "Test keys") : null)),
-            h("div", h("dt", "STRIPE_WEBHOOK_SECRET"), h("dd", yes(P.stripe.webhook_secret)))),
-          webhookBox(s.webhook_urls.stripe, "In Stripe: Developers > Webhooks > Add endpoint. Events: checkout.session.completed, customer.subscription.created, customer.subscription.updated, customer.subscription.deleted, invoice.paid, invoice.payment_failed, charge.refunded. Copy the signing secret (whsec_...) into STRIPE_WEBHOOK_SECRET.")]),
-        provCard("paddle", "Paddle", s.active, P.paddle.configured, [
-          h("dl.dgrid", h("div", h("dt", "PADDLE_API_KEY"), h("dd", yes(P.paddle.api_key))), h("div", h("dt", "PADDLE_WEBHOOK_SECRET"), h("dd", yes(P.paddle.webhook_secret))), h("div", h("dt", "PADDLE_CLIENT_TOKEN"), h("dd", yes(P.paddle.client_token))),
-            h("div", h("dt", "PADDLE_ENV"), h("dd", humanise(P.paddle.env)))),
-          webhookBox(s.webhook_urls.paddle, "In Paddle: Developer tools > Notifications > New destination. Events: subscription.*, transaction.completed, transaction.payment_failed, adjustment.created, adjustment.updated. Copy the secret key into PADDLE_WEBHOOK_SECRET. In Checkout > Checkout configuration set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first).")]),
-        provCard("polar", "Polar", s.active, P.polar.configured, [
-          h("dl.dgrid", h("div", h("dt", "POLAR_ACCESS_TOKEN"), h("dd", yes(P.polar.access_token))), h("div", h("dt", "POLAR_WEBHOOK_SECRET"), h("dd", yes(P.polar.webhook_secret))),
-            h("div", h("dt", "POLAR_ENV"), h("dd", humanise(P.polar.env)))),
-          webhookBox(s.webhook_urls.polar, "In Polar: Settings > Webhooks > Add endpoint. Format: Raw. Events: every subscription.* event, order.paid and order.refunded. Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET.")]),
-        provCard("kelviq", "Kelviq", s.active, P.kelviq.configured, [
-          h("dl.dgrid", h("div", h("dt", "KELVIQ_API_KEY"), h("dd", yes(P.kelviq.api_key))), h("div", h("dt", "KELVIQ_WEBHOOK_SECRET"), h("dd", yes(P.kelviq.webhook_secret))),
-            h("div", h("dt", "KELVIQ_ENV"), h("dd", humanise(P.kelviq.env)))),
-          webhookBox(s.webhook_urls.kelviq, "In Kelviq: Developers > Webhooks > Add endpoint. Events: checkout.completed, subscription.created, subscription.updated, subscription.plan_changed, subscription.paused, subscription.resumed, subscription.cancelled, invoice.paid, invoice.payment_failed. Copy the signing secret (kq_whsec_...) into KELVIQ_WEBHOOK_SECRET.")])));
-      box.insertBefore(h("section.card",
-        h("h2", { style: "margin-top:0" }, "Payment provider for new sign-ups"),
-        h("p.small.muted", "New checkouts and trials go through the provider you pick. Businesses already paying stay on theirs, so their invoices, cancellations and webhooks keep working. If a provider stops working for you, switch here first, then Retire it below to move its paying businesses over."),
-        h("div.pf-switch", { role: "radiogroup", "aria-label": "Payment provider" }, [["paddle", "Paddle"], ["polar", "Polar"], ["kelviq", "Kelviq"], ["stripe", "Stripe"], ["manual", "Manual (no payments)"]].map(function (o) {
-          var ready = o[0] === "manual" || P[o[0]].configured;
-          return h("label.pf-opt" + (s.active === o[0] ? ".on" : "") + (ready ? "" : ".off"),
-            h("input", { type: "radio", name: "pf-provider", checked: s.active === o[0], disabled: !ready, onchange: function () {
-              ask({ title: "Switch to " + o[1] + "?", icon: "swap", ok: "Switch to " + o[1],
-                text: "New sign-ups and checkouts go through " + o[1] + " from now on.",
-                note: "Businesses already paying stay on their current provider.",
-                action: function () { return api("PUT", "/api/platform/billing/provider", { active: o[0] }); }
-              }).then(function (ok) { if (ok) toast("New checkouts now use " + o[1]); viewBilling2(); });
-            } }),
-            h("span", h("b", o[1]), h("small.muted", ready ? (s.active === o[0] ? "In use" : "Ready") : "Add its keys on the server first")));
-        }))), box.firstChild);
+      var P = s.providers, retiredList = s.retired || [], subs = s.subscribers || {};
+      // what each provider needs: [env name, is it set], where to add the webhook, its events, anything else to do
+      var DEFS = [
+        { key: "paddle", title: "Paddle", env: P.paddle.env,
+          keys: [["PADDLE_API_KEY", P.paddle.api_key], ["PADDLE_WEBHOOK_SECRET", P.paddle.webhook_secret], ["PADDLE_CLIENT_TOKEN", P.paddle.client_token]],
+          where: "Developer tools → Notifications → New destination",
+          events: ["subscription.*", "transaction.completed", "transaction.payment_failed", "adjustment.created", "adjustment.updated"],
+          steps: ["Copy the secret key into PADDLE_WEBHOOK_SECRET.",
+            "In Checkout → Checkout configuration, set the default payment link to " + (P.paddle.pay_page || "/pay") + " (live: the domain must be approved first)."] },
+        { key: "polar", title: "Polar", env: P.polar.env,
+          keys: [["POLAR_ACCESS_TOKEN", P.polar.access_token], ["POLAR_WEBHOOK_SECRET", P.polar.webhook_secret]],
+          where: "Settings → Webhooks → Add endpoint (format: Raw)",
+          events: ["subscription.* (every one)", "order.paid", "order.refunded"],
+          steps: ["Copy the secret (whsec_...) into POLAR_WEBHOOK_SECRET."] },
+        { key: "kelviq", title: "Kelviq", env: P.kelviq.env,
+          keys: [["KELVIQ_API_KEY", P.kelviq.api_key], ["KELVIQ_WEBHOOK_SECRET", P.kelviq.webhook_secret]],
+          where: "Developers → Webhooks → Add endpoint",
+          events: ["checkout.completed", "subscription.created", "subscription.updated", "subscription.plan_changed", "subscription.paused",
+            "subscription.resumed", "subscription.cancelled", "invoice.paid", "invoice.payment_failed"],
+          steps: ["Copy the signing secret (kq_whsec_...) into KELVIQ_WEBHOOK_SECRET."] },
+        { key: "stripe", title: "Stripe", env: P.stripe.test_keys ? "test" : P.stripe.secret_key ? "live" : "",
+          keys: [["STRIPE_SECRET_KEY", P.stripe.secret_key], ["STRIPE_WEBHOOK_SECRET", P.stripe.webhook_secret]],
+          where: "Developers → Webhooks → Add endpoint",
+          events: ["checkout.session.completed", "customer.subscription.created", "customer.subscription.updated", "customer.subscription.deleted",
+            "invoice.paid", "invoice.payment_failed", "charge.refunded"],
+          steps: ["Copy the signing secret (whsec_...) into STRIPE_WEBHOOK_SECRET."] },
+        { key: "manual", title: "Manual (no payments)", keys: [] }];
+      var byKey = {}; DEFS.forEach(function (d) { byKey[d.key] = d; });
+      var ready = function (k) { return k === "manual" || !!P[k].configured; };
+      var live = function (d) { return d.env && !/^(sandbox|test)$/i.test(d.env); };
+      var paying = Object.keys(subs).reduce(function (n, k) { return n + (subs[k] || 0); }, 0);
+      var act = byKey[s.active] || byKey.manual;
+      var stranded = retiredList.reduce(function (n, k) { return n + (subs[k] || 0); }, 0);
+      var readyCount = DEFS.filter(function (d) { return d.key !== "manual" && ready(d.key); }).length;
+      var mark = function (d) { return h("span.pf-mark.pf-mark-" + d.key, { "aria-hidden": "true" }, d.title.charAt(0)); };
+      var modePill = function (d) {
+        return d.env ? h("span.status-pill." + (live(d) ? "ok" : "warn"), live(d) ? "Live payments" : "Test mode") : null;
+      };
+
+      // 1. the one answer this page gives: who takes the money now, and whether it's real money
+      var state = s.active === "manual" ? ["muted", "No payments are taken", "Plans activate as soon as they're chosen. Pick a provider below to start charging."]
+        : !ready(s.active) ? ["bad", "Not set up", "Its keys are missing on the server, so checkouts fail. Add them, or pick another provider below."]
+        : live(act) ? ["ok", "Live payments", "New checkouts and trials are charged for real through " + act.title + "."]
+        : ["warn", "Test mode", "Sign-ups go through, but no real money is taken. Put its live keys on the server to start charging."];
+      var stat = function (label, value, foot) {
+        return h("div.pf-hstat", h("span.small.muted", label), h("b", String(value)), h("span.small.muted", foot));
+      };
+      box.appendChild(h("section.card.pf-hero.pf-hero-" + state[0],
+        h("div.pf-hero-main", mark(act),
+          h("div", h("span.pf-eyebrow", "New sign-ups go through"),
+            h("div.pf-hero-title", h("b", act.title), h("span.status-pill." + state[0], state[1])),
+            h("p.small.muted", state[2]))),
+        h("div.pf-hero-stats",
+          stat("Paying businesses", paying, Object.keys(subs).filter(function (k) { return subs[k]; }).map(function (k) {
+            return subs[k] + " on " + (byKey[k] || { title: k }).title; }).join(" · ") || "None yet"),
+          stat("Providers ready", readyCount + " of " + (DEFS.length - 1), "Keys set on the server"),
+          stat("Retired", retiredList.length, stranded ? stranded + " still paying there" : "No one left behind"))));
+
+      // 2. every provider, one card each: its state, and the two things you can do with it
+      box.appendChild(h("div.pf-sect", h("h2", "Providers"),
+        h("p.small.muted", "Switching only changes where new checkouts go. Businesses already paying stay on their provider until you retire it.")));
+      DEFS.forEach(function (d) { box.appendChild(provCard(d)); });
+
+      function useIt(d) {
+        ask({ title: "Switch to " + d.title + "?", icon: "swap", ok: "Switch to " + d.title,
+          text: "New sign-ups and checkouts go through " + d.title + " from now on.",
+          note: "Businesses already paying stay on their current provider.",
+          action: function () { return api("PUT", "/api/platform/billing/provider", { active: d.key }); }
+        }).then(function (ok2) { if (ok2) { toast("New checkouts now use " + d.title); viewBilling2(); } });
+      }
+      function retire(d, retired, n) {
+        var title = d.title;
+        ask(retired ? { title: "Bring " + title + " back?", icon: "undo", ok: "Bring back",
+            text: "Businesses still on " + title + " keep paying there as normal." }
+          : { title: "Retire " + title + "?", tone: "danger", icon: "alert", ok: "Retire " + title,
+            text: "Use this if the account is restricted or down. The " + n + " business" + (n === 1 ? "" : "es") +
+              " paying through it will be asked to re-enter their card with " + act.title + ".",
+            note: "No charge until their paid period ends. Their " + title + " subscription is then cancelled." }
+        ).then(function (ok) {
+          if (ok) return api("PUT", "/api/platform/billing/retired", { provider: d.key, retired: !retired })
+            .then(function () { toast(retired ? title + " is back" : title + " retired"); viewBilling2(); }).catch(fail);
+        });
+      }
+      function provCard(d) {
+        var key = d.key, manual = key === "manual", on = key === s.active, configured = ready(key);
+        var retired = retiredList.indexOf(key) !== -1, n = subs[key] || 0;
+        var set = d.keys.filter(function (k) { return k[1]; }).length, missing = d.keys.length - set;
+        var pill = retired ? h("span.status-pill.bad", "Retired")
+          : on ? h("span.status-pill.ok", "In use")
+          : configured ? h("span.status-pill.info", "Ready") : h("span.status-pill.muted", "Not set up");
+        var line = manual ? "No money is taken: plans activate as soon as they're chosen. For testing, and for customers you invoice yourself."
+          : retired ? "Retired: its paying businesses are being moved to " + act.title + "."
+          : !configured ? missing + " of " + d.keys.length + " keys missing on the server. Add " + (missing === 1 ? "it" : "them") + " to use " + d.title + "."
+          : on ? "Taking every new checkout and trial."
+          : "Set up and ready to take new sign-ups.";
+        var facts = manual ? h("div.pf-pfacts") : h("div.pf-pfacts",
+          h("span", h("b" + (missing ? ".bad-text" : ""), set + "/" + d.keys.length), " keys set"),
+          h("span", h("b", String(n)), n === 1 ? " paying business" : " paying businesses"));
+        var body = manual ? null : h("div.pf-provbody", { hidden: !on },
+          h("div",
+            h("h3", "Keys on the server"),
+            h("ul.pf-keys", d.keys.map(function (k) {
+              return h("li", h("code", k[0]), h("span.status-pill." + (k[1] ? "ok" : "bad"), k[1] ? "Set" : "Missing"));
+            })),
+            h("p.small.muted", "Set in the server's environment, then restart the app. They are never shown or stored here.")),
+          h("div",
+            h("h3", "Webhook"),
+            h("div.row", { style: "flex-wrap:nowrap" }, h("code.pf-url", s.webhook_urls[key]), copyBtn(function () { return s.webhook_urls[key]; })),
+            h("ol.pf-steps-sm.small.muted",
+              h("li", "In " + d.title + ": " + d.where + ", with the address above."),
+              h("li", "Events: ", d.events.map(function (ev, i) { return [i ? ", " : "", h("code", ev)]; })),
+              d.steps.map(function (t) { return h("li", t); }))));
+        var label = h("span", on ? "Hide details" : "Set-up details");
+        var toggle = manual ? null : h("button.btn.sm.ghost.pf-more", { type: "button", "aria-expanded": String(on), onclick: function () {
+          body.hidden = !body.hidden;
+          toggle.setAttribute("aria-expanded", String(!body.hidden));
+          label.textContent = body.hidden ? "Set-up details" : "Hide details";
+        } }, h("span.pf-chev"), label);
+        var actions = h("div.pf-pact",
+          toggle,
+          // nothing to retire on a provider that was never set up and has nobody paying through it
+          !manual && !on && (retired || configured || n) ? h("button.btn.sm" + (retired ? "" : ".danger"), { type: "button", onclick: function () { retire(d, retired, n); } }, retired ? "Bring back" : "Retire") : null,
+          on ? h("span.pf-inuse", icon("check", 15), "Taking sign-ups")
+            : h("button.btn.sm.primary", { type: "button", disabled: !configured || retired,
+                title: retired ? "Bring it back first" : configured ? "" : "Add its keys on the server first",
+                onclick: function () { useIt(d); } }, "Use for new sign-ups"));
+        return h("section.card.pf-pcard" + (on ? ".on" : "") + (!configured || retired ? ".dim" : ""),
+          h("div.pf-prow",
+            h("div.pf-pwho", mark(d),
+              h("div", h("div.pf-pname", h("b", d.title), pill, on || configured ? modePill(d) : null), h("p.small.muted", line))),
+            facts, actions),
+          body);
+      }
     }).catch(fail);
-    function provCard(key, title, active, configured, kids) {
-      var S = provCard.s || {}, retired = (S.retired || []).indexOf(key) !== -1, subs = (S.subscribers || {})[key] || 0;
-      var pill = retired ? h("span.status-pill.bad", "Retired")
-        : key === active ? h("span.status-pill." + (configured ? "ok" : "bad"), configured ? "Active" : "Active, not set up")
-        : h("span.status-pill.muted", configured ? "Ready" : "Not set up");
-      var foot = key === "manual" ? null : h("div.spread", { style: "margin-top:12px;gap:10px;flex-wrap:wrap" },
-        h("span.small.muted", subs + " paying business" + (subs === 1 ? "" : "es") + " on " + title),
-        key === active ? null : h("button.btn.sm" + (retired ? "" : ".danger"), { type: "button", onclick: function (e) {
-          ask(retired ? { title: "Bring " + title + " back?", icon: "undo", ok: "Bring back",
-              text: "Businesses still on " + title + " keep paying there as normal." }
-            : { title: "Retire " + title + "?", tone: "danger", icon: "alert", ok: "Retire " + title,
-              text: "Use this if the account is restricted or down. The " + subs + " business" + (subs === 1 ? "" : "es") +
-                " paying through it will be asked to re-enter their card with " + (S.active || "the active provider") + ".",
-              note: "No charge until their paid period ends. Their " + title + " subscription is then cancelled." }
-          ).then(function (ok) {
-            if (ok) return api("PUT", "/api/platform/billing/retired", { provider: key, retired: !retired })
-              .then(function () { toast(retired ? title + " is back" : title + " retired"); viewBilling2(); }).catch(fail);
-          });
-        } }, retired ? "Bring back" : "Retire"));
-      return h("section.card.pf-prov" + (key === active ? ".on" : ""), h("div.spread", h("h2", { style: "margin:0" }, title), pill), kids, foot);
-    }
-    function webhookBox(url, help) {
-      return h("div.field", { style: "margin-top:12px" }, h("label", "Webhook URL"), h("div.row", h("code.pf-url", url), copyBtn(function () { return url; })), h("p.small.muted", { style: "margin-top:6px" }, help));
-    }
   }
 
   // ---------- questions (app/questions.py) ----------
@@ -2052,87 +2127,137 @@
    *  get a free number automatically when they turn calls on; here the admin moves, frees or keeps one (keeping it
    *  for the platform's own use, e.g. a support line on a SIP phone). How each business's calls are handled (ring
    *  plan, missed calls, call backs) is set by the business on its Phone number page. */
-  function viewPhoneCalls() {
-    // top to bottom: the Twilio account and its webhooks, call recording, then the numbers (the longest part, so last)
-    var box = h("div", skForm(3)), rec = h("div"), numbersBox = h("div");
-    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box, rec, numbersBox));
+  function viewPhoneCalls(parts) {
+    // three tabs: the numbers (the day-to-day part, so first), the Twilio account with its webhooks, call recording
+    var TABS = [["numbers", "Numbers"], ["account", "Twilio account"], ["recording", "Call recording"]];
+    var tab = TABS.some(function (t) { return t[0] === (parts || [])[0]; }) ? parts[0] : null;
+    var asked = !!tab, data = null;
+    var kpis = h("div.kpis.pf-phone-kpis"), tabsBox = h("div.pf-phone-tabs");
+    var boxes = { numbers: h("div", skForm(3)), account: h("div", skForm(2)), recording: h("div", skForm(2)) };
+    main.appendChild(h("div.pf-phone", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."),
+      kpis, tabsBox, boxes.numbers, boxes.account, boxes.recording));
+    function show(t, quiet) {
+      tab = t;
+      TABS.forEach(function (x) { boxes[x[0]].hidden = x[0] !== t; });
+      clear(tabsBox);
+      var broken = data && data.numbers ? data.numbers.filter(function (n) { return n.business && !n.connected; }).length : 0;
+      tabsBox.appendChild(filterTabs(TABS.map(function (x) {
+        return [x[0], x[1], x[0] === "numbers" && data && data.numbers ? data.numbers.length : null];
+      }), t, function (v) { show(v); }));
+      if (broken && t !== "numbers") tabsBox.appendChild(h("span.status-pill.warn", broken + (broken === 1 ? " number needs" : " numbers need") + " connecting"));
+      if (!quiet) history.replaceState(null, "", "#/phone" + (t === "numbers" ? "" : "/" + t));
+    }
+    show(tab || "numbers", true);
     api("GET", "/api/platform/twilio").then(draw).catch(fail);
-    recordingInto(rec);
+    recordingInto(boxes.recording);
+
     function draw(d) {
-      clear(box); clear(numbersBox);
+      data = d;
+      var nums = d.numbers || [];
+      var count = function (f) { return nums.filter(f).length; };
+      var withBiz = count(function (n) { return n.business; }), kept = count(function (n) { return !n.business && n.kept; });
+      var broken = count(function (n) { return n.business && !n.connected; });
+      clear(kpis);
+      kpis.hidden = !d.configured;
+      if (d.configured) [["Numbers in Twilio", nums.length, "phone", d.account_name ? "Account: " + d.account_name : "Connected"],
+        ["With a business", withBiz, "org", broken ? broken + " not connected yet" : "All connected"],
+        ["Free", nums.length - withBiz - kept, "plus", "For the next business"],
+        ["Kept for us", kept, "tag", "Never given out"]].forEach(function (k) { kpis.appendChild(kpi(k[0], k[1], k[2], k[3])); });
+      drawAccount(d); drawNumbers(d, broken);
+      show(asked || d.configured ? tab : "account", true);      // nothing connected yet: start where it's connected
+    }
+
+    function drawAccount(d) {
+      var box = boxes.account;
+      clear(box);
       var sid = input("text", d.source === "saved" ? d.account_sid : "", { placeholder: "AC…", autocomplete: "off", spellcheck: false });
       var tok = input("password", "", { placeholder: d.source === "saved" ? "Saved (" + d.token_hint + "). Leave empty to keep it" : "Auth Token", autocomplete: "new-password" });
       var save = h("button.btn.primary", { type: "submit" }, d.source === "saved" ? "Check and save" : "Connect Twilio");
       var status = d.configured
         ? h("span.status-pill.ok", d.source === "saved" ? "Connected" + (d.account_name ? ": " + d.account_name : "") : "Using the server's .env keys")
         : h("span.status-pill.muted", "Not connected");
-      var hook = function (label, url) {
-        return field(label, h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
-      };
-      // the addresses Twilio calls, under the account they belong to (once it's connected)
-      var hooks = d.configured ? h("div.stack", { style: "border-top:1px solid var(--line);padding-top:16px;margin-top:4px" },
-        h("h3", { style: "margin:0" }, "Webhooks"),
-        h("p.muted.small", { style: "margin:0" }, "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
-        hook("A call comes in (HTTP POST)", d.webhook_url),
-        hook("Call status changes", d.status_callback_url)) : null;
       box.appendChild(h("form.card.stack", { onsubmit: function (e) {
         e.preventDefault();
         busy(save, api("PUT", "/api/platform/twilio", { account_sid: sid.value.trim(), auth_token: tok.value.trim() }).then(function (d2) {
           toast("Twilio connected"); draw(d2); }));
       } },
-        h("div.spread", h("h2", "Twilio account"), status),
+        h("div.spread", h("h2", "Account"), status),
         h("p.muted.small", "From the Twilio console's home page (Account Info). The token is checked with Twilio, stored encrypted, and never shown again."),
         h("div.grid2", field("Account SID", sid), field("Auth Token", tok)),
         h("div.row.end",
           d.source === "saved" ? h("button.btn", { type: "button", onclick: function (e) {
-            busy(e.currentTarget, api("PUT", "/api/platform/twilio", { account_sid: "", auth_token: "" }).then(function (d2) { toast("Removed"); draw(d2); }));
-          } }, "Remove") : null, save),
-        hooks));
+            var btn = e.currentTarget;
+            confirmBox("Remove the Twilio account?", "Phone calls stop reaching every business until an account is connected again.", "Remove", true)
+              .then(function (ok) {
+                if (ok) busy(btn, api("PUT", "/api/platform/twilio", { account_sid: "", auth_token: "" }).then(function (d2) { toast("Removed"); draw(d2); }));
+              });
+          } }, "Remove") : null, save)));
       if (!d.configured) return;
+      // the addresses Twilio calls, under the account they belong to
+      var hook = function (label, url, help) {
+        return h("div.pf-hook", h("div", h("b", label), h("div.small.muted", help)),
+          h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, "aria-label": label, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
+      };
+      box.appendChild(h("section.card.stack",
+        h("h2", "Webhooks"),
+        h("p.muted.small", "Set automatically when a number is given to a business. Only needed for a number you set up by hand: paste these into its Voice settings in Twilio."),
+        hook("A call comes in", d.webhook_url, "HTTP POST"),
+        hook("Call status changes", d.status_callback_url, "HTTP POST")));
+    }
+
+    function drawNumbers(d, broken) {
+      var box = boxes.numbers;
+      clear(box);
+      if (!d.configured) {
+        return box.appendChild(h("section.card", emptyState("phone", "No Twilio account yet", "Connect the account and its numbers show here.",
+          h("button.btn.primary", { type: "button", onclick: function () { show("account"); } }, "Connect Twilio"))));
+      }
       var nums = d.numbers;
-      var count = function (f) { return (nums || []).filter(f).length; };
-      var withBiz = count(function (n) { return n.business; }), kept = count(function (n) { return !n.business && n.kept; });
-      var broken = count(function (n) { return n.business && !n.connected; });
-      var free = (nums || []).length - withBiz - kept;
-      var list = h("section.card.stack.pf-numbers",
-        h("div.spread", h("h2", "Numbers"), nums && nums.length ? h("span.small.muted",
-          nums.length + " in Twilio · " + withBiz + " with a business · " + free + " free · " + kept + " kept for us") : null),
-        broken ? h("div.notice", icon("alert", 16), h("span", broken + (broken === 1 ? " number is" : " numbers are") +
-          " assigned to a business but calls don't reach this server yet. Press Save on " + (broken === 1 ? "it" : "each") + " to connect it.")) : null,
-        h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number). Businesses get one automatically when they turn on phone calls (a +44 number for UK businesses, +1 for US). Here you can move a number to another business, free it, or keep it for your own use. A number whose calls already go somewhere else in Twilio (a TwiML Bin, a SIP phone) is never given out automatically."));
-      // the ones that need attention first, then those with a business, free ones, and those kept for us
-      var rank = function (n) { return n.business ? (n.connected ? 1 : 0) : n.kept ? 3 : 2; };
-      if (nums) nums = nums.slice().sort(function (x, y) { return rank(x) - rank(y) || String(x.number).localeCompare(String(y.number)); });
-      if (nums === null) list.appendChild(h("p.bad-text.small", "Twilio didn't return the numbers. Check the account details above."));
-      else if (!nums.length) list.appendChild(h("p.muted.small", "No numbers in this Twilio account yet."));
-      else nums.forEach(function (n) {
-        var KEEP = "__keep";
-        var pick = select([["", "Free: for the next business"], [KEEP, "Kept for us: never given out"]].concat(
-          d.businesses.map(function (b) { return [b.id, b.name || b.id]; })), n.business ? n.business.id : n.kept ? KEEP : "");
-        var go = h("button.btn.sm", { type: "button", onclick: function (e) {
-          var btn = e.currentTarget, v = pick.value, tid = v && v !== KEEP ? v : null;
-          var send = function () {
-            busy(btn, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: tid, keep: v === KEEP }).then(function (d2) {
-              toast(tid ? n.number + " now answers for " + pick.options[pick.selectedIndex].text : v === KEEP ? n.number + " kept for your own use" : n.number + " freed");
-              draw(d2); }));
-          };
-          if (!(tid && n.elsewhere && !n.business)) return send();
-          confirmBox("Take " + n.number + " over?", "Its calls go somewhere else in Twilio right now (" + (n.voice_url || "a TwiML App or SIP trunk") +
-            "). Giving it to a business points it at this server instead, and that setup stops getting its calls.", "Give it to the business", true)
-            .then(function (ok) { if (ok) send(); });
-        } }, "Save");
-        // [pill colour, pill, the line under it]
-        var state = n.business ? (n.connected ? ["ok", "Connected", "Answers for " + (n.business.name || n.business.id)]
-            : ["warn", "Not connected", "Assigned, but its calls don't come here yet: Save again to connect it"])
-          : n.kept ? ["muted", "Kept for us", n.elsewhere ? "Its calls go elsewhere in Twilio" : "Never given out"]
-          : n.elsewhere ? ["muted", "In use elsewhere", "Its calls go elsewhere in Twilio, so it's not given out automatically"]
-          : ["info", "Free", "The next business to turn on calls in its country gets it"];
-        list.appendChild(h("div.pf-twnum",
-          h("div", h("div.row", h("b.mono", n.number), h("span.status-pill." + state[0], state[1])),
-            n.name && n.name !== n.number ? h("div.small.muted", n.name) : null, h("div.small.muted", state[2])),
-          h("div.row", pick, go)));
-      });
-      numbersBox.appendChild(list);
+      var card = h("section.card.table-card.pf-numbers");
+      if (broken) card.appendChild(h("div.notice.pf-pad-notice", icon("alert", 16), h("span", broken + (broken === 1 ? " number is" : " numbers are") +
+        " assigned to a business but calls don't reach this server yet. Press Connect on " + (broken === 1 ? "it" : "each") + ".")));
+      if (nums === null) card.appendChild(h("p.bad-text.small.pf-pad", "Twilio didn't return the numbers. Check the account on the Twilio account tab."));
+      else if (!nums.length) card.appendChild(emptyState("phone", "No numbers yet", "Buy one in Twilio (Phone Numbers → Buy a number) and it shows here."));
+      else {
+        // the ones that need attention first, then those with a business, free ones, and those kept for us
+        var rank = function (n) { return n.business ? (n.connected ? 1 : 0) : n.kept ? 3 : 2; };
+        nums = nums.slice().sort(function (x, y) { return rank(x) - rank(y) || String(x.number).localeCompare(String(y.number)); });
+        card.appendChild(table(["Number", "Status", "Who it answers for"], nums.map(function (n) {
+          var KEEP = "__keep", was = n.business ? n.business.id : n.kept ? KEEP : "";
+          var pick = select([["", "Free: for the next business"], [KEEP, "Kept for us: never given out"]].concat(
+            d.businesses.map(function (b) { return [b.id, b.name || b.id]; })), was);
+          var go = h("button.btn.sm", { type: "button", onclick: function (e) {
+            var btn = e.currentTarget, v = pick.value, tid = v && v !== KEEP ? v : null;
+            var send = function () {
+              busy(btn, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: tid, keep: v === KEEP }).then(function (d2) {
+                toast(tid ? n.number + " now answers for " + pick.options[pick.selectedIndex].text : v === KEEP ? n.number + " kept for your own use" : n.number + " freed");
+                draw(d2); }));
+            };
+            if (!(tid && n.elsewhere && !n.business)) return send();
+            confirmBox("Take " + n.number + " over?", "Its calls go somewhere else in Twilio right now (" + (n.voice_url || "a TwiML App or SIP trunk") +
+              "). Giving it to a business points it at this server instead, and that setup stops getting its calls.", "Give it to the business", true)
+              .then(function (ok) { if (ok) send(); });
+          } }, n.business && !n.connected ? "Connect" : "Save");
+          if (n.business && !n.connected) go.classList.add("primary");
+          // [pill colour, pill, the line under it]
+          var state = n.business ? (n.connected ? ["ok", "Connected", "Calls reach this server"]
+              : ["warn", "Not connected", "Its calls don't come here yet"])
+            : n.kept ? ["muted", "Kept for us", n.elsewhere ? "Its calls go elsewhere in Twilio" : "Never given out"]
+            : n.elsewhere ? ["muted", "In use elsewhere", "Not given out automatically"]
+            : ["info", "Free", "Next business in its country gets it"];
+          return { cells: [
+            h("div", h("b.mono", n.number), n.name && n.name !== n.number ? h("div.small.muted", n.name) : null),
+            h("div", h("span.status-pill." + state[0], state[1]), h("div.small.muted", state[2])),
+            h("div.row.pf-assign", pick, go)] };
+        })));
+      }
+      box.appendChild(card);
+      box.appendChild(h("details.card.pf-help", h("summary", "How numbers are given out"),
+        h("ul.small.muted",
+          h("li", "Buy numbers in Twilio (Phone Numbers → Buy a number). They show here straight away."),
+          h("li", "A business gets a free number automatically when it turns on phone calls: +44 for UK businesses, +1 for US."),
+          h("li", "Here you can move a number to another business, free it, or keep it for your own use."),
+          h("li", "A number whose calls already go somewhere else in Twilio (a TwiML Bin, a SIP phone) is never given out automatically."))));
     }
   }
 
@@ -2274,30 +2399,41 @@
         busy(save, api("PUT", "/api/platform/recording", { phone_notice: on.querySelector("input").checked, notice_text: text.value,
           retention_days: parseInt(keep.value, 10) || 0 }).then(function (d2) { toast("Recording settings saved"); draw(d2); }));
       } }, "Save recording settings");
-      box.appendChild(h("section.card.stack", h("h2", "Call recording"),
-        h("p.muted.small", "Every browser and phone call is recorded, to investigate problems and refine the assistant."), on, field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
-        h("p.small.muted", "Browser calls: no spoken notice. Businesses agree at sign-up (Terms and Privacy Policy, which say calls are recorded)."),
-        h("div.stack", { style: "border-top:1px solid var(--line);padding-top:16px;margin-top:4px" },
-          h("h3", { style: "margin:0" }, "Keeping recordings"), field("Keep recordings for (days)", keep, "0 = keep them forever"),
-        d.r2_bucket ? h("p.small.ok-text", "Copied to the private R2 bucket " + d.r2_bucket + (d.r2_waiting ? " (" + d.r2_waiting + " calls waiting for their copy)" : ": all of them") + ".")
-          : h("p.small.warn-text", "Not copied off the server yet: set RECORDINGS_R2_BUCKET and its keys on the server."),
-        h("p.small.muted", d.recorded_calls + " calls recorded so far. Saved after each call (caller on the left, assistant on the right), played by each business on its Calls page, erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")),
-        h("div.row.end", save)));
+      var fact = function (label, value, tone, help) {
+        return h("div.pf-fact", h("span.small.muted", label), h("b" + (tone ? "." + tone : ""), value), help ? h("span.small.muted", help) : null);
+      };
+      box.appendChild(h("section.card.stack",
+        h("div.spread", h("h2", "Recording"), h("span.status-pill.ok", "Every call is recorded")),
+        h("p.muted.small", "Browser and phone calls are recorded, to investigate problems and refine the assistant. Each business plays its own on its Calls page."),
+        h("div.pf-facts",
+          fact("Recorded so far", d.recorded_calls + (d.recorded_calls === 1 ? " call" : " calls")),
+          fact("Kept for", s.retention_days ? s.retention_days + " days" : "Forever"),
+          d.r2_bucket ? fact("Copy off the server", d.r2_waiting ? d.r2_waiting + " waiting" : "All copied", d.r2_waiting ? "warn-text" : "ok-text", "R2 bucket " + d.r2_bucket)
+            : fact("Copy off the server", "Not set up", "warn-text", "Set RECORDINGS_R2_BUCKET and its keys on the server"))));
+      box.appendChild(h("section.card.stack",
+        h("h2", "Notice to callers"),
+        on,
+        field("The notice", text, "Said by Twilio before the call reaches the assistant (or voicemail). {business_name} becomes the business's name."),
+        h("p.small.muted", "Browser calls have no spoken notice: businesses agree at sign-up (the Terms and Privacy Policy say calls are recorded).")));
+      box.appendChild(h("section.card.stack",
+        h("h2", "Keeping recordings"),
+        h("div.pf-days", field("Keep recordings for (days)", keep, "0 = keep them forever")),
+        h("p.small.muted", "Saved after each call (caller on the left, assistant on the right), erased with the business, and left out of the emailed backup. Recording costs the live call nothing.")));
+      box.appendChild(h("div.row.end.pf-phone-save", save));
     }
   }
 
-  /** Lead clean-up (app/brain/lead_quality.py): leads saved with something that isn't a detail ("Like" as a name, "8"
+  /** Lead clean-up, a tab of Assistant (app/brain/lead_quality.py): leads saved with something that isn't a detail ("Like" as a name, "8"
    *  as a number). Shown first, changed only when you apply; the details from before stay on each lead. */
-  function viewLeadCleanup() {
-    var box = h("div", skForm(1));
-    main.appendChild(h("div", header("Lead clean-up", "Leads saved with words that aren't details, like \u201cLike\u201d as a name or \u201c8\u201d as a phone number."), box));
+  function leadCleanupInto(box, oncount) {
     api("GET", "/api/platform/lead-cleanup").then(draw).catch(fail);
     function show(v) { return v == null ? "(removed)" : String(v); }
     function when(t) { var d = new Date(String(t || "").replace(" ", "T")); return isNaN(d) ? "" : d.toLocaleString(); }
     function draw(d) {
       clear(box);
+      if (oncount) oncount(d.leads.length);
       if (!d.leads.length) {
-        box.appendChild(h("section.card", h("p", "Every lead's name, number and email look right. Nothing to clean up.")));
+        box.appendChild(h("section.card", emptyState("check", "Nothing to clean up", "Every lead's name, number and email look right.")));
         return;
       }
       var apply = h("button.btn.primary", { type: "button", onclick: function () {
@@ -2671,25 +2807,29 @@
   /** Who the assistant is, for every business: its name, that it's an AI, who made it, privacy and so on.
    *  Each item: how callers ask it, the answer, and whether the platform answers it or each business fills it in. */
   function viewIdentity(parts, startTab) {
-    var dirtyOf = {}, boxes = { identity: h("div", skForm(3)), facts: h("div", skForm(3)) };
-    var about = { identity: IDN_ABOUT, facts: FACTS_ABOUT };
-    var lead = h("p.muted.small");
-    var tabs = h("div.seg", { role: "group", "aria-label": "What to edit" }, [["identity", "Identity"], ["facts", "Business facts"]].map(function (o) {
-      return h("button", { type: "button", "data-v": o[0], onclick: function () { show(o[0]); } }, o[1]);
-    }));
-    function show(tab) {
-      tabs.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === tab)); });
-      boxes.identity.hidden = tab !== "identity"; boxes.facts.hidden = tab !== "facts";
-      lead.textContent = about[tab];
+    // three tabs, each with its own address: #/identity, #/identity/facts, #/identity/lead-cleanup
+    var TABS = [["identity", "Identity"], ["facts", "Business facts"], ["lead-cleanup", "Lead clean-up"]];
+    var dirtyOf = {}, boxes = { identity: h("div", skForm(3)), facts: h("div", skForm(3)), "lead-cleanup": h("div", skForm(1)) };
+    var about = { identity: IDN_ABOUT, facts: FACTS_ABOUT, "lead-cleanup": CLEANUP_ABOUT };
+    var lead = h("p.muted.small"), tabsBox = h("div"), toClean = null, tab;
+    function show(t, quiet) {
+      tab = t;
+      clear(tabsBox).appendChild(filterTabs(TABS.map(function (x) { return [x[0], x[1], x[0] === "lead-cleanup" && toClean ? toClean : null]; }), t, function (v) { show(v); }));
+      TABS.forEach(function (x) { boxes[x[0]].hidden = x[0] !== t; });
+      lead.textContent = about[t];
+      if (!quiet) history.replaceState(null, "", "#/identity" + (t === "identity" ? "" : "/" + t));
     }
-    main.appendChild(h("div", header("Assistant identity", "What the assistant says about itself, and the questions each business answers about itself. Each tab is saved on its own."),
-      h("div.stack", tabs, lead), boxes.identity, boxes.facts));
-    show(startTab === "facts" ? "facts" : "identity");
+    main.appendChild(h("div", header("Assistant", "What the assistant says about itself, the questions each business answers about itself, and the details it saved wrongly. Each tab is saved on its own."),
+      h("div.stack", { style: "margin-bottom:14px" }, tabsBox, lead), boxes.identity, boxes.facts, boxes["lead-cleanup"]));
+    var want = startTab || (parts || [])[0];
+    show(TABS.some(function (x) { return x[0] === want; }) ? want : "identity", true);
     identityInto(boxes.identity, dirtyOf);
     factsInto(boxes.facts, dirtyOf);
+    leadCleanupInto(boxes["lead-cleanup"], function (n) { toClean = n; show(tab, true); });
     window.onbeforeunload = function () { return Object.keys(dirtyOf).some(function (k) { return dirtyOf[k](); }) ? "" : undefined; };
     cleanups.push(function () { window.onbeforeunload = null; });
   }
+  var CLEANUP_ABOUT = "Leads saved with words that aren't details, like \u201cLike\u201d as a name or \u201c8\u201d as a phone number. Nothing changes until you apply, and the details from before stay on each lead.";
   var IDN_ABOUT = "How the assistant talks about itself, for every business. These answers come before anything it knows about the business, so it never mixes up who it is with what the business does.";
 
   function identityInto(box, dirtyOf) {

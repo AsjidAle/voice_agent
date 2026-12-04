@@ -50,10 +50,6 @@ body.pf-out main { margin-left: 0; max-width: none; }
 .pf-codes { width: 100%; font-size: 13px; }
 .pf-code { font-size: 18px; letter-spacing: .04em; }
 .pf-url { padding: 6px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-size: 13px; word-break: break-all; flex: 1; min-width: 0; }
-.pf-providers { margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; align-items: start; }
-.pf-prov { margin: 0; }
-.pf-prov.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
-.pf-prov .dgrid { margin-top: 12px; }
 .pf-details summary { cursor: pointer; font-weight: 550; margin: 4px 0 8px; }
 .pf-det { display: block; max-width: 360px; overflow: hidden; text-overflow: ellipsis; word-break: break-all; }
 .ok-text { color: var(--ok); }
@@ -484,17 +480,104 @@ details.em-block > summary .btn { padding: 2px 8px; }
 }
 @media (max-width: 1100px) { .em-split, .em-designer { grid-template-columns: minmax(0, 1fr); } .em-split > *, .em-designer > * { min-width: 0; } }
 
-/* Phone calls: one row per Twilio number (not .pf-num: that's the referral tiers' number box) */
-/* the card lets the business picker's list open over the cards below it (cards clip and stack by default) */
-.pf-numbers { overflow: visible; z-index: 2; }
+/* Phone calls: summary, three tabs, and one table row per Twilio number */
+.pf-phone-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 900px) { .pf-phone-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.pf-phone-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.pf-phone .card + .card, .pf-phone .card + details.card { margin-top: 14px; }
+/* the card lets the business picker's list open over what's below it (cards clip and stack by default) */
+.pf-numbers { overflow: visible; z-index: 2; padding: 0; }
+.pf-numbers .table-wrap { overflow: visible; }
+.pf-numbers table.dt td { vertical-align: middle; }
+.pf-numbers table.dt th:last-child, .pf-numbers table.dt td:last-child { width: 420px; }
+.pf-numbers .status-pill + .small { margin-top: 3px; }
+.pf-pad-notice { margin: 14px 16px 4px; }
+.pf-assign { gap: 8px; flex-wrap: nowrap; align-items: center; }
+.pf-assign .rs, .pf-assign select { flex: 1 1 0; min-width: 0; }
+.pf-assign .btn { flex: 0 0 auto; min-width: 76px; }
+@media (max-width: 820px) {
+  .pf-numbers table.dt thead { display: none; }
+  .pf-numbers table.dt, .pf-numbers table.dt tbody, .pf-numbers table.dt tr, .pf-numbers table.dt td { display: block; width: auto; }
+  .pf-numbers table.dt th:last-child, .pf-numbers table.dt td:last-child { width: auto; }
+  .pf-numbers table.dt tr { padding: 12px 16px; border-top: 1px solid var(--line); }
+  .pf-numbers table.dt td { padding: 4px 0; border: 0; }
+}
+.pf-help { padding: 0; }
+.pf-help summary { cursor: pointer; padding: 14px 18px; font-weight: 600; font-size: 14px; }
+.pf-help ul { margin: 0; padding: 0 18px 16px 36px; display: grid; gap: 6px; }
+.pf-hook { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 14px; align-items: center; padding-top: 14px; border-top: 1px solid var(--line); }
+@media (max-width: 700px) { .pf-hook { grid-template-columns: 1fr; gap: 8px; } }
+.pf-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .pf-facts { grid-template-columns: 1fr; } }
+.pf-fact { display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; min-width: 0; }
+.pf-fact b { font-size: 17px; }
+.pf-days { max-width: 220px; }
+.pf-days .field { margin-bottom: 0; }
+.pf-phone-save { margin-top: 14px; }
+
+/* Billing settings: who takes the money now (hero), then one card per provider with its state and actions */
+.pf-bill > .card { margin-bottom: 12px; }
+.pf-mark { flex: 0 0 auto; width: 44px; height: 44px; border-radius: 12px; display: inline-flex; align-items: center; justify-content: center; font-weight: 750; font-size: 19px; color: #fff; background: #64748b; }
+.pf-mark-paddle { background: #111827; color: #fde047; }
+.pf-mark-polar { background: #2563eb; }
+.pf-mark-kelviq { background: #0f766e; }
+.pf-mark-stripe { background: #635bff; }
+.pf-mark-manual { background: color-mix(in srgb, var(--mut) 22%, var(--panel)); color: var(--ink); }
+.pf-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 24px; align-items: center; padding: 22px 24px; border-left: 4px solid var(--mut); }
+.pf-hero-ok { border-left-color: var(--ok); }
+.pf-hero-warn { border-left-color: #d99a00; background: linear-gradient(90deg, color-mix(in srgb, var(--warn-bg) 55%, var(--panel)), var(--panel) 45%); }
+.pf-hero-bad { border-left-color: #dc2626; }
+.pf-hero-main { display: flex; gap: 16px; align-items: flex-start; min-width: 0; }
+.pf-hero-main .pf-mark { width: 56px; height: 56px; border-radius: 15px; font-size: 24px; }
+.pf-eyebrow { font-size: 12px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--mut); }
+.pf-hero-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 2px 0 4px; }
+.pf-hero-title b { font-size: 26px; letter-spacing: -.02em; line-height: 1.15; }
+.pf-hero-main p { margin: 0; max-width: 52ch; }
+.pf-hero-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pf-hstat { display: flex; flex-direction: column; gap: 2px; padding: 2px 18px; border-left: 1px solid var(--line); min-width: 0; }
+.pf-hstat b { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+@media (max-width: 1000px) { .pf-hero { grid-template-columns: 1fr; } .pf-hstat:first-child { border-left: 0; padding-left: 0; } }
+.pf-sect { margin: 22px 2px 10px; }
+.pf-sect h2 { margin: 0 0 2px; }
+.pf-sect p { margin: 0; }
+.pf-pcard { padding: 0; }
+.pf-pcard.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), var(--shadow); }
+.pf-pcard.dim .pf-mark { filter: grayscale(1); opacity: .55; }
+.pf-prow { display: grid; grid-template-columns: minmax(0, 1fr) 250px auto; gap: 16px 24px; align-items: center; padding: 16px 18px; }
+.pf-pwho { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.pf-pname { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pf-pname b { font-size: 16px; }
+.pf-pwho p { margin: 3px 0 0; }
+.pf-pfacts { display: flex; gap: 22px; font-size: 13px; color: var(--mut); white-space: nowrap; }
+.pf-pfacts b { color: var(--ink); font-size: 15px; font-variant-numeric: tabular-nums; }
+.pf-pfacts b.bad-text { color: var(--bad, #b91c1c); }
+.pf-pact { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; min-width: 372px; }
+.pf-pact .btn.primary { min-width: 158px; }
+.pf-inuse { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 158px; font-size: 13px; font-weight: 650; color: var(--ok); }
+.pf-more { display: inline-flex; align-items: center; gap: 7px; }
+.pf-chev { width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translate(-1px, -1px); transition: transform .15s; }
+.pf-more[aria-expanded="true"] .pf-chev { transform: rotate(-135deg) translate(-1px, -1px); }
+@media (max-width: 1180px) {
+  .pf-prow { grid-template-columns: minmax(0, 1fr) auto; }
+  .pf-pact { grid-column: 1 / -1; justify-content: flex-start; min-width: 0; }
+}
+@media (max-width: 640px) { .pf-prow { grid-template-columns: 1fr; } .pf-pfacts { white-space: normal; flex-wrap: wrap; } }
+.pf-provbody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 24px; padding: 16px 18px 18px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--bg) 55%, var(--panel)); border-radius: 0 0 14px 14px; }
+.pf-provbody[hidden] { display: none; }
+@media (max-width: 900px) { .pf-provbody { grid-template-columns: 1fr; } }
+.pf-provbody h3 { margin: 0 0 8px; font-size: 13px; }
+.pf-keys { list-style: none; margin: 0 0 8px; padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.pf-keys li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; }
+.pf-keys li + li { border-top: 1px solid var(--line); }
+.pf-keys code { font-size: 12.5px; word-break: break-all; }
+.pf-steps-sm code { font-size: 12.5px; white-space: nowrap; }
+.pf-steps-sm { margin: 10px 0 0; padding-left: 18px; display: grid; gap: 6px; }
+
+/* a row with its buttons on the right (Storage -> Backups) */
 .pf-twnum { align-self: stretch; width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--line); }
 .pf-twnum > div:first-child { min-width: 200px; }
 .pf-twnum .row { gap: 8px; flex-wrap: nowrap; align-items: center; }
-.pf-twnum .rs { width: 300px; flex: 0 0 300px; }
-@media (max-width: 640px) {
-  .pf-twnum .row { flex: 1 1 100%; width: 100%; }
-  .pf-twnum .rs { flex: 1 1 0; width: auto; min-width: 0; }
-}
+@media (max-width: 640px) { .pf-twnum .row { flex: 1 1 100%; width: 100%; } }
 
 /* two-step login setup */
 .pf-steps { margin: 4px 0 0; padding-left: 20px; display: grid; gap: 10px; }

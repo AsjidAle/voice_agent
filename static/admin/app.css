@@ -646,6 +646,23 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .feed a:hover b { color: var(--accent); }
 .feed-sub { display: block; color: var(--mut); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .feed-ic { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--accent) 14%, var(--panel)); border: 1px solid color-mix(in srgb, var(--accent) 25%, transparent); color: var(--accent); }
+/* Overview -> Recent activity: plain divided rows in a card as tall as the chart beside it (the list scrolls inside) */
+.ov-grid:has(> .feed-card) { align-items: stretch; }
+.feed-card { display: flex; flex-direction: column; min-height: 0; }
+.feed-card .card-head { align-items: center; margin-bottom: 6px; }
+.feed-all { display: inline-flex; align-items: center; gap: 6px; flex: none; text-decoration: none; }
+.feed-scroll { position: relative; flex: 1 1 auto; min-height: 300px; margin: 0 -8px -6px; }
+.feed-scroll > .feed { position: absolute; inset: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 2px; scrollbar-width: thin; }
+/* the last row fades out, so it reads as "more below" and not as a cut-off row */
+.feed-scroll > .feed { -webkit-mask-image: linear-gradient(#000 calc(100% - 26px), transparent); mask-image: linear-gradient(#000 calc(100% - 26px), transparent); padding-bottom: 18px; }
+.feed-scroll:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 10px; }
+.feed.compact { display: block; }
+.feed.compact li + li { border-top: 1px solid var(--line) !important; }
+.feed.compact a { padding: 10px 8px; gap: 11px; border: 0; border-radius: 9px; background: none; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; transition: background-color .12s; }
+.feed.compact a:hover { background: color-mix(in srgb, var(--soft) 70%, transparent); border: 0; box-shadow: none; transform: none; }
+.feed.compact .grow { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.feed.compact .feed-ic { width: 30px; height: 30px; }
+@media (max-width: 900px) { .feed-scroll { min-height: 0; margin-bottom: 0; } .feed-scroll > .feed { position: static; max-height: 420px; } }
 .feed-ic.booking { background: var(--ok-bg); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, transparent); }
 .feed-ic.bad { background: var(--bad-bg); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 30%, transparent); }
 .empty .icon { color: var(--mut); margin-bottom: 6px; }
