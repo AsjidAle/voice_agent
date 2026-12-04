@@ -163,8 +163,8 @@ from app.brain.layers.common import valid_phone  # noqa: E402
 ok(not valid_phone("+9230492313", "us") and valid_phone("+923141223331", "us") and valid_phone("+61 412 345 678", "uk"),
    "a number with a country code has to be a real number of that country ('+92 304 92313' is short)")
 r, conv = talk("I'd like a call back", "My name is Astid", "plus nine two three zero four nine two three one three", channel="voice")
-ok(conv["state"].get("pending") == "phone" and "starting with the country code" in r["text"] and "US number" not in r["text"]
-   and "UK number" not in r["text"], f"a short number with a country code is asked for again, not passed on ({r['text'][:60]!r})")
+ok(conv["state"].get("pending") == "phone" and r["text"].startswith("plus 9 2 3 0 4 9 2 3 1 3") and "Go on" in r["text"]
+   and "phone" not in conv["state"]["lead"], f"a short number with a country code is said back and waited for, not passed on ({r['text'][:60]!r})")
 r, conv = say("plus nine two three one four one double two triple three one", conv, channel="voice")
 ok(conv["state"]["lead"].get("phone") == "+923141223331", f"'double two triple three' is heard as digits ({conv['state']['lead'].get('phone')})")
 r, conv = talk("I'd like a call back", "My name is Sam Jones", "07700 900123", "my gutter is blocked", "LS6 2AB", channel="voice")

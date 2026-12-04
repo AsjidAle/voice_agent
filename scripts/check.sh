@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Every check, on your machine. Run it before every push: GitHub runs no checks on a push or a deploy (to save
-# Actions minutes), so this is the gate. .github/workflows/ci.yml runs the same by hand, if you want a second opinion.
+# Every check, on your machine. Run it before every push: GitHub runs nothing on a push and only the quick checks
+# on a deploy (to save Actions minutes), so this is the gate for the test suites.
+# .github/workflows/ci.yml runs the same by hand, if you want a second opinion.
 #   scripts/check.sh
 # Needs the project's .venv, node, Docker (for the compose check) and a MongoDB at MONGO_URI (default
 # localhost:27017; the tests work in throwaway databases and drop them).

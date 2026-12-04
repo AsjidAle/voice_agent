@@ -140,6 +140,44 @@ def spoken_digits(text):
     return " ".join(out) if out else text
 
 
+# Digits as speech recognition mishears them. Only counted beside digits it heard properly ("three or four").
+_DIGIT_MAYBE = {"or": "0", "ho": "0", "to": "2", "too": "2", "do": "2", "tu": "2", "for": "4", "fore": "4", "ate": "8",
+                "tree": "3", "free": "3", "won": "1", "nein": "9", "sex": "6", "sicks": "6"}
+_DIGIT_FILL = {"plus", "and", "then", "uh", "um", "er", "erm", "my", "number", "is", "it's", "its", "the", "a", "dash",
+               "hyphen", "space", "ok", "okay", "so", "yes", "yeah", "sorry"}
+
+
+def heard_digits(text):
+    """A phone number, or a piece of one, said digit by digit on a call, however roughly it was heard ("plus nine do
+    three or four three o three", "three or four", "one, triple two one") -> "+923043034", "304", "12221". None when
+    it isn't mostly digits: at least two heard for sure, and hardly any other words."""
+    toks = re.findall(r"[A-Za-z']+|\d+|\+", text or "")
+    out, sure, other, plus, mult = [], 0, 0, False, 1
+    for i, w in enumerate(toks):
+        low = w.lower()
+        if low in ("double", "triple"):
+            mult = 2 if low == "double" else 3
+            continue
+        d = None
+        if low.isdigit():
+            d, sure = low, sure + len(low)
+        elif low in _DIGIT_WORDS:
+            d, sure = _DIGIT_WORDS[low], sure + 1
+        elif low in _DIGIT_MAYBE:
+            d = _DIGIT_MAYBE[low]
+        elif low in ("plus", "+") and not out:
+            plus = True
+        elif low not in _DIGIT_FILL:
+            other += 1
+        if d is not None:
+            out.append(d * mult)
+        mult = 1
+    digits = "".join(out)
+    if sure < 2 or other > sure // 3 or not digits:
+        return None
+    return ("+" if plus else "") + digits
+
+
 def spelled(text):
     """Letters and digits given a piece at a time, as a postcode is read out on a call ("L S one four A B",
     "b d 1 1 a a", "LS 14 AB") -> joined ("LS14AB", "BD11AA"). Only runs of three or more pieces with both a letter

@@ -44,6 +44,12 @@ SITE_VERIFY_TOKEN = os.environ.get("SITE_VERIFY_TOKEN", "va-verify-IFxTz7e0jQz5O
 LLM_URL = os.environ.get("LLM_URL", "http://127.0.0.1:8081/v1")
 LLM_MODEL = os.environ.get("LLM_MODEL", "qwen3-4b")
 LLM_TIMEOUT = float(os.environ.get("LLM_TIMEOUT", "30"))
+# On a call, the local AI's pick of which known question an unmatched message is (questions.py route_by_llm) costs
+# 3 to 4 seconds of silence on a CPU, most often to end in "I don't have that". So on calls it is only asked when
+# something it knows is really close in meaning (ROUTE_MIN_CALL; chat asks from 0.72), and the roofing "restate the
+# question" step (rethink) is skipped. LLM_ROUTE_ON_CALLS=1 makes calls behave like chat (a faster machine).
+LLM_ROUTE_ON_CALLS = os.environ.get("LLM_ROUTE_ON_CALLS", "0") == "1"
+ROUTE_MIN_CALL = float(os.environ.get("ROUTE_MIN_CALL", "0.79"))
 
 EMBED_MODEL = os.environ.get("EMBED_MODEL", "BAAI/bge-small-en-v1.5")
 

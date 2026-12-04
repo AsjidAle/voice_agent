@@ -11,7 +11,7 @@ import re
 from ... import config, pricing
 from ...industry import roofing_guttering as pack
 from .. import bank, forwarding, understand
-from .common import _AMOUNT, _INCLUDES, _service_in
+from .common import _AMOUNT, _INCLUDES, _no_spoken_at, _service_in
 
 # "how much to repoint my chimney?", "what do you charge per square metre?": a price for a job (the price book)
 _PRICE_ASK = re.compile(r"\b(how much|what (would|will|does|do|is) (it|you|that|this|the job) (cost|charge|be)|what do you charge|"
@@ -159,7 +159,7 @@ class PricingLayer:
         section of the page shows, in the visitor's currency), never from memory or the AI. An approved answer that
         fits the question has already been given by now (bank_answer comes first)."""
         key = config.SITE_AGENT_KEY
-        t = self.text
+        t = _no_spoken_at(self.text)                   # an email address read out isn't a question about our rates
         if not key or self.tenant.get("public_key") != key or len(t) > 240:
             return None
         if _FREE_OR_CANCEL.search(t) and not _PLAN_ASK_PRICE.search(t):

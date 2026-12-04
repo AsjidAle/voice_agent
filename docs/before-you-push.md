@@ -1,9 +1,10 @@
 # Before you push
 
-Everything that reaches `main` is tested on the developer's machine first. GitHub Actions runs **no checks** on a
-push, a pull request or a deploy: Actions minutes are billed per job, rounded up to a whole minute, and the checks
-were most of every deploy's bill. A deploy is now one short job (about a minute) that only asks the server to switch
-to a commit.
+Everything that reaches `main` is tested on the developer's machine first. GitHub Actions runs nothing on a push or
+a pull request, and a deploy runs only the **quick checks** (a few seconds, nothing installed, no containers: the
+Python compiles, the browser and shell scripts parse, the compose file is valid). The long ones (the test suites, a
+real install of the packages, ffmpeg, a MongoDB container) are not run on GitHub: Actions minutes are billed per job,
+rounded up to a whole minute, and they were most of every deploy's bill. A deploy is one short job, about a minute.
 
 So the gate is local, and it is one command.
 
@@ -59,8 +60,8 @@ that day broke every request; pinned versions stop a release from reaching produ
 
 | Workflow | When | Cost |
 | --- | --- | --- |
-| `deploy` | By hand only | One job, about a minute |
-| `ci` (the same checks as `scripts/check.sh`) | By hand only: a second opinion on a clean machine | About three minutes; rarely needed |
+| `deploy` (the quick checks, then the server switches to the commit) | By hand only | One job, about a minute |
+| `ci` (everything `scripts/check.sh` does, the long checks included) | By hand only: a second opinion on a clean machine | About three minutes; rarely needed |
 
 Keeping it small: don't add `on: push` or `on: pull_request` to a workflow, don't re-run a failed deploy before reading
 why it failed (a re-run is billed again), and deploy once per batch of changes, not once per commit.

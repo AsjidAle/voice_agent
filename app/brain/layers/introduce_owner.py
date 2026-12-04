@@ -228,11 +228,32 @@ class IntroduceOwnerLayer:
             conv = {**self.conv, "state": {**self.state, "human_requests": 2}}
             fw = forwarding.decide(self.tenant, "human", conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
-            if fw["decision"] == "forward":
+            if fw["decision"] == "forward" and self.can_put_through(fw):
                 return self.forward_reply("Let me put you through to someone who can help.", fw)
         self.state["offer"] = "human"           # "yes" starts taking details; anything else is answered as normal
+        if self.general:                        # (no "areas we cover or booking a visit" for a business that isn't a trade)
+            return _reply("I'm sorry, I haven't been able to answer that properly. Would you like someone from the team to "
+                          "call you back about it?", "fallback")
         return _reply("Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me "
                       "about prices, the areas we cover or booking a visit. Would you like a call back?", "fallback")
+
+    def can_put_through(self, fw):
+        """On a call, is there really somebody the caller can be put through to right now? Never "I'm putting you
+        through" followed by "nobody is free" when nobody could have been rung in the first place: a phone call needs
+        a number to dial; a call on the website needs the team's phones to be ringable from here (and not already
+        tried), or the tap-to-call hand-over. -> bool"""
+        if self.channel == "phone":
+            return bool(fw.get("to")) and not self.state.get("rang_team")
+        if self.channel != "voice":
+            return True
+        try:
+            if handover.enabled(self.tenant):
+                return True
+            from ...voice import twilio
+            to = handover.dial_number(fw.get("to"), self.region)
+            return bool(to) and not self.state.get("rang_team") and twilio.ready(self.tenant)
+        except Exception:      # noqa: BLE001 - no phone support on this server
+            return False
 
     # -- actions --
     def carry_on(self, lead_in, path="flow", actions=None):
@@ -329,6 +350,8 @@ class IntroduceOwnerLayer:
                 fw = {**fw, "reason": fw["reason"] + " (chat: handover)"}
             else:
                 fw = {**fw, "decision": "message", "reason": fw["reason"] + " (chat: callback offered)"}
+        if self.kind == "voice" and fw["decision"] == "forward" and not self.can_put_through(fw):
+            fw = {**fw, "decision": "message", "reason": fw["reason"] + " (nobody could be rung: details taken)"}
         forwarding.record(self.tenant, self.conv, intent, fw, self.dry)
         if opening is None and intent == "emergency" and not _WET.search(self.text) and _COMING_DOWN.search(self.text):
             # a roof caving in, tiles falling into the street: keep clear of it (not the bucket-and-electrics advice for water)

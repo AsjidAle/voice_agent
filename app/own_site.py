@@ -753,6 +753,7 @@ _HOW_IT_WORKS = re.compile(
     rf"(sell|offer|provide|make|have to offer)\b(?! (for|about|with|if|when|to)\b)\W*$|"
     rf"\bwhat (do|does) (you|u|ya|y'?all) (guys|people|all|lot) do\b|"
     rf"\bwhat (are|r) (your|ur|the) (services|products|offerings?)\b|\bwhat (services|products) (do|does) (you|u|reyoz)\b|"
+    rf"\b(the |your |ur )?(services|products) (that |which )?(do |does )?(you|u|reyoz) (provide|offer|sell|have)s?\b|"
     rf"\bwhat (is|'?s) (it|that) (you|u) (do|sell|offer)\b|"
     rf"^\W*(tell me more|more info\w*|more details?|details? (please|pls|plz))\W*$|\bwhat (is|'?s) (reyoz|this (thing|service|product))\b\W*$|"
     rf"^\W*(pls |plz |please |kindly |can you |could you )?(send|share|give) (me )?(the |more |some )?(details?|info\w*)\W*(please|pls|plz)?\W*$", re.I)
@@ -1055,9 +1056,60 @@ _PLANS_ASKED = re.compile(r"\b(what|which)( are| kind of| sort of)?( the| your)?
                           r"^\W*(the |your )?(pricing )?(plans|packages)( please| pls)?\W*$", re.I)
 
 
+_AT_THE_RATE = re.compile(r"\b(at )?the rate( of)?\b", re.I)     # "@" said out loud: "name at the rate gmail dot com"
+
+
 def price_asked(text):
-    """'How much is it?', 'what plans do you offer?': the live price list answers (pricing.py our_plans)."""
-    return bool(_PRICE_ASKED.search(text or "") or _PLANS_ASKED.search(text or ""))
+    """'How much is it?', 'what plans do you offer?': the live price list answers (pricing.py our_plans). Not an
+    email address read out ("my email is sam at the rate gmail dot com")."""
+    t = text or ""
+    if re.search(r"\be-?mail\b", t, re.I):
+        t = _AT_THE_RATE.sub(" ", t)
+    return bool(_PRICE_ASKED.search(t) or _PLANS_ASKED.search(t))
+
+
+# "I didn't get that, could you elaborate?", "explain it in simple words", "what do you mean?": the last answer didn't
+# land. Said again another way, never passed to the team as if it were a question we can't answer.
+_EXPLAIN = re.compile(
+    r"\b(elaborat\w+|explain\w*|clarif\w+|simplif\w+|break (it|that|this) down)\b|"
+    r"\bin (simple|simpler|plain|other|easy|layman'?s?) (words|terms|english|language)\b|"
+    r"\b(did ?n'?t|didnt|do ?n'?t|dont|did not|do not|could ?n'?t|couldnt|can'?t|cannot|still don'?t) (quite |really |fully )?"
+    r"(get|understand|understood|follow|catch) (you|it|that|this|what|any|a word)\b|"
+    r"\b(did ?n'?t|didnt|do ?n'?t|dont|did not|do not|still don'?t) (quite |really |fully )?(understand|follow)\b|"
+    r"\b(not|isn'?t|wasn'?t) (very |really |that |so )?clear\b|\bwhat (do|did) (you|u) mean\b|\bi'?m (confused|lost)\b|"
+    r"\b(that|this|it) (is|'?s|was) confusing\b|\b(tell|say) (me |us )?(a bit |a little |some |something )?more\b|"
+    r"\bmore (detail|details|info|information)\b|\bsay (it|that) (again )?(another|a different) way\b", re.I)
+
+EXPLAIN = [
+    "Of course. Put simply, {brand} is an AI receptionist for your business. You give it your website address and it "
+    "learns your services, prices and opening hours from it. From then on it answers your customers on your website "
+    "chat and on your phone, day and night, takes their details and sends them to you. Would you like to hear how you "
+    "set it up, or what it costs?",
+    "Sure. There are three steps. One: you enter your website address and {brand} reads it. Two: you check the answers "
+    "it has written and correct anything you like. Three: you add it to your website, and on the Business plan to your "
+    "phone number, and it starts answering your customers. Would you like to hear what it costs?",
+]
+EXPLAIN_HUMAN = ("I may not be explaining it well, and I'd like you to get a proper answer. Would you like someone from "
+                 "the team to call you and walk you through it?")
+# nothing we know matches what was said: say what we CAN help with, before a call back is offered
+CLARIFY = ("Sorry, I didn't quite follow that. I can tell you what {brand} does, what it costs, or how to get started. "
+           "Which would you like?")
+_WHAT_IT_DOES = re.compile(r"^\W*(the first( one)?|what (it|reyoz|that) does|what (do )?you do|the first option)\W*$", re.I)
+
+
+def asks_to_explain(text):
+    """'Could you elaborate?', 'I didn't understand': about the product in general, not one named topic."""
+    t = text or ""
+    return bool(_EXPLAIN.search(t)) and not price_asked(t) and topic(t) in (None, "how_it_works")
+
+
+def explain(n):
+    """The nth plainer explanation of the product (0, 1), or None when both have been given. -> text"""
+    return EXPLAIN[n].replace("{brand}", config.BRAND_NAME) if 0 <= n < len(EXPLAIN) else None
+
+
+def picked_what_it_does(text):
+    return bool(_WHAT_IT_DOES.match(text or ""))
 
 
 def about_here(text):

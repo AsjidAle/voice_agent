@@ -427,4 +427,78 @@ ok(not any(re.search(r"guess|\bsure\b|^okay", x, re.I) for x in lines), "no tone
 ok(own_site.topic("could you please upgrade my number") is None and own_site.topic("how do I upgrade") == "change_plan",
    "'upgrade my number' isn't a question about changing plan")
 
+
+# ---------- a real call, 4 Dec 2026: "elaborate", a number given in pieces, an email after the details ----------
+def call(lines, tenant=ours):
+    conv, out = new_conversation(tenant, "voice", "v-call"), []
+    for line in lines:
+        out.append(respond(tenant, conv, line, "voice", dry_run=True))
+    return out, conv
+
+out, conv = call(["Tell me about Reyoz.", "Uh I did not get you. Could you help me elaborate it further more?",
+                  "Could you please elaborate further more the services do you provide?", "I still don't understand"])
+texts = [r["text"] for r in out]
+ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) == 4 and "call you" in texts[3]
+   and not any("for the team to confirm" in x or "team will be able" in x for x in texts[1:3]),
+   f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
+out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
+out += call(["the purple weather thing over there", "more words about nothing much"])[0]
+ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out[1]["text"]
+   and "what it costs, or how to get started" in out[2]["text"] and "call you back" in out[3]["text"]
+   and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
+   "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
+   "\"put through\" when there's nobody to ring")
+out, conv = call(["call me back please", "Sri", "Plus nine do three or four three o three tetra four", "How that do you", "three or four"])
+ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Go on" in out[2]["text"] and "catch" in out[3]["text"]
+   and "for the team" not in out[3]["text"] and "plus 9 2 3 0 4 3 0 3 4 3 0 4" in out[4]["text"]
+   and conv["state"]["lead"].get("phone") == "+923043034304" and "postcode" not in conv["state"]["lead"],
+   f"a number read out in pieces: each piece is said back and waited for, then the whole number ({out[4]['text'][:60]!r})")
+out, conv = call(["call me back please", "Sam Carter", "nine two three", "one, triple two one", "that's it"])
+ok("9 2 3 1 2 2 2 1" in out[3]["text"] and "postcode" not in conv["state"]["lead"] and "email" in out[4]["text"].lower()
+   and conv["state"]["pending"] == "email" and conv["state"]["lead"].get("phone_as_given") == "92312221",
+   "digits while the number is being taken are never a ZIP code; a number that doesn't check out is kept as given and an email asked for")
+from app.brain.layers.common import _spoken_email  # noqa: E402
+from app.brain import understand as _u  # noqa: E402
+ok(_spoken_email("sri at the rate gmail dot com") == "sri@gmail.com" and not own_site.price_asked("my email is sri at the rate gmail dot com")
+   and own_site.price_asked("what are your rates"), "'at the rate' in an email address is the @, not a question about rates")
+ok(_u.heard_digits("three or four") == "304" and _u.heard_digits("How that do you") is None and _u.heard_digits("one or two people") is None
+   and _u.heard_digits("I need two or three quotes for the roof") is None, "digits are only read from words that are mostly digits")
+
+
+# ---------- a real call, 4 Dec 2026: "elaborate", a number given in pieces, an email after the details ----------
+def call(lines, tenant=ours):
+    conv, out = new_conversation(tenant, "voice", "v-call"), []
+    for line in lines:
+        out.append(respond(tenant, conv, line, "voice", dry_run=True))
+    return out, conv
+
+out, conv = call(["Tell me about Reyoz.", "Uh I did not get you. Could you help me elaborate it further more?",
+                  "Could you please elaborate further more the services do you provide?", "I still don't understand"])
+texts = [r["text"] for r in out]
+ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) == 4 and "call you" in texts[3]
+   and not any("for the team to confirm" in x or "team will be able" in x for x in texts[1:3]),
+   f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
+out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
+out += call(["the purple weather thing over there", "more words about nothing much"])[0]
+ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out[1]["text"]
+   and "what it costs, or how to get started" in out[2]["text"] and "call you back" in out[3]["text"]
+   and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
+   "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
+   "\"put through\" when there's nobody to ring")
+out, conv = call(["call me back please", "Sri", "Plus nine do three or four three o three tetra four", "How that do you", "three or four"])
+ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Go on" in out[2]["text"] and "catch" in out[3]["text"]
+   and "for the team" not in out[3]["text"] and "plus 9 2 3 0 4 3 0 3 4 3 0 4" in out[4]["text"]
+   and conv["state"]["lead"].get("phone") == "+923043034304" and "postcode" not in conv["state"]["lead"],
+   f"a number read out in pieces: each piece is said back and waited for, then the whole number ({out[4]['text'][:60]!r})")
+out, conv = call(["call me back please", "Sam Carter", "nine two three", "one, triple two one", "that's it"])
+ok("9 2 3 1 2 2 2 1" in out[3]["text"] and "postcode" not in conv["state"]["lead"] and "email" in out[4]["text"].lower()
+   and conv["state"]["pending"] == "email" and conv["state"]["lead"].get("phone_as_given") == "92312221",
+   "digits while the number is being taken are never a ZIP code; a number that doesn't check out is kept as given and an email asked for")
+from app.brain.layers.common import _spoken_email  # noqa: E402
+from app.brain import understand as _u  # noqa: E402
+ok(_spoken_email("sri at the rate gmail dot com") == "sri@gmail.com" and not own_site.price_asked("my email is sri at the rate gmail dot com")
+   and own_site.price_asked("what are your rates"), "'at the rate' in an email address is the @, not a question about rates")
+ok(_u.heard_digits("three or four") == "304" and _u.heard_digits("How that do you") is None and _u.heard_digits("one or two people") is None
+   and _u.heard_digits("I need two or three quotes for the roof") is None, "digits are only read from words that are mostly digits")
+
 db._client.drop_database(os.environ["MONGO_DB"])

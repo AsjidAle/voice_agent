@@ -265,6 +265,10 @@ def _says_something_else(pending, text):
     return len(words) >= 4 or _QUESTION.search(text) is not None
 
 
+_THATS_IT = re.compile(r"\b(that'?s|that is|thats) (it|all|everything|the (whole|full|complete) (number|thing)|my (whole |full )?number)\b|"
+                       r"\b(no more|nothing (more|else)|finished|complete)\b", re.I)
+
+
 def _spoken_phone(phone):
     return ("plus " if phone.strip().startswith("+") else "") + " ".join(re.sub(r"\D", "", phone))
 
@@ -506,6 +510,9 @@ class WrapUpLayer:
 
     def flow_turn(self):
         st = self.state
+        piece = self.phone_piece()                     # a number said a few digits at a time, on a call
+        if piece:
+            return piece
         if understand.goodbye(self.text):
             return self.wrap_up()
         if st.pop("await_q", None):                    # they said "I have a question"; this is it
@@ -666,6 +673,45 @@ class WrapUpLayer:
             prefix = "Thanks."
         return self.next_question(prefix)
 
+    def phone_piece(self):
+        """On a call, people read their number out a few digits at a time and pause. Each piece is kept and said back
+        ("plus 9 2 3 0 4. Go on.") until the pieces make a whole number; it is never judged "not a full number" piece
+        by piece, and the next question isn't asked until the number is done. A number that never checks out is kept
+        as it was given, and an email is asked for instead. -> reply, or None (not a piece: the usual handling)."""
+        st = self.state
+        if self.kind != "voice" or st.get("pending") != "phone" or "?" in self.text:
+            return None
+        lead, parts = st["lead"], st.get("phone_parts") or ""
+        piece = understand.heard_digits(self.text)
+        finished = bool(parts) and bool(_THATS_IT.search(self.text)) and not piece
+        if not piece and not finished:
+            return None
+        if piece and not parts and _details_in(self.text, self.region, self.own).get("phone"):
+            return None                                # a whole number in one go: the flow takes it and reads it back
+        if piece and piece.startswith("+"):
+            parts = ""                                 # "plus nine two…": starting again from the top
+        whole = parts + (piece or "")
+        number = _caller_phone(whole, self.region)
+        if number:
+            for k in ("phone_parts", "phone_pieces"):
+                st.pop(k, None)
+            lead["phone"], lead["phone_e164"] = number, phone_e164(number, self.region)
+            lead.pop("phone_as_given", None)
+            st["retries"], st["read_back"] = 0, "phone"
+            return self.next_question(f"Thanks, I've got {_spoken_phone(number)}.")
+        n = st.get("phone_pieces", 0) + 1
+        if finished or len(re.sub(r"\D", "", whole)) >= 15 or n > 4:
+            for k in ("phone_parts", "phone_pieces"):
+                st.pop(k, None)
+            lead["phone"], lead["phone_as_given"] = "not sure", whole[:80]
+            said = f"I have {_spoken_phone(whole)}, but I couldn't check that as a full number, so I've noted it as you gave it."
+            if "email" in lead:
+                return self.next_question(said)
+            st["pending"], st["retries"] = "email", 0
+            return _reply(f"{said} {self.question('email')}", "flow")
+        st["phone_parts"], st["phone_pieces"], st["retries"] = whole, n, 0
+        return _reply(f"{_spoken_phone(whole)}. Go on.", "flow")
+
     def declined(self, key):
         """They'd rather not give this detail. Respect it: skip optional ones; for a way to contact them,
         explain briefly and offer email once; if they'd rather not give any, stop asking."""
@@ -740,6 +786,12 @@ class WrapUpLayer:
         if st.get("flow") is not None or r.get("path") in ("handover", "safety", "privacy") or _ended(r):
             return r                                   # the side question took over
         st.update(saved, offer=None)
+        if saved["pending"] and r.get("path") == "fallback" and self.kind == "voice" and len(self.text.split()) <= 5:
+            # a few words we couldn't place while taking details on a call ("How that do you"): misheard, not a
+            # question for the team
+            st["fallbacks"] = 0
+            r["text"] = f"Sorry, I didn't catch that. {self.question(saved['pending'])}"
+            return r
         if saved["pending"]:
             text = _without_offer(r["text"])
             text = re.sub(r"\s*Is there anything else I can help with\?$", "", text)   # we're carrying on, not wrapping up

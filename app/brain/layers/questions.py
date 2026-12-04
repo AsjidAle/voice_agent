@@ -346,6 +346,9 @@ class QuestionsLayer:
             st.setdefault("lead", {}).setdefault("job", "Help getting set up")
             return self.start_flow("human", "Of course. Setting up is free and takes a few minutes on our website, and "
                                             "someone from the team can help you with it.")
+        if not pending and not st.get("flow") and (own_site.asks_to_explain(t)
+                                                   or (st.get("clarify_offered") and own_site.picked_what_it_does(t))):
+            return self.explain_again()
         entries = bank._index.get(self.tenant["_id"])[0]
         key = own_site.topic(t)
         entry = key and next((e for e in entries if e.get("template_key") == own_site.PREFIX + key), None)
@@ -379,6 +382,21 @@ class QuestionsLayer:
         if pending and r.get("path") == "bank":
             r["text"] = f"{r['text']} {self.question(pending)}"
         return r
+
+    def explain_again(self):
+        """Our own receptionist asked to elaborate, or told the last answer wasn't understood: the product in plainer
+        words, then step by step, and only then a person. Never "that's one for the team" for our own product."""
+        st = self.state
+        n = st.get("explained", 0)
+        st["explained"] = n + 1
+        st["fallbacks"] = 0
+        st.pop("clarify_offered", None)
+        text = own_site.explain(n)
+        if text:
+            st["offer"] = None
+            return _reply(text, "fact", sources=["own_site.explain"])
+        st["offer"] = "human"
+        return _reply(own_site.EXPLAIN_HUMAN, "fallback")     # (a fallback keeps its offer: it's the whole reply)
 
     def follow_up(self):
         resolved = understand.resolve(self.text, self.state.get("topic"))   # "and for gutters?" -> "How much is gutter cleaning?"
@@ -663,6 +681,11 @@ class QuestionsLayer:
         # the list is that close, whatever the AI picks is thrown away: don't make the caller wait seconds for it.
         if not any(sim >= (0.60 if h[0] == "act" else ROUTE_MIN) for _, h, sim in options):
             return None
+        # On a call the AI's pick costs seconds of silence (a CPU), so it's only asked when something on the list is
+        # really close (config.ROUTE_MIN_CALL): the picks that turn out right are; the near misses end in "none".
+        if self.kind == "voice" and not config.LLM_ROUTE_ON_CALLS \
+                and not any(sim >= config.ROUTE_MIN_CALL for _, _h, sim in options):
+            return None
         menu = "\n".join(f"{n}. {label}" for n, (label, _, _) in enumerate(options, 1))
         try:
             out = llm.chat([{"role": "system", "content":
@@ -902,6 +925,8 @@ class QuestionsLayer:
         Only reached when every rule missed, so normal replies never wait for it. -> reply or None."""
         if self.state.get("_rethinking") or self.general or not llm.available() or len(self.text) > 400:
             return None                               # (the restating is taught with roofing examples: roofers only)
+        if self.kind == "voice" and not config.LLM_ROUTE_ON_CALLS:
+            return None
         recent = [m for m in (self.conv.get("messages") or []) if m.get("text")][-4:]
         history = "\n".join(f"{'Customer' if m['role'] == 'user' else 'Receptionist'}: {m['text'][:200]}" for m in recent)
         try:
@@ -969,6 +994,14 @@ class QuestionsLayer:
             return _reply(text or pack.tone_line(self.tenant, "fallback"), "fallback")
         self.state["fallbacks"] = self.state.get("fallbacks", 0) + 1
         self.log_unanswered()
+        clarify = own_site.CLARIFY.replace("{brand}", config.BRAND_NAME)
+        lately = [m.get("text") or "" for m in (self.conv.get("messages") or [])[-6:] if m.get("role") == "agent"]
+        if not text and own_site.is_ours(self.tenant) and not self.state.get("flow") and self.state["fallbacks"] == 1 \
+                and clarify not in lately:
+            # our own receptionist: first say what it can help with. A call back is offered if that doesn't help either
+            self.state["clarify_offered"] = True
+            self.state["offer"] = None
+            return _reply(clarify, "fallback")
         if not self.state.get("flow"):
             self.state["offer"] = "human"      # the reply offers a call back: "yes" / "perfect" accepts it
         if self.state["fallbacks"] >= 2:

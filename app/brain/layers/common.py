@@ -73,6 +73,15 @@ _QUESTION = re.compile(r"\?\s*$|^(what|when|where|how|why|who|which)\b|"
                        r"(?!\s+(?:not|be|do|rather|never|probably)\b)", re.I)
 _PRICE_CUE = re.compile(r"\b(price|prices|pricing|cost|costs|costing|charge|charges|rate|rates|fee|fees|pay|paying|quote|quotes|"
                         r"estimate|expensive|cheap|afford|budget|how much (is|are|does|do|would|will|for|to))\b|[£$]", re.I)
+_SPOKEN_AT = re.compile(r"\b(?:at )?the rate(?: of)?\b(?=\s+\w+(?:\s+\w+)?\s+dot\b|\s+(?:g ?mail|yahoo|hotmail|outlook|icloud)\b)", re.I)
+
+
+def _no_spoken_at(text):
+    """'sam at the rate gmail dot com': the "@" of an email address read out, never a question about our rates."""
+    t = text or ""
+    return _SPOKEN_AT.sub(" at ", t) if re.search(r"\be-?mail\b", t, re.I) or _SPOKEN_AT.search(t) else t
+
+
 _UNKNOWN_OFFER = "Would you like someone from the team to call you back about it?"
 _intent_matrix = None
 
@@ -436,6 +445,7 @@ def _spoken_email(text, own=None):
     t = re.sub(r"\s+underscore\s+", "_", t)
     t = re.sub(r"\s+(?:dash|hyphen|minus)\s+", "-", t)
     t = re.sub(r"\s+dot\s+", ".", t)
+    t = re.sub(r"\s+(?:at\s+)?the\s+rate(?:\s+of)?\s+", " at ", t)     # "sam at the rate gmail dot com"
     t = re.sub(r"\s+at\s+(?=[a-z0-9-]+\.[a-z])", "@", t)
     m = _EMAIL_RE.search(t)
     email = m.group(0).rstrip(".") if m else None
@@ -471,7 +481,10 @@ def _extract_all(text, lead, region, own=None, asked=None):
     # asked for their number, and digits are all they sent ("(11) 91234-5678"): a number from somewhere else, never a
     # ZIP code found inside it
     number_try = asked == "phone" and re.fullmatch(r"[\d\s().+/-]{7,24}", text.strip()) and len(re.sub(r"\D", "", text)) >= 7
-    put("postcode", None if number_try else _postcode_in(text, region, asked))
+    # asked for a number or an email on a call and digits came back ("one, triple two one"): a piece of the number,
+    # never a ZIP code, unless they say it is one
+    not_zip = region == "us" and asked in ("phone", "email") and not re.search(r"\b(zip|post ?code)\b", text, re.I)
+    put("postcode", None if number_try or not_zip else _postcode_in(text, region, asked))
     put("name", _name_in(text, sure_only=asked not in (None, "name")))
     if asked in (None, "job", "property_type", "storeys", "urgency"):   # not from a name, an address or "after the school run"
         m = _STOREYS.search(text)

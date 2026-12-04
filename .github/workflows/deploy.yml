@@ -3,10 +3,12 @@
 #   ref: blank = the latest main; or a commit or tag on main (an older one is a rollback)
 #
 # Only the GitHub users in the DEPLOYERS repository variable can run it (default: AsjidAle), only from main, after
-# typing "deploy production" and saying why. No checks run here (to save Actions minutes: one short job, about a
-# minute): scripts/check.sh is run on the developer's machine before every push (docs/before-you-push.md), the image
+# typing "deploy production" and saying why. Only the quick checks run here (a few seconds: the code compiles, the
+# scripts parse, the compose file is valid), in the one short job, to save Actions minutes: the long ones are in
+# scripts/check.sh, which is run on the developer's machine before every push (docs/before-you-push.md), the image
 # installs the versions those checks passed with (constraints.txt), and the server goes back to the release before
-# if the new one isn't healthy. The job joins the private Tailscale network for this run only (GitHub proves the repository and environment to Tailscale: no Tailscale secret is stored here)
+# if the new one isn't healthy. The job joins the private Tailscale network for this run only (GitHub proves the
+# repository and environment to Tailscale: no Tailscale secret is stored here)
 # and asks the server, over SSH, to deploy one commit. The server's `deploy` login can do nothing else: the server
 # fetches that commit from GitHub itself, checks it's on main, and deploy/aws/server-deploy.sh switches to it (going
 # back to the release before if the app isn't healthy). SSH isn't open to the internet for this; no cloud keys are
@@ -92,6 +94,20 @@ jobs:
             echo "### Deploying \`${sha:0:12}\` to production"
             git log -1 --format='%s (%an, %ad)' --date=short "${sha}"
           } >> "${GITHUB_STEP_SUMMARY}"
+
+      # The quick checks only (a few seconds, nothing installed, no containers): a release that can't even be read
+      # is stopped here. The long ones (the test suites, a real install, ffmpeg, MongoDB) are run on the developer's
+      # machine before every push: scripts/check.sh.
+      - name: "quick checks on that commit: Python compiles, browser and shell scripts parse, the compose file is valid"
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          set -euo pipefail
+          git -c advice.detachedHead=false checkout -q "${SHA}"
+          python3 -m compileall -q app scripts tests
+          for f in static/*.js static/admin/*.js static/platform/*.js; do node --check "$f"; done
+          for f in deploy/aws/*.sh deploy/hetzner/*.sh scripts/*.sh; do bash -n "$f"; done
+          (cd deploy/aws && MONGO_PASSWORD=ci SITE_NAMES=localhost APP_ENV_FILE=env.example docker compose config --quiet)
 
       - name: join the private network (this run only)
         uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c   # v4.4.0

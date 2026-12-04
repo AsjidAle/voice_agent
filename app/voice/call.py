@@ -96,6 +96,8 @@ MAX_DROPPED_FRAMES = _env("CALL_MAX_DROPPED", 200)    # then the call is ended (
 MAX_BAD_FRAMES = _env("CALL_MAX_BAD_FRAMES", 20)      # malformed control messages before the call is ended
 SUSPENSION_CHECK_S = 15                               # how often a live call rechecks the business is still allowed
 
+STRAY_WITHIN_S = float(os.environ.get("STRAY_WITHIN_S", "6"))
+_STRAY_WORDS = frozenset("the a an and or but so uh um er erm hmm mm n in on of to it is that this then well like at".split())
 TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
 TRANSFER_HOLD = "I'm ringing the team for you now. Please hold."
 TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
@@ -731,7 +733,16 @@ class Call:
                 filler.cancel()
                 if await self.resume():                   # what cut in was nothing, or "mm-hmm": carry on
                     return
+            if self.stray(transcript):
+                # the tail of what they were saying, heard as a turn of its own a moment after we began to answer
+                # ("N the"): not answered with "sorry, I didn't catch that" on top of the reply already under way
+                filler.cancel()
+                print(f"[call:{self.conv['_id']}] ignored a stray fragment: {transcript!r}")
+                await self.resume()
+                return
             self.interrupted = None                       # they said something: answer that instead
+            if transcript:
+                self.last_said_at = time.monotonic()
             if not transcript:
                 filler.cancel()
                 if speech_ms >= REPEAT_MIN_MS:
@@ -836,6 +847,16 @@ class Call:
                 traceback.print_exc()
         print(f"[call:{self.conv['_id']}] no audio for {part[:80]!r}: skipped, the rest of the reply goes on")
         return None
+
+    def stray(self, transcript):
+        """One or two little words with nothing in them ("N the", "and uh"), within a few seconds of their last turn:
+        a piece of that sentence cut off by the pause, not something new to answer. A yes, a no, a name, a number or
+        any real word is never a stray."""
+        if not transcript or time.monotonic() - getattr(self, "last_said_at", 0.0) > STRAY_WITHIN_S:
+            return False
+        words = re.findall(r"[A-Za-z']+|\d+", transcript.lower())
+        return 0 < len(words) <= 2 and all(w in _STRAY_WORDS or len(w) == 1 for w in words) \
+            and not _ANSWER.match(transcript) and not (self.conv.get("state") or {}).get("pending")
 
     def only_listening(self, transcript):
         """Nothing said, or only "mm-hmm" / "okay"... while the agent talked: not a new turn. A yes or no is an answer

@@ -10,7 +10,7 @@ from datetime import datetime
 from ... import booking, config, db, email_template, notify, questions
 from ...industry import roofing_guttering as pack
 from .. import lead_quality, understand
-from .common import _ACK, _KEPT_AFTER, _NO, _PRICE_CUE, _QUESTION, _reply
+from .common import _ACK, _EMAIL_RE, _KEPT_AFTER, _NO, _PRICE_CUE, _QUESTION, _no_spoken_at, _reply, _spoken_email
 from .project_scope import _urgency
 
 RECENT_S = 30 * 60        # for this long after their details went to the team, more they say is added to that enquiry
@@ -130,7 +130,9 @@ class ConfirmEndLayer:
         st = self.state
         if not self.recent_lead() or st.get("flow") or st.get("_side_of") or st.get("multi") or st.get("_rethinking"):
             return None
-        if _QUESTION.search(self.text) or not 3 <= len(self.text.split()) <= 80 or _PRICE_CUE.search(self.text):
+        if re.search(r"\bmy e-?mail( address)?( is|'s)\b", self.text, re.I) and not _QUESTION.search(self.text):
+            return self.add_for_team(self.text)        # (the "@" read out as "at the rate" is not a question about rates)
+        if _QUESTION.search(self.text) or not 3 <= len(self.text.split()) <= 80 or _PRICE_CUE.search(_no_spoken_at(self.text)):
             return None
         if self.intent in _ANSWERED:
             return None
@@ -142,9 +144,16 @@ class ConfirmEndLayer:
         fields, note = done["fields"], re.sub(r"\s+", " ", note).strip()[:300]
         fields["job"] = f"{fields.get('job') or 'enquiry'}; also: {note}"[:900]
         done["added"] = done.get("added", 0) + 1
+        changed = {"fields.job": fields["job"], "updated_at": db.now()}
+        # "my email is sam at gmail dot com", said after the details went in: it's their email, not only a note
+        email = None
+        if re.search(r"\be-?mail\b", note, re.I) and fields.get("email") in (None, "not given", "not sure"):
+            m = _EMAIL_RE.search(note)
+            email = m.group(0).rstrip(".") if m else _spoken_email(re.sub(r"^.*?\be-?mail( address)?( is|'s)?\s+", "", note, flags=re.I), self.own)
+            if email:
+                fields["email"] = changed["fields.email"] = email
         if not self.dry:
-            db.leads.update_one({"_id": done["id"], "tenant_id": self.tenant["_id"]},
-                                {"$set": {"fields.job": fields["job"], "updated_at": db.now()}})
+            db.leads.update_one({"_id": done["id"], "tenant_id": self.tenant["_id"]}, {"$set": changed})
             if done["added"] <= MAX_ADDED:
                 who = fields.get("name") if fields.get("name") not in (None, "not given", "not sure") else "A customer"
                 self.notify(f"Lead update: {who} added to their enquiry", f"{who} added: {note}", fields, sms=False)
