@@ -246,7 +246,7 @@ def forgot_password(body: ForgotIn, request: Request, background_tasks: Backgrou
             f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
             "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
             f"{config.BRAND_NAME}",
-            html=email_template.password_reset(name, u["email"], link, RESET_MINUTES),
+            html=email_template.password_reset(name, u["email"], link, RESET_MINUTES, number=accounts.customer_number(u)),
             kind="account",
         )
     return {"ok": True}

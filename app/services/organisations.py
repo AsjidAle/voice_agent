@@ -68,7 +68,7 @@ def new_person(email, name, body, tenant):
                 f"Choose your password here (the link works once, for {accounts.SETUP_LINK_DAYS} days):\n\nSet my password: {extra['link']}\n\n"
                 f"Then sign in at {config.PUBLIC_URL.rstrip('/')}/login with {email}.\n\n{config.BRAND_NAME}")
         notify.send(tenant, "email", email, f"Your {config.BRAND_NAME} account is ready",
-                    text, html=email_template.render(f"Your {config.BRAND_NAME} account is ready", text, label="Welcome"), kind="account")
+                    text, html=email_template.render(f"Your {config.BRAND_NAME} account is ready", text, label="Welcome", number=accounts.customer_number(u)), kind="account")
         info["emailed"] = True
     return u, info
 

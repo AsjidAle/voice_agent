@@ -1253,7 +1253,8 @@ def starter_template():
         "name": "Reyoz notice (logo, picture, message)", "subject": "A quick note from Reyoz", "label": "Update",
         "preheader": "A short message from the Reyoz team.", "mode": "blocks", "style": dict(DEFAULT_STYLE),
         "blocks": [
-            {"type": "image", "url": email_template.hero_url(), "alt": "", "width": 36, "round": False},
+            # linked: Gmail puts a "download" button over any picture that isn't a link
+            {"type": "image", "url": email_template.hero_url(), "link": site, "alt": "", "width": 36, "round": False},
             {"type": "text", "text": "Hi {{first_name|there}},"},
             {"type": "text", "text": "Write your message here. Keep it to a few short paragraphs: what happened, what it means "
                                      "for {{business|your business}}, and what to do next."},
@@ -1266,6 +1267,9 @@ def ensure_starter():
     """Put the starter template in once. Deleted later, it stays deleted."""
     marks = db.db["mail_marks"]
     if marks.find_one({"_id": f"starter_{STARTER}"}):
+        # the one saved before its picture was a link (Gmail showed a download button over it)
+        templates.update_one({"starter": STARTER, "blocks.0.type": "image", "blocks.0.url": email_template.hero_url(),
+                              "blocks.0.link": {"$in": ["", None]}}, {"$set": {"blocks.0.link": email_template.site()}})
         return False
     t = starter_template()
     t.update(_id=db.new_id("mt"), created_at=db.now(), updated_at=db.now(), starter=STARTER)

@@ -123,7 +123,7 @@ def start_setup(user):
             f"It works for {SETUP_MINUTES} minutes. If you didn't ask for this, someone may know your password: "
             f"change it now.\n\n{config.BRAND_NAME}")
     notify.send({"_id": None}, "email", user["email"], f"{code} is your {config.BRAND_NAME} setup code", text,
-                html=email_template.render("Set up two-step login", text, label="Security"), kind="account")
+                html=email_template.render("Set up two-step login", text, label="Security", number=accounts.customer_number(user)), kind="account")
     return {"secret": secret, "uri": uri(user["email"], secret), "email": user["email"]}
 
 

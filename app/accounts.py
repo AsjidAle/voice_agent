@@ -45,6 +45,7 @@ INVITE_DAYS = 14
 
 def ensure_indexes():
     users.create_index("email", unique=True)
+    users.create_index("customer_no", unique=True, sparse=True)
     memberships.create_index([("tenant_id", 1), ("user_id", 1)], unique=True)
     memberships.create_index("user_id")
     sessions.create_index("expires_at", expireAfterSeconds=0)
@@ -121,6 +122,29 @@ def normal_email(email):
 
 # ---------- users and memberships ----------
 
+def _new_customer_no():
+    from . import config
+    return f"{(config.BRAND_NAME or 'R')[0].upper()}{secrets.randbelow(9 * 10 ** 8) + 10 ** 8}"
+
+
+def customer_number(u):
+    """The account's customer number ("R482913650"), printed on its emails and quoted to support. Accounts older than
+    the number get one the first time it's needed."""
+    from pymongo.errors import DuplicateKeyError
+    if not u or not u.get("_id"):
+        return None
+    if u.get("customer_no"):
+        return u["customer_no"]
+    for _ in range(5):
+        try:
+            users.update_one({"_id": u["_id"], "customer_no": {"$exists": False}}, {"$set": {"customer_no": _new_customer_no()}})
+            break
+        except DuplicateKeyError:
+            continue
+    u["customer_no"] = (users.find_one({"_id": u["_id"]}, {"customer_no": 1}) or {}).get("customer_no")
+    return u["customer_no"]
+
+
 def create_user(email, password=None, name="", platform_admin=False):
     """-> user doc. A user created without a password gets a one-time password the caller shows once
     (there may be no email server); it's returned as user["temp_password"] and not stored in clear."""
@@ -137,6 +161,7 @@ def create_user(email, password=None, name="", platform_admin=False):
            "password_hash": hash_password(password), "platform_admin": bool(platform_admin),
            "must_change_password": temp is not None, "created_at": db.now(), "last_login_at": None, "disabled": False}
     users.insert_one(doc)
+    customer_number(doc)
     if temp:
         doc["temp_password"] = temp
     return doc
@@ -242,7 +267,7 @@ def public_user(u):
             "two_factor": bool(u.get("totp_sealed")),
             "must_change_password": bool(u.get("must_change_password")),
             "password_reason": (u.get("password_reason") or "temporary") if u.get("must_change_password") else None,
-            "email_verified": email_verified(u)}
+            "email_verified": email_verified(u), "customer_number": u.get("customer_no")}
 
 
 # ---------- confirming the email (new sign-ups) ----------
@@ -273,10 +298,10 @@ def dispatch_email_code(u, tenant_id, code):
     from . import config, email_template, notify
     try:
         name = (u.get("name") or "").split(" ")[0]
-        notify.send({"_id": tenant_id}, "email", u["email"], f"{code} is your {config.BRAND_NAME} code",
-                    f"Hi{' ' + name if name else ''},\n\nYour code to confirm your email is:\n\n    {code}\n\n"
+        notify.send({"_id": tenant_id}, "email", u["email"], f"Your {config.BRAND_NAME} verification code is {code}",
+                    f"Hi{' ' + name if name else ''},\n\nYour {config.BRAND_NAME} verification code is: {code}\n\n"
                     f"It works for {CODE_MINUTES} minutes. If you didn't sign up for {config.BRAND_NAME}, you can ignore this email.\n\n"
-                    f"{config.BRAND_NAME}", html=email_template.verification(name, code, CODE_MINUTES), kind="account")
+                    f"{config.BRAND_NAME}", html=email_template.verification(name, code, CODE_MINUTES, number=customer_number(u)), kind="account")
     except Exception as e:
         import logging
         logging.getLogger(__name__).exception("Failed to dispatch verification email to %s: %s", u.get("email"), e)

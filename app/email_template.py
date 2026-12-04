@@ -118,9 +118,11 @@ def logo_row(font=FONT):
 
 
 def hero_html():
+    # inside a link: Gmail puts a "download" button over any picture that isn't one
     return (f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center" '
-            f'style="padding:0 0 26px"><img src="{e(hero_url())}" width="{HERO_W}" alt="" style="display:block;width:{HERO_W}px;'
-            f'max-width:60%;height:auto;border:0"></td></tr></table>')
+            f'style="padding:0 0 26px"><a href="{e(site())}" style="text-decoration:none;cursor:default">'
+            f'<img src="{e(hero_url())}" width="{HERO_W}" alt="" style="display:block;width:{HERO_W}px;'
+            f'max-width:60%;height:auto;border:0"></a></td></tr></table>')
 
 
 def legal_lines():
@@ -130,14 +132,17 @@ def legal_lines():
     return f"Copyright &copy; {datetime.now(timezone.utc).year} {entity}." + (f"<br>{address}" if address else "")
 
 
-def layout(label, preheader, inner, reason, hero=True):
+def layout(label, preheader, inner, reason, hero=True, number=None):
     """The whole email around `inner`: the logo, a white card (a picture on top unless `hero` is off, then the
-    email's `label` and its content) on a light grey page, and a centred footer with `reason`."""
+    email's `label` and its content) on a light grey page, and a centred footer with `reason`. `number`: the
+    account's customer number, top right of the card."""
     s, brand = site(), e(config.BRAND_NAME or "Reyoz")
     support = e(config.SUPPORT_EMAIL or "")
     link = f"color:{MUTED};text-decoration:none"
     eyebrow = (f'<div style="margin:0 0 10px;font:600 11px/1 {FONT};letter-spacing:.12em;text-transform:uppercase;color:{BLUE}">'
                f'{e(label)}</div>') if label and hero else ""     # a lead or a waiting customer carries its own coloured tag
+    customer = (f'<div style="margin:0 0 22px;font:13px/1.4 {FONT};color:{MUTED};text-align:right">Your customer number: '
+                f'<span style="color:{INK2}">{e(number)}</span></div>') if number else ""
     return f"""<!doctype html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting">
@@ -150,7 +155,7 @@ def layout(label, preheader, inner, reason, hero=True):
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
   <tr><td align="center" style="padding:0 0 22px">{logo_row()}</td></tr>
   <tr><td class="card" style="background:#ffffff;border-radius:{RADIUS}px;padding:40px 40px 38px;text-align:left">
-    {hero_html() if hero else ""}{eyebrow}{inner}
+    {customer}{hero_html() if hero else ""}{eyebrow}{inner}
   </td></tr>
   <tr><td style="padding:26px 16px 0;font:12.5px/1.7 {FONT};color:{MUTED};text-align:center">
     {e(reason)}<br><br>
@@ -164,22 +169,24 @@ def layout(label, preheader, inner, reason, hero=True):
 
 # ---------- the designed emails ----------
 
-def verification(name, code, minutes):
+def verification(name, code, minutes, number=None):
+    """The sign-up code, kept plain: a greeting, one sentence, the code on a line of its own in ordinary bold text (what
+    Gmail and phones read to offer "Copy code"), and what to do if it wasn't them. No picture, no coloured box."""
     brand = config.BRAND_NAME or "Reyoz"
-    inner = (_h1("Confirm your email")
-             + _p(f"Hi {name}, enter this code on the sign-up screen to finish creating your {brand} account." if name
-                  else f"Enter this code on the sign-up screen to finish creating your {brand} account.")
-             + f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 10px"><tr>'
-               f'<td style="padding:18px 30px;background:{NAVY};border-radius:12px;font:700 34px/1 {MONO};letter-spacing:10px;'
-               f'color:#ffffff">{e(code)}</td></tr></table>'
-             + _p(f"The code works for {minutes} minutes.", size=13.5, color=MUTED, margin="0 0 0")
-             + _note(f"Didn't try to sign up? You can ignore this email. Nobody can use the account without this code, "
-                     f"and we'll never ask you for it by phone or email."))
-    return layout("Account", f"Your code is {code}. It works for {minutes} minutes.", inner,
-                  f"You're getting this because this address was used to sign up for {brand}.")
+    support = e(config.SUPPORT_EMAIL or "")
+    inner = (_p(f"Hi {name}," if name else "Hello,", color=INK)
+             + _p(f"To make sure this email address is yours, please enter the following verification code on the {brand} "
+                  f"sign-up screen:", color=INK)
+             + f'<p style="margin:6px 0 22px;font:700 26px/1.2 {FONT};letter-spacing:1px;color:{INK}">{e(code)}</p>'
+             + _p(f"The code works for {minutes} minutes.", color=INK)
+             + _p(f"If you did not try to sign up for {brand}, you can ignore this email: nobody can use the account without "
+                  f"this code. We will never ask you for it by phone or email. Questions? Write to "
+                  f'<a href="mailto:{support}" style="color:{BLUE}">{support}</a>.', color=INK, margin="0", raw=True))
+    return layout("", f"Your {brand} verification code is {code}. It works for {minutes} minutes.", inner,
+                  f"You're getting this because this address was used to sign up for {brand}.", hero=False, number=number)
 
 
-def password_reset(name, email, link, minutes):
+def password_reset(name, email, link, minutes, number=None):
     brand = config.BRAND_NAME or "Reyoz"
     inner = (_h1("Reset your password")
              + _p(f"Hi {name}, we got a request to reset the password for {email}." if name
@@ -191,7 +198,7 @@ def password_reset(name, email, link, minutes):
                      f"these, tell us at <a href=\"mailto:{e(config.SUPPORT_EMAIL or '')}\" style=\"color:{BLUE}\">"
                      f"{e(config.SUPPORT_EMAIL or '')}</a>."))
     return layout("Security", "Choose a new password. The link works once.", inner,
-                  f"You're getting this because someone asked to reset the password for your {brand} account.")
+                  f"You're getting this because someone asked to reset the password for your {brand} account.", number=number)
 
 
 def new_lead(business, summary, rows, urgent, phone=None, name=None, link=None):
@@ -306,7 +313,7 @@ def _body(body):
     return "".join(out)
 
 
-def render(subject, body, label="Update", reason=None):
+def render(subject, body, label="Update", reason=None, number=None):
     """Any email without its own design: the subject is the headline, the text below it."""
     brand = config.BRAND_NAME or "Reyoz"
     text = (body or "").strip()
@@ -315,4 +322,4 @@ def render(subject, body, label="Update", reason=None):
         text = text[len(first):].lstrip("\n")
     preheader = next((x.strip() for x in text.split("\n") if x.strip() and not x.startswith("Hi")), subject or "")[:140]
     return layout(label, preheader, _h1(subject or brand) + _body(text),
-                  reason or f"You're getting this because of your {brand} account.")
+                  reason or f"You're getting this because of your {brand} account.", number=number)
