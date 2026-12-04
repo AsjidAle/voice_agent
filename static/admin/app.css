@@ -580,11 +580,12 @@ input[aria-invalid="true"] { border-color: var(--bad); }
 .chart-svg .base { stroke: var(--mut); stroke-opacity: .5; stroke-width: 1; vector-effect: non-scaling-stroke; }
 .chart-svg .axis { fill: var(--mut); font-size: 11px; }
 .chart-svg .bar { fill: var(--accent); }
+.chart-pick { flex: none; width: auto; max-width: 100%; padding: 6px 30px 6px 10px; font-size: 13px; }
 .chart-hit { position: absolute; inset: 0 0 22px 0; }
 .chart-hit span { position: absolute; top: 0; bottom: 0; border-radius: 6px; outline-offset: -2px; }
 .chart-hit span.on { background: color-mix(in srgb, var(--accent) 9%, transparent); }
 .tip { position: absolute; top: 4px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 8px 10px; font-size: 13px; pointer-events: none; white-space: nowrap; z-index: 2; }
-.chart-table { margin-top: 8px; } .chart-table summary { cursor: pointer; }
+.chart-table { margin-top: 8px; overflow-x: auto; } .chart-table summary { cursor: pointer; }
 .chart-table table { border-collapse: collapse; margin-top: 6px; width: 100%; }
 .chart-table th, .chart-table td { text-align: left; padding: 3px 8px; border-bottom: 1px solid var(--line); }
 .feed { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }

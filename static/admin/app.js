@@ -1387,10 +1387,7 @@
 
     // chart + activity
     box.appendChild(h("div.ov-grid",
-      h("section.card", { "aria-labelledby": "act-h" },
-        h("div.card-head", h("div", h("h2", { id: "act-h" }, "Conversations per day"),
-          h("p.muted.small", k.conversations.value + " in the last " + d.days + " days · " + k.leads.value + " became leads"))),
-        barChart(d.series)),
+      chartCard(d, k),
       h("section.card", { "aria-labelledby": "feed-h" },
         h("div.card-head", h("h2", { id: "feed-h" }, "Recent activity"), h("a.small", { href: "#/leads" }, "View all")),
         d.activity.length ? h("ul.feed", d.activity.map(function (a) {
@@ -1430,9 +1427,42 @@
   }
 
   /** Single-series bar chart (conversations per day) with a hover tooltip and a hidden table. */
-  function barChart(series) {
+  // What the overview's chart can show, a day at a time: [key, title, one, many]. The choice is kept on this device.
+  var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
+    ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
+    ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
+
+  function chartCard(d, k) {
+    var saved = read("ov-chart"), cur = CHARTS.filter(function (c) { return c[0] === saved; })[0] || CHARTS[0];
+    var title = h("h2", { id: "act-h" }), sub = h("p.muted.small"), body = h("div");
+    var pick = h("select.chart-pick", { "aria-label": "What the chart shows" }, CHARTS.map(function (c) {
+      return h("option", { value: c[0] }, c[1]);
+    }));
+    pick.value = cur[0];
+    pick.addEventListener("change", function () {
+      cur = CHARTS.filter(function (c) { return c[0] === pick.value; })[0] || CHARTS[0];
+      store("ov-chart", cur[0] === CHARTS[0][0] ? null : cur[0]);
+      draw();
+    });
+    function draw() {
+      var total = d.series.reduce(function (n, s) { return n + (s[cur[0]] || 0); }, 0);
+      title.textContent = cur[1] + " per day";
+      sub.textContent = total + " in the last " + d.days + " days"
+        + (cur[0] === "conversations" ? " · " + k.leads.value + " became leads"
+          : cur[0] === "leads" && k.conversations.value ? " · from " + k.conversations.value + " conversations"
+          : cur[0] === "call_minutes" && k.calls.value ? " · across " + k.calls.value + " call" + (k.calls.value === 1 ? "" : "s") : "");
+      clear(body).appendChild(barChart(d.series, cur));
+    }
+    draw();
+    return h("section.card", { "aria-labelledby": "act-h" }, h("div.card-head", h("div", title, sub), pick), body);
+  }
+
+  function barChart(series, metric) {
+    metric = metric || CHARTS[0];
+    var key = metric[0];
+    function said(v) { return v + " " + (v === 1 ? metric[2] : metric[3]); }
     var W = main.clientWidth < 640 ? 360 : 640, H = W < 640 ? 180 : 200, padL = 28, padB = 22, padT = 10;
-    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s.conversations; })));
+    var max = Math.max(1, Math.max.apply(null, series.map(function (s) { return s[key] || 0; })));
     var step = max <= 4 ? 1 : Math.ceil(max / 4);
     var top = step * Math.ceil(max / step);
     var n = series.length, slot = (W - padL) / n, bw = Math.max(4, Math.min(28, slot - 2));
@@ -1444,7 +1474,7 @@
     }
     var labelEvery = n > 10 ? 5 : 1;
     series.forEach(function (s, i) {
-      var x = padL + i * slot + (slot - bw) / 2, v = s.conversations, yy = y(v), hgt = H - padB - yy;
+      var x = padL + i * slot + (slot - bw) / 2, v = s[key] || 0, yy = y(v), hgt = H - padB - yy;
       if (v > 0) {
         var r = Math.min(4, bw / 2, hgt);
         svg += '<path class="bar" d="M' + x + ',' + (H - padB) + 'V' + (yy + r) + 'Q' + x + ',' + yy + ' ' + (x + r) + ',' + yy
@@ -1463,13 +1493,13 @@
     var wrap = h("div.chart", { html: svg }, hit, tip);
     series.forEach(function (s, i) {
       hit.appendChild(h("span", { style: "left:" + ((padL + i * slot) / W * 100) + "%;width:" + (slot / W * 100) + "%",
-        tabindex: "0", "aria-label": s.day + ": " + s.conversations + " conversations, " + s.leads + " leads, " + s.calls + " calls",
+        tabindex: "0", "aria-label": s.day + ": " + said(s[key] || 0),
         onmouseenter: show, onfocus: show, onmouseleave: hide, onblur: hide }));
       function show(e) {
         var dt = new Date(s.day + "T00:00:00");
         clear(tip).appendChild(h("div", h("b", dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })),
-          h("div", s.conversations + " conversation" + (s.conversations === 1 ? "" : "s")),
-          h("div.muted", s.leads + " lead" + (s.leads === 1 ? "" : "s") + " · " + s.calls + " call" + (s.calls === 1 ? "" : "s"))));
+          h("div", said(s[key] || 0)),
+          key === "conversations" ? h("div.muted", s.leads + " lead" + (s.leads === 1 ? "" : "s") + " · " + s.calls + " call" + (s.calls === 1 ? "" : "s")) : null));
         tip.hidden = false;
         var pct = (padL + (i + 0.5) * slot) / W * 100;
         tip.style.left = Math.min(85, Math.max(15, pct)) + "%";
@@ -1478,8 +1508,8 @@
       function hide(e) { tip.hidden = true; e.currentTarget.classList.remove("on"); }
     });
     var table = h("details.small.chart-table", h("summary.muted", "Show as table"),
-      h("table", h("thead", h("tr", h("th", "Day"), h("th", "Conversations"), h("th", "Leads"), h("th", "Calls"))),
-        h("tbody", series.map(function (s) { return h("tr", h("td", s.day), h("td", s.conversations), h("td", s.leads), h("td", s.calls)); }))));
+      h("table", h("thead", h("tr", h("th", "Day"), CHARTS.map(function (c) { return h("th", c[1]); }))),
+        h("tbody", series.map(function (s) { return h("tr", h("td", s.day), CHARTS.map(function (c) { return h("td", String(s[c[0]] || 0)); })); }))));
     return h("div", wrap, table);
   }
 
@@ -5884,10 +5914,31 @@
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
           h("div.row.end", save)),
+        leadAlertsCard(t),
         appearanceCard(),
         t.user ? passwordCard(t.user) : null,
         h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
     }).catch(fail);
+  }
+
+  /** The email about each new lead: on or off, and the address it goes to (empty: the email in the business profile). */
+  function leadAlertsCard(t) {
+    var a = Object.assign({ email_on: true, email: "" }, t.lead_alerts || {});
+    var email = h("input", { type: "email", value: a.email || "", maxlength: 254, placeholder: "leads@yourbusiness.com", autocomplete: "email" });
+    var id = uid(); email.id = id;
+    var to = h("div.field", h("label", { for: id }, "Send them to", h("span.help", "Leave empty to use the email in your business profile.")), email);
+    var on = switchEl("Email me when a new lead comes in", a.email_on !== false, function (e) { a.email_on = e.target.checked; to.hidden = !a.email_on; });
+    to.hidden = a.email_on === false;
+    var save = h("button.btn.primary", { type: "submit" }, "Save lead emails");
+    return h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(save, api("PATCH", "/api/admin/settings", { lead_alerts: { email_on: a.email_on !== false, email: email.value.trim() } }).then(function () {
+        toast(a.email_on !== false ? "Lead emails are on" : "Lead emails are off"); return refreshMe();
+      }));
+    } },
+      h("h2", { style: "margin-top:0" }, "New lead emails"),
+      h("p.muted.small", "An email with the customer's details each time the assistant takes an enquiry, a message or a booking. Every lead is on your Leads page whether this is on or off, and urgent jobs are still texted to your on-call number."),
+      on, to, h("div.row.end", save));
   }
 
   /** Appearance: Dark (default), Light or follow the device. Picking one previews it; Save keeps it on this device.

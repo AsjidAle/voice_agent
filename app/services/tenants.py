@@ -1,6 +1,7 @@
 """The business itself: signing up, its website and domains, its settings, and the summary the dashboard opens with."""
 import copy
 import logging
+import re
 import secrets
 from urllib.parse import urlparse
 
@@ -135,6 +136,12 @@ def update_settings(tenant, changes):
         changes["name"] = changes["name"].strip() or tenant.get("name")
     if "domains" in changes:
         changes["domains"] = domains_from(changes["domains"])
+    if "lead_alerts" in changes:
+        a = changes["lead_alerts"]
+        email = (a.get("email") or "").strip()
+        if email and not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}", email):
+            raise ApiError("That doesn't look like an email address. Enter one address, like leads@yourbusiness.com", 422)
+        changes["lead_alerts"] = {"email_on": bool(a.get("email_on", True)), "email": email}
     new_site = None
     if "website" in changes:
         website, host = normalise_website(changes["website"])

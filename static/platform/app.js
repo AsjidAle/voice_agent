@@ -2052,12 +2052,13 @@
    *  for the platform's own use, e.g. a support line on a SIP phone). How each business's calls are handled (ring
    *  plan, missed calls, call backs) is set by the business on its Phone number page. */
   function viewPhoneCalls() {
-    var box = h("div", skForm(3)), rec = h("div");
-    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box, rec));
+    // top to bottom: the Twilio account and its webhooks, call recording, then the numbers (the longest part, so last)
+    var box = h("div", skForm(3)), rec = h("div"), numbersBox = h("div");
+    main.appendChild(h("div", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."), box, rec, numbersBox));
     api("GET", "/api/platform/twilio").then(draw).catch(fail);
     recordingInto(rec);
     function draw(d) {
-      clear(box);
+      clear(box); clear(numbersBox);
       var sid = input("text", d.source === "saved" ? d.account_sid : "", { placeholder: "AC…", autocomplete: "off", spellcheck: false });
       var tok = input("password", "", { placeholder: d.source === "saved" ? "Saved (" + d.token_hint + "). Leave empty to keep it" : "Auth Token", autocomplete: "new-password" });
       var save = h("button.btn.primary", { type: "submit" }, d.source === "saved" ? "Check and save" : "Connect Twilio");
@@ -2077,9 +2078,27 @@
             busy(e.currentTarget, api("PUT", "/api/platform/twilio", { account_sid: "", auth_token: "" }).then(function (d2) { toast("Removed"); draw(d2); }));
           } }, "Remove") : null, save)));
       if (!d.configured) return;
+      var hook = function (label, url) {
+        return field(label, h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
+      };
+      box.appendChild(h("section.card.stack", h("h2", "Webhooks"),
+        h("p.muted.small", "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
+        hook("A call comes in (HTTP POST)", d.webhook_url),
+        hook("Call status changes", d.status_callback_url)));
       var nums = d.numbers;
-      var list = h("section.card.stack.pf-numbers", h("h2", "Numbers"),
+      var count = function (f) { return (nums || []).filter(f).length; };
+      var withBiz = count(function (n) { return n.business; }), kept = count(function (n) { return !n.business && n.kept; });
+      var broken = count(function (n) { return n.business && !n.connected; });
+      var free = (nums || []).length - withBiz - kept;
+      var list = h("section.card.stack.pf-numbers",
+        h("div.spread", h("h2", "Numbers"), nums && nums.length ? h("span.small.muted",
+          nums.length + " in Twilio · " + withBiz + " with a business · " + free + " free · " + kept + " kept for us") : null),
+        broken ? h("div.notice", icon("alert", 16), h("span", broken + (broken === 1 ? " number is" : " numbers are") +
+          " assigned to a business but calls don't reach this server yet. Press Save on " + (broken === 1 ? "it" : "each") + " to connect it.")) : null,
         h("p.muted.small", "Buy numbers in Twilio (Phone Numbers → Buy a number). Businesses get one automatically when they turn on phone calls (a +44 number for UK businesses, +1 for US). Here you can move a number to another business, free it, or keep it for your own use. A number whose calls already go somewhere else in Twilio (a TwiML Bin, a SIP phone) is never given out automatically."));
+      // the ones that need attention first, then those with a business, free ones, and those kept for us
+      var rank = function (n) { return n.business ? (n.connected ? 1 : 0) : n.kept ? 3 : 2; };
+      if (nums) nums = nums.slice().sort(function (x, y) { return rank(x) - rank(y) || String(x.number).localeCompare(String(y.number)); });
       if (nums === null) list.appendChild(h("p.bad-text.small", "Twilio didn't return the numbers. Check the account details above."));
       else if (!nums.length) list.appendChild(h("p.muted.small", "No numbers in this Twilio account yet."));
       else nums.forEach(function (n) {
@@ -2098,19 +2117,18 @@
             "). Giving it to a business points it at this server instead, and that setup stops getting its calls.", "Give it to the business", true)
             .then(function (ok) { if (ok) send(); });
         } }, "Save");
-        var state = n.business ? [n.connected ? "ok-text" : "warn-text", n.connected ? "Connected to this server" : "Assigned, but its calls don't come here yet: Save again to connect it"]
-          : n.kept ? ["muted", "Kept for your own use" + (n.elsewhere ? ": its calls go elsewhere in Twilio" : "")]
-          : n.elsewhere ? ["muted", "Its calls go elsewhere in Twilio, so it's not given out automatically"]
-          : ["muted", "Free: the next business to turn on calls in its country gets it"];
+        // [pill colour, pill, the line under it]
+        var state = n.business ? (n.connected ? ["ok", "Connected", "Answers for " + (n.business.name || n.business.id)]
+            : ["warn", "Not connected", "Assigned, but its calls don't come here yet: Save again to connect it"])
+          : n.kept ? ["muted", "Kept for us", n.elsewhere ? "Its calls go elsewhere in Twilio" : "Never given out"]
+          : n.elsewhere ? ["muted", "In use elsewhere", "Its calls go elsewhere in Twilio, so it's not given out automatically"]
+          : ["info", "Free", "The next business to turn on calls in its country gets it"];
         list.appendChild(h("div.pf-twnum",
-          h("div", h("b.mono", n.number), h("div.small.muted", n.name || ""), h("div.small." + state[0], state[1])),
+          h("div", h("div.row", h("b.mono", n.number), h("span.status-pill." + state[0], state[1])),
+            n.name && n.name !== n.number ? h("div.small.muted", n.name) : null, h("div.small.muted", state[2])),
           h("div.row", pick, go)));
       });
-      box.appendChild(list);
-      box.appendChild(h("section.card.stack", h("h2", "Webhooks"),
-        h("p.muted.small", "Set automatically when a number is given to a business. For a number set up by hand, use these in its Voice settings."),
-        field("A call comes in (HTTP POST)", input("text", d.webhook_url, { readonly: true })),
-        field("Call status changes", input("text", d.status_callback_url, { readonly: true }))));
+      numbersBox.appendChild(list);
     }
   }
 

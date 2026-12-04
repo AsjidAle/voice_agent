@@ -45,11 +45,17 @@ class StrictMode(BaseModel):
     voice: bool
 
 
+class LeadAlerts(BaseModel):       # the email about each new lead: on or off, and where it goes ("" = the profile's email)
+    email_on: bool = True
+    email: str = PField("", max_length=254)
+
+
 class SettingsIn(BaseModel):       # no region: chosen at sign-up, then only the platform admin changes it
     website: str | None = None
     name: str | None = None
     voice: str | None = None
     strict_mode: StrictMode | None = None
+    lead_alerts: LeadAlerts | None = None
     domains: list[str] | None = None
 
 

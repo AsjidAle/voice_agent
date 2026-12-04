@@ -173,13 +173,14 @@ class ConfirmEndLayer:
         link = (f"\n\nOpen in Google Calendar: {booking.google_link(self.tenant, b)}" if cals
                 else f"\n\nAdd to Google Calendar: {booking.google_link(self.tenant, b)}")
         body = (f"{b['title']} booked for {lead.get('appointment')}\n"
-                + "\n".join(f"{k}: {v}" for k, v in b["customer"].items() if v)
+                + "\n".join(f"{k}: {v}" for k, v in questions.lead_labels(self.tenant, b["customer"]).items())
                 + g_note
                 + link
                 + f"\nAll bookings (subscribe once in your calendar app): {booking.feed_url(self.tenant)}")
         subj = f"Booked: {lead.get('appointment')}, {lead.get('name') or 'customer'}"
-        notify.send(self.tenant, "email", self.fields.get("email"), subj, body,
-                    html=email_template.render(subj, body, label="New booking"))
+        to = questions.lead_alerts(self.tenant, self.fields)
+        if to:
+            notify.send(self.tenant, "email", to, subj, body, html=email_template.render(subj, body, label="New booking"))
         if lead.get("phone"):
             name = self.fields.get("business_name") or "us"
             notify.send(self.tenant, "sms", lead["phone"], "Booking confirmed",
@@ -204,19 +205,22 @@ class ConfirmEndLayer:
         if self.dry:
             return
         labels = questions.lead_labels(self.tenant, lead)
+        came_by = {"voice": "Phone call", "web_call": "Website call", "phone": "Phone call"}.get(self.channel, "Website chat")
         body = summary + "\n\n" + "\n".join(f"{k}: {v}" for k, v in labels.items()) + \
-            f"\n\nConversation: {self.conv['_id']} ({self.channel})"
+            f"\n\nCame in by: {came_by}\nConversation: {config.PUBLIC_URL.rstrip('/')}/dashboard#/conversations/{self.conv['_id']}"
         real = lambda v: v and v not in ("not given", "not sure")
         page = email_template.new_lead(
             self.fields.get("business_name") or self.tenant.get("name") or "your business", summary,
             [(k, v) for k, v in labels.items() if real(v)]
-            + [("Came in by", {"voice": "Phone call", "web_call": "Website call", "phone": "Phone call"}.get(self.channel, "Website chat"))],
+            + [("Came in by", came_by)],
             urgent, phone=lead.get("phone") if real(lead.get("phone")) else None,
             name=lead.get("name") if real(lead.get("name")) else None,
             link=f"{config.PUBLIC_URL.rstrip('/')}/dashboard#/leads")
         if subject.startswith(("Message:", "Lead update:")):   # a message taken, or more on a lead they already have
             page = email_template.render(subject, body, label="Message")
-        notify.send(self.tenant, "email", self.fields.get("email"), subject, body, html=page)
+        email_to = questions.lead_alerts(self.tenant, self.fields)     # None: the business turned these emails off
+        if email_to:
+            notify.send(self.tenant, "email", email_to, subject, body, html=page)
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")
         if sms and to:
             notify.send(self.tenant, "sms", to, subject, summary)

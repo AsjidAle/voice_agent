@@ -40,8 +40,13 @@ def overview(tenant, days=7):
     for name, per in series_src.items():
         vals = [per.get(k, 0) for k in keys]
         kpis[name] = {"value": sum(vals[days:]), "previous": sum(vals[:days])}
-    series = [{"day": k, **{n: series_src[n].get(k, 0) for n in ("conversations", "leads", "calls")}}
-              for k in keys[days:]]
+    # minutes on calls, per day (the overview's chart can show any of these: the user picks one)
+    mins = {r["_id"]: round((r["s"] or 0) / 60) for r in db.calls.aggregate([
+        {"$match": {"tenant_id": tid, "started_at": {"$gte": start}}},
+        {"$group": {"_id": {"$dateToString": {"format": "%Y-%m-%d", "date": "$started_at"}},
+                    "s": {"$sum": {"$ifNull": ["$duration_s", 0]}}}}])}
+    series = [{"day": k, **{n: series_src[n].get(k, 0) for n in ("conversations", "leads", "calls", "bookings", "emergencies")},
+               "call_minutes": mins.get(k, 0)} for k in keys[days:]]
 
     # how often the assistant answered rather than handing over ("fallback")
     paths = {r["_id"]: r["n"] for r in db.conversations.aggregate([

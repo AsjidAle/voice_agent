@@ -175,12 +175,53 @@ def is_required(tenant, key, voice=False):
     return dict(lead_questions(tenant, voice)).get(key, False)
 
 
+# How a lead's details are named and ordered wherever a person reads them (emails, calendar entries): the same
+# names as the Leads page in the dashboard. Kept for the system only, never shown: the number in dialling form.
+LEAD_LABELS = {"name": "Name", "phone": "Phone", "email": "Email", "postcode": "Postcode", "address": "Address", "job": "Job",
+               "property_type": "Property", "storeys": "Storeys", "insurance": "Insurance claim",
+               "preferred_time": "Preferred time", "appointment": "Appointment", "heard_from": "Heard about you",
+               "urgency": "Urgency", "phone_as_given": "Phone, as given", "email_as_given": "Email, as given",
+               "postcode_as_given": "Postcode, as given"}
+_LEAD_HIDDEN = {"phone_e164"}
+
+
 def lead_labels(tenant, lead):
-    """Lead fields with custom keys replaced by their question text, for notifications and the dashboard."""
+    """A lead's details as people read them, for notifications: {"Name": "Sam Jones", "Phone": "07700 900123", …} in
+    a fixed order (who, how to reach them, where, what, then the rest), each with its proper name ("Name", never
+    "name"; "ZIP code" for a US business), a business's own questions under their wording, yes/no for ticks."""
+    lead = lead or {}
+    us = ((tenant or {}).get("region") or "uk") == "us"
     out = {}
-    for k, v in (lead or {}).items():
-        out[(custom_text(tenant, k) or "Your question") if k.startswith(CUSTOM_PREFIX) else k] = v
+
+    def label(k):
+        if k.startswith(CUSTOM_PREFIX):
+            return custom_text(tenant, k) or "Your question"
+        text = LEAD_LABELS.get(k) or k.replace("_", " ").strip().capitalize()
+        return text.replace("Postcode", "ZIP code") if us else text
+
+    def value(v):
+        if isinstance(v, bool):
+            return "Yes" if v else "No"
+        if isinstance(v, (list, tuple)):
+            return ", ".join(str(x) for x in v)
+        return v
+    for k in [k for k in LEAD_LABELS if k in lead] + [k for k in lead if k not in LEAD_LABELS]:
+        if k in _LEAD_HIDDEN or k.startswith("_") or lead[k] in (None, ""):
+            continue
+        name, n = label(k), 2
+        while name in out:                      # two of the business's questions with the same wording
+            name, n = f"{label(k)} ({n})", n + 1
+        out[name] = value(lead[k])
     return out
+
+
+def lead_alerts(tenant, fields=None):
+    """Where the email about a new lead goes (Dashboard -> Settings): -> the address, or None when the business has
+    switched these emails off. Until the business chooses one, the email in its profile."""
+    a = (tenant or {}).get("lead_alerts") or {}
+    if a.get("email_on") is False:
+        return None
+    return (a.get("email") or "").strip() or (fields or {}).get("email") or None
 
 
 # ---------- knowledge ----------
