@@ -447,8 +447,14 @@ def retire_provider(body: RetireIn, user=Depends(platform_admin)):
 
 
 @router.get("/api/platform/audit")
-def audit_log(limit: int = 100, user=Depends(platform_admin)):
-    return out({"entries": list(store.platform_audit.find().sort("at", -1).limit(max(1, min(limit, 1000))))})
+def audit_log(limit: int = 100, page: int = 1, user=Depends(platform_admin)):
+    """Newest first, a page at a time. -> {entries, total, page, pages, limit}"""
+    limit = max(1, min(limit, 1000))
+    total = store.platform_audit.count_documents({})
+    pages = max(1, -(-total // limit))
+    page = max(1, min(page, pages))
+    rows = store.platform_audit.find().sort([("at", -1), ("_id", -1)]).skip((page - 1) * limit).limit(limit)
+    return out({"entries": list(rows), "total": total, "page": page, "pages": pages, "limit": limit})
 
 
 @router.get("/api/platform/events")

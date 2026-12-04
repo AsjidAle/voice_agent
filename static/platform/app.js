@@ -3791,17 +3791,38 @@
 
   // ---------- audit ----------
   function viewAudit() {
-    var box = h("div", skTable(5));
-    main.appendChild(h("div", header("Audit log", "Every change made here, newest first."), h("div.card.table-card", box)));
-    api("GET", "/api/platform/audit?limit=300").then(function (d) {
-      clear(box);
-      if (!d.entries.length) return box.appendChild(emptyState("list", "Nothing yet", "Changes made in the platform admin appear here."));
-      box.appendChild(table(["When", "Who", "What", "Target", "Details"], d.entries.map(function (e) {
-        var det = JSON.stringify(e.details || {});
-        return { item: e, cells: [h("span.nowrap", { title: when(e.at) }, ago(e.at)), h("span.small", e.email || e.user_id), humanise(e.action.replace(/\./g, " ")),
-          h("span.mono.small", e.target || ""), h("span.small.muted.pf-det", det.length > 140 ? det.slice(0, 140) + "…" : det)] };
-      })));
-    }).catch(fail);
+    var PER = 50, box = h("div", skTable(5)), foot = h("div.row.pf-pager", { style: "padding:12px 16px;border-top:1px solid var(--line)" });
+    foot.hidden = true;
+    main.appendChild(h("div", header("Audit log", "Every change made here, newest first."), h("div.card.table-card", box, foot)));
+    load(1);
+    function load(page) {
+      return api("GET", "/api/platform/audit?limit=" + PER + "&page=" + page).then(function (d) {
+        clear(box); clear(foot);
+        if (!d.entries.length) { foot.hidden = true; return box.appendChild(emptyState("list", "Nothing yet", "Changes made in the platform admin appear here.")); }
+        box.appendChild(table(["When", "Who", "What", "Target", "Details"], d.entries.map(function (e) {
+          var det = JSON.stringify(e.details || {});
+          return { item: e, cells: [h("span.nowrap", { title: when(e.at) }, ago(e.at)), h("span.small", e.email || e.user_id), humanise(e.action.replace(/\./g, " ")),
+            h("span.mono.small", e.target || ""), h("span.small.muted.pf-det", det.length > 140 ? det.slice(0, 140) + "…" : det)] };
+        })));
+        var from = (d.page - 1) * d.limit + 1, to = from + d.entries.length - 1;
+        function go(label, to_, off) {
+          return h("button.btn.sm", { type: "button", disabled: off, onclick: function (e) {
+            e.currentTarget.disabled = true;
+            load(to_).then(function () { window.scrollTo(0, 0); });
+          } }, label);
+        }
+        foot.hidden = false;
+        foot.appendChild(h("span.small.muted", from + "–" + to + " of " + d.total));
+        foot.appendChild(h("span.grow"));
+        if (d.pages > 1) {
+          foot.appendChild(go("First", 1, d.page <= 1));
+          foot.appendChild(go("Previous", d.page - 1, d.page <= 1));
+          foot.appendChild(h("span.small", "Page " + d.page + " of " + d.pages));
+          foot.appendChild(go("Next", d.page + 1, d.page >= d.pages));
+          foot.appendChild(go("Last", d.pages, d.page >= d.pages));
+        }
+      }).catch(fail);
+    }
   }
 
   boot();
