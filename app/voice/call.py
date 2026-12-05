@@ -893,17 +893,19 @@ class Call:
         return True
 
     async def forward(self, action, turn):
-        """No phone bridge in a browser call. With a handover (app/handover.py) the widget gets a big
-        tap-to-call button (plus "call me now" when Twilio can bridge); otherwise take a message."""
+        """Put the caller through: a business with a phone number here has its team rung and joined to this call
+        (ring_team). Otherwise, with a handover (app/handover.py), the widget gets a big tap-to-call button. Nobody
+        to put them through to: the assistant takes the details for a call back, on the same call."""
+        from . import twilio
         if self.channel == "voice" and await self.ring_team(action, turn):
             return
         self.forwarded = True
         ho = await run_in_threadpool(handover.open_for, self.conv["_id"])
-        if ho and ho.get("to_number"):
-            from . import twilio
-            phone_ok = bool((ho.get("customer") or {}).get("phone")) and twilio.ready(self.tenant)
-            await self.send({"type": "transfer", "number": ho["to_number"], "handover_id": ho["_id"],
-                             "mode": "callback" if phone_ok else "tap_to_call"})
+        # A business whose phones this call can ring was tried just now (or already, in this conversation): no "tap the
+        # button to call them" after that (it would dial the same people, or the assistant's own number), the details
+        # are taken for a call back below. The tap-to-call hand-over is for a business that can't be rung from here.
+        if ho and ho.get("to_number") and not (self.channel == "voice" and twilio.ready(self.tenant)):
+            await self.send({"type": "transfer", "number": ho["to_number"], "handover_id": ho["_id"], "mode": "tap_to_call"})
             await run_in_threadpool(_mark_handover, self.tenant, self.conv)
             await self.play(await self.audio_url(TRANSFER_LINE), turn)
             self.speaking_turn = False

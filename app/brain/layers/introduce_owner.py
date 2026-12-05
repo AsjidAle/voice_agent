@@ -240,18 +240,19 @@ class IntroduceOwnerLayer:
     def can_put_through(self, fw):
         """On a call, is there really somebody the caller can be put through to right now? Never "I'm putting you
         through" followed by "nobody is free" when nobody could have been rung in the first place: a phone call needs
-        a number to dial; a call on the website needs the team's phones to be ringable from here (and not already
-        tried), or the tap-to-call hand-over. -> bool"""
+        a number to dial; a call on the website, when the business has a phone number here, needs somebody in its ring
+        plan (never the assistant's own number, which would ring back into this call) and the team not already tried;
+        a business without one can only offer the tap-to-call hand-over. -> bool"""
         if self.channel == "phone":
             return bool(fw.get("to")) and not self.state.get("rang_team")
         if self.channel != "voice":
             return True
         try:
-            if handover.enabled(self.tenant):
-                return True
             from ...voice import twilio
-            to = handover.dial_number(fw.get("to"), self.region)
-            return bool(to) and not self.state.get("rang_team") and twilio.ready(self.tenant)
+            if twilio.ready(self.tenant):       # the website call rings the team itself (app/voice/web_transfer.py)
+                to = handover.dial_number(fw.get("to"), self.region)
+                return bool(to) and not self.state.get("rang_team") and bool(twilio.ring_plan(self.tenant, to))
+            return handover.enabled(self.tenant)
         except Exception:      # noqa: BLE001 - no phone support on this server
             return False
 

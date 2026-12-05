@@ -140,7 +140,7 @@
     var st = { ws: null, stream: null, ctx: null, nodes: [], muted: false, over: false, started: 0,
                timer: null, raf: 0, level: 0, state: "connecting", queue: [], current: null,
                pcm: [], playGen: 0, out: null, an: null, anBuf: null, outs: [], echoGain: [], talkFrames: 0, warm: 0, ducked: false, duckTimer: null,
-               hold: null, tone: null, liveAt: 0 };
+               hold: null, tone: null, toneTillVoice: false, toneCap: null, liveAt: 0 };
 
     // ---------- UI ----------
     container.innerHTML = "";
@@ -295,6 +295,7 @@
         src.connect(outNode());
         item.src = src;
         src.onended = function () { if (gen === st.playGen) done(item); };
+        if (st.toneTillVoice) stopTone();             // nobody answered: the ringing ends as the assistant speaks
         src.start();
       }).catch(function () { if (gen === st.playGen) done(item); });
     }
@@ -395,29 +396,34 @@
     }
 
     // ---------- on hold, then talking to the team (a website call put through to the team's phones) ----------
-    // The ringing tone is made here (two sine tones, 2 s on, 4 s off) so the visitor hears the call is alive while
-    // the team's phones ring. Once someone answers, their voice arrives as binary frames (PCM16, 16 kHz, mono) and
-    // is scheduled back to back, a little ahead of the clock so network jitter doesn't cut words up.
+    // The ringing tone is made here (two sine tones, a double ring every 3 s: 0.4 s on, 0.2 off, 0.4 on, 2 off) so
+    // the visitor hears the line is being connected while the team's phones ring, with no long silences. When nobody
+    // answers it keeps ringing until the assistant's next words start (they take a moment to make), never a silent
+    // gap. Once someone answers, their voice arrives as binary frames (PCM16, 16 kHz, mono) and is scheduled back to
+    // back, a little ahead of the clock so network jitter doesn't cut words up.
     function startTone() {
+      st.toneTillVoice = false;
       if (st.tone || !st.ctx) return;
       var ctx = st.ctx, g = ctx.createGain(), oscs = [440, 480].map(function (f) {
         var o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); return o;
       });
       g.gain.value = 0; g.connect(ctx.destination);
       var tone = st.tone = { gain: g, oscs: oscs, timer: null };
+      var ring = function (at, s) { g.gain.setTargetAtTime(0.06, at, 0.015); g.gain.setTargetAtTime(0, at + s, 0.015); };
       var burst = function () {
         if (st.tone !== tone || !st.ctx) return;
         if (!st.current && !st.queue.length) {       // not over the assistant's "please hold"
           var t = ctx.currentTime;
-          g.gain.setTargetAtTime(0.06, t, 0.02);
-          g.gain.setTargetAtTime(0, t + 2, 0.02);
-          tone.timer = setTimeout(burst, 6000);
+          ring(t, 0.4); ring(t + 0.6, 0.4);
+          tone.timer = setTimeout(burst, 3000);
         } else tone.timer = setTimeout(burst, 300);
       };
       burst();
     }
     function stopTone() {
       var tone = st.tone;
+      st.toneTillVoice = false;
+      clearTimeout(st.toneCap);
       if (!tone) return;
       st.tone = null;
       clearTimeout(tone.timer);
@@ -440,7 +446,10 @@
       if (st.over) return;
       if (evt.status === "ringing") { st.hold = "ringing"; startTone(); }
       else if (evt.status === "connected") { stopTone(); stopAudio(); st.hold = "connected"; st.bridged = true; }
-      else { stopTone(); st.hold = null; }           // nobody answered: back with the assistant
+      else {                                         // nobody answered: back with the assistant, ringing till it speaks
+        st.hold = null;
+        if (st.tone) { st.toneTillVoice = true; clearTimeout(st.toneCap); st.toneCap = setTimeout(stopTone, 10000); }
+      }
       if (st.subWas == null) st.subWas = sub.textContent;
       sub.textContent = st.hold === "ringing" ? "Putting you through" : st.hold === "connected" ? "You're talking to the team" : st.subWas;
       setState(st.hold || "speaking");

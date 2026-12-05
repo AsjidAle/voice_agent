@@ -18,7 +18,7 @@ sys.path.insert(0, os.getcwd())
 
 import httpx  # noqa: E402
 import numpy as np  # noqa: E402
-from app import db  # noqa: E402
+from app import db, handover  # noqa: E402
 from app.brain.respond import new_conversation, respond  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
@@ -103,6 +103,17 @@ ok(not any("put you through now" in r["text"] for r in said)
    f"asking for a person when nobody can be rung: told so honestly, no transfer is tried ({[r['text'][:60] for r in said]})")
 ev = db.forward_events.find_one({"conversation_id": vc["_id"]}, sort=[("at", -1)])
 ok(ev and ev["decision"] == "message" and "nobody could be rung" in ev["reason"], f"and on record why ({ev and ev['reason']})")
+
+# the only team number is the assistant's own (never rung: it would ring back into the call), with hand-over on:
+# not "I'll put you through now" and then "tap the button to call them" on that same number (seen on 5 Dec 2026)
+own = {**t, "telephony": {**t["telephony"], "flow": {**t["telephony"]["flow"], "ring_numbers": []}},
+       "forwarding": {"numbers": {"owner": OURS}, "rules": [{"intents": ["human"], "when": "any", "action": "forward",
+                                                             "to": "owner", "reason": "Asked for a person"}]}}
+vo = new_conversation(own, "voice", "v-own")
+r = respond(own, vo, "Can I talk to a real person please?", "voice", False)
+ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "put you through now" not in r["text"]
+   and not any(a["type"] in ("forward", "handover") for a in r.get("actions") or []),
+   f"only the assistant's own number to ring: told it can't be done now, nothing tried ({r['text'][:60]!r})")
 
 
 # ---------- the bridge ----------
@@ -284,6 +295,19 @@ async def offer_checks():
     ok(not dealt and refused.sent == [{"type": "hold", "status": "ringing"}, {"type": "hold", "status": "no_answer"}]
        and held >= 0.3 and not refused.ending,
        f"every dial refused: the ringing tone for at least CONNECT_MIN_S ({held:.2f}s), then it stops ({refused.sent})")
+
+    # the team couldn't be rung, and the conversation has a hand-over open: a business whose phones this call rings
+    # gets no "tap the button to call them" (the same people, or the assistant's own number): details for a call back
+    tapped = new_conversation(t, "voice", "v-tap")
+    db.conversations.insert_one(dict(tapped))
+    handover.start(t, tapped, "voice", "Asked for a person", OURS)
+    p = Probe(tapped, "failed")
+    web_transfer.ring = fake_ring
+    await p.forward({"type": "forward", "to": OWNER, "reason": "Asked for a person"}, None)
+    web_transfer.ring = real
+    ok(not any(e.get("type") == "transfer" for e in p.sent) and webcall.TRANSFER_LINE not in p.said and p.ended is None
+       and "name" in " ".join(p.said).lower(),
+       f"rung and nobody could be reached: no tap-to-call button, the details are taken ({p.said[-1:]})")
 
     # a transfer that can't be made at all (nobody to ring, or the dial failed), and no name or number taken yet
     cold = new_conversation(t, "voice", "v-cold")
