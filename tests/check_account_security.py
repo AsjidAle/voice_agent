@@ -117,6 +117,63 @@ link = db.outbox.find_one({"to": "friend@example.com", "subject": {"$regex": "Re
 token = re.search(r"/reset#([\w-]+)", link).group(1)
 r = c.post("/api/auth/reset", json={"token": token, "password": PW + "x"})
 ok(r.status_code == 200 and login("friend@example.com", PW + "x").status_code == 200, "a password reset lifts the account's lock")
+
+# ---------- 3b. reset emails: limited per email (in the database), registered or not ----------
+from datetime import timedelta  # noqa: E402
+from app import security  # noqa: E402
+
+
+def forgot(email):
+    security.limiter._b.clear()   # the in-memory per-minute bucket is tested by its own numbers; here the database ones
+    return c.post("/api/auth/forgot", json={"email": email})
+
+
+def resets_to(email):
+    return db.outbox.count_documents({"to": email, "subject": {"$regex": "Reset"}})
+
+
+def age(key, minutes):   # pretend the recorded requests happened `minutes` earlier
+    d = accounts.reset_requests.find_one({"_id": key})
+    accounts.reset_requests.update_one({"_id": key}, {"$set": {"sent": [t - timedelta(minutes=minutes) for t in d["sent"]]}})
+
+
+accounts.reset_requests.delete_many({})
+before = resets_to("friend@example.com")
+r1, r2 = forgot("friend@example.com"), forgot("friend@example.com")
+ok(r1.status_code == 200 and r2.status_code == 429 and "moment ago" in msg(r2),
+   f"a second reset email within a minute is refused ({r1.status_code}, {r2.status_code}: {msg(r2)[:50]})")
+ok(resets_to("friend@example.com") == before + 1, "and only one email went out")
+n1, n2 = forgot("ghost@example.com"), forgot("ghost@example.com")
+ok((n1.status_code, n2.status_code, msg(n2)) == (r1.status_code, r2.status_code, msg(r2)),
+   "an email with no account gets the very same answers (can't tell who's registered)")
+ok(not resets_to("ghost@example.com") and not accounts.password_resets.count_documents({}) > 1, "and nothing is sent or stored for it")
+fkey = accounts.reset_email_key("friend@example.com")
+age(fkey, 2)
+ok(forgot("friend@example.com").status_code == 200, "a minute later: another one is fine")
+age(fkey, 2)
+ok(forgot("friend@example.com").status_code == 200, "a third in the hour is fine")
+age(fkey, 2)
+r = forgot("Friend@Example.com ")
+ok(r.status_code == 429 and "minutes" in msg(r), f"a fourth in the hour is refused, however the email is typed ({msg(r)[-30:]})")
+ok(resets_to("friend@example.com") == before + 3, "3 emails in the hour, no more")
+age(fkey, 61)
+ok(forgot("friend@example.com").status_code == 200, "an hour on, one more")
+for _ in range(2):
+    age(fkey, 61)
+    forgot("friend@example.com")
+age(fkey, 61)
+r = forgot("friend@example.com")
+ok(r.status_code == 429 and "hours" in msg(r), f"6 in a day is the most ({msg(r)[-30:]})")
+age(fkey, 24 * 60)
+ok(forgot("friend@example.com").status_code == 200, "the next day it's fine again")
+accounts.reset_requests.delete_many({})
+for i in range(20):
+    forgot(f"spray{i}@example.com")
+r = forgot("someone.else@example.com")
+ok(r.status_code == 429 and "from here" in msg(r), "20 reset requests an hour from one address: that address waits")
+accounts.reset_requests.delete_many({})
+accounts.password_resets.delete_many({})
+
 from app import login_guard  # noqa: E402
 login_guard.failures.delete_many({})
 for i in range(30):

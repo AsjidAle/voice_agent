@@ -219,37 +219,60 @@ def _reset_hash(token):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def _wait_words(seconds):
+    mins = max(1, -(-int(seconds) // 60))
+    return f"{mins} minute{'s' if mins != 1 else ''}" if mins < 120 else f"{round(mins / 60)} hours"
+
+
 @router.post("/api/auth/forgot")
 def forgot_password(body: ForgotIn, request: Request, background_tasks: BackgroundTasks):
-    """Email a reset link. Always answers the same, so it can't be used to find out who has an account."""
+    """Email a reset link. Always answers the same, and as fast, whether or not the email has an account: the request
+    only checks the limits; finding the account, making the link and sending it happen after the answer.
+
+    Limits (in the database, so a restart doesn't reset them), counted for every email typed, registered or not, so
+    a refusal never tells anyone who has an account:
+      per email address  1 a minute, 3 an hour, 6 a day   (accounts.RESET_EMAIL_LIMITS)
+      per client address 20 an hour, 60 a day             (accounts.RESET_IP_LIMITS), plus 5 a minute in memory"""
     ip, email = security.client_ip(request), accounts.normal_email(body.email or "")
-    if not security.limiter.allow(f"forgot:{ip}", 5) or not security.limiter.allow(f"forgot:{email}", 3):
-        raise HTTPException(429, "Too many requests. Try again in a minute.")
-    u = accounts.users.find_one({"email": email})
-    if u and not u.get("disabled"):
-        token = secrets.token_urlsafe(32)
-        accounts.password_resets.delete_many({"user_id": u["_id"]})   # only the newest link works
-        accounts.password_resets.insert_one({"_id": _reset_hash(token), "user_id": u["_id"],
-                                             "expires_at": db.now() + timedelta(minutes=RESET_MINUTES)})
-        link = f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"   # in the #fragment: never sent to servers or logs
-        orgs = accounts.orgs_for(u["_id"])
-        name = (u.get("name") or "").split(" ")[0]
-        # Dispatch reset email out of the request lifecycle
-        background_tasks.add_task(
-            notify.send,
-            {"_id": orgs[0]["tenant_id"] if orgs else None},
-            "email",
-            u["email"],
-            f"Reset your {config.BRAND_NAME} password",
-            f"Hi{' ' + name if name else ''},\n\n"
-            f"Someone (hopefully you) asked to reset the password for {u['email']}.\n"
-            f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
-            "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
-            f"{config.BRAND_NAME}",
-            html=email_template.password_reset(name, u["email"], link, RESET_MINUTES, number=accounts.customer_number(u)),
-            kind="account",
-        )
+    if not security.unlimited(ip):
+        if not security.limiter.allow(f"forgot:{ip}", 5):
+            raise HTTPException(429, "Too many requests. Try again in a minute.")
+        wait = accounts.reset_slot(f"ip:{ip}", accounts.RESET_IP_LIMITS)
+        if wait:
+            raise HTTPException(429, f"Too many reset requests from here. Try again in {_wait_words(wait)}.")
+        wait = accounts.reset_slot(accounts.reset_email_key(email), accounts.RESET_EMAIL_LIMITS)
+        if wait:
+            raise HTTPException(429, "A reset link was asked for this email a moment ago. If there's an account, check "
+                                     f"its inbox and spam folder, or ask again in {_wait_words(wait)}.")
+    background_tasks.add_task(_email_reset_link, email)
     return {"ok": True}
+
+
+def _email_reset_link(email):
+    """After the answer has gone: if the email has a working account, replace its reset link and email the new one."""
+    u = accounts.users.find_one({"email": email})
+    if not u or u.get("disabled"):
+        return
+    token = secrets.token_urlsafe(32)
+    accounts.password_resets.delete_many({"user_id": u["_id"]})   # only the newest link works
+    accounts.password_resets.insert_one({"_id": _reset_hash(token), "user_id": u["_id"],
+                                         "expires_at": db.now() + timedelta(minutes=RESET_MINUTES)})
+    link = f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"   # in the #fragment: never sent to servers or logs
+    orgs = accounts.orgs_for(u["_id"])
+    name = (u.get("name") or "").split(" ")[0]
+    notify.send(
+        {"_id": orgs[0]["tenant_id"] if orgs else None},
+        "email",
+        u["email"],
+        f"Reset your {config.BRAND_NAME} password",
+        f"Hi{' ' + name if name else ''},\n\n"
+        f"Someone (hopefully you) asked to reset the password for {u['email']}.\n"
+        f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n{link}\n\n"
+        "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
+        f"{config.BRAND_NAME}",
+        html=email_template.password_reset(name, u["email"], link, RESET_MINUTES, number=accounts.customer_number(u)),
+        kind="account",
+    )
 
 
 @router.post("/api/auth/reset")

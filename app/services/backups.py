@@ -45,7 +45,7 @@ from .common import audit
 DIR = config.DATA_DIR / "backups"
 VOICES = config.DATA_DIR / "voices"
 FORMAT, VERSION = "reyoz-backup", 1
-SKIP = {"sessions", "password_resets", "email_codes", "crawl_raw", "call_leases", "voice_scripts",
+SKIP = {"sessions", "password_resets", "reset_requests", "email_codes", "crawl_raw", "call_leases", "voice_scripts",
         "geo_places", "geo_postcodes"}
 TMP = "__restore__"
 NAME_RE = re.compile(r"^reyoz-backup-[0-9]{8}-[0-9]{6}(-[a-z-]+)?\.tar\.gz$")

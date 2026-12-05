@@ -35,6 +35,11 @@ users = db.db.users
 memberships = db.db.memberships
 sessions = db.db.sessions
 password_resets = db.db.password_resets   # {_id: sha256(token), user_id, expires_at}; one-time
+# Reset emails asked for, per email address and per client address: {_id: "email:<sha256>" | "ip:<addr>", sent: [datetime],
+# expires_at}. In the database, so the limits hold across restarts and workers (see reset_slot).
+reset_requests = db.db.reset_requests
+RESET_EMAIL_LIMITS = ((timedelta(minutes=1), 1), (timedelta(hours=1), 3), (timedelta(days=1), 6))
+RESET_IP_LIMITS = ((timedelta(hours=1), 20), (timedelta(days=1), 60))
 email_codes = db.db.email_codes           # {_id: user_id, code_hash, expires_at, attempts}: confirm the email at sign-up
 # A business inviting someone who already has an account: they join only when they accept (never silently, so nobody
 # can pull another person's account into their business). {_id, tenant_id, user_id, role, invited_by, created_at,
@@ -50,6 +55,7 @@ def ensure_indexes():
     memberships.create_index("user_id")
     sessions.create_index("expires_at", expireAfterSeconds=0)
     password_resets.create_index("expires_at", expireAfterSeconds=0)
+    reset_requests.create_index("expires_at", expireAfterSeconds=0)
     email_codes.create_index("expires_at", expireAfterSeconds=0)
     invites.create_index([("tenant_id", 1), ("user_id", 1)], unique=True)
     invites.create_index("user_id")
@@ -118,6 +124,37 @@ def normal_email(email):
     if not EMAIL_RE.match(email):
         raise HTTPException(422, "Enter a valid email address")
     return email
+
+
+def reset_email_key(email):
+    return "email:" + hashlib.sha256(email.encode()).hexdigest()
+
+
+def reset_slot(key, limits):
+    """Take one reset-email slot for `key` if every (window, max) in `limits` still has room; else the seconds until
+    one opens. Atomic: the check and the record are one update, so requests arriving together can't both slip through.
+    A refused request isn't recorded, so someone hammering an address can't keep its owner from resetting for ever."""
+    from pymongo.errors import DuplicateKeyError
+    now = db.now()
+    try:
+        reset_requests.update_one({"_id": key}, {"$setOnInsert": {"sent": [], "expires_at": now + timedelta(days=1)}},
+                                  upsert=True)
+    except DuplicateKeyError:
+        pass   # made by a request at the same moment
+    room = [{"$lt": [{"$size": {"$filter": {"input": "$sent", "cond": {"$gt": ["$$this", now - w]}}}}, n]}
+            for w, n in limits]
+    longest, most = max(w for w, _ in limits), max(n for _, n in limits)
+    if reset_requests.find_one_and_update(
+            {"_id": key, "$expr": {"$and": room}},
+            {"$push": {"sent": {"$each": [now], "$slice": -most}}, "$set": {"expires_at": now + longest}}):
+        return 0
+    sent = sorted((reset_requests.find_one({"_id": key}) or {}).get("sent") or [])
+    wait = 60
+    for w, n in limits:
+        recent = [t for t in sent if t > now - w]
+        if len(recent) >= n:
+            wait = max(wait, (recent[-n] + w - now).total_seconds())
+    return int(wait)
 
 
 # ---------- users and memberships ----------
