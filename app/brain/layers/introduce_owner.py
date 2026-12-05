@@ -277,10 +277,13 @@ class IntroduceOwnerLayer:
             return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
         if self.kind == "voice":
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
+            unreachable = fw["decision"] == "forward" and not self.can_put_through(fw)
+            if unreachable:   # never "I'll put you through now" and straight away "nobody's free" (or the same again)
+                fw = {**fw, "decision": "message", "reason": fw["reason"] + " (nobody could be rung: details taken)"}
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
             if fw["decision"] == "forward":
                 return self.forward_reply("Of course, I'll put you through now.", fw)
-            if self.state["human_requests"] < 2:
+            if self.state["human_requests"] < 2 or unreachable:
                 r = self.carry_on("I can't put you through right now, but I'm taking your details so the team can call you back.")
                 if r:
                     return r

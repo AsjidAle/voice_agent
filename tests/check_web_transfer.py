@@ -90,6 +90,20 @@ ok("call_offer" not in types3, f"no phone number here: no call is offered ({type
 r4, c4 = ask({**t, "call_enabled": False})
 ok("call_offer" not in [a["type"] for a in r4.get("actions") or []], "calls switched off for the widget: no call is offered")
 
+# a website call, a rule that forwards, but nobody can be rung from here (no phone number on the plan, no hand-over):
+# never "I'll put you through now" followed at once by "nobody's free", however often they ask (seen on 5 Dec 2026)
+stuck = {**t, "billing": {}}
+ok(not twilio.ready(stuck), "a plan without the phone number: the team can't be rung from here")
+vc = new_conversation(stuck, "voice", "v-stuck")
+said = [respond(stuck, vc, q, "voice", False) for q in ("Can I talk to a real person please?", "Connect me to a human.",
+                                                        "Is nobody available?")]
+ok(not any("put you through now" in r["text"] for r in said)
+   and not any(a["type"] == "forward" for r in said for a in r.get("actions") or [])
+   and "can't put you through" in said[0]["text"],
+   f"asking for a person when nobody can be rung: told so honestly, no transfer is tried ({[r['text'][:60] for r in said]})")
+ev = db.forward_events.find_one({"conversation_id": vc["_id"]}, sort=[("at", -1)])
+ok(ev and ev["decision"] == "message" and "nobody could be rung" in ev["reason"], f"and on record why ({ev and ev['reason']})")
+
 
 # ---------- the bridge ----------
 class FakeCall:
