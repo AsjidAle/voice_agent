@@ -100,6 +100,7 @@ STRAY_WITHIN_S = float(os.environ.get("STRAY_WITHIN_S", "6"))
 _STRAY_WORDS = frozenset("the a an and or but so uh um er erm hmm mm n in on of to it is that this then well like at".split())
 TRANSFER_LINE = "I've let the team know. Tap the button on your screen to call them now."
 TRANSFER_HOLD = "I'm ringing the team for you now. Please hold."
+CONNECT_MIN_S = 4.0     # the ringing tone lasts at least this long when the team is tried, even if the try fails at once
 TIME_LIMIT = "I'm sorry, I have to end the call now. Thanks for calling, and goodbye."
 
 _active = 0  # open calls; only touched on the event loop
@@ -945,8 +946,18 @@ class Call:
             return False
         await self.wait_played()
         was, self.ending = self.ending, True     # on hold: no silence checks, no time limit, nothing to barge over
+        # The ringing tone from the moment the line is tried (the widget makes it), and for at least CONNECT_MIN_S:
+        # a try Twilio refuses at once (no number it may ring) still sounds like the line was tried, not an instant reply
+        held = time.monotonic()
+        await self.send({"type": "hold", "status": "ringing"})
         result = await web_transfer.ring(self, to)
+        if result in ("failed", "no_answer") and not self.done.is_set():
+            left = CONNECT_MIN_S - (time.monotonic() - held)
+            if left > 0:
+                await asyncio.sleep(left)
         if result == "failed":
+            print(f"[call:{self.conv['_id']}] couldn't ring the team on {to}: nothing could be dialled (see [twilio] above)")
+            await self.send({"type": "hold", "status": "no_answer"})    # the widget stops the tone: the assistant is back
             self.ending = was
             return False
         self.speaking_turn = False

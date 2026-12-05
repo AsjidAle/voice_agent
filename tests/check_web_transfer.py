@@ -9,6 +9,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 
 os.environ["MONGO_DB"] = "va_test_web_transfer"
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-web-transfer-")
@@ -234,6 +235,7 @@ class Probe(webcall.Call):
 
 
 async def offer_checks():
+    webcall.CONNECT_MIN_S = 0.3          # the least ringing time, shortened for the checks
     real = web_transfer.ring
     rang = []
 
@@ -256,6 +258,18 @@ async def offer_checks():
     p2 = Probe(p.conv, "connected")
     ok(not await p2.start_transfer() and len(rang) == 1, "and the team isn't rung a second time in that conversation")
     web_transfer.ring = real
+
+    # Twilio refuses every dial (say the number's country isn't allowed): the ringing tone still plays for a moment,
+    # and the widget is told the hold is over, so the tone never carries on under the assistant
+    refused = Probe(new_conversation(t, "voice", "v-refused"), "failed")
+    web_transfer.ring = fake_ring
+    started = time.monotonic()
+    dealt = await refused.ring_team({"type": "forward", "to": OWNER}, None)
+    held = time.monotonic() - started
+    web_transfer.ring = real
+    ok(not dealt and refused.sent == [{"type": "hold", "status": "ringing"}, {"type": "hold", "status": "no_answer"}]
+       and held >= 0.3 and not refused.ending,
+       f"every dial refused: the ringing tone for at least CONNECT_MIN_S ({held:.2f}s), then it stops ({refused.sent})")
 
     # a transfer that can't be made at all (nobody to ring, or the dial failed), and no name or number taken yet
     cold = new_conversation(t, "voice", "v-cold")
