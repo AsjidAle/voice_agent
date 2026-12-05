@@ -29,6 +29,9 @@ BILLING_EMAIL = os.environ.get("BILLING_EMAIL", "billing@reyoz.com")
 INFO_EMAIL = os.environ.get("INFO_EMAIL", "info@reyoz.com")
 HELLO_EMAIL = os.environ.get("HELLO_EMAIL", "hello@reyoz.com")
 LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
+# The brand's own pages elsewhere (LinkedIn, X, YouTube, Crunchbase...), comma-separated full URLs. Listed as "sameAs" in
+# the home page's structured data: how Google learns that the LinkedIn page and reyoz.com are the same Reyoz.
+SOCIAL_PROFILES = [u.strip() for u in os.environ.get("SOCIAL_PROFILES", "").split(",") if u.strip().startswith("https://")]
 LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
 LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
 LEGAL_OPERATOR = os.environ.get("LEGAL_OPERATOR", "Asjid Ali, sole proprietor, Pakistan")  # who runs the brand; shown in the footer and legal pages

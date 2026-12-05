@@ -1774,14 +1774,24 @@ def _render_home(currency, snap):
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
+    # One Organization (the brand) that the site and the product point to by @id: this, with the logo and sameAs links to
+    # the brand's other pages, is what lets Google tie a search for the name to this site (and show its name and logo).
+    org_id, site_id = f"{site}/#organization", f"{site}/#website"
     ld = [
-        {"@context": "https://schema.org", "@type": "Organization", "name": config.LEGAL_ENTITY, "brand": brand, "url": site,
-         "email": config.INFO_EMAIL,
+        {"@context": "https://schema.org", "@type": "Organization", "@id": org_id, "name": brand,
+         **({"legalName": config.LEGAL_ENTITY} if config.LEGAL_ENTITY != brand else {}),
+         "url": site + "/", "logo": {"@type": "ImageObject", "url": f"{app}/site/reyoz-mark-512.png", "width": 512, "height": 512},
+         "description": desc, "email": config.INFO_EMAIL,
+         **({"sameAs": config.SOCIAL_PROFILES} if config.SOCIAL_PROFILES else {}),
          "contactPoint": [{"@type": "ContactPoint", "contactType": "customer support", "email": config.SUPPORT_EMAIL},
                           {"@type": "ContactPoint", "contactType": "sales", "email": config.HELLO_EMAIL},
                           {"@type": "ContactPoint", "contactType": "billing support", "email": config.BILLING_EMAIL}]},
+        {"@context": "https://schema.org", "@type": "WebSite", "@id": site_id, "name": brand,
+         "alternateName": [f"{brand} AI receptionist", site.split("//", 1)[-1]], "url": site + "/",
+         "publisher": {"@id": org_id}},
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": brand, "applicationCategory": "BusinessApplication",
-         "operatingSystem": "Web", "description": desc, "url": app + "/", **({"offers": offers} if offers else {})},
+         "operatingSystem": "Web", "description": desc, "url": app + "/", "publisher": {"@id": org_id},
+         **({"offers": offers} if offers else {})},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]},
     ]
