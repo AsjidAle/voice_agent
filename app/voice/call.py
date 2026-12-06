@@ -74,6 +74,7 @@ MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
 # VOICE_RATIO of the caller's own speaking level (learnt as they talk; 0.3 = about 10 dB quieter).
 NOISE_FLOOR_X = _env("CALL_NOISE_FLOOR_X", 2.0)
 VOICE_RATIO = _env("CALL_VOICE_RATIO", 0.3)
+VOICE_ROOM_X = _env("CALL_VOICE_ROOM_X", 5.0)   # ...but never more than this times the room's level (5 Dec 2026: a quiet "sure" was dropped)
 BACKGROUND_GAIN = _env("CALL_BACKGROUND_GAIN", 0.25)
 NOISE_FLOOR_CAP = _env("CALL_NOISE_FLOOR_CAP", 0.025)   # ~ -32 dBFS: the background estimate never goes above this
 PREROLL_MS = 600        # a barge-in is only confirmed after BARGE_MS of confident speech: keep what came before it
@@ -189,10 +190,17 @@ class LevelGate:
         self.n = 0
         self.loud = True          # last window's verdict (Segmenter turns quiet stretches down for speech-to-text)
 
+    def room_threshold(self):
+        """Above the room's own level (hiss, a TV's usual level): the least that can be the caller at all."""
+        return max(self.MIN_RMS, self.floor * NOISE_FLOOR_X)
+
     def threshold(self, playing):
-        thr = max(self.MIN_RMS, self.floor * NOISE_FLOOR_X)
+        thr = self.room_threshold()
         if self.voice and not playing:   # while the agent talks, echo cancellation turns the caller down: floor only
-            thr = max(thr, self.voice * VOICE_RATIO)
+            # The caller's own level raises the bar only up to VOICE_ROOM_X times the room's: in a quiet room a softer
+            # answer ("sure", after a loud "connect me to a human") is still them; with talk in the background the
+            # room is louder and the bar stays at VOICE_RATIO of their voice.
+            thr = max(thr, min(self.voice * VOICE_RATIO, max(self.floor, self.MIN_RMS) * VOICE_ROOM_X))
         if playing:
             if len(self.echo) < ECHO_WARM and playing != "hint":
                 return float("inf")          # echo not learnt yet: don't take the agent's own voice for the caller
@@ -249,6 +257,7 @@ class Segmenter:
         self.build_ms = 0
         self.audio = []
         self.paused = False
+        self.barged = False        # this turn began over the agent's audio (its echo must never count as speech)
 
     def feed(self, pcm, playing):
         self.buf = np.concatenate([self.buf, pcm])
@@ -258,17 +267,24 @@ class Segmenter:
             rms = float(np.sqrt((window ** 2).mean()))
             # a real caller is confirmed within ~half a second; if it "builds" longer than that it's echo after all
             self.build_ms = self.build_ms + WINDOW_MS if self.run_ms > 0 and playing else 0
-            p = self.gate.check(rms, self.vad.prob(window), self.in_speech, playing, building=0 < self.build_ms <= BUILD_HOLD_MS)
+            vad = self.vad.prob(window)
+            p = self.gate.check(rms, vad, self.in_speech, playing, building=0 < self.build_ms <= BUILD_HOLD_MS)
+            # how long they spoke: the softer ends of their words count too, when above the room (a quick "sure" is
+            # ~250 ms of loud sound plus its fade; counting only the loud part made it a blip, never a turn)
+            voiced = vad if rms >= self.gate.room_threshold() else 0.0
             # inside a turn, stretches too quiet to be the caller are mostly background talk: turn them down
             # (-12 dB) so speech-to-text hears the caller, not the TV, between their words
-            ev = self._window(window if self.gate.loud else window * BACKGROUND_GAIN, p, playing)
+            ev = self._window(window if self.gate.loud else window * BACKGROUND_GAIN, p, playing, voiced)
             if ev:
                 events.append(ev)
                 if ev[0] == "start":
                     playing = False  # the client is told to stop at once
         return events
 
-    def _window(self, window, p, playing):
+    def _window(self, window, p, playing, voiced=None):
+        """`voiced`: the VAD's probability when the window is above the room's level (not the caller's): counts
+        towards how long they spoke, unless the turn began over the agent's audio (its echo would count)."""
+        voiced = p if voiced is None else voiced
         if not self.in_speech:
             self.preroll = (self.preroll + [window])[-(PREROLL_MS // WINDOW_MS):]
             thr, need = {"hint": (HINT_THRESHOLD, HINT_MS), True: (BARGE_THRESHOLD, BARGE_MS)}.get(playing, (THRESHOLD, START_MS))
@@ -280,6 +296,7 @@ class Segmenter:
                 self.run_ms = 0
             if self.run_ms >= need:
                 self.in_speech, self.speech_ms, self.silence_ms = True, self.run_ms, 0
+                self.barged = bool(playing)
                 self.audio, self.preroll = list(self.preroll), []
                 return ("start", playing)
             return None
@@ -290,6 +307,8 @@ class Segmenter:
             self.paused = False             # they carried on: an early transcript no longer covers the turn
         elif p < THRESHOLD - 0.15:
             self.silence_ms += WINDOW_MS
+            if voiced >= THRESHOLD and not self.barged:
+                self.speech_ms += WINDOW_MS     # the soft end of a word: still them speaking (the turn still ends)
         if self.silence_ms >= END_SILENCE_MS or len(self.audio) * WINDOW_MS >= MAX_UTTERANCE_S * 1000:
             pcm, speech_ms, paused = np.concatenate(self.audio), self.speech_ms, self.paused
             self.reset()

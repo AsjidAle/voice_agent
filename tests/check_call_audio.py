@@ -150,5 +150,35 @@ async def main():
     ok(kinds == ["start", "blip"] and kinds2[0] == "start" and kinds2[-1] == "end" and "blip" not in kinds2,
        f"speech too short to be a turn ends in a blip, a real turn in an end ({kinds}, {kinds2})")
 
+    # 5 Dec 2026: after three loud turns ("connect me to a human"), a softer "sure" in a quiet room was dropped as
+    # background talk, and its fade didn't count as speech, so it was a blip: "Are you still there?"
+    g = live.LevelGate()
+    for _ in range(40):
+        g.check(0.0025, 0.0, False, False)               # a quiet room
+    for _ in range(60):
+        g.check(0.1, 1.0, True, False)                   # the caller, loud
+    for _ in range(40):
+        g.check(0.0025, 0.0, False, False)
+    ok(g.check(0.025, 0.95, False, False) == 0.95, f"a quieter answer in a quiet room is still the caller (bar {g.threshold(False):.4f})")
+    tv = live.LevelGate()
+    for _ in range(40):
+        tv.check(0.012, 0.9, False, False)               # talk in the background
+    for _ in range(60):
+        tv.check(0.1, 1.0, True, False)
+    for _ in range(40):
+        tv.check(0.012, 0.9, False, False)
+    ok(tv.check(0.025, 0.95, False, False) == 0.0, f"with talk in the background the bar stays up (bar {tv.threshold(False):.4f})")
+    seg3 = live.Segmenter(live.EnergyStream())
+    loud = [seg3._window(win, 1.0, False, 1.0) for _ in range(8)]           # ~250 ms of the word, loud
+    fade = [seg3._window(win, 0.0, False, 0.95) for _ in range(4)]          # its fade: soft, above the room
+    rest = [seg3._window(win, 0.0, False, 0.0) for _ in range(30)]
+    kinds3 = [e[0] for e in loud + fade + rest if e and e[0] != "pause"]
+    seg4 = live.Segmenter(live.EnergyStream())
+    over = [seg4._window(win, 1.0, True, 1.0) for _ in range(live.BARGE_MS // live.WINDOW_MS + 1)]
+    over += [seg4._window(win, 0.0, False, 0.95) for _ in range(6)] + [seg4._window(win, 0.0, False, 0.0) for _ in range(30)]
+    kinds4 = [e[0] for e in over if e]
+    ok(kinds3 == ["start", "end"] and kinds4 == ["start", "blip"],
+       f"a quick 'sure' with its fade is a turn; over the agent's audio the fade doesn't count ({kinds3}, {kinds4})")
+
 
 asyncio.run(main())
