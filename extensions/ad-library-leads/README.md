@@ -37,3 +37,8 @@ checks each one on Google Maps, and exports a CSV ready for the Reyoz import.
 - Facebook's keyword search is loose; "Only advertisers whose ads are about the keyword" (on) leaves out shops,
   car ads and the like.
 - Reads pages in English (Facebook's "Library ID" / "Sponsored" labels).
+- Big runs (up to 20,000) go in batches of about 100: read the Ad Library, look those up, back to the Ad Library
+  tab for the next 100. Leave that tab open and the Chrome window not minimised (Chrome stops loading hidden pages).
+- **Resume** carries on the same run: what's already looked up is kept and never done again, the ones that failed
+  are tried again, and it uses the number in "Businesses to find" now (so a finished run can be made bigger).
+  It stops by itself when the Ad Library has no more ads.

@@ -24,6 +24,16 @@ function libraryUrl(o) {
 }
 
 // ---------- tabs ----------
+// Chrome refuses tab changes while you're clicking or dragging a tab ("Tabs cannot be edited right now"): wait and try again
+async function tabsDo(fn) {
+  for (var i = 0; ; i++) {
+    try { return await fn(); } catch (e) {
+      if (i < 40 && /cannot be edited right now|dragging a tab/i.test(String(e && e.message || e))) { await sleep(500); continue; }
+      throw e;
+    }
+  }
+}
+
 function waitLoaded(tabId, timeout) {
   return new Promise(function (resolve) {
     var done = false;
@@ -39,13 +49,13 @@ function waitLoaded(tabId, timeout) {
 async function openNext(url) {
   var index;
   try { index = (await chrome.tabs.get(run.libTabId)).index + 1; } catch (e) { index = undefined; }
-  var tab = await chrome.tabs.create({ url: url, index: index, active: true, windowId: run.windowId });
+  var tab = await tabsDo(function () { return chrome.tabs.create({ url: url, index: index, active: true, windowId: run.windowId }); });
   await waitLoaded(tab.id, 35000);
   return tab;
 }
 
 async function go(tabId, url) {
-  await chrome.tabs.update(tabId, { url: url, active: true });
+  await tabsDo(function () { return chrome.tabs.update(tabId, { url: url, active: true }); });
   await sleep(300);
   await waitLoaded(tabId, 35000);
 }
@@ -60,30 +70,40 @@ async function inject(tabId, func, args) {
 }
 
 async function closeTabs(ids) {
-  for (var i = 0; i < ids.length; i++) { try { await chrome.tabs.remove(ids[i]); } catch (e) { /* already closed */ } }
+  for (var i = 0; i < ids.length; i++) { try { await tabsDo(function () { return chrome.tabs.remove(ids[i]); }); } catch (e) { /* already closed */ } }
 }
 
 // ---------- read in the page (these run inside the tab: no outside variables) ----------
-async function readLibrary(scrollMs) {
-  var text = document.body ? document.body.innerText : "";
-  if (/\/login/.test(location.pathname) || (!/Library ID/i.test(text) && /Log in|Log Into Facebook/i.test(text) && /password/i.test(text)))
+async function readLibrary(scrollMs, nudge) {
+  var text = !document.body || document.querySelector("[data-lf-ad]") ? "" : document.body.innerText;   // (no whole-page text once ads are showing: it gets huge)
+  if (/\/login/.test(location.pathname) || (text && !/Library ID/i.test(text) && /Log in|Log Into Facebook/i.test(text) && /password/i.test(text)))
     return { login: true };
+  if (nudge) {                                       // no new ads last time: back up a little and come down again to wake the loading
+    window.scrollBy(0, -2000);
+    await new Promise(function (r) { setTimeout(r, 1500); });
+  }
   var t0 = Date.now();
   while (Date.now() - t0 < scrollMs) {
     window.scrollTo(0, document.documentElement.scrollHeight);
     await new Promise(function (r) { setTimeout(r, 1200); });
   }
-  var count = function (el) { return (el.textContent.match(/Library ID/g) || []).length; };
+  // Each ad is read once (the page keeps every ad it has shown, thousands on a long run): only the new ones are returned
+  var done = window.__leadFinderRead || (window.__leadFinderRead = {});
   var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), n, marks = [];
-  while ((n = walker.nextNode())) if (/Library ID:?\s*\d{5,}/.test(n.nodeValue) && n.parentElement) marks.push(n.parentElement);
-  var cards = [], ids = {};
-  marks.forEach(function (el) {
-    var card = el;                                   // the largest box with just this one ad in it
-    while (card.parentElement && card.parentElement !== document.body && count(card.parentElement) <= 1) card = card.parentElement;
+  while ((n = walker.nextNode())) {
+    var mm = n.parentElement && n.nodeValue.indexOf("Library ID") >= 0 && n.nodeValue.match(/Library ID:?\s*(\d{5,})/);
+    if (!mm) continue;
+    if (n.parentElement.getAttribute("data-lf-ad") !== mm[1]) n.parentElement.setAttribute("data-lf-ad", mm[1]);
+    if (!done[mm[1]]) marks.push([n.parentElement, mm[1]]);
+  }
+  var cards = [];
+  marks.forEach(function (mark) {
+    var libId = mark[1];
+    if (done[libId]) return;
+    var card = mark[0], other = '[data-lf-ad]:not([data-lf-ad="' + libId + '"])';
+    while (card.parentElement && card.parentElement !== document.body && !card.parentElement.querySelector(other)) card = card.parentElement;   // the largest box with just this one ad in it
+    done[libId] = 1;
     var t = card.innerText || "";
-    var libId = (t.match(/Library ID:?\s*(\d+)/) || [])[1];
-    if (!libId || ids[libId]) return;
-    ids[libId] = 1;
     var page = "", pageUrl = "", pageId = "", landing = [];
     Array.prototype.forEach.call(card.querySelectorAll("a[href]"), function (a) {
       var u;
@@ -113,7 +133,7 @@ async function readLibrary(scrollMs) {
     cards.push({ libId: libId, page: page, pageUrl: pageUrl, pageId: pageId, landing: landing, caption: caption.toLowerCase(),
       adText: adText.slice(0, 400), words: t.slice(0, 2000).toLowerCase(), started: (t.match(/Started running on ([^\n]+)/) || [])[1] || "" });
   });
-  return { cards: cards, height: document.documentElement.scrollHeight };
+  return { cards: cards, height: document.documentElement.scrollHeight, total: Object.keys(done).length };
 }
 
 function readSite() {
@@ -393,63 +413,87 @@ async function lookUp(item) {
 }
 
 // ---------- the run ----------
-async function collect() {
+// It goes in batches: read the Ad Library until BATCH new advertisers are queued, look them up, then come back to the
+// same Ad Library tab (still scrolled where it got to) for the next batch, until run.max or the end of the ads.
+var BATCH = 100, MAX = 20000;
+
+async function libraryTab() {
+  if (run.libTabId) {
+    try {
+      var t = await chrome.tabs.get(run.libTabId);
+      if (/\/ads\/library/.test(t.url || t.pendingUrl || "") && !t.discarded) return t;
+    } catch (e) { /* closed */ }
+  }
   var cur = (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-  var tab = await chrome.tabs.create({ url: libraryUrl(run), index: cur ? cur.index + 1 : undefined, active: true });
+  var tab = await tabsDo(function () { return chrome.tabs.create({ url: libraryUrl(run), index: cur ? cur.index + 1 : undefined, active: true }); });
   run.libTabId = tab.id; run.windowId = tab.windowId;
-  await log("Opened the Ad Library: " + run.keyword + " in " + (COUNTRIES[run.country] || run.country));
+  await log("Opened the Ad Library: " + run.keyword + " in " + (COUNTRIES[run.country] || run.country) +
+    (run.queue.length ? " (the " + run.queue.length + " already in this run are skipped)" : ""));
   await waitLoaded(tab.id, 40000);
   await sleep(3500);
+  return tab;
+}
+
+async function collect() {
+  var tab = await libraryTab();
+  if (run.overflow) {                                     // ads were passed over last time because the run was full: read the page again
+    await inject(tab.id, function () { window.__leadFinderRead = {}; });
+    run.overflow = false;
+  }
+  try { await chrome.tabs.update(tab.id, { autoDiscardable: false }); } catch (e) { /* older Chrome */ }   // it's needed again after each batch
   var seen = (await load("seen")) || {};
-  var byKey = {}, order = [], still = 0, lastHeight = 0;
-  for (var round = 0; round < 80 && !stopAsked; round++) {
-    var res = await inject(tab.id, readLibrary, [7000]);
-    if (!res) throw new Error("Couldn't read the Ad Library page");
-    if (res.login) throw new Error("Facebook wants you to log in: log in, then press Start again (or use www.facebook.com/ads/library in Options)");
-    var added = 0;
+  var have = {};                                          // advertisers already in this run, any batch
+  run.queue.forEach(function (a) { have[a.key] = a; });
+  var want = Math.min(BATCH, run.max - run.queue.length), added = 0, still = 0, lastHeight = 0, total = 0;
+  run.skipped = run.skipped || 0; run.offTopic = run.offTopic || 0;
+  for (var round = 0; round < 200 && !stopAsked && added < want; round++) {
+    // Chrome stops loading a tab that isn't in front, so the Ad Library tab is brought back each round
+    try { await tabsDo(function () { return chrome.tabs.update(tab.id, { active: true }); }); } catch (e) { throw new Error("The Ad Library tab was closed. Press Resume to open it again."); }
+    var res = await inject(tab.id, readLibrary, [still ? 10000 : 7000, still > 0]);
+    if (!res) throw new Error("Couldn't read the Ad Library page. Press Resume to try again.");
+    if (res.login) throw new Error("Facebook wants you to log in: log in, then press Resume (or use www.facebook.com/ads/library in Options)");
     res.cards.forEach(function (c) {
       if (!c.page && !c.pageUrl) return;
       var key = c.pageId ? "id:" + c.pageId : c.pageUrl ? c.pageUrl.toLowerCase() : "name:" + c.page.toLowerCase();
-      var a = byKey[key];
-      if (!a) {
-        a = byKey[key] = { key: key, page: c.page, pageUrl: c.pageUrl, pageId: c.pageId, libIds: [], landing: [], caption: c.caption,
-          adText: c.adText, started: c.started, status: "pending", relevant: false };
-        order.push(key); added++;
+      var a = have[key];
+      if (a && a.status !== "left out") {
+        if (a.status === "pending") {
+          if (a.libIds.indexOf(c.libId) < 0) a.libIds.push(c.libId);
+          c.landing.forEach(function (u) { if (a.landing.indexOf(u) < 0) a.landing.push(u); });
+          if (!a.caption) a.caption = c.caption;
+          if (!a.pageId) a.pageId = c.pageId;
+        }
+        return;
       }
-      if (a.libIds.indexOf(c.libId) < 0) a.libIds.push(c.libId);
-      c.landing.forEach(function (u) { if (a.landing.indexOf(u) < 0) a.landing.push(u); });
-      if (!a.relevant) a.relevant = isRelevant(c, run.keyword);
-      if (!a.caption) a.caption = c.caption;
-      if (!a.pageId) a.pageId = c.pageId;
+      var p = c.pageUrl && "page:" + c.pageUrl.toLowerCase();
+      if (!a && run.skipSeen && p && seen[p]) { have[key] = { status: "left out", seen: true }; run.skipped++; return; }
+      if (a && a.seen) return;
+      if (run.onlyRelevant && !isRelevant(c, run.keyword)) { if (!a) { have[key] = { status: "left out" }; run.offTopic++; } return; }   // a later ad of theirs may still be about it
+      if (run.queue.length >= run.max) { run.overflow = true; return; }   // (a batch may run past BATCH by the rest of a screenful, the run never past max)
+      a = have[key] = { key: key, page: c.page, pageUrl: c.pageUrl, pageId: c.pageId, libIds: [c.libId], landing: c.landing.slice(),
+        caption: c.caption, adText: c.adText, started: c.started, status: "pending" };
+      run.queue.push(a); added++;
     });
-    var fresh = order.filter(function (k) {
-      var p = byKey[k].pageUrl && "page:" + byKey[k].pageUrl.toLowerCase();
-      return !(run.skipSeen && p && seen[p]) && (!run.onlyRelevant || byKey[k].relevant);
-    });
-    await log("Ad Library: " + order.length + " advertisers found (" + fresh.length + " new" + (run.onlyRelevant ? " and about \u201c" + run.keyword + "\u201d" : "") + "), " + res.cards.length + " ads read");
-    if (fresh.length >= run.max) break;
-    still = added || res.height > lastHeight ? 0 : still + 1;
+    total = res.total;
+    still = res.cards.length || res.height > lastHeight ? 0 : still + 1;
     lastHeight = res.height;
-    if (still >= 3) break;                        // the end of the results
+    await log("Ad Library: " + total + " ads read, " + run.queue.length + " of " + run.max + " advertisers found" +
+      (still ? ". No new ads, waiting for more (" + still + " of 6; keep the Ad Library tab in front)" : ""));
+    if (still >= 6) { run.libraryEnded = true; break; }   // a minute with nothing new: the end of the results
   }
-  var skipped = 0, offTopic = 0;
-  run.queue = order.map(function (k) { return byKey[k]; }).filter(function (a) {
-    var p = a.pageUrl && "page:" + a.pageUrl.toLowerCase();
-    if (run.skipSeen && p && seen[p]) { skipped++; return false; }
-    if (run.onlyRelevant && !a.relevant) { offTopic++; return false; }
-    return true;
-  }).slice(0, run.max);
+  if (run.libraryEnded)
+    await log("The Ad Library showed no more ads after " + total + " (" + run.queue.length + " of the " + run.max + " wanted)" +
+      (run.skipped ? ", " + run.skipped + " found in earlier runs skipped" : "") +
+      (run.offTopic ? ", " + run.offTopic + " whose ads aren't about “" + run.keyword + "” left out" : ""));
+  else if (added) await log(added + " more advertisers to look up");
   run.status = "visiting";
-  run.done = 0;
-  await log(run.queue.length + " advertisers to look up" + (skipped ? ", " + skipped + " found in earlier runs skipped" : "") +
-    (offTopic ? ", " + offTopic + " whose ads aren't about \u201c" + run.keyword + "\u201d left out" : ""));
 }
 
 async function visitAll() {
   for (var i = 0; i < run.queue.length; i++) {
     var item = run.queue[i];
     if (item.status !== "pending") continue;
-    if (stopAsked) { run.status = "stopped"; await log("Stopped. Press Resume to carry on."); return; }
+    if (stopAsked) return;
     run.current = item.page;
     var r;
     try {
@@ -473,10 +517,14 @@ async function visitAll() {
     results.push(r);
     await store({ results: results, seen: seen });
     item.status = r.duplicate_of ? "duplicate" : "done";
+    ["libIds", "landing", "caption", "adText", "started"].forEach(function (k) { delete item[k]; });   // in the results now; keeps the saved run small
     run.done = run.queue.filter(function (x) { return x.status !== "pending"; }).length;
     await log(item.page + ": " + (r.duplicate_of ? "duplicate of " + r.duplicate_of : [r.email || "no email", r.phone || "no phone", r.maps_status].join(" · ")));
-    if (i < run.queue.length - 1) await sleep((run.delay + Math.random() * run.delay) * 1000);   // a person's pace
+    await sleep((run.delay + Math.random() * run.delay) * 1000);   // a person's pace
   }
+}
+
+async function finish() {
   run.status = "done";
   run.current = "";
   var all = (await load("results")) || [];
@@ -489,9 +537,16 @@ async function loop() {
   running = true; stopAsked = false;
   keepAlive = setInterval(function () { chrome.runtime.getPlatformInfo(function () {}); }, 20000);   // keep the worker awake
   try {
-    if (run.status === "collecting") await collect();
-    if (run.status === "visiting" && !stopAsked) await visitAll();
-    else if (stopAsked) { run.status = run.queue && run.queue.length ? "stopped" : "idle"; await log("Stopped."); }
+    while (!stopAsked) {
+      if (run.status === "collecting") await collect();
+      if (stopAsked) break;
+      run.status = "visiting";
+      await visitAll();
+      if (run.status === "paused" || stopAsked) break;
+      if (run.libraryEnded || run.queue.length >= run.max) { await finish(); break; }
+      run.status = "collecting";                  // the next batch
+    }
+    if (stopAsked) { run.status = "stopped"; await log("Stopped. Press Resume to carry on."); }
   } catch (e) {
     run.status = "error";
     await log(String(e && e.message || e));
@@ -507,7 +562,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     if (msg.type === "start") {
       if (running) return reply({ ok: false, error: "A run is already going" });
       var o = Object.assign({}, DEFAULTS, msg.options || {});
-      o.max = Math.max(1, Math.min(500, parseInt(o.max, 10) || 30));
+      o.max = Math.max(1, Math.min(MAX, parseInt(o.max, 10) || 30));
       o.delay = Math.max(1, Math.min(30, parseFloat(o.delay) || 3));
       run = Object.assign(o, { id: "r" + Date.now(), status: "collecting", started_at: Date.now(), queue: [], done: 0, log: [], message: "" });
       await save();
@@ -516,8 +571,11 @@ chrome.runtime.onMessage.addListener(function (msg, sender, reply) {
     } else if (msg.type === "resume") {
       run = run || (await load("run"));
       if (!run || running) return reply({ ok: false });
+      var mx = parseInt(msg.max, 10);                // the number in the popup now (a run can be made bigger)
+      if (mx) run.max = Math.max(1, Math.min(MAX, mx));
+      (run.queue || []).forEach(function (x) { if (x.status === "error") { x.status = "pending"; delete x.error; } });   // try the ones that failed again
       if (run.status !== "collecting") run.status = "visiting";
-      await save();
+      await log("Resumed: " + run.queue.filter(function (x) { return x.status !== "pending"; }).length + " already looked up are kept, carrying on to " + run.max);
       loop();
       reply({ ok: true });
     } else if (msg.type === "stop") {

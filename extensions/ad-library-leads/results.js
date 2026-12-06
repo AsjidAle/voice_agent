@@ -31,9 +31,9 @@ function fillRuns() {
 }
 
 function draw() {
-  var rows = visible(), body = $("rows");
+  var rows = visible(), body = $("rows"), SHOW = 1000;
   body.innerHTML = "";
-  rows.forEach(function (r) {
+  rows.slice(-SHOW).reverse().forEach(function (r) {        // the newest first; a long run's table stays quick (exports have every row)
     var verified = /^Verified/.test(r.maps_status || "");
     body.appendChild(el("tr", { class: r.duplicate_of ? "dup" : "" }, [
       el("td", {}, [el("b", { text: r.business || "?" }), r.facebook_page ? el("div", {}, [link(r.facebook_page, "Facebook page")]) : ""]),
@@ -51,7 +51,8 @@ function draw() {
   });
   var shown = visible().filter(function (r) { return !r.duplicate_of; });
   $("counts").textContent = shown.length + " businesses · " + shown.filter(function (r) { return r.email; }).length + " with an email · " +
-    shown.filter(function (r) { return /^Verified/.test(r.maps_status || ""); }).length + " verified on Google Maps";
+    shown.filter(function (r) { return /^Verified/.test(r.maps_status || ""); }).length + " verified on Google Maps" +
+    (rows.length > SHOW ? " · the table shows the newest " + SHOW + " (exports have all " + rows.length + ")" : "");
 }
 
 function download(name, text) {
@@ -93,8 +94,9 @@ function refresh() {
     fillRuns(); draw(); showLog(r.run);
   });
 }
+var later = null;
 chrome.storage.onChanged.addListener(function (c) {
-  if (c.results) refresh();
+  if (c.results) { if (!later) later = setTimeout(function () { later = null; refresh(); }, all.length > 2000 ? 10000 : 1500); }
   else if (c.run) showLog(c.run.newValue);
 });
 refresh();
