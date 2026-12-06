@@ -808,9 +808,51 @@ _COLS = {"email": ("email", "e-mail", "email address", "mail"), "name": ("name",
          "lead_source": ("lead_source", "lead source", "found on", "found via", "came from")}
 
 
-def import_csv(text, add_tags=None, status=None, lead_source=None):
+# Free mailbox providers: their domain says nothing about which business it is
+FREE_MAIL = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "ymail.com", "hotmail.com", "hotmail.co.uk",
+             "outlook.com", "live.com", "live.co.uk", "msn.com", "aol.com", "icloud.com", "me.com", "mac.com",
+             "comcast.net", "att.net", "sbcglobal.net", "verizon.net", "bellsouth.net", "cox.net", "charter.net",
+             "btinternet.com", "sky.com", "talktalk.net", "virginmedia.com", "protonmail.com", "proton.me", "gmx.com",
+             "mail.com", "zoho.com"}
+# Not a business's own website (a page on a platform many businesses share)
+_SHARED_SITES = {"facebook.com", "m.facebook.com", "fb.com", "fb.me", "instagram.com", "google.com", "maps.google.com",
+                 "goo.gl", "g.page", "linktr.ee", "yelp.com", "nextdoor.com", "wa.me", "x.com", "twitter.com",
+                 "linkedin.com", "youtube.com", "tiktok.com", "angi.com", "homeadvisor.com", "thumbtack.com",
+                 "checkatrade.com", "bark.com", "business.site", "sites.google.com"}
+
+
+def site_key(url):
+    """'https://www.ApexRoofing.com/contact?x=1' -> 'apexroofing.com' (None for a shared platform's page)."""
+    host = re.sub(r"^[a-z][a-z0-9+.-]*://", "", str(url or "").strip().lower()).split("/")[0].split("?")[0].split(":")[0]
+    host = host[4:] if host.startswith("www.") else host
+    return host if "." in host and host not in _SHARED_SITES else None
+
+
+def phone_key(phone):
+    """The last 10 digits: (214) 555-0199, +1 214-555-0199 and 2145550199 are the same phone (and 020 7946 0000 /
+    +44 20 7946 0000)."""
+    d = re.sub(r"\D", "", str(phone or ""))
+    return d[-10:] if len(d) >= 10 else None
+
+
+def business_keys(email=None, website=None, phone=None):
+    """What says two contacts are the same business: its website (or the domain of a business email address, e.g.
+    info@apexroofing.com), or its phone. -> {("website", "apexroofing.com"), ("phone", "2145550199")}"""
+    keys = set()
+    for s in (site_key(website), site_key((norm_email(email) or "").partition("@")[2])):
+        if s and s not in FREE_MAIL:
+            keys.add(("website", s))
+    p = phone_key(phone)
+    if p:
+        keys.add(("phone", p))
+    return keys
+
+
+def import_csv(text, add_tags=None, status=None, lead_source=None, skip_duplicates=True):
     """CSV with a header row (columns in any order: email, name, business, phone, details, tags, notes, website, city, market, ad_source, ad_url, ad_offer, stage),
-    or without one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |."""
+    or without one: email, name, business, tags, phone, details. Tags inside a cell are separated by ; or |.
+    The same email updates that contact. skip_duplicates: a new email for a business that's already here (the same
+    website, business email domain or phone, in the list or earlier in this file) is skipped and reported."""
     import csv
     import io
     rows = [r for r in csv.reader(io.StringIO(str(text or "")[:3_000_000])) if r and "".join(r).strip()]
@@ -823,7 +865,12 @@ def import_csv(text, add_tags=None, status=None, lead_source=None):
         if found["email"] is not None:
             cols = {k: v for k, v in found.items() if v is not None}
             rows = rows[1:]
-    added, updated, bad = 0, 0, []
+    known = {}       # business key -> the contact's email
+    if skip_duplicates:
+        for c in contacts.find({}, {"website": 1, "phone": 1}):
+            for k in business_keys(c["_id"], c.get("website"), c.get("phone")):
+                known.setdefault(k, c["_id"])
+    added, updated, bad, dups = 0, 0, [], []
     for r in rows:
         def col(k):
             i = cols.get(k)
@@ -833,6 +880,12 @@ def import_csv(text, add_tags=None, status=None, lead_source=None):
             bad.append(col("email")[:80] or ",".join(r)[:80])
             continue
         existed = contacts.find_one({"_id": email})
+        keys = business_keys(email, col("website"), col("phone")) if skip_duplicates else set()
+        if keys and not existed:
+            same = next(((k, known[k]) for k in sorted(keys) if known.get(k) and known[k] != email), None)
+            if same:
+                dups.append({"email": email, "business": col("business")[:80], "same_as": same[1], "by": same[0][0]})
+                continue
         tags = _tags(col("tags")) + _tags(add_tags)
         if existed:
             tags = sorted(set(tags) | set(existed.get("tags") or []))
@@ -852,8 +905,11 @@ def import_csv(text, add_tags=None, status=None, lead_source=None):
                         "default_status": status}, source="import")
         updated += bool(existed)
         added += not existed
+        for k in keys:
+            known.setdefault(k, email)
     check_pending_later()      # can each address receive mail? (in the background)
-    return {"added": added, "updated": updated, "invalid": bad[:50], "invalid_count": len(bad)}
+    return {"added": added, "updated": updated, "invalid": bad[:50], "invalid_count": len(bad),
+            "duplicates": dups[:50], "duplicate_count": len(dups)}
 
 
 def audience_query(audience):

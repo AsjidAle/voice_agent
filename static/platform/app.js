@@ -3625,13 +3625,18 @@
       var extra = input("text", "", { placeholder: "e.g. meta-nov-2026" });
       var impStatus = "prospect", impSrc = sourcePicker("", "Not set (or use a lead_source column)");
       var impSeg = emSeg([["prospect", "Prospects (I found them)"], ["subscribed", "Opted in (they asked)"]], "prospect", function (v) { impStatus = v; });
-      var file = h("input", { type: "file", accept: ".csv,text/csv,text/plain", onchange: function () { var f = file.files[0]; if (f) f.text().then(function (x) { ta.value = x; }); } });
-      dialog("Import prospective roofers", [h("p.small.muted", "Paste CSV rows or choose a CSV file. Supported columns (any order): email, name, business, phone, website, city, market (US/UK), ad_source, ad_offer, ad_url, stage, lead_source, tags, details, notes. Existing contacts are updated."),
+      var file = h("input", { type: "file", accept: ".csv,text/csv,text/plain", onchange: function () { var f = file.files[0]; if (f) f.text().then(function (x) { ta.value = x.replace(/^\ufeff/, ""); }); } });
+      var skipDup = true;
+      dialog("Import prospective roofers", [h("p.small.muted", "Paste CSV rows or choose a CSV file (the Lead Finder extension's \"For Reyoz\" file works as it is). Supported columns (any order): email, name, business, phone, website, city, market (US/UK), ad_source, ad_offer, ad_url, stage, lead_source, tags, details, notes. Existing contacts are updated."),
         file, ta, h("div.grid2", h("div.field", h("label", null, "These contacts are"), impSeg), h("div.field", h("label", null, "Where you found them"), impSrc.el)),
+        switchEl("Skip a business that's already here under another email (same website, email domain or phone)", true, function (e) { skipDup = e.target.checked; }),
         h("p.small.muted", "Every address is checked in the background after the import (can it receive email?). Campaigns skip invalid ones."),
         field("Add these tags to everyone", extra)], [["Cancel", "", function (c) { c(); }], ["Import", "primary", function (close, btn) {
-          busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value, status: impStatus, lead_source: impSrc.value() }).then(function (r) {
-            close(); toast(r.added + " added, " + r.updated + " updated" + (r.invalid_count ? ", " + r.invalid_count + " skipped" : "")); tagSel.dataset.loaded = ""; load();
+          busy(btn, api("POST", EM + "/contacts/import", { csv: ta.value, tags: extra.value, status: impStatus, lead_source: impSrc.value(), skip_duplicates: skipDup }).then(function (r) {
+            close(); toast(r.added + " added, " + r.updated + " updated" + (r.duplicate_count ? ", " + r.duplicate_count + " duplicates skipped" : "") + (r.invalid_count ? ", " + r.invalid_count + " without a valid email skipped" : "")); tagSel.dataset.loaded = ""; load();
+            if (r.duplicate_count) dialog("Duplicates skipped", [h("p.small.muted", "These businesses are already in your contacts under another email, so they weren't added again."),
+              h("ul", r.duplicates.map(function (d) { return h("li", null, (d.business ? d.business + " · " : "") + d.email + " → same " + (d.by === "phone" ? "phone" : "website") + " as " + d.same_as); })),
+              r.duplicate_count > r.duplicates.length ? h("p.small.muted", "and " + (r.duplicate_count - r.duplicates.length) + " more") : null], [["OK", "primary", function (c) { c(); }]]);
           }));
         }]]);
     } }, "Import CSV");

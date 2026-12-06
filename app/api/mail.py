@@ -219,10 +219,12 @@ def import_contacts(body: dict[str, Any] = Body(...), user=Depends(platform_admi
     try:
         r = mailer.import_csv(body.get("csv"), body.get("tags"),
                               status=body.get("status") if body.get("status") in mailer.EMAILABLE else "prospect",
-                              lead_source=(str(body.get("lead_source") or "").strip()[:40] or None))
+                              lead_source=(str(body.get("lead_source") or "").strip()[:40] or None),
+                              skip_duplicates=body.get("skip_duplicates", True) is not False)
     except mailer.MailError as e:
         _err(e)
-    audit(user, "mail.contacts.import", "contacts", {"added": r["added"], "updated": r["updated"]})
+    audit(user, "mail.contacts.import", "contacts", {"added": r["added"], "updated": r["updated"],
+                                                     "duplicates": r["duplicate_count"]})
     return r
 
 

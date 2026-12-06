@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Lead Finder results</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="page">
+  <header class="row">
+    <h1>Lead Finder results</h1>
+    <span class="grow"></span>
+    <button id="exportReyoz" class="primary">Export for Reyoz</button>
+    <button id="exportAll">Export everything</button>
+  </header>
+  <p class="muted">
+    <b>Export for Reyoz</b>: businesses with an email, duplicates left out, in the columns Reyoz reads. Import it in
+    Platform admin → Email → Contacts → Import CSV. Reyoz also skips any business it already has (same website, email
+    domain or phone). <b>Export everything</b>: every business found, with or without an email, and the Google Maps check.
+  </p>
+  <div class="row filters">
+    <select id="runFilter"></select>
+    <label class="check"><input id="emailOnly" type="checkbox"> With an email only</label>
+    <label class="check"><input id="showDup" type="checkbox"> Show duplicates</label>
+    <span id="counts" class="muted"></span>
+    <span class="grow"></span>
+    <button id="clear">Clear results</button>
+    <button id="forget">Forget earlier runs</button>
+  </div>
+  <div id="log" class="log"></div>
+  <table>
+    <thead><tr><th>Business</th><th>Email</th><th>Phone</th><th>Website</th><th>City</th><th>Google Maps</th><th>Ads</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <script src="shared.js"></script>
+  <script src="results.js"></script>
+</body>
+</html>
