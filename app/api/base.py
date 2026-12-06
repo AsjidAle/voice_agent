@@ -139,8 +139,21 @@ def _readable(err):
     return field, err.get("msg") or "Invalid value"
 
 
+_NOT_PAGES = ("/api", "/media", "/widget", "/voice", "/twilio", "/ws", "/app/", "/site/", "/demo/", "/platform/", "/admin/")
+
+
+def _wants_page(request: Request, exc) -> bool:
+    """A browser or crawler asking for a page that isn't there: they get the site's 404 page, not a line of JSON."""
+    return (exc.status_code == 404 and request.method in ("GET", "HEAD")
+            and not request.url.path.startswith(_NOT_PAGES)
+            and "text/html" in (request.headers.get("accept") or ""))
+
+
 async def _http_error(request: Request, exc: StarletteHTTPException):
     if not enveloped(request.url.path):
+        if _wants_page(request, exc):
+            from .guides import not_found_page
+            return not_found_page()
         return await http_exception_handler(request, exc)
     detail = exc.detail
     errors = getattr(exc, "errors", None)

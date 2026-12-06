@@ -65,14 +65,76 @@ def _t(text, v):
     return text.replace("{brand}", v["brand"])
 
 
+# ---------- live prices for the articles: never typed into the words, so they can't go out of date ----------
+
+def _plans():
+    """-> {"usd": [...], "gbp": [...]} listed plans from the landing snapshot (no database query per view)."""
+    from .. import site_snapshot
+    return {cur: site_snapshot.plans_for(cur)[0] for cur in ("usd", "gbp")}
+
+
+def _priced(plans):
+    return [p for p in plans if not p.get("contact_sales") and (p.get("price") or {}).get("month")]
+
+
+def _plans_table():
+    from .landing import _money
+    ps = _plans()
+    usd, gbp = _priced(ps["usd"]), {p["id"]: p for p in _priced(ps["gbp"])}
+    if not usd:
+        return '<p>See the current prices in our <a href="/#pricing">pricing section</a>.</p>'
+    rows = []
+    for p in usd:
+        lim = p.get("limits") or {}
+        incl = [f"{lim['messages_per_month']:,} messages a month" if lim.get("messages_per_month") else "",
+                f"{lim['call_minutes_per_month']:,} call minutes a month" if lim.get("call_minutes_per_month") else ""]
+        uk = gbp.get(p["id"])
+        rows.append(f"<tr><td>{e(p['name'])}</td><td>{_money(p['price']['month'], 'usd')} a month</td>"
+                    f"<td>{_money(uk['price']['month'], 'gbp') + ' a month' if uk else '–'}</td>"
+                    f"<td>{e(p.get('tagline') or '')}{(' (' + ', '.join(x for x in incl if x) + ')') if any(incl) else ''}</td></tr>")
+    if any(p.get("contact_sales") for p in ps["usd"]):
+        rows.append("<tr><td>Enterprise</td><td>Priced around your branches</td><td>Priced around your branches</td>"
+                    "<td>Several locations, custom limits, invoicing</td></tr>")
+    return ('<table class="cmp"><thead><tr><th>Plan</th><th>US</th><th>UK</th><th>What it\'s for</th></tr></thead>'
+            f'<tbody>{"".join(rows)}</tbody></table><p class="meta">Prices exclude sales tax and VAT. Current prices are '
+            'always on our <a href="/#pricing">pricing section</a>.</p>')
+
+
+def _price_from():
+    from .landing import _money
+    ps = _plans()
+    usd, gbp = _priced(ps["usd"]), _priced(ps["gbp"])
+    if not usd:
+        return 'a fixed monthly price (see <a href="/#pricing">pricing</a>)'
+    lo = min(p["price"]["month"] for p in usd)
+    uk = f" (£ prices in the UK, from {_money(min(p['price']['month'] for p in gbp), 'gbp')})" if gbp else ""
+    return f"from {_money(lo, 'usd')} a month{uk}"
+
+
+def _body(text, v):
+    """An article's words with {brand} and, only where used, the live prices and the first-month offer."""
+    out = _t(text, v)
+    if "{plans_table}" in out:
+        out = out.replace("{plans_table}", _plans_table())
+    if "{price_from}" in out:
+        out = out.replace("{price_from}", _price_from())
+    if "{intro}" in out:
+        from ..billing import plans as P
+        out = out.replace("{intro}", str(P.INTRO_OFFER.get("value") or 30))
+    return out
+
+
 def _nav_links():
     return ('<a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a>'
             '<a href="/#pricing">Pricing</a>')
 
 
-def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False):
+def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
+           status=200):
     v = _v()
     url = f"{v['app']}{path}"
+    head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
+                  if status == 200 else '<meta name="robots" content="noindex">')
     full = title if v["brand"] in title else f"{title} | {v['brand']}"
     ld = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": f"{v['app']}{u}"} for i, (n, u) in enumerate(crumbs)]}]
@@ -87,8 +149,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{e(full)}</title>
 <meta name="description" content="{e(description)}">
-<link rel="canonical" href="{e(url)}">
-<meta name="robots" content="index, follow, max-image-preview:large">
+{head_index}
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="{e(v['brand'])}">
 <meta property="og:title" content="{e(full)}">
@@ -127,7 +188,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 </footer>
 {site_widget()}
 </body>
-</html>""")
+</html>""", status_code=status)
 
 
 def _cta(v):
@@ -142,11 +203,38 @@ def _cards(items):
     return f'<div class="{cls}">' + "".join(f'<a href="{u}"><b>{e(t)}</b><span>{e(d)}</span></a>' for u, t, d in items) + "</div>"
 
 
-def _related(v, exclude=None):
-    items = [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["title"], _t(sc.INDUSTRIES[s]["kicker"], v))
-             for s in sc.INDUSTRY_ORDER if s != exclude][:3]
-    items.append((f"/compare/{sc.COMPARE_ORDER[0]}", sc.COMPARE[sc.COMPARE_ORDER[0]]["short"], "An honest comparison"))
+def _card(ref, v):
+    """'blog/<slug>', 'compare/<slug>' or 'industry/<slug>' -> (url, title, description) for a card."""
+    kind, slug = ref.split("/", 1)
+    if kind == "blog":
+        p = sc.POSTS[slug]
+        return f"/blog/{slug}", p["title"], _t(p["description"], v)
+    if kind == "compare":
+        p = sc.COMPARE[slug]
+        return f"/compare/{slug}", p["title"], _t(p["description"], v)
+    p = sc.INDUSTRIES[slug]
+    return f"/ai-receptionist-for-{slug}", p["title"], _t(p["kicker"], v)
+
+
+def _related(v, exclude=None, refs=None):
+    """Up to 4 cards: the page's own related articles first, then industries and a comparison to fill the row."""
+    items = [_card(r, v) for r in (refs or [])][:4]
+    fill = [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["title"], _t(sc.INDUSTRIES[s]["kicker"], v))
+            for s in sc.INDUSTRY_ORDER if s != exclude]
+    fill.append((f"/compare/{sc.COMPARE_ORDER[0]}", sc.COMPARE[sc.COMPARE_ORDER[0]]["short"], "An honest comparison"))
+    for it in fill:
+        if len(items) >= 4:
+            break
+        if all(it[0] != x[0] for x in items):
+            items.append(it)
     return f'<section class="related"><h2>Keep reading</h2>{_cards(items)}</section>'
+
+
+def _guides_for(v, refs):
+    """Industry pages: the articles written for that trade (a short list of links under the FAQ)."""
+    if not refs:
+        return ""
+    return f'<h2>Guides for you</h2>{_cards([_card(r, v) for r in refs])}'
 
 
 # ---------- industries ----------
@@ -183,13 +271,15 @@ def industry(slug: str):
 <h2>Urgent jobs reach you straight away</h2><p>{e(_t(p['urgent'], v))}</p>
 <h2>Live in about ten minutes</h2><ol class="steps">{steps}</ol>
 <h2>Questions {e(plural)} ask us</h2>{faq}
+{_guides_for(v, p.get("guides"))}
 </article>{_cta(v)}{_related(v, slug)}"""
     ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
           {"@context": "https://schema.org", "@type": "Service", "name": p["title"], "serviceType": "AI receptionist",
            "provider": {"@type": "Organization", "name": v["brand"], "url": v["site"]}, "areaServed": ["GB", "US"],
            "description": _t(p["description"], v), "url": f"{v['app']}/ai-receptionist-for-{slug}"}]
-    return layout(f"/ai-receptionist-for-{slug}", f"{p['title']} · 24/7 answering | {v['brand']}",
+    suffix = " · 24/7 answering" if len(p["title"]) <= 36 else ""     # long names: keep the tab title short enough to show in full
+    return layout(f"/ai-receptionist-for-{slug}", f"{p['title']}{suffix} | {v['brand']}",
                   _t(p["description"], v), _t(p["kicker"], v), p["title"], _t(p["lead"], v), body,
                   [("Home", "/"), ("Industries", "/industries"), (p["name"], f"/ai-receptionist-for-{slug}")], ld, p["updated"], reading=True)
 
@@ -208,14 +298,14 @@ def compare(slug: str):
 <p class="lead">{e(_t(p['lead'], v))}</p>
 <h2>At a glance</h2>
 <table class="cmp"><thead><tr><th></th><th>{e(left)}</th><th>{e(right.capitalize())}</th></tr></thead><tbody>{rows}</tbody></table>
-{_t(p['body'], v)}
-</article>{_cta(v)}{_related(v)}"""
+{_body(p['body'], v)}
+</article>{_cta(v)}{_related(v, refs=p.get("related"))}"""
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "description": _t(p["description"], v),
-           "dateModified": p["updated"].isoformat(), "datePublished": p["updated"].isoformat(),
+           "dateModified": p["updated"].isoformat(), "datePublished": p.get("published", p["updated"]).isoformat(),
            "author": {"@type": "Organization", "name": v["brand"]},
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "mainEntityOfPage": f"{v['app']}/compare/{slug}"}]
-    return layout(f"/compare/{slug}", p["title"], _t(p["description"], v), "Compare", p["title"], None, body,
+    return layout(f"/compare/{slug}", p.get("seo_title", p["title"]), _t(p["description"], v), "Compare", p["title"], None, body,
                   [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article", reading=True)
 
 
@@ -224,12 +314,28 @@ def compare(slug: str):
 @router.get("/blog", response_class=HTMLResponse, include_in_schema=False)
 def blog():
     v = _v()
-    items = [(f"/blog/{s}", sc.POSTS[s]["title"], _t(sc.POSTS[s]["description"], v)) for s in sc.POST_ORDER]
-    items += [(f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v)) for s in sc.COMPARE_ORDER]
-    body = f'<article><p class="lead">Practical guides for busy local businesses: answering every enquiry, winning more jobs and getting time back.</p>{_cards(items)}</article>{_cta(v)}'
+    sections = []
+    for key, heading in sc.TOPICS:
+        items = [(f"/blog/{s}", sc.POSTS[s]["title"], _t(sc.POSTS[s]["description"], v))
+                 for s in sc.POST_ORDER if sc.POSTS[s].get("topic", "leads") == key]
+        if items:
+            sections.append(f"<h2>{e(heading)}</h2>{_cards(items)}")
+    cmp = [(f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v)) for s in sc.COMPARE_ORDER]
+    sections.append(f"<h2>Comparisons</h2>{_cards(cmp)}")
+    body = (f'<article><p class="lead">Practical guides for busy local businesses: answering every enquiry, winning more jobs '
+            f'and getting time back.</p>{"".join(sections)}</article>{_cta(v)}')
     return layout("/blog", f"Blog: guides for busy local businesses | {v['brand']}",
-                  "Practical guides on missed calls, after-hours enquiries, website chat and turning visitors into booked jobs.",
-                  "Blog", "Guides for busy local businesses", None, body, [("Home", "/"), ("Blog", "/blog")], updated=sc.HOME_UPDATED)
+                  "Practical guides on AI receptionists, missed calls, after-hours enquiries, website chat, what it costs and "
+                  "winning more jobs, for roofers, plumbers, HVAC, dental practices and salons.",
+                  "Blog", "Guides for busy local businesses", None, body, [("Home", "/"), ("Blog", "/blog")], updated=_blog_updated())
+
+
+def _post_updated(p):
+    return p.get("updated") or p["date"]
+
+
+def _blog_updated():
+    return max([_post_updated(sc.POSTS[s]) for s in sc.POST_ORDER] + [sc.COMPARE[s]["updated"] for s in sc.COMPARE_ORDER])
 
 
 @router.get("/blog/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -238,14 +344,25 @@ def post(slug: str):
     if not p:
         raise HTTPException(404, "Not found")
     v = _v()
-    body = f"<article>{_t(p['body'], v)}</article>{_cta(v)}{_related(v)}"
+    body = f"<article>{_body(p['body'], v)}</article>{_cta(v)}{_related(v, refs=p.get('related'))}"
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
-           "datePublished": p["date"].isoformat(), "dateModified": p["date"].isoformat(),
-           "author": {"@type": "Organization", "name": v["brand"]},
+           "datePublished": p["date"].isoformat(), "dateModified": _post_updated(p).isoformat(),
+           "author": {"@type": "Organization", "name": v["brand"], "url": v["site"]},
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "image": f"{v['app']}/site/og.png", "mainEntityOfPage": f"{v['app']}/blog/{slug}"}]
-    return layout(f"/blog/{slug}", p["title"], _t(p["description"], v), "Blog", p["title"], None, body,
-                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, p["date"], "article", reading=True)
+    return layout(f"/blog/{slug}", p.get("seo_title", p["title"]), _t(p["description"], v), "Blog", p["title"], None, body,
+                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, _post_updated(p), "article", reading=True)
+
+
+def not_found_page():
+    """The 404 for a page address (not the API): a real page with a way on, instead of a line of JSON."""
+    v = _v()
+    items = [_card(f"blog/{s}", v) for s in sc.POST_ORDER[:3]]
+    items.append(("/industries", "AI receptionist by industry", "See what it handles for your trade"))
+    body = (f'<article><p class="lead">That page doesn\'t exist, or it has moved. Try the <a href="/">home page</a>, the '
+            f'<a href="/blog">blog</a> or one of these.</p>{_cards(items)}</article>')
+    return layout("/404", f"Page not found | {v['brand']}", "This page doesn't exist.", "404", "Page not found", None, body,
+                  [("Home", "/"), ("Page not found", "/404")], status=404)
 
 
 def all_urls():
@@ -253,6 +370,6 @@ def all_urls():
     out = [("/industries", sc.HOME_UPDATED, "monthly", "0.8")]
     out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "0.9") for s in sc.INDUSTRY_ORDER]
     out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.7") for s in sc.COMPARE_ORDER]
-    out += [("/blog", max(sc.POSTS[s]["date"] for s in sc.POST_ORDER), "weekly", "0.7")]
-    out += [(f"/blog/{s}", sc.POSTS[s]["date"], "monthly", "0.6") for s in sc.POST_ORDER]
+    out += [("/blog", _blog_updated(), "weekly", "0.7")]
+    out += [(f"/blog/{s}", _post_updated(sc.POSTS[s]), "monthly", "0.6") for s in sc.POST_ORDER]
     return out
