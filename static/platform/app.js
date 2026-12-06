@@ -3574,15 +3574,29 @@
 
   function emContacts(box, o) {
     clear(box);
-    var q = "", tag = "", status = "", stage = "", market = "", source = "", check = "", list = h("div", skTable(7));
-    function load() {
-      api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status + "&stage=" + stage + "&market=" + market + "&source=" + encodeURIComponent(source) + "&check=" + check).then(function (d) {
+    var q = "", tag = "", status = "", stage = "", market = "", source = "", check = "", page = 0, PER = 100, list = h("div", skTable(7));
+    /** first: a filter or search changed, so start again from page 1 (a save or an import keeps the page you're on) */
+    function load(first) {
+      if (first === true) page = 0;
+      return api("GET", EM + "/contacts?q=" + encodeURIComponent(q) + "&tag=" + encodeURIComponent(tag) + "&status=" + status + "&stage=" + stage + "&market=" + market + "&source=" + encodeURIComponent(source) + "&check=" + check + "&page=" + page).then(function (d) {
+        var pages = Math.max(1, Math.ceil(d.total / PER));
+        if (d.total && page >= pages) { page = pages - 1; return load(); }   // the last page emptied (e.g. after a filter or delete)
         clear(list);
         if (!srcSel.dataset.loaded) fillSources(d.sources_used);
         checkBtn.hidden = !d.unchecked; checkBtn.textContent = "Check " + d.unchecked + " email" + (d.unchecked === 1 ? "" : "s");
         if (!tagSel.dataset.loaded) fillTags(d.tags);
         if (!d.total) return list.appendChild(emptyState("users", "No contacts", "Add people one by one, or import a list from a spreadsheet."));
-        list.appendChild(h("p.small.muted", d.total + " contact" + (d.total === 1 ? "" : "s") + (d.total > 100 ? " (showing the latest 100)" : "")));
+        var from = page * PER + 1, to = from + d.contacts.length - 1;
+        function go(label, to_, off) {
+          return h("button.btn.sm", { type: "button", disabled: off, onclick: function (e) {
+            e.currentTarget.disabled = true; page = to_;
+            load().then(function () { list.scrollIntoView({ block: "start" }); });
+          } }, label);
+        }
+        var foot = h("div.row.pf-pager", { style: "padding:12px 16px;border-top:1px solid var(--line)" },
+          h("span.small.muted", (d.total > PER ? from + "–" + to + " of " : "") + d.total + " contact" + (d.total === 1 ? "" : "s")), h("span.grow"));
+        if (pages > 1) [go("First", 0, page === 0), go("Previous", page - 1, page === 0), h("span.small", "Page " + (page + 1) + " of " + pages),
+          go("Next", page + 1, page >= pages - 1), go("Last", pages - 1, page >= pages - 1)].forEach(function (x) { foot.appendChild(x); });
         list.appendChild(h("div.card.table-card", table(["Contact", "Business & Market", "Phone", "Source & ads", "Stage", "Tags", "Status", "Last emailed"], d.contacts.map(function (c) {
           var bzEl = h("div", h("b", c.business || "—"));
           if (c.website) bzEl.appendChild(h("div.small", h("a", { href: c.website, target: "_blank", rel: "noopener" }, c.website.replace(/^https?:\/\/(www\.)?/, ""))));
@@ -3602,21 +3616,21 @@
             emPill(c.status),
             c.last_sent_at ? ago(c.last_sent_at) : "—"
           ] };
-        }), function (c) { emContactDialog(c, load); })));
+        }), function (c) { emContactDialog(c, load); }), foot));
       }).catch(fail);
     }
-    var tagSel = h("select", { "aria-label": "Tag", onchange: function () { tag = tagSel.value; load(); } }, h("option", { value: "" }, "All tags"));
+    var tagSel = h("select", { "aria-label": "Tag", onchange: function () { tag = tagSel.value; load(true); } }, h("option", { value: "" }, "All tags"));
     function fillTags(tags) { tagSel.dataset.loaded = "1"; clear(tagSel).appendChild(h("option", { value: "" }, "All tags")); tags.forEach(function (t) { tagSel.appendChild(h("option", { value: t }, t)); }); }
-    var stgSel = select([["", "All stages"], ["lead", "New Lead"], ["contacted", "Contacted"], ["demo_sent", "Demo Sent"], ["replied", "Replied"], ["booked", "Booked"], ["won", "Closed Won"], ["lost", "Lost"]], "", { onchange: function () { stage = stgSel.value; load(); } });
-    var mktSel = select([["", "All markets"], ["US", "US"], ["UK", "UK"]], "", { onchange: function () { market = mktSel.value; load(); } });
-    var stSel = select([["", "Any status"], ["prospect", "Prospect (cold)"], ["subscribed", "Opted in"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Spam report"]], "", { onchange: function () { status = stSel.value; load(); } });
-    var srcSel = h("select", { "aria-label": "Source", onchange: function () { source = srcSel.value; load(); } }, h("option", { value: "" }, "Any source"));
+    var stgSel = select([["", "All stages"], ["lead", "New Lead"], ["contacted", "Contacted"], ["demo_sent", "Demo Sent"], ["replied", "Replied"], ["booked", "Booked"], ["won", "Closed Won"], ["lost", "Lost"]], "", { onchange: function () { stage = stgSel.value; load(true); } });
+    var mktSel = select([["", "All markets"], ["US", "US"], ["UK", "UK"]], "", { onchange: function () { market = mktSel.value; load(true); } });
+    var stSel = select([["", "Any status"], ["prospect", "Prospect (cold)"], ["subscribed", "Opted in"], ["unsubscribed", "Unsubscribed"], ["bounced", "Bounced"], ["complained", "Spam report"]], "", { onchange: function () { status = stSel.value; load(true); } });
+    var srcSel = h("select", { "aria-label": "Source", onchange: function () { source = srcSel.value; load(true); } }, h("option", { value: "" }, "Any source"));
     function fillSources(used) {
       srcSel.dataset.loaded = "1"; clear(srcSel).appendChild(h("option", { value: "" }, "Any source"));
       var keys = Object.keys(LEAD_SOURCES).concat((used || []).filter(function (u) { return !LEAD_SOURCES[u]; }));
       keys.forEach(function (k) { srcSel.appendChild(h("option", { value: k }, sourceLabel(k))); });
     }
-    var ckSel = select([["", "Any email check"], ["valid", "Email OK"], ["risky", "Risky"], ["invalid", "Invalid"], ["unknown", "Not checked"]], "", { onchange: function () { check = ckSel.value; load(); } });
+    var ckSel = select([["", "Any email check"], ["valid", "Email OK"], ["risky", "Risky"], ["invalid", "Invalid"], ["unknown", "Not checked"]], "", { onchange: function () { check = ckSel.value; load(true); } });
     var checkBtn = h("button.btn", { type: "button", hidden: true, onclick: function () {
       busy(checkBtn, api("POST", EM + "/contacts/check").then(function (r) { toast("Checking " + r.checking + " addresses in the background. Refresh in a minute."); setTimeout(load, 8000); }));
     } }, "Check emails");
@@ -3640,8 +3654,8 @@
           }));
         }]]);
     } }, "Import CSV");
-    box.appendChild(h("div.row.em-filters", searchBox("Search email, name, business, city or website", emDebounce(function (v) { q = v; load(); }, 300)), stgSel, mktSel, tagSel, stSel, srcSel, ckSel, h("span.grow"), checkBtn, importBtn,
-      h("button.btn.primary", { type: "button", onclick: function () { emContactDialog(null, load); } }, icon("plus", 15), "Add contact")));
+    box.appendChild(h("div.row.em-filters", searchBox("Search email, name, business, city or website", emDebounce(function (v) { q = v; load(true); }, 300)), stgSel, mktSel, tagSel, stSel, srcSel, ckSel, h("span.grow"), checkBtn, importBtn,
+      h("button.btn.primary", { type: "button", onclick: function () { emContactDialog(null, function () { load(true); }); } }, icon("plus", 15), "Add contact")));
     box.appendChild(list);
     load();
   }
