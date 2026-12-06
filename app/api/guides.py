@@ -5,6 +5,7 @@ BreadcrumbList) and links between them, so search engines find and understand ev
 """
 import html
 import json
+import re
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
@@ -25,11 +26,45 @@ CSS = BASE_CSS + """
 .page .cards{max-width:none!important;grid-template-columns:repeat(4,minmax(0,1fr))}
 .page .cards.c3{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:1100px){.page .cards,.page .cards.c3{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* reading pages (an industry, a comparison, a post): one centred column on wide screens, heading lined up with it */
-.rd .phead .wrap,.rd .page{max-width:1120px;margin-left:auto;margin-right:auto}
-.rd .page article>*{max-width:none}
+/* no box round the words on these pages: they sit on the page, so the text gets the width (most of all on a phone) */
+.page article{padding:0;border:0;border-radius:0;background:none}
+/* reading pages (an industry, a comparison, a post): the words, and beside them a sticky "On this page" and a sign-up box */
+.rd .phead .wrap,.rd .page{max-width:1240px;margin-left:auto;margin-right:auto}
+.rd .phead h1{max-width:920px;font-size:clamp(31px,3.4vw,50px);line-height:1.1}
+.rd .phead .sub{max-width:760px}
 @media (min-width:1101px){.rd .page .cards.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:620px){.page .cards,.page .cards.c3{grid-template-columns:1fr}}
+.rdg{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:clamp(40px,5vw,80px);align-items:start}
+.rdg article{font-size:17px;line-height:1.75}
+.rd .rdg article>*{max-width:760px}
+.rdg article .lead{font-size:19.5px;line-height:1.6;color:var(--ink);margin:0 0 8px}
+.rdg article p{margin:0 0 18px}
+.rdg article h2{font-size:clamp(22px,2vw,27px);line-height:1.25;letter-spacing:-.015em;margin:52px 0 14px;scroll-margin-top:96px}
+.rdg article>h2:first-child,.rdg article>.tocm+h2{margin-top:0}
+.rdg article h3{font-size:19px;margin:30px 0 8px}
+.rdg .two{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.rdg .two .it{font-size:15.5px;line-height:1.6}
+.rdg article li{margin:8px 0}
+.rdg article ul,.rdg article ol{margin:0 0 20px}
+.rd .rdg article .cards{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px!important}
+.rside .in{position:sticky;top:96px;display:grid;gap:22px}
+.toc h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:600}
+.toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
+.toc li{margin:0}.toc a{display:block;padding:6px 14px;margin-left:-1px;border-left:2px solid transparent;color:var(--ink2);text-decoration:none;font-size:14px;line-height:1.45}
+.toc a:hover{color:#fff;border-left-color:#3b82f6}
+.sidecta{padding:20px;border-radius:16px;border:1px solid rgba(96,165,250,.3);background:radial-gradient(300px 120px at 0 0,rgba(59,130,246,.18),transparent),#0a1129}
+.sidecta b{display:block;color:#fff;font-size:16px;margin-bottom:6px}.sidecta p{margin:0 0 14px;font-size:14px;color:var(--ink2);line-height:1.55}
+.sidecta .btn{font-size:14px;padding:10px 18px}
+.rdg details.tocm{display:none;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 26px;background:rgba(255,255,255,.02)}
+.tocm ol{list-style:none;margin:10px 0 0;padding:0}.tocm li{margin:0}.tocm a{display:block;padding:7px 0;color:var(--ink2);text-decoration:none;font-size:15px;border-top:1px solid var(--line)}
+@media (max-width:1000px){.rdg{grid-template-columns:1fr}.rside{display:none}.rdg details.tocm{display:block}}
+@media (max-width:620px){.wrap{padding-left:20px;padding-right:20px}.rdg article{font-size:16.5px}.rdg article .lead{font-size:18px}
+ .rd .rdg article .cards{grid-template-columns:1fr}.rdg article h2{margin-top:42px}
+ .rd .phead{padding-top:32px}
+ .rdg .cmp thead{display:none}.rdg .cmp,.rdg .cmp tbody,.rdg .cmp tr,.rdg .cmp td{display:block;width:auto}
+ .rdg .cmp tr{padding:14px 0;border-bottom:1px solid var(--line)}.rdg .cmp td{border:0;padding:3px 0}
+ .rdg .cmp td:first-child{width:auto;font-size:16px;margin-bottom:4px}
+ .rdg .cmp td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;font-size:11.5px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--mut);font-weight:600}}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;max-width:none!important;margin:16px 0}
 .two .it{padding:20px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.02)}
 .two .it b{display:block;color:#fff;margin-bottom:6px}
@@ -130,7 +165,7 @@ def _nav_links():
 
 
 def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
-           status=200):
+           status=200, minutes=None):
     v = _v()
     url = f"{v['app']}{path}"
     head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
@@ -174,7 +209,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <p class="kicker">{e(kicker)}</p>
 <h1>{e(h1)}</h1>
 {f'<p class="sub">{e(sub)}</p>' if sub else ''}{acts}
-{f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}</p>' if updated and sub is None else ''}
+{f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}{f" · {minutes} min read" if minutes else ""}</p>' if updated and sub is None else ''}
 </div></section>
 <div class="wrap page">
 {body}
@@ -183,12 +218,24 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {(updated or sc.HOME_UPDATED).year} {e(v['entity'])}. All rights reserved.</span></div>
-<nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
 </footer>
 {site_widget()}
 </body>
 </html>""", status_code=status)
+
+
+def _faq_ld(items, v):
+    return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _body(a, v)}} for q, a in items]}
+
+
+def _faq_section(items, v, heading="Frequently asked questions"):
+    if not items:
+        return "", None
+    rows = "".join(f"<details><summary>{e(q)}</summary><p>{e(_body(a, v))}</p></details>" for q, a in items)
+    return f"<h2>{e(heading)}</h2>{rows}", _faq_ld(items, v)
 
 
 def _cta(v):
@@ -230,6 +277,57 @@ def _related(v, exclude=None, refs=None):
     return f'<section class="related"><h2>Keep reading</h2>{_cards(items)}</section>'
 
 
+def _words(html_text):
+    return len(re.sub(r"<[^>]+>", " ", html_text).split())
+
+
+def _minutes(html_text):
+    """Reading time at about 220 words a minute (shown next to the date)."""
+    return max(1, round(_words(html_text) / 220))
+
+
+def _anchor(text, used):
+    a = re.sub(r"[^a-z0-9]+", "-", html.unescape(re.sub(r"<[^>]+>", "", text)).lower()).strip("-")[:60].strip("-") or "section"
+    base, n = a, 2
+    while a in used:
+        a, n = f"{base}-{n}", n + 1
+    used.add(a)
+    return a
+
+
+def _labelled(m):
+    """A table's cells carry their column's name, so on a phone each row stacks as a small card ('US: $99 a month')."""
+    t = m.group(0)
+    heads = [re.sub(r"<[^>]+>", "", h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", t, re.S)]
+
+    def row(r):
+        i = iter(range(len(heads) or 99))
+        return re.sub(r"<td>", lambda _: (lambda k: f'<td data-label="{e(heads[k])}">' if k < len(heads) and heads[k] else "<td>")(next(i)),
+                      r.group(0))
+    return re.sub(r"<tr>.*?</tr>", row, t, flags=re.S)
+
+
+def _reading(inner, v):
+    """An article and its column: every <h2> gets an id (so search results can link straight to a section) and is listed
+    under "On this page", beside the words on a big screen and folded up above them on a phone, with a sign-up box."""
+    used, toc = set(), []
+
+    def tag(m):
+        a = _anchor(m.group(1), used)
+        toc.append((a, re.sub(r"<[^>]+>", "", m.group(1))))
+        return f'<h2 id="{a}">{m.group(1)}</h2>'
+    inner = re.sub(r"<h2>(.*?)</h2>", tag, inner, flags=re.S)
+    inner = re.sub(r'<table class="cmp">.*?</table>', _labelled, inner, flags=re.S)
+    items = "".join(f'<li><a href="#{a}">{t}</a></li>' for a, t in toc)
+    mobile = f'<details class="tocm"><summary>On this page</summary><ol>{items}</ol></details>' if len(toc) > 2 else ""
+    side = (f'<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>{items}</ol></nav>' if len(toc) > 2 else "")
+    side += (f'<div class="sidecta"><b>Never miss another enquiry</b><p>{e(v["brand"])} answers your calls and website chats from '
+             'your own prices, books the job and sends you every lead. Set it up and test it free.</p>'
+             '<a class="btn primary" href="/signup">Get started</a></div>')
+    return (f'<div class="rdg"><article>{mobile}{inner}</article>'
+            f'<aside class="rside" aria-label="On this page and sign up"><div class="in">{side}</div></aside></div>')
+
+
 def _guides_for(v, refs):
     """Industry pages: the articles written for that trade (a short list of links under the FAQ)."""
     if not refs:
@@ -264,15 +362,15 @@ def industry(slug: str):
     steps = "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in sc.STEPS)
     faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(_t(a, v))}</p></details>" for q, a in p["faq"])
     plural = p["name"].lower()
-    body = f"""<article>
+    inner = f"""
 <h2>The calls {e(plural)} miss</h2><div class="two">{missed}</div>
 <h2>What {e(v['brand'])} handles for {e(plural)}</h2><ul class="ticks">{handles}</ul>
 <h2>What it sounds like</h2><div class="convo" aria-label="Example conversation">{convo}</div>
 <h2>Urgent jobs reach you straight away</h2><p>{e(_t(p['urgent'], v))}</p>
 <h2>Live in about ten minutes</h2><ol class="steps">{steps}</ol>
 <h2>Questions {e(plural)} ask us</h2>{faq}
-{_guides_for(v, p.get("guides"))}
-</article>{_cta(v)}{_related(v, slug)}"""
+{_guides_for(v, p.get("guides"))}"""
+    body = _reading(inner, v) + _cta(v) + _related(v, slug)
     ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
           {"@context": "https://schema.org", "@type": "Service", "name": p["title"], "serviceType": "AI receptionist",
@@ -294,19 +392,53 @@ def compare(slug: str):
     v = _v()
     left, right = p["short"].split(" vs ")
     rows = "".join(f"<tr><td>{e(a)}</td><td>{e(b)}</td><td>{e(c)}</td></tr>" for a, b, c in p["rows"])
-    body = f"""<article>
+    faq_html, faq_ld = _faq_section(p.get("faq") or [], v)
+    inner = f"""
 <p class="lead">{e(_t(p['lead'], v))}</p>
 <h2>At a glance</h2>
 <table class="cmp"><thead><tr><th></th><th>{e(left)}</th><th>{e(right.capitalize())}</th></tr></thead><tbody>{rows}</tbody></table>
-{_body(p['body'], v)}
-</article>{_cta(v)}{_related(v, refs=p.get("related"))}"""
+{_body(p['body'], v)}{faq_html}"""
+    body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get("related"))
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "description": _t(p["description"], v),
            "dateModified": p["updated"].isoformat(), "datePublished": p.get("published", p["updated"]).isoformat(),
            "author": {"@type": "Organization", "name": v["brand"]},
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "mainEntityOfPage": f"{v['app']}/compare/{slug}"}]
+    if faq_ld:
+        ld.append(faq_ld)
     return layout(f"/compare/{slug}", p.get("seo_title", p["title"]), _t(p["description"], v), "Compare", p["title"], None, body,
-                  [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article", reading=True)
+                  [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article", reading=True,
+                  minutes=_minutes(inner))
+
+
+# ---------- FAQ hub ----------
+
+@router.get("/faq", response_class=HTMLResponse, include_in_schema=False)
+def faq_page():
+    """Dedicated FAQ hub structured for homeowners, trade businesses, search engines, and AI crawlers."""
+    from .landing import FAQ as HOME_FAQ
+    v = _v()
+    all_faqs = []
+    seen_q = set()
+    blocks = []
+    for heading, items in [("General questions", HOME_FAQ)] + list(getattr(sc, "SITE_FAQS", [])):
+        clean_items = []
+        for q, a in items:
+            if q.lower() not in seen_q:
+                seen_q.add(q.lower())
+                clean_items.append((q, a))
+                all_faqs.append((q, a))
+        if clean_items:
+            rows = "".join(f"<details><summary>{e(q)}</summary><p>{e(_body(a, v))}</p></details>" for q, a in clean_items)
+            blocks.append(f"<h2>{e(heading)}</h2>{rows}")
+    inner = (f'<p class="lead">Direct answers about how {e(v["brand"])} answers phone calls and website chats, quotes from '
+             f'your approved prices, forwards urgent jobs, and protects customer privacy.</p>{"".join(blocks)}')
+    body = _reading(inner, v) + _cta(v) + _related(v, refs=[f"blog/{s}" for s in sc.POST_ORDER[:4]])
+    ld = [_faq_ld(all_faqs, v)]
+    return layout("/faq", f"Frequently asked questions | {v['brand']}",
+                  f"Answers to common questions about {v['brand']}'s AI receptionist: pricing, accuracy, call forwarding, emergencies, calendar bookings, setup and data privacy.",
+                  "FAQ", f"Frequently asked questions about {v['brand']}", None, body, [("Home", "/"), ("FAQ", "/faq")],
+                  ld, sc.HOME_UPDATED, reading=True)
 
 
 # ---------- blog ----------
@@ -321,7 +453,7 @@ def blog():
         if items:
             sections.append(f"<h2>{e(heading)}</h2>{_cards(items)}")
     cmp = [(f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v)) for s in sc.COMPARE_ORDER]
-    sections.append(f"<h2>Comparisons</h2>{_cards(cmp)}")
+    sections.append(f"<h2>Comparisons &amp; FAQ</h2>{_cards(cmp + [('/faq', 'Frequently asked questions', 'Direct answers on pricing, accuracy, call forwarding, setup and GDPR privacy.')])}")
     body = (f'<article><p class="lead">Practical guides for busy local businesses: answering every enquiry, winning more jobs '
             f'and getting time back.</p>{"".join(sections)}</article>{_cta(v)}')
     return layout("/blog", f"Blog: guides for busy local businesses | {v['brand']}",
@@ -335,7 +467,7 @@ def _post_updated(p):
 
 
 def _blog_updated():
-    return max([_post_updated(sc.POSTS[s]) for s in sc.POST_ORDER] + [sc.COMPARE[s]["updated"] for s in sc.COMPARE_ORDER])
+    return max([_post_updated(sc.POSTS[s]) for s in sc.POST_ORDER] + [sc.COMPARE[s]["updated"] for s in sc.COMPARE_ORDER] + [sc.HOME_UPDATED])
 
 
 @router.get("/blog/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -344,14 +476,20 @@ def post(slug: str):
     if not p:
         raise HTTPException(404, "Not found")
     v = _v()
-    body = f"<article>{_body(p['body'], v)}</article>{_cta(v)}{_related(v, refs=p.get('related'))}"
+    faq_html, faq_ld = _faq_section(p.get("faq") or [], v)
+    inner = _body(p['body'], v) + faq_html
+    body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get('related'))
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
            "datePublished": p["date"].isoformat(), "dateModified": _post_updated(p).isoformat(),
            "author": {"@type": "Organization", "name": v["brand"], "url": v["site"]},
            "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
-           "image": f"{v['app']}/site/og.png", "mainEntityOfPage": f"{v['app']}/blog/{slug}"}]
+           "image": f"{v['app']}/site/og.png", "mainEntityOfPage": f"{v['app']}/blog/{slug}", "wordCount": _words(inner),
+           "articleSection": dict(sc.TOPICS).get(p.get("topic"), "Guides"), "inLanguage": "en"}]
+    if faq_ld:
+        ld.append(faq_ld)
     return layout(f"/blog/{slug}", p.get("seo_title", p["title"]), _t(p["description"], v), "Blog", p["title"], None, body,
-                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, _post_updated(p), "article", reading=True)
+                  [("Home", "/"), ("Blog", "/blog"), (p["title"], f"/blog/{slug}")], ld, _post_updated(p), "article", reading=True,
+                  minutes=_minutes(inner))
 
 
 def not_found_page():
@@ -367,7 +505,8 @@ def not_found_page():
 
 def all_urls():
     """[(path, lastmod date, changefreq, priority)] for the sitemap and IndexNow."""
-    out = [("/industries", sc.HOME_UPDATED, "monthly", "0.8")]
+    out = [("/industries", sc.HOME_UPDATED, "monthly", "0.8"),
+           ("/faq", sc.HOME_UPDATED, "weekly", "0.8")]
     out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "0.9") for s in sc.INDUSTRY_ORDER]
     out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.7") for s in sc.COMPARE_ORDER]
     out += [("/blog", _blog_updated(), "weekly", "0.7")]
