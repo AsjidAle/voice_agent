@@ -732,7 +732,7 @@ def _llms_text(full=False):
             for q, a in items:
                 if q.lower() not in seen:
                     seen.add(q.lower())
-                    lines.append(f"**Q: {q}**")
+                    lines.append(f"**Q: {_body(q, v)}**")
                     lines.append(f"A: {strip_html(_body(a, v))}")
                     lines.append("")
         lines += ["## Industry & Guide FAQs", ""]
@@ -740,7 +740,7 @@ def _llms_text(full=False):
             ind = sc.INDUSTRIES[s]
             lines.append(f"### {ind['name']} ({base}/ai-receptionist-for-{s})")
             for q, a in ind.get("faq") or []:
-                lines.append(f"**Q: {q}**")
+                lines.append(f"**Q: {_body(q, v)}**")
                 lines.append(f"A: {strip_html(_body(a, v))}")
                 lines.append("")
         for s in sc.COMPARE_ORDER + sc.POST_ORDER:
@@ -750,7 +750,7 @@ def _llms_text(full=False):
                 kind = "compare" if s in sc.COMPARE else "blog"
                 lines.append(f"### {src['title']} ({base}/{kind}/{s})")
                 for q, a in faqs:
-                    lines.append(f"**Q: {q}**")
+                    lines.append(f"**Q: {_body(q, v)}**")
                     lines.append(f"A: {strip_html(_body(a, v))}")
                     lines.append("")
     return "\n".join(lines) + "\n"

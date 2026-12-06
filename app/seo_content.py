@@ -24,7 +24,7 @@ INDUSTRIES = {
         "name": "Roofers", "updated": NEW, "guides": ['blog/how-roofers-get-more-leads', 'blog/answering-service-for-roofers', 'blog/roof-leak-call-script',
                                                        'blog/storm-season-playbook-roofers', 'blog/roofing-price-questions',
                                                        'blog/google-business-profile-for-roofers', 'blog/get-more-roofing-reviews',
-                                                       'blog/roofing-website-that-gets-calls'],
+                                                       'blog/roofing-website-that-gets-calls', 'blog/qualify-roofing-leads-on-the-phone'],
         "title": "AI receptionist for roofers",
         "description": "An AI receptionist and 24/7 answering service for roofing companies. {brand} answers calls and website "
                        "chats while you're up a ladder, quotes from your price list, books inspections and puts leaks through to you.",
@@ -1035,16 +1035,20 @@ season:</p>
 <li>Make sure every call and message is answered and logged with the address and the damage, so nothing is lost in the rush.</li>
 <li>If you do insurance work, say so, and explain what photos and reports you provide (see <a
 href="/blog/roofing-insurance-claim-conversations">talking to homeowners about insurance claims</a>).</li></ul>
-<p>The full plan: <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofing companies</a>.</p>
+<p>The full plan: <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofing companies</a>, and
+<a href="/blog/local-roofers-vs-storm-chasers">how local roofers win against storm chasers</a>.</p>
 <p>An AI receptionist answers every caller at the same time, takes the details, and puts the urgent ones through to you, so a
 storm night fills your calendar instead of your voicemail.</p>
 <h2>6. Follow up every quote</h2>
 <p>Many roofing quotes go unanswered simply because nobody followed up. A short, friendly follow-up wins jobs you'd otherwise lose:
 see <a href="/blog/follow-up-roofing-estimates">how to follow up on roofing estimates</a>.</p>
+<p>Before the estimate comes the first call: <a href="/blog/qualify-roofing-leads-on-the-phone">the questions that qualify a
+roofing lead</a>, and <a href="/blog/book-roof-inspections-online">letting homeowners book inspections online</a>.</p>
 <h2>7. Spend on ads last, and track them</h2>
 <p>Paid ads (including Google's Local Services Ads where they're available) can bring steady leads, but every one you pay for and
 then miss is money thrown away. Fix answering and follow-up first, then ask every new customer how they found you, so you know
 what's paying for itself.</p>
+<p>A simple way to keep score: <a href="/blog/track-roofing-leads">tracking roofing leads from first call to signed contract</a>.</p>
 """,
     },
     "follow-up-roofing-estimates": {
@@ -1956,6 +1960,555 @@ reassure them someone will call right back.</p>
              "{brand} supports dedicated trade flows including roofers, plumbers, electricians, HVAC companies, dental practices and salons."),
         ],
     },
+    "roofing-voicemail-greeting": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Roofing voicemail greeting: scripts that work",
+        "title": "Roofing voicemail greetings that get callbacks (and when voicemail isn't enough)",
+        "description": "Voicemail greeting scripts for roofing companies: daytime, after hours and storm season, what to leave out, and what to do about callers who hang up.",
+        "related": ["blog/how-to-answer-the-phone-roofing-company", "blog/roof-leak-call-script",
+                    "compare/ai-receptionist-vs-voicemail", "industry/roofers"],
+        "body": """
+<p class="lead">Someone who reaches a roofer's voicemail decides in about five seconds whether to leave a message or try the
+next number. Your greeting is what they hear in those five seconds. Here's how to write one that keeps them on the line, and
+the honest limit of what any greeting can do.</p>
+<h2>What a good greeting does</h2>
+<ul><li><strong>Says your company name first.</strong> The caller needs to know they dialed the right roofer before anything else.</li>
+<li><strong>Says what happens next, and when.</strong> "We return calls within two hours on weekdays" is a promise someone can
+plan around. "As soon as possible" isn't.</li>
+<li><strong>Gives a leak a different path.</strong> A homeowner with water coming through the ceiling shouldn't wait in the same
+line as someone pricing a roof for next spring.</li>
+<li><strong>Stays under 20 seconds.</strong> Every extra sentence is another chance to hang up.</li></ul>
+<h2>Three scripts you can use</h2>
+<p><strong>During the day, when you're on a roof:</strong></p>
+<blockquote><p>"You've reached Summit Roofing. We're out on a job right now. Leave your name, number and address, and we'll call
+you back within two hours. If water is coming into your home, say 'leak' at the start of your message and we'll call you
+first."</p></blockquote>
+<p><strong>After hours:</strong></p>
+<blockquote><p>"Thanks for calling Summit Roofing. The office opens at 7 tomorrow morning. Leave your name, number and address and
+we'll call you then. If water is coming in right now, call our emergency line at 303-555-0145."</p></blockquote>
+<p><strong>Storm season, when the phone won't stop:</strong></p>
+<blockquote><p>"Thanks for calling Summit Roofing. We're getting a lot of calls after Tuesday's hail. Every message gets a call back,
+in the order it came in, within 24 hours. Please leave your name, number and address. If water is coming in, say 'leak' and
+we'll call you first."</p></blockquote>
+<p>Swap in your own name, times and numbers. The storm version works because it's honest: people will wait a day if you tell them
+it's a day. They won't wait for a call that was promised "shortly" and never came.</p>
+<h2>What to leave out</h2>
+<ul><li>A list of every service you offer. Nobody remembers it, and it pushes the "leave a message" part further away.</li>
+<li>Your website address spelled out letter by letter.</li>
+<li>"Your call is important to us." Callers have heard it too often for it to mean anything.</li>
+<li>Promises you can't keep. If you can't call back within the hour, don't say you will.</li>
+<li>"Text us instead," unless your number can actually receive texts. Many business landlines can't.</li></ul>
+<h2>Then do what the greeting says</h2>
+<p>A greeting is only as good as the callbacks behind it. Pick fixed times to clear voicemail (mid-morning, after lunch and
+before you finish) and call back in order, leaks first. Call back the messages with no details too: a hang-up with a number
+showing is still someone who wanted a roofer.</p>
+<h2>The part a greeting can't fix</h2>
+<p>Plenty of callers don't leave a message at all, however good the greeting. The homeowner with an urgent problem is the least
+likely to wait for the beep, and they're the job you most want. You can measure this in a minute: count last week's missed
+calls on your phone, then count the voicemails. The gap is people who left without a word.</p>
+<p>Closing that gap means someone (or something) answers. The options are a receptionist, an answering service, or an AI
+receptionist like {brand}. On the Business plan you forward the calls you don't pick up to your assistant's number. It answers
+with your company name, answers price and service-area questions from the answers you've approved, takes the caller's name,
+number and address, and books inspections into your Google Calendar. Urgent calls can go straight through to your on-call
+phone, and you get an email for every lead. Voicemail stays as the backstop: if every line is busy, a caller can still leave
+a message.</p>
+""",
+        "faq": [
+            ("How long should a roofing company's voicemail greeting be?",
+             "Under 20 seconds. Say the company name, what the caller should leave (name, number and address), when you'll call back, and what to do if water is coming in. Anything more makes people hang up before the beep."),
+            ("Should a roofer's voicemail greeting mention prices?",
+             "No. Prices on a greeting are either too vague to help or too specific to be right for every roof. Keep the greeting to who you are, what to leave and when you'll call back, and give price ranges when you speak to the caller."),
+            ("What should a roofing voicemail say during storm season?",
+             "Be honest about the wait: say you're busy after the storm, that every message gets a call back in order, and roughly when. Give active leaks a faster path, such as saying 'leak' at the start of the message or an emergency number."),
+            ("Can an AI receptionist answer my roofing calls instead of voicemail?",
+             "Yes. With {brand} on the Business plan, you forward the calls you don't answer to your assistant's number. It answers with your company name, answers questions from the answers you've approved, takes the caller's details and books inspections into Google Calendar. You get an email for every lead, and urgent calls can be put through to your on-call phone."),
+            ("Do I lose my voicemail or my phone number if I use {brand}?",
+             "No. You keep your own number and forward only the calls you choose, for example the ones you miss or after-hours calls. If every line is busy, a caller can still leave a voicemail."),
+        ],
+    },
+    "qualify-roofing-leads-on-the-phone": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "How to qualify roofing leads on the first call",
+        "title": "Qualifying roofing leads on the first call: what to ask, and what not to",
+        "description": "The questions that tell you on the first call whether a roofing lead is worth an inspection: address, the problem, roof age, insurance, timing and who decides.",
+        "related": ["blog/questions-customers-ask-roofers", "blog/roof-inspection-checklist",
+                    "blog/track-roofing-leads", "blog/how-to-answer-the-phone-roofing-company"],
+        "body": """
+<p class="lead">An inspection costs you an hour or two plus the drive. The first phone call decides whether you spend it.
+Qualifying isn't about turning people away. It's about getting the handful of facts that tell you what kind of job this is,
+how soon it's needed and who should go out.</p>
+<h2>The questions, in the order that works</h2>
+<ol><li><strong>"What's the address?"</strong> Ask this early. Finding out at minute ten that the house is an hour outside your area
+wastes both your time and theirs.</li>
+<li><strong>"What's going on with the roof?"</strong> Let them tell it their way: a leak, missing shingles after wind, hail, an old
+roof they want replaced, a home inspector's report, an insurance company asking for an inspection.</li>
+<li><strong>"Is water coming in right now?"</strong> A yes changes everything that follows. That's a same-day call, not a slot next
+week. Our <a href="/blog/roof-leak-call-script">roof leak call script</a> covers what to say.</li>
+<li><strong>"Do you know what kind of roof it is, and roughly how old?"</strong> Asphalt shingle, metal, tile or flat, and whether
+it's 5 or 25 years old, tells you whether you're likely looking at a repair or a replacement.</li>
+<li><strong>"Is it one story or two?"</strong> It tells the crew which ladder to bring and roughly how long the inspection will take.</li>
+<li><strong>"Have you talked to your insurance company?"</strong> If there's a claim, ask whether an adjuster visit is booked.</li>
+<li><strong>"When are you hoping to get this done?"</strong> "Before we sell in March" and "sometime next year" are very different
+leads.</li>
+<li><strong>"Will anyone else be part of the decision?"</strong> Ask it plainly and politely. Going over an estimate twice because a
+spouse or co-owner wasn't there is a common way to lose a week.</li>
+<li><strong>"How did you hear about us?"</strong> It's the only way you'll ever know which marketing pays for itself.</li></ol>
+<h2>Questions to save for later</h2>
+<p><strong>"What's your budget?"</strong> Most homeowners have no idea what a roof costs, and asking puts them on the defensive.
+Give them a range for a typical job instead, and talk budget at the estimate. Leave credit, financing applications and detailed
+material choices for the inspection too.</p>
+<h2>Reading the answers</h2>
+<table class="cmp"><thead><tr><th>What you hear</th><th>What it usually means</th><th>What to do</th></tr></thead><tbody>
+<tr><td>"Water is dripping into the bedroom"</td><td>Urgent repair</td><td>Same-day visit or a tarp; safety advice now</td></tr>
+<tr><td>"The roof is about 22 years old, no leaks"</td><td>Replacement shopper, comparing quotes</td><td>Book an inspection; follow up within days</td></tr>
+<tr><td>"The buyer's inspector flagged it"</td><td>Deadline and price matter most</td><td>Ask the closing date; quick repair estimate</td></tr>
+<tr><td>"The adjuster comes Thursday"</td><td>Insurance job</td><td>Inspect before then; offer to be there if the homeowner wants you</td></tr>
+<tr><td>"I just want a ballpark"</td><td>Early research</td><td>Give an honest range, offer an inspection, follow up</td></tr></tbody></table>
+<h2>Write it down the same way every time</h2>
+<p>Use the same fields for every lead, whoever takes the call. When the office, the estimator and the crew all see the same nine
+answers, nobody calls the homeowner back to ask what they already said. It also makes your
+<a href="/blog/track-roofing-leads">lead tracking</a> almost automatic.</p>
+<h2>When you can't take the call</h2>
+<p>This is where qualifying usually falls apart: the phone rings while you're on a roof, and the lead you call back three hours
+later has already booked someone else. {brand} answers those calls and website chats for you. It always takes a name, a number
+and what the call is about, and you can add up to 10 questions of your own, such as the roof's age, the number of stories, the
+insurance question and how they heard about you. Each lead reaches you by email with the answers, so you can see at a glance
+which one to call first.</p>
+""",
+        "faq": [
+            ("What questions should a roofer ask a new lead on the phone?",
+             "The address (to check your service area), what's happening with the roof, whether water is coming in now, the roof type and rough age, the number of stories, whether there's an insurance claim, when they want the work done, who else is part of the decision, and how they heard about you."),
+            ("Should I ask a homeowner their budget for a new roof?",
+             "Not on the first call. Most homeowners don't know what a roof costs, and the question puts them on the defensive. Give an honest range for a typical job instead and discuss budget at the estimate."),
+            ("How do I stop wasting time on roofing leads that won't buy?",
+             "Ask the same qualifying questions on every call, check the service area first, find out the timeline and who decides, and make sure every decision-maker can be at the estimate. Track which lead sources turn into signed jobs and spend less on the ones that don't."),
+            ("Can {brand} ask my qualifying questions for me?",
+             "Yes. It always takes a name, a number and what the call is about, and you can add up to 10 questions of your own, such as roof age, number of stories, insurance or timing. It asks them on calls and in website chat, and every lead reaches you by email with the answers."),
+            ("What happens when a caller is outside my service area?",
+             "You tell {brand} the towns and ZIP codes you cover. When a caller is outside them, it says so honestly instead of booking an inspection you'd have to cancel."),
+        ],
+    },
+    "book-roof-inspections-online": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Online booking for roof inspections: a setup guide",
+        "title": "Letting homeowners book roof inspections online without wrecking your schedule",
+        "description": "How roofing companies let homeowners book inspections online: which slots to offer, buffers for driving, what to ask at booking, and how to cut no-shows.",
+        "related": ["blog/roof-inspection-checklist", "blog/qualify-roofing-leads-on-the-phone",
+                    "blog/roofing-website-that-gets-calls", "industry/roofers"],
+        "body": """
+<p class="lead">Homeowners do a lot of their roofing research at night, after work. If booking an inspection means calling back
+tomorrow, some of them never do. Online booking fixes that, as long as you set it up so the calendar still makes sense to the
+person doing the driving.</p>
+<h2>Offer windows, not exact times</h2>
+<p>The inspection before might run long, and a roof always takes longer when it's steep or wet. "Between 9 and 11" is a promise
+you can keep. "9:15" isn't. Homeowners are used to arrival windows from every other trade, and most prefer an honest window to a
+precise time that slips.</p>
+<h2>Decide which jobs can book themselves</h2>
+<ul><li><strong>Yes:</strong> routine inspections, replacement estimates, gutter and minor repair quotes.</li>
+<li><strong>No, call instead:</strong> active leaks (they need today, not the next open slot), commercial work, and meetings with
+an insurance adjuster, whose time you have to agree with them.</li></ul>
+<h2>Protect the driving</h2>
+<p>Left alone, online booking scatters appointments across your whole area. A few rules keep the day workable:</p>
+<ul><li>Give each part of town its own days or half-days, for example the north side on Tuesday and Thursday mornings.</li>
+<li>Leave 30 minutes between appointments for the drive and the inspection that runs over.</li>
+<li>Cap the number of inspections a day, so one estimator isn't booked solid while the paperwork piles up.</li>
+<li>Close booking for the next morning once the evening is over, so nobody turns up to a surprise first appointment.</li></ul>
+<h2>Ask what the inspector needs at booking</h2>
+<ul><li>The full address, plus a gate code if there is one.</li>
+<li>Whether someone will be home. You can look at most roofs from outside, but stains on a ceiling need someone to let you in.</li>
+<li>Dogs in the yard.</li>
+<li>Roof type and number of stories, if they know.</li>
+<li>What's wrong, in their words, and photos if they have them.</li></ul>
+<h2>Cut no-shows</h2>
+<p>Confirm the booking right away, remind people the day before, and make rescheduling as easy as booking was. A homeowner who
+can move an appointment in one step will move it. One who can't will just not be there. A quick call when you're on your way
+catches the rest.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} books inspections into Google Calendar and only offers times you're actually free. It works in your website chat on
+every plan, and on the phone on the Business plan, so a homeowner who finds you at 10pm can book then instead of calling
+tomorrow. It asks your booking questions (address, access, stories, what's wrong), answers the usual questions first from the
+answers you've approved, and sends you an email for every booking. Outlook and Apple calendars connect by their calendar
+address, so it can see when you're busy. It doesn't take deposits or payments.</p>
+""",
+        "faq": [
+            ("Should roofing companies let customers book inspections online?",
+             "Yes, for routine inspections and estimates. Many homeowners research in the evening and will book a slot then rather than call the next day. Keep active leaks, commercial jobs and adjuster meetings on the phone."),
+            ("How long should I block out for a roof inspection?",
+             "Block what your inspections actually take, plus travel. Most residential inspections are done in under an hour on site, but steep, large or multi-level roofs take longer, so add a 30-minute buffer between appointments."),
+            ("Can {brand} book roof inspections into my calendar?",
+             "Yes. It books straight into Google Calendar and only offers times you're free. Outlook and Apple calendars connect by their calendar address so it can see when you're busy. Calendly isn't supported."),
+            ("Can homeowners book a roof inspection at night or on weekends?",
+             "With {brand}, yes. It answers website chat 24/7, and phone calls on the Business plan, so bookings come in whenever the homeowner is ready."),
+            ("Should homeowners be able to book emergency leak repairs online?",
+             "No. An active leak needs a call the same day, not the next open slot. {brand} treats a leak as urgent and gets it to your team or on-call phone, depending on how you set up call forwarding."),
+        ],
+    },
+    "roofing-company-hire-receptionist": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "When should a roofing company hire a receptionist?",
+        "title": "When should a roofing company hire a receptionist?",
+        "description": "Signs your roofing company needs help on the phones, what an office hire really costs, and the cheaper options to try first when calls come in waves.",
+        "related": ["compare/ai-receptionist-vs-hiring-a-receptionist", "blog/answering-service-for-roofers",
+                    "blog/ai-receptionist-for-small-roofing-company", "industry/roofers"],
+        "body": """
+<p class="lead">Most roofing companies hire their first office person too late, after a season of missed calls, or for the wrong
+job. Here are the signs it's time, what a hire really costs, and the options in between.</p>
+<h2>Signs you need help with the phones</h2>
+<ul><li>You return calls at 8pm, from the truck.</li>
+<li>Voicemails pile up for days after every storm.</li>
+<li>Your estimator takes calls in the middle of inspections, in front of the homeowner.</li>
+<li>You can't say how many leads came in last month.</li>
+<li>Customers mention they "called a few times" before they reached you.</li></ul>
+<h2>It's usually three jobs, not one</h2>
+<p>"Receptionist" at a roofing company tends to mean three different jobs:</p>
+<ol><li><strong>Answering:</strong> picking up every call, answering the common questions, taking details, booking inspections.</li>
+<li><strong>Scheduling:</strong> crews, materials, dumpsters, permits, weather delays.</li>
+<li><strong>Admin:</strong> invoices, supplier accounts, insurance paperwork, chasing payments.</li></ol>
+<p>Answering needs the longest hours (evenings, Saturdays, the week after a hailstorm) and the least judgment. Scheduling and admin
+need someone who knows the business. That difference decides what you should hire for.</p>
+<h2>What a hire really costs</h2>
+<p>The Bureau of Labor Statistics puts the median receptionist wage at around $17 to $18 an hour, roughly $36,000 a year full
+time. On top of that come payroll taxes, workers' comp, paid time off and any benefits, plus the weeks it takes to train someone
+on roofing. Even then, one person covers office hours: the 7pm call and the Saturday morning leak still go to voicemail, and
+lunch breaks, sick days and vacations need covering. Roofing is seasonal too. A full-time salary costs the same in a quiet
+January as in a storm-filled May.</p>
+<h2>The options, from cheapest up</h2>
+<ol><li><strong>Tighten what you have.</strong> A clear <a href="/blog/roofing-voicemail-greeting">voicemail greeting</a> and fixed
+callback times. Free, and it helps, but callers who won't leave a message are still lost.</li>
+<li><strong>Family or a partner on the phones.</strong> Common in roofing, and it works until it doesn't.</li>
+<li><strong>An answering service.</strong> People answer from a script and pass on messages, usually priced per minute or per call,
+so a storm week costs more. See <a href="/blog/answering-service-for-roofers">what to look for</a>.</li>
+<li><strong>An AI receptionist.</strong> Answers calls and website chats around the clock from the answers you've approved, takes
+details and books inspections, for a fixed monthly price.</li>
+<li><strong>A part-time office admin</strong> for scheduling and paperwork, with option 4 on the phones.</li>
+<li><strong>A full-time office manager,</strong> when scheduling and admin alone fill the week.</li></ol>
+<h2>A path that works for a lot of small roofers</h2>
+<p>Put the answering on an AI receptionist first, because that's the part that loses jobs. Hire a person when the admin needs one,
+and let them spend their day on the work that needs judgment instead of picking up the same five questions. When you do hire,
+they inherit a list of every lead already taken down, rather than a pile of voicemails.</p>
+""",
+        "faq": [
+            ("How much does it cost to hire a receptionist for a roofing company?",
+             "The median receptionist wage in the US is around $17 to $18 an hour (Bureau of Labor Statistics), about $36,000 a year full time, before payroll taxes, workers' comp, paid time off, benefits and training. One person also covers only office hours."),
+            ("Is an answering service or a receptionist better for a roofing company?",
+             "It depends on the job. A receptionist can handle scheduling and admin as well as calls, but only during office hours. An answering service covers more hours but usually just takes messages and charges per minute or per call. An AI receptionist covers every hour for a fixed monthly price and can answer questions and book inspections."),
+            ("Can an AI receptionist replace the office person at a roofing company?",
+             "It can take over answering: calls, website chats, common questions, taking details and booking inspections. It doesn't do scheduling, invoicing or insurance paperwork. Anything that needs a person is handed to your team."),
+            ("What can {brand} do that a part-time receptionist can't?",
+             "Answer 24/7, including nights, weekends and holidays; take several calls at once (up to three as standard) and any number of website chats; and cost the same in storm season as in a quiet month. It answers only from the answers you've approved."),
+            ("Will my customers know they're talking to an AI?",
+             "{brand} never pretends to be a person. It introduces itself as your company's virtual assistant and says plainly that it's an AI if anyone asks. Anyone who wants a person is handed to your team."),
+        ],
+    },
+    "local-roofers-vs-storm-chasers": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Local roofers vs storm chasers: how to win the job",
+        "title": "How local roofers win against storm chasers after a hailstorm",
+        "description": "After hail, out-of-town crews knock on every door. How a local roofing company earns the homeowner's trust, answers first and wins the job honestly.",
+        "related": ["blog/storm-season-playbook-roofers", "blog/roofing-insurance-claim-conversations",
+                    "blog/get-more-roofing-reviews", "blog/google-business-profile-for-roofers"],
+        "body": """
+<p class="lead">Within days of a big hailstorm, trucks with out-of-state plates show up. Some are honest crews who travel for
+work; some aren't. Either way they're fast: they knock, they climb, they hand over a contract. A local company won't out-knock
+them. It wins by being the one that answers, and by being visibly, checkably local.</p>
+<h2>What homeowners are actually worried about</h2>
+<ul><li>"Will this company still be around if the roof leaks in two years?"</li>
+<li>"Is this a scam?"</li>
+<li>"What do I owe if insurance pays?"</li>
+<li>"Who do I call if something goes wrong?"</li></ul>
+<p>Every one of these favors a local roofer, but only if you answer them before the person on the porch does.</p>
+<h2>Be the first company that answers</h2>
+<p>Door-knockers are already at the house. Your advantage is the homeowner who searches. After a storm, people call two or three
+roofers from Google, and the first one that answers and books an inspection usually gets the job. That's also the week your phone
+is busiest and you're least able to answer it. Plan for it before the storm; our
+<a href="/blog/storm-season-playbook-roofers">storm season playbook</a> walks through how.</p>
+<h2>Show you're local, specifically</h2>
+<ul><li>A real street address on your website and Google Business Profile, not just a phone number.</li>
+<li>Photos of finished jobs on streets people recognize, with the neighborhood named.</li>
+<li>Your license number where your state requires one, and proof of insurance on request.</li>
+<li>How long you've worked in the area.</li>
+<li>Reviews that mention local neighborhoods. You can't write those, but you can
+<a href="/blog/get-more-roofing-reviews">ask every customer</a> for one.</li>
+<li>A written workmanship warranty, with your name on it, and who honors it.</li></ul>
+<h2>Be the honest one about insurance</h2>
+<p>Don't promise a "free roof." The homeowner pays their deductible. Several states prohibit contractors from waiving or covering
+it, and anywhere it can amount to insurance fraud. Explain how the claim works, what the adjuster does and what happens if the claim
+is denied. A homeowner who has just heard "don't worry about the deductible" from a stranger will notice the difference. Our guide
+to <a href="/blog/roofing-insurance-claim-conversations">insurance claim conversations</a> has the wording.</p>
+<h2>Help homeowners spot the red flags</h2>
+<p>Saying these out loud builds trust, because the warnings protect the homeowner whoever they hire:</p>
+<ul><li>Pressure to sign a contract on the spot, before any written inspection report.</li>
+<li>A large payment up front, before materials arrive.</li>
+<li>No local address, or a phone number that goes nowhere after the storm.</li>
+<li>Offers to "take care of" the deductible.</li></ul>
+<p>Homeowners also have rights here. The FTC's Cooling-Off Rule generally gives buyers three business days to cancel a sale made
+at their home, and many states add their own rules for storm-repair contracts.</p>
+<h2>Don't become a storm chaser yourself</h2>
+<p>It's tempting to match them: scare-mongering door hangers, "your roof is definitely damaged" before anyone's been up there.
+It works once and costs you the reputation you're competing on. Inspect, photograph, tell the truth, and let the homeowner decide.</p>
+<h2>Answering the surge</h2>
+<p>{brand} answers your calls and website chats while the crew is on roofs: up to three calls at once as standard and any number
+of chats, for the same monthly price in a storm week as in a quiet one. Active leaks are treated as urgent and can go straight to
+your on-call phone, and routine inspections are booked into your Google Calendar. Every lead reaches you by email, in the order
+it came in.</p>
+""",
+        "faq": [
+            ("What is a storm chaser roofer?",
+             "A roofing company or crew that travels to areas hit by hail or wind, sells door to door, and moves on when the work dries up. Some do good work; the risk is that they may not be around to honor a warranty or fix a problem later."),
+            ("How can homeowners tell a local roofer from a storm chaser?",
+             "Look for a real local address, a state license number where required, proof of insurance, reviews that mention local neighborhoods, a written workmanship warranty, and no pressure to sign before a written inspection report."),
+            ("Can a roofer waive my insurance deductible?",
+             "Several states prohibit contractors from waiving or covering a deductible, and anywhere it can amount to insurance fraud. A reputable roofer will tell you the deductible is yours to pay."),
+            ("How can a local roofing company handle the call surge after a hailstorm?",
+             "Plan before the storm: an honest voicemail greeting, fixed callback times, and something that answers when you can't. {brand} answers calls and website chats 24/7, takes up to three calls at once as standard, books inspections into Google Calendar and gets active leaks to your on-call phone."),
+            ("Does {brand} make outbound calls or follow up on storm leads for me?",
+             "No. It answers incoming calls and chats; it doesn't make sales or follow-up calls. Every lead reaches you by email and in your dashboard so your team can follow up."),
+        ],
+    },
+    "roof-financing-questions": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Roof financing questions: how roofers should answer",
+        "title": "How to answer roof financing questions on the phone",
+        "description": "What homeowners ask about roof financing, how to answer without overpromising, and the advertising rules to know before you quote a monthly payment.",
+        "related": ["blog/roofing-price-questions", "blog/roofing-estimates-homeowners-accept",
+                    "blog/questions-customers-ask-roofers", "blog/roofing-markup-vs-margin"],
+        "body": """
+<p class="lead">A new roof is one of the biggest bills a homeowner will get, and plenty of them ask "do you do financing?" before
+they ask anything else. A clear answer keeps the conversation going. A vague one loses the job, and a wrong one can get you into
+trouble.</p>
+<h2>The questions you'll hear</h2>
+<ul><li>"Do you offer financing?"</li>
+<li>"What would my monthly payment be?"</li>
+<li>"Will applying hurt my credit?"</li>
+<li>"Do you have zero percent?"</li>
+<li>"Can I finance just the part insurance doesn't cover?"</li></ul>
+<h2>Answers that work</h2>
+<p><strong>"Do you offer financing?"</strong> If you do: "Yes, we work with [lender]. You can check what you qualify for online in a
+few minutes, and the lender makes the decision." If you don't, say so, and mention that some homeowners use a home equity line of
+credit or their own bank. A straight "no" beats a "we'll see."</p>
+<p><strong>"What would my monthly payment be?"</strong> Don't guess. The payment depends on what the lender approves, the term and
+the rate, and you know none of those yet. "That depends on what the lender offers you. Once we have your estimate, you can see your
+exact options before you commit to anything."</p>
+<p><strong>"Will applying hurt my credit?"</strong> Many lenders let homeowners prequalify with a soft credit check that doesn't
+affect their score, and run a full check only when they accept an offer. Find out exactly how your lender works and say that,
+nothing more.</p>
+<p><strong>"Do you have zero percent?"</strong> If your lender offers a promotional plan, explain the condition that matters. Many
+are "deferred interest": if the balance isn't paid off by the end of the promotion, interest is charged back to the start. A
+homeowner who finds that out later won't recommend you.</p>
+<p><strong>"Can I finance the deductible?"</strong> That depends on your lender, so check. The deductible itself is still theirs to
+pay. Don't offer to absorb it, which several states prohibit.</p>
+<h2>Careful with the numbers you advertise</h2>
+<p>"As low as $149 a month" on a yard sign or website isn't just a price. Under the federal Truth in Lending Act (Regulation Z),
+an ad that mentions certain credit terms, such as a monthly payment, the number of payments or a down payment, has to state the full
+terms too, including the APR. Ask your lender for wording they've approved, and use it word for word.</p>
+<p>Know what the financing costs you as well. Lenders often charge the contractor a fee on promotional plans. Build it into your
+pricing knowingly, rather than finding out at the end of the year that your margin on financed jobs was thinner than you thought.
+Our guide to <a href="/blog/roofing-markup-vs-margin">markup and margin</a> shows how to work it through.</p>
+<h2>Put the answer everywhere people ask</h2>
+<p>Write your financing answer once and use it everywhere: on the website, in the estimate, and in what whoever answers the phone
+says. Homeowners ask at 9pm in a website chat as often as they do on the phone.</p>
+<p>{brand} answers financing questions from the answers you've approved: which lender you work with, where to apply, that the
+lender makes the decision. It never makes up a rate or a monthly payment. It doesn't take credit applications or payments. When
+someone wants to talk it through, it takes their details for your team.</p>
+""",
+        "faq": [
+            ("Should a roofing company offer financing?",
+             "Many do, because a roof is a large and often unplanned expense. If you offer it, know your lender's process and costs, and give homeowners a clear, accurate answer. If you don't, say so plainly and mention alternatives such as their own bank."),
+            ("Can I tell a homeowner their monthly payment for a new roof?",
+             "Not before the lender has approved them, because the payment depends on the approved amount, term and rate. In advertising, mentioning a monthly payment triggers federal disclosure rules (Regulation Z), so use wording your lender has approved."),
+            ("Does checking roof financing affect a homeowner's credit score?",
+             "It depends on the lender. Many offer prequalification with a soft credit check that doesn't affect the score, and run a full check only when an offer is accepted. Confirm how your lender works before you say it."),
+            ("Can {brand} answer financing questions for my roofing company?",
+             "Yes, from the answers you've approved, such as which lender you use, where to apply and that the lender makes the decision. It never invents a rate or a monthly payment, and it takes the caller's details when they want to talk it through with your team."),
+            ("Can {brand} take a deposit or a credit application?",
+             "No. It doesn't take payments, card details or credit applications. It answers questions, takes inquiries and books appointments, and hands everything else to your team."),
+        ],
+    },
+    "commercial-roofing-calls": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Commercial roofing calls and property managers",
+        "title": "Answering calls from property managers and commercial roofing clients",
+        "description": "What property managers and commercial clients expect when they call a roofer: a fast response, work orders, certificates of insurance and clear updates.",
+        "related": ["blog/how-to-answer-the-phone-roofing-company", "blog/roof-inspection-checklist",
+                    "blog/qualify-roofing-leads-on-the-phone", "industry/roofers"],
+        "body": """
+<p class="lead">A property manager with forty buildings calls differently from a homeowner. They aren't shopping on price first.
+They need a roofer who answers, shows up, and sends paperwork that gets approved the first time. Get that right and one
+relationship can be worth dozens of jobs a year.</p>
+<h2>Who calls</h2>
+<ul><li>Property managers for apartments, offices and retail centers.</li>
+<li>Facility managers at schools, churches, warehouses and medical offices.</li>
+<li>HOA boards and community association managers.</li>
+<li>General contractors who need a roofing sub.</li>
+<li>Building owners who manage their own property.</li></ul>
+<h2>What they expect</h2>
+<ul><li><strong>A fast response.</strong> A leak over a tenant's office is a phone call from the tenant to the manager every hour
+until someone shows up.</li>
+<li><strong>Their paperwork on your invoice.</strong> The work order or purchase order number, the building, sometimes the unit.
+An invoice without it sits in accounts payable.</li>
+<li><strong>A not-to-exceed amount.</strong> Many work orders come with an NTE: the most you can spend without asking. Go over it
+without approval and you may not get paid for the difference.</li>
+<li><strong>A certificate of insurance (COI)</strong> before you start, often naming the owner or management company as an
+additional insured. Have your agent able to send one the same day.</li>
+<li><strong>Vendor setup.</strong> A W-9, and sometimes an online vendor portal with its own compliance checks.</li>
+<li><strong>Photos and a short written report.</strong> Before and after, so the manager can show the owner what they paid for.</li>
+<li><strong>One point of contact</strong> who knows the history of their buildings.</li></ul>
+<h2>What to capture on every commercial call</h2>
+<ol><li>Company, caller and best callback number.</li>
+<li>The property address, which building, and where on the roof if they know.</li>
+<li>Whether water is coming into an occupied space right now.</li>
+<li>Access: roof hatch or ladder, keys, who meets you on site, after-hours entry.</li>
+<li>Work order or PO number, and any not-to-exceed amount.</li>
+<li>Who receives the invoice, and where.</li></ol>
+<h2>Route the calls deliberately</h2>
+<p>Decide who handles commercial calls during office hours, who gets an active leak at night, and what happens when a tenant
+calls you directly. Usually that means taking the details and letting the manager know, not dispatching on a tenant's word alone.</p>
+<h2>Keep the relationship</h2>
+<p>The best commercial work comes from maintenance agreements: inspections twice a year, a written report with photos, and a
+simple forecast of which roofs will need replacing and roughly when. Managers plan budgets a year or more ahead, and the roofer
+who helped them plan is the one they call.</p>
+<h2>Where {brand} fits</h2>
+<p>Under Call forwarding in {brand} you choose who gets which calls and when: urgent leaks straight to your on-call phone,
+everything else to the office during the day. You can add up to 10 questions of your own, such as the property address, the work
+order number, the not-to-exceed amount and site access, and every lead reaches you by email with the answers. There's no menu of
+departments or extensions. Callers who ask for a person are handed to your team, and when nobody picks up, it takes a message.</p>
+""",
+        "faq": [
+            ("What do property managers look for in a roofing contractor?",
+             "Fast response to leaks, reliable attendance, a certificate of insurance on request, invoices that carry their work order or PO number, photos and short written reports, and one point of contact who knows their buildings."),
+            ("What is an NTE on a roofing work order?",
+             "NTE means not-to-exceed: the most the contractor can spend on the work order without asking for approval. Going over it without approval risks not being paid for the difference."),
+            ("Why do commercial clients ask roofers for a certificate of insurance?",
+             "To confirm the contractor carries liability and workers' compensation coverage before work starts. They often ask to be named as an additional insured on the certificate."),
+            ("Can {brand} take the details commercial roofing clients give?",
+             "Yes. You can add up to 10 questions of your own, such as the property address, work order number, not-to-exceed amount and site access, and call forwarding decides who gets urgent calls and when. Every lead reaches you by email with the answers."),
+            ("Can {brand} send leads into my CRM?",
+             "Not directly yet. Leads reach you by email and in your dashboard, where you can export them as a CSV file to import elsewhere. Bookings sync with Google Calendar."),
+        ],
+    },
+    "track-roofing-leads": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "How to track roofing leads (a simple system)",
+        "title": "Tracking roofing leads from first call to signed contract",
+        "description": "A simple way for roofing companies to track every lead from first call to signed contract: the stages, the fields, the weekly numbers and lost reasons.",
+        "related": ["blog/shared-roofing-leads-worth-it", "blog/follow-up-roofing-estimates",
+                    "blog/qualify-roofing-leads-on-the-phone", "blog/how-roofers-get-more-leads"],
+        "body": """
+<p class="lead">Ask a roofing company owner how many leads came in last month and you'll often get a guess. That's fine until
+you're deciding whether to keep paying for ads, or wondering why spring was slow. You don't need expensive software to know. You
+need the same few fields, filled in every time.</p>
+<h2>The stages</h2>
+<ol><li><strong>New:</strong> a call, chat, form or referral, written down.</li>
+<li><strong>Contacted:</strong> you've actually spoken to them.</li>
+<li><strong>Inspection booked.</strong></li>
+<li><strong>Inspected.</strong></li>
+<li><strong>Estimate sent.</strong></li>
+<li><strong>Won or lost,</strong> and if lost, why.</li></ol>
+<p>Every lead sits in exactly one stage. If you can't say which, it's the stage before.</p>
+<h2>The fields</h2>
+<p>Date, name, phone, address and ZIP, where they heard about you, the job type, the estimate amount, the stage, the next action
+with its date, and the lost reason. Ten columns. Anything more and nobody fills it in.</p>
+<h2>Where to keep it</h2>
+<p>A shared spreadsheet works for a small company with one estimator. Once several people quote, or you follow up on dozens of
+estimates at once, a CRM built for contractors starts paying for itself. Either way, the system is only as good as the habit:
+every lead goes in the same day, including the ones that seem like a waste of time.</p>
+<h2>The weekly numbers</h2>
+<p>Once a week, count:</p>
+<ul><li>Leads by source.</li>
+<li>How many you reached within a day.</li>
+<li>How many became inspections, estimates and signed jobs.</li>
+<li>Average job value.</li></ul>
+<p>A worked example: in a month you get 60 leads, reach 45 of them, inspect 30, send 26 estimates and sign 9 jobs averaging
+$11,000. One source cost $1,500 and brought 20 of those leads, 4 of which signed. That's $375 of marketing for every job won from
+it, which tells you far more than its cost per lead. Our article on
+<a href="/blog/shared-roofing-leads-worth-it">whether paid leads are worth it</a> goes further.</p>
+<h2>Lost reasons are the useful part</h2>
+<p>Record why every lost lead was lost: price, went with someone else, timing, insurance denied, or never reached. Most can only be
+improved slowly. "Never reached" is different: it's usually a missed call or an after-hours inquiry nobody saw until the next day,
+and you can fix it this month.</p>
+<h2>The leads that never get written down</h2>
+<p>The biggest gap in most lead lists isn't in the spreadsheet. It's the leads that never get into it: the missed call with no
+voicemail, the website chat at 10pm, the message someone meant to write down.</p>
+<p>{brand} closes that gap. Every call and chat it answers becomes a lead in your dashboard with the name, number, what it's about
+and the answers to your own questions; ask "How did you hear about us?" and the source is recorded too. You get an email for
+each lead, and you can export them as a CSV file for your spreadsheet or CRM. The dashboard's overview shows conversations, leads
+captured and calls answered for the dates you pick.</p>
+""",
+        "faq": [
+            ("What's a good close rate for roofing estimates?",
+             "It varies widely by market, lead source and job type, so an industry figure tells you little. Compare your own close rate month to month and source by source; that shows where to spend and what to fix."),
+            ("Does a roofing company need a CRM?",
+             "Not at first. A shared spreadsheet with the same ten fields for every lead works for a small company. A contractor CRM pays off once several people quote or you're following up on many estimates at once."),
+            ("How do I track where my roofing leads come from?",
+             "Ask every caller how they heard about you and record it, use a separate phone number or form for each paid source if you can, and count signed jobs per source, not just leads."),
+            ("Does {brand} connect to my roofing CRM?",
+             "Not directly yet. Leads reach you by email and in your dashboard, and you can export them as a CSV file to import into a spreadsheet or CRM. There's no Zapier link or API at the moment."),
+            ("Can {brand} ask callers how they heard about my roofing company?",
+             "Yes. You can add up to 10 questions of your own, and 'How did you hear about us?' is a common one. The answer is saved with each lead."),
+        ],
+    },
+    "roofing-website-chat": {
+        "date": NEW, "topic": "roofing",
+        "seo_title": "Roofing website chat: what homeowners ask",
+        "title": "What homeowners type into a roofing company's website chat",
+        "description": "The questions homeowners type into a roofing website's chat, when they type them, and how to answer each one so the chat turns into booked inspections.",
+        "related": ["blog/roofing-website-that-gets-calls", "blog/does-my-website-need-a-chatbot",
+                    "blog/roofing-price-questions", "blog/add-chat-to-your-website"],
+        "body": """
+<p class="lead">People who won't phone a roofer at 10pm will happily type a question. The same questions come up again and
+again. Here they are, with the kind of answers that turn a chat into a booked inspection.</p>
+<h2>When the chats come in</h2>
+<p>Evenings and weekends, when people finally sit down with the problem. Also during the working day, from people at a desk who
+can't make a phone call. Either way, nobody at your company is free to type back. That's why a chat that waits for a person to
+reply loses so many of them.</p>
+<h2>The questions, and answers that work</h2>
+<p><strong>"How much for a new roof?"</strong> Give a real range for a typical home in your area, say what moves the price (size,
+pitch, material, layers to tear off), and offer an inspection for an exact figure. "It depends" on its own ends the chat. More in
+<a href="/blog/roofing-price-questions">how to answer price questions</a>.</p>
+<p><strong>"Do you do free inspections?"</strong> Yes or no, plainly, and what the inspection includes.</p>
+<p><strong>"Do you work in Littleton?"</strong> List your towns and ZIP codes so the answer is instant, and be honest when it's no.</p>
+<p><strong>"My roof is leaking, can someone come today?"</strong> This isn't a chat question; it's an emergency. Get it to a person
+straight away, with simple safety advice in the meantime: keep away from wet wiring and put a bucket under the drip.</p>
+<p><strong>"Do you work with insurance?"</strong> Explain what you do (inspect, document the damage, meet the adjuster if the
+homeowner wants) and what you don't.</p>
+<p><strong>"Can you match my shingles?"</strong> Be honest. Older shingle colors are often discontinued, and a repair may not match
+exactly. Say what you'd do about it.</p>
+<p><strong>"How long does a replacement take?"</strong> For a typical house, often a day or two once work starts, weather permitting.
+Say how far out you're booking, too.</p>
+<p><strong>"Do you offer financing?"</strong> Your lender, where to apply, and that the lender decides. See
+<a href="/blog/roof-financing-questions">financing questions</a>.</p>
+<p><strong>"Are you licensed and insured?"</strong> Your license number and that you can send proof of insurance.</p>
+<p><strong>"What warranty do I get?"</strong> The manufacturer's warranty and your own workmanship warranty, in plain words.</p>
+<h2>What makes a chat work</h2>
+<ul><li><strong>It answers first.</strong> Answer the question, then ask for details. A chat that demands a phone number before
+saying anything is just a form.</li>
+<li><strong>It asks for the right details:</strong> name, number, address, what's wrong.</li>
+<li><strong>It never leaves someone waiting</strong> for a person who's up a ladder.</li>
+<li><strong>It's honest about what it is.</strong> If it's an AI, it says so.</li></ul>
+<h2>What to avoid</h2>
+<ul><li>A chat window that pops open over the page someone is reading.</li>
+<li>"Someone will reply shortly" at 11pm, when nobody will.</li>
+<li>Answers nobody at the company has checked.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} reads your website and writes starter answers to questions like these for you to approve, edit or hide. It answers
+in your website chat around the clock (the Starter plan is the chat on its own), gives only the prices and ranges you've approved,
+takes the homeowner's details and books inspections into your Google Calendar. Leaks are treated as urgent and passed to your
+team. It's one line of code on WordPress, Wix, Squarespace, Shopify, Webflow or any site where you can add a script, and it loads
+after your page, so it doesn't slow your site down.</p>
+""",
+        "faq": [
+            ("Does a roofing website need a chat?",
+             "It helps when someone answers it. Many homeowners research in the evening and will type a question they wouldn't phone about. A chat that answers straight away and books inspections turns those visits into leads; a chat that waits for a person mostly doesn't."),
+            ("Should a roofing website chat give prices?",
+             "Give honest ranges for common jobs and explain what changes the price, then offer an inspection for an exact figure. Answering 'it depends' with nothing else usually ends the conversation."),
+            ("How does {brand} learn about my roofing company?",
+             "It reads your website and writes a business profile and starter answers. You approve, edit or hide each one in your dashboard, add your own, and anything it couldn't answer is listed for you to fill in."),
+            ("Does {brand}'s chat work on a WordPress or Wix roofing website?",
+             "Yes. It works on WordPress, Wix, Squarespace, Shopify, Webflow and any site where you can add a script tag, including through Google Tag Manager. It's one line of code, and it doesn't slow your site down."),
+            ("Can the chat book roof inspections?",
+             "Yes. {brand} books inspections straight into Google Calendar, offering only times you're free, and emails you every booking."),
+        ],
+    },
 }
 # the order on /blog within each topic heading (TOPICS); the 404 page suggests the first three
 POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-receptionist-small-business",
@@ -1971,6 +2524,9 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "roofing-insurance-claim-conversations", "how-to-answer-the-phone-roofing-company", "roof-inspection-checklist",
               "roofing-estimates-homeowners-accept", "follow-up-roofing-estimates", "roofing-markup-vs-margin",
               "shared-roofing-leads-worth-it", "roofing-slow-season-work", "questions-customers-ask-roofers",
+              "qualify-roofing-leads-on-the-phone", "book-roof-inspections-online", "roofing-website-chat",
+              "roofing-voicemail-greeting", "local-roofers-vs-storm-chasers", "roof-financing-questions",
+              "commercial-roofing-calls", "track-roofing-leads", "roofing-company-hire-receptionist",
               "24-7-emergency-answering-plumbers-hvac-roofers", "hvac-seasonal-call-rush",
               "dental-practice-missed-calls", "salon-late-night-bookings-no-shows"]
 TOPICS = [("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"), ("roofing", "For roofing companies"),
