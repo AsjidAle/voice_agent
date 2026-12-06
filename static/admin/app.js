@@ -4722,7 +4722,17 @@
     main.appendChild(box);
     skFill(box, skForwarding());
     Promise.all([api("GET", "/api/admin/forwarding"), api("GET", "/api/admin/profile")])
-      .then(function (r) { renderForwarding(r[0].forwarding || {}, r[0]["default"], r[1].fields || {}, box, headWrap); }).catch(fail);
+      .then(function (r) { fwTransfers = r[0].transfers || null; renderForwarding(r[0].forwarding || {}, r[0]["default"], r[1].fields || {}, box, headWrap); }).catch(fail);
+  }
+  // app/transfers.py: when calls can't be put through (not on this plan, or paused for everyone), the rules below
+  // still decide who is told, but the caller is promised a call back instead of being put through
+  var fwTransfers = null;
+  function transfersNotice() {
+    if (!fwTransfers || fwTransfers.allowed) return null;
+    return fwTransfers.reason === "plan"
+      ? h("div.notice", icon("lock", 16), h("span", "Your plan doesn\u2019t include transferring calls: your assistant answers, books and takes details, and anyone who asks for a person is promised a call back. ",
+          h("a", { href: "#/billing" }, "See plans")))
+      : h("div.notice", icon("phone", 16), h("span", "Calls aren\u2019t being put through right now. Anyone who asks for a person is promised a call back, and you get their details straight away."));
   }
 
   function selectEl(id, options, value, onchange) {
@@ -4766,6 +4776,8 @@
     var secsId = uid();
     var hours = hoursField({ key: "office_hours", label: "Office hours" }, profile.office_hours);
     var extras = Object.keys(model).filter(function (k) { return ["numbers", "rules", "no_answer_seconds", "live_hot_leads", "live_chat"].indexOf(k) < 0; });
+    var tn = transfersNotice();
+    if (tn) root.appendChild(tn);
     root.appendChild(h("section.card",
       h("h2", { style: "margin-top:0" }, "When a website visitor asks for a person"),
       h("p.muted.small", { style: "margin:-4px 0 12px" }, "Off (recommended when you're out on jobs): the visitor is offered a call on your website. They tap Call, hold, and your phone rings. On: you're sent a text and join the chat from your dashboard."),

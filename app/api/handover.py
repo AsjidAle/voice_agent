@@ -133,9 +133,10 @@ def _widget_view(tenant, ho):
 
 
 def _callback_possible(tenant, ho):
+    from .. import transfers
     from ..voice import twilio
     return ho["status"] in handover.OPEN and not ho.get("callback_at") and bool(ho.get("to_number")) \
-        and bool((ho.get("customer") or {}).get("phone")) and twilio.ready(tenant)
+        and bool((ho.get("customer") or {}).get("phone")) and twilio.ready(tenant) and transfers.allowed(tenant)
 
 
 @router.get("/api/widget/{key}/conversation/{conversation_id}/updates")

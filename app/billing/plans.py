@@ -12,6 +12,7 @@ FEATURE_LABELS = {
     "live_calls": "Live calls in the browser",
     "booking": "Calendar booking",
     "human_handover": "Hand over to a person",
+    "call_transfer": "Transfer calls to the team",
     "phone_number": "Phone number",
     "voice_clone": "Your own cloned voice",
     "team": "Team members",
@@ -48,7 +49,7 @@ FREE_PLAN = {"_id": "free", "name": "Free", "tagline": "Website chat only", "pri
              "limits": {"messages_per_month": 100, "call_minutes_per_month": 0, "seats": 1, "websites": 1},
              "highlighted": False, "contact_sales": False, "custom": False, "active": True, "sort": -1}
 
-_PRO = ["chat", "voice_replies", "booking", "human_handover", "custom_branding", "team"]
+_PRO = ["chat", "voice_replies", "booking", "human_handover", "call_transfer", "custom_branding", "team"]
 DEFAULTS = [
     {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
      "price": {"month": 12900, "year": 129000}, "prices": {"gbp": {"month": 9900, "year": 99000}}, "features": ["chat", "booking"],
@@ -119,10 +120,25 @@ def _migrate_clone_tagline():
                                 {"$set": {"tagline": "Live calls and a phone number"}})
 
 
+def _migrate_call_transfer():
+    """Once: "Transfer calls to the team" (app/transfers.py) is a feature of its own now. Every plan, and every
+    business's extra features, that could already put callers through (a hand-over or a phone number) gets it, so
+    nothing changes until the platform admin unticks it. Marked done, so unticking it later sticks."""
+    marker = {"_id": "migration_call_transfer"}
+    if db.platform_settings.find_one(marker):
+        return
+    could = ["human_handover", "phone_number"]
+    store.plans.update_many({"features": {"$in": could}}, {"$addToSet": {"features": "call_transfer"}})
+    db.tenants.update_many({"billing.overrides.features_add": {"$in": could}},
+                           {"$addToSet": {"billing.overrides.features_add": "call_transfer"}})
+    db.platform_settings.insert_one({**marker, "at": db.now()})
+
+
 def seed_defaults():
     _migrate_currency()
     _migrate_calendars()
     _migrate_clone_tagline()
+    _migrate_call_transfer()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])

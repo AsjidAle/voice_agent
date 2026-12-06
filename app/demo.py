@@ -19,7 +19,7 @@ SAMPLE = "Tileford Roofing"
 SAMPLE_SHORT = "Tileford"                    # "Sam from Tileford joined the chat", "Tileford assistant"
 SAMPLE_SITE = "tilefordroofing.co.uk"        # only ever shown as text in the pictures, never linked
 NAME = SAMPLE + " & Guttering"
-FEATURES = ["chat", "voice_replies", "live_calls", "booking", "human_handover", "custom_branding", "team"]
+FEATURES = ["chat", "voice_replies", "live_calls", "booking", "human_handover", "call_transfer", "custom_branding", "team"]
 
 PROFILE = {
     "business_name": NAME,

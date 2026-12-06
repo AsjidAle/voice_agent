@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from .. import db
+from .. import db, transfers
 from ..industry import roofing_guttering as pack
 from .bank import profile_fields
 
@@ -147,6 +147,11 @@ def decide(tenant, intent, conversation, at=None, fields=None):
         if human_requests < rule.get("min_human_requests", 0):
             continue
         if rule.get("action") == "forward":
+            # an AI-only receptionist (app/transfers.py): a call is never put through, the team calls back (a chat
+            # still gets its hand-over to a person in the chat, which is human_handover, not a transfer)
+            off = transfers.why_not(tenant) if (conversation or {}).get("channel") != "chat" else None
+            if off:
+                return {"decision": "message", "to": None, "reason": f"{rule.get('reason', '')} ({off}: call back)"}
             to = _number(rules, fields, rule.get("to"))
             if not to:
                 return {"decision": "message", "to": None, "reason": rule.get("reason", "") + " (no number set)"}

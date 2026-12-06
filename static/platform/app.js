@@ -2129,13 +2129,13 @@
    *  plan, missed calls, call backs) is set by the business on its Phone number page. */
   function viewPhoneCalls(parts) {
     // three tabs: the numbers (the day-to-day part, so first), the Twilio account with its webhooks, call recording
-    var TABS = [["numbers", "Numbers"], ["account", "Twilio account"], ["recording", "Call recording"]];
+    var TABS = [["numbers", "Numbers"], ["account", "Twilio account"], ["transfers", "Transfers"], ["recording", "Call recording"]];
     var tab = TABS.some(function (t) { return t[0] === (parts || [])[0]; }) ? parts[0] : null;
     var asked = !!tab, data = null;
     var kpis = h("div.kpis.pf-phone-kpis"), tabsBox = h("div.pf-phone-tabs");
-    var boxes = { numbers: h("div", skForm(3)), account: h("div", skForm(2)), recording: h("div", skForm(2)) };
+    var boxes = { numbers: h("div", skForm(3)), account: h("div", skForm(2)), transfers: h("div", skForm(2)), recording: h("div", skForm(2)) };
     main.appendChild(h("div.pf-phone", header("Phone calls", "The Twilio account behind every business's phone number, and which business has each number."),
-      kpis, tabsBox, boxes.numbers, boxes.account, boxes.recording));
+      kpis, tabsBox, boxes.numbers, boxes.account, boxes.transfers, boxes.recording));
     function show(t, quiet) {
       tab = t;
       TABS.forEach(function (x) { boxes[x[0]].hidden = x[0] !== t; });
@@ -2150,6 +2150,7 @@
     show(tab || "numbers", true);
     api("GET", "/api/platform/twilio").then(draw).catch(fail);
     recordingInto(boxes.recording);
+    transfersInto(boxes.transfers);
 
     function draw(d) {
       data = d;
@@ -2381,6 +2382,49 @@
       total ? h("p.small" + (away ? ".muted" : ".ok-text"), away
         ? "Switching doesn't move them: they keep working where they are. Moving is optional: it copies them to " + where + " and points your emails at the copies."
         : "All of them are on " + where + ".") : null);
+  }
+
+  /** Transfers, on the Phone calls page (app/transfers.py): may assistants put callers through to the business's team? Off here is off for
+   *  every business at once (e.g. while Twilio won't let calls go out); each plan also has it as a feature ("Transfer calls to the team"),
+   *  and one business can have it added or removed with its overrides. Off, the assistant is AI only: it never offers or tries a transfer,
+   *  and a caller who asks for a person is promised a call back. */
+  function transfersInto(box) {
+    api("GET", "/api/platform/transfers").then(draw).catch(function () {
+      clear(box); box.appendChild(h("section.card.stack", h("h2", "Transfers"), h("p.bad-text.small", "Couldn't load the transfer settings. Reload the page to try again.")));
+    });
+    function draw(d) {
+      clear(box);
+      var on = d.settings.enabled;
+      var sw = switchEl("Assistants can put callers through to the team", on, function (e) {
+        var want = e.currentTarget.checked, input = e.currentTarget;
+        input.checked = !want;                                   // until confirmed and saved
+        ask(want ? { title: "Turn transfers back on?", icon: "phone", ok: "Turn on",
+            text: "Assistants on plans with \u201c" + d.label + "\u201d ring the team again when a caller asks for a person, or when a forwarding rule says so." }
+          : { title: "Turn transfers off for everyone?", tone: "danger", icon: "alert", ok: "Turn off",
+            text: "No assistant will ring the team, transfer a phone call or offer \u201cCall the team\u201d. A caller who asks for a person is told the team will call back, and their details are taken.",
+            note: "Use this while calls can't go out (for example while Twilio holds them). Chat hand-overs still work." }
+        ).then(function (ok) {
+          if (!ok) return;
+          api("PUT", "/api/platform/transfers", { enabled: want }).then(function (d2) {
+            toast(want ? "Transfers are on" : "Transfers are off: assistants take details for a call back"); draw(d2);
+          }).catch(fail);
+        });
+      });
+      var withIt = d.plans.filter(function (p) { return p.on; }), without = d.plans.filter(function (p) { return !p.on; });
+      var names = function (list) { return list.length ? list.map(function (p) { return p.name + (p.custom ? " (custom)" : ""); }).join(", ") : "None"; };
+      box.appendChild(h("section.card.stack",
+        h("div.spread", h("h2", "Transfers to a person"), h("span.status-pill." + (on ? "ok" : "warn"), on ? "On" : "Off for everyone")),
+        h("p.muted.small", on ? "An assistant can ring the team, transfer a phone call or offer \u201cCall the team\u201d in the chat, when its business\u2019s plan includes \u201c" + d.label + "\u201d and the forwarding rules say so."
+          : "No assistant puts anyone through right now. Asked for a person, it says the team will call back and takes the details. Chat hand-overs still work."),
+        sw));
+      box.appendChild(h("section.card.stack",
+        h("h2", "By plan"),
+        h("p.muted.small", "A plan without \u201c" + d.label + "\u201d is an AI-only receptionist: it answers, books and takes details, and never transfers. Tick or untick it on each plan in Plans; for one business, add or remove it with that business\u2019s overrides."),
+        h("div.pf-facts",
+          h("div.pf-fact", h("span.small.muted", "Can transfer"), h("b", String(withIt.length)), h("span.small.muted", names(withIt))),
+          h("div.pf-fact", h("span.small.muted", "AI only"), h("b", String(without.length)), h("span.small.muted", names(without)))),
+        h("div.row", h("a.btn.sm", { href: "#/plans" }, "Open Plans"))));
+    }
   }
 
   /** Call recording, on the Phone calls page (app/voice/recording.py): every browser and phone call is recorded (businesses agree to it in the

@@ -618,6 +618,27 @@ def put_recording(body: dict = Body(...), user=Depends(platform_admin)):
     return get_recording(user)
 
 
+# ---------- transfers to a person: on for everyone, or off (an AI-only receptionist; app/transfers.py) ----------
+
+@router.get("/api/platform/transfers")
+def get_transfers(user=Depends(platform_admin)):
+    from .. import transfers
+    from ..billing import plans
+    rows = list(store.plans.find({"active": True}, {"name": 1, "features": 1, "custom": 1}).sort("sort", 1))
+    return {"settings": transfers.settings(), "feature": transfers.FEATURE, "label": plans.FEATURE_LABELS[transfers.FEATURE],
+            "plans": [{"id": p["_id"], "name": p.get("name"), "custom": bool(p.get("custom")),
+                       "on": transfers.FEATURE in (p.get("features") or [])} for p in rows]}
+
+
+@router.put("/api/platform/transfers")
+def put_transfers(body: dict = Body(...), user=Depends(platform_admin)):
+    from .. import transfers
+    on = bool(body.get("enabled"))
+    transfers.set_platform(on, by=user.get("email"))
+    audit(user, "transfers.platform", "on" if on else "off")
+    return get_transfers(user)
+
+
 # ---------- lead clean-up: details saved before the last check on them (app/brain/lead_quality.py) ----------
 
 @router.get("/api/platform/lead-cleanup")

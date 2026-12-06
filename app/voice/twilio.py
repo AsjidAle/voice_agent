@@ -38,7 +38,7 @@ from fastapi import APIRouter, HTTPException, Request, WebSocket, WebSocketDisco
 from fastapi.responses import Response
 from starlette.concurrency import run_in_threadpool
 
-from .. import config, db, handover, notify, security
+from .. import config, db, handover, notify, security, transfers
 from . import audio_cache, call as live, phone, tts
 from . import call_settings
 from . import recording as call_recording   # not "recording": that name is the voicemail webhook below
@@ -311,7 +311,7 @@ def transfer(tenant, conv, call_sid, to, no_answer_s=None, text="Please hold."):
     """Swap the live call's TwiML for the first ring of the plan. -> True if Twilio accepted it. (no_answer_s: the
     forwarding rule's ring time, kept for older callers; the business's ring plan now sets it.)"""
     plan = ring_plan(tenant, to)
-    if not plan:
+    if not plan or not transfers.allowed(tenant):      # app/transfers.py: off for this business or for everyone
         return False
     db.calls.update_one({"call_sid": call_sid, "tenant_id": tenant["_id"]},
                         {"$set": {"ring_plan": plan, "dial_accepted": None}})
@@ -329,6 +329,8 @@ def resume_twiml(tenant, conv_id, call_sid, caller):
 
 def bridge(tenant, conv, team_number, customer_number):
     """Callback bridge: ring the team; when they answer, dial the customer. -> True if the call started."""
+    if not transfers.allowed(tenant):
+        return False
     s = settings(tenant)
     lead = (conv.get("state") or {}).get("lead") or {}
     who = lead.get("name") or "a customer"

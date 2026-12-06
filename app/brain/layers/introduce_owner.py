@@ -10,7 +10,7 @@ person_intent, direct_intent.
 """
 import re
 
-from ... import db, handover
+from ... import db, handover, transfers
 from ...industry import roofing_guttering as pack
 from .. import forwarding, guard, understand
 from .common import _OWNER_CLAIM, _PRICE_CUE, _QUESTION, _reply, _WANT_HUMAN, _WANT_WORD
@@ -242,7 +242,10 @@ class IntroduceOwnerLayer:
         through" followed by "nobody is free" when nobody could have been rung in the first place: a phone call needs
         a number to dial; a call on the website, when the business has a phone number here, needs somebody in its ring
         plan (never the assistant's own number, which would ring back into this call) and the team not already tried;
-        a business without one can only offer the tap-to-call hand-over. -> bool"""
+        a business without one can only offer the tap-to-call hand-over. Never when transfers are off for the business
+        (app/transfers.py: an AI-only receptionist). -> bool"""
+        if not transfers.allowed(self.tenant):
+            return False
         if self.channel == "phone":
             return bool(fw.get("to")) and not self.state.get("rang_team")
         if self.channel != "voice":
@@ -275,6 +278,15 @@ class IntroduceOwnerLayer:
     def human(self):
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
         if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
+            return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
+        if self.kind == "voice" and not transfers.allowed(self.tenant):
+            # an AI-only receptionist (app/transfers.py): putting callers through isn't something it does, so no "I
+            # can't put you through": the team calls back, and the details for that are taken now
+            forwarding.record(self.tenant, self.conv, "human", {"decision": "message", "to": None,
+                              "reason": f"Asked for a person ({transfers.why_not(self.tenant)}: call back)"}, self.dry)
+            r = self.carry_on("Of course. Someone from the team will call you back, so I'm taking your details.")
+            if r:
+                return r
             return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
         if self.kind == "voice":
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
@@ -318,7 +330,7 @@ class IntroduceOwnerLayer:
         forwarding rule that matched, or in office hours the first number the business gave us (a chat handover
         never waited for a second request either)."""
         rules = self.tenant.get("forwarding") or {}
-        if rules.get("live_chat") or self.state.get("rang_team"):
+        if rules.get("live_chat") or self.state.get("rang_team") or not transfers.allowed(self.tenant):
             return None
         try:
             from ...api.widget import call_enabled

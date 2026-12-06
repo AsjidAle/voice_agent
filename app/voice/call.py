@@ -32,7 +32,7 @@ import soundfile as sf
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
-from .. import db, handover, security
+from .. import db, handover, security, transfers
 from ..brain import hearing
 from . import audio_cache, call_settings, phone, recording, stt, tts
 from . import routes as voice_routes
@@ -963,7 +963,8 @@ class Call:
         False: nothing could be rung (no phone number here, or the team was already tried), so carry on as before."""
         from . import twilio, web_transfer
         to = handover.dial_number(action.get("to"), self.tenant.get("region") or "uk")
-        if not to or (self.conv.get("state") or {}).get("rang_team") or not twilio.ready(self.tenant):
+        if not to or (self.conv.get("state") or {}).get("rang_team") or not twilio.ready(self.tenant) \
+                or not transfers.allowed(self.tenant):         # an AI-only receptionist never rings anyone
             return False
         await self.wait_played()
         was, self.ending = self.ending, True     # on hold: no silence checks, no time limit, nothing to barge over
@@ -994,7 +995,7 @@ class Call:
         call): no greeting, straight to ringing the team. -> False when it can't be done (greet as usual)."""
         from . import twilio
         st = self.conv.get("state") or {}
-        if not st.get("call_offer") or st.get("rang_team") or not twilio.ready(self.tenant):
+        if not st.get("call_offer") or st.get("rang_team") or not twilio.ready(self.tenant) or not transfers.allowed(self.tenant):
             return False
         to = st["call_offer"]                # the number the chat's offer was made for (introduce_owner.call_instead)
         if not isinstance(to, str):

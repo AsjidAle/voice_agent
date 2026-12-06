@@ -29,7 +29,7 @@ ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db._client.drop_database("va_test_web_transfer")
 OWNER, BACKUP, OURS = "+12145550101", "+12145550102", "+12145550100"
 t, _token = new_tenant("Tileford Roofing", "https://tilefordroofing.example", ["tilefordroofing.example"], "us")
-t.update(billing={"overrides": {"features_add": ["human_handover", "phone_number", "live_calls"]}}, telephony={"phone_number": OURS, "enabled": True,
+t.update(billing={"overrides": {"features_add": ["human_handover", "phone_number", "live_calls", "call_transfer"]}}, telephony={"phone_number": OURS, "enabled": True,
                                     "flow": {"ring_numbers": [BACKUP], "ring_seconds": 5, "rounds": 1, "screening": True}},
          forwarding={"numbers": {"owner": OWNER},
                      "rules": [{"intents": ["human"], "when": "any", "action": "forward", "to": "owner", "reason": "Asked for a person"}]})
@@ -92,7 +92,7 @@ ok("call_offer" not in [a["type"] for a in r4.get("actions") or []], "calls swit
 
 # a website call, a rule that forwards, but nobody can be rung from here (no phone number on the plan, no hand-over):
 # never "I'll put you through now" followed at once by "nobody's free", however often they ask (seen on 5 Dec 2026)
-stuck = {**t, "billing": {}}
+stuck = {**t, "billing": {"overrides": {"features_add": ["call_transfer"]}}}
 ok(not twilio.ready(stuck), "a plan without the phone number: the team can't be rung from here")
 vc = new_conversation(stuck, "voice", "v-stuck")
 said = [respond(stuck, vc, q, "voice", False) for q in ("Can I talk to a real person please?", "Connect me to a human.",
@@ -114,6 +114,90 @@ r = respond(own, vo, "Can I talk to a real person please?", "voice", False)
 ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "put you through now" not in r["text"]
    and not any(a["type"] in ("forward", "handover") for a in r.get("actions") or []),
    f"only the assistant's own number to ring: told it can't be done now, nothing tried ({r['text'][:60]!r})")
+
+# ---------- an AI-only receptionist (app/transfers.py): the plan without "Transfer calls to the team", or transfers
+# switched off for everyone in the platform admin (e.g. while Twilio won't let calls out). Never offers, promises or
+# tries a transfer: asked for a person, it says the team will call back and takes the details ----------
+from app import transfers  # noqa: E402
+from app.api import platform as platform_api  # noqa: E402
+from app.billing import plans as plans_mod  # noqa: E402
+
+NO_TRANSFER = ("put you through", "putting you through", "tap", "Call the team", "can't put you through")
+
+
+def no_transfer(tenant, label):
+    vc = new_conversation(tenant, "voice", "v-" + label)
+    said = [respond(tenant, vc, q, "voice", False) for q in ("Can I talk to a real person please?", "Connect me to a human.")]
+    acts = [a["type"] for r in said for a in r.get("actions") or []]
+    ok(not any(w in r["text"] for r in said for w in NO_TRANSFER) and not set(acts) & {"forward", "handover", "call_offer"}
+       and "call you back" in said[0]["text"] and vc["state"].get("flow"),
+       f"{label}: asked for a person on a call, the team will call back and the details are taken, no transfer "
+       f"mentioned or tried ({[r['text'][:70] for r in said]}, {acts})")
+    return vc
+
+
+ai_only = {**t, "billing": {"overrides": {"features_add": ["human_handover", "phone_number", "live_calls"]}}}
+ok(transfers.allowed(t) and not transfers.allowed(ai_only) and transfers.why_not(ai_only) == "transfers aren't part of this plan",
+   "a plan without call_transfer: transfers aren't allowed (with it, they are)")
+va = no_transfer(ai_only, "a plan without transfers")
+ev = db.forward_events.find_one({"conversation_id": va["_id"]}, sort=[("at", -1)])
+ok(ev and ev["decision"] == "message" and "aren't part of this plan" in ev["reason"], f"and on record why ({ev and ev['reason']})")
+ok(fwd.decide(ai_only, "human", va)["decision"] == "message" and fwd.decide(t, "human", va)["decision"] == "forward",
+   "a forwarding rule that would put the caller through is a call back instead")
+ok(fwd.decide(ai_only, "human", {"channel": "chat"})["decision"] == "forward",
+   "the chat keeps its hand-over to a person in the chat (that's not a transfer)")
+r7, c7 = ask(ai_only)
+ok("call_offer" not in [a["type"] for a in r7.get("actions") or []] and not c7["state"].get("call_offer"),
+   "in the chat, no call to the team is offered")
+r8, c8 = ask({**ai_only, "forwarding": {**t["forwarding"], "live_chat": True}})
+ok("handover" in [a["type"] for a in r8.get("actions") or []], '"I\'m available to chat" still hands the chat to the team')
+fake = type("C", (), {"tenant": ai_only, "conv": {"_id": "c-x", "state": {"call_offer": OWNER}}})()
+n_dialled = len(dialled)
+ok(not asyncio.run(webcall.Call.ring_team(fake, {"to": OWNER}, None)) and not asyncio.run(webcall.Call.start_transfer(fake))
+   and not twilio.transfer(ai_only, {"_id": "c-x"}, "CAx", OWNER)
+   and not twilio.bridge(ai_only, {"_id": "c-x"}, OWNER, "+12145550199") and len(dialled) == n_dialled,
+   "and nothing rings the team: the website call, the phone transfer, the chat's call, the call-me-now bridge")
+
+transfers.set_platform(False, by="test")
+ok(not transfers.allowed(t) and transfers.why_not(t) == "transfers are off for everyone", "the platform switch off: nobody's assistant transfers")
+vp = no_transfer(t, "transfers off for everyone")
+ev = db.forward_events.find_one({"conversation_id": vp["_id"]}, sort=[("at", -1)])
+ok(ev and "off for everyone" in ev["reason"], f"and on record why ({ev and ev['reason']})")
+transfers.set_platform(True, by="test")
+ok(transfers.allowed(t), "switched back on: the plan decides again")
+
+# the platform admin's switch (Phone calls -> Transfers)
+boss = {"_id": "u_boss", "email": "boss@example.com", "platform_admin": True}
+app.dependency_overrides[platform_api.platform_admin] = lambda: boss
+plans_mod.seed_defaults()
+with __import__("fastapi.testclient", fromlist=["TestClient"]).TestClient(app) as tc:
+    g = tc.get("/api/platform/transfers").json()["data"]
+    by = {p["id"]: p["on"] for p in g["plans"]}
+    ok(g["settings"]["enabled"] and g["label"] == "Transfer calls to the team" and by.get("pro") and not by.get("starter"),
+       f"the platform admin sees the switch and which plans can transfer ({by})")
+    off = tc.put("/api/platform/transfers", json={"enabled": False}).json()["data"]
+    ok(not off["settings"]["enabled"] and off["settings"]["updated_by"] == "boss@example.com" and not transfers.allowed(t)
+       and db.db.platform_audit.find_one({"action": "transfers.platform", "target": "off"}),
+       "turned off there: off for everyone at once, and in the audit log")
+    tc.put("/api/platform/transfers", json={"enabled": True})
+    ok(transfers.allowed(t), "turned back on")
+app.dependency_overrides.clear()
+
+# the one-time move to the new feature: whatever could put callers through before keeps doing so
+db.platform_settings.delete_one({"_id": "migration_call_transfer"})
+db.db.plans.insert_one({"_id": "old_pro", "name": "Old Pro", "features": ["chat", "human_handover"], "active": True})
+db.db.plans.insert_one({"_id": "old_basic", "name": "Old Basic", "features": ["chat"], "active": True})
+db.tenants.insert_one({"_id": "t_old", "billing": {"overrides": {"features_add": ["phone_number"]}}})
+plans_mod._migrate_call_transfer()
+ok("call_transfer" in db.db.plans.find_one({"_id": "old_pro"})["features"]
+   and "call_transfer" not in db.db.plans.find_one({"_id": "old_basic"})["features"]
+   and "call_transfer" in db.tenants.find_one({"_id": "t_old"})["billing"]["overrides"]["features_add"],
+   "the move: plans and businesses that had a hand-over or a phone number get call_transfer, others don't")
+db.db.plans.update_one({"_id": "old_pro"}, {"$pull": {"features": "call_transfer"}})
+plans_mod._migrate_call_transfer()
+ok("call_transfer" not in db.db.plans.find_one({"_id": "old_pro"})["features"], "only once: unticking it later sticks")
+db.db.plans.delete_many({"_id": {"$in": ["old_pro", "old_basic"]}})
+db.tenants.delete_one({"_id": "t_old"})
 
 
 # ---------- the bridge ----------

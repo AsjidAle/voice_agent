@@ -333,8 +333,11 @@ def rotate_public_key(tenant=Depends(tenant_for_admin)):
 
 @router.get("/api/admin/forwarding")
 def get_forwarding(tenant=Depends(tenant_for_admin)):
+    from .. import transfers
+    why = transfers.why_not(tenant)     # app/transfers.py: off for this plan, or paused for everyone
     return {"forwarding": out(tenant.get("forwarding") or default_forwarding() or {}),
-            "default": out(default_forwarding())}
+            "default": out(default_forwarding()),
+            "transfers": {"allowed": why is None, "reason": "plan" if why and "plan" in why else "paused" if why else None}}
 
 
 @router.put("/api/admin/forwarding")
