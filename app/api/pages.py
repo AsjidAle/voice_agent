@@ -603,7 +603,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span><span>{e(v['brand'])} is operated by {e(v['operator'])}.</span></div>
-<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/faq">FAQ</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
 </footer>
 {site_widget()}
@@ -680,6 +680,94 @@ def sitemap():
                    f"<priority>{pr}</priority></url>" for p, d, f, pr in sitemap_entries())
     return Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
                     + body + "</urlset>", media_type="application/xml")
+
+
+def _llms_text(full=False):
+    import re
+    from .. import seo_content as sc
+    from .guides import _body, _price_from, _v
+    from .landing import FAQ as HOME_FAQ
+    v = _v()
+    base = v["app"]
+    brand = v["brand"]
+    strip_html = lambda txt: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", txt)).strip()
+    lines = [
+        f"# {brand}",
+        "",
+        f"> {brand} is a 24/7 AI receptionist and answering service for local trades and service businesses "
+        "(roofing contractors, plumbers, electricians, HVAC companies, dental practices, salons). It answers phone calls "
+        "and website chat/voice from facts the business owner approves, quotes approved price ranges, spots urgent emergencies "
+        "and forwards calls, books appointments into Google Calendar or iCal, and sends full lead transcripts.",
+        "",
+        f"- Main site: {base}/",
+        f"- FAQ hub: {base}/faq",
+        f"- Pricing: Fixed monthly/yearly plans {strip_html(_price_from())} (30% off first month; no setup fees or lock-in contracts)",
+        f"- Privacy & data: Dedicated servers, no customer conversations used to train outside AI models, full GDPR delete & call recording controls ({base}/legal/privacy)",
+        "",
+        "## Key Pages",
+        f"- [Frequently Asked Questions]({base}/faq): Complete buyer, pricing, forwarding, setup, and privacy Q&As.",
+        f"- [Industries]({base}/industries): Industry pages with trade-specific scripts and FAQs.",
+        f"- [Blog & Guides]({base}/blog): Practical articles for local business owners and contractors.",
+        "",
+        "## Industries",
+    ]
+    for s in sc.INDUSTRY_ORDER:
+        ind = sc.INDUSTRIES[s]
+        lines.append(f"- [{ind['title']}]({base}/ai-receptionist-for-{s}): {ind['description'].replace('{brand}', brand)}")
+    lines += ["", "## Comparisons"]
+    for s in sc.COMPARE_ORDER:
+        cmp = sc.COMPARE[s]
+        lines.append(f"- [{cmp['title']}]({base}/compare/{s}): {cmp['description'].replace('{brand}', brand)}")
+    lines += ["", "## Blog Articles"]
+    for s in sc.POST_ORDER:
+        p = sc.POSTS[s]
+        lines.append(f"- [{p['title']}]({base}/blog/{s}): {p['description'].replace('{brand}', brand)}")
+
+    if full:
+        strip_html = lambda txt: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", txt)).strip()
+        lines += ["", "---", "", "## Frequently Asked Questions", ""]
+        seen = set()
+        for heading, items in [("General", HOME_FAQ)] + list(getattr(sc, "SITE_FAQS", [])):
+            lines.append(f"### {heading}")
+            for q, a in items:
+                if q.lower() not in seen:
+                    seen.add(q.lower())
+                    lines.append(f"**Q: {q}**")
+                    lines.append(f"A: {strip_html(_body(a, v))}")
+                    lines.append("")
+        lines += ["## Industry & Guide FAQs", ""]
+        for s in sc.INDUSTRY_ORDER:
+            ind = sc.INDUSTRIES[s]
+            lines.append(f"### {ind['name']} ({base}/ai-receptionist-for-{s})")
+            for q, a in ind.get("faq") or []:
+                lines.append(f"**Q: {q}**")
+                lines.append(f"A: {strip_html(_body(a, v))}")
+                lines.append("")
+        for s in sc.COMPARE_ORDER + sc.POST_ORDER:
+            src = sc.COMPARE.get(s) or sc.POSTS[s]
+            faqs = src.get("faq") or []
+            if faqs:
+                kind = "compare" if s in sc.COMPARE else "blog"
+                lines.append(f"### {src['title']} ({base}/{kind}/{s})")
+                for q, a in faqs:
+                    lines.append(f"**Q: {q}**")
+                    lines.append(f"A: {strip_html(_body(a, v))}")
+                    lines.append("")
+    return "\n".join(lines) + "\n"
+
+
+@router.get("/llms.txt", response_class=PlainTextResponse, include_in_schema=False)
+def llms_txt():
+    """Structured Markdown index for AI crawlers and answer engines (llmstxt.org)."""
+    return Response(_llms_text(full=False), media_type="text/plain; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=3600"})
+
+
+@router.get("/llms-full.txt", response_class=PlainTextResponse, include_in_schema=False)
+def llms_full_txt():
+    """Complete Markdown FAQ & guide reference for AI crawlers and answer engines."""
+    return Response(_llms_text(full=True), media_type="text/plain; charset=utf-8",
+                    headers={"Cache-Control": "public, max-age=3600"})
 
 
 APP_PAGES = {   # path -> (title, description, indexable)

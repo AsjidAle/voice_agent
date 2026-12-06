@@ -20,10 +20,10 @@ e = html.escape
 
 FEATURES = [
     ("chat", "Answers the usual questions", "Prices, areas, guarantees, opening hours. All from details you've signed off."),
-    ("lead", "Gets the details you need", "Name, number, postcode and what they need, so you can ring back ready to help."),
+    ("lead", "Gets the details you need", "Name, number, ZIP code and what they need, so you can call back ready to help."),
     ("cal", "Books appointments", "Offers the free slots in your calendar and books the visit, inspection or appointment the customer picks."),
     ("alert", "Spots an emergency", "Something urgent at midnight, like a roof leak, gets calm safety advice and is flagged to you at once, or put through to your on-call phone when a phone number is connected."),
-    ("palette", "Looks like your business", "Your colours, your logo and your name on the chat. You pick the voice it speaks in too."),
+    ("palette", "Looks like your business", "Your colors, your logo and your name on the chat. You pick the voice it speaks in too."),
     ("shield", "Sticks to what you've approved", "Prices, guarantees and promises only come from details you've approved. If it isn't sure, it says so and takes a message instead."),
 ]
 WORKS_WITH = ["WordPress", "Wix", "Squarespace", "Shopify", "Webflow", "Google Tag Manager"]
@@ -74,13 +74,13 @@ FAQ = [
      "About ten minutes. Paste your website, check the business profile and starter answers it writes, then add one line of code "
      "to your site (or send it to whoever looks after your website)."),
     ("Does it work with my website?",
-     "Yes. It works on WordPress, Wix, Squarespace, Shopify and any site where you can add a script tag. Your colours and logo are "
+     "Yes. It works on WordPress, Wix, Squarespace, Shopify and any site where you can add a script tag. Your colors and logo are "
      "picked up automatically, and it looks right on phones."),
     ("Can customers talk to a real person?",
-     "Yes, whenever they ask. You see it straight away in your dashboard and can take over the chat yourself. With a phone number "
+     "Yes, whenever they ask. You see it right away in your dashboard and can take over the chat yourself. With a phone number "
      "connected, calls are put through to your phone using your own forwarding rules; otherwise it takes a message and you call them back."),
     ("What happens with emergencies at night?",
-     "It recognises what counts as urgent in your line of work, like a leak or storm damage for a roofer, gives simple safety advice, takes the details and marks it urgent. You get an "
+     "It recognizes what counts as urgent in your line of work, like a leak or storm damage for a roofer, gives simple safety advice, takes the details and marks it urgent. You get an "
      "instant email, and with a phone number connected the call is put straight through to your on-call phone."),
     ("Who can see our customers' conversations?",
      "Only your team. The AI runs on our own servers, so conversations aren't sent to outside AI companies, and we never use one "
@@ -1638,21 +1638,21 @@ def _widget(name, initial, body, footer_hint="Type a message…", cls="widget", 
 CASES = [
     dict(dot="red", tag="Emergency", cap=('A leak at 11:42 pm.', 'Calmed, checked, and put through to your on-call roofer (with a phone number connected).'), channel="Call", when="11:42 pm", quote="Water's coming through the bedroom ceiling.",
          msgs=[("c", "Water's coming through the bedroom ceiling."),
-               ("a", "I'm sorry, that sounds stressful. Keep away from any wet electrics and put a bucket under the drip. What's your postcode?"),
-               ("c", "LS6 2AB."),
+               ("a", "I'm sorry, that sounds stressful. Keep away from any wet outlets or wiring and put a bucket under the drip. What's your ZIP code?"),
+               ("c", "80211."),
                ("a", "Thanks. I'm putting you through to our on-call roofer now.")],
-         steps=[(0, "alert", "Recognised an emergency", "Water coming in · marked urgent"),
+         steps=[(0, "alert", "Recognized an emergency", "Water coming in · marked urgent"),
                 (1, "shield", "Safety advice given", "From your approved wording"),
-                (2, "globe", "LS6 2AB is in your area", "Leeds · covered"),
+                (2, "globe", "80211 is in your area", "Denver · covered"),
                 (3, "phone", "Calling your on-call phone", "Connected")],
          out=("red", "Put through to on-call", "11:42 pm")),
-    dict(dot="blue", tag="Quote", cap=('A price question at lunchtime.', 'Answered from your price list, then turned into a quote request.'), channel="Chat", when="2:15 pm", quote="How much to replace my guttering?",
-         msgs=[("c", "How much to replace my guttering?"),
-               ("a", "As a guide, new guttering on a typical semi is £600 to £1,200. The final price is confirmed after a free visit."),
+    dict(dot="blue", tag="Quote", cap=('A price question at lunchtime.', 'Answered from your price list, then turned into a quote request.'), channel="Chat", when="2:15 pm", quote="How much to replace my gutters?",
+         msgs=[("c", "How much to replace my gutters?"),
+               ("a", "As a guide, new gutters on a typical single-story home are $1,000 to $2,000. The final price is confirmed after a free visit."),
                ("c", "Can someone come and quote?"),
-               ("a", "Of course. Can I take your name and the postcode of the property?")],
-         steps=[(1, "book", "Matched your price list", "Gutter replacement · £600–£1,200"),
-                (3, "lead", "Started a quote request", "Taking name, postcode and job"),
+               ("a", "Of course. Can I take your name and the ZIP code of the property?")],
+         steps=[(1, "book", "Matched your price list", "Gutter replacement · $1,000–$2,000"),
+                (3, "lead", "Started a quote request", "Taking name, ZIP code and job"),
                 (3, "chat", "Lead emailed to you", "As soon as the details are in")],
          out=("blue", "Lead sent to you", "Gutter replacement")),
     dict(dot="green", tag="Booking", cap=('Someone wants a roofer next week.', "Booked into a free slot in your calendar while they're still on the page."), channel="Chat", when="9:08 am", quote="Can someone look at my roof next week?",
@@ -1769,7 +1769,7 @@ def _render_home(currency, snap):
     plans, labels = _plans(currency)
     title = f"{brand} · AI receptionist & 24/7 answering service for small businesses"
     desc = (f"{brand} is an AI receptionist and 24/7 answering service: it answers your calls and website chats, takes "
-            "leads, books appointments and gets emergencies to you straight away, so you never miss a call. "
+            "leads, books appointments and gets emergencies to you right away, so you never miss a call. "
             "30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
@@ -1834,7 +1834,7 @@ def _render_home(currency, snap):
         ("book", "Knowledge"), ("puzzle", "Integrations"), ("gear", "Settings")])
 
     page = f"""<!doctype html>
-<html lang="en-GB">
+<html lang="en-US">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -1847,7 +1847,7 @@ def _render_home(currency, snap):
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(desc)}">
 <meta property="og:url" content="{e(app)}/">
-<meta property="og:locale" content="en_GB">
+<meta property="og:locale" content="en_US">
 <meta property="og:image" content="{e(app)}/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(app)}/site/og.png">
 <meta name="twitter:title" content="{e(title)}">
@@ -1879,7 +1879,7 @@ def _render_home(currency, snap):
   <div>
     <p class="kicker">The AI receptionist for busy businesses</p>
     <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
-    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your diary and gets emergencies to you straight away.</p>
+    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your calendar and gets emergencies to you right away.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
@@ -1898,7 +1898,7 @@ def _render_home(currency, snap):
     </div>
     <div class="hside">
       <div class="hchip"><span>{_icon('chat', 16)}</span>Quotes from your price list</div>
-      <div class="hchip"><span>{_icon('lead', 16)}</span>Takes name, number and postcode</div>
+      <div class="hchip"><span>{_icon('lead', 16)}</span>Takes name, number and ZIP code</div>
       <div class="hchip"><span>{_icon('alert', 16)}</span>Puts emergencies through to you</div>
       <p class="hnote" aria-hidden="true"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M36 26C26 24 14 18 4 6M4 6l1 9M4 6l9 2"/></svg>Your new<br>receptionist</p>
     </div>
@@ -1914,7 +1914,7 @@ def _render_home(currency, snap):
   <div class="shead">
     <p class="kicker">What it does</p>
     <h2 id="features-h">Like a receptionist who knows your price list.</h2>
-    <p class="sub">Point it at your website, check what it says, and it starts taking enquiries for you. You stay in charge of every answer.</p>
+    <p class="sub">Point it at your website, check what it says, and it starts taking inquiries for you. You stay in charge of every answer.</p>
   </div>
   <div class="fx">
     <div class="fx-side left">
@@ -1923,23 +1923,23 @@ def _render_home(currency, snap):
       <div class="note"><b>Sticks to what you've approved</b><p>If it isn't in your answers, it says so and takes a message instead.</p></div>
     </div>
     <div class="fx-chat" aria-hidden="true">
-      <div class="fc-h"><span class="av">{sample[:1]}</span><div><b>{sample}</b><small>Replies straight away</small></div></div>
+      <div class="fc-h"><span class="av">{sample[:1]}</span><div><b>{sample}</b><small>Replies right away</small></div></div>
       <div class="fc-b">
-        <div class="u">How much is gutter cleaning on a semi?</div>
-        <div class="a">Usually £80 to £150 for a semi, depending on access.<span class="tag">From your price list</span></div>
+        <div class="u">How much is gutter cleaning for a single-story house?</div>
+        <div class="a">Usually $120 to $220 for a single-story house, depending on access.<span class="tag">From your price list</span></div>
         <div class="u">Can someone come and look this week?</div>
         <div class="a">I can book a free visit. Which suits you?
           <span class="sl"><i>Tue 9:00</i><i class="on">Tue 2:00</i><i>Thu 11:00</i></span></div>
-        <div class="u">Tuesday 2pm. Sam Jones, 07700 900123, LS6 2AB.</div>
+        <div class="u">Tuesday 2pm. Sam Jones, (303) 555-0123, 80211.</div>
         <div class="a">You're booked in for Tuesday at 2pm, Sam. See you then.</div>
       </div>
     </div>
     <div class="fx-side right">
       <div class="note out"><b>Gets the details you need</b>
         <div class="lead2"><div><span>New lead</span><em>Sent to you</em></div>
-          <dl><dt>Name</dt><dd>Sam Jones</dd><dt>Phone</dt><dd>07700 900123</dd><dt>Postcode</dt><dd>LS6 2AB</dd><dt>Job</dt><dd>Gutter cleaning</dd><dt>Visit</dt><dd>Tue 2:00 pm</dd></dl></div></div>
+          <dl><dt>Name</dt><dd>Sam Jones</dd><dt>Phone</dt><dd>(303) 555-0123</dd><dt>ZIP code</dt><dd>80211</dd><dt>Job</dt><dd>Gutter cleaning</dd><dt>Visit</dt><dd>Tue 2:00 pm</dd></dl></div></div>
       <div class="note out"><b>Spots an emergency</b>
-        <div class="alert2"><i></i><div>Water coming in · LS6 2AB<small>Put through to on-call · 11:42 pm</small></div></div></div>
+        <div class="alert2"><i></i><div>Water coming in · 80211<small>Put through to on-call · 11:42 pm</small></div></div></div>
     </div>
   </div>
 </div></section>
@@ -1963,9 +1963,9 @@ def _render_home(currency, snap):
     <div class="su-prog"><div><span>Read <em data-count="42">42</em> pages</span><b class="dn">Done ✓</b><b class="rd">Reading…</b></div><i></i></div>
     <div class="su-found">
       <div><h4>Services</h4><p><span>Roof repairs</span><span>Gutter cleaning</span><span>Fascias &amp; soffits</span><span>Flat roofing</span><span>Chimney work</span></p></div>
-      <div><h4>Areas covered</h4><p><span>Leeds</span><span>Bradford</span><span>Wakefield</span><span>Harrogate</span><span>York</span></p></div>
+      <div><h4>Areas covered</h4><p><span>Denver</span><span>Aurora</span><span>Lakewood</span><span>Littleton</span><span>Boulder</span></p></div>
       <div><h4>Opening hours</h4><p><span>Mon–Fri 8am–5pm</span><span>Sat 9am–12pm</span></p></div>
-      <div><h4>Prices</h4><p><span>Gutter cleaning £80–£150</span><span>Roof repairs from £150</span></p></div>
+      <div><h4>Prices</h4><p><span>Gutter cleaning $120–$220</span><span>Roof repairs from $250</span></p></div>
       <div><h4>Guarantee</h4><p><span>10 years on new roofs</span></p></div>
     </div>
     <div class="su-f"><span>Found 15 details to check</span><b>Next: check what it will say {_icon('arrow', 14)}</b></div>
@@ -1974,12 +1974,12 @@ def _render_home(currency, snap):
       <div class="su-h"><b>Check what it will say</b><span class="stn"><b>2</b>/3</span></div>
       <div class="ck-prog"><div><span><em data-count="12">12</em> of 15 checked</span><b><em data-count="80">80</em>%</b></div><i style="--w:80%"></i></div>
       <div class="ck-list">
-        <div class="ck ok"><div><small>How much is gutter cleaning?</small><p>Usually £80 to £150 for a semi, depending on access.</p></div><em>Approved ✓</em></div>
-        <div class="ck ok"><div><small>Do you cover York?</small><p>Yes, we cover York and the surrounding villages.</p></div><em>Approved ✓</em></div>
+        <div class="ck ok"><div><small>How much is gutter cleaning?</small><p>Usually $120 to $220 for a single-story house, depending on access.</p></div><em>Approved ✓</em></div>
+        <div class="ck ok"><div><small>Do you cover Boulder?</small><p>Yes, we cover Boulder and the surrounding towns.</p></div><em>Approved ✓</em></div>
         <div class="ck ok"><div><small>Are you open on Saturdays?</small><p>Yes, Saturday 9am to 12pm.</p></div><em>Approved ✓</em></div>
-        <div class="ck gap"><div><small>Are you insured?</small><p class="in">£5m public liability<i></i></p></div><em class="btnish">Approve</em></div>
+        <div class="ck gap"><div><small>Are you insured?</small><p class="in">$2M general liability<i></i></p></div><em class="btnish">Approve</em></div>
       </div>
-      <div class="ck-q"><b>Questions it asks callers</b><p><span>Name</span><span>Phone</span><span>Postcode</span><span>How urgent</span><span class="own">Parking nearby</span></p></div>
+      <div class="ck-q"><b>Questions it asks callers</b><p><span>Name</span><span>Phone</span><span>ZIP code</span><span>How urgent</span><span class="own">Parking nearby</span></p></div>
       <div class="su-f"><span>3 left to check</span><b>Next: add it to your website {_icon('arrow', 14)}</b></div>
     </div>
     <div class="setup panel" data-step="2" aria-hidden="true"><div class="edge" data-n="3" aria-hidden="true"><i></i><i></i><i></i></div>
@@ -2024,13 +2024,13 @@ def _render_home(currency, snap):
             <div class="urow"><div class="m c">One of my gutters is hanging off after the wind.</div></div>
             <div class="row"><span class="bot">{initial}</span><div class="m a">Sorry to hear that. Please don't climb up to check it. Can I take your name?</div></div>
             <div class="urow"><div class="m c">Dave Turner</div></div>
-            <div class="row"><span class="bot">{initial}</span><div class="m a">Thanks Dave. What's the postcode of the property?</div></div>
+            <div class="row"><span class="bot">{initial}</span><div class="m a">Thanks Dave. What's the ZIP code of the property?</div></div>
           </div>
           <div class="pv-in"><span>Type a message…</span><i>{_icon('send', 12)}</i></div>
         </div>
       </div>
       <div class="qstrip"><b>Questions it asks</b>
-        <span>Name <em>Mandatory</em></span><span>Phone <em>Mandatory</em></span><span>Postcode <em>Mandatory</em></span>
+        <span>Name <em>Mandatory</em></span><span>Phone <em>Mandatory</em></span><span>ZIP code <em>Mandatory</em></span>
         <span>How urgent <em class="r">Required</em></span><span>Parking nearby <em class="o">Your own</em></span></div>
     </div>
   </div>
@@ -2047,7 +2047,7 @@ def _render_home(currency, snap):
 
 <section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
   <div><p class="kicker">Voice &amp; phone</p>
-    <h2 id="voice-h">Customers can ring it, not just type.</h2>
+    <h2 id="voice-h">Customers can call it, not just type.</h2>
     <p class="sub">Plenty of people would rather talk. They can call from your website or your own number, and cut in like they would with a person.</p>
     <ul class="ticklist">
       <li><span>{_icon('mic', 18)}</span><div><b>A call button on your website</b><small>One tap and they're talking to it. No app, no download.</small></div></li>
@@ -2063,15 +2063,15 @@ def _render_home(currency, snap):
       <div class="me">Hi, one of my gutters is hanging off after the wind.</div>
       <div>Sorry to hear that. Please don't go up a ladder to check it. Can I take your name?</div>
       <div class="me">It's Dave Turner.</div>
-      <div>Thanks Dave. What's the postcode of the property?</div>
-      <div class="me">LS6 2AB.</div>
+      <div>Thanks Dave. What's the ZIP code of the property?</div>
+      <div class="me">80211.</div>
       <span class="listen"><i></i><i></i><i></i> Listening…</span>
     </div>
     <div class="cc-lead">
       <div class="cc-lh"><b>Taking details</b><span>3 of 4</span></div>
       <div class="cc-row"><span>Name</span><b>Dave Turner</b><em>✓</em></div>
       <div class="cc-row"><span>Job</span><b>Gutter hanging off</b><em>✓</em></div>
-      <div class="cc-row"><span>Postcode</span><b>LS6 2AB</b><em>✓</em></div>
+      <div class="cc-row"><span>ZIP code</span><b>80211</b><em>✓</em></div>
       <div class="cc-row wait"><span>Phone</span><b>Asking next…</b><em>○</em></div>
     </div>
     <div class="callbtns"><span>{_icon('mic', 18)}</span><span>{_icon('window', 18)}</span><span>{_icon('chat', 18)}</span><span class="end">{_icon('phone', 18)}</span></div>
@@ -2093,13 +2093,13 @@ def _render_home(currency, snap):
     <div class="node n5"><span class="nh">{_icon('phone', 15)} Your phone line</span>
       <div class="inc"><div><b>Incoming call</b><span>0113 496 0957</span></div><em>Answered</em></div><small>Calls to your business number, answered for you</small></div>
     <div class="node n6"><span class="nh">{_icon('send', 15)} <span>Text<span class="sm-only"> &amp; email</span> alerts</span></span>
-      <div class="sms">Emergency at LS6 2AB: water coming in. Linda, <span style="white-space:nowrap">07700 900456</span></div><small>For emergencies and handovers</small></div>
+      <div class="sms">Emergency at 80211: water coming in. Linda, <span style="white-space:nowrap">(303) 555-0145</span></div><small>For emergencies and handovers</small></div>
     <div class="node n7"><span class="nh">{_icon('chart', 15)} Your dashboard</span>
       <div class="dash"><p><b>Sam Jones</b><span>Gutter repair</span><em>New</em></p><p><b>Linda Hart</b><span>Leak</span><em class="done">Called back</em></p></div><small>Every chat, call and lead in one place</small></div>
     <div class="core"><span class="logo" aria-hidden="true">{LOGO_SVG}</span><b>{e(brand)}</b><small>answering 24/7</small></div>
     <div class="node n3"><span class="nh">{_icon('chat', 15)} Email alerts</span>
-      <div class="inbox"><p class="ib-top"><span>{e(brand)}</span><em>9:44 pm</em></p><b>New lead: Sam Jones</b><span>LS6 2AB · Gutter repair · this week</span></div><small>Every lead, with the details already taken</small></div>
-    <div class="node n4"><span class="nh">{_icon('phone', 15)} Your mobile</span>
+      <div class="inbox"><p class="ib-top"><span>{e(brand)}</span><em>9:44 pm</em></p><b>New lead: Sam Jones</b><span>80211 · Gutter repair · this week</span></div><small>Every lead, with the details already taken</small></div>
+    <div class="node n4"><span class="nh">{_icon('phone', 15)} Your cell phone</span>
       <div class="call"><i></i><div><b>Urgent: water coming in</b><span>Put through to on-call</span></div></div></div>
   </div>
 </div></section>
@@ -2111,11 +2111,11 @@ def _render_home(currency, snap):
     <a class="more-link" href="/signup">Try it free {_icon('arrow', 17)}</a></div>
   <div class="vs"><table data-reveal>
     <colgroup><col style="width:34%"><col style="width:29%"><col style="width:37%"></colgroup>
-    <thead><tr><th class="cap">When a customer rings</th><th class="vm"><b>Voicemail</b><small>What most callers get now</small></th><th class="us"><span class="uh"><span class="vs-logo">{initial}</span><span><b>{e(brand)}</b><small>Your assistant</small></span></span></th></tr></thead>
+    <thead><tr><th class="cap">When a customer calls</th><th class="vm"><b>Voicemail</b><small>What most callers get now</small></th><th class="us"><span class="uh"><span class="vs-logo">{initial}</span><span><b>{e(brand)}</b><small>Your assistant</small></span></span></th></tr></thead>
     <tbody>
-      <tr style="--i:0"><th scope="row"><span class="rl"><i class="ri">{_icon('moon', 15)}</i>Answers at 10 pm</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>Beep</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Straight away</span></span></td></tr>
+      <tr style="--i:0"><th scope="row"><span class="rl"><i class="ri">{_icon('moon', 15)}</i>Answers at 10 pm</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>Beep</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Right away</span></span></td></tr>
       <tr style="--i:1"><th scope="row"><span class="rl"><i class="ri">{_icon('help', 15)}</i>Answers their question</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>No</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>From your approved facts</span></span></td></tr>
-      <tr style="--i:2"><th scope="row"><span class="rl"><i class="ri">{_icon('lead', 15)}</i>Takes their details</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>Only if they leave one</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Name, number, postcode, job</span></span></td></tr>
+      <tr style="--i:2"><th scope="row"><span class="rl"><i class="ri">{_icon('lead', 15)}</i>Takes their details</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>Only if they leave one</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Name, number, ZIP code, job</span></span></td></tr>
       <tr style="--i:3"><th scope="row"><span class="rl"><i class="ri">{_icon('alert', 15)}</i>Spots an emergency</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>No</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Puts it through to you</span></span></td></tr>
       <tr style="--i:4"><th scope="row"><span class="rl"><i class="ri">{_icon('cal', 15)}</i>Books an inspection</span></th><td class="vm"><span class="c"><i class="x">{_icon('plus', 12)}</i><span>No</span></span></td><td class="us"><span class="c"><i class="tk">{_icon('check', 12)}</i><span>Into your calendar</span></span></td></tr>
     </tbody></table></div>
@@ -2168,7 +2168,7 @@ def _render_home(currency, snap):
 
 <section id="final" aria-labelledby="final-h"><div class="wrap"><div class="final2">
   <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
-  <p class="f-eyebrow">Tonight, a customer will ring after you've closed.</p>
+  <p class="f-eyebrow">Tonight, a customer will call after you've closed.</p>
   <h2 id="final-h">Be the one who answers.</h2>
   <p class="f-sub">Set {e(brand)} up and test it free. Put it live with 30% off your first month, and if it isn't earning its keep, cancel.</p>
   <div class="f-ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>

@@ -178,7 +178,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
     acts = ('<div class="acts"><a class="btn primary" href="/signup">Get started</a>'
             '<a class="btn ghost" href="/#pricing">See pricing</a></div>') if sub is not None else ""
     return HTMLResponse(f"""<!doctype html>
-<html lang="en-GB">
+<html lang="en-US">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -187,6 +187,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 {head_index}
 <meta property="og:type" content="{og_type}">
 <meta property="og:site_name" content="{e(v['brand'])}">
+<meta property="og:locale" content="en_US">
 <meta property="og:title" content="{e(full)}">
 <meta property="og:description" content="{e(description)}">
 <meta property="og:url" content="{e(url)}">
@@ -228,18 +229,18 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 
 def _faq_ld(items, v):
     return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _body(a, v)}} for q, a in items]}
+        {"@type": "Question", "name": _body(q, v), "acceptedAnswer": {"@type": "Answer", "text": _body(a, v)}} for q, a in items]}
 
 
 def _faq_section(items, v, heading="Frequently asked questions"):
     if not items:
         return "", None
-    rows = "".join(f"<details><summary>{e(q)}</summary><p>{e(_body(a, v))}</p></details>" for q, a in items)
+    rows = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>" for q, a in items)
     return f"<h2>{e(heading)}</h2>{rows}", _faq_ld(items, v)
 
 
 def _cta(v):
-    return (f'<section class="ctab"><div><h2>Never miss another enquiry</h2><p>Set {e(v["brand"])} up and test it free. '
+    return (f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(v["brand"])} up and test it free. '
             'Go live with 30% off your first month. Cancel any time.</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>')
 
@@ -321,7 +322,7 @@ def _reading(inner, v):
     items = "".join(f'<li><a href="#{a}">{t}</a></li>' for a, t in toc)
     mobile = f'<details class="tocm"><summary>On this page</summary><ol>{items}</ol></details>' if len(toc) > 2 else ""
     side = (f'<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>{items}</ol></nav>' if len(toc) > 2 else "")
-    side += (f'<div class="sidecta"><b>Never miss another enquiry</b><p>{e(v["brand"])} answers your calls and website chats from '
+    side += (f'<div class="sidecta"><b>Never miss another inquiry</b><p>{e(v["brand"])} answers your calls and website chats from '
              'your own prices, books the job and sends you every lead. Set it up and test it free.</p>'
              '<a class="btn primary" href="/signup">Get started</a></div>')
     return (f'<div class="rdg"><article>{mobile}{inner}</article>'
@@ -360,19 +361,19 @@ def industry(slug: str):
     handles = "".join(f"<li>{e(_t(x, v))}</li>" for x in p["handles"])
     convo = "".join(f'<p class="{w}">{e(_t(x, v))}</p>' for w, x in p["convo"])
     steps = "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in sc.STEPS)
-    faq = "".join(f"<details><summary>{e(q)}</summary><p>{e(_t(a, v))}</p></details>" for q, a in p["faq"])
+    faq = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_t(a, v))}</p></details>" for q, a in p["faq"])
     plural = p["name"].lower()
     inner = f"""
 <h2>The calls {e(plural)} miss</h2><div class="two">{missed}</div>
 <h2>What {e(v['brand'])} handles for {e(plural)}</h2><ul class="ticks">{handles}</ul>
 <h2>What it sounds like</h2><div class="convo" aria-label="Example conversation">{convo}</div>
-<h2>Urgent jobs reach you straight away</h2><p>{e(_t(p['urgent'], v))}</p>
+<h2>Urgent jobs reach you right away</h2><p>{e(_t(p['urgent'], v))}</p>
 <h2>Live in about ten minutes</h2><ol class="steps">{steps}</ol>
 <h2>Questions {e(plural)} ask us</h2>{faq}
 {_guides_for(v, p.get("guides"))}"""
     body = _reading(inner, v) + _cta(v) + _related(v, slug)
     ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
+        {"@type": "Question", "name": _body(q, v), "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
           {"@context": "https://schema.org", "@type": "Service", "name": p["title"], "serviceType": "AI receptionist",
            "provider": {"@type": "Organization", "name": v["brand"], "url": v["site"]}, "areaServed": ["GB", "US"],
            "description": _t(p["description"], v), "url": f"{v['app']}/ai-receptionist-for-{slug}"}]
@@ -429,7 +430,7 @@ def faq_page():
                 clean_items.append((q, a))
                 all_faqs.append((q, a))
         if clean_items:
-            rows = "".join(f"<details><summary>{e(q)}</summary><p>{e(_body(a, v))}</p></details>" for q, a in clean_items)
+            rows = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>" for q, a in clean_items)
             blocks.append(f"<h2>{e(heading)}</h2>{rows}")
     inner = (f'<p class="lead">Direct answers about how {e(v["brand"])} answers phone calls and website chats, quotes from '
              f'your approved prices, forwards urgent jobs, and protects customer privacy.</p>{"".join(blocks)}')
@@ -454,10 +455,10 @@ def blog():
             sections.append(f"<h2>{e(heading)}</h2>{_cards(items)}")
     cmp = [(f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v)) for s in sc.COMPARE_ORDER]
     sections.append(f"<h2>Comparisons &amp; FAQ</h2>{_cards(cmp + [('/faq', 'Frequently asked questions', 'Direct answers on pricing, accuracy, call forwarding, setup and GDPR privacy.')])}")
-    body = (f'<article><p class="lead">Practical guides for busy local businesses: answering every enquiry, winning more jobs '
+    body = (f'<article><p class="lead">Practical guides for busy local businesses: answering every inquiry, winning more jobs '
             f'and getting time back.</p>{"".join(sections)}</article>{_cta(v)}')
     return layout("/blog", f"Blog: guides for busy local businesses | {v['brand']}",
-                  "Practical guides on AI receptionists, missed calls, after-hours enquiries, website chat, what it costs and "
+                  "Practical guides on AI receptionists, missed calls, after-hours inquiries, website chat, what it costs and "
                   "winning more jobs, for roofers, plumbers, HVAC, dental practices and salons.",
                   "Blog", "Guides for busy local businesses", None, body, [("Home", "/"), ("Blog", "/blog")], updated=_blog_updated())
 

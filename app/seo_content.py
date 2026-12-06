@@ -28,32 +28,32 @@ INDUSTRIES = {
         "title": "AI receptionist for roofers",
         "description": "An AI receptionist and 24/7 answering service for roofing companies. {brand} answers calls and website "
                        "chats while you're up a ladder, quotes from your price list, books inspections and puts leaks through to you.",
-        "kicker": "For roofing and guttering companies",
+        "kicker": "For roofing and gutter companies",
         "lead": "You can't answer the phone from a roof. {brand} picks up every call and website chat for you, answers from "
                 "your own prices and service area, books the inspection and sends you the job with the details already taken.",
         "missed": [
-            ("You're on a roof or driving between jobs", "The phone rings out, and a homeowner with a leaking ceiling rings the next roofer on Google."),
+            ("You're on a roof or driving between jobs", "The phone goes unanswered, and a homeowner with a leaking ceiling calls the next roofer on Google."),
             ("Storm nights bring a flood of calls", "Everyone wants a callback at once, and the ones you can't reach first are gone by morning."),
             ("Quote requests arrive after hours", "Website visitors ask about prices at 9pm. Without an answer, they shortlist someone else."),
         ],
         "handles": ["How much a gutter clean or roof repair usually costs, from your own price ranges",
-                    "Whether you cover their town or postcode", "Free quotes, inspections and how long a quote takes",
-                    "Flat roofs, slate, tiles, fascias, soffits and chimneys", "Insurance and storm-damage work",
-                    "Guarantees and accreditations you list"],
-        "convo": [("c", "Hi, do you do gutter repairs in Leeds? One's hanging off."),
-                  ("a", "We do, and Leeds is in our area. Most gutter repairs are £150 to £450, confirmed when we see it. "
-                        "Can I take your name, number and postcode to book a visit?"),
-                  ("c", "Sam Jones, LS6 2AB, 07700 900123."),
+                    "Whether you cover their town or ZIP code", "Free quotes, inspections and how long a quote takes",
+                    "Shingle, tile, metal and flat roofs, fascia, soffits and chimneys", "Insurance and storm-damage work",
+                    "Warranties and certifications you list"],
+        "convo": [("c", "Hi, do you do gutter repairs in Denver? One's hanging off."),
+                  ("a", "We do, and Denver is in our area. Most gutter repairs are $150 to $450, confirmed when we see it. "
+                        "Can I take your name, number and ZIP code to book a visit?"),
+                  ("c", "Sam Jones, 80211, (303) 555-0123."),
                   ("a", "Thanks Sam. I've sent that to the team and they'll confirm a time with you today.")],
         "urgent": "A leak through the ceiling or storm damage is treated as urgent: {brand} gives simple safety advice "
-                  "(move valuables, catch drips, keep away from wet electrics), takes the address and puts the call straight "
-                  "through to your on-call phone, or sends you an urgent alert straight away.",
+                  "(move valuables, catch drips, keep away from wet outlets and wiring), takes the address and puts the call straight "
+                  "through to your on-call phone, or sends you an urgent alert right away.",
         "faq": [("Will it give homeowners the wrong price?", "No. It only quotes from the price ranges you set, always says the final "
                  "price is confirmed after an inspection, and if a customer names a price outside your range it passes them to you."),
                 ("Can it book roof inspections?", "Yes. Connect your calendar and it offers real free slots, or it takes the details "
                  "and your team confirms the time."),
-                ("Does it know which areas we cover?", "Yes. You list your towns and postcodes (or a radius) and it checks every "
-                 "enquiry against them before booking."),
+                ("Does it know which areas we cover?", "Yes. You list your towns and ZIP codes (or a radius) and it checks every "
+                 "inquiry against them before booking."),
                 ("What if a customer wants to talk to a person?", "It hands the conversation to your team and tells the customer "
                  "when to expect a reply. You can take over a live chat from your phone.")],
     },
@@ -61,29 +61,29 @@ INDUSTRIES = {
         "name": "Plumbers", "updated": NEW, "guides": ['blog/after-hours-answering-options', 'blog/forward-calls-to-ai-receptionist', 'blog/how-fast-to-respond-to-leads'],
         "title": "AI receptionist for plumbers",
         "description": "Never miss a plumbing job again. {brand} is an AI receptionist that answers calls and chats 24/7, "
-                       "triages burst pipes and leaks, books callouts and sends you every lead with the details.",
-        "kicker": "For plumbers and heating engineers",
-        "lead": "Plumbing calls don't wait for you to finish the job you're on. {brand} answers straight away, works out "
+                       "triages burst pipes and leaks, books service calls and sends you every lead with the details.",
+        "kicker": "For plumbers and heating contractors",
+        "lead": "Plumbing calls don't wait for you to finish the job you're on. {brand} answers right away, works out "
                 "what's urgent, books the routine work and gets emergencies to you in seconds.",
         "missed": [
-            ("Your hands are full, literally", "Under a sink or in a loft, you can't take a call, and the customer rings the next plumber."),
+            ("Your hands are full, literally", "Under a sink or in a crawl space, you can't take a call, and the customer calls the next plumber."),
             ("Emergencies come at night", "A burst pipe at 11pm needs an answer now, not a voicemail you hear at 7am."),
-            ("Small jobs clog your day", "Questions about callout fees and availability take time you could spend on paid work."),
+            ("Small jobs clog your day", "Questions about service call fees and availability take time you could spend on paid work."),
         ],
-        "handles": ["Callout fees and hourly rates, from your own price list", "Leaks, blocked drains, taps, toilets and showers",
-                    "Boiler and heating questions you choose to answer", "Whether you cover their area",
-                    "Booking routine jobs into your calendar", "Opening hours and emergency availability"],
+        "handles": ["Service call fees and hourly rates, from your own price list", "Leaks, clogged drains, faucets, toilets and showers",
+                    "Water heater and heating questions you choose to answer", "Whether you cover their area",
+                    "Booking routine jobs into your calendar", "Business hours and emergency availability"],
         "convo": [("c", "Water is coming through my kitchen ceiling!"),
-                  ("a", "Sorry to hear that. If you can, turn off the water at the stopcock (usually under the kitchen sink) and "
-                        "keep away from any wet sockets. What's your address? I'm getting you through to our engineer now."),
-                  ("c", "12 Park Road, M14 5RT."),
-                  ("a", "Thanks. I've marked this urgent and the engineer has your details. Please keep your phone close.")],
+                  ("a", "Sorry to hear that. If you can, turn off the water at the main shut-off valve (often near the water heater "
+                        "or where the line comes in) and keep away from any wet outlets. What's your address? I'm getting you through to our plumber now."),
+                  ("c", "1420 Park Avenue, 80218."),
+                  ("a", "Thanks. I've marked this urgent and the plumber has your details. Please keep your phone close.")],
         "urgent": "Burst pipes, leaks through ceilings and no water are flagged urgent. {brand} gives the basic safety steps you "
-                  "approve (stopcock, electrics), takes the address and number, and puts the call through to your on-call phone "
+                  "approve (main water shut-off, electrical safety), takes the address and number, and puts the call through to your on-call phone "
                   "or sends you an instant alert.",
         "faq": [("Will it tell people to do repairs themselves?", "No. It only gives the safety steps you approve, like finding "
-                 "the stopcock, and never attempts DIY advice beyond that."),
-                ("Can it tell a dripping tap from a burst pipe?", "Yes. You decide what counts as urgent, and it asks the right "
+                 "the main water shut-off, and never attempts DIY advice beyond that."),
+                ("Can it tell a dripping faucet from a burst pipe?", "Yes. You decide what counts as urgent, and it asks the right "
                  "questions before deciding whether to wake you."),
                 ("Does it work on my website and my phone line?", "Yes. It answers your website chat, can speak with callers in "
                  "the browser, and with a phone number connected it answers real calls."),
@@ -99,26 +99,26 @@ INDUSTRIES = {
         "lead": "Working on a live circuit isn't the moment to answer the phone. {brand} takes the call, answers the everyday "
                 "questions from your own information and books the job, so you never lose work to voicemail.",
         "missed": [
-            ("You're mid-install", "Stopping to answer means losing your place, so calls ring out and customers move on."),
-            ("Quote requests pile up", "EV chargers, rewires and consumer units all start with the same questions."),
+            ("You're mid-install", "Stopping to answer means losing your place, so calls go unanswered and customers move on."),
+            ("Quote requests pile up", "EV chargers, rewiring and panel upgrades all start with the same questions."),
             ("Power cuts don't keep office hours", "Customers with no power want someone now, whatever the time."),
         ],
-        "handles": ["Prices for common jobs like sockets, lighting and consumer units, from your ranges",
-                    "EV charger and rewire enquiries", "Safety certificates and inspection bookings",
-                    "Which areas you cover", "Your availability and booking a visit", "Accreditations you list"],
+        "handles": ["Prices for common jobs like outlets, lighting and panel upgrades, from your ranges",
+                    "EV charger and rewiring inquiries", "Electrical inspections and safety checks",
+                    "Which areas you cover", "Your availability and booking a visit", "Licenses and certifications you list"],
         "convo": [("c", "How much to fit an EV charger?"),
                   ("a", "Most home EV charger installs are within the range on our price list, and the exact price depends on "
-                        "your fuse board and cable run, so we confirm it after a quick survey. Shall I book one?"),
+                        "your electrical panel and wire run, so we confirm it after a quick site visit. Shall I book one?"),
                   ("c", "Yes please, next week."),
                   ("a", "I have Tuesday at 10am or Thursday at 2pm. Which suits you?")],
-        "urgent": "No power, burning smells or sparking sockets are urgent. {brand} tells the caller to switch off at the main "
-                  "fuse box if it's safe and to call the emergency services if there's fire or smoke, then puts the call through "
-                  "to you straight away.",
-        "faq": [("Will it give electrical advice?", "Only the safety steps you approve, like switching off at the fuse box. It never "
+        "urgent": "No power, burning smells or sparking outlets are urgent. {brand} tells the caller to shut off the main "
+                  "breaker if it's safe and to call 911 if there's fire or smoke, then puts the call through "
+                  "to you right away.",
+        "faq": [("Will it give electrical advice?", "Only the safety steps you approve, like shutting off the main breaker. It never "
                  "talks customers through repairs."),
                 ("Can it quote EV charger installs?", "It gives the price range you set and explains that the final price follows a "
                  "survey, then books the survey."),
-                ("Can my team see every enquiry?", "Yes. Every chat, call and lead is in your dashboard, and you get an email for each "
+                ("Can my team see every inquiry?", "Yes. Every chat, call and lead is in your dashboard, and you get an email for each "
                  "new lead."),
                 ("What if it doesn't know an answer?", "It says it will check with the team, takes the customer's details and adds "
                  "the question to your list so you can teach it the answer once.")],
@@ -137,13 +137,13 @@ INDUSTRIES = {
             ("Breakdowns happen at night", "A family with no heating doesn't want to leave a message."),
         ],
         "handles": ["Service and repair prices from your ranges", "Booking annual servicing and maintenance plans",
-                    "Boiler, heat pump and air conditioning enquiries", "New installation quotes",
+                    "Furnace, heat pump and air conditioning inquiries", "New installation quotes",
                     "Whether you cover their area", "What to check before you arrive"],
-        "convo": [("c", "Our boiler stopped working and we have a baby at home."),
-                  ("a", "I'm sorry, that's worrying. Is the boiler showing an error code or a red light? I'm marking this as a "
-                        "priority and passing it to our on-call engineer now. What's your address?"),
-                  ("c", "4 Elm Close, S10 3QP. It says F28."),
-                  ("a", "Thanks. The engineer has your details and the error code, and will call you shortly.")],
+        "convo": [("c", "Our furnace stopped working and we have a baby at home."),
+                  ("a", "I'm sorry, that's worrying. Is the furnace showing an error code or a blinking light? I'm marking this as a "
+                        "priority and passing it to our on-call technician now. What's your address?"),
+                  ("c", "4 Elm Court, 80220. The light is blinking three times."),
+                  ("a", "Thanks. The technician has your details and the blink code, and will call you shortly.")],
         "urgent": "No heating with vulnerable people at home, gas smells or carbon monoxide alarms are handled as emergencies. "
                   "For gas or CO it always tells the caller to leave the building and call the gas emergency line first, then "
                   "alerts you.",
@@ -151,7 +151,7 @@ INDUSTRIES = {
                  "first. Beyond that it only says what you approve."),
                 ("Can it book annual services?", "Yes, into your calendar's free slots, or it takes the details for your team to "
                  "confirm."),
-                ("Can it handle a seasonal rush?", "Yes. It answers every caller and chat at the same time, so nobody waits in a queue."),
+                ("Can it handle a seasonal rush?", "Yes. It answers every caller and chat at the same time, so nobody waits on hold."),
                 ("Does it sound robotic on the phone?", "It uses a natural voice you choose, keeps answers short and passes callers to "
                  "a person whenever they ask.")],
     },
@@ -164,20 +164,20 @@ INDUSTRIES = {
         "lead": "Your front desk is busy with patients in the room. {brand} answers the phone and website chat at the same "
                 "time, helps new patients, books appointments and passes urgent cases to your team.",
         "missed": [
-            ("The front desk is serving patients", "Calls ring out while reception checks someone in, and new patients book elsewhere."),
+            ("The front desk is serving patients", "Calls go unanswered while the front desk checks someone in, and new patients book elsewhere."),
             ("Patients look you up in the evening", "Questions about fees and new patient appointments come in after you close."),
-            ("The same questions, all day", "Opening hours, prices, parking and finance options take staff time."),
+            ("The same questions, all day", "Office hours, fees, parking and financing options take staff time."),
         ],
         "handles": ["Treatment and fee questions from your own price list", "New patient registration and appointments",
-                    "Opening hours, location and parking", "Payment plans and finance options you offer",
+                    "Office hours, location and parking", "Payment plans and financing you offer",
                     "Cosmetic treatments like whitening and aligners", "Rescheduling requests for your team"],
         "convo": [("c", "Are you taking new patients? I need a check-up."),
                   ("a", "Yes, we are. A new patient check-up includes an exam and is listed on our fees page. Would you like "
                         "the first available appointment?"),
                   ("c", "Yes, something on a Saturday if possible."),
                   ("a", "I can take your name, number and preferred time, and the team will confirm your Saturday appointment.")],
-        "urgent": "Severe pain, swelling or a knocked-out tooth are flagged urgent and passed to your team straight away. "
-                  "{brand} never gives clinical advice: it tells patients to call emergency services for breathing difficulty or "
+        "urgent": "Severe pain, swelling or a knocked-out tooth are flagged urgent and passed to your team right away. "
+                  "{brand} never gives clinical advice: it tells patients to call 911 for breathing difficulty or "
                   "spreading swelling, and otherwise gets them to your team fast.",
         "faq": [("Does it give clinical advice?", "No. It answers practical questions from your information and passes anything "
                  "clinical to your team."),
@@ -194,25 +194,25 @@ INDUSTRIES = {
                        "website chats, explains prices and books appointments 24/7.",
         "kicker": "For hair salons, barbers and beauty clinics",
         "lead": "You can't put down the scissors every time the phone rings. {brand} answers every call and chat, explains "
-                "your services and prices, and fills your diary while you work.",
+                "your services and prices, and fills your calendar while you work.",
         "missed": [
             ("You're with a client", "Answering mid-cut is rude to the client in the chair, and ignoring the call loses a booking."),
             ("Bookings happen late at night", "People browse treatments in the evening and book with whoever replies."),
             ("Price questions take up the day", "How much is a balayage, how long does it take, do you do patch tests?"),
         ],
         "handles": ["Service prices and durations from your list", "Booking, rescheduling and cancellations",
-                    "Patch tests and consultations", "Opening hours and location",
-                    "Gift vouchers and packages you offer", "Which stylist or therapist does what"],
+                    "Patch tests and consultations", "Hours and location",
+                    "Gift cards and packages you offer", "Which stylist or therapist does what"],
         "convo": [("c", "How much is a full head of highlights?"),
                   ("a", "Full head highlights start from the price on our list, depending on hair length, and take about two and a "
-                        "half hours. New colour clients need a quick patch test 48 hours before. Shall I book that first?"),
+                        "half hours. New color clients need a quick patch test 48 hours before. Shall I book that first?"),
                   ("c", "Yes, this week please."),
                   ("a", "I have Wednesday at 4pm or Friday at 11am for the patch test. Which works?")],
         "urgent": "Reactions after a treatment are passed straight to your team, with the client told to seek medical help if "
                   "they have swelling or difficulty breathing.",
-        "faq": [("Can it take bookings into my diary?", "Yes, with Google, Outlook or Apple calendars connected, it offers real free "
+        "faq": [("Can it take bookings into my calendar?", "Yes. With Google Calendar connected it offers real free slots; Outlook and Apple "
                  "slots."),
-                ("Can it explain patch tests?", "Yes, using your own policy, and it books the patch test before colour appointments."),
+                ("Can it explain patch tests?", "Yes, using your own policy, and it books the patch test before color appointments."),
                 ("Does it work with Instagram?", "It runs on your website. Put your website link in your Instagram bio and it "
                  "answers people who click through."),
                 ("Can I set my own tone?", "Yes. Choose friendly, professional or formal, and give the assistant its own name.")],
@@ -228,7 +228,7 @@ STEPS = [("Paste your website", "It reads your pages and learns your services, p
 
 COMPARE = {
     "ai-receptionist-vs-answering-service": {
-        "updated": date(2026, 11, 19),
+        "updated": NEW,
         "seo_title": "AI receptionist vs answering service",
         "title": "AI receptionist vs answering service: which is right for your business?",
         "short": "AI receptionist vs answering service",
@@ -236,12 +236,12 @@ COMPARE = {
                        "availability, accuracy, bookings and when each one makes sense.",
         "lead": "Both stop you missing calls. They work very differently, and the right choice depends on how many calls you get, "
                 "what callers ask, and what you want to happen next.",
-        "rows": [("Availability", "24/7, every call and chat at once", "Set hours or 24/7 at a higher price; callers may queue"),
+        "rows": [("Availability", "24/7, every call and chat at once", "Set hours or 24/7 at a higher price; callers may wait on hold"),
                  ("What it knows", "Your prices, area, hours and answers, learned from your website", "A script; detailed questions go to a message"),
                  ("Bookings", "Books into your calendar or takes the details", "Usually takes a message for you to call back"),
                  ("Website chat", "Included", "Usually a separate service"),
                  ("Cost", "A fixed monthly plan", "Often charged per call or per minute"),
-                 ("Unusual situations", "Passes them to your team", "A person can use judgement"),
+                 ("Unusual situations", "Passes them to your team", "A person can use judgment"),
                  ("Consistency", "Same accurate answer every time", "Depends on who picks up")],
         "body": """
 <h2>When an AI receptionist is the better fit</h2>
@@ -251,7 +251,7 @@ so visitors who would never phone still become leads.</p>
 <p>{brand} is built this way: it learns from your own website, only quotes from the prices you approve, and hands anything it
 can't answer to your team with the customer's details already taken.</p>
 <h2>When a human answering service is the better fit</h2>
-<p>If your calls are often complicated, emotional or need judgement, such as legal intake, or callers who need a lot of
+<p>If your calls are often complicated, emotional or need judgment, such as legal intake, or callers who need a lot of
 reassurance, a trained person can be worth the higher cost. Many businesses use both: AI for the everyday questions and out of
 hours, people for the rest.</p>
 <h2>Questions to ask before you choose</h2>
@@ -262,7 +262,7 @@ hours, people for the rest.</p>
             ("Is an AI receptionist cheaper than a human answering service?",
              "Usually yes, especially in busy months. Answering services normally charge per minute or per call, whereas {brand} charges a predictable monthly plan ({price_from}) with zero setup fees."),
             ("Can an AI receptionist transfer urgent calls to a real person?",
-             "Yes. With call forwarding set up, {brand} spots urgent issues like an active roof leak or no heating and puts those callers through to your on-call phone straight away."),
+             "Yes. With call forwarding set up, {brand} spots urgent issues like an active roof leak or no heating and puts those callers through to your on-call phone right away."),
             ("Will an AI receptionist handle website chat as well as phone calls?",
              "Yes. {brand} answers phone calls, browser voice calls and website chat from the same approved profile and price book, whereas answering services normally charge separately or only answer the phone."),
         ],
@@ -276,10 +276,10 @@ hours, people for the rest.</p>
                        "answers, qualifies and books the job instead.",
         "lead": "Voicemail is free, but it asks the customer to do the work: wait for the beep, leave details, and hope you call "
                 "back before they find someone else.",
-        "rows": [("Customer experience", "Answered straight away, questions answered", "Hear a greeting, leave a message, wait"),
-                 ("Details taken", "Name, number, postcode and the job, every time", "Whatever the caller remembers to say"),
-                 ("Urgent calls", "Recognised and put through to you", "Sit in the inbox until you listen"),
-                 ("Out of hours", "Handled like office hours", "Wait until the morning"),
+        "rows": [("Customer experience", "Answered right away, questions answered", "Hear a greeting, leave a message, wait"),
+                 ("Details taken", "Name, number, ZIP code and the job, every time", "Whatever the caller remembers to say"),
+                 ("Urgent calls", "Recognized and put through to you", "Sit in the inbox until you listen"),
+                 ("After hours", "Handled like office hours", "Wait until the morning"),
                  ("Your time", "Read a summary", "Listen to every message and call back")],
         "body": """
 <h2>Why callers don't leave messages</h2>
@@ -287,7 +287,7 @@ hours, people for the rest.</p>
 next business in their search results. You rarely find out it happened.</p>
 <h2>What an AI receptionist does instead</h2>
 <p>{brand} answers the call, answers the question from your own information, takes the details in a consistent format and
-either books the job or sends it to you as a ready-to-go lead. Urgent calls are put through to your phone straight away.</p>
+either books the job or sends it to you as a ready-to-go lead. Urgent calls are put through to your phone right away.</p>
 <h2>Keep voicemail as a backup</h2>
 <p>You don't need to remove voicemail. Many businesses forward calls they can't answer to {brand} after a few rings, so they
 still pick up when they're free.</p>
@@ -298,7 +298,7 @@ still pick up when they're free.</p>
             ("What happens if a caller wants to leave an urgent message at night?",
              "{brand} captures their name, number, address and what happened, gives practical safety advice if needed, marks the lead urgent, emails you immediately and can forward to your on-call number."),
             ("Can customers just hang up if nobody answers voicemail?",
-             "Yes—with voicemail, a caller who wants an immediate price or inspection time often rings the next company on Google. Answering live stops that leak."),
+             "Yes—with voicemail, a caller who wants an immediate price or inspection time often calls the next company on Google. Answering live stops that leak."),
         ],
     },
     "ai-receptionist-vs-hiring-a-receptionist": {
@@ -310,30 +310,30 @@ still pick up when they're free.</p>
         "lead": "A good receptionist is worth their weight in gold. The question for most small businesses is whether the phone "
                 "and website alone justify a full-time wage, and what happens to the calls outside their hours.",
         "related": ["blog/ai-receptionist-cost", "blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-virtual-receptionist"],
-        "rows": [("Cost", "A fixed monthly plan", "A wage plus taxes, holiday pay, pension or benefits, equipment and recruiting"),
+        "rows": [("Cost", "A fixed monthly plan", "A wage plus payroll taxes, paid time off, benefits, equipment and recruiting"),
                  ("Hours", "24/7, including nights, weekends and holidays", "Their working hours; evenings and weekends cost extra"),
-                 ("Calls at once", "Several calls and any number of chats together", "One call at a time; the rest ring or queue"),
-                 ("Sick days and holidays", "None", "Someone has to cover, or calls go to voicemail"),
+                 ("Calls at once", "Several calls and any number of chats together", "One call at a time; the rest ring or wait on hold"),
+                 ("Sick days and vacations", "None", "Someone has to cover, or calls go to voicemail"),
                  ("Getting started", "About ten minutes, learning from your website", "Recruiting, then weeks of learning your business"),
                  ("Judgement and empathy", "Follows your answers; hands difficult calls to your team", "Reads the situation and adapts"),
                  ("Other work", "Calls and website chat only", "Greets visitors, does admin, chases payments, orders stock"),
                  ("Website chat", "Included", "Usually not, or only in their hours")],
         "body": """
 <h2>The real cost of hiring</h2>
-<p>The salary is only part of it. Add employer taxes, holiday pay, pension or health benefits, a desk, a phone, software, the
-time it takes to recruit and train, and someone to cover lunch breaks, holidays and sick days. Then look at the hours: a
+<p>The salary is only part of it. Add payroll taxes, paid time off, health and retirement benefits, a desk, a phone, software, the
+time it takes to recruit and train, and someone to cover lunch breaks, vacations and sick days. Then look at the hours: a
 receptionist working nine to five covers about a quarter of the week. Calls at 7am, 7pm and on Sundays still go to voicemail.</p>
 <p>An AI receptionist like {brand} costs {price_from}, answers every hour of every day, and takes several calls and
 any number of website chats at once. See <a href="/blog/ai-receptionist-cost">what an AI receptionist costs</a> for the plans.</p>
 <h2>When hiring a person is the right call</h2>
 <ul><li>People walk in: a reception desk, a showroom, a waiting room.</li>
-<li>Most calls need judgement: complaints, negotiations, upset or vulnerable callers.</li>
+<li>Most calls need judgment: complaints, negotiations, upset or vulnerable callers.</li>
 <li>The role is bigger than the phone: admin, invoicing, scheduling crews, chasing suppliers.</li>
 <li>Your callers expect a familiar voice who knows them by name.</li></ul>
 <h2>When an AI receptionist is the better fit</h2>
 <ul><li>You're out on jobs and the phone rings while your hands are full.</li>
 <li>Most calls are the same questions: prices, areas, availability, booking.</li>
-<li>Lots of enquiries come in the evening and at weekends.</li>
+<li>Lots of inquiries come in the evening and at weekends.</li>
 <li>You can't justify a full-time wage for the phone alone.</li></ul>
 <h2>Many businesses use both</h2>
 <p>An AI receptionist doesn't have to replace anyone. It's often there for the calls and chats your team can't get to:
@@ -343,7 +343,7 @@ and {brand} hands those over with the customer's details already taken.</p>
         "faq": [
             ("Can {brand} work alongside an existing office manager or receptionist?",
              "Yes. Many businesses set up call forwarding so their office team picks up first during business hours, and {brand} catches overflow, lunch breaks, evenings and weekends."),
-            ("What if two or three customers ring at the exact same time?",
+            ("What if two or three customers call at the exact same time?",
              "Unlike a single front-desk phone line, {brand} answers multiple calls and unlimited website chats at once without putting callers on hold."),
             ("How long does onboarding take compared to hiring?",
              "About ten minutes: paste your website URL, review the draft profile and prices, and go live when you're ready."),
@@ -365,21 +365,21 @@ and {brand} hands those over with the customer's details already taken.</p>
                  ("What it knows", "Your prices, area and answers, from your website and your approved answers", "A script you provide"),
                  ("Bookings", "Books into your calendar or takes the details", "Depends on the service; often takes a message"),
                  ("Website chat", "Included", "Usually a separate product"),
-                 ("Unusual calls", "Hands them to your team", "A person can use judgement")],
+                 ("Unusual calls", "Hands them to your team", "A person can use judgment")],
         "body": """
 <h2>How a virtual receptionist works</h2>
 <p>You forward your calls to an answering company. One of their receptionists picks up in your business's name, follows a
 script you've agreed, takes a message or books an appointment, and sends you the details. You pay for their time, usually by the
 minute or by the call.</p>
 <h2>How an AI receptionist works</h2>
-<p>You forward your calls (or the ones you miss) to the AI. It answers straight away, understands what the caller wants, answers
+<p>You forward your calls (or the ones you miss) to the AI. It answers right away, understands what the caller wants, answers
 from information you've approved, takes the details and sends you the lead. It also answers your website chat. See
 <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> for the detail.</p>
 <h2>Which to choose</h2>
 <p><strong>A virtual receptionist</strong> suits businesses whose calls often need a human touch: sensitive conversations,
 complicated intake, or callers who need a lot of reassurance.</p>
 <p><strong>An AI receptionist</strong> suits businesses whose calls are mostly the same questions (prices, areas, availability,
-booking) and who get enquiries at all hours. It costs the same at 3am as at 3pm, and every caller gets the same accurate answer.</p>
+booking) and who get inquiries at all hours. It costs the same at 3am as at 3pm, and every caller gets the same accurate answer.</p>
 <h2>Questions to ask either provider</h2>
 <ul><li>What does it cost in a busy month, not an average one?</li><li>What happens to a call when everyone is busy?</li>
 <li>Can I read or listen to every conversation?</li><li>How do urgent calls reach me?</li>
@@ -390,7 +390,7 @@ booking) and who get enquiries at all hours. It costs the same at 3am as at 3pm,
             ("Will an AI receptionist make up prices a virtual receptionist wouldn't?",
              "With {brand}, prices and guarantees only come from the business profile and Answer Bank entries you approve—it won't invent numbers or agree discounts."),
             ("What happens when an AI receptionist encounters a difficult call?",
-             "You can configure forwarding rules so complaints, existing job enquiries or repeated requests to speak to a person route straight to your phone or queue for a human callback."),
+             "You can configure forwarding rules so complaints, existing job inquiries or repeated requests to speak to a person route straight to your phone or get flagged for a callback."),
         ],
     },
     "ai-chatbot-vs-live-chat": {
@@ -439,9 +439,9 @@ COMPARE_ORDER = ["ai-receptionist-vs-answering-service", "ai-receptionist-vs-voi
 
 POSTS = {
     "stop-missing-calls-on-the-job": {
-        "date": date(2026, 11, 19), "topic": "leads",
+        "date": date(2026, 11, 19), "updated": NEW, "topic": "leads",
         "title": "How to stop missing calls when you're on a job",
-        "description": "Practical ways for tradespeople and small businesses to stop losing work to missed calls, from call "
+        "description": "Practical ways for contractors and small businesses to stop losing work to missed calls, from call "
                        "forwarding to an AI receptionist.",
         "body": """
 <p class="lead">Every missed call is a customer deciding whether to wait for you or try someone else. Most of them don't wait.
@@ -455,11 +455,11 @@ jobs, and the hour after closing. Knowing the pattern tells you which fix matter
 forwarding). Point them at a colleague, an answering service or an AI receptionist rather than voicemail. You keep answering
 when you're free; the backup only picks up when you can't.</p>
 <h2>3. Stop relying on voicemail</h2>
-<p>Many callers hang up at the beep. Someone with a leak, a broken boiler or a question about price wants an answer now, and the
+<p>Many callers hang up at the beep. Someone with a leak, a broken furnace or a question about price wants an answer now, and the
 next business in their search results is one tap away. If voicemail is your only backup, assume a good share of those callers
 never leave a message.</p>
 <h2>4. Answer your website, not just your phone</h2>
-<p>Plenty of customers never ring at all. They look at your website in the evening, have a question about price or availability,
+<p>Plenty of customers never call at all. They look at your website in the evening, have a question about price or availability,
 and leave if they can't get an answer. A contact form that promises a reply "within 24 hours" loses to a competitor who answers
 in seconds. A chat assistant that actually answers questions turns those visitors into leads.</p>
 <h2>5. Make urgent calls stand out</h2>
@@ -467,7 +467,7 @@ in seconds. A chat assistant that actually answers questions turns those visitor
 reach you even when routine questions can wait. Write the list down; it's also exactly what you'd tell a receptionist on their
 first day.</p>
 <h2>6. Take the same details every time</h2>
-<p>A lead is only useful if you can act on it. Agree the details you need for every enquiry (name, number, postcode, what the job
+<p>A lead is only useful if you can act on it. Agree the details you need for every inquiry (name, number, ZIP code, what the job
 is and how urgent) and make sure whoever or whatever answers takes all of them.</p>
 <h2>7. Let an AI receptionist handle the routine</h2>
 <p>{brand} answers calls and website chats with your own prices and information, books the job or takes the details, and puts
@@ -480,43 +480,43 @@ setup takes about ten minutes. You see every conversation in your dashboard and 
 """,
     },
     "after-hours-call-script": {
-        "date": date(2026, 11, 19), "topic": "leads",
+        "date": date(2026, 11, 19), "updated": NEW, "topic": "leads",
         "seo_title": "After-hours call scripts for small businesses",
         "title": "What to say when a customer calls after hours (with scripts)",
         "description": "Simple after-hours phone and chat scripts for small businesses: what to say, what to ask, and how to "
-                       "turn an out-of-hours enquiry into a booked job.",
+                       "turn an after-hours inquiry into a booked job.",
         "body": """
-<p class="lead">An out-of-hours enquiry is often a customer who needs help soon and is choosing who to call. A good reply does
+<p class="lead">An after-hours inquiry is often a customer who needs help soon and is choosing who to call. A good reply does
 three things: reassures them, answers their question, and agrees the next step. Here's a script you can use on the phone, in
 chat or in a voicemail greeting.</p>
 <h2>The four-part script</h2>
-<ol><li><strong>Greet and reassure.</strong> "Hi, you're through to Tileford Roofing. We're closed right now, but I can help you."</li>
+<ol><li><strong>Greet and reassure.</strong> "Hi, you've reached Oak Ridge Roofing. We're closed right now, but I can help you."</li>
 <li><strong>Answer the question.</strong> Give the price range, confirm the area you cover, or say how soon you can usually visit.
 Customers decide on answers, not on promises of a callback.</li>
-<li><strong>Take the details.</strong> Name, phone number, postcode and a short description of the job. Read the number back.</li>
+<li><strong>Take the details.</strong> Name, phone number, ZIP code and a short description of the job. Read the number back.</li>
 <li><strong>Agree the next step.</strong> "The team will call you before 9am to confirm a time." Then make sure they do.</li></ol>
 <h2>Example: a price question</h2>
-<p><em>"How much is a gutter clean?"</em><br>"Most gutter cleans are between £80 and £150 depending on the size of the house, and we
-confirm the exact price before we start. Can I take your postcode to check we cover you and book you in?"</p>
+<p><em>"How much is a gutter cleaning?"</em><br>"Most gutter cleanings are between $120 and $220 depending on the size of the house, and we
+confirm the exact price before we start. Can I take your ZIP code to check we cover you and book you in?"</p>
 <h2>Example: an urgent problem</h2>
 <p><em>"Water is coming through my ceiling."</em><br>"I'm sorry, that's stressful. If it's safe, move anything valuable and put
-a bucket under the drip, and keep away from any wet sockets. What's your address? I'm passing this to our on-call engineer now."</p>
+a bucket under the drip, and keep away from any wet outlets. What's your address? I'm passing this to our on-call roofer now."</p>
 <p>For urgent calls, give one or two safety steps you're comfortable with, take the address, and get the details to whoever is
-on call straight away. Never leave an emergency waiting until the morning.</p>
+on call right away. Never leave an emergency waiting until the morning.</p>
 <h2>Example: a question you can't answer</h2>
 <p>"That's a good question for the team. I'll pass it on with your details, and they'll get back to you first thing." Then add
-the answer to your notes so next time it can be answered straight away.</p>
+the answer to your notes so next time it can be answered right away.</p>
 <h2>Mistakes to avoid</h2>
 <ul><li>Promising a callback time you can't keep.</li><li>Giving an exact price for work you haven't seen.</li>
-<li>Forgetting to ask for a postcode, so you can't tell if the job is in your area.</li>
+<li>Forgetting to ask for a ZIP code, so you can't tell if the job is in your area.</li>
 <li>Long voicemail greetings. Keep it under fifteen seconds.</li></ul>
 <h2>Making it automatic</h2>
 <p>An AI receptionist like {brand} follows this script on every call and chat, at any hour, using your own prices and wording. It
-recognises urgent problems, puts them through to you, and sends you a summary of every new lead with the details already taken.</p>
+recognizes urgent problems, puts them through to you, and sends you a summary of every new lead with the details already taken.</p>
 """,
     },
     "add-chat-to-your-website": {
-        "date": date(2026, 11, 19), "topic": "leads",
+        "date": date(2026, 11, 19), "updated": NEW, "topic": "leads",
         "seo_title": "Add an AI chat assistant to your website in 10 minutes",
         "title": "How to add an AI chat assistant to your website in 10 minutes",
         "description": "Step-by-step: add an AI chat assistant to a WordPress, Wix, Squarespace, Shopify or Webflow website, "
@@ -526,7 +526,7 @@ recognises urgent problems, puts them through to you, and sends you a summary of
 the clock, from your own information, and sends you every lead.</p>
 <h2>Before you start</h2>
 <p>Have three things to hand: your website address, a rough price list for your most common jobs, and the list of towns or
-postcodes you cover. Everything else the assistant can learn from your site.</p>
+ZIP codes you cover. Everything else the assistant can learn from your site.</p>
 <h2>1. Let it learn your business</h2>
 <p>Paste your website address into {brand}. It reads your pages and fills in your services, prices, service area and opening
 hours, then drafts answers to the questions customers usually ask. Anything it isn't sure about is marked for you to check
@@ -534,7 +534,7 @@ rather than guessed.</p>
 <h2>2. Check its answers</h2>
 <p>Go through the business profile and the drafted answers and correct anything. Three things are worth a minute each:</p>
 <ul><li><strong>Price ranges.</strong> The assistant only quotes from these and always says the final price is confirmed.</li>
-<li><strong>Your service area.</strong> List towns and postcodes, or a radius, so it can tell customers whether you cover them.</li>
+<li><strong>Your service area.</strong> List towns and ZIP codes, or a radius, so it can tell customers whether you cover them.</li>
 <li><strong>What counts as urgent.</strong> These get put through to you instead of waiting.</li></ul>
 <p>Nothing reaches customers until you press publish.</p>
 <h2>3. Add one line to your site</h2>
@@ -555,7 +555,7 @@ them once and every future customer gets the answer instantly.</p>
 """,
     },
     "questions-customers-ask-roofers": {
-        "date": date(2026, 11, 19), "topic": "roofing",
+        "date": date(2026, 11, 19), "updated": NEW, "topic": "roofing",
         "seo_title": "10 questions homeowners ask roofers before booking",
         "title": "10 questions homeowners ask roofers before booking (and how to answer them)",
         "description": "The questions homeowners ask roofing companies before they book, with clear ways to answer each one "
@@ -564,18 +564,18 @@ them once and every future customer gets the answer instantly.</p>
 <p class="lead">Homeowners usually ask the same questions before they choose a roofer. Answering them clearly, quickly and the
 same way every time wins more jobs, because the customer stops shopping around once they have what they need.</p>
 <h2>The ten questions</h2>
-<ol><li><strong>Do you cover my area?</strong> List your towns and postcodes clearly on your website, and answer this first on
+<ol><li><strong>Do you cover my area?</strong> List your towns and ZIP codes clearly on your website, and answer this first on
 the phone. Nothing else matters if you can't get there.</li>
-<li><strong>How much will it cost?</strong> Give honest ranges for common jobs (gutter clean, slipped tiles, flat roof repair) and
+<li><strong>How much will it cost?</strong> Give honest ranges for common jobs (gutter cleaning, missing shingles, flat roof repair) and
 explain that the exact price follows an inspection. Ranges build trust; refusing to give any figure sends people elsewhere.</li>
 <li><strong>Are quotes free?</strong> If they are, say so plainly. If there's a charge for surveys, explain what's included.</li>
 <li><strong>How soon can you come?</strong> Give your usual lead time, and explain how urgent jobs like leaks are handled.</li>
-<li><strong>Are you insured?</strong> State your public liability cover. Homeowners increasingly ask.</li>
+<li><strong>Are you insured?</strong> State your general liability coverage. Homeowners increasingly ask.</li>
 <li><strong>Do you offer a guarantee?</strong> Say how long and what it covers, in plain words.</li>
 <li><strong>Can you help with an insurance claim?</strong> Explain whether you provide reports and photos for insurers.</li>
-<li><strong>Do you work on my type of roof?</strong> List the roofs and materials you work with: flat, slate, tile, felt, fascias,
+<li><strong>Do you work on my type of roof?</strong> List the roofs and materials you work with: asphalt shingle, metal, tile, slate, flat, fascia,
 soffits, chimneys.</li>
-<li><strong>Will you tidy up afterwards?</strong> Customers care about their gardens and driveways; tell them what you do.</li>
+<li><strong>Will you tidy up afterwards?</strong> Customers care about their yards and driveways; tell them what you do.</li>
 <li><strong>Can I see examples of your work?</strong> Link to photos and reviews, ideally from their area.</li></ol>
 <h2>Write the answers down once</h2>
 <p>Put these ten answers on one page of your website: it helps customers, and it's the content search engines show for questions
@@ -587,10 +587,10 @@ and books the inspection, so every homeowner gets a clear answer even when you'r
 """,
     },
     "website-visitors-to-booked-jobs": {
-        "date": date(2026, 11, 19), "topic": "leads",
+        "date": date(2026, 11, 19), "updated": NEW, "topic": "leads",
         "seo_title": "Turn website visitors into booked jobs: a checklist",
         "title": "Turning website visitors into booked jobs: a checklist for local businesses",
-        "description": "A simple checklist to turn more website visitors into enquiries and booked jobs: clear prices, fast "
+        "description": "A simple checklist to turn more website visitors into inquiries and booked jobs: clear prices, fast "
                        "answers, easy booking and follow-up.",
         "body": """
 <p class="lead">Most local business websites get visitors who leave without getting in touch. Usually it isn't the design: it's
@@ -599,24 +599,24 @@ that the visitor couldn't quickly find out whether you can help, roughly what it
 <h3>Can they tell you're right for them in five seconds?</h3>
 <ul><li>Your main service and your area are in the first heading, not just your business name.</li>
 <li>Your phone number is visible at the top of every page and tappable on a phone.</li>
-<li>Your towns or postcodes are listed somewhere obvious.</li></ul>
+<li>Your towns or ZIP codes are listed somewhere obvious.</li></ul>
 <h3>Can they see what it costs?</h3>
 <ul><li>Honest price ranges for your most common jobs.</li><li>What's included, and when a visit or inspection is needed first.</li></ul>
 <h3>Is the next step obvious?</h3>
 <ul><li>One clear action on every page: call, chat or book.</li><li>Booking takes under a minute, without a long form.</li>
-<li>Forms ask only for what you need: name, number, postcode, the job.</li></ul>
-<h3>Do questions get answered straight away?</h3>
+<li>Forms ask only for what you need: name, number, ZIP code, the job.</li></ul>
+<h3>Do questions get answered right away?</h3>
 <ul><li>Someone (or something) replies within minutes, including evenings and weekends.</li>
 <li>Urgent problems reach you immediately.</li></ul>
 <h3>Do you follow up?</h3>
-<ul><li>Every enquiry reaches you with the details already taken.</li><li>You reply the same day, ideally within the hour.</li>
+<ul><li>Every inquiry reaches you with the details already taken.</li><li>You reply the same day, ideally within the hour.</li>
 <li>You ask happy customers for a review, which helps the next visitor decide.</li></ul>
 <h2>Where to start</h2>
 <p>If you only do two things this week, add price ranges to your services page and make sure evening visitors get an answer. Those
 two fix the most common reasons visitors leave.</p>
 <h2>Where an AI receptionist helps</h2>
 <p>{brand} answers visitors' questions from your own information, checks they're in your area, books the visit or takes the details,
-and emails you each lead, so the visitor who would have left becomes a job in your diary.</p>
+and emails you each lead, so the visitor who would have left becomes a job on your calendar.</p>
 """,
     },
 
@@ -630,16 +630,16 @@ and emails you each lead, so the visitor who would have left becomes a job in yo
         "body": """
 <p class="lead">An AI receptionist is software that answers your business's phone calls and website chats for you. It talks to
 customers in plain language, answers their questions from your own information, takes their details and books appointments,
-then sends you each enquiry. It works around the clock and doesn't put anyone on hold.</p>
+then sends you each inquiry. It works around the clock and doesn't put anyone on hold.</p>
 <h2>What an AI receptionist does</h2>
-<ul><li><strong>Answers every call and chat straight away</strong>, including nights, weekends and the moments you're busy.</li>
+<ul><li><strong>Answers every call and chat right away</strong>, including nights, weekends and the moments you're busy.</li>
 <li><strong>Answers questions</strong> about your prices, services, opening hours and the areas you cover.</li>
-<li><strong>Takes the details</strong> you need from every enquiry: name, number, address and what the job is.</li>
+<li><strong>Takes the details</strong> you need from every inquiry: name, number, address and what the job is.</li>
 <li><strong>Books appointments</strong> into your calendar, or takes the request for your team to confirm.</li>
-<li><strong>Spots urgent calls</strong>, like a leak or no heating, and gets them to you straight away.</li>
+<li><strong>Spots urgent calls</strong>, like a leak or no heating, and gets them to you right away.</li>
 <li><strong>Sends you everything</strong>: an email for each new lead and a dashboard with every conversation.</li></ul>
 <h2>How it works on a call</h2>
-<ol><li>A customer rings your number. If you've set it up that way, calls you don't answer are forwarded to the AI.</li>
+<ol><li>A customer calls your number. If you've set it up that way, calls you don't answer are forwarded to the AI.</li>
 <li>It greets them in your business's name and listens. Speech is turned into text as they talk.</li>
 <li>It works out what they want (a price, a booking, an emergency) and answers from the information you've approved.</li>
 <li>It asks for the details you need, reads the important ones back, and agrees the next step.</li>
@@ -652,17 +652,17 @@ wrong, and nothing goes live until you're happy. When a customer asks something 
 for you, so you can answer it once and it knows from then on.</p>
 <h2>AI receptionist vs virtual receptionist</h2>
 <p>A "virtual receptionist" usually means a person at an answering company who picks up your calls remotely. An AI receptionist
-is software. The person can use judgement on unusual calls; the AI answers every call at once, at any hour, for a fixed price. We
+is software. The person can use judgment on unusual calls; the AI answers every call at once, at any hour, for a fixed price. We
 compare them side by side in <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI receptionist vs virtual receptionist</a>.</p>
 <h2>What it can't do</h2>
 <p>A good AI receptionist is honest about its limits. {brand}, for example:</p>
 <ul><li>Only quotes prices you've approved, and says when a price depends on seeing the job.</li>
 <li>Doesn't take card payments or deposits.</li><li>Doesn't make sales calls or call leads back; you do that.</li>
 <li>Speaks English only for now.</li><li>Isn't for collecting patients' health information (it isn't HIPAA compliant).</li>
-<li>Hands anything that needs judgement (a complaint, a negotiation) to your team.</li></ul>
+<li>Hands anything that needs judgment (a complaint, a negotiation) to your team.</li></ul>
 <h2>Can AI replace a receptionist?</h2>
 <p>For a business where nobody answers the phone while you're working, an AI receptionist <em>is</em> the receptionist. Where you
-already have one, it covers what they can't: out of hours, lunch breaks, holidays, and the second and third call when the line is
+already have one, it covers what they can't: after hours, lunch breaks, vacations, and the second and third call when the line is
 busy. People are still better at greeting walk-ins, calming an upset customer and doing the admin. See
 <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
 <h2>Is it worth it?</h2>
@@ -678,7 +678,7 @@ often a caller books and what a typical job is worth. We walk through that sum i
             ("What does an AI receptionist do when someone asks a question it doesn't know?",
              "Instead of guessing, {brand} says it doesn't have that figure, offers a team callback, takes the caller's details and logs the question in your dashboard so you can answer it once."),
             ("Does an AI receptionist work outside of office hours?",
-             "Yes—24 hours a day, 7 days a week, including bank holidays, nights and weekends, with zero extra charge for out-of-hours calls."),
+             "Yes—24 hours a day, 7 days a week, including holidays, nights and weekends, with no extra charge for after-hours calls."),
         ],
     },
     "ai-receptionist-cost": {
@@ -709,7 +709,7 @@ cancel or pause from your dashboard at any time. Yearly plans cost less than pay
 <li>Extra charges for nights, weekends or holidays.</li><li>Minimum contract length and cancellation fees.</li>
 <li>Whether website chat is included or sold separately.</li></ul>
 <h2>Is it cheaper than hiring a receptionist?</h2>
-<p>Almost always, once you count everything a hire costs: wages, employer taxes, holiday pay, benefits, recruiting, training and
+<p>Almost always, once you count everything a hire costs: wages, employer taxes, paid time off, benefits, recruiting, training and
 cover for sick days. A person also covers only their working hours. A person brings things software can't, though, so we've
 written an honest comparison: <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
 <h2>What does a missed call cost you?</h2>
@@ -717,7 +717,7 @@ written an honest comparison: <a href="/compare/ai-receptionist-vs-hiring-a-rece
 <ol><li>Count the calls you miss in a normal week (your phone's call log shows them).</li>
 <li>Estimate how many of those callers would have booked if someone had answered. Be conservative.</li>
 <li>Multiply by the value of a typical job.</li></ol>
-<p>For example, with made-up numbers: 6 missed calls a week, 1 in 4 would have booked, and a typical job worth $400 (or £300) is
+<p>For example, with made-up numbers: 6 missed calls a week, 1 in 4 would have booked, and a typical job worth $400 is
 about $600 a week of work going elsewhere. Even a fraction of that covers a monthly plan. Website visitors who leave without asking
 anything are on top of this, and they're harder to count.</p>
 <h2>Is there a free AI receptionist?</h2>
@@ -744,11 +744,11 @@ setup and testing are free, so you can see exactly how it answers your customers
         "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-emergencies-angry-callers", "blog/forward-calls-to-ai-receptionist"],
         "body": """
 <p class="lead">Many callers won't notice at first: modern AI voices sound natural and answer quickly. But they should never be
-misled. The approach that works best, and that the rules are heading towards, is simple: be open that it's an AI, and make it
+misled. The approach that works best, and that the rules are heading toward, is simple: be open that it's an AI, and make it
 good enough that nobody minds.</p>
 <h2>Does an AI receptionist sound robotic?</h2>
 <p>Not any more. Today's voices have natural rhythm and tone, and a good assistant keeps its answers short, like a person on the
-phone would. What gives AI away is usually behaviour rather than the voice: long-winded answers, talking over people, or not
+phone would. What gives AI away is usually behavior rather than the voice: long-winded answers, talking over people, or not
 understanding a simple question. With {brand} you choose the voice, the name and the tone (friendly, professional or formal), and
 it keeps replies brief.</p>
 <h2>Should you tell callers it's an AI?</h2>
@@ -770,7 +770,7 @@ for robocalls. Those rules are about calls you <em>make</em>; an AI receptionist
 <li>Make sure it answers the common questions properly: that's what callers care about.</li>
 <li>Always offer a person: a transfer, or a call back at a time you'll keep.</li>
 <li>Read a few transcripts each week and fix anything that sounds off.</li></ul>
-<p>Most callers want one thing: their question answered and their problem sorted. An honest assistant that does that, at 9pm on a
+<p>Most callers want one thing: their question answered and their problem solved. An honest assistant that does that, at 9pm on a
 Sunday, beats a voicemail greeting every time.</p>
 """,
     },
@@ -785,12 +785,12 @@ Sunday, beats a voicemail greeting every time.</p>
 calls to the AI receptionist, either all of them or only the ones you can't take.</p>
 <h2>Choose how calls reach it</h2>
 <ul><li><strong>Only the calls you miss</strong> (conditional forwarding). Your phone rings as normal; if you don't answer within
-a few rings, or you're on another call, it goes to the assistant instead of voicemail. The most popular option for tradespeople.</li>
+a few rings, or you're on another call, it goes to the assistant instead of voicemail. The most popular option for contractors.</li>
 <li><strong>Every call</strong> (unconditional forwarding). The assistant answers everything and puts urgent calls through to you.
 Good for busy offices and for weekends.</li>
 <li><strong>After hours only.</strong> Most business phone systems can forward on a schedule: you answer in the day, the
 assistant answers at night.</li></ul>
-<h2>On a mobile phone</h2>
+<h2>On a cell phone</h2>
 <p>Most networks accept these codes: dial them like a phone number, with the assistant's number in place of NUMBER (in the form
 your network expects, often with the country code).</p>
 <table class="cmp"><thead><tr><th>Forward when</th><th>Turn on</th><th>Turn off</th></tr></thead><tbody>
@@ -799,7 +799,7 @@ your network expects, often with the country code).</p>
 <tr><td>Your phone is off or has no signal</td><td>**62*NUMBER#</td><td>##62#</td></tr>
 <tr><td>All three of the above</td><td>**004*NUMBER#</td><td>##004#</td></tr>
 <tr><td>Every call</td><td>**21*NUMBER#</td><td>##21#</td></tr></tbody></table>
-<p>These work on most UK networks and on GSM-based US carriers such as AT&amp;T and T-Mobile. On Verizon, dial *71 followed by the
+<p>These codes work on GSM-based carriers such as AT&amp;T and T-Mobile (and on most UK networks). On Verizon, dial *71 followed by the
 number to forward calls you don't answer or are busy for, and *73 to turn it off. To change how long your phone rings first, many
 networks accept **61*NUMBER**20# (20 seconds; 5 to 30 in steps of 5). If a code doesn't work, your network's help pages or support
 line will have the right one.</p>
@@ -815,10 +815,10 @@ few minutes.</p>
 second phone, a colleague, or an on-call phone). Otherwise an urgent call you don't pick up goes straight back to where it started.
 With {brand} you choose who gets which calls under Call forwarding, and if nobody answers, it takes a message.</p>
 <h2>Test it before you rely on it</h2>
-<ol><li>From another phone, ring your business number and let it ring out. The assistant should answer.</li>
+<ol><li>From another phone, call your business number and don't pick up. The assistant should answer.</li>
 <li>Ask a price question and give a test name and number. Check the lead arrives by email.</li>
 <li>Try an urgent problem and check it reaches you the way you expect.</li>
-<li>Turn your phone off and ring again, to check the "unreachable" case.</li></ol>
+<li>Turn your phone off and call again, to check the "unreachable" case.</li></ol>
 <p>On the {brand} Business plan your assistant has its own UK or US number to forward to. Setting up and testing is free.</p>
 """,
     },
@@ -833,8 +833,8 @@ With {brand} you choose who gets which calls under Call forwarding, and if nobod
 calls. Here's how a well-built AI receptionist should handle each one, and how {brand} does it.</p>
 <h2>Emergencies</h2>
 <p>You decide what counts as urgent in your business: water through a ceiling, no heating with a baby at home, a burning smell,
-severe pain. When a caller describes one, the assistant gives only the safety steps you approve (turn off the stopcock, switch off
-at the fuse box), takes the address and number, and gets it to you straight away, by putting the call through to your on-call
+severe pain. When a caller describes one, the assistant gives only the safety steps you approve (turn off the main water valve, shut off
+the breaker), takes the address and number, and gets it to you right away, by putting the call through to your on-call
 phone or sending an urgent alert. For gas smells, carbon monoxide or fire, it tells the caller to follow the official emergency
 steps first.</p>
 <h2>Angry or upset callers</h2>
@@ -863,29 +863,29 @@ yourself: an emergency, an angry customer, a price you haven't listed. You'll se
 """,
     },
 
-    # ---------- never miss an enquiry ----------
+    # ---------- never miss an inquiry ----------
     "after-hours-answering-options": {
         "date": NEW, "topic": "leads",
         "seo_title": "After-hours call answering: 5 options compared",
         "title": "After-hours call answering for small businesses: 5 options compared",
-        "description": "Voicemail, your mobile, an on-call rota, an answering service or an AI receptionist: five ways to answer business calls after hours, compared.",
+        "description": "Voicemail, your cell phone, an on-call rotation, an answering service or an AI receptionist: five ways to answer business calls after hours, compared.",
         "related": ["blog/after-hours-call-script", "blog/forward-calls-to-ai-receptionist", "compare/ai-receptionist-vs-answering-service"],
         "body": """
 <p class="lead">Customers don't stop needing you at 5pm. Evenings and weekends are when homeowners notice the leak, browse for a
-new boiler, or finally get round to booking. Here are the five ways to handle those calls, with the honest pros and cons of each.</p>
+new furnace, or finally get around to booking. Here are the five ways to handle those calls, with the honest pros and cons of each.</p>
 <h2>1. Voicemail</h2>
-<p><strong>Good:</strong> free and already set up. <strong>Bad:</strong> many callers hang up at the beep and ring the next
+<p><strong>Good:</strong> free and already set up. <strong>Bad:</strong> many callers hang up at the beep and call the next
 business; urgent problems wait until morning; you spend the first hour of the day returning calls. Fine as a last resort, poor as
 your only plan. See <a href="/compare/ai-receptionist-vs-voicemail">AI receptionist vs voicemail</a>.</p>
-<h2>2. Forward calls to your own mobile</h2>
+<h2>2. Forward calls to your own cell phone</h2>
 <p><strong>Good:</strong> customers reach a real person who knows the business. <strong>Bad:</strong> you're never off duty, you
-take calls at dinner and on holiday, and you still miss the ones that come in while you're busy or asleep.</p>
-<h2>3. An on-call rota</h2>
+take calls at dinner and on vacation, and you still miss the ones that come in while you're busy or asleep.</p>
+<h2>3. An on-call rotation</h2>
 <p><strong>Good:</strong> shares the load across the team, ideal for genuine emergencies. <strong>Bad:</strong> needs a team big
-enough to rota, and on-call pay; whoever is on call still fields routine price questions at 10pm.</p>
+enough to rotate, and on-call pay; whoever is on call still fields routine price questions at 10pm.</p>
 <h2>4. A human answering service</h2>
 <p><strong>Good:</strong> a person answers in your business's name. <strong>Bad:</strong> usually charged per minute or per call,
-with higher rates out of hours; agents work from a script and often just take a message.</p>
+with higher rates after hours; agents work from a script and often just take a message.</p>
 <h2>5. An AI receptionist</h2>
 <p><strong>Good:</strong> answers every call and website chat at any hour for a fixed monthly price, answers questions from your
 own information, books the job and gets urgent calls to you. <strong>Bad:</strong> it follows your approved answers, so it hands
@@ -893,13 +893,13 @@ unusual situations to your team rather than improvising.</p>
 <h2>At a glance</h2>
 <table class="cmp"><thead><tr><th>Option</th><th>Cost</th><th>Answers questions</th><th>Urgent calls</th><th>Your evenings</th></tr></thead><tbody>
 <tr><td>Voicemail</td><td>Free</td><td>No</td><td>Wait till morning</td><td>Free, but calls back in the morning</td></tr>
-<tr><td>Your mobile</td><td>Free</td><td>Yes</td><td>Straight to you</td><td>Always on call</td></tr>
-<tr><td>On-call rota</td><td>On-call pay</td><td>Yes</td><td>To whoever is on call</td><td>Shared</td></tr>
+<tr><td>Your cell phone</td><td>Free</td><td>Yes</td><td>Straight to you</td><td>Always on call</td></tr>
+<tr><td>On-call rotation</td><td>On-call pay</td><td>Yes</td><td>To whoever is on call</td><td>Shared</td></tr>
 <tr><td>Answering service</td><td>Per minute or call</td><td>From a script</td><td>Passed on</td><td>Free</td></tr>
 <tr><td>AI receptionist</td><td>Monthly plan</td><td>From your approved answers</td><td>Put through or alerted</td><td>Free</td></tr></tbody></table>
 <h2>The combination most small businesses end up with</h2>
 <p>Let the AI receptionist answer everything after hours, and only put genuine emergencies through to whoever is on call. Routine
-enquiries are answered and booked while you sleep, urgent ones still reach a person, and you start the morning with a list of leads
+inquiries are answered and booked while you sleep, urgent ones still reach a person, and you start the morning with a list of leads
 instead of a voicemail inbox.</p>
 <h2>Setting it up</h2>
 <ol><li>Write down what counts as urgent in your business, and who should get those calls.</li>
@@ -920,16 +920,16 @@ often, the first one to reply properly gets the job, not because they're cheapes
 feeling unsolved.</p>
 <h2>What the research says</h2>
 <p>A well-known study published in the Harvard Business Review in 2011 ("The Short Life of Online Sales Leads") looked at how
-quickly companies responded to web enquiries. Firms that tried to contact a lead within an hour were nearly seven times as likely
+quickly companies responded to web inquiries. Firms that tried to contact a lead within an hour were nearly seven times as likely
 to have a meaningful conversation with the decision maker as those that waited longer, and many companies took more than a day.
 The exact numbers will differ for a local business, but the direction doesn't: interest fades fast.</p>
 <h2>How fast is fast enough?</h2>
-<ul><li><strong>Phone calls:</strong> answered live. A call that rings out is often a customer already dialling the next number.</li>
+<ul><li><strong>Phone calls:</strong> answered live. A call that goes unanswered is often a customer already dialing the next number.</li>
 <li><strong>Website chat:</strong> a reply within seconds. Visitors leave pages quickly.</li>
 <li><strong>Contact forms and emails:</strong> within the hour in working hours, and first thing the next morning otherwise.</li></ul>
 <h2>Why callers don't leave voicemails</h2>
 <p>Leaving a message asks the customer to do the work and then wait, with no idea when, or whether, you'll call back. Someone with
-a leak or a broken boiler would rather try another number. You rarely find out it happened, because a missed call with no message
+a leak or a broken furnace would rather try another number. You rarely find out it happened, because a missed call with no message
 looks like a wrong number.</p>
 <h2>How to reply in minutes when you're on a job</h2>
 <ol><li><strong>Let something answer for you.</strong> Forward unanswered calls to a colleague, an answering service or an AI
@@ -941,7 +941,7 @@ come is what stops them shopping around.</li>
 van between jobs.</li>
 <li><strong>Block time for call-backs</strong>: first thing, at lunch and at the end of the day.</li></ol>
 <h2>Measure it</h2>
-<p>For a fortnight, note when each enquiry arrived and when you first replied. Most owners are surprised by the gaps, especially
+<p>For a two weeks, note when each inquiry arrived and when you first replied. Most owners are surprised by the gaps, especially
 at lunchtime and after 5pm. Fix the biggest gap first.</p>
 <p>{brand} answers calls and chats in seconds at any hour, answers from your own prices and area, takes the details and emails you
 each lead, so your reply time is zero even when you're up a ladder. You still make the call back; it makes sure there's someone to
@@ -960,11 +960,11 @@ the one question that's stopping them, at the moment they have it. Whether that'
 <h2>You probably need one if</h2>
 <ul><li>Visitors come in the evening or at weekends, when nobody answers the phone.</li>
 <li>Customers ask the same questions before booking: price, area, availability.</li>
-<li>You get enquiries you can't act on because they're missing details.</li>
+<li>You get inquiries you can't act on because they're missing details.</li>
 <li>Your contact form promises a reply "within 24 hours".</li></ul>
 <h2>You probably don't if</h2>
 <ul><li>Visitors almost always know exactly what they want and book online already.</li>
-<li>You have someone answering live chat all day and enquiries are low.</li></ul>
+<li>You have someone answering live chat all day and inquiries are low.</li></ul>
 <h2>The three kinds of website chat</h2>
 <ol><li><strong>Button menus</strong> ("Press 1 for prices"). Cheap, but they can't answer anything outside the menu.</li>
 <li><strong>Live chat</strong>, answered by you or your team. Great when someone's watching; an offline form when they're not.
@@ -998,11 +998,11 @@ minutes</a>.</p>
         "related": ["blog/answering-service-for-roofers", "blog/storm-season-playbook-roofers",
                     "blog/google-business-profile-for-roofers", "industry/roofers"],
         "body": """
-<p class="lead">Most roofing companies don't have a lead problem so much as a leak: calls that ring out while the crew is on a
+<p class="lead">Most roofing companies don't have a lead problem so much as a leak: calls that go unanswered while the crew is on a
 roof, website visitors who leave without asking, and quotes that are never followed up. Fix those first, because they're the
 cheapest leads you'll ever get. Then bring more in.</p>
 <h2>1. Stop losing the leads you already get</h2>
-<ul><li><strong>Answer every call.</strong> A homeowner with water coming through the ceiling rings the next roofer on Google if
+<ul><li><strong>Answer every call.</strong> A homeowner with water coming through the ceiling calls the next roofer on Google if
 you don't pick up. Forward unanswered calls to someone, or something, that answers.</li>
 <li><strong>Answer website visitors.</strong> Many people look at roofers' websites in the evening. Give them prices, your area and
 a way to book without waiting for the morning.</li>
@@ -1018,7 +1018,7 @@ a way to book without waiting for the morning.</li>
 <h2>3. Ask every customer for a review</h2>
 <p>Reviews are what homeowners read before they call. Ask every customer on the day the job is finished, while they're pleased,
 and send a direct link so it takes them thirty seconds (asking only the ones you expect to be positive is against Google's rules).
-See <a href="/blog/get-more-roofing-reviews">how roofers get more Google reviews</a>. Mentioning the town and the job ("new flat roof in Leeds") helps the next customer from that
+See <a href="/blog/get-more-roofing-reviews">how roofers get more Google reviews</a>. Mentioning the town and the job ("new roof in Littleton") helps the next customer from that
 area.</p>
 <h2>4. Build a website that answers questions</h2>
 <ul><li>A page for each main service: roof repairs, replacements, flat roofs, gutters, chimneys.</li>
@@ -1037,7 +1037,7 @@ season:</p>
 href="/blog/roofing-insurance-claim-conversations">talking to homeowners about insurance claims</a>).</li></ul>
 <p>The full plan: <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofing companies</a>.</p>
 <p>An AI receptionist answers every caller at the same time, takes the details, and puts the urgent ones through to you, so a
-storm night fills your diary instead of your voicemail.</p>
+storm night fills your calendar instead of your voicemail.</p>
 <h2>6. Follow up every quote</h2>
 <p>Many roofing quotes go unanswered simply because nobody followed up. A short, friendly follow-up wins jobs you'd otherwise lose:
 see <a href="/blog/follow-up-roofing-estimates">how to follow up on roofing estimates</a>.</p>
@@ -1069,7 +1069,7 @@ that would otherwise drift to someone else.</p>
 <tr><td>Day 14</td><td>Phone call</td><td>Ask directly where they are with it</td></tr>
 <tr><td>Day 30</td><td>Short email</td><td>Leave the door open, then stop</td></tr></tbody></table>
 <h2>What to say</h2>
-<p><strong>Day 2 call:</strong> "Hi, it's Sam from Tileford Roofing. I sent over the quote for your roof on Tuesday and wanted to
+<p><strong>Day 2 call:</strong> "Hi, it's Sam from Oak Ridge Roofing. I sent over the quote for your roof on Tuesday and wanted to
 check it came through. Is there anything in it I can explain?"</p>
 <p><strong>Day 5 to 7 email:</strong> "Here are a few photos of a similar repair we finished last month nearby, in case it helps to
 see the finished result. Happy to answer any questions."</p>
@@ -1084,7 +1084,7 @@ includes scaffolding and waste removal. Happy to go through ours."</li>
 replacement later), offer it honestly.</li>
 <li><strong>"We need to wait."</strong> Ask when would be a good time to check in, and note it down.</li></ul>
 <h2>Be easy to reach when they're ready</h2>
-<p>Customers often decide in the evening, then ring or visit your website with one last question. If nobody answers, the moment can
+<p>Customers often decide in the evening, then call or visit your website with one last question. If nobody answers, the moment can
 pass. {brand} answers those calls and website chats at any hour, from your own prices and answers, and sends you the details, so
 the homeowner who's ready to go ahead at 9pm reaches you. The follow-ups themselves are yours to make: it doesn't make outbound calls.</p>
 """,
@@ -1097,21 +1097,21 @@ the homeowner who's ready to go ahead at 9pm reaches you. The follow-ups themsel
         "related": ["industry/dentists", "blog/will-callers-know-its-ai", "compare/ai-receptionist-vs-hiring-a-receptionist"],
         "body": """
 <p class="lead">The phone rings most when your front desk is busiest: first thing, at lunchtime and when patients are checking in
-and out. Every call that rings out could be a new patient booking somewhere else, or an existing one with a problem.</p>
+and out. Every call that goes unanswered could be a new patient booking somewhere else, or an existing one with a problem.</p>
 <h2>Where practices miss calls</h2>
-<ul><li>Reception is serving a patient at the desk.</li><li>The morning rush, when patients ring about same-day problems.</li>
-<li>Lunch breaks and staff holidays.</li><li>Evenings and weekends, when people finally have time to book.</li></ul>
+<ul><li>Reception is serving a patient at the desk.</li><li>The morning rush, when patients call about same-day problems.</li>
+<li>Lunch breaks and staff vacations.</li><li>Evenings and weekends, when people finally have time to book.</li></ul>
 <h2>Quick fixes</h2>
 <ul><li><strong>Put the answers on your website</strong>: fees for common treatments, whether you're taking new patients,
 finance options, parking and opening hours. Every question answered there is a call you don't have to take.</li>
 <li><strong>Give urgent calls a clear path</strong>: tell patients in pain exactly what to do and when the practice can see them.</li>
-<li><strong>Offer online booking requests</strong>, so evening visitors can ask for a slot instead of ringing tomorrow.</li>
+<li><strong>Offer online booking requests</strong>, so evening visitors can ask for a slot instead of calling tomorrow.</li>
 <li><strong>Set a call-back promise you can keep</strong>, like "the same morning", and keep it.</li></ul>
 <h2>Where an AI receptionist helps</h2>
 <p>An AI receptionist can take the practical calls and chats while your team looks after the patients in front of them: opening
 hours, location and parking, whether you're taking new patients, fees from your price list, finance options, and booking or
 rescheduling requests for your team to confirm. Urgent cases like severe pain or swelling are flagged and passed to your team
-straight away.</p>
+right away.</p>
 <h2>What it should never handle</h2>
 <p>Be clear about the line. {brand} doesn't give clinical advice: it passes anything clinical to your team. It also isn't HIPAA
 compliant and doesn't sign business associate agreements, so it shouldn't be used to collect or discuss patients' health
@@ -1138,18 +1138,18 @@ common question; put the answer on your website and Instagram.</li>
 <li><strong>Link your booking page everywhere</strong>: your Instagram bio, Google Business Profile and every page of your site.</li>
 <li><strong>Answer questions instantly.</strong> A client who can't get an answer at 10pm books somewhere that can. A chat assistant
 on your website answers from your own price list and policies at any hour.</li>
-<li><strong>Explain patch tests up front</strong>, so new colour clients book the test before the appointment, not on the day.</li></ul>
+<li><strong>Explain patch tests up front</strong>, so new color clients book the test before the appointment, not on the day.</li></ul>
 <h2>Cut no-shows</h2>
 <ul><li><strong>Take a deposit</strong> for long or high-value appointments, through your booking system. Clients who've paid
 something turn up.</li>
 <li><strong>Send reminders</strong> two days and a few hours before, by text or email. Most booking systems do this automatically.</li>
 <li><strong>Make your cancellation policy clear when they book</strong>, not afterwards, and apply it consistently.</li>
 <li><strong>Make rescheduling easy.</strong> Clients who can move an appointment in one message don't simply not come.</li>
-<li><strong>Keep a waiting list</strong> and offer cancelled slots to the next person straight away.</li></ul>
+<li><strong>Keep a waiting list</strong> and offer canceled slots to the next person right away.</li></ul>
 <h2>Where {brand} fits</h2>
 <p>{brand} answers your website chat and calls while you're with a client: it explains your services, prices, durations and patch
 test policy, tells clients your cancellation terms, and books into your Google Calendar or takes the request for you to confirm. It
-doesn't take deposits or send reminders, so keep those in your booking system; it makes sure the evening enquiry becomes a booking
+doesn't take deposits or send reminders, so keep those in your booking system; it makes sure the evening inquiry becomes a booking
 in the first place.</p>
 """,
     },
@@ -1163,7 +1163,7 @@ in the first place.</p>
 <p class="lead">The first cold snap or heatwave brings more calls in a day than a normal week. Customers call whoever answers
 first, and the companies that come out ahead are the ones that planned for it before it started.</p>
 <h2>Before the season</h2>
-<ul><li><strong>Fill the quiet months with servicing.</strong> Contact last year's customers in spring and autumn to book
+<ul><li><strong>Fill the quiet months with servicing.</strong> Contact last year's customers in spring and fall to book
 maintenance before the rush. A serviced system is less likely to break down in a heatwave.</li>
 <li><strong>Offer maintenance plans</strong>, and decide how plan members are prioritised when it gets busy.</li>
 <li><strong>Stock common parts</strong> for the systems you see most.</li></ul>
@@ -1175,13 +1175,13 @@ the same way:</p>
 <li>No heating or cooling at all.</li><li>Partial faults, noises, servicing and quotes.</li></ol>
 <h2>Be honest about wait times</h2>
 <p>Customers cope with waiting much better than with silence. Tell callers your current lead time, take their details, and give
-simple checks they can do meanwhile: thermostat settings, the boiler pressure gauge, the breaker, a blocked filter.</p>
+simple checks they can do meanwhile: thermostat settings, the breaker, the furnace filter, and whether the outdoor unit is iced up or blocked.</p>
 <h2>Answer every caller</h2>
-<p>In a rush, the phone is the bottleneck. One person can take one call at a time; the rest ring out and try your competitor. An AI
+<p>In a rush, the phone is the bottleneck. One person can take one call at a time; the rest go unanswered and try your competitor. An AI
 receptionist answers every caller at the same time, asks your triage questions, takes the address and the error code, books
-servicing into free slots and puts genuine emergencies through to your on-call engineer.</p>
+servicing into free slots and puts genuine emergencies through to your on-call technician.</p>
 <h2>Cover nights and weekends</h2>
-<p>Breakdowns don't wait for Monday. Decide what's handled out of hours and by whom, and make sure routine calls are answered and
+<p>Breakdowns don't wait for Monday. Decide what's handled after hours and by whom, and make sure routine calls are answered and
 booked without waking anyone. See <a href="/blog/after-hours-answering-options">after-hours answering options</a>.</p>
 <h2>After the rush</h2>
 <p>Look back at what came in: how many calls, how many you missed, which questions came up again and again. Put those answers on
@@ -1208,7 +1208,7 @@ nights, weekends and holidays cost.</p>
 <h2>2. It can tell a leak from a quote request</h2>
 <p>"Water is dripping through my bedroom ceiling" and "I'd like a quote for a new roof next spring" need very different handling.
 A good service asks a few triage questions, gives simple safety advice you've approved (move valuables, catch the drips, keep away
-from wet electrics) and gets the emergency to your on-call phone. See our <a href="/blog/roof-leak-call-script">roof leak call
+from wet wiring) and gets the emergency to your on-call phone. See our <a href="/blog/roof-leak-call-script">roof leak call
 script</a> for the questions that matter.</p>
 <h2>3. It takes the details you actually need</h2>
 <p>A message that says "Call John back" is not a lead. Every call should come with:</p>
@@ -1218,7 +1218,7 @@ script</a> for the questions that matter.</p>
 <h2>4. It answers questions instead of just taking messages</h2>
 <p>Callers ask: do you cover my area, are inspections free, roughly what does a repair cost, are you licensed and insured, do you
 help with insurance claims? A service working from a generic script says "someone will call you back". One that knows your answers
-keeps the homeowner from ringing the next roofer.</p>
+keeps the homeowner from calling the next roofer.</p>
 <h2>5. It books the inspection</h2>
 <p>The best outcome of a call is a time in your calendar, not a message. Check whether the service can see your free slots and book
 inspections directly, or at least offer the caller a time window your team confirms.</p>
@@ -1228,7 +1228,7 @@ inspections directly, or at least offer the caller a time window your team confi
 <p>Per-minute pricing looks cheap in a quiet month and painful after a storm, which is exactly when you need it. A flat monthly price
 is easier to plan around. See <a href="/blog/ai-receptionist-cost">what an AI receptionist costs</a>.</p>
 <h2>Human answering service or AI receptionist?</h2>
-<p>A human service brings judgement on unusual calls. An AI receptionist answers every caller at once, day and night, from your own
+<p>A human service brings judgment on unusual calls. An AI receptionist answers every caller at once, day and night, from your own
 prices and service area, for a fixed price. Many roofing companies find that most of their calls are the same few questions, which
 is where AI does well. We compare them honestly in <a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs
 answering service</a>.</p>
@@ -1243,14 +1243,14 @@ inspections, puts leaks through to you and answers your website chat too. You ca
         "description": "A script for roof leak calls: the questions to ask, the safety advice to give, how to set expectations and the details your crew needs.",
         "related": ["blog/storm-season-playbook-roofers", "blog/answering-service-for-roofers", "blog/after-hours-call-script"],
         "body": """
-<p class="lead">A homeowner with water coming through the ceiling is stressed and ringing down a list of roofers. The one who
+<p class="lead">A homeowner with water coming through the ceiling is stressed and calling down a list of roofers. The one who
 calms them down, asks the right questions and gives a clear next step usually gets the job. Here's a script anyone answering your
 phone can follow.</p>
 <h2>1. Reassure them first</h2>
-<p>"I'm sorry, that's stressful. Let's get you sorted. I just need a few quick details."</p>
+<p>"I'm sorry, that's stressful. Let's get this taken care of. I just need a few quick details."</p>
 <h2>2. Check it's safe</h2>
-<ul><li>"Is the water near any lights, sockets or electrical outlets?" If it is: "Please keep away from them, and if it's safe to
-do so, switch off that circuit at the breaker or fuse box."</li>
+<ul><li>"Is the water near any lights or electrical outlets?" If it is: "Please keep away from them, and if it's safe to
+do so, switch off that circuit at the breaker panel."</li>
 <li>"Is the ceiling bulging or sagging?" If it is: "Please keep everyone out of that room until we get there."</li></ul>
 <p>Only give safety advice you're comfortable with, and never ask a homeowner to go up on the roof.</p>
 <h2>3. Help them limit the damage</h2>
@@ -1269,7 +1269,7 @@ fix and book you in first thing." Only promise what you can deliver; a missed pr
 right?" A wrong digit in a phone number is a lost job.</p>
 <h2>7. Get it to the right person, now</h2>
 <p>An emergency shouldn't wait in an inbox. Put the call through to whoever is on call, or send an urgent alert with all the details.
-Routine enquiries can wait for the morning; leaks can't.</p>
+Routine inquiries can wait for the morning; leaks can't.</p>
 <h2>Making it automatic</h2>
 <p>{brand} follows this script on every call and website chat, day and night. You decide what counts as urgent and what safety
 advice it gives; it takes the address and details, and puts the call through to your on-call phone or sends you an urgent alert,
@@ -1302,7 +1302,7 @@ often wait for you; one who reaches voicemail calls someone else.</li>
 <li><strong>Triage on the call</strong> with a few questions: is water coming in now, where, is anyone at risk? Our <a
 href="/blog/roof-leak-call-script">roof leak call script</a> covers them.</li>
 <li><strong>Be honest about wait times</strong>, and give simple advice while they wait.</li>
-<li><strong>Log every enquiry with the address and the damage</strong>, so nothing gets lost in a pile of sticky notes.</li>
+<li><strong>Log every inquiry with the address and the damage</strong>, so nothing gets lost in a pile of sticky notes.</li>
 <li><strong>Group visits by area</strong> to fit more inspections into a day.</li></ul>
 <h2>Be easy to trust</h2>
 <p>After big storms, homeowners are warned about out-of-town "storm chasers". Make it easy to see you're local and legitimate: your
@@ -1529,9 +1529,9 @@ small mix-up in the pricing: treating markup and margin as the same thing. They 
 of your pocket.</p>
 <h2>The difference in one sentence</h2>
 <p><strong>Markup</strong> is what you add on top of your costs, as a percentage of the costs. <strong>Margin</strong> is what you
-keep, as a percentage of the price. Same pound or dollar figure, two different percentages.</p>
+keep, as a percentage of the price. Same dollar figure, two different percentages.</p>
 <h2>A worked example</h2>
-<p>Say a re-roof costs you 10,000 in materials, labour, disposal and permits. You want to keep 30% of what the customer pays.</p>
+<p>Say a re-roof costs you 10,000 in materials, labor, disposal and permits. You want to keep 30% of what the customer pays.</p>
 <p><strong>If you add a 30% markup:</strong> 10,000 + 3,000 = a price of 13,000. You keep 3,000 of 13,000, which is a margin of
 about 23%, not 30%.</p>
 <p><strong>To actually keep 30%:</strong> divide the cost by 0.70. 10,000 ÷ 0.70 = about 14,286. You keep 4,286, and 4,286 is 30%
@@ -1540,13 +1540,13 @@ of 14,286.</p>
 <p>The quick rule: <em>price = cost ÷ (1 − the margin you want)</em>. For a 25% margin divide by 0.75; for 35%, divide by 0.65.</p>
 <h2>The costs people forget</h2>
 <p>The margin above only works if "cost" really is everything the job costs you. The ones that slip through most often:</p>
-<ul><li>Time spent on the estimate visit, including driving there.</li><li>Dumpster or skip hire, and tipping fees.</li>
+<ul><li>Time spent on the estimate visit, including driving there.</li><li>Dumpster rental and dump fees.</li>
 <li>Fuel, vehicle wear and equipment.</li><li>Callbacks to fix small issues after the job.</li>
 <li>Permits, and the time it takes to get them.</li><li>Extra decking or timber you find once the old roof is off.</li></ul>
 <h2>Don't forget the overheads</h2>
 <p>Insurance, the office, software, phones, marketing, your own salary. These don't belong to any one job, but every job has to
 help pay for them. A simple way to check: add up a year of overheads and divide by the number of working days. That's what each
-day on a roof has to cover before you make a penny of profit. If a three-day job only leaves enough margin to cover two days of
+day on a roof has to cover before you make a dime of profit. If a three-day job only leaves enough margin to cover two days of
 overheads, it's losing money, however busy it makes you feel.</p>
 <h2>What to do with this</h2>
 <ol><li>Take your last five finished jobs and work out the true cost of each, forgotten items included.</li>
@@ -1578,7 +1578,7 @@ or three photos from the inspection. Most homeowners have never been on their ro
 flashing, ventilation, clean-up. Name the materials and the brand where it matters, so they can compare like with like against
 the other quotes.</p>
 <h2>Split the price so it makes sense</h2>
-<p>A single total invites the question "why so much?". A few clear lines (removal and disposal, materials, labour, flashing and
+<p>A single total invites the question "why so much?". A few clear lines (removal and disposal, materials, labor, flashing and
 extras, permits) answers it before it's asked. You don't need to itemise every nail.</p>
 <h2>Deal with the unknowns up front</h2>
 <p>The biggest source of arguments is the surprise once the old roof is off. Put it in writing: "If any decking is rotten, we'll
@@ -1601,7 +1601,7 @@ follow-up does the rest: see <a href="/blog/follow-up-roofing-estimates">how to 
     },
     "shared-roofing-leads-worth-it": {
         "date": NEW, "topic": "roofing",
-        "seo_title": "Are paid roofing leads worth it? Do the maths",
+        "seo_title": "Are paid roofing leads worth it? Do the math",
         "title": "Are paid roofing leads worth it? How to work out your real cost per job",
         "description": "Paid roofing leads look cheap until you count the ones you don't win. How to work out cost per job, why speed decides, and when to stop paying.",
         "related": ["blog/how-fast-to-respond-to-leads", "blog/how-roofers-get-more-leads", "blog/roofing-markup-vs-margin"],
@@ -1658,9 +1658,9 @@ or wind directions. Their answers tell you where to look. Only go up when it's s
 <p>Most leaks start here, not in the middle of a slope. Check chimney flashing and mortar, skylights, vent pipes and their boots,
 valleys, and where the roof meets a wall. Look for gaps, rust, cracked sealant and lifted edges.</p>
 <h2>Edges and drainage</h2>
-<ul><li>Gutters: secure, clear and falling towards the downpipes.</li><li>Drip edge, fascia and soffits: rot, gaps, signs of pests.</li>
+<ul><li>Gutters: secure, clear and falling toward the downpipes.</li><li>Drip edge, fascia and soffits: rot, gaps, signs of pests.</li>
 <li>Flat sections: ponding water, blisters, splits in the membrane.</li></ul>
-<h2>The attic or loft</h2>
+<h2>The attic</h2>
 <p>If you can get in, it's often where the truth is. Look for daylight through the boards, water stains, damp or mouldy insulation,
 rusty nails and signs of poor ventilation like condensation. Take a torch.</p>
 <h2>Photograph like you'll need to explain it</h2>
@@ -1671,7 +1671,7 @@ help the homeowner with their insurer.</p>
 <p>Sit down with the homeowner and show them the photos on your phone or tablet. Three things: what's wrong, what happens if they
 leave it, and what you recommend. Then say when they'll have the estimate, and send it when you said you would.</p>
 <p>The calls that lead to inspections often come in when you're on another roof. {brand} answers them, takes the address and the
-problem, and books the inspection into your free slots, so the checklist starts with a full diary.</p>
+problem, and books the inspection into your free slots, so the checklist starts with a full calendar.</p>
 """,
     },
     "roofing-slow-season-work": {
@@ -1692,7 +1692,7 @@ customer comes to you first when something does go wrong. Keep the plan simple: 
 <h2>3. Gutters, repairs and small jobs</h2>
 <p>These are the jobs that fill gaps between big ones. Make sure your website and Google profile say you do them, with prices.</p>
 <h2>4. Inspections for home sales</h2>
-<p>People buying and selling homes need roof reports. Get to know local estate agents or realtors and home inspectors, and be the
+<p>People buying and selling homes need roof reports. Get to know local real estate agents and home inspectors, and be the
 roofer who turns a report around quickly.</p>
 <h2>5. Commercial and property managers</h2>
 <p>Landlords, property managers and small commercial buildings need regular maintenance, and they don't stop because it's winter.
@@ -1703,7 +1703,7 @@ redo your price ranges and train the crew. All of it brings in more work when de
 <h2>7. Answer every call you do get</h2>
 <p>When the phone rings less, every call matters more, yet the quiet season is also when people take time off and calls go to
 voicemail. Make sure someone, or something, answers each one and takes the details.</p>
-<p>{brand} answers every call and website chat at any hour, from your own prices and service area, so the slow-season enquiries
+<p>{brand} answers every call and website chat at any hour, from your own prices and service area, so the slow-season inquiries
 become booked jobs and the spring rush doesn't catch you out.</p>
 """,
     },
@@ -1722,7 +1722,7 @@ and it isn't about sounding scripted; it's about never forgetting the address.</
 under five seconds. If you're answering from a roof with the wind howling, it's better to let a call go to someone who can talk
 properly than to shout "yeah, hello?".</p>
 <h2>Listen first</h2>
-<p>Let them explain. Most homeowners have rehearsed what they're going to say. Interrupting with your questions straight away
+<p>Let them explain. Most homeowners have rehearsed what they're going to say. Interrupting with your questions right away
 makes them feel like a ticket number.</p>
 <h2>The four questions</h2>
 <ol><li><strong>"What's the address of the property?"</strong> First, because it tells you if you cover them.</li>
@@ -1747,7 +1747,7 @@ quotes from your own ranges, checks the address is in your area, books the inspe
             ("Should you quote an exact roofing price over the phone on the first call?",
              "No—give an honest range based on the job type and explain what depends on an inspection, then book a site visit or ask for details so you can follow up."),
             ("What is the single most important question on a roofing call?",
-             "Ask for the postcode or street address early, followed by whether water is actively coming in, so you confirm service coverage and triage emergencies immediately."),
+             "Ask for the ZIP code or street address early, followed by whether water is actively coming in, so you confirm service coverage and triage emergencies immediately."),
         ],
     },
     "best-ai-receptionist-small-business": {
@@ -1759,7 +1759,7 @@ quotes from your own ranges, checks the address is in your area, books the inspe
                     "blog/uk-ai-call-recording-gdpr-small-business"],
         "body": """
 <p class="lead">Almost every AI receptionist sounds convincing in a three-sentence marketing video. What matters is what happens when
-a real customer rings at 9pm asking what a repair costs, whether you cover their postcode, or demanding to speak to the owner.</p>
+a real customer calls at 9pm asking what a repair costs, whether you cover their ZIP code, or demanding to speak to the owner.</p>
 <h2>1. Check whether it invents answers or sticks to your facts</h2>
 <p>The biggest risk with generic AI bots on a business line is guessing: quoting a discount you never agreed, promising a warranty
 you don't offer, or accepting work 50 miles outside your area. Look for an assistant built around strict approved facts—where guide
@@ -1768,12 +1768,12 @@ instead of guesswork.</p>
 <h2>2. Look at what happens in an emergency</h2>
 <p>If someone calls about water coming onto electrical fittings, a burst pipe or zero heating in winter, taking a generic message
 is the wrong answer. A trade-ready AI receptionist spots urgent keywords immediately, gives sensible short-term safety advice, marks
-the lead urgent and forwards the call straight to your on-call mobile.</p>
+the lead urgent and forwards the call straight to your on-call phone.</p>
 <h2>3. Make sure calls and website chat share one brain</h2>
 <p>Running one tool for missed phone calls and a different widget for website chat doubles the work every time your hours or prices
 change. Update a price or service area once in {brand} and both phone callers and web visitors hear the exact same answer.</p>
 <h2>4. Test booking into your real calendar</h2>
-<p>Check that it connects directly to Google Calendar or your calendar feed (`iCal`), respects buffer notice hours and time-off
+<p>Check that it connects directly to Google Calendar or your calendar feed (iCal), respects buffer notice hours and time-off
 blocks, and only offers open slots rather than emailing back and forth.</p>
 <h2>5. Check data privacy and cancellation terms</h2>
 <ul><li>Can you test your real website and price book free before paying?</li>
@@ -1802,13 +1802,13 @@ blocks, and only offers open slots rather than emailing back and forth.</p>
 couldn't pick up. It's far better than silence—but it still leaves callers waiting when they're trying to pick someone today.</p>
 <h2>Where missed-call SMS falls short</h2>
 <ul><li><strong>Emergency callers won't wait for SMS ping-pong.</strong> Someone standing under a dripping ceiling or locked out of
-heating rings the next business in their browser if nobody picks up.</li>
-<li><strong>Many landlines can't receive texts.</strong> Older homeowners ringing from a home phone never see your SMS reply at all.</li>
+heating calls the next business in their browser if nobody picks up.</li>
+<li><strong>Many landlines can't receive texts.</strong> Older homeowners calling from a home phone never see your SMS reply at all.</li>
 <li><strong>Questions still go unanswered.</strong> "Sorry I missed you, how can I help?" starts a slow text thread while a live
 receptionist would have given your guide price and booked the inspection in 90 seconds.</li></ul>
 <h2>What happens when an AI voice receptionist answers live</h2>
 <p>When a call forwards to {brand} after a few rings (or whenever you're busy), the caller hears your business name immediately,
-gets straight answers on pricing and area coverage, books an inspection slot or gets put straight through to your on-call mobile if
+gets straight answers on pricing and area coverage, books an inspection slot or gets put straight through to your on-call phone if
 it's urgent.</p>
 <h2>When text-back is still useful</h2>
 <p>Sending a confirmation summary by email or SMS <em>after</em> a live call or booking keeps the customer reassured and puts your
@@ -1816,76 +1816,76 @@ details in their inbox. Using both—answering the phone live first, then confir
 """,
         "faq": [
             ("Is an AI voice receptionist better than missed-call text-back?",
-             "Yes for callers ready to book right now or calling from a landline: an AI voice receptionist answers questions, checks postcodes, triages emergencies and books slots in one live call instead of starting a slow text conversation."),
+             "Yes for callers ready to book right now or calling from a landline: an AI voice receptionist answers questions, checks ZIP codes, triages emergencies and books slots in one live call instead of starting a slow text conversation."),
             ("Can callers still reach me on the phone if I forward missed calls to {brand}?",
-             "Yes. You keep picking up the calls you're free to take, and only missed, busy or out-of-hours calls route to {brand}—or get transferred back to you with whisper screening if it's an emergency."),
-            ("Does it work for both mobile and landline callers?",
-             "Yes. Because {brand} answers the voice call itself, it works cleanly whether the customer rings from a mobile phone or a landline."),
+             "Yes. You keep picking up the calls you're free to take, and only missed, busy or after-hours calls route to {brand}—or get transferred back to you with whisper screening if it's an emergency."),
+            ("Does it work for both cell phone and landline callers?",
+             "Yes. Because {brand} answers the voice call itself, it works cleanly whether the customer calls from a cell phone or a landline."),
         ],
     },
     "how-much-does-a-missed-call-cost-trades": {
         "date": NEW, "topic": "leads",
         "seo_title": "What one missed call costs a trades business",
         "title": "What one missed call really costs a trades business (and how to stop the leak)",
-        "description": "Why losing just one or two phone enquiries a week silently costs roofers, plumbers and HVAC companies thousands a year, and the math behind fixing it.",
+        "description": "Why losing just one or two phone inquiries a week silently costs roofers, plumbers and HVAC companies thousands a year, and the math behind fixing it.",
         "related": ["blog/ai-receptionist-cost", "blog/stop-missing-calls-on-the-job", "blog/answering-service-for-roofers"],
         "body": """
-<p class="lead">Most tradespeople know they miss calls while up a ladder, under a sink or driving between jobs. Because those callers
+<p class="lead">Most contractors know they miss calls while up a ladder, under a sink or driving between jobs. Because those callers
 often hang up without leaving a voicemail, the lost revenue never shows up as a line item on your profit-and-loss sheet.</p>
 <h2>Do the quick weekly sum for your own trade</h2>
-<p>You don't need industry averages to measure this—open your mobile's recent calls list from the past 7 days:</p>
+<p>You don't need industry averages to measure this—open your phone's recent calls list from the past 7 days:</p>
 <ol><li>Count every unknown number that went unanswered and didn't call twice.</li>
-<li>Exclude obvious spam. Say 5 genuine local enquiries slipped past this week.</li>
+<li>Exclude obvious spam. Say 5 genuine local inquiries slipped past this week.</li>
 <li>Ask conservatively: if 1 in 4 of those would have booked an average repair or maintenance visit, how much was that job worth?</li></ol>
-<p>If an average small job is £250–£450 (or $350–$600), even two missed jobs a month can easily equal £600–£900+ walking straight
+<p>If an average small job is $350–$600, even two missed jobs a month can easily equal $700–$1,200+ walking straight
 to the next listing on Google Maps—before you even count larger replacements or repeat referrals.</p>
-<h2>Why "I'll ring them back tonight" loses half the work</h2>
-<p>Homeowners with a leak, blocked drain or boiler fault typically call down the search results list until someone answers and gives
+<h2>Why "I'll call them back tonight" loses half the work</h2>
+<p>Homeowners with a leak, clogged drain or furnace failure typically call down the search results list until someone answers and gives
 them a clear next step. By 6pm when you climb down from the job, the earliest responder often already has the visit pencilled in.</p>
 <h2>How to plug the gap without hiring office staff</h2>
 <p>With {brand} ({price_from}, no lock-in contract), missed calls and website visitors get answered in seconds, your approved guide
 prices and coverage area are shared accurately, inspections are booked straight into your open calendar slots, and genuine emergencies
-ring straight through to you.</p>
+come straight through to you.</p>
 """,
         "faq": [
             ("How many missed calls does it take for an AI receptionist to pay for itself?",
              "On {brand} plans ({price_from}), winning even one extra repair or inspection booking a month that would otherwise have hung up usually covers the entire monthly subscription."),
             ("What if I already call missed numbers back at the end of the day?",
-             "Calling back at 6pm still loses callers who needed a quick answer or booked with another firm earlier in the afternoon. Answering live captures the job before they keep dialling."),
+             "Calling back at 6pm still loses callers who needed a quick answer or booked with another firm earlier in the afternoon. Answering live captures the job before they keep dialing."),
             ("Will {brand} waste my minutes on cold callers and sales spam?",
-             "{brand} recognises sales pitches and telemarketers, ends them politely or leaves them as a low-priority message without ever forwarding them to your on-call phone."),
+             "{brand} recognizes sales pitches and telemarketers, ends them politely or leaves them as a low-priority message without ever forwarding them to your on-call phone."),
         ],
     },
     "ai-receptionist-for-small-roofing-company": {
         "date": NEW, "topic": "roofing",
         "seo_title": "AI receptionist for a small roofing company",
         "title": "The best AI receptionist setup for a small roofing company (1 to 10 vans)",
-        "description": "How small roofing contractors set up call forwarding, price ranges, service-area postcodes and storm leak escalation without hiring a full-time office receptionist.",
+        "description": "How small roofing contractors set up call forwarding, price ranges, service-area ZIP codes and storm leak escalation without hiring a full-time office receptionist.",
         "related": ["industry/roofers", "blog/answering-service-for-roofers", "blog/roof-leak-call-script",
                     "blog/storm-season-playbook-roofers"],
         "body": """
 <p class="lead">If you run a 1-to-10 van roofing business, you're usually stuck between two expensive options: miss calls while on the
-roof, or pay £25,000+ / $45,000+ a year for someone to sit by a phone that rings unevenly across seasons.</p>
+roof, or pay $45,000+ a year for someone to sit by a phone that rings unevenly across seasons.</p>
 <h2>Step 1: Lock down what the assistant can quote (and what it shouldn't)</h2>
 <p>Homeowners almost always ask "roughly how much?" before booking an inspection. Put your standard guide ranges—such as gutter
-cleaning, ridge tile rebedding, flat roof per-square-metre rates and emergency make-safe callout fees—into {brand}'s price book. For
+cleaning, ridge cap repairs, flat roof per-square rates and emergency tarping fees—into {brand}'s price book. For
 full re-roofs or unlisted work, it explains that final quotes require seeing the roof and books the survey instead of guessing.</p>
 <h2>Step 2: Exclude areas and trades you don't touch</h2>
-<p>List the towns and postcodes you cover—plus places you turn down—and explicitly add services you don't do (such as solar panels or
+<p>List the towns and ZIP codes you cover—plus places you turn down—and explicitly add services you don't do (such as solar panels or
 commercial scaffolding). Callers outside scope get a polite, honest answer before wasting survey mileage.</p>
-<h2>Step 3: Route active leaks to your on-call mobile, and everything else to your diary</h2>
-<ul><li><strong>Active leaks / storm damage / water near electrics:</strong> Instant safety guidance, details captured, emailed immediately,
-and forwarded 24/7 to your on-call mobile with whisper screening so you know who's calling before accepting.</li>
+<h2>Step 3: Route active leaks to your on-call phone, and everything else to your calendar</h2>
+<ul><li><strong>Active leaks / storm damage / water near wiring:</strong> Instant safety guidance, details captured, emailed immediately,
+and forwarded 24/7 to your on-call phone with whisper screening so you know who's calling before accepting.</li>
 <li><strong>Standard quotes &amp; inspections:</strong> Booked directly into open survey slots in Google Calendar or iCal.</li>
 <li><strong>"Speak to a person" requests:</strong> Forwarded to the office during working hours, or scheduled for callback after hours.</li></ul>
 """,
         "faq": [
-            ("Can {brand} quote both fixed gutter jobs and per-square-metre flat roofs?",
-             "Yes. Your roofing price book supports fixed job ranges, per-square-metre/foot rates, property types (such as semi or bungalow) and notes—all read cleanly to callers."),
-            ("What if a homeowner says water is dripping onto their lights or fuse box?",
-             "{brand} treats wet electrics as an immediate hazard: it warns the caller to keep clear and switch off the circuit/power safely if they can, captures their address and escalates urgently."),
+            ("Can {brand} quote both fixed gutter jobs and per-square flat roofs?",
+             "Yes. Your roofing price book supports fixed job ranges, per-square/foot rates, property types (such as ranch or two-story) and notes—all read cleanly to callers."),
+            ("What if a homeowner says water is dripping onto their lights or breaker panel?",
+             "{brand} treats wet wiring as an immediate hazard: it warns the caller to keep clear and switch off the circuit/power safely if they can, captures their address and escalates urgently."),
             ("Does it know the difference between an active emergency leak and a quote for next month?",
-             "Yes. Active leaks and storm damage trigger urgent escalation rules 24/7, while routine replacements and guttering enquiries book standard estimate slots."),
+             "Yes. Active leaks and storm damage trigger urgent escalation rules 24/7, while routine replacements and gutter inquiries book standard estimate slots."),
             ("Can my estimator and I share the same dashboard on our phones?",
              "Yes. You can invite team members with role permissions (owner, manager, rep) to inspect leads, listen to call recordings and claim live website chats."),
         ],
@@ -1895,7 +1895,7 @@ and forwarded 24/7 to your on-call mobile with whisper screening so you know who
         "seo_title": "AI receptionists, call recording and UK GDPR",
         "title": "Call recording, AI receptionists and UK GDPR: what small businesses need to tell callers",
         "description": "Practical guidance for UK and international small businesses using an AI receptionist: call recording announcements, data deletion, retention limits and AI model privacy.",
-        "related": ["blog/will-callers-know-its-ai", "legal/privacy", "blog/best-ai-receptionist-small-business"],
+        "related": ["blog/will-callers-know-its-ai", "blog/what-is-an-ai-receptionist", "blog/best-ai-receptionist-small-business"],
         "body": """
 <p class="lead">Business owners often hesitate to use an AI phone assistant because they worry about compliance: telling callers calls
 are recorded, protecting phone numbers and deleting customer records if asked.</p>
@@ -1906,10 +1906,10 @@ time.</p>
 <h2>2. Keep conversations off third-party AI training</h2>
 <p>Under UK GDPR and customer confidentiality expectations, uploading customer names, addresses and phone calls into outside consumer
 AI tools is a major risk. {brand} runs on dedicated servers, never trains outside AI companies' models on your callers, and never uses one
-business's enquiries to answer another business's customers.</p>
+business's inquiries to answer another business's customers.</p>
 <h2>3. Control retention and delete customer conversations cleanly</h2>
 <p>You can configure how many days call recordings are kept, inspect transcripts in your protected dashboard with optional two-factor
-authentication (`2FA`), and delete conversations directly when handling customer erasure requests.</p>
+authentication (2FA), and delete conversations directly when handling customer erasure requests.</p>
 <p><em>Note: This guide covers technical product controls in {brand} and is practical information rather than formal legal advice.
 Review your own business's privacy notice alongside our <a href="/legal/privacy">privacy policy</a>.</em></p>
 """,
@@ -1928,28 +1928,28 @@ Review your own business's privacy notice alongside our <a href="/legal/privacy"
         "date": NEW, "topic": "trades",
         "seo_title": "24/7 emergency call handling for trades",
         "title": "How to run 24/7 emergency call handling without burning out your team",
-        "description": "How plumbers, HVAC engineers, electricians and roofers filter real out-of-hours emergencies from routine price shoppers at 2am using smart forwarding rules.",
+        "description": "How plumbers, HVAC technicians, electricians and roofers filter real after-hours emergencies from routine price shoppers at 2am using smart forwarding rules.",
         "related": ["industry/plumbers", "industry/hvac", "blog/forward-calls-to-ai-receptionist",
                     "blog/after-hours-answering-options"],
         "body": """
-<p class="lead">Putting your personal mobile on Google Maps for "24/7 emergency callouts" gets work—until you wake up at 2:30am for
-someone asking what a non-urgent tap washer costs or a solar lead-gen salesperson.</p>
-<h2>Separate true emergencies from routine out-of-hours calls</h2>
+<p class="lead">Putting your personal cell phone on Google Maps for "24/7 emergency service calls" gets work—until you wake up at 2:30am for
+someone asking what fixing a dripping faucet costs or a solar lead-gen salesperson.</p>
+<h2>Separate true emergencies from routine after-hours calls</h2>
 <p>An effective 24/7 phone setup filters every call before your bedside phone ever rings:</p>
 <ul><li><strong>True emergencies (burst pipe, gas/electrical leak risk, active ceiling collapse, zero heating in freezing weather):</strong>
-Answered instantly, caller given basic safety steps, details logged and call transferred straight to the on-call engineer with a brief
-whisper summary (press `1` to connect, `2` to decline back to AI callback).</li>
+Answered instantly, caller given basic safety steps, details logged and call transferred straight to the on-call technician with a brief
+whisper summary (press 1 to connect, 2 to decline back to AI callback).</li>
 <li><strong>Routine quotes &amp; maintenance at 11pm:</strong> Answered politely with your approved price guides, booked into tomorrow's
 available calendar slots, and delivered to your inbox for morning—without waking anyone up.</li>
 <li><strong>Telemarketers &amp; sales calls:</strong> Blocked from your forwarding list completely.</li></ul>
 <h2>Always have a no-answer safety net</h2>
-<p>Even on-call engineers occasionally sleep through one ring or sit in a cellar without signal. With {brand}, if the on-call phone
+<p>Even on-call technicians occasionally sleep through one ring or sit in a basement without signal. With {brand}, if the on-call phone
 doesn't accept the transfer within your chosen seconds, the call drops smoothly back to the AI to confirm the customer's details and
-reassure them someone will ring straight back.</p>
+reassure them someone will call right back.</p>
 """,
         "faq": [
-            ("Will 2am sales calls or routine price questions wake up my on-call engineer?",
-             "No. Forwarding rules in {brand} only ring your on-call number for genuine trade emergencies; non-urgent calls book into daytime slots and sales spam never transfers."),
+            ("Will 2am sales calls or routine price questions wake up my on-call technician?",
+             "No. Forwarding rules in {brand} only call your on-call number for genuine trade emergencies; non-urgent calls book into daytime slots and sales spam never transfers."),
             ("What happens if my on-call technician doesn't pick up a forwarded emergency call?",
              "If nobody answers within your timeout (or presses 2 to decline during whisper screening), {brand} takes back the call, captures/confirms the caller's number and location, and flags it urgent by email and SMS."),
             ("What trades does 24/7 emergency triage work for?",
@@ -1973,7 +1973,7 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "shared-roofing-leads-worth-it", "roofing-slow-season-work", "questions-customers-ask-roofers",
               "24-7-emergency-answering-plumbers-hvac-roofers", "hvac-seasonal-call-rush",
               "dental-practice-missed-calls", "salon-late-night-bookings-no-shows"]
-TOPICS = [("start", "AI receptionists explained"), ("leads", "Never miss an enquiry"), ("roofing", "For roofing companies"),
+TOPICS = [("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"), ("roofing", "For roofing companies"),
           ("trades", "For other trades")]
 
 SITE_FAQS = [
@@ -1983,9 +1983,9 @@ SITE_FAQS = [
         ("Can I try {brand} before paying?",
          "Yes. You can create your account, paste your website, inspect your drafted business profile and answers, and test conversations free in the playground before paying to go live."),
         ("Are there any setup fees, hidden call charges or cancellation penalties?",
-         "No setup fees and no lock-in contracts. Every plan is covered by a 14-day money-back guarantee and can be paused or cancelled from your dashboard."),
+         "No setup fees and no lock-in contracts. Every plan is covered by a 14-day money-back guarantee and can be paused or canceled from your dashboard."),
         ("What currencies and payment methods do you accept?",
-         "Plans are billed in USD ($) or GBP (£) by card (and supported checkout methods on our billing page). Prices exclude VAT or local sales tax where applicable."),
+         "Plans are billed in USD ($) or GBP (£) by card (and supported checkout methods on our billing page). Prices exclude sales tax or VAT where applicable."),
     ]),
     ("Setup, website widget & phone numbers", [
         ("How fast can I get {brand} live on my website and phone line?",
@@ -1993,13 +1993,13 @@ SITE_FAQS = [
         ("Do I need a website to use {brand}?",
          "No. Even without a website you can fill in your services, price ranges and hours manually in the dashboard to power phone answering and bookings."),
         ("Can I keep my existing phone number?",
-         "Yes. Set up conditional call forwarding from your mobile or landline so {brand} picks up only when you're busy, unanswered after a few rings, or out of hours—or assign a dedicated number in your dashboard."),
+         "Yes. Set up conditional call forwarding from your cell phone or landline so {brand} picks up only when you're busy, unanswered after a few rings, or after hours—or assign a dedicated number in your dashboard."),
         ("How do website visitors interact with the widget?",
          "Visitors can type in the chat panel, dictate voice messages, or hold a live spoken call directly in their browser without downloading an app."),
     ]),
     ("Calls, emergencies & calendar booking", [
         ("What happens when an emergency call comes in outside business hours?",
-         "{brand} identifies urgent situations (such as active water leaks, wet electrics, burst pipes or heating failures), shares calm safety advice, logs an urgent lead and forwards the call 24/7 to your on-call mobile if connected."),
+         "{brand} identifies urgent situations (such as active water leaks, wet wiring, burst pipes or heating failures), shares calm safety advice, logs an urgent lead and forwards the call 24/7 to your on-call phone if connected."),
         ("Can I screen transferred calls before accepting them?",
          "Yes. With call whisper enabled, your phone plays a short summary of who's calling and why; press 1 to connect or 2 to send them back to the assistant for a callback note."),
         ("How does appointment booking work?",
