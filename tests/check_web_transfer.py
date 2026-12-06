@@ -323,4 +323,22 @@ async def offer_checks():
        f"details on\" and goodbye ({p.said})")
 
 asyncio.run(offer_checks())
+
+# ---------- the owner's email when a caller couldn't be put through: short, with a link, never the transcript ----------
+from app import notify  # noqa: E402
+from app.voice import phone  # noqa: E402
+mails, real_send = [], notify.send
+notify.send = lambda tenant, channel, to, subject, body, **k: mails.append((subject, body, k.get("html") or ""))
+long = new_conversation(t, "voice", "v-mail")
+long["messages"] = [{"role": "user" if i % 2 else "agent", "text": f"line number {i} of the call"} for i in range(12)]
+long["messages"][-1] = {"role": "user", "text": "Could you transfer me to someone human?"}
+long["state"]["lead"] = {"name": "Sam Carter", "phone": "+12145550199"}
+phone._email_call_message(t, long, "Asked for a person twice (nobody could be rung: details taken)")
+notify.send = real_send
+subject, text, html = mails[0]
+ok("Sam Carter" in subject and "/dashboard#/conversations/" + long["_id"] in text and long["_id"] in html,
+   f"the email says who and links to the conversation ({subject!r})")
+ok("line number" not in text and "line number" not in html and "nobody could be rung" not in html
+   and "Asked for a person twice" in html and "Could you transfer me to someone human?" in html and "tel:+12145550199" in html,
+   "no transcript, just the reason, their last words and a button to call them back")
 db._client.drop_database("va_test_web_transfer")

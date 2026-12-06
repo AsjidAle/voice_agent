@@ -231,6 +231,23 @@ def handover(business, who, reason, channel, last_message, link, urgent):
                   f"You're getting this because a customer asked for a person on {business}'s assistant.", hero=False)
 
 
+def call_message(business, who, about, rows, last_words, link, phone=None):
+    """A call the team couldn't take: who, what it's about and a link to the conversation (never the transcript)."""
+    buttons = [(f"Call {who.split(' ')[0]}" if who != "A caller" else "Call them", f"tel:{re.sub(r'[^0-9+]', '', phone)}")] \
+        if phone else []
+    buttons.append(("Open the conversation", link, bool(buttons)))
+    inner = (_pill("Call back", "#b54708", "#fef0e6")
+             + _h1(f"{who} wanted to talk to someone")
+             + _p("Nobody could take the call, so your assistant promised a call back and is taking their details. "
+                  "Everything they said is in the conversation.")
+             + (_quote(about, "What it's about") if about else "")
+             + (_quote(last_words, "Their last words") if last_words and last_words != about else "")
+             + _rows(rows)
+             + _buttons(*buttons))
+    return layout("Call back", f"{who} wanted to talk to someone. Open the conversation to call them back.", inner,
+                  f"You're getting this because a caller asked for a person on {business}'s assistant.", hero=False)
+
+
 def discount(business, code, description, link, message=None):
     brand = config.BRAND_NAME or "Reyoz"
     inner = (_h1(f"A discount for {business}")

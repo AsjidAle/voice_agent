@@ -13,6 +13,7 @@ How a real provider plugs in later (README §6.4):
 Either way the brain is unchanged: it returns a {"type": "forward", "to", "reason"} action and the
 call layer passes it to execute_forward().
 """
+import re
 from typing import Protocol
 
 from .. import db, notify
@@ -73,8 +74,38 @@ def whisper_summary(conversation):
     return f"Caller said: {said[-1][:120]}" if said else "Caller from the website assistant"
 
 
-def _transcript(conversation, last=10):
-    return "\n".join(f"{m['role']}: {m['text']}" for m in conversation.get("messages", [])[-last:])
+_CHANNELS = {"voice": "Website call", "phone": "Phone call", "chat": "Website chat"}
+
+
+def _email_call_message(tenant, conversation, reason):
+    """The owner's email when a caller couldn't be put through: who, what it's about, the reason and a link to the
+    conversation. Short on purpose: the whole conversation is one tap away, never pasted in."""
+    from .. import email_template, handover
+    lead = (conversation.get("state") or {}).get("lead") or {}
+    who = str(lead.get("name") or "").strip() or "A caller"
+    phone = str(lead.get("phone") or "").strip() or None
+    stored = db.leads.find_one({"_id": conversation.get("lead_id")}, {"summary": 1}) if conversation.get("lead_id") else None
+    about = (stored or {}).get("summary") or ", ".join(str(lead[k]) for k in ("job", "urgency", "postcode") if lead.get(k))
+    said = [m["text"] for m in conversation.get("messages", []) if m.get("role") == "user" and m.get("text")]
+    last_words = said[-1][:160] if said else ""
+    why = re.sub(r"\s*\([^)]*\)", "", reason or "").strip() or "Asked for a person"      # not "(chat: handover)" etc.
+    rows = [("Reason", why), ("Channel", _CHANNELS.get(conversation.get("channel"), "Assistant"))]
+    if phone:
+        rows.append(("Phone", phone))
+    link = handover.conversation_link(conversation["_id"])
+    business = _business_name(tenant)
+    subject = f"Call back: {who} wanted to talk to someone"
+    text = (f"{who} wanted to talk to someone, and nobody could take the call. Your assistant promised a call back.\n"
+            + (f"What it's about: {about}\n" if about else "")
+            + f"Reason: {why}\n" + (f"Phone: {phone}\n" if phone else "")
+            + f"\nOpen the conversation: {link}")
+    notify.send(tenant, "email", _owner_email(tenant), subject, text, conversation_id=conversation["_id"],
+                html=email_template.call_message(business, who, about, rows, last_words, link, phone))
+
+
+def _business_name(tenant):
+    profile = db.profiles.find_one({"_id": tenant["_id"]}, {"fields.business_name": 1}) or {}
+    return ((profile.get("fields") or {}).get("business_name") or {}).get("value") or tenant.get("name") or "your business"
 
 
 def _owner_email(tenant):
@@ -91,12 +122,9 @@ def execute_forward(tenant, conversation, decision, provider=None):
     outcome = "forwarded" if connected else "message"
     if not connected:
         provider.say(audio_cache.line(tenant, "callback"))
-        body = f"{summary}\nReason: {reason}\n\n{_transcript(conversation)}"
         if to:
             provider.send_sms(to, f"Missed transfer: {summary}")
-        from .. import email_template
-        notify.send(tenant, "email", _owner_email(tenant), f"Call message: {summary}", body, conversation_id=conversation["_id"],
-                    html=email_template.render(f"Call message: {summary}", body, label="Missed call"))
+        _email_call_message(tenant, conversation, reason)
     # the brain already logged the decision; record what actually happened on that event
     latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conversation["_id"]},
                                         sort=[("at", -1)])
