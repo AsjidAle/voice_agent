@@ -67,6 +67,9 @@ DEFAULT_SETTINGS = {
     "reply_to": "",
     # what each service may send per day for campaigns and one-off emails; the rest is kept for the app's own emails
     "caps": {"brevo": 250, "resend": 80},
+    # services switched off here (their key stays on the server): nothing goes out through them, the app's own
+    # emails included (app/notify.py), and whatever was queued for one goes out through the other
+    "off": [],
     "footer": f"You're receiving this email from {config.BRAND_NAME or 'Reyoz'}. "
               "If you'd rather not hear from us, you can unsubscribe at any time.",
 }
@@ -133,12 +136,32 @@ def save_settings(new):
                     raise MailError("Daily limits must be whole numbers")
                 caps[p] = v
         cur["caps"] = caps
+    if "off" in new:
+        off = [p for p in PROVIDERS if p in (new["off"] or [])]
+        if any(has_key().values()) and not any(has_key()[p] and p not in off for p in PROVIDERS):
+            raise MailError("Keep at least one service on: the app's own emails (sign-in codes, alerts) need one")
+        cur["off"] = off
     db.platform_settings.update_one({"_id": "mailer"}, {"$set": {**cur, "updated_at": db.now()}}, upsert=True)
     return settings()
 
 
-def configured():
+def has_key():
+    """Services whose API key is on the server."""
     return {"brevo": bool(config.BREVO_API_KEY), "resend": bool(config.RESEND_API_KEY)}
+
+
+def configured(st=None):
+    """Services that can send: the key is on the server and they aren't switched off in Settings."""
+    off = (st or settings()).get("off") or []
+    return {p: ok and p not in off for p, ok in has_key().items()}
+
+
+def route(provider, st=None):
+    """The service to send through: the one asked for, or the other one while it's switched off or has no key."""
+    on = configured(st)
+    if on.get(provider):
+        return provider
+    return next((p for p in PROVIDERS if on[p]), provider)
 
 
 def _day_start(t=None):
@@ -951,6 +974,8 @@ def _check_provider(p):
     if p not in PROVIDERS:
         raise MailError("Choose Brevo or Resend")
     if not configured()[p]:
+        if has_key()[p]:
+            raise MailError(f"{p.title()} is switched off (Email → Settings). Send through the other service.")
         raise MailError(f"{p.title()} isn't set up on this server (its API key is missing)")
     return p
 
@@ -1062,8 +1087,7 @@ def resend_message(mid):
     snap = m.get("snapshot") or (campaigns.find_one({"_id": m.get("campaign_id")}) or {}).get("snapshot")
     if not snap:
         raise MailError("This email's content is no longer available")
-    _check_provider(m["provider"])
-    copy = _message(m["to"], m["vars"].get("name"), m["vars"].get("business"), m["provider"], m["from_email"], m["from_name"],
+    copy = _message(m["to"], m["vars"].get("name"), m["vars"].get("business"), _check_provider(route(m["provider"])), m["from_email"], m["from_name"],
                     m.get("reply_to"), snap=snap, unsubscribe=m.get("unsubscribe", True), extra={"phone": m["vars"].get("phone")},
                     tracking=m.get("tracking"))
     copy["resent_from"] = mid
@@ -1226,7 +1250,7 @@ def _defer(q, why):
 def deliver(m):
     """Send one claimed message. -> True if it went out."""
     st = settings()
-    p = m["provider"]
+    p = route(m["provider"], st)       # queued for a service that has since been switched off: the other one sends it
     c = contacts.find_one({"_id": m["to"]}) or {}
     if c.get("status") in SUPPRESSED:
         messages.update_one({"_id": m["_id"]}, {"$set": {"status": "skipped", "error": f"Contact is {c['status']}", "lease_until": None}})
@@ -1240,7 +1264,7 @@ def deliver(m):
         messages.update_one({"_id": m["_id"]}, {"$set": {"status": "held" if camp["status"] == "paused" else "cancelled", "lease_until": None}})
         return False
     if used_today(p) >= st["caps"].get(p, 0):
-        _defer({"provider": p}, f"{p.title()}'s daily limit for campaigns reached ({st['caps'].get(p)})")
+        _defer({"provider": {"$in": sorted({p, m["provider"]})}}, f"{p.title()}'s daily limit for campaigns reached ({st['caps'].get(p)})")
         return False
     if camp and camp.get("daily_limit"):
         if messages.count_documents({"campaign_id": camp["_id"], "sent_at": {"$gte": _day_start()}}) >= camp["daily_limit"]:
@@ -1266,7 +1290,7 @@ def deliver(m):
         messages.update_one({"_id": m["_id"]}, {"$set": upd})
         return False
     now = db.now()
-    messages.update_one({"_id": m["_id"]}, {"$set": {"status": "sent", "sent_at": now, "subject": subject, "provider_id": pid,
+    messages.update_one({"_id": m["_id"]}, {"$set": {"status": "sent", "sent_at": now, "subject": subject, "provider_id": pid, "provider": p,
                                                      "links": links, "lease_until": None}, "$unset": {"error": "", "deferred": ""}})
     contacts.update_one({"_id": m["to"]}, {"$set": {"last_sent_at": now}})
     contacts.update_one({"_id": m["to"], "stage": {"$in": ["lead", None]}}, {"$set": {"stage": "contacted"}})   # outreach stage moves on

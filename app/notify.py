@@ -101,7 +101,11 @@ def _services(kind):
     """-> [(name, send function)] in the order to try them for this kind of message."""
     main = [("brevo", _brevo)] if config.BREVO_API_KEY else [("smtp", _smtp)] if config.SMTP_URL else []
     extra = [("resend", _resend)] if config.RESEND_API_KEY else []
-    return extra + main if kind == "alert" else main + extra
+    # a service switched off in the platform admin (Email → Settings) is skipped; SMTP counts as Brevo (its relay).
+    # If that leaves none, all are tried: the app's own emails (sign-in codes) must never stop.
+    off = (db.platform_settings.find_one({"_id": "mailer"}, {"off": 1}) or {}).get("off") or []
+    order = extra + main if kind == "alert" else main + extra
+    return [s for s in order if (s[0] if s[0] != "smtp" else "brevo") not in off] or order
 
 
 def _send_any(doc):

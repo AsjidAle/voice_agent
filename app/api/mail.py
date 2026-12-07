@@ -33,7 +33,7 @@ def J(x):
 def overview(user=Depends(platform_admin)):
     st = mailer.settings()
     base = (config.PUBLIC_URL or "").rstrip("/")
-    return {"configured": mailer.configured(), "settings": st, "sender_domains": sorted(mailer.sender_domains()),
+    return {"configured": mailer.configured(st), "keys": mailer.has_key(), "settings": st, "sender_domains": sorted(mailer.sender_domains()),
             "usage": {p: {"today": mailer.used_today(p), "cap": st["caps"][p], "free": mailer.FREE_ALLOWANCE[p]} for p in mailer.PROVIDERS},
             "webhooks": {"resend": f"{base}/api/mail/webhooks/resend", "brevo": f"{base}/api/mail/webhooks/brevo/<BREVO_WEBHOOK_TOKEN>",
                          "inbound": f"{base}/api/mail/inbound"},
@@ -55,7 +55,7 @@ def put_settings(body: dict[str, Any] = Body(...), user=Depends(platform_admin))
         st = mailer.save_settings(body)
     except mailer.MailError as e:
         _err(e)
-    audit(user, "mail.settings", "mailer", {k: body.get(k) for k in ("senders", "caps") if k in body})
+    audit(user, "mail.settings", "mailer", {k: body.get(k) for k in ("senders", "caps", "off") if k in body})
     return st
 
 

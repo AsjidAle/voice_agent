@@ -3254,7 +3254,7 @@
       ["brevo", "resend"].forEach(function (p) {
         var u = o.usage[p];
         usage.appendChild(h("span.hpill." + (!o.configured[p] ? "muted" : u.today >= u.cap ? "bad" : "info"),
-          humanise(p) + (o.configured[p] ? ": " + u.today + " / " + u.cap + " today" : ": not set up")));
+          humanise(p) + (o.configured[p] ? ": " + u.today + " / " + u.cap + " today" : o.keys && o.keys[p] ? ": off" : ": not set up")));
       });
       var un = document.getElementById("em-unread");
       if (un) un.textContent = o.counts.unread ? String(o.counts.unread) : "";
@@ -3830,7 +3830,9 @@
       if (c.status !== "draft") return emCampaignReport(box, o, c);
       var step = 0, count = null;
       var tr = { track_opens: c.track_opens !== false, track_clicks: c.track_clicks !== false, utm: c.utm !== false, bulk_headers: c.bulk_headers !== false };
-      var st = { provider: c.provider, from_email: c.from_email, from_name: c.from_name, reply_to: c.reply_to || "", tags: (c.audience.tags || []).slice(),
+      // a draft set to a service that's since been switched off moves to the one that's on
+      var prov0 = c.status === "draft" && !o.configured[c.provider] && (o.configured.resend || o.configured.brevo) ? (o.configured.resend ? "resend" : "brevo") : c.provider;
+      var st = { provider: prov0, from_email: c.from_email, from_name: c.from_name, reply_to: c.reply_to || "", tags: (c.audience.tags || []).slice(),
         match: c.audience.match || "any", who: c.audience.who || "", sources: (c.audience.sources || []).slice(),
         template_id: c.template_id || "", daily_limit: c.daily_limit || 30 };
       var name = input("text", c.name, { placeholder: "Name this campaign, e.g. Roofers in Leeds, November", "aria-label": "Campaign name" });
@@ -3876,7 +3878,7 @@
         var provs = h("div.em-provs", ["brevo", "resend"].map(function (p) {
           var u = o.usage[p], okp = o.configured[p];
           return h("button.em-prov" + (st.provider === p ? ".on" : ""), { type: "button", disabled: !okp, onclick: function () { st.provider = p; provs.querySelectorAll(".em-prov").forEach(function (b) { b.classList.toggle("on", b.dataset.p === p); }); }, "data-p": p },
-            h("b", humanise(p)), h("span.small.muted", okp ? u.today + " of " + u.cap + " used today" : "Not set up"));
+            h("b", humanise(p)), h("span.small.muted", okp ? u.today + " of " + u.cap + " used today" : o.keys && o.keys[p] ? "Switched off in Settings" : "Not set up"));
         }));
         return h("div.em-split", h("section.card.stack", h("h2", "Who it's from"),
           h("div.grid2", field("From name", fromName, "A person's name (\"Asjid from Reyoz\") gets more replies."), field("From address", from)),
@@ -4144,9 +4146,17 @@
     var fromName = input("text", s.from_name), senders = h("textarea", { rows: 4 }), reply = input("email", s.reply_to || ""), footer = h("textarea", { rows: 3 });
     senders.value = s.senders.join("\n"); footer.value = s.footer;
     var capB = input("number", s.caps.brevo, { min: 0 }), capR = input("number", s.caps.resend, { min: 0 });
+    var off = (s.off || []).slice(), keys = o.keys || o.configured;
+    function useSwitch(p) {
+      var el = switchEl("Send through " + humanise(p), keys[p] && off.indexOf(p) < 0, function (e) {
+        off = off.filter(function (x) { return x !== p; }).concat(e.target.checked ? [] : [p]);
+      });
+      if (!keys[p]) { el.querySelector("input").disabled = true; el.title = "Its API key isn't on the server"; }
+      return el;
+    }
     var save = h("button.btn.primary", { type: "button", onclick: function () {
       busy(save, api("PUT", EM + "/settings", { from_name: fromName.value, senders: senders.value.split(/[\s,]+/).filter(Boolean), reply_to: reply.value, footer: footer.value,
-        caps: { brevo: parseInt(capB.value, 10) || 0, resend: parseInt(capR.value, 10) || 0 } }).then(function () { toast("Saved"); route(); }));
+        caps: { brevo: parseInt(capB.value, 10) || 0, resend: parseInt(capR.value, 10) || 0 }, off: off }).then(function () { toast("Saved"); route(); }));
     } }, "Save settings");
     function status(ok, yes, no, tone) { return h("span.hpill." + (ok ? "ok" : tone || "warn"), ok ? yes : no); }
     box.appendChild(h("div.em-split",
@@ -4157,9 +4167,12 @@
         h("section.card.stack", h("h2", "Daily limits for campaigns and one-off emails"),
           h("p.small.muted", "Counted together with the app's own emails (sign-up codes, lead alerts). Keep these under the free allowance so the app always has room: Brevo allows " + o.usage.brevo.free + " a day, Resend " + o.usage.resend.free + "."),
           h("div.grid2", field("Brevo per day", capB, "Sent today: " + o.usage.brevo.today), field("Resend per day", capR, "Sent today: " + o.usage.resend.today)))),
-      h("div.stack", h("section.card.stack", h("h2", "Connections"),
-        h("div.spread", h("span", "Brevo API key"), status(o.configured.brevo, "Set", "Missing")),
-        h("div.spread", h("span", "Resend API key"), status(o.configured.resend, "Set", "Missing")),
+      h("div.stack", h("section.card.stack", h("h2", "Services"),
+        h("p.small.muted", "Switch one off (say, while its account is suspended) and everything goes through the other: campaigns, one-off emails and the app's own emails (sign-in codes, alerts). Emails already queued for it are sent by the other one. Its key stays on the server, so switching it back on is instant."),
+        useSwitch("brevo"), useSwitch("resend")),
+        h("section.card.stack", h("h2", "Connections"),
+        h("div.spread", h("span", "Brevo API key"), status(keys.brevo, "Set", "Missing")),
+        h("div.spread", h("span", "Resend API key"), status(keys.resend, "Set", "Missing")),
         h("div.spread", h("a", { href: "#/storage" }, "Image storage"), status(o.storage !== "disk", o.storage === "s3" ? "Amazon S3" : "Cloudflare R2", "On this server", "muted")),
         h("div.spread", h("span", "Delivery events from Resend"), status(o.webhooks_ready.resend, "Ready", "Set RESEND_WEBHOOK_SECRET")),
         h("div.spread", h("span", "Delivery events from Brevo"), status(o.webhooks_ready.brevo, "Ready", "Set BREVO_WEBHOOK_TOKEN")),
