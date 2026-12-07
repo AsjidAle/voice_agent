@@ -4511,7 +4511,7 @@
       h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), skFill(chTabs, skTabs(3)), h("div.tb-select", fSel)),
         skFill(listBox, skInboxList(7))),
       currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
-    main.appendChild(h("div", header("Conversations", "Every chat and call, with how each reply was made."), shell));
+    main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call, with how each reply was made."), shell));
 
     function matches(c) {
       var hay = [c.preview, c.last && c.last.text, c.name].join(" ").toLowerCase();

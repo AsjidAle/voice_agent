@@ -32,13 +32,17 @@ STATUS_LABEL = {"new": "New", "shortlisted": "Shortlisted", "interview": "Interv
                 "hired": "Hired", "rejected": "Rejected"}
 EXPERIENCE = ("Less than 1 year", "1–2 years", "3–5 years", "6–9 years", "10+ years")
 START = ("Right away", "Within 2 weeks", "Within a month", "In 1–3 months")
+# the applicant picks the currency of their expected pay; it's saved with the amount ("USD 3,500")
+CURRENCIES = ("USD", "CAD", "GBP", "EUR", "AUD", "INR", "PKR", "PHP", "Other")
 PER_IP_HOUR = 5               # applications from one address in an hour (all roles)
 # Countries applicants may live in (e.g. ["USA"]). Google for Jobs lists a remote job only when this is
 # set; empty keeps the roles on the site without that listing.
 APPLICANT_COUNTRIES: list[str] = ["USA"]
 EMAIL_RE = re.compile(r"^[^@\s<>\"']{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
 
-TEAMS = {"sales": "Sales", "engineering": "Engineering", "quality": "Quality", "growth": "Business development"}
+TEAMS = {"sales": "Sales", "engineering": "Engineering", "quality": "Quality", "growth": "Business development",
+         "people": "People & HR"}
+TYPES = {"Full-time": "FULL_TIME", "Part-time": "PART_TIME", "Internship": "INTERN"}   # -> JobPosting employmentType
 
 ROLES = {
     "sales-lead": {
@@ -190,9 +194,69 @@ ROLES = {
                  "Set up affiliate, referral or reseller programs before"],
         "question": "Tell us about a partnership or deal you brought in from nothing: who, how, and what came of it.",
     },
+    "sales-intern": {
+        "title": "Sales Intern", "team": "sales", "type": "Internship", "openings": 3,
+        "summary": "Learn B2B sales from the inside: research leads, make calls with our team, and help book demos with roofing companies.",
+        "about": "A hands-on start in sales. You join our calling team and learn how we find roofing and home-service "
+                 "businesses, talk to their owners and book demos. You start with research and listening in on calls, and "
+                 "make your own calls once you're ready, with a team lead coaching you along the way.",
+        "do": ["Research roofing and home-service businesses and find the owner's name and number",
+               "Keep lead details in the CRM accurate and up to date",
+               "Listen in on calls, then make your own calls with a team lead coaching you",
+               "Send follow-up emails and help book demos for our closer",
+               "Share what you hear from owners so we can improve the scripts"],
+        "need": ["A student or recent graduate, or new to sales and keen to learn",
+                 "Clear spoken and written English",
+                 "Comfortable talking to people you don't know, and fine hearing no",
+                 "Able to work US business hours",
+                 "A computer, a reliable internet connection and a headset"],
+        "nice": ["Studying business, marketing or communications",
+                 "Any customer-facing experience: retail, a call center or a campus job"],
+        "question": "Why sales, and why now? Tell us about a time you convinced someone of something.",
+    },
+    "senior-hr": {
+        "title": "Senior HR Manager", "team": "people", "type": "Full-time", "openings": 1,
+        "summary": "Build our people function as we grow: hiring across every team, onboarding, policies and a remote team people want to stay in.",
+        "about": "We're hiring across sales, engineering and quality at the same time, and the team is remote across the US. You "
+                 "own hiring and everything after it: you run our hiring process from job post to offer, set up onboarding, write "
+                 "the policies we need, and look after the people who join, so they do their best work and stay.",
+        "do": ["Run hiring end to end for every team: job posts, screening, interviews and offers",
+               "Build a clear onboarding plan so each new hire is up and running in their first week",
+               "Write and keep our people policies: time off, conduct, remote work, performance reviews",
+               "Make sure we follow US employment rules for a remote team, with outside advisers where needed",
+               "Set up regular one-to-ones, reviews and feedback across the team",
+               "Coach and manage our Junior HR Associate"],
+        "need": ["6+ years in HR, with at least 2 in a senior or lead role",
+                 "Experience hiring at volume for sales or call center roles, as well as specialist roles",
+                 "Working knowledge of US employment practices",
+                 "Experience with remote or distributed teams",
+                 "Clear, warm written and spoken English"],
+        "nice": ["HR at a startup or a fast-growing small company",
+                 "A recognized HR certification (SHRM-CP, SHRM-SCP or PHR)"],
+        "question": "Tell us about a hiring process you built or fixed: what was wrong, what you changed, and what happened.",
+    },
+    "junior-hr": {
+        "title": "Junior HR Associate", "team": "people", "type": "Full-time", "openings": 1,
+        "summary": "Keep our hiring moving: screen applications, schedule interviews, and help every new hire get a great start.",
+        "about": "Lots of people apply to work at Reyoz. You make sure every one of them hears back. Working with our Senior HR "
+                 "Manager, you screen applications, set up interviews, keep candidate records tidy, and help with onboarding "
+                 "so new hires have what they need from day one.",
+        "do": ["Screen applications and CVs against what each role needs",
+               "Schedule interviews and keep candidates updated at every step",
+               "Keep candidate and employee records accurate and private",
+               "Prepare offer letters and onboarding documents",
+               "Help plan onboarding and answer new hires' questions in their first weeks"],
+        "need": ["Up to 2 years in HR, recruiting or an office or admin role, or an HR-related degree",
+                 "Very organized: you keep track of many people and dates at once",
+                 "Clear, friendly written and spoken English",
+                 "Careful with private information"],
+        "nice": ["Used an applicant tracking system or an HR tool",
+                 "Recruited for sales or call center roles"],
+        "question": "Tell us how you'd keep 50 candidates for one role organized and updated, so none of them is forgotten.",
+    },
 }
-ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "telephony-engineer", "software-qa", "call-qa",
-              "business-developer"]
+ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "sales-intern", "telephony-engineer", "software-qa",
+              "call-qa", "business-developer", "senior-hr", "junior-hr"]
 
 
 class ApplyError(ValueError):
@@ -246,7 +310,7 @@ def validate(role, form):
     f = {"name": _clean(form.get("name"), 100), "email": _clean(form.get("email"), 200).lower(),
          "phone": _clean(form.get("phone"), 40), "location": _clean(form.get("location"), 100),
          "linkedin": _clean(form.get("linkedin"), 300), "experience": _clean(form.get("experience"), 40),
-         "start": _clean(form.get("start"), 40), "pay": _clean(form.get("pay"), 100),
+         "start": _clean(form.get("start"), 40), "pay": _clean(form.get("pay"), 80),
          "answer": _text(form.get("answer"), 3000), "message": _text(form.get("message"), 3000)}
     if len(f["name"]) < 2:
         raise ApplyError("Please enter your full name.")
@@ -260,6 +324,12 @@ def validate(role, form):
         raise ApplyError("Please choose your years of experience.")
     if f["start"] not in START:
         raise ApplyError("Please tell us when you could start.")
+    cur = _clean(form.get("pay_currency"), 10)
+    if f["pay"]:
+        if cur not in CURRENCIES:
+            raise ApplyError("Please choose the currency of your expected pay.")
+        if cur != "Other":
+            f["pay"] = f"{cur} {f['pay']}"
     if len(f["answer"]) < 20:
         raise ApplyError("Please answer the question about your experience (a few sentences is plenty).")
     if f["linkedin"] and not re.match(r"^(https?://)?([a-z]{2,3}\.)?linkedin\.com/", f["linkedin"], re.I):

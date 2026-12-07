@@ -34,7 +34,7 @@ DOCX = b"PK\x03\x04" + b"\x00" * 200
 def form(**over):
     f = {"name": "Ayesha Khan", "email": "ayesha@example.com", "phone": "+92 300 1234567", "location": "Lahore, Pakistan",
          "experience": C.EXPERIENCE[1], "start": C.START[0], "linkedin": "https://www.linkedin.com/in/ayesha",
-         "pay": "PKR 120,000", "answer": "I made 150 calls a day to US roofers and booked about 12 demos a week.",
+         "pay": "120,000", "pay_currency": "PKR", "answer": "I made 150 calls a day to US roofers and booked about 12 demos a week.",
          "message": "", "consent": "1"}
     f.update(over)
     return f
@@ -48,6 +48,10 @@ def send(slug, data, cv=("cv.pdf", PDF, "application/pdf"), ip="203.0.113.7"):
 # ---------- the pages ----------
 r = client.get("/careers")
 ok(r.status_code == 200 and all(html.escape(C.ROLES[s]["title"]) in r.text for s in C.ROLE_ORDER), "/careers lists every open role")
+for slug, typ in (("sales-intern", "INTERN"), ("senior-hr", "FULL_TIME"), ("junior-hr", "FULL_TIME")):
+    rr = client.get(f"/careers/{slug}")
+    ok(rr.status_code == 200 and f'"employmentType": "{typ}"' in rr.text, f"{slug}: open, with its job type ({typ}) for Google")
+ok(C.ROLES["sales-intern"]["openings"] == 3 and "People &amp; HR" in r.text, "3 sales intern openings; HR has its own team on /careers")
 ok("3 openings" in r.text and "2 openings" in r.text, "roles with several openings say how many")
 ok(all(f'href="/careers/{s}"' in r.text for s in C.ROLE_ORDER), "each role links to its own page")
 
@@ -79,8 +83,10 @@ ok(a and a["status"] == "new" and a["role_title"] == "Appointment Setter" and a[
    and f and bytes(f["data"]) == PDF, "the application and its CV are saved, as new")
 t = client.get("/careers/appointment-setter/thanks")
 ok(t.status_code == 200 and 'content="noindex"' in t.text and "Appointment Setter" in t.text, "the thank-you page names the role and isn't indexed")
+ok("What happens next" in t.text and t.text.count('class="rc"') == 4 and 'href="/careers/appointment-setter"' not in t.text,
+   "the thank-you page says what happens next and suggests four other roles, not the one just applied for")
 
-r = send("appointment-setter", form(pay="PKR 140,000"), cv=("cv.docx", DOCX, "application/octet-stream"))
+r = send("appointment-setter", form(pay="140,000"), cv=("cv.docx", DOCX, "application/octet-stream"))
 a2 = C.applications.find_one({"email": "ayesha@example.com"})
 ok(r.status_code == 303 and C.applications.count_documents({"email": "ayesha@example.com"}) == 1 and a2["_id"] == a["_id"]
    and a2["times_applied"] == 2 and a2["pay"] == "PKR 140,000" and a2["cv"]["name"] == "cv.docx",
@@ -98,6 +104,18 @@ ok(r.status_code == 303, "a real PDF is taken whatever its name says")
 ok(send("closer", form(email="carl@example.com"), cv=("big.pdf", PDF + b"0" * C.MAX_CV, "application/pdf")).status_code == 422,
    "a CV over 5 MB is refused")
 ok(send("closer", form(email="dee@example.com"), cv=None).status_code == 422, "no CV: refused")
+r = send("closer", form(email="pay1@example.com", pay_currency=""), ip="198.51.100.20")
+ok(r.status_code == 422 and "currency of your expected pay" in r.text and 'value="120,000"' in r.text,
+   "an amount with no currency: asked to choose one, and the amount stays filled in")
+send("closer", form(email="pay2@example.com", pay="", pay_currency=""), ip="198.51.100.21")
+send("closer", form(email="pay3@example.com", pay="about 2,000 AED", pay_currency="Other"), ip="198.51.100.22")
+send("closer", form(email="pay4@example.com", pay="3,500", pay_currency="USD"), ip="198.51.100.23")
+pays = {x["email"]: x.get("pay") for x in C.applications.find({"email": {"$regex": "^pay"}})}
+ok(pays == {"pay2@example.com": "", "pay3@example.com": "about 2,000 AED", "pay4@example.com": "USD 3,500"},
+   f"pay is optional, saved with its currency, and kept as typed for Other ({pays})")
+r = client.get("/careers/closer")
+ok("In US dollars" not in r.text and 'name="pay_currency"' in r.text and '<option value="">Currency</option>' in r.text
+   and r.text.count('class="selw"') == 3, "the applicant picks the currency; every dropdown has the styled wrapper")
 for bad, why in [({"email": "not-an-email"}, "email"), ({"phone": "12"}, "phone"), ({"answer": "short"}, "the question"),
                  ({"experience": "a lot"}, "experience"), ({"consent": ""}, "the box"), ({"linkedin": "https://evil.example/x"}, "LinkedIn")]:
     rr = send("closer", form(**{"email": "eve@example.com", **bad}))

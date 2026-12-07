@@ -1310,7 +1310,7 @@ dl.dgrid dd { margin: 2px 0 0; font-size: 14px; word-break: break-word; }
 .ib-tools .search { min-width: 0; width: 100%; }
 .ib-tools .row { flex-wrap: nowrap; }
 .ib-tools .tb-select { width: 100%; min-width: 0; }
-.ib-list { flex: 1; overflow-y: auto; }
+.ib-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .ib-item {
   display: flex;
   gap: 12px;
@@ -1377,6 +1377,7 @@ dl.dgrid dd { margin: 2px 0 0; font-size: 14px; word-break: break-word; }
 .ib-tx {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px;
   background: radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--mut) 10%, transparent) 1px, transparent 0) 0 0 / 18px 18px, color-mix(in srgb, var(--bg) 60%, transparent);
 }
@@ -1445,6 +1446,11 @@ dl.dgrid dd { margin: 2px 0 0; font-size: 14px; word-break: break-word; }
   border-radius: 0 8px 8px 0;
 }
 .uq-answer p { margin: 2px 0 0; }
+/* the Conversations screen fills the window exactly: the inbox takes the room left under the title (a fixed
+   "100vh minus a guess" made the page taller than the window, so the whole page scrolled) */
+main:has(> .inbox-page) { height: calc(100vh - var(--top-h)); height: calc(100dvh - var(--top-h)); }
+.inbox-page { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.inbox-page > .inbox { flex: 1 1 auto; height: auto; min-height: 420px; margin-bottom: 0; }
 @media (max-width: 900px) {
   .inbox { grid-template-columns: 1fr; height: calc(100dvh - var(--top-h) - 100px); }
   .inbox .ib-detail { display: none; }

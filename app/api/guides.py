@@ -29,14 +29,21 @@ CSS = BASE_CSS + """
 /* no box round the words on these pages: they sit on the page, so the text gets the width (most of all on a phone) */
 .page article{padding:0;border:0;border-radius:0;background:none}
 /* reading pages (an industry, a comparison, a post): the words, and beside them a sticky "On this page" and a sign-up box */
-.rd .phead .wrap,.rd .page{max-width:1240px;margin-left:auto;margin-right:auto}
+/* the home page's width: full width with the header's side padding (content lines up with the logo); from 1800px wide
+   the header, the page and the footer are centered together at 1680px, as on the home page */
+@media (min-width:1800px){.wrap,.nav .wrap{max-width:1680px;margin-left:auto;margin-right:auto}}
 .rd .phead h1{max-width:920px;font-size:clamp(31px,3.4vw,50px);line-height:1.1}
 .rd .phead .sub{max-width:760px}
 @media (min-width:1101px){.rd .page .cards.c3{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:620px){.page .cards,.page .cards.c3{grid-template-columns:1fr}}
-.rdg{display:grid;grid-template-columns:minmax(0,1fr) 280px;gap:clamp(40px,5vw,80px);align-items:start}
+/* laptops: the words, and one column beside them ("On this page" and the sign-up box); big screens: "On this page" on
+   the left, the words in the middle, the sign-up box on the right, so the width is used and the lines stay readable */
+.rdg{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:clamp(40px,4vw,72px);align-items:start}
+.rtoc{display:none}.rtoc .in{position:sticky;top:96px}
+@media (min-width:1360px){.rdg:not(.notoc){grid-template-columns:230px minmax(0,1fr) 300px}.rdg:not(.notoc) .rtoc{display:block}
+ .rdg:not(.notoc) .rside .toc{display:none}}
 .rdg article{font-size:17px;line-height:1.75}
-.rd .rdg article>*{max-width:760px}
+.rd .rdg article>*{max-width:800px}
 .rdg article .lead{font-size:19.5px;line-height:1.6;color:var(--ink);margin:0 0 8px}
 .rdg article p{margin:0 0 18px}
 .rdg article h2{font-size:clamp(22px,2vw,27px);line-height:1.25;letter-spacing:-.015em;margin:52px 0 14px;scroll-margin-top:96px}
@@ -45,7 +52,7 @@ CSS = BASE_CSS + """
 .rdg .two{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}.rdg .two .it{font-size:15.5px;line-height:1.6}
 .rdg article li{margin:8px 0}
 .rdg article ul,.rdg article ol{margin:0 0 20px}
-.rd .rdg article .cards{grid-template-columns:repeat(2,minmax(0,1fr));max-width:760px!important}
+.rd .rdg article .cards{grid-template-columns:repeat(2,minmax(0,1fr));max-width:none!important}
 .rside .in{position:sticky;top:96px;display:grid;gap:22px}
 .toc h2{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 10px;font-weight:600}
 .toc ol{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
@@ -56,7 +63,7 @@ CSS = BASE_CSS + """
 .sidecta .btn{font-size:14px;padding:10px 18px}
 .rdg details.tocm{display:none;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin:0 0 26px;background:rgba(255,255,255,.02)}
 .tocm ol{list-style:none;margin:10px 0 0;padding:0}.tocm li{margin:0}.tocm a{display:block;padding:7px 0;color:var(--ink2);text-decoration:none;font-size:15px;border-top:1px solid var(--line)}
-@media (max-width:1000px){.rdg{grid-template-columns:1fr}.rside{display:none}.rdg details.tocm{display:block}}
+@media (max-width:1000px){.rdg{grid-template-columns:1fr}.rside,.rtoc{display:none!important}.rdg details.tocm{display:block}}
 @media (max-width:620px){.wrap{padding-left:20px;padding-right:20px}.rdg article{font-size:16.5px}.rdg article .lead{font-size:18px}
  .rd .rdg article .cards{grid-template-columns:1fr}.rdg article h2{margin-top:42px}
  .rd .phead{padding-top:32px}
@@ -165,7 +172,7 @@ def _nav_links():
 
 
 def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
-           status=200, minutes=None, index=True, plain=False, home_nav=False):
+           status=200, minutes=None, index=True, plain=False, home_nav=True):
     """plain: the page draws its own hero and sections (careers); `body` is the whole of <main>.
     home_nav: the home page's header (landing.site_nav) in place of this one."""
     v = _v()
@@ -224,6 +231,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
 </footer>
+{'<script src="/site/nav.js" defer></script>' if home_nav else ""}
 {site_widget()}
 </body>
 </html>""", status_code=status)
@@ -327,7 +335,9 @@ def _reading(inner, v):
     side += (f'<div class="sidecta"><b>Never miss another inquiry</b><p>{e(v["brand"])} answers your calls and website chats from '
              'your own prices, books the job and sends you every lead. Set it up and test it free.</p>'
              '<a class="btn primary" href="/signup">Get started</a></div>')
-    return (f'<div class="rdg"><article>{mobile}{inner}</article>'
+    left = (f'<aside class="rtoc" aria-label="On this page"><div class="in"><nav class="toc"><h2>On this page</h2><ol>{items}</ol>'
+            '</nav></div></aside>') if len(toc) > 2 else ""
+    return (f'<div class="rdg{"" if left else " notoc"}">{left}<article>{mobile}{inner}</article>'
             f'<aside class="rside" aria-label="On this page and sign up"><div class="in">{side}</div></aside></div>')
 
 

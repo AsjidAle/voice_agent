@@ -51,6 +51,7 @@ CSS = """<style>
    logo; from 1800px wide the header, the content and the footer are centered together at 1680px, as on the home page */
 .cw{margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
 @media (min-width:1800px){.cw,.nav .wrap,footer .wrap{max-width:1680px;margin-left:auto;margin-right:auto}}
+@media (max-width:620px){.cw{padding-left:20px;padding-right:20px}}
 .cr-hero{border-bottom:1px solid var(--line);background:radial-gradient(900px 420px at 85% -20%,rgba(59,130,246,.22),transparent 70%),
  radial-gradient(700px 320px at -10% 120%,rgba(79,70,229,.13),transparent 70%)}
 .cr-hero .cw{padding-top:clamp(28px,4vw,48px);padding-bottom:clamp(40px,6vw,76px)}
@@ -129,7 +130,17 @@ CSS = """<style>
 .fl label{display:block;font-size:14px;font-weight:600;color:#fff;margin-bottom:7px}.fl label small{font-weight:400;color:var(--mut)}
 .fl input,.fl select,.fl textarea{width:100%;font:inherit;font-size:15.5px;color:var(--ink);background:#060b1d;border:1px solid var(--line2);
  border-radius:11px;padding:12px 14px;transition:border-color .15s}
+.fl input,.fl select{height:52px}
 .fl input:hover,.fl select:hover,.fl textarea:hover{border-color:rgba(255,255,255,.24)}
+/* dropdowns: our own arrow, a dark list of options (the page's light text on the browser's white list was unreadable),
+   the placeholder dimmed until something is chosen */
+.selw{position:relative;display:block}
+.selw::after{content:"";position:absolute;right:17px;top:50%;width:8px;height:8px;margin-top:-6px;border-right:2px solid var(--ink2);
+ border-bottom:2px solid var(--ink2);transform:rotate(45deg);pointer-events:none}
+.fl select{-webkit-appearance:none;appearance:none;padding-right:44px;cursor:pointer;color-scheme:dark;text-overflow:ellipsis}
+.fl select option{background:#0a1129;color:#eef2fb}
+.fl select:has(option[value=""]:checked){color:var(--mut)}
+.money{display:grid;grid-template-columns:minmax(128px,32%) minmax(0,1fr);gap:8px}.money select{padding-right:36px}.money .selw::after{right:15px}
 .fl textarea{min-height:124px;resize:vertical;line-height:1.55}
 .fl input:focus,.fl select:focus,.fl textarea:focus{outline:2px solid #3b82f6;outline-offset:1px;border-color:transparent}
 .fl .hint{font-size:13px;color:var(--mut);margin-top:6px}
@@ -146,14 +157,18 @@ CSS = """<style>
 .submit .btn{font-size:16px;padding:13px 28px;border:0;cursor:pointer}.submit span{font-size:14px;color:var(--mut)}
 .err{display:flex;gap:10px;align-items:flex-start;padding:13px 16px;border-radius:12px;border:1px solid rgba(248,113,113,.45);background:rgba(248,113,113,.1);color:#fecaca;margin:0 0 22px}
 .hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
-.done{max-width:640px;margin:0 auto;text-align:center;padding:clamp(56px,8vw,110px) 0}
+/* short pages (the thank-you page): the footer sits at the bottom of the window, not halfway up */
+body{min-height:100vh;display:flex;flex-direction:column}body>main{flex:1 0 auto}
+.done{max-width:720px;margin:0 auto;text-align:center;padding:clamp(20px,4vw,48px) 0 0}
+.done p{margin:0 auto 4px;max-width:600px}
+.flow.next{grid-template-columns:repeat(4,minmax(0,1fr))}
 .done .ibox{width:64px;height:64px;border-radius:50%;margin:0 auto 22px;background:rgba(74,222,128,.14);color:#4ade80}
 .done h1{font-size:clamp(30px,3.4vw,42px);color:#fff;letter-spacing:-.03em;margin:0 0 12px}.done p{color:var(--ink2);font-size:17px;line-height:1.65;margin:0 0 12px}
 .done .acts{justify-content:center;margin-top:26px}
-@media (max-width:1080px){.why{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:1080px){.why{grid-template-columns:repeat(2,minmax(0,1fr))}.flow{grid-template-columns:repeat(3,minmax(0,1fr))}.flow.next{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .role-hero{grid-template-columns:minmax(0,1.6fr) minmax(280px,380px)}
 @media (max-width:980px){.hero-grid,.role-hero{grid-template-columns:1fr}.rbody{grid-template-columns:1fr}.rside{display:none}}
-@media (max-width:720px){.grid2{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.flow{grid-template-columns:1fr}
+@media (max-width:720px){.grid2{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.flow,.flow.next{grid-template-columns:1fr}
  .rc{padding:20px}.sh{align-items:flex-start}}
 @media (max-width:520px){.why{grid-template-columns:1fr}.stat b{font-size:25px}.acts .btn{flex:1;justify-content:center}}
 </style>"""
@@ -225,7 +240,7 @@ hiring people who like to own their work.</p>
 <div class="stats">{"".join(f'<div class="stat"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in stats)}</div>
 </div></div></section>
 <section class="blk" id="roles" style="scroll-margin-top:70px"><div class="cw">
-<div class="sh"><div><h2>Open roles</h2><p>Full-time and remote. Pick a role to see the details and apply.</p></div><div class="pills">{pills}</div></div>
+<div class="sh"><div><h2>Open roles</h2><p>Remote, in the US. Pick a role to see the details and apply.</p></div><div class="pills">{pills}</div></div>
 {roles}
 </div></section>
 <section class="blk"><div class="cw">
@@ -242,8 +257,8 @@ hiring people who like to own their work.</p>
 </div></section>
 {SCRIPT}"""
     return layout("/careers", f"Careers at {v['brand']}: open roles",
-                  f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, telephony "
-                  "engineering, software QA, call quality and business development. Remote, US.",
+                  f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, sales "
+                  "internships, telephony engineering, software QA, call quality, business development and HR. Remote, US.",
                   "Careers", f"Work at {v['brand']}", None, body, [("Home", "/"), ("Careers", "/careers")], updated=C.UPDATED,
                   plain=True, home_nav=True)
 
@@ -258,10 +273,24 @@ def _field(name, label, value="", kind="text", required=True, hint="", attrs="",
             f'{f"<div class=hint>{e(hint)}</div>" if hint else ""}</div>')
 
 
-def _select(name, label, options, value=""):
-    opts = '<option value="">Choose…</option>' + "".join(
+def _options(options, value, empty="Choose…"):
+    return f'<option value="">{e(empty)}</option>' + "".join(
         f'<option{" selected" if o == value else ""}>{e(o)}</option>' for o in options)
-    return f'<div class="fl"><label for="f-{name}">{e(label)}</label><select id="f-{name}" name="{name}" required>{opts}</select></div>'
+
+
+def _select(name, label, options, value=""):
+    return (f'<div class="fl"><label for="f-{name}">{e(label)}</label>'
+            f'<span class="selw"><select id="f-{name}" name="{name}" required>{_options(options, value)}</select></span></div>')
+
+
+def _pay(f):
+    """Expected pay: the applicant picks the currency, then types the amount (both optional; a currency is needed
+    once there's an amount, app/careers.py validate)."""
+    return (f'<div class="fl"><label for="f-pay">Expected monthly pay <small>(optional)</small></label><div class="money">'
+            f'<span class="selw"><select id="f-pay_currency" name="pay_currency" aria-label="Currency">'
+            f'{_options(C.CURRENCIES, f.get("pay_currency"), "Currency")}</select></span>'
+            f'<input id="f-pay" name="pay" type="text" inputmode="decimal" value="{e(f.get("pay") or "")}" maxlength="80" placeholder="3,500">'
+            '</div></div>')
 
 
 def _area(name, label, value="", required=True, hint=""):
@@ -285,7 +314,7 @@ def _form(slug, r, vals=None, error=None):
 {_field("phone", "Phone", f.get("phone"), "tel", attrs=' autocomplete="tel" maxlength="40" placeholder="(303) 555-0100"')}
 {_field("location", "City and state", f.get("location"), attrs=' autocomplete="address-level2" maxlength="100" placeholder="Denver, CO"')}
 {_field("linkedin", "LinkedIn profile", f.get("linkedin"), "url", required=False, attrs=' maxlength="300" placeholder="https://www.linkedin.com/in/your-name"')}
-{_field("pay", "Expected monthly pay", f.get("pay"), required=False, attrs=' maxlength="100" placeholder="$3,500"', hint="In US dollars.")}
+{_pay(f)}
 </div></fieldset>
 <fieldset class="fs"><legend><i>2</i>Your experience</legend><div class="fg">
 {_select("experience", "Years of relevant experience", C.EXPERIENCE, f.get("experience"))}
@@ -315,7 +344,7 @@ def _job_ld(slug, r, v):
             desc += f"<p><strong>{head}</strong></p><ul>{''.join(f'<li>{e(x)}</li>' for x in r[key])}</ul>"
     ld = {"@context": "https://schema.org", "@type": "JobPosting", "title": r["title"], "description": desc,
           "datePosted": C.UPDATED.isoformat(), "validThrough": (C.UPDATED + timedelta(days=120)).isoformat() + "T23:59",
-          "employmentType": "FULL_TIME" if r["type"] == "Full-time" else "PART_TIME",
+          "employmentType": C.TYPES.get(r["type"], "FULL_TIME"),
           "hiringOrganization": {"@type": "Organization", "name": v["brand"], "sameAs": v["site"],
                                  "logo": f"{v['app']}/site/reyoz-mark-512.png"},
           "directApply": True, "url": f"{v['app']}/careers/{slug}"}
@@ -388,7 +417,7 @@ async def apply(slug: str, request: Request):
         raise HTTPException(404, "Not found")
     form = await request.form()
     vals = {k: form.get(k) for k in ("name", "email", "phone", "location", "linkedin", "experience", "start", "pay",
-                                     "answer", "message", "consent")}
+                                     "pay_currency", "answer", "message", "consent")}
     vals = {k: (x if isinstance(x, str) else None) for k, x in vals.items()}
     if (form.get("website") or "").strip():          # the hidden field only robots fill in
         return RedirectResponse(f"/careers/{slug}/thanks", status_code=303)
@@ -410,12 +439,29 @@ def thanks(slug: str):
     if not r:
         raise HTTPException(404, "Not found")
     v = _v()
-    body = (f'{CSS}<div class="cw"><div class="done"><span class="ibox">{_ic("check", 30)}</span>'
-            f'<h1>Application received</h1><p>Thank you. We\'ve received your application for <b>{e(r["title"])}</b>.</p>'
-            '<p>We read every application. If your experience is a good fit, we\'ll contact you by email or phone within a '
-            'week. If you applied for this role before, this application replaces the earlier one.</p>'
-            '<div class="acts"><a class="btn primary" href="/careers">See other open roles</a>'
-            f'<a class="btn ghost" href="/">About {e(v["brand"])}</a></div></div></div>{SCRIPT}')
+    nxt = "".join(f"<li><b>{e(t)}</b><span>{e(d)}</span></li>" for t, d in HOW[1:])
+    rest = [x for x in C.open_roles() if x != slug]
+    seen, others = set(), []
+    for x in rest:                       # one from each team first, so the suggestions aren't all one team
+        if C.ROLES[x]["team"] not in seen:
+            seen.add(C.ROLES[x]["team"])
+            others.append(x)
+    others = (others + [x for x in rest if x not in others])[:4]
+    cards = "".join(f'<a class="rc" href="/careers/{x}"><b>{e(C.ROLES[x]["title"])}</b><p>{e(C.ROLES[x]["summary"])}</p>'
+                    f'<div class="foot">{_chips(C.ROLES[x])}<span class="go">View role {_ic("arrow", 15)}</span></div></a>'
+                    for x in others)
+    body = (f'{CSS}<section class="cr-hero"><div class="cw"><div class="done">'
+            f'<span class="ibox">{_ic("check", 30)}</span>'
+            f'<h1>Application received</h1><p>Thank you. We\'ve received your application for <b>{e(r["title"])}</b>. '
+            'We read every application, and if you applied for this role before, this one replaces the earlier one.</p>'
+            '<div class="acts"><a class="btn primary" href="/careers">All open roles</a>'
+            f'<a class="btn ghost" href="/">About {e(v["brand"])}</a></div></div></div></section>'
+            '<section class="blk"><div class="cw"><div class="sh"><div><h2>What happens next</h2>'
+            '<p>Usually two to three weeks from here to an offer.</p></div></div>'
+            f'<ol class="flow next">{nxt}</ol></div></section>'
+            + (f'<section class="blk"><div class="cw"><div class="sh"><div><h2>Other open roles</h2>'
+               f'<p>You can apply for more than one.</p></div></div><div class="grid2">{cards}</div></div></section>' if cards else "")
+            + SCRIPT)
     return layout(f"/careers/{slug}/thanks", f"Application received | {v['brand']}", "Your application was received.",
                   "Careers", "Application received", None, body,
                   [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}"), ("Thank you", f"/careers/{slug}/thanks")],

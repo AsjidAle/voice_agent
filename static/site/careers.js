@@ -1,15 +1,11 @@
-/* Careers pages (app/api/careers.py). Everything works without this. It closes the phone menu after a tap on a link,
-   on Escape or on a tap outside (as on the home page), and on a role page shows the chosen CV's name and size, warns
-   about a file over the limit or of the wrong type before sending, and highlights the box while a file is dragged. */
+/* Careers pages (app/api/careers.py). Everything works without this. On a role page it shows the chosen CV's name and
+   size, warns about a file over the limit or of the wrong type before sending, and highlights the box while a file is
+   dragged. (The phone menu: /site/nav.js.) */
 (function () {
-  var m = document.querySelector(".mmenu");
-  if (m) {
-    var sum = m.querySelector("summary");
-    var sync = function () { sum.setAttribute("aria-expanded", String(m.open)); };
-    m.addEventListener("toggle", sync); sync();
-    m.querySelectorAll(".mm-panel a").forEach(function (a) { a.addEventListener("click", function () { m.open = false; }); });
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape" && m.open) { m.open = false; sum.focus(); } });
-    document.addEventListener("click", function (e) { if (m.open && !m.contains(e.target)) m.open = false; });
+  // the form posts to /careers/<role>#apply (so a mistake shows at the form); the thank-you page it goes on to
+  // inherits that #apply, which means nothing there
+  if (/\/thanks$/.test(location.pathname) && location.hash && history.replaceState) {
+    history.replaceState(null, "", location.pathname + location.search);
   }
 
   var input = document.getElementById("f-cv");
