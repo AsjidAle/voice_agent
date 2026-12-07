@@ -434,7 +434,9 @@ details.em-block > summary .btn { padding: 2px 8px; }
 .em-clabel { color: var(--mut); font-size: 13.5px; }
 .em-cfield input { border-color: transparent; background: transparent; padding-left: 4px; }
 .em-cfield input:focus { border-color: var(--line); background: var(--panel); }
-.em-cfield .rs-control { border-color: transparent; background: transparent; }
+/* the sender is a choice, so it keeps the look of a dropdown (the typed fields around it are borderless) */
+.em-cfield .rs-control { border-color: color-mix(in srgb, var(--mut) 40%, var(--line)); background: var(--panel); }
+.em-cfield .rs-chev { color: var(--ink); }
 .em-fromrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .em-cchips { padding-top: 8px; padding-bottom: 10px; }
 .em-soon { text-align: center; padding: 48px 24px; display: flex; flex-direction: column; align-items: center; gap: 6px; max-width: 640px; margin: 10px auto; }
@@ -485,6 +487,8 @@ details.em-block > summary .btn { padding: 2px 8px; }
 @media (max-width: 900px) { .pf-phone-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .pf-phone-tabs { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .pf-phone .card + .card, .pf-phone .card + details.card { margin-top: 14px; }
+/* an open dropdown's list shows over the card's edge and the cards below it (cards clip and stack by default) */
+.card:has(.rs.open) { overflow: visible; z-index: 20; }
 /* the card lets the business picker's list open over what's below it (cards clip and stack by default) */
 .pf-numbers { overflow: visible; z-index: 2; padding: 0; }
 .pf-numbers .table-wrap { overflow: visible; }
