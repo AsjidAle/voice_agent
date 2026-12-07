@@ -218,7 +218,11 @@
         return !(o.value === "" && (multi || clearable())) && (!multi || !o.selected)
           && (!q || o.textContent.toLowerCase().indexOf(q) !== -1);
       });
-      if (!shown.length) { menu.appendChild(h("div.rs-empty", q ? "No options" : "Nothing left to choose")); return; }
+      // sel.createOption(typed) -> a new value to offer ("Use …"), or { error } to say why the typed text can't be used
+      var made = q && sel.createOption ? sel.createOption(query.trim()) : null;
+      if (typeof made === "string" && !opts().some(function (o) { return o.value === made; }))
+        shown.push({ value: made, textContent: "Use " + made, isNew: true });
+      if (!shown.length) { menu.appendChild(h("div.rs-empty", made && made.error ? made.error : q ? "No options" : "Nothing left to choose")); return; }
       if (focused >= shown.length) focused = shown.length - 1;
       shown.forEach(function (o, i) {
         menu.appendChild(h("div.rs-opt", { role: "option", id: menu.id + "-" + i,
@@ -227,6 +231,7 @@
           onmousedown: function (e) { e.preventDefault(); choose(i); },
           onmousemove: function () { if (focused !== i) { focused = i; mark(); } } }, o.textContent));
       });
+      if (sel.createHint && !q) menu.appendChild(h("div.rs-hint", sel.createHint));
       mark();
     }
     function mark() {
@@ -268,6 +273,7 @@
     function choose(i) {
       var o = shown[i];
       if (!o || o.disabled) return;
+      if (o.isNew) { var opt = h("option", { value: o.value }, o.value); sel.appendChild(opt); o = opt; }
       if (multi) { o.selected = true; query = ""; input.value = ""; changed(); render(); }
       else {
         var was = sel.value;
@@ -3257,10 +3263,30 @@
     }).catch(fail);
   }
 
+  /** The From address: one of the saved senders, or any address typed in on the verified domain ("sales" becomes
+   *  sales@reyoz.com). A typed one is added to the saved senders (Email → Settings), so it's listed next time. */
   function emSenderSelect(o, value) {
     var opts = o.settings.senders.map(function (s) { return [s, s]; });
     if (value && o.settings.senders.indexOf(value) < 0) opts.unshift([value, value]);
-    return select(opts, value || o.settings.senders[0]);
+    var s = select(opts, value || o.settings.senders[0]), domains = o.sender_domains || [];
+    s.createOption = function (typed) {
+      var a = typed.toLowerCase().replace(/\s+/g, "");
+      if (a.indexOf("@") < 0) a += "@" + (domains[0] || "");
+      var dom = a.split("@")[1];
+      if (domains.length && domains.indexOf(dom) < 0) return dom ? { error: "Only addresses on " + domains.join(", ") + " can send" } : null;
+      return /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(a) ? a : null;
+    };
+    s.createHint = "Or type any address" + (domains.length ? " on " + domains.join(", ") : "");
+    s.addEventListener("change", function () {
+      var v = s.value;
+      if (!v || o.settings.senders.indexOf(v) >= 0) return;
+      var all = o.settings.senders.concat([v]);
+      api("PUT", EM + "/settings", { senders: all }).then(function (st) {
+        o.settings.senders = st.senders || all;
+        toast(v + " added to your sender addresses");
+      }).catch(function () { /* still usable for this email; the server checks it when sending */ });
+    });
+    return s;
   }
   function emProviderSeg(o, cur, on) {
     var opts = ["brevo", "resend"].filter(function (p) { return o.configured[p]; }).map(function (p) { return [p, humanise(p)]; });
