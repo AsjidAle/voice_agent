@@ -20,21 +20,23 @@ PUBLIC_URL = os.environ.get("PUBLIC_URL", f"http://localhost:{PORT}")
 # Snippets installed with the app's address keep working there.
 WIDGET_URL = (os.environ.get("WIDGET_URL") or PUBLIC_URL).strip().rstrip("/")
 
-# Platform brand: shown as "Powered by" in every widget and filled into the legal pages (app/api/pages.py)
-BRAND_NAME = os.environ.get("BRAND_NAME", "Reyoz")
-BRAND_URL = os.environ.get("BRAND_URL", "https://reyoz.com").rstrip("/")   # marketing site; the widget links here
-SUPPORT_EMAIL = os.environ.get("SUPPORT_EMAIL", "support@reyoz.com")
-PRIVACY_EMAIL = os.environ.get("PRIVACY_EMAIL", "support@reyoz.com")    # privacy and data requests
-BILLING_EMAIL = os.environ.get("BILLING_EMAIL", "billing@reyoz.com")
-INFO_EMAIL = os.environ.get("INFO_EMAIL", "info@reyoz.com")
-HELLO_EMAIL = os.environ.get("HELLO_EMAIL", "hello@reyoz.com")
-LEGAL_ENTITY = os.environ.get("LEGAL_ENTITY", "Reyoz")                       # registered company name
-# The brand's own pages elsewhere (LinkedIn, X, YouTube, Crunchbase...), comma-separated full URLs. Listed as "sameAs" in
-# the home page's structured data: how Google learns that the LinkedIn page and reyoz.com are the same Reyoz.
-SOCIAL_PROFILES = [u.strip() for u in os.environ.get("SOCIAL_PROFILES", "").split(",") if u.strip().startswith("https://")]
-LEGAL_ADDRESS = os.environ.get("LEGAL_ADDRESS", "")                          # registered office address
-LEGAL_JURISDICTION = os.environ.get("LEGAL_JURISDICTION", "England and Wales")
-LEGAL_OPERATOR = os.environ.get("LEGAL_OPERATOR", "Asjid Ali, sole proprietor, Pakistan")  # who runs the brand; shown in the footer and legal pages
+# Platform brand and legal details: shown as "Powered by" in every widget and filled into the site and the legal pages
+# (app/api/pages.py). Fixed here, not in .env: they're the same on every server, and a change is a code change that
+# shows up in review (docs/email-routing.md lists where each address appears).
+BRAND_NAME = "Reyoz"
+BRAND_URL = "https://reyoz.com"                 # marketing site; the widget links here
+SUPPORT_EMAIL = "support@reyoz.com"
+PRIVACY_EMAIL = "support@reyoz.com"             # privacy and data requests
+BILLING_EMAIL = "billing@reyoz.com"
+INFO_EMAIL = "info@reyoz.com"
+HELLO_EMAIL = "hello@reyoz.com"
+LEGAL_ENTITY = "Reyoz"                          # registered company name
+# The brand's own pages elsewhere (LinkedIn, X, YouTube, Crunchbase...), full https URLs. Listed as "sameAs" in the home
+# page's structured data: how Google learns that the LinkedIn page and reyoz.com are the same Reyoz.
+SOCIAL_PROFILES: list[str] = []
+LEGAL_ADDRESS = ""                              # registered office address
+LEGAL_JURISDICTION = "England and Wales"
+LEGAL_OPERATOR = "Asjid Ali, sole proprietor, Pakistan"   # who runs the brand; shown in the footer and legal pages
 # Our own assistant on our public pages (home, industries, blog, legal): a business on the platform like any other,
 # whose Install page gives both values. Public by design (they're in the page). The widget only loads while that
 # business is in this database (app/site_snapshot.py), so development and tests show the demo instead. Set to ""
@@ -113,16 +115,16 @@ STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 PADDLE_API_KEY = os.environ.get("PADDLE_API_KEY")
 PADDLE_WEBHOOK_SECRET = os.environ.get("PADDLE_WEBHOOK_SECRET")
 PADDLE_CLIENT_TOKEN = os.environ.get("PADDLE_CLIENT_TOKEN")   # test_... / live_...: for Paddle.js on /pay (safe in a browser)
-PADDLE_ENV = "live" if os.environ.get("PADDLE_ENV", "sandbox").strip().lower() == "live" else "sandbox"
 POLAR_ACCESS_TOKEN = os.environ.get("POLAR_ACCESS_TOKEN")        # organization access token (polar_oat_...)
 POLAR_WEBHOOK_SECRET = os.environ.get("POLAR_WEBHOOK_SECRET")    # the webhook endpoint's secret (whsec_...)
-POLAR_ENV = "production" if os.environ.get("POLAR_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
+# Sandbox or live isn't a setting: each provider's sandbox is a separate account with its own keys, and the keys say
+# which one they belong to (Paddle by their prefix; Polar and Kelviq by which API accepts them, asked once:
+# app/billing/providers/__init__.py key_env).
 # Voice cloning (the owner's own voice): kept in the code for later, off until VOICE_CLONE_ENABLED=1. While off it isn't
 # sold, shown or usable; businesses choose from the stock voices, and any business that had a cloned voice uses the default.
 VOICE_CLONE_ENABLED = os.environ.get("VOICE_CLONE_ENABLED", "0").strip().lower() in ("1", "true", "yes", "on")
 KELVIQ_API_KEY = os.environ.get("KELVIQ_API_KEY")                # the server API key (sandbox and production keys differ)
 KELVIQ_WEBHOOK_SECRET = os.environ.get("KELVIQ_WEBHOOK_SECRET")  # the webhook endpoint's signing secret (kq_whsec_...)
-KELVIQ_ENV = "production" if os.environ.get("KELVIQ_ENV", "sandbox").strip().lower() in ("production", "live") else "sandbox"
 
 # Google Calendar integration (OAuth 2.0, app/google_calendar.py)
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()

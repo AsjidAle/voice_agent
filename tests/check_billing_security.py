@@ -386,4 +386,57 @@ ok(not button("https://evil.example/login") and not button("https://evil.example
    "a link a visitor typed shows as a plain link with its address, never a button")
 ok(button("https://calendar.google.com/calendar/render?action=TEMPLATE") and button(f"{config.PUBLIC_URL}/api/calendar/t/x.ics"),
    "our own links (and Google Calendar's) are still buttons")
+
+# ---- sandbox or live comes from the keys, not a setting ----
+from app.billing import providers as prov_mod  # noqa: E402
+from app.billing.providers import kelviq  # noqa: E402
+e, m = paddle.env_of, paddle.keys_match
+ok(e("pdl_live_apikey_x", "live_y") == "live" and e("pdl_sdbx_apikey_x", "test_y") == "sandbox"
+   and e("old_unprefixed_key", "live_y") == "live" and e("old_unprefixed_key", "test_y") == "sandbox" and e(None, None) == "sandbox",
+   "Paddle: live or sandbox from the key's prefix (the client token's for older keys)")
+ok(not m("pdl_live_apikey_x", "test_y") and not m("pdl_sdbx_apikey_x", "live_y") and m("pdl_live_apikey_x", "live_y"),
+   "Paddle: an API key and client token from different accounts are caught")
+
+
+class _R:
+    def __init__(self, code):
+        self.status_code = code
+
+
+asked, real_get = [], prov_mod.httpx.get
+
+
+def fake_get(answers):
+    def get(url, headers=None, timeout=None):
+        asked.append(url)
+        for host, code in answers.items():
+            if url.startswith(host):
+                return _R(code)
+        raise prov_mod.httpx.ConnectError("no route")
+    return get
+
+
+try:
+    prov_mod.httpx.get = fake_get({"https://api.polar.sh": 401, "https://sandbox-api.polar.sh": 200})
+    config.POLAR_ACCESS_TOKEN = "polar_oat_sandbox_one"
+    p1 = polar.Polar()
+    ok(p1.env == "sandbox" and p1.api == "https://sandbox-api.polar.sh" and p1.store_key == "polar", "Polar: a sandbox token is sent to the sandbox")
+    n = len(asked)
+    ok(p1.env == "sandbox" and len(asked) == n, "Polar: asked once, then remembered")
+    prov_mod.httpx.get = fake_get({"https://api.polar.sh": 403})
+    config.POLAR_ACCESS_TOKEN = "polar_oat_live_one"
+    ok(polar.Polar().env == "live" and polar.Polar().store_key == "polar_live", "Polar: a live token (even one without read access) goes to production")
+    prov_mod.httpx.get = fake_get({"https://api.kelviq.com": 403, "https://sandboxapi.kelviq.com": 405})
+    config.KELVIQ_API_KEY = "server-sandbox"
+    ok(kelviq.Kelviq().env == "sandbox" and kelviq.Kelviq().api.startswith("https://sandboxapi.kelviq.com"),
+       "Kelviq: refused by production (403), taken by the sandbox")
+    prov_mod.httpx.get = fake_get({})
+    config.KELVIQ_API_KEY = "server-unreachable"
+    ok(kelviq.Kelviq().env == "live" and "server-unreachable" not in str(prov_mod._key_envs), "Kelviq: unreachable is assumed live and asked again later")
+    ok(not any(k[1] in ("polar_oat_sandbox_one", "server-sandbox") for k in prov_mod._key_envs), "keys are remembered by their hash only")
+    config.POLAR_ACCESS_TOKEN = config.KELVIQ_API_KEY = None
+    ok(polar.Polar().env == "sandbox" and kelviq.Kelviq().env == "sandbox", "no key: nothing is asked")
+finally:
+    prov_mod.httpx.get = real_get
+    config.POLAR_ACCESS_TOKEN = config.KELVIQ_API_KEY = None
 db._client.drop_database("va_test_billsec")

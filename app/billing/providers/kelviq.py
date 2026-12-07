@@ -1,6 +1,7 @@
 """Kelviq (kelviq.com): hosted checkout and recurring subscriptions, with Stripe as the card processor behind it.
-REST over httpx, no SDK. KELVIQ_ENV picks sandbox (sandboxapi.kelviq.com) or production (api.kelviq.com); they are separate
-accounts with separate server API keys, plans and webhooks. Auth: "Authorization: Bearer <server API key>".
+REST over httpx, no SDK. Sandbox (sandboxapi.kelviq.com) and production (api.kelviq.com) are separate accounts with
+separate server API keys, plans and webhooks; the keys look the same in both, so which API accepts it decides (key_env;
+Kelviq refuses a key from the other one with 403). Auth: "Authorization: Bearer <server API key>".
 
 Customers: Kelviq lets us choose the customer id, so each business is a Kelviq customer whose customerId is our tenant id
 (POST /customers/ before the first checkout). Every subscription webhook then carries it as customer.customer_id.
@@ -30,11 +31,12 @@ from datetime import datetime
 
 from ... import config, db
 from .. import store
-from . import Provider, ProviderError, WebhookError, http, success_url
+from . import Provider, ProviderError, WebhookError, http, key_env, success_url
 
 log = logging.getLogger(__name__)
 
 TOLERANCE_S = 300
+LIVE_API, SANDBOX_API = "https://api.kelviq.com/api/v1", "https://sandboxapi.kelviq.com/api/v1"
 PERIOD = {"month": "MONTHLY", "year": "YEARLY"}
 # Kelviq subscription status -> ours (None: leave the status as it is)
 STATUS = {"active": "active", "trialing": "trialing", "past_due": "past_due", "unpaid": "past_due", "paused": "paused",
@@ -81,8 +83,12 @@ class Kelviq(Provider):
         return bool(config.KELVIQ_API_KEY)
 
     @property
+    def env(self):
+        return key_env("kelviq", config.KELVIQ_API_KEY, LIVE_API, SANDBOX_API, "/customers/", rejected=(401, 403))
+
+    @property
     def live(self):
-        return config.KELVIQ_ENV == "production"
+        return self.env == "live"
 
     @property
     def store_key(self):
@@ -90,7 +96,7 @@ class Kelviq(Provider):
 
     @property
     def api(self):
-        return "https://api.kelviq.com/api/v1" if self.live else "https://sandboxapi.kelviq.com/api/v1"
+        return LIVE_API if self.live else SANDBOX_API
 
     def _call(self, method, path, body=None):
         if not self.configured():

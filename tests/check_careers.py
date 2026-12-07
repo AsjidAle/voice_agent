@@ -54,7 +54,11 @@ ok(all(f'href="/careers/{s}"' in r.text for s in C.ROLE_ORDER), "each role links
 r = client.get("/careers/telephony-engineer")
 ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', r.text, re.S)]
 jobs = [x for block in ld for x in (block if isinstance(block, list) else [block]) if x.get("@type") == "JobPosting"]
-ok(r.status_code == 200 and "Twilio" in r.text and 'enctype="multipart/form-data"' in r.text, "a role page has the role and the form")
+ok(r.status_code == 200 and "Telephony" in r.text and 'enctype="multipart/form-data"' in r.text, "a role page has the role and the form")
+ok(not any(w in r.text for w in ("Twilio", "SIP", "FastAPI", "MongoDB", "WebSocket", "What you'll do", "Nice to have")),
+   "the telephony role names nothing about how our calls work")
+ok('<header class="nav">' in r.text and 'class="mmenu"' in r.text and "We&#x27;re hiring" not in r.text and "eyebrow" not in r.text,
+   "careers pages have the home page's header and no badges")
 ok(jobs and jobs[0]["title"] == "Software Engineer, Telephony & Voice" and jobs[0]["hiringOrganization"]["name"]
    and jobs[0]["datePosted"] and jobs[0]["employmentType"] == "FULL_TIME", "a role page carries JobPosting data")
 ok(jobs and jobs[0].get("jobLocationType") == "TELECOMMUTE" and jobs[0]["applicantLocationRequirements"][0]["name"] == "USA",

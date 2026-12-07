@@ -121,25 +121,14 @@ ROLES = {
         "question": "Describe your calling experience: which company, what kind of calls, and how many a day.",
     },
     "telephony-engineer": {
+        # Kept general on purpose: the page is public, so it names no part of how our calls work, nor the tools and
+        # providers behind them. The details come up in the interview.
         "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1,
-        "summary": "Own how Reyoz answers the phone: phone numbers, SIP, call forwarding and transfers, and real-time voice audio.",
-        "about": "Reyoz's AI receptionist answers real phone calls for businesses. You own the telephony: how calls reach us, "
-                 "how audio streams to and from our voice AI in real time, how calls are transferred to a person, and how "
-                 "we keep it clear and fast. Our backend is Python (FastAPI) on MongoDB, and calls run on Twilio.",
-        "do": ["Build and improve call handling with Twilio Programmable Voice, Media Streams, SIP and TwiML",
-               "Make call forwarding, warm and cold transfers, voicemail and call recording reliable",
-               "Keep latency low and audio clean in real-time streaming (WebSockets, codecs, 8 kHz audio)",
-               "Debug call problems from logs and recordings: one-way audio, dropped calls, echo, failed transfers",
-               "Help businesses connect their existing numbers (call forwarding from carriers and phone systems)",
-               "Write tests and monitoring for the calling path"],
-        "need": ["3+ years as a software engineer, with real production telephony or VoIP work",
-                 "Hands-on experience with Twilio, or with SIP, Asterisk or FreeSWITCH",
-                 "Strong Python, and comfortable with async code and WebSockets",
-                 "You understand how a phone call flows: SIP signaling, RTP media, codecs, NAT",
-                 "Good written English for working with the team"],
-        "nice": ["Built voice bots or worked with speech-to-text and text-to-speech",
-                 "Experience with US phone carriers, number porting, A2P 10DLC or STIR/SHAKEN"],
-        "question": "Tell us about a telephony or VoIP system you built or debugged: what it did, the stack, and the hardest problem you fixed.",
+        "summary": "Join the engineering team behind the phone side of Reyoz.",
+        "about": "Reyoz's AI receptionist answers real phone calls for businesses, every day and night. We're looking for an "
+                 "experienced engineer with a background in telephony and voice to join our engineering team. We'll go "
+                 "through the work, the team and how we build in the interview.",
+        "question": "Tell us about the telephony or voice work you're proudest of: what it did and the hardest problem you solved.",
     },
     "software-qa": {
         "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 2,

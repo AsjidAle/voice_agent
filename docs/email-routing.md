@@ -16,20 +16,12 @@ This document defines the email routing rules, purposes, and application integra
 
 ---
 
-## 2. Environment Variables Configuration
+## 2. Where the addresses are set
 
-In `.env` and on **Render → reyoz-app → Environment**. The values on Render override the code's defaults, so an old value there
-(e.g. a personal Gmail in `SUPPORT_EMAIL`) keeps showing on the live site until it's changed:
+The brand name, its addresses and the legal details are fixed in `app/config.py` (not in `.env`), so they're the same
+on every server and a change goes through the code. Only the sender address and the admin login stay in `.env`:
 
 ```bash
-# Brand & Domain Email Suite
-BRAND_NAME=Reyoz
-BRAND_URL=https://reyoz.com
-SUPPORT_EMAIL=support@reyoz.com
-BILLING_EMAIL=billing@reyoz.com
-INFO_EMAIL=info@reyoz.com
-HELLO_EMAIL=hello@reyoz.com
-PRIVACY_EMAIL=support@reyoz.com
 SMTP_FROM=noreply@reyoz.com
 
 # Platform Admin

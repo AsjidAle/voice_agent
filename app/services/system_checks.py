@@ -49,24 +49,28 @@ def system_checks():
             "API key, client-side token and webhook secret are all set." if p["api_key"] and p["client_token"] and p["webhook_secret"]
             else "One or more of PADDLE_API_KEY, PADDLE_CLIENT_TOKEN, PADDLE_WEBHOOK_SECRET is missing.",
             "Add the missing PADDLE_* keys to .env and restart.")
-        add("paddle_live", "Payments", p["env"] == "live", "Paddle is live", f"Paddle is in {p['env']} mode.",
-            "When your domain is approved, switch to the live keys and PADDLE_ENV=live.", "warn")
+        if not p.get("keys_match", True):
+            add("paddle_pair", "Payments", False, "Paddle keys are from the same account",
+                "The API key and the client-side token are from different accounts (one sandbox, one live).",
+                "Paste the API key and client-side token from the same Paddle account (both sandbox or both live) and restart.")
+        add("paddle_live", "Payments", p["env"] == "live", "Paddle is live", f"Paddle is in {p['env']} mode (going by the keys).",
+            "When your domain is approved, paste the live keys (pdl_live_… and live_…) in place of the sandbox ones and restart.", "warn")
     if active == "polar":
         p = prov["providers"]["polar"]
         add("polar_keys", "Payments", p["access_token"] and p["webhook_secret"], "Polar keys are set",
             "Access token and webhook secret are set." if p["access_token"] and p["webhook_secret"]
             else "POLAR_ACCESS_TOKEN or POLAR_WEBHOOK_SECRET is missing.",
             "Add them to the server's .env and restart.")
-        add("polar_live", "Payments", p["env"] == "production", "Polar is live", f"Polar is in {p['env']} mode.",
-            "When your Polar account is approved, switch to the production token and POLAR_ENV=production.", "warn")
+        add("polar_live", "Payments", p["env"] == "live", "Polar is live", f"Polar is in {p['env']} mode (the token is from Polar's {p['env']} account).",
+            "When your Polar account is approved, paste a production access token and webhook secret in place of the sandbox ones and restart.", "warn")
     if active == "kelviq":
         p = prov["providers"]["kelviq"]
         add("kelviq_keys", "Payments", p["api_key"] and p["webhook_secret"], "Kelviq keys are set",
             "API key and webhook secret are set." if p["api_key"] and p["webhook_secret"]
             else "KELVIQ_API_KEY or KELVIQ_WEBHOOK_SECRET is missing.",
             "Set KELVIQ_API_KEY and KELVIQ_WEBHOOK_SECRET in the server's .env and restart.")
-        add("kelviq_live", "Payments", p["env"] == "production", "Kelviq is live", f"Kelviq is in {p['env']} mode.",
-            "When you're ready to take real payments, switch to the production API key, webhook secret and KELVIQ_ENV=production.", "warn")
+        add("kelviq_live", "Payments", p["env"] == "live", "Kelviq is live", f"Kelviq is in {p['env']} mode (the API key is from Kelviq's {p['env']} account).",
+            "When you're ready to take real payments, paste the production API key and webhook secret in place of the sandbox ones and restart.", "warn")
     backup = [n for n in ("paddle", "polar", "kelviq", "stripe") if n != active and prov["providers"][n]["configured"] and n not in prov["retired"]]
     if active != "manual":
         add("backup_provider", "Payments", bool(backup), "A backup payment provider is ready",

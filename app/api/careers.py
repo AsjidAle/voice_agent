@@ -1,8 +1,8 @@
 """Careers: /careers (the open roles), /careers/<role> (the role and its application form), and the platform admin's
 list of applications (/api/platform/careers/...). Roles and storage: app/careers.py.
 
-The pages draw their own hero and sections inside the site's header and footer (guides.layout, plain=True), on one
-centered width so the hero, the roles and the form line up. The form works without JavaScript: a plain multipart POST
+The pages draw their own hero and sections inside the home page's header and the site's footer (guides.layout,
+plain=True, home_nav=True), at the home page's width, so the hero, the roles and the form line up with the logo. The form works without JavaScript: a plain multipart POST
 to /careers/<role>, then a redirect to /careers/<role>/thanks; a mistake re-shows the form with what the applicant typed
 and what to fix. /site/careers.js only adds niceties (the chosen CV's name, a size warning). Each role page carries
 JobPosting structured data so it can show in Google's job search."""
@@ -47,20 +47,16 @@ def _ic(name, size=18):
 
 
 CSS = """<style>
-/* one width for everything: the content uses the header's side padding, so its left edge lines up with the logo; on
-   very wide screens the header, the content and the footer are centered together at the same width */
-.cw{max-width:1440px;margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
-.top .wrap,footer .wrap{max-width:1440px;margin-left:auto;margin-right:auto}
+/* the home page's width: full width with the header's side padding, so the content's left edge lines up with the
+   logo; from 1800px wide the header, the content and the footer are centered together at 1680px, as on the home page */
+.cw{margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
+@media (min-width:1800px){.cw,.nav .wrap,footer .wrap{max-width:1680px;margin-left:auto;margin-right:auto}}
 .cr-hero{border-bottom:1px solid var(--line);background:radial-gradient(900px 420px at 85% -20%,rgba(59,130,246,.22),transparent 70%),
  radial-gradient(700px 320px at -10% 120%,rgba(79,70,229,.13),transparent 70%)}
 .cr-hero .cw{padding-top:clamp(28px,4vw,48px);padding-bottom:clamp(40px,6vw,76px)}
 .cr-hero .crumbs{margin-bottom:clamp(24px,4vw,44px)}
 .hero-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:clamp(28px,5vw,72px);align-items:center}
-.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:#86efac;padding:5px 12px 5px 10px;border-radius:999px;
- background:rgba(74,222,128,.08);border:1px solid rgba(74,222,128,.25)}
-.eyebrow i{width:7px;height:7px;border-radius:50%;background:#4ade80;box-shadow:0 0 0 4px rgba(74,222,128,.18)}
-.eyebrow.blue{color:#93c5fd;background:rgba(59,130,246,.1);border-color:rgba(96,165,250,.3)}.eyebrow.blue i{background:#60a5fa;box-shadow:0 0 0 4px rgba(96,165,250,.18)}
-.cr-hero h1{font-size:clamp(36px,4.6vw,60px);line-height:1.05;letter-spacing:-.035em;margin:18px 0 16px;color:#fff;font-weight:650}
+.cr-hero h1{font-size:clamp(36px,4.6vw,60px);line-height:1.05;letter-spacing:-.035em;margin:0 0 16px;color:#fff;font-weight:650}
 .lede{font-size:clamp(17px,1.5vw,19.5px);line-height:1.6;color:var(--ink2);max-width:640px;margin:0 0 26px}
 .acts{display:flex;gap:12px;flex-wrap:wrap}.acts .btn{font-size:15px;padding:12px 22px}
 .stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -220,7 +216,6 @@ def careers_index():
 <section class="cr-hero"><div class="cw">
 {_crumbs([("Home", "/"), ("Careers", "/careers")])}
 <div class="hero-grid"><div>
-<span class="eyebrow"><i></i>We're hiring</span>
 <h1>Work at {e(v['brand'])}</h1>
 <p class="lede">{e(v['brand'])} is an AI receptionist for roofers and other home-service businesses. It answers their calls and
 website chats day and night, quotes from their own prices and books the job. We're a small remote team growing fast, and we're
@@ -244,12 +239,13 @@ hiring people who like to own their work.</p>
 <section class="blk" style="padding-top:0;border-top:0"><div class="cw">
 <div class="band"><div><h2>Don't see your role?</h2><p>Tell us what you'd do for {e(v['brand'])} and send your CV.</p></div>
 <a class="btn primary" href="mailto:{e(config.HELLO_EMAIL)}?subject=Working%20at%20{e(v['brand'])}">Email {e(config.HELLO_EMAIL)}</a></div>
-</div></section>"""
+</div></section>
+{SCRIPT}"""
     return layout("/careers", f"Careers at {v['brand']}: open roles",
                   f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, telephony "
                   "engineering, software QA, call quality and business development. Remote, US.",
                   "Careers", f"Work at {v['brand']}", None, body, [("Home", "/"), ("Careers", "/careers")], updated=C.UPDATED,
-                  plain=True)
+                  plain=True, home_nav=True)
 
 
 # ---------- /careers/<role> ----------
@@ -313,8 +309,10 @@ to be deleted at any time by emailing <a href="mailto:{e(config.PRIVACY_EMAIL)}"
 
 
 def _job_ld(slug, r, v):
-    desc = (f"<p>{e(r['about'])}</p><p><strong>What you'll do</strong></p><ul>{''.join(f'<li>{e(x)}</li>' for x in r['do'])}</ul>"
-            f"<p><strong>What you need</strong></p><ul>{''.join(f'<li>{e(x)}</li>' for x in r['need'])}</ul>")
+    desc = f"<p>{e(r['about'])}</p>"
+    for head, key in (("What you'll do", "do"), ("What you need", "need")):
+        if r.get(key):
+            desc += f"<p><strong>{head}</strong></p><ul>{''.join(f'<li>{e(x)}</li>' for x in r[key])}</ul>"
     ld = {"@context": "https://schema.org", "@type": "JobPosting", "title": r["title"], "description": desc,
           "datePosted": C.UPDATED.isoformat(), "validThrough": (C.UPDATED + timedelta(days=120)).isoformat() + "T23:59",
           "employmentType": "FULL_TIME" if r["type"] == "Full-time" else "PART_TIME",
@@ -348,8 +346,8 @@ def _role_page(slug, vals=None, error=None, status=200):
     others_html = "".join(f'<a href="/careers/{s}">{e(C.ROLES[s]["title"])}<small>{e(C.TEAMS[C.ROLES[s]["team"]])}</small></a>' for s in others)
     main = "".join([
         card("info", "About the role", f"<p>{e(r['about'])}</p>"),
-        card("list", "What you'll do", ul(r["do"], "ck blue")),
-        card("check", "What you need", ul(r["need"])),
+        card("list", "What you'll do", ul(r["do"], "ck blue")) if r.get("do") else "",
+        card("check", "What you need", ul(r["need"])) if r.get("need") else "",
         card("star", "Nice to have", ul(r["nice"], "ck blue")) if r.get("nice") else "",
         card("steps", "How we hire", '<ol class="steps">' + "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in HOW) + "</ol>"),
         _form(slug, r, vals, error)])
@@ -360,7 +358,6 @@ def _role_page(slug, vals=None, error=None, status=200):
 <section class="cr-hero"><div class="cw">
 {_crumbs([("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")])}
 <div class="hero-grid role-hero"><div>
-<span class="eyebrow blue"><i></i>{e(C.TEAMS[r["team"]])}</span>
 <h1>{e(r["title"])}</h1>
 <p class="lede">{e(r["summary"])}</p>
 {_chips(r)}
@@ -377,7 +374,7 @@ def _role_page(slug, vals=None, error=None, status=200):
                   f"{r['summary']} {r['type']}, remote in the US. Apply online at {v['brand']}.",
                   f"Careers · {C.TEAMS[r['team']]}", r["title"], None, body,
                   [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")], [_job_ld(slug, r, v)],
-                  updated=C.UPDATED, status=status, plain=True)
+                  updated=C.UPDATED, status=status, plain=True, home_nav=True)
 
 
 @router.get("/careers/{slug}", response_class=HTMLResponse, include_in_schema=False)
@@ -418,11 +415,11 @@ def thanks(slug: str):
             '<p>We read every application. If your experience is a good fit, we\'ll contact you by email or phone within a '
             'week. If you applied for this role before, this application replaces the earlier one.</p>'
             '<div class="acts"><a class="btn primary" href="/careers">See other open roles</a>'
-            f'<a class="btn ghost" href="/">About {e(v["brand"])}</a></div></div></div>')
+            f'<a class="btn ghost" href="/">About {e(v["brand"])}</a></div></div></div>{SCRIPT}')
     return layout(f"/careers/{slug}/thanks", f"Application received | {v['brand']}", "Your application was received.",
                   "Careers", "Application received", None, body,
                   [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}"), ("Thank you", f"/careers/{slug}/thanks")],
-                  index=False, plain=True)
+                  index=False, plain=True, home_nav=True)
 
 
 def urls():

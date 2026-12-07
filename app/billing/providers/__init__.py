@@ -23,6 +23,32 @@ from ... import config, db
 log = logging.getLogger(__name__)
 
 
+_key_envs = {}
+
+
+def key_env(name, key, live_api, sandbox_api, path, rejected=(401,)):
+    """-> "live" | "sandbox": which of the provider's two APIs takes `key`, for keys that don't say so themselves
+    (Polar's tokens and Kelviq's keys look the same in both). Sandbox and live are separate accounts, so a key works in
+    exactly one: a GET on `path` answered with a status in `rejected` means the key isn't from there. Asked once per
+    key and remembered while the app runs; when neither API can be reached or both refuse, "live" is assumed for now
+    (calls will fail and say so) and it's asked again next time."""
+    if not key:
+        return "sandbox"
+    k = (name, hashlib.sha256(key.encode()).hexdigest())
+    if k in _key_envs:
+        return _key_envs[k]
+    for env, api in (("live", live_api), ("sandbox", sandbox_api)):
+        try:
+            r = httpx.get(api + path, headers={"Authorization": f"Bearer {key}", "Accept": "application/json"}, timeout=10)
+        except httpx.HTTPError:
+            return "live"
+        if r.status_code not in rejected and r.status_code < 500:
+            _key_envs[k] = env
+            return env
+    log.warning("%s: neither the live nor the sandbox API accepts the key", name)
+    return "live"
+
+
 class ProviderError(Exception):
     """A provider call failed; the message is safe to show (no secrets)."""
 
@@ -174,6 +200,7 @@ def get(name=None):
 
 
 def status():
+    from .paddle import keys_match as paddle_keys_match
     """For the platform admin: which provider is active and whether its keys are set (booleans only)."""
     return {"active": active_name(), "from_env": config.BILLING_PROVIDER, "providers": {
         "manual": {"configured": True},
@@ -182,11 +209,12 @@ def status():
                    "test_keys": (config.STRIPE_SECRET_KEY or "").startswith(("sk_test_", "rk_test_"))},
         "paddle": {"configured": get("paddle").configured(), "api_key": bool(config.PADDLE_API_KEY),
                    "client_token": bool(config.PADDLE_CLIENT_TOKEN), "pay_page": f"{config.PUBLIC_URL}/pay",
-                   "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": config.PADDLE_ENV},
+                   "webhook_secret": bool(config.PADDLE_WEBHOOK_SECRET), "env": get("paddle").env,
+                   "keys_match": paddle_keys_match(config.PADDLE_API_KEY, config.PADDLE_CLIENT_TOKEN)},
         "polar": {"configured": get("polar").configured(), "access_token": bool(config.POLAR_ACCESS_TOKEN),
-                  "webhook_secret": bool(config.POLAR_WEBHOOK_SECRET), "env": config.POLAR_ENV},
+                  "webhook_secret": bool(config.POLAR_WEBHOOK_SECRET), "env": get("polar").env},
         "kelviq": {"configured": get("kelviq").configured(), "api_key": bool(config.KELVIQ_API_KEY),
-                   "webhook_secret": bool(config.KELVIQ_WEBHOOK_SECRET), "env": config.KELVIQ_ENV}},
+                   "webhook_secret": bool(config.KELVIQ_WEBHOOK_SECRET), "env": get("kelviq").env}},
         "retired": retired(), "subscribers": subscribers(),
         "webhook_urls": {"stripe": f"{config.PUBLIC_URL}/api/billing/webhook/stripe",
                          "paddle": f"{config.PUBLIC_URL}/api/billing/webhook/paddle",

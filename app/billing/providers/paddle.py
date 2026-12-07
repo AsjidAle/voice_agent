@@ -1,4 +1,4 @@
-"""Paddle Billing (API v1, JSON over httpx; no SDK). PADDLE_ENV picks sandbox or live.
+"""Paddle Billing (API v1, JSON over httpx; no SDK). Sandbox or live comes from the keys (env_of).
 
 Checkout: a transaction whose checkout.url is our /pay page plus ?_ptxn=<transaction id>; /pay loads
 Paddle.js (PADDLE_CLIENT_TOKEN), which opens the checkout. Paddle still needs a default payment link set in
@@ -37,6 +37,23 @@ _COUNTRY = {"uk": "GB", "us": "US"}      # business region -> the country on its
 STATUS = {"active": "active", "trialing": "trialing", "past_due": "past_due", "paused": "paused", "canceled": "canceled"}
 
 
+def env_of(api_key, client_token):
+    """-> "live" | "sandbox". Paddle's sandbox is a separate account whose keys say so: API keys pdl_sdbx_ / pdl_live_,
+    client tokens test_ / live_. With no prefix to go by, sandbox."""
+    api_key, client_token = (api_key or "").strip(), (client_token or "").strip()
+    if api_key.startswith(("pdl_live_", "pdl_sdbx_")):
+        return "live" if api_key.startswith("pdl_live_") else "sandbox"
+    return "live" if client_token.startswith("live_") else "sandbox"
+
+
+def keys_match(api_key, client_token):
+    """False when the API key and the client token are from different accounts (one sandbox, one live)."""
+    api_key = (api_key or "").strip()
+    if not api_key.startswith(("pdl_live_", "pdl_sdbx_")) or not (client_token or "").strip():
+        return True
+    return env_of(api_key, None) == env_of(None, client_token)
+
+
 def _dt(v):
     try:
         return datetime.fromisoformat(v.replace("Z", "+00:00")) if v else None
@@ -51,14 +68,20 @@ class Paddle(Provider):
         return bool(config.PADDLE_API_KEY and config.PADDLE_CLIENT_TOKEN)
 
     @property
+    def env(self):
+        """-> "live" | "sandbox", from the keys themselves: API keys start pdl_live_ / pdl_sdbx_, client tokens
+        live_ / test_ (older API keys have no prefix, so the client token decides for them)."""
+        return env_of(config.PADDLE_API_KEY, config.PADDLE_CLIENT_TOKEN)
+
+    @property
     def store_key(self):
         """Where IDs made at Paddle are remembered (plan.provider_auto.<key>, coupon.provider_ids.<key>). Sandbox and live
         are separate accounts whose IDs don't work in each other, so live keeps its own set."""
-        return "paddle_live" if config.PADDLE_ENV == "live" else "paddle"
+        return "paddle_live" if self.env == "live" else "paddle"
 
     @property
     def api(self):
-        return "https://api.paddle.com" if config.PADDLE_ENV == "live" else "https://sandbox-api.paddle.com"
+        return "https://api.paddle.com" if self.env == "live" else "https://sandbox-api.paddle.com"
 
     def _call(self, method, path, body=None):
         if not self.configured():

@@ -1,6 +1,6 @@
 """Polar (polar.sh), a merchant of record like Paddle: Polar sells to the customer and handles VAT / sales tax.
-REST over httpx, no SDK. POLAR_ENV picks sandbox (sandbox-api.polar.sh) or production (api.polar.sh); they are separate
-accounts with separate tokens, products and webhooks.
+REST over httpx, no SDK. Sandbox (sandbox-api.polar.sh) and production (api.polar.sh) are separate accounts with
+separate tokens, products and webhooks; the token looks the same in both, so which API accepts it decides (key_env).
 
 Checkout: POST /v1/checkouts/ with the plan's Polar product, the business id as external_customer_id (Polar pre-fills
 and locks the owner's email) and our ids in metadata (Polar copies checkout metadata to the subscription and order).
@@ -28,7 +28,7 @@ from datetime import datetime
 
 from ... import config, db
 from .. import plans, store
-from . import Provider, ProviderError, WebhookError, http, success_url
+from . import Provider, ProviderError, WebhookError, http, key_env, success_url
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +53,7 @@ def _iso(dt):
 # Pinned so Polar's quarterly releases never change what the app sends or reads. Keep it the same as the
 # webhook endpoint's "API Version" in the Polar dashboard; Polar keeps a version for about six months.
 API_VERSION = "2026-10"
+LIVE_API, SANDBOX_API = "https://api.polar.sh", "https://sandbox-api.polar.sh"
 
 
 class Polar(Provider):
@@ -62,8 +63,12 @@ class Polar(Provider):
         return bool(config.POLAR_ACCESS_TOKEN)
 
     @property
+    def env(self):
+        return key_env("polar", config.POLAR_ACCESS_TOKEN, LIVE_API, SANDBOX_API, "/v1/products/?limit=1")
+
+    @property
     def live(self):
-        return config.POLAR_ENV == "production"
+        return self.env == "live"
 
     @property
     def store_key(self):
@@ -72,7 +77,7 @@ class Polar(Provider):
 
     @property
     def api(self):
-        return "https://api.polar.sh" if self.live else "https://sandbox-api.polar.sh"
+        return LIVE_API if self.live else SANDBOX_API
 
     def _call(self, method, path, body=None):
         if not self.configured():

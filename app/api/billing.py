@@ -14,6 +14,7 @@ from .base import ApiRouter
 from .. import config, db
 from ..auth import tenant_for_admin
 from ..billing import credits, entitlements, providers, referrals, service, store
+from ..billing.providers.paddle import env_of as paddle_env_of
 from ..services.common import out
 
 router = ApiRouter()
@@ -184,12 +185,13 @@ def checkout_page(txn: str):
                    + (f'<ul class="feats">{feats}</ul>' if feats else ""))
     else:   # an older link (e.g. from Paddle's reminder email): Paddle's totals fill the summary in
         summary = '<p class="eyebrow">Your plan</p><h1 id="plan-name">Your subscription</h1><p class="price" id="headline"></p>'
-    attrs = {"token": config.PADDLE_CLIENT_TOKEN, "env": config.PADDLE_ENV, "txn": txn,
+    env = paddle_env_of(None, config.PADDLE_CLIENT_TOKEN)      # Paddle.js goes by the client token: test_ / live_
+    attrs = {"token": config.PADDLE_CLIENT_TOKEN, "env": env, "txn": txn,
              "customer": pc.get("customer_id") or "", "address": pc.get("address_id") or "", "interval": interval,
              "done": "/dashboard#/billing/done", "back": "/dashboard#/billing"}
     data = " ".join(f'data-{k}="{esc(v)}"' for k, v in attrs.items())
     brand = esc(config.BRAND_NAME)
-    test = '<span class="test">Test mode: use card 4242 4242 4242 4242</span>' if config.PADDLE_ENV != "live" else ""
+    test = '<span class="test">Test mode: use card 4242 4242 4242 4242</span>' if env != "live" else ""
     return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
 <title>Checkout · {brand}</title><link rel="icon" href="/site/favicon.svg" type="image/svg+xml">

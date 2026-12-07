@@ -11,7 +11,7 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import HTMLResponse
 
 from .. import config, seo_content as sc
-from .landing import LOGO_SVG, site_widget
+from .landing import LOGO_SVG, NAV_CSS, site_nav, site_widget
 from .pages import CSS as BASE_CSS
 
 router = APIRouter()
@@ -165,8 +165,9 @@ def _nav_links():
 
 
 def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
-           status=200, minutes=None, index=True, plain=False):
-    """plain: the page draws its own hero and sections (careers); `body` is the whole of <main>."""
+           status=200, minutes=None, index=True, plain=False, home_nav=False):
+    """plain: the page draws its own hero and sections (careers); `body` is the whole of <main>.
+    home_nav: the home page's header (landing.site_nav) in place of this one."""
     v = _v()
     url = f"{v['app']}{path}"
     head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
@@ -181,6 +182,12 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
     meta = (f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}{f" · {minutes} min read" if minutes else ""}</p>'
             if updated and sub is None else "")
     sub_html = f'<p class="sub">{e(sub)}</p>' if sub else ""
+    header = site_nav(v["brand"], base="/") if home_nav else (
+        '<header class="top"><div class="wrap">\n'
+        f'<a class="brand" href="/" aria-label="{e(v["brand"])} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v["brand"])}</a>\n'
+        f'<nav class="links" aria-label="Main">{_nav_links()}</nav>\n'
+        '<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>\n'
+        '</div></header>')
     main_html = body if plain else (
         f'<section class="phead"><div class="wrap">\n<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>\n'
         f'<p class="kicker">{e(kicker)}</p>\n<h1>{e(h1)}</h1>\n{sub_html}{acts}\n{meta}\n'
@@ -203,15 +210,11 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(v['app'])}/site/og.png">
 <meta name="theme-color" content="#060b1d">
 <link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
-<style>{CSS}</style>
+<style>{CSS}{NAV_CSS if home_nav else ""}</style>
 <script type="application/ld+json">{json.dumps(ld)}</script>
 </head>
 <body{' class="rd"' if reading else ''}>
-<header class="top"><div class="wrap">
-<a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
-<nav class="links" aria-label="Main">{_nav_links()}</nav>
-<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
-</div></header>
+{header}
 <main>
 {main_html}
 </main>

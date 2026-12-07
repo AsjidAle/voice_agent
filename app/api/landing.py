@@ -205,13 +205,7 @@ def _pricing_html(plans, labels):
 </section>"""
 
 
-CSS = """
-:root{--bg:#060b1d;--bg2:#0a1129;--card:#0e1631;--card2:#111b3a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--p:#3b82f6;--p2:#2563eb;--v:#6366f1;--glow:rgba(59,130,246,.45)}
-*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:clip}   /* clip, not hidden: hidden breaks the sticky header */
-a{color:#7fb0ff}img,svg{display:block}h1,h2,h3{text-wrap:balance}
-.wrap{max-width:none;margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
-main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px)}   /* header and footer stay full width */
-.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;color:#000;padding:8px 12px;z-index:9}
+NAV_CSS = """
 /* nav */
 .nav{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
 .nav .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
@@ -229,7 +223,41 @@ main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px
 .mm-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.mm-cta .btn{justify-content:center}
 @media (max-width:960px){.mmenu{display:block}}
 @media (max-width:360px){.nav-cta{display:none}}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
+.btn.sm{padding:8px 18px;font-size:13.5px}
+@media (max-width:960px){.links{display:none}.nav-cta{margin-left:auto}.nav .wrap{gap:10px}}
+@media (max-width:620px){.nav-cta .ghost{display:none}}
+.nav .mmenu{border:0;padding:0}.nav .mmenu>summary::after{content:none}   /* pages that style every <details> (FAQs) */
+"""
+
+
+def site_nav(brand, base="", pricing=True):
+    """The site header: the home page's, also used by pages that share it (careers). base="/" on other pages, so
+    Product, Pricing and FAQ go to the home page's sections. Styles: NAV_CSS. The phone menu is a <details>, so it
+    opens without a script."""
+    e = html.escape
+    price = f'<a href="{base}#pricing">Pricing</a>' if pricing else ""
+    return f"""<header class="nav"><div class="wrap">
+  <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
+  <nav class="links" aria-label="Main">
+    <a href="{base}#features">Product {_icon('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}
+  </nav>
+  <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {_icon('arrow', 15)}</a></div>
+  <details class="mmenu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="mm-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mm-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
+    <nav class="mm-panel" aria-label="Menu">
+      <a href="{base}#features">Product</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}<a href="{base}#faq">FAQ</a>
+      <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {_icon('arrow', 16)}</a></div>
+    </nav></details>
+</div></header>"""
+
+
+CSS = """
+:root{--bg:#060b1d;--bg2:#0a1129;--card:#0e1631;--card2:#111b3a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--p:#3b82f6;--p2:#2563eb;--v:#6366f1;--glow:rgba(59,130,246,.45)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased;overflow-x:clip}   /* clip, not hidden: hidden breaks the sticky header */
+a{color:#7fb0ff}img,svg{display:block}h1,h2,h3{text-wrap:balance}
+.wrap{max-width:none;margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
+main .wrap{padding-left:clamp(16px,6vw,128px);padding-right:clamp(16px,6vw,128px)}   /* header and footer stay full width */
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:12px;background:#fff;color:#000;padding:8px 12px;z-index:9}
+""" + NAV_CSS + """.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:650;font-size:15px;padding:11px 22px;border-radius:999px;text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,color .15s,box-shadow .15s,transform .15s;white-space:nowrap}
 .btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}.btn.primary:hover{box-shadow:0 14px 36px -10px rgba(59,130,246,.7),inset 0 1px 0 rgba(255,255,255,.25);transform:translateY(-1px)}
 .btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}.btn.ghost:hover{background:rgba(255,255,255,.08)}
 .btn.sm{padding:8px 18px;font-size:13.5px}
@@ -1861,18 +1889,7 @@ def _render_home(currency, snap):
 <body id="top">
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="icg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#93c5fd"/><stop offset="1" stop-color="#6366f1"/></linearGradient></defs></svg>
 <a class="skip" href="#main">Skip to content</a>
-<header class="nav"><div class="wrap">
-  <a class="brand" href="/" aria-label="{e(brand)} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
-  <nav class="links" aria-label="Main">
-    <a href="#features">Product {_icon('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}
-  </nav>
-  <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {_icon('arrow', 15)}</a></div>
-  <details class="mmenu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="mm-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mm-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
-    <nav class="mm-panel" aria-label="Menu">
-      <a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="#faq">FAQ</a>
-      <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {_icon('arrow', 16)}</a></div>
-    </nav></details>
-</div></header>
+{site_nav(brand, pricing=bool(plans))}
 
 <main id="main">
 <section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">

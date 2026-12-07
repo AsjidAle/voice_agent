@@ -35,10 +35,6 @@ services:
         sync: false
       - key: SITE_URL                 # e.g. https://reyoz.com (app's home page sends visitors there)
         sync: false
-      - key: BRAND_URL                # e.g. https://reyoz.com
-        sync: false
-      - key: SUPPORT_EMAIL
-        sync: false
       # secrets
       - key: MONGO_URI                # mongodb+srv://USER:PASSWORD@cluster0.xxxxx.mongodb.net
         sync: false
@@ -57,16 +53,12 @@ services:
       - key: SMTP_FROM                # a sender address verified in Brevo, e.g. hello@reyoz.com
         sync: false
       # payments (docs/payment-failover/README.md): set up Paddle and Polar both, pick one in the platform admin
-      - key: PADDLE_ENV               # sandbox | live
-        value: sandbox
       - key: PADDLE_API_KEY
         sync: false
       - key: PADDLE_CLIENT_TOKEN
         sync: false
       - key: PADDLE_WEBHOOK_SECRET
         sync: false
-      - key: POLAR_ENV                # sandbox | production
-        value: sandbox
       - key: POLAR_ACCESS_TOKEN
         sync: false
       - key: POLAR_WEBHOOK_SECRET
@@ -77,8 +69,7 @@ services:
         sync: false
       - key: DELETE_GRACE_DAYS        # days before a deleted business is erased (restore possible until then); 0 = at once
         value: "7"
-      - key: KELVIQ_ENV               # sandbox | production (docs/kelviq-go-live.md)
-        value: sandbox
+      # sandbox or live: no setting, it goes by the keys (app/billing/providers/__init__.py key_env)
       - key: KELVIQ_API_KEY
         sync: false
       - key: KELVIQ_WEBHOOK_SECRET
