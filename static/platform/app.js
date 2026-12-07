@@ -1752,7 +1752,7 @@
           ["Location", a.location], ["Experience", a.experience], ["Can start", a.start], ["Expected pay", a.pay || "—"],
           ["LinkedIn", a.linkedin ? h("a", { href: /^https?:/i.test(a.linkedin) ? a.linkedin : "https://" + a.linkedin, target: "_blank", rel: "noopener noreferrer" }, "Profile") : "—"]];
         body.appendChild(section("Contact", h("dl.dgrid", rows.map(function (r) { return h("div", h("dt", r[0]), h("dd", r[1])); }))));
-        body.appendChild(section("CV", a.cv ? h("div.row", h("span.small", a.cv.name + " · " + Math.max(1, Math.round(a.cv.size / 1024)) + " KB"),
+        body.appendChild(section("CV", a.cv ? h("div.row", h("span.small", a.cv.name + " · " + Math.max(1, Math.round(a.cv.size / 1024)) + " KB" + (a.cv.store && a.cv.store !== "db" ? " · in " + a.cv.store.toUpperCase() : "")),
           h("button.btn.sm", { type: "button", onclick: function (e) { busy(e.currentTarget, download("/api/platform/careers/applications/" + a.id + "/cv", a.cv.name)); } }, icon("download", 14), "Download"))
           : h("p.small.muted", "No CV.")));
         body.appendChild(section("Their answer", h("p", { style: "white-space:pre-wrap" }, a.answer || "—")));

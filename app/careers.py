@@ -2,17 +2,25 @@
 
     applications       one per person per role: name, email, phone, answers, status, notes. Applying again for the same
                        role updates it (and replaces the CV) instead of adding a second one.
-    application_files  the CV itself (PDF, DOC or DOCX, 5 MB at most), kept apart so lists never load it.
+    application_files  where the CV is (PDF, DOC or DOCX, 5 MB at most), kept apart so lists never load it. The file
+                       itself goes to the R2 (or S3) bucket, privately (app/object_storage.py private_target): a long
+                       random name, never public, read back only by the server for a platform admin. Only when no
+                       bucket is set up, or the upload fails, is it kept in the database ("data"); move_cvs_to_storage
+                       moves those to the bucket once it works.
 
 Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER); to close one, set "open": False. The words
 are US English, for the people the calling and sales roles talk to."""
+import logging
 import re
+import secrets
 from datetime import date, timedelta
 
 from bson.binary import Binary
 from pymongo import ASCENDING, DESCENDING
 
-from . import db
+from . import db, object_storage
+
+log = logging.getLogger(__name__)
 
 applications = db.db.applications
 application_files = db.db.application_files
@@ -294,11 +302,15 @@ def apply(role, form, cv_bytes, cv_filename, ip=""):
     old = applications.find_one({"role": role, "email": f["email"]}, {"_id": 1})
     aid = old["_id"] if old else db.new_id("app")
     ctype, ext = kind
-    application_files.replace_one({"_id": aid}, {"_id": aid, "name": _safe_name(cv_filename, ext), "type": ctype,
-                                                 "size": len(cv_bytes), "data": Binary(cv_bytes), "created_at": now}, upsert=True)
+    before = application_files.find_one({"_id": aid}, {"data": 0})
+    doc = _store(aid, cv_bytes, ctype, ext)
+    doc.update({"_id": aid, "name": _safe_name(cv_filename, ext), "type": ctype, "size": len(cv_bytes), "created_at": now})
+    application_files.replace_one({"_id": aid}, doc, upsert=True)
+    if before and before.get("key") and before.get("key") != doc.get("key"):
+        _remove(before)                      # the CV this one replaces
     applications.update_one({"_id": aid}, {
         "$set": {**f, "role": role, "role_title": ROLES[role]["title"], "ip": ip, "updated_at": now,
-                 "cv": {"name": _safe_name(cv_filename, ext), "type": ctype, "size": len(cv_bytes)}},
+                 "cv": {"name": _safe_name(cv_filename, ext), "type": ctype, "size": len(cv_bytes), "store": doc["store"]}},
         "$setOnInsert": {"status": "new", "notes": "", "created_at": now},
         "$inc": {"times_applied": 1}}, upsert=True)
     return aid
@@ -364,12 +376,64 @@ def update(aid, status=None, notes=None):
 
 
 def delete(aid):
+    f = application_files.find_one({"_id": aid}, {"data": 0})
+    if f:
+        _remove(f)
     application_files.delete_one({"_id": aid})
     return applications.delete_one({"_id": aid}).deleted_count == 1
 
 
 def cv(aid):
-    return application_files.find_one({"_id": aid})
+    """-> {name, type, data} for the admin's download, wherever the CV is kept, or None."""
+    f = application_files.find_one({"_id": aid})
+    if not f:
+        return None
+    if f.get("data") is not None:
+        return {"name": f["name"], "type": f["type"], "data": bytes(f["data"])}
+    data = object_storage.get(f["key"], f["store"], object_storage.target_for(f["store"], f.get("bucket")))
+    return {"name": f["name"], "type": f["type"], "data": data}
+
+
+# ---------- where CVs are kept ----------
+
+def _store(aid, data, ctype, ext):
+    """Upload the CV privately to the bucket. -> the file's place: {store, bucket, key}, or {store: "db", data} when
+    there's no bucket or the upload failed (the application is never lost; move_cvs_to_storage tries again)."""
+    provider, s = object_storage.private_target()
+    if provider:
+        key = f"private/careers/{aid}/{secrets.token_urlsafe(32)}.{ext}"
+        try:
+            object_storage.put_private(key, data, ctype, provider, s)
+            return {"store": provider, "bucket": s["bucket"], "key": key}
+        except Exception:   # noqa: BLE001 - keep the CV in the database instead
+            log.exception("CV upload to %s failed; kept in the database for now", provider)
+    return {"store": "db", "data": Binary(data)}
+
+
+def _remove(f):
+    if f.get("key") and f.get("store") not in (None, "db"):
+        try:
+            object_storage.delete(f["key"], f["store"], object_storage.target_for(f["store"], f.get("bucket")))
+        except Exception:   # noqa: BLE001 - a leftover file in the bucket isn't worth failing the request for
+            log.exception("Couldn't delete CV %s from %s", f["key"], f["store"])
+
+
+def move_cvs_to_storage(limit=500):
+    """CVs kept in the database (no bucket at the time, or a failed upload) -> the bucket, once one works.
+    -> how many were moved."""
+    provider, _ = object_storage.private_target()
+    if not provider:
+        return 0
+    moved = 0
+    for f in application_files.find({"data": {"$ne": None}}).limit(limit):
+        ext = f["name"].rsplit(".", 1)[-1] if "." in f["name"] else "pdf"
+        doc = _store(f["_id"], bytes(f["data"]), f["type"], ext)
+        if doc["store"] == "db":
+            break                            # the bucket isn't taking files right now: try again next start
+        application_files.update_one({"_id": f["_id"]}, {"$set": doc, "$unset": {"data": ""}})
+        applications.update_one({"_id": f["_id"]}, {"$set": {"cv.store": doc["store"]}})
+        moved += 1
+    return moved
 
 
 def export_rows(role=None, status=None, q=None):

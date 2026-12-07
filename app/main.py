@@ -172,6 +172,7 @@ Static
 """
 import logging
 import os
+import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -208,6 +209,16 @@ MEDIA_DIR = config.DATA_DIR / "media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 
 
+def _move_cvs():
+    from . import careers
+    try:
+        n = careers.move_cvs_to_storage()
+        if n:
+            logging.getLogger(__name__).info("Moved %s CVs to file storage", n)
+    except Exception:   # noqa: BLE001 - tried again at the next start
+        logging.getLogger(__name__).exception("Couldn't move CVs to file storage")
+
+
 @asynccontextmanager
 async def lifespan(_app):
     security.migrate_plain_tokens()  # before the indexes: the old admin_token index is dropped there
@@ -219,6 +230,7 @@ async def lifespan(_app):
     accounts.ensure_indexes()
     from . import careers
     careers.ensure_indexes()
+    threading.Thread(target=_move_cvs, daemon=True).start()   # CVs kept in the database -> the bucket
     accounts.bootstrap_platform_admin()
     branding.restore_media()   # logos kept in the database survive hosts that wipe the disk on restart
     billing.setup()   # indexes, default plans, a trial for businesses made before billing

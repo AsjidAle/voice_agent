@@ -165,7 +165,8 @@ def _nav_links():
 
 
 def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
-           status=200, minutes=None, index=True):
+           status=200, minutes=None, index=True, plain=False):
+    """plain: the page draws its own hero and sections (careers); `body` is the whole of <main>."""
     v = _v()
     url = f"{v['app']}{path}"
     head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
@@ -177,6 +178,13 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
     crumbs_html = " › ".join(f'<a href="{u}">{e(n)}</a>' for n, u in crumbs[:-1]) + f" › {e(crumbs[-1][0])}"
     acts = ('<div class="acts"><a class="btn primary" href="/signup">Get started</a>'
             '<a class="btn ghost" href="/#pricing">See pricing</a></div>') if sub is not None else ""
+    meta = (f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}{f" · {minutes} min read" if minutes else ""}</p>'
+            if updated and sub is None else "")
+    sub_html = f'<p class="sub">{e(sub)}</p>' if sub else ""
+    main_html = body if plain else (
+        f'<section class="phead"><div class="wrap">\n<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>\n'
+        f'<p class="kicker">{e(kicker)}</p>\n<h1>{e(h1)}</h1>\n{sub_html}{acts}\n{meta}\n'
+        f'</div></section>\n<div class="wrap page">\n{body}\n</div>')
     return HTMLResponse(f"""<!doctype html>
 <html lang="en-US">
 <head>
@@ -205,16 +213,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
 </div></header>
 <main>
-<section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>
-<p class="kicker">{e(kicker)}</p>
-<h1>{e(h1)}</h1>
-{f'<p class="sub">{e(sub)}</p>' if sub else ''}{acts}
-{f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}{f" · {minutes} min read" if minutes else ""}</p>' if updated and sub is None else ''}
-</div></section>
-<div class="wrap page">
-{body}
-</div>
+{main_html}
 </main>
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>

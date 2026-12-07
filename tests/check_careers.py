@@ -136,4 +136,75 @@ try:
 finally:
     app.dependency_overrides.clear()
 
+
+# ---------- CVs in the R2 bucket (a fake R2 here: requests are recorded, not sent) ----------
+from app import object_storage as OS  # noqa: E402
+
+bucket, sent = {}, []
+
+
+class _R:
+    def __init__(self, code, content=b""):
+        self.status_code, self.content, self.text = code, content, ""
+
+
+def fake_request(method, provider, s, key, data=b"", extra=None):
+    sent.append((method, provider, s["bucket"], key, dict(extra or {})))
+    if method == "PUT":
+        bucket[(s["bucket"], key)] = data
+        return _R(200)
+    if method == "GET":
+        return _R(200, bucket[(s["bucket"], key)]) if (s["bucket"], key) in bucket else _R(404)
+    bucket.pop((s["bucket"], key), None)
+    return _R(204)
+
+
+R2 = {"account_id": "acct", "access_key_id": "AK", "secret_access_key": "SK", "bucket": "reyoz-public", "public_url": "https://files.example"}
+real = (OS.active, OS.settings, OS._request)
+OS._request = fake_request
+OS.settings = lambda provider, doc=None: dict(R2)
+OS.active = lambda: "r2"
+try:
+    r = send("telephony-engineer", form(email="r2@example.com"), ip="192.0.2.50")
+    a = C.applications.find_one({"email": "r2@example.com"})
+    f = C.application_files.find_one({"_id": a["_id"]}) if a else None
+    put = [x for x in sent if x[0] == "PUT"]
+    ok(r.status_code == 303 and f and f["store"] == "r2" and "data" not in f and a["cv"]["store"] == "r2",
+       "with R2 set up, the CV goes to the bucket and not the database")
+    ok(put and put[0][3].startswith(f"private/careers/{a['_id']}/") and len(put[0][3].rsplit("/", 1)[1]) > 40
+       and put[0][4].get("Cache-Control") == "private, no-store" and "public" not in put[0][4].get("Cache-Control", ""),
+       "it's stored under a long random name, marked private")
+    ok(not any(R2["public_url"] in str(v) for v in (a or {}).values()) and "url" not in (f or {}), "its public address is never saved or shown")
+    app.dependency_overrides[platform_admin] = lambda: {"_id": "u_admin", "email": "boss@example.com", "platform_admin": True}
+    got = client.get(f"/api/platform/careers/applications/{a['_id']}/cv")
+    ok(got.status_code == 200 and got.content == PDF, "the admin's download is read from the bucket by the server")
+    old_key = f["key"]
+    send("telephony-engineer", form(email="r2@example.com"), cv=("cv.docx", DOCX, "application/octet-stream"), ip="192.0.2.50")
+    f2 = C.application_files.find_one({"_id": a["_id"]})
+    ok(f2["key"] != old_key and ("reyoz-public", old_key) not in bucket and bucket.get(("reyoz-public", f2["key"])) == DOCX,
+       "a new CV replaces the old one in the bucket")
+    os.environ["R2_PRIVATE_BUCKET"] = "reyoz-private"
+    send("software-qa", form(email="private@example.com"), ip="192.0.2.51")
+    fp = C.application_files.find_one({"_id": C.applications.find_one({"email": "private@example.com"})["_id"]})
+    ok(fp["bucket"] == "reyoz-private" and ("reyoz-private", fp["key"]) in bucket, "with R2_PRIVATE_BUCKET set, CVs go to that private bucket")
+    del os.environ["R2_PRIVATE_BUCKET"]
+    ok(client.get(f"/api/platform/careers/applications/{fp['_id']}/cv").content == PDF, "and are read back from that bucket later")
+    client.delete(f"/api/platform/careers/applications/{a['_id']}")
+    ok(("reyoz-public", f2["key"]) not in bucket and not C.application_files.find_one({"_id": a["_id"]}), "deleting an application deletes its CV from the bucket")
+    bucket.pop(("reyoz-private", fp["key"]))
+    ok(client.get(f"/api/platform/careers/applications/{fp['_id']}/cv").status_code == 502, "a CV the bucket can't return is a clear error")
+
+    OS._request = lambda *a, **k: _R(500)            # R2 is down: nothing is lost
+    send("call-qa", form(email="down@example.com"), ip="192.0.2.52")
+    fd = C.application_files.find_one({"_id": C.applications.find_one({"email": "down@example.com"})["_id"]})
+    ok(fd["store"] == "db" and bytes(fd["data"]) == PDF, "if the upload fails, the CV is kept in the database so the application isn't lost")
+    OS._request = fake_request                       # R2 is back: CVs in the database move to the bucket
+    n = C.move_cvs_to_storage()
+    fd = C.application_files.find_one({"_id": fd["_id"]})
+    ok(n >= 1 and fd["store"] == "r2" and "data" not in fd and bucket.get(("reyoz-public", fd["key"])) == PDF
+       and C.application_files.count_documents({"data": {"$ne": None}}) == 0, "CVs kept in the database move to the bucket once it works")
+finally:
+    OS.active, OS.settings, OS._request = real
+    app.dependency_overrides.clear()
+
 db._client.drop_database("va_test_careers")

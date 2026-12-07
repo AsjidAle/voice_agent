@@ -204,6 +204,36 @@ def delete(key, provider=None, s=None):
         raise RuntimeError(f"Delete from {provider.upper()} failed ({_why(r)})")
 
 
+# ---------- private files (CVs) ----------
+# The bucket above is public (images in emails load from it). Private files go to R2_PRIVATE_BUCKET / S3_PRIVATE_BUCKET
+# when that's set (same account and keys, a bucket with public access off); otherwise to the same bucket under a long
+# random name that is never shown anywhere. Either way they're read back only through the server, with the keys.
+
+def private_target():
+    """-> (provider, settings) to store a private file in, or (None, None) when files stay on this server."""
+    p = active()
+    if p == "disk":
+        return None, None
+    s = dict(settings(p))
+    b = _env(p, "private_bucket")
+    if b:
+        s["bucket"] = b
+    return p, s
+
+
+def target_for(provider, bucket):
+    """The settings to reach a file stored earlier in `bucket` (the keys may have been changed since; the bucket stays)."""
+    s = dict(settings(provider))
+    s["bucket"] = bucket or s["bucket"]
+    return s
+
+
+def put_private(key, data: bytes, content_type, provider, s):
+    r = _request("PUT", provider, s, key, data, {"Content-Type": content_type, "Cache-Control": "private, no-store"})
+    if r.status_code >= 300:
+        raise RuntimeError(f"Upload to {provider.upper()} failed ({_why(r)})")
+
+
 PIXEL = bytes.fromhex("89504e470d0a1a0a0000000d4948445200000001000000010806000000"
                       "1f15c4890000000d49444154789c6360f8cff00f0004ff02fea7d5a3ee0000000049454e44ae426082")
 
