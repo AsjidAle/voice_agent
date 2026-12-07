@@ -162,6 +162,8 @@ def impersonate(tenant_id, user_id, admin, hours):
     if user_id and not m:
         raise NotFound("That person isn't in this organisation")
     target = accounts.users.find_one({"_id": m["user_id"]}) if m else None
+    if target and accounts.is_platform_owner(target) and not accounts.is_platform_owner(admin):
+        raise ApiError("You can't view as the main platform admin. Choose another person in this business.", 403)
     token = accounts.new_session(target["_id"] if target else admin["_id"], t["_id"], hours=hours,
                                  impersonated_by=admin["_id"], impersonated_role=m["role"] if m else "owner")
     audit(admin, "org.impersonate", t["_id"], {"as": target["email"] if target else "(business, no login)",
@@ -276,8 +278,15 @@ def add_member(tenant_id, body, admin):
     return {**org, **person, "temp_password": person.get("temp_password")}
 
 
+def _not_the_owner(m, admin):
+    """Only the main platform admin changes or removes their own place in a business."""
+    if accounts.is_platform_owner(m["user_id"]) and not accounts.is_platform_owner(admin):
+        raise ApiError("This is the main platform admin's account: only they can change it.", 403)
+
+
 def change_member(tenant_id, member_id, role, admin):
     m = _member(tenant_id, member_id)
+    _not_the_owner(m, admin)
     if role != "owner":
         _keep_an_owner(tenant_id, m)
     accounts.memberships.update_one({"_id": member_id}, {"$set": {"role": role}})
@@ -286,6 +295,7 @@ def change_member(tenant_id, member_id, role, admin):
 
 def remove_member(tenant_id, member_id, admin):
     m = _member(tenant_id, member_id)
+    _not_the_owner(m, admin)
     _keep_an_owner(tenant_id, m)
     accounts.memberships.delete_one({"_id": member_id})
     accounts.sessions.delete_many({"user_id": m["user_id"], "tenant_id": tenant_id})

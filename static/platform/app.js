@@ -1639,7 +1639,6 @@
           var parts = [h("p", "This can't be undone.")];
           if (p.needs_owner.length) parts.push(h("div.notice.bad-notice", icon("alert", 16), h("span", "They're the only owner of " + names(p.needs_owner) + ". Make another member the owner first (the business → People).")));
           if (p.alone.length) parts.push(h("label.row", also, h("span", "Also erase " + names(p.alone) + ": they're the only member" + (p.alone.some(function (r) { return r.paying; }) ? " (cancel its paying subscription first)" : "") + ".")));
-          if (p.recreated_on_restart) parts.push(h("p.small.muted", "This is the platform admin set in the server's PLATFORM_ADMIN_EMAIL: it's created again when the server restarts."));
           parts.push(field("Type their email to confirm", em), p.confirm_with === "key" ? field("Deletion key", key) : field("Your password", key, "The one you log in with. Wrong passwords are recorded and emailed to every platform admin."));
           dialog("Delete " + u.email + "?", parts, [["Cancel", "", function (c) { c(); }], ["Delete permanently", "danger", function (c, btn) {
             busy(btn, api("DELETE", "/api/platform/users/" + u.id, { confirm_email: em.value, key: key.value, delete_orgs: also.checked }).then(function (r) {

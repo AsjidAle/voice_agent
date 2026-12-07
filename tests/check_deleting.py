@@ -55,12 +55,14 @@ ok(err(pu.delete, "u_d", "d@x.com", "Correct-Horse-9", False, admin, "1.1.1.1")[
 ok(err(pu.delete, "u_d", "d@x.com", "Correct-Horse-9", True, admin, "1.1.1.1")[0] == 409, "one of them pays: refused")
 db.tenants.update_one({"_id": "t3"}, {"$unset": {"billing": ""}})
 ok(err(pu.delete, "u_d", "x@x.com", "Correct-Horse-9", True, admin, "1.1.1.1")[0] == 422, "email not typed exactly: refused")
-ok(err(pu.delete, "u_admin", "boss@x.com", "Correct-Horse-9", True, admin, "1.1.1.1")[0] == 409, "deleting yourself: refused")
+ok(err(pu.delete, "u_admin", "boss@x.com", "Correct-Horse-9", True, admin, "1.1.1.1")[0] == 404, "the main platform admin can't be deleted here")
+user("u_admin2", "temp@x.com", admin=True)
+ok(err(pu.delete, "u_admin2", "temp@x.com", "Correct-Horse-9", True, accounts.users.find_one({"_id": "u_admin2"}), "1.1.1.1")[0] == 409,
+   "deleting yourself: refused")
 r = pu.delete("u_d", "D@X.com", "Correct-Horse-9", True, admin, "1.1.1.1")
 ok(r["deleted"] and sorted(r["orgs_erased"]) == ["Echo", "Gamma Ltd"] and not accounts.users.find_one({"_id": "u_d"})
    and not accounts.memberships.find_one({"user_id": "u_d"}) and db.tenants.find_one({"_id": "t4"}), "delete d: login, memberships gone; Echo and Gamma erased; Delta kept")
 ok(orgs.view("t4")["members"][0]["email"] == "c@x.com", "Delta's people list still works without d")
-ok(pu.deletion_preview("u_admin")["recreated_on_restart"], "the PLATFORM_ADMIN_EMAIL account is flagged as re-created on restart")
 
 # lockout after 5 wrong passwords
 codes = [err(orgs.delete, "t4", "Delta", "bad", admin, "9.9.9.9", now=True)[0] for _ in range(5)]

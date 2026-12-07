@@ -416,6 +416,22 @@ def end_all_sessions(user_id):
 
 # ---------- platform admins ----------
 
+def platform_owner_email():
+    """The main platform admin: the account in PLATFORM_ADMIN_EMAIL (bootstrap_platform_admin). Other platform admins
+    (someone given access for a while) never see it in the users list and can't change it: not its password, name,
+    access or memberships, and they can't view a business as it. "" when unset: then nobody is set apart."""
+    return (os.environ.get("PLATFORM_ADMIN_EMAIL") or "").strip().lower()
+
+
+def is_platform_owner(user_or_id):
+    """True for the main platform admin's account (a user doc or a user id)."""
+    owner = platform_owner_email()
+    if not owner or not user_or_id:
+        return False
+    u = user_or_id if isinstance(user_or_id, dict) else users.find_one({"_id": user_or_id}, {"email": 1})
+    return bool(u) and (u.get("email") or "").lower() == owner
+
+
 def bootstrap_platform_admin():
     """Create (or promote) the platform admin from PLATFORM_ADMIN_EMAIL / PLATFORM_ADMIN_PASSWORD on startup."""
     email, password = os.environ.get("PLATFORM_ADMIN_EMAIL"), os.environ.get("PLATFORM_ADMIN_PASSWORD")

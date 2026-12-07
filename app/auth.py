@@ -102,6 +102,10 @@ def platform_admin(request: Request, authorization: str = Header(default="")):
     u = user_for_session(request, authorization)
     if not u.get("platform_admin"):
         raise HTTPException(403, "Platform admins only")
+    if request.state.session.get("impersonated_by"):
+        # a "view as" session is for one business's dashboard only: viewing as a platform admin (say the main one)
+        # never opens the platform admin as them
+        raise HTTPException(403, "Platform admins only")
     if twofa.required() and not request.state.session.get("mfa"):
         raise HTTPException(403, "two_factor_required" if u.get("totp_sealed") else "two_factor_setup")
     return u

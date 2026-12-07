@@ -1,16 +1,21 @@
 """Everyone with a login, as the platform admin sees them: their organisations, disabling them, resetting passwords,
 and deleting them for good (confirmed like a business deletion: app/org_deletion.py)."""
-import os
 import re
 import secrets
 
 from .. import accounts, config, db
 from ..api.base import ApiError
+from ..api.base import NotFound
 from .common import audit, find_or_404, out
 
 
 def _user(user_id):
-    return find_or_404(accounts.users, user_id)
+    """A person to manage here. The main platform admin isn't one: not listed, and as if it didn't exist (404), so
+    nobody given platform access can reset its password, disable it, take its access away or delete it."""
+    u = find_or_404(accounts.users, user_id)
+    if accounts.is_platform_owner(u):
+        raise NotFound("Not found")
+    return u
 
 
 def _row(u, orgs):
@@ -34,6 +39,8 @@ def list_users(q="", limit=200):
     if q.strip():
         rx = re.compile(re.escape(q.strip()), re.I)
         query = {"$or": [{"email": rx}, {"name": rx}]}
+    if accounts.platform_owner_email():      # the main platform admin is never listed (other platform admins are)
+        query = {**query, "email": {"$ne": accounts.platform_owner_email()}}
     us = list(accounts.users.find(query, {"password_hash": 0}).sort("created_at", -1).limit(max(1, min(limit, 1000))))
     orgs = _orgs_of([u["_id"] for u in us])
     return out({"users": [_row(u, orgs) for u in us], "total": accounts.users.count_documents(query)})
@@ -80,9 +87,7 @@ def deletion_preview(user_id):
         elif m["role"] == "owner" and not accounts.memberships.count_documents(
                 {"tenant_id": tid, "role": "owner", "user_id": {"$ne": user_id}}):
             needs_owner.append(row)
-    bootstrap = (os.environ.get("PLATFORM_ADMIN_EMAIL") or "").strip().lower()
     return {"alone": alone, "needs_owner": needs_owner, "platform_admin": bool(u.get("platform_admin")),
-            "recreated_on_restart": bool(bootstrap) and u["email"] == bootstrap,   # accounts.bootstrap_platform_admin
             "confirm_with": org_deletion.confirm_with()}
 
 

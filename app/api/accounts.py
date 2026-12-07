@@ -383,11 +383,19 @@ def cancel_invite(invite_id: str, tenant=Depends(tenant_for_admin)):
     return _out(_team(tenant))
 
 
+def _owner_only_by_owner(request, m):
+    """A platform admin viewing as a business can't change or remove the main platform admin there."""
+    by = getattr(request.state, "impersonated_by", None)
+    if by and accounts.is_platform_owner(m["user_id"]) and not accounts.is_platform_owner(by):
+        raise HTTPException(403, "This is the main platform admin's account: only they can change it.")
+
+
 @router.patch("/api/admin/team/{member_id}")
-def change_role(member_id: str, body: MemberPatch, tenant=Depends(tenant_for_admin)):
+def change_role(member_id: str, body: MemberPatch, request: Request, tenant=Depends(tenant_for_admin)):
     m = accounts.memberships.find_one({"_id": member_id, "tenant_id": tenant["_id"]})
     if not m:
         raise HTTPException(404, "Not found")
+    _owner_only_by_owner(request, m)
     if m["role"] == "owner" and body.role != "owner" and \
             accounts.memberships.count_documents({"tenant_id": tenant["_id"], "role": "owner"}) <= 1:
         raise HTTPException(409, "A business needs at least one owner")
@@ -396,10 +404,11 @@ def change_role(member_id: str, body: MemberPatch, tenant=Depends(tenant_for_adm
 
 
 @router.delete("/api/admin/team/{member_id}")
-def remove_member(member_id: str, tenant=Depends(tenant_for_admin)):
+def remove_member(member_id: str, request: Request, tenant=Depends(tenant_for_admin)):
     m = accounts.memberships.find_one({"_id": member_id, "tenant_id": tenant["_id"]})
     if not m:
         raise HTTPException(404, "Not found")
+    _owner_only_by_owner(request, m)
     if m["role"] == "owner" and accounts.memberships.count_documents({"tenant_id": tenant["_id"], "role": "owner"}) <= 1:
         raise HTTPException(409, "A business needs at least one owner")
     accounts.memberships.delete_one({"_id": member_id})
