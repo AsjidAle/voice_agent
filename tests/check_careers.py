@@ -1,0 +1,139 @@
+"""Careers (app/careers.py, app/api/careers.py): /careers lists the open roles, each role has a page with JobPosting data
+and an application form that works without JavaScript; a CV must really be a PDF or Word file of 5 MB at most; the same
+email applying again for the same role updates the first application; robots and floods are turned away; what the
+applicant typed is shown back safely; the platform admin lists, filters, updates, exports and deletes applications,
+and nobody else can. Throwaway database; one PASS/FAIL line per check."""
+import csv
+import html
+import io
+import json
+import os
+import re
+import sys
+import tempfile
+
+os.environ["MONGO_DB"] = "va_test_careers"
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-careers-")
+os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1", PUBLIC_URL="https://reyoz.example",
+                  TRUST_PROXY="1", CLIENT_IP_HEADER="x-test-ip")
+sys.path.insert(0, os.getcwd())
+
+from fastapi.testclient import TestClient  # noqa: E402
+from app import careers as C, db  # noqa: E402
+from app.auth import platform_admin  # noqa: E402
+from app.main import app  # noqa: E402
+
+ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
+db._client.drop_database("va_test_careers")
+C.ensure_indexes()
+client = TestClient(app)
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+DOCX = b"PK\x03\x04" + b"\x00" * 200
+
+
+def form(**over):
+    f = {"name": "Ayesha Khan", "email": "ayesha@example.com", "phone": "+92 300 1234567", "location": "Lahore, Pakistan",
+         "experience": C.EXPERIENCE[1], "start": C.START[0], "linkedin": "https://www.linkedin.com/in/ayesha",
+         "pay": "PKR 120,000", "answer": "I made 150 calls a day to US roofers and booked about 12 demos a week.",
+         "message": "", "consent": "1"}
+    f.update(over)
+    return f
+
+
+def send(slug, data, cv=("cv.pdf", PDF, "application/pdf"), ip="203.0.113.7"):
+    files = {"cv": cv} if cv else None
+    return client.post(f"/careers/{slug}", data=data, files=files, headers={"x-test-ip": ip}, follow_redirects=False)
+
+
+# ---------- the pages ----------
+r = client.get("/careers")
+ok(r.status_code == 200 and all(html.escape(C.ROLES[s]["title"]) in r.text for s in C.ROLE_ORDER), "/careers lists every open role")
+ok("3 openings" in r.text and "2 openings" in r.text, "roles with several openings say how many")
+ok(all(f'href="/careers/{s}"' in r.text for s in C.ROLE_ORDER), "each role links to its own page")
+
+r = client.get("/careers/telephony-engineer")
+ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', r.text, re.S)]
+jobs = [x for block in ld for x in (block if isinstance(block, list) else [block]) if x.get("@type") == "JobPosting"]
+ok(r.status_code == 200 and "Twilio" in r.text and 'enctype="multipart/form-data"' in r.text, "a role page has the role and the form")
+ok(jobs and jobs[0]["title"] == "Software Engineer, Telephony & Voice" and jobs[0]["hiringOrganization"]["name"]
+   and jobs[0]["datePosted"] and jobs[0]["employmentType"] == "FULL_TIME", "a role page carries JobPosting data")
+ok(jobs and jobs[0].get("jobLocationType") == "TELECOMMUTE" and jobs[0]["applicantLocationRequirements"][0]["name"] == "USA",
+   "the JobPosting is a remote job for applicants in the US")
+ok('<link rel="canonical" href="https://reyoz.example/careers/telephony-engineer">' in r.text, "a role page has its canonical address")
+ok(client.get("/careers/astronaut").status_code == 404, "an unknown role is a 404")
+
+sm = client.get("/sitemap.xml").text
+ok("https://reyoz.example/careers</loc>" in sm and "https://reyoz.example/careers/call-qa</loc>" in sm, "the careers pages are in the sitemap")
+ok('href="/careers"' in client.get("/").text and 'href="/careers"' in client.get("/blog").text, "the home page and blog link to careers")
+
+# ---------- applying ----------
+r = send("appointment-setter", form())
+ok(r.status_code == 303 and r.headers["location"] == "/careers/appointment-setter/thanks", "a good application goes to the thank-you page")
+a = C.applications.find_one({"email": "ayesha@example.com"})
+f = C.application_files.find_one({"_id": a["_id"]}) if a else None
+ok(a and a["status"] == "new" and a["role_title"] == "Appointment Setter" and a["cv"]["type"] == "application/pdf"
+   and f and bytes(f["data"]) == PDF, "the application and its CV are saved, as new")
+t = client.get("/careers/appointment-setter/thanks")
+ok(t.status_code == 200 and 'content="noindex"' in t.text and "Appointment Setter" in t.text, "the thank-you page names the role and isn't indexed")
+
+r = send("appointment-setter", form(pay="PKR 140,000"), cv=("cv.docx", DOCX, "application/octet-stream"))
+a2 = C.applications.find_one({"email": "ayesha@example.com"})
+ok(r.status_code == 303 and C.applications.count_documents({"email": "ayesha@example.com"}) == 1 and a2["_id"] == a["_id"]
+   and a2["times_applied"] == 2 and a2["pay"] == "PKR 140,000" and a2["cv"]["name"] == "cv.docx",
+   "applying again for the same role updates the first application and replaces the CV")
+send("call-qa", form())
+ok(C.applications.count_documents({"email": "ayesha@example.com"}) == 2, "the same person can apply for another role")
+
+r = send("closer", form(email="bob@example.com", name='<script>alert(1)</script>'), cv=("cv.pdf", b"MZ\x90\x00 not a pdf", "application/pdf"))
+ok(r.status_code == 422 and "must be a PDF or a Word document" in r.text and C.applications.count_documents({"email": "bob@example.com"}) == 0,
+   "a file that isn't really a PDF or Word document is refused")
+ok("<script>alert(1)</script>" not in r.text and "&lt;script&gt;alert(1)&lt;/script&gt;" in r.text, "what they typed comes back escaped")
+ok('value="bob@example.com"' in r.text and 'content="noindex"' in r.text, "the form keeps what they typed, and the error page isn't indexed")
+r = send("closer", form(email="bob@example.com"), cv=("cv.docx", PDF, "application/pdf"))
+ok(r.status_code == 303, "a real PDF is taken whatever its name says")
+ok(send("closer", form(email="carl@example.com"), cv=("big.pdf", PDF + b"0" * C.MAX_CV, "application/pdf")).status_code == 422,
+   "a CV over 5 MB is refused")
+ok(send("closer", form(email="dee@example.com"), cv=None).status_code == 422, "no CV: refused")
+for bad, why in [({"email": "not-an-email"}, "email"), ({"phone": "12"}, "phone"), ({"answer": "short"}, "the question"),
+                 ({"experience": "a lot"}, "experience"), ({"consent": ""}, "the box"), ({"linkedin": "https://evil.example/x"}, "LinkedIn")]:
+    rr = send("closer", form(**{"email": "eve@example.com", **bad}))
+    ok(rr.status_code == 422 and C.applications.count_documents({"email": "eve@example.com"}) == 0, f"a bad field is refused: {why}")
+ok(send("closed-or-missing", form()).status_code == 404, "applying for a role that doesn't exist is a 404")
+
+r = send("closer", form(email="bot@example.com", website="http://spam.example"))
+ok(r.status_code == 303 and C.applications.count_documents({"email": "bot@example.com"}) == 0, "a robot filling the hidden field is thanked and ignored")
+
+for i in range(C.PER_IP_HOUR):
+    send("software-qa", form(email=f"flood{i}@example.com"), ip="198.51.100.9")
+r = send("software-qa", form(email="flood-last@example.com"), ip="198.51.100.9")
+ok(r.status_code == 422 and "several applications" in r.text and C.applications.count_documents({"email": "flood-last@example.com"}) == 0,
+   f"more than {C.PER_IP_HOUR} applications an hour from one address are refused")
+
+# ---------- the platform admin ----------
+ok(client.get("/api/platform/careers").status_code in (401, 403), "the applications list needs a platform admin")
+ok(client.get(f"/api/platform/careers/applications/{a['_id']}/cv").status_code in (401, 403), "so does a CV")
+app.dependency_overrides[platform_admin] = lambda: {"_id": "u_admin", "email": "boss@example.com", "platform_admin": True}
+try:
+    s = client.get("/api/platform/careers").json()["data"]
+    ok(s["statuses"]["new"] == s["total"] and [x for x in s["roles"] if x["slug"] == "software-qa"][0]["total"] == C.PER_IP_HOUR,
+       "the summary counts applications by status and by role")
+    d = client.get("/api/platform/careers/applications?role=appointment-setter").json()["data"]
+    ok(d["total"] == 1 and d["applications"][0]["email"] == "ayesha@example.com" and "ip" not in d["applications"][0], "filtering by role works, and the IP isn't shown")
+    ok(client.get("/api/platform/careers/applications?q=AYESHA@Example").json()["data"]["total"] == 2, "search is by name, email, phone or city")
+    u = client.patch(f"/api/platform/careers/applications/{a['_id']}", json={"status": "shortlisted", "notes": "Strong caller"}).json()
+    ok(u["success"] and u["data"]["status"] == "shortlisted" and u["data"]["notes"] == "Strong caller", "status and notes are saved")
+    ok(client.patch(f"/api/platform/careers/applications/{a['_id']}", json={"status": "promoted"}).status_code == 422, "an unknown status is refused")
+    ok(client.get("/api/platform/careers/applications?status=shortlisted").json()["data"]["total"] == 1, "filtering by status works")
+    cv = client.get(f"/api/platform/careers/applications/{a['_id']}/cv")
+    ok(cv.status_code == 200 and cv.content == DOCX and "attachment" in cv.headers["content-disposition"], "the CV downloads as a file")
+    C.applications.update_one({"_id": a["_id"]}, {"$set": {"notes": "=HYPERLINK(\"http://x\")"}})
+    rows = list(csv.reader(io.StringIO(client.get("/api/platform/careers/export?role=appointment-setter").content.decode("utf-8-sig"))))
+    ok(rows[0][:3] == ["created_at", "role_title", "status"] and len(rows) == 2 and rows[1][-1].startswith("'="),
+       "the CSV export has a row per application, and a formula in a cell is never run")
+    ok(client.delete(f"/api/platform/careers/applications/{a['_id']}").status_code == 200
+       and not C.applications.find_one({"_id": a["_id"]}) and not C.application_files.find_one({"_id": a["_id"]}),
+       "deleting removes the application and its CV")
+finally:
+    app.dependency_overrides.clear()
+
+db._client.drop_database("va_test_careers")

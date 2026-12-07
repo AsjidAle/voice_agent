@@ -189,6 +189,7 @@ from .api import voice_clone
 from .api import playground
 from .api import pages
 from .api import guides
+from .api import careers as careers_api
 from . import indexnow
 from .api import landing
 from .api import accounts as accounts_api
@@ -216,6 +217,8 @@ async def lifespan(_app):
     from . import google_calendar
     google_calendar.migrate_legacy()   # one connected Google calendar -> the list of calendars
     accounts.ensure_indexes()
+    from . import careers
+    careers.ensure_indexes()
     accounts.bootstrap_platform_admin()
     branding.restore_media()   # logos kept in the database survive hosts that wipe the disk on restart
     billing.setup()   # indexes, default plans, a trial for businesses made before billing
@@ -282,6 +285,8 @@ app.include_router(platform_api.router)
 app.include_router(mail_api.router)
 app.include_router(pages.router)
 app.include_router(guides.router)
+app.include_router(careers_api.router)
+app.include_router(careers_api.api)
 app.include_router(indexnow.router)
 app.include_router(landing.router)
 

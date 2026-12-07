@@ -1,0 +1,382 @@
+"""Careers: the open roles shown on /careers, and the applications people send from them (app/api/careers.py).
+
+    applications       one per person per role: name, email, phone, answers, status, notes. Applying again for the same
+                       role updates it (and replaces the CV) instead of adding a second one.
+    application_files  the CV itself (PDF, DOC or DOCX, 5 MB at most), kept apart so lists never load it.
+
+Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER); to close one, set "open": False. The words
+are US English, for the people the calling and sales roles talk to."""
+import re
+from datetime import date, timedelta
+
+from bson.binary import Binary
+from pymongo import ASCENDING, DESCENDING
+
+from . import db
+
+applications = db.db.applications
+application_files = db.db.application_files
+
+UPDATED = date(2026, 12, 7)
+MAX_CV = 5 * 1024 * 1024
+STATUSES = ("new", "shortlisted", "interview", "offer", "hired", "rejected")
+STATUS_LABEL = {"new": "New", "shortlisted": "Shortlisted", "interview": "Interview", "offer": "Offer",
+                "hired": "Hired", "rejected": "Rejected"}
+EXPERIENCE = ("Less than 1 year", "1–2 years", "3–5 years", "6–9 years", "10+ years")
+START = ("Right away", "Within 2 weeks", "Within a month", "In 1–3 months")
+PER_IP_HOUR = 5               # applications from one address in an hour (all roles)
+# Countries applicants may live in (e.g. ["USA"]). Google for Jobs lists a remote job only when this is
+# set; empty keeps the roles on the site without that listing.
+APPLICANT_COUNTRIES: list[str] = ["USA"]
+EMAIL_RE = re.compile(r"^[^@\s<>\"']{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
+
+TEAMS = {"sales": "Sales", "engineering": "Engineering", "quality": "Quality", "growth": "Business development"}
+
+ROLES = {
+    "sales-lead": {
+        "title": "Sales Lead", "team": "sales", "type": "Full-time", "openings": 1,
+        "summary": "Lead our calling team: set the targets, coach the setters and agents, own the pipeline, and close the bigger accounts yourself.",
+        "about": "Reyoz sells an AI receptionist to roofers and other home-service businesses in the US. You run the team that "
+                 "finds them and books the demos: appointment setters, calling agents and a closer. You set daily targets, "
+                 "sharpen the call scripts with what you hear on the phones, and make sure every lead is followed up.",
+        "do": ["Set daily and weekly targets for calls, conversations and booked demos, and hit them as a team",
+               "Coach setters and calling agents: listen to calls, give feedback the same day, run short role-plays",
+               "Own the pipeline in our CRM: every lead has a next step and a date",
+               "Improve the call and email scripts from what objections you hear most",
+               "Close the bigger accounts (several locations) yourself",
+               "Report numbers every week: dials, conversations, demos booked, demos held, customers won"],
+        "need": ["3+ years in B2B sales to small businesses, with at least 1 year leading callers or SDRs",
+                 "Experience selling to US customers, by phone and video call",
+                 "Clear, confident spoken and written English",
+                 "Comfortable with numbers: you know your team's conversion rates without looking them up",
+                 "Organized: nothing falls through the cracks in your CRM"],
+        "nice": ["Sold software (SaaS) or services to contractors, roofers or home-service trades",
+                 "Built a sales team or a calling process from scratch"],
+        "question": "Tell us about a team you led: how many people, what they sold, and the numbers you hit.",
+    },
+    "closer": {
+        "title": "Sales Closer", "team": "sales", "type": "Full-time", "openings": 1,
+        "summary": "Run the demos our setters book, show business owners Reyoz answering a real call, and turn them into paying customers.",
+        "about": "Our setters book video calls with roofing and home-service business owners. You run those calls: find out "
+                 "how many calls they miss, show Reyoz answering one live, answer the hard questions honestly, and close. "
+                 "Then you hand each new customer to onboarding so they go live the same week.",
+        "do": ["Run 4 to 8 demos a day by video call with US business owners",
+               "Find the owner's real problem: missed calls, slow replies, after-hours leads",
+               "Show the product live and handle objections (price, \"will callers know it's AI?\", \"I already have voicemail\")",
+               "Close on the call or set a firm next step, and follow up until there's a yes or a no",
+               "Hand new customers to onboarding with clear notes",
+               "Keep every deal up to date in the CRM"],
+        "need": ["2+ years closing deals by phone or video call, ideally with US small business owners",
+                 "A track record you can show: deals closed, close rate, average deal size",
+                 "Excellent spoken English and a calm, confident manner",
+                 "Able to work US business hours"],
+        "nice": ["Sold to contractors, roofers, HVAC, plumbers or other trades",
+                 "Sold a monthly subscription product"],
+        "question": "What was your close rate in your last sales job, and what were you selling?",
+    },
+    "appointment-setter": {
+        "title": "Appointment Setter", "team": "sales", "type": "Full-time", "openings": None,
+        "summary": "Call roofing and home-service businesses, find the ones who miss calls, and book them a demo with our closer.",
+        "about": "You're the first voice a business owner hears from Reyoz. You call roofers and other home-service "
+                 "businesses in the US, find out whether they're missing calls and leads, and book the interested ones "
+                 "into a demo with our closer. Short, friendly calls, a lot of them, every day.",
+        "do": ["Make a high volume of outbound calls a day from our lead lists",
+               "Ask a few quick questions to qualify each business",
+               "Book qualified owners into the closer's calendar and confirm the day before",
+               "Follow up by email and text after the call",
+               "Log every call and outcome in the CRM"],
+        "need": ["1+ year of outbound calling to US customers (sales, appointment setting or lead generation)",
+                 "Clear spoken English and a friendly, upbeat voice",
+                 "You can hear \"no\" fifty times a day and still sound good on the next call",
+                 "Able to work US business hours"],
+        "nice": ["Booked appointments for contractors, home services or a software company",
+                 "Used a dialer and a CRM (HubSpot, GoHighLevel, Close or similar)"],
+        "question": "How many outbound calls a day have you made in past jobs, to which country, and how many appointments did you book a week?",
+    },
+    "calling-agent": {
+        "title": "Calling Agent", "team": "sales", "type": "Full-time", "openings": None,
+        "summary": "Make our outbound calls: first calls to new leads, follow-ups after emails, call-backs, and checking that our lead details are right.",
+        "about": "Calling agents keep our pipeline moving. You make first calls to new leads, call back people who replied "
+                 "to an email or asked for a call, re-engage leads that went quiet, and confirm each business's details "
+                 "(owner's name, best number, email). Interested owners go straight to a setter or the closer.",
+        "do": ["Make first calls to new leads and follow-up calls after our emails",
+               "Call back anyone who asked for a call, the same day",
+               "Check and correct each lead's details: owner's name, phone, email, website",
+               "Pass interested owners to a setter or the closer with short notes",
+               "Log every call in the CRM"],
+        "need": ["Experience in an outbound call center or a sales calling team, ideally with US customers",
+                 "Clear spoken English and a polite, professional manner",
+                 "Accurate with details: names, numbers and notes",
+                 "Able to work US business hours"],
+        "nice": ["Called US small businesses before",
+                 "Used a dialer and a CRM"],
+        "question": "Describe your calling experience: which company, what kind of calls, and how many a day.",
+    },
+    "telephony-engineer": {
+        "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1,
+        "summary": "Own how Reyoz answers the phone: phone numbers, SIP, call forwarding and transfers, and real-time voice audio.",
+        "about": "Reyoz's AI receptionist answers real phone calls for businesses. You own the telephony: how calls reach us, "
+                 "how audio streams to and from our voice AI in real time, how calls are transferred to a person, and how "
+                 "we keep it clear and fast. Our backend is Python (FastAPI) on MongoDB, and calls run on Twilio.",
+        "do": ["Build and improve call handling with Twilio Programmable Voice, Media Streams, SIP and TwiML",
+               "Make call forwarding, warm and cold transfers, voicemail and call recording reliable",
+               "Keep latency low and audio clean in real-time streaming (WebSockets, codecs, 8 kHz audio)",
+               "Debug call problems from logs and recordings: one-way audio, dropped calls, echo, failed transfers",
+               "Help businesses connect their existing numbers (call forwarding from carriers and phone systems)",
+               "Write tests and monitoring for the calling path"],
+        "need": ["3+ years as a software engineer, with real production telephony or VoIP work",
+                 "Hands-on experience with Twilio, or with SIP, Asterisk or FreeSWITCH",
+                 "Strong Python, and comfortable with async code and WebSockets",
+                 "You understand how a phone call flows: SIP signaling, RTP media, codecs, NAT",
+                 "Good written English for working with the team"],
+        "nice": ["Built voice bots or worked with speech-to-text and text-to-speech",
+                 "Experience with US phone carriers, number porting, A2P 10DLC or STIR/SHAKEN"],
+        "question": "Tell us about a telephony or VoIP system you built or debugged: what it did, the stack, and the hardest problem you fixed.",
+    },
+    "software-qa": {
+        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 2,
+        "summary": "Test every release of the dashboard, website chat and phone features before our customers see it.",
+        "about": "Every change to Reyoz reaches business owners and their customers. You test it first: the owner's dashboard, "
+                 "the chat and voice widget on websites, sign-up and billing, and calls to the AI receptionist. You write "
+                 "clear bug reports, build automated checks, and tell us when a release isn't ready.",
+        "do": ["Write test plans for new features and run them before each release",
+               "Test on desktop and phone browsers (Chrome, Safari, Firefox) and on real phone calls",
+               "Write automated end-to-end tests (Playwright or similar) and API checks",
+               "Report bugs with exact steps, screenshots or recordings, and what you expected",
+               "Re-test fixes and run regression checks on every release"],
+        "need": ["2+ years in software QA for web applications",
+                 "Experience writing automated tests (Playwright, Cypress, Selenium or Python test scripts)",
+                 "Comfortable testing APIs (Postman or similar) and reading logs",
+                 "Careful and curious: you find the bug in the case nobody thought of",
+                 "Good written English"],
+        "nice": ["Tested SaaS products, payments or subscription billing",
+                 "Tested voice, chat or AI features"],
+        "question": "Describe the best bug you've found: how you found it and why it mattered.",
+    },
+    "call-qa": {
+        "title": "Call Quality Analyst", "team": "quality", "type": "Full-time", "openings": 3,
+        "summary": "Listen to our AI receptionist's calls and our team's sales calls, score them, and get every problem fixed.",
+        "about": "Reyoz answers real phone calls for businesses, and our sales team makes calls every day. You listen. On "
+                 "the AI receptionist's calls you check it understood the caller, got the name, number and address right, "
+                 "booked correctly and sounded natural, and you flag problems to engineering with the exact moment in the "
+                 "call. On our sales calls you check the script and the quality, and help coach the team.",
+        "do": ["Review recorded calls every day and score them against our checklist",
+               "Make test calls to our AI receptionist as different callers: accents, background noise, hard questions",
+               "Report each problem with the call, the timestamp and what should have happened",
+               "Review sales calls for script, tone and accuracy, and share feedback with the Sales Lead",
+               "Track quality scores week by week and spot patterns"],
+        "need": ["1+ year in call quality assurance, call center QA or customer support",
+                 "Excellent listening skills and attention to detail",
+                 "Strong English, including understanding US accents",
+                 "Clear, short written reports"],
+        "nice": ["Worked in a US-facing call center",
+                 "Reviewed calls handled by a voice bot or IVR"],
+        "question": "What do you listen for when you score a call? Give an example of a problem you caught.",
+    },
+    "business-developer": {
+        "title": "Business Development Executive", "team": "growth", "type": "Full-time", "openings": 1,
+        "summary": "Build partnerships that bring us customers: roofing suppliers, marketing agencies, software companies and trade groups.",
+        "about": "One partner can bring us dozens of customers. You find and sign partners who already work with roofers and "
+                 "home-service businesses: marketing agencies that run their ads, roofing suppliers, CRM and job-management "
+                 "software companies, and trade associations. You set up referral and reseller deals and help partners send "
+                 "us their customers.",
+        "do": ["Find and contact potential partners by LinkedIn, email and phone",
+               "Pitch partnerships, agree referral or reseller terms, and sign them",
+               "Give partners what they need to send us customers: a short pitch, a demo, a referral link",
+               "Represent Reyoz in online communities and at industry events",
+               "Track every partner and the customers they send"],
+        "need": ["2+ years in business development, partnerships or B2B sales",
+                 "Experience working with US companies",
+                 "Excellent written and spoken English",
+                 "Comfortable on LinkedIn and starting conversations with people you don't know"],
+        "nice": ["Contacts in roofing, construction, home services or marketing agencies",
+                 "Set up affiliate, referral or reseller programs before"],
+        "question": "Tell us about a partnership or deal you brought in from nothing: who, how, and what came of it.",
+    },
+}
+ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "telephony-engineer", "software-qa", "call-qa",
+              "business-developer"]
+
+
+class ApplyError(ValueError):
+    """Something wrong with what the applicant sent: shown to them beside the form."""
+
+
+def open_roles():
+    return [s for s in ROLE_ORDER if ROLES[s].get("open", True)]
+
+
+def ensure_indexes():
+    applications.create_index([("role", ASCENDING), ("email", ASCENDING)], unique=True)
+    applications.create_index([("status", ASCENDING), ("created_at", DESCENDING)])
+    applications.create_index([("created_at", DESCENDING)])
+    applications.create_index([("ip", ASCENDING), ("created_at", DESCENDING)])
+
+
+# ---------- applying ----------
+
+def _clean(v, n):
+    return re.sub(r"\s+", " ", str(v or "")).strip()[:n]
+
+
+def _text(v, n):
+    """Free text: keeps line breaks, drops control characters."""
+    v = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]", "", str(v or "")).replace("\r\n", "\n").strip()
+    return re.sub(r"\n{3,}", "\n\n", v)[:n]
+
+
+def cv_kind(data: bytes, filename: str):
+    """-> (content type, extension) for a real PDF, DOCX or DOC (by its first bytes, not its name), else None."""
+    ext = (filename or "").rsplit(".", 1)[-1].lower() if "." in (filename or "") else ""
+    if data[:5] == b"%PDF-":
+        return "application/pdf", "pdf"
+    if data[:4] == b"PK\x03\x04" and ext == "docx":
+        return "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "docx"
+    if data[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" and ext == "doc":
+        return "application/msword", "doc"
+    return None
+
+
+def _safe_name(name, ext):
+    base = re.sub(r"[^A-Za-z0-9._ -]+", "", (name or "").rsplit(".", 1)[0]).strip(" .")[:80] or "cv"
+    return f"{base}.{ext}"
+
+
+def validate(role, form):
+    """The form's fields -> a clean dict, or ApplyError naming what to fix."""
+    if role not in ROLES or not ROLES[role].get("open", True):
+        raise ApplyError("This role isn't open any more.")
+    f = {"name": _clean(form.get("name"), 100), "email": _clean(form.get("email"), 200).lower(),
+         "phone": _clean(form.get("phone"), 40), "location": _clean(form.get("location"), 100),
+         "linkedin": _clean(form.get("linkedin"), 300), "experience": _clean(form.get("experience"), 40),
+         "start": _clean(form.get("start"), 40), "pay": _clean(form.get("pay"), 100),
+         "answer": _text(form.get("answer"), 3000), "message": _text(form.get("message"), 3000)}
+    if len(f["name"]) < 2:
+        raise ApplyError("Please enter your full name.")
+    if not EMAIL_RE.match(f["email"]):
+        raise ApplyError("Please enter a valid email address.")
+    if len(re.sub(r"\D", "", f["phone"])) < 7:
+        raise ApplyError("Please enter a phone number we can call, with the country code.")
+    if not f["location"]:
+        raise ApplyError("Please tell us your city and country.")
+    if f["experience"] not in EXPERIENCE:
+        raise ApplyError("Please choose your years of experience.")
+    if f["start"] not in START:
+        raise ApplyError("Please tell us when you could start.")
+    if len(f["answer"]) < 20:
+        raise ApplyError("Please answer the question about your experience (a few sentences is plenty).")
+    if f["linkedin"] and not re.match(r"^(https?://)?([a-z]{2,3}\.)?linkedin\.com/", f["linkedin"], re.I):
+        raise ApplyError("The LinkedIn link should be your profile address, like linkedin.com/in/your-name.")
+    if form.get("consent") not in ("1", "on", "yes", True):
+        raise ApplyError("Please tick the box to let us keep your application.")
+    return f
+
+
+def too_many(ip):
+    since = db.now() - timedelta(hours=1)
+    return applications.count_documents({"ip": ip, "updated_at": {"$gte": since}}) >= PER_IP_HOUR
+
+
+def apply(role, form, cv_bytes, cv_filename, ip=""):
+    """Save an application (and its CV). The same email applying again for the same role updates the one it sent before.
+    -> the application's id. Raises ApplyError."""
+    f = validate(role, form)
+    if not cv_bytes:
+        raise ApplyError("Please attach your CV (PDF or Word).")
+    if len(cv_bytes) > MAX_CV:
+        raise ApplyError("Your CV is over 5 MB. Please send a smaller file (a PDF is usually best).")
+    kind = cv_kind(cv_bytes, cv_filename)
+    if not kind:
+        raise ApplyError("Your CV must be a PDF or a Word document (.pdf, .docx or .doc).")
+    if ip and too_many(ip):
+        raise ApplyError("We've had several applications from your connection in the last hour. Please try again later.")
+    now = db.now()
+    old = applications.find_one({"role": role, "email": f["email"]}, {"_id": 1})
+    aid = old["_id"] if old else db.new_id("app")
+    ctype, ext = kind
+    application_files.replace_one({"_id": aid}, {"_id": aid, "name": _safe_name(cv_filename, ext), "type": ctype,
+                                                 "size": len(cv_bytes), "data": Binary(cv_bytes), "created_at": now}, upsert=True)
+    applications.update_one({"_id": aid}, {
+        "$set": {**f, "role": role, "role_title": ROLES[role]["title"], "ip": ip, "updated_at": now,
+                 "cv": {"name": _safe_name(cv_filename, ext), "type": ctype, "size": len(cv_bytes)}},
+        "$setOnInsert": {"status": "new", "notes": "", "created_at": now},
+        "$inc": {"times_applied": 1}}, upsert=True)
+    return aid
+
+
+# ---------- the platform admin's list ----------
+
+def public(a):
+    """An application for the admin screen (without the IP address)."""
+    a = dict(a)
+    a["id"] = a.pop("_id")
+    a.pop("ip", None)
+    for k in ("created_at", "updated_at"):
+        if a.get(k):
+            a[k] = a[k].isoformat()
+    return a
+
+
+def _filter(role=None, status=None, q=None):
+    f = {}
+    if role:
+        f["role"] = role
+    if status:
+        f["status"] = status
+    if q:
+        rx = {"$regex": re.escape(q.strip()[:100]), "$options": "i"}
+        f["$or"] = [{"name": rx}, {"email": rx}, {"phone": rx}, {"location": rx}]
+    return f
+
+
+def search(role=None, status=None, q=None, page=1, per=50):
+    f = _filter(role, status, q)
+    total = applications.count_documents(f)
+    page = max(1, int(page or 1))
+    rows = applications.find(f).sort("created_at", -1).skip((page - 1) * per).limit(per)
+    return {"applications": [public(a) for a in rows], "total": total, "page": page, "per": per,
+            "pages": max(1, -(-total // per))}
+
+
+def summary():
+    """Counts for the tabs and the role filter: {statuses: {status: n}, roles: [{slug, title, open, total, new}]}."""
+    by_status = {s: 0 for s in STATUSES}
+    for r in applications.aggregate([{"$group": {"_id": "$status", "n": {"$sum": 1}}}]):
+        by_status[r["_id"]] = r["n"]
+    by_role = {r["_id"]: r for r in applications.aggregate([{"$group": {
+        "_id": "$role", "total": {"$sum": 1}, "new": {"$sum": {"$cond": [{"$eq": ["$status", "new"]}, 1, 0]}}}}])}
+    roles = [{"slug": s, "title": ROLES[s]["title"], "open": ROLES[s].get("open", True), "openings": ROLES[s].get("openings"),
+              "total": by_role.get(s, {}).get("total", 0), "new": by_role.get(s, {}).get("new", 0)} for s in ROLE_ORDER]
+    return {"statuses": by_status, "total": sum(by_status.values()), "roles": roles,
+            "status_labels": STATUS_LABEL}
+
+
+def update(aid, status=None, notes=None):
+    s = {"updated_at": db.now()}
+    if status is not None:
+        if status not in STATUSES:
+            raise ApplyError("Unknown status")
+        s["status"] = status
+    if notes is not None:
+        s["notes"] = _text(notes, 5000)
+    r = applications.find_one_and_update({"_id": aid}, {"$set": s}, return_document=True)
+    return public(r) if r else None
+
+
+def delete(aid):
+    application_files.delete_one({"_id": aid})
+    return applications.delete_one({"_id": aid}).deleted_count == 1
+
+
+def cv(aid):
+    return application_files.find_one({"_id": aid})
+
+
+def export_rows(role=None, status=None, q=None):
+    cols = ["created_at", "role_title", "status", "name", "email", "phone", "location", "linkedin", "experience", "start",
+            "pay", "answer", "message", "notes"]
+    rows = [cols]
+    for a in applications.find(_filter(role, status, q)).sort("created_at", -1):
+        rows.append([a["created_at"].strftime("%Y-%m-%d %H:%M") if a.get("created_at") else ""] +
+                    [str(a.get(c) or "") for c in cols[1:]])
+    return rows

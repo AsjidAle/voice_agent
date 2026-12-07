@@ -603,7 +603,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span><span>{e(v['brand'])} is operated by {e(v['operator'])}.</span></div>
-<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/faq">FAQ</a><a href="/#pricing">Pricing</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/faq">FAQ</a><a href="/#pricing">Pricing</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
 </footer>
 {site_widget()}
@@ -668,8 +668,9 @@ def robots():
 def sitemap_entries():
     """[(path, lastmod, changefreq, priority)]: the pages worth finding in search (not log-in or sign-up)."""
     from .. import seo_content
+    from .careers import urls as careers_urls
     from .guides import all_urls
-    return ([("/", seo_content.HOME_UPDATED, "weekly", "1.0")] + all_urls()
+    return ([("/", seo_content.HOME_UPDATED, "weekly", "1.0")] + all_urls() + careers_urls()
             + [("/legal", UPDATED, "yearly", "0.3")] + [(f"/legal/{s}", UPDATED, "yearly", "0.3") for s in ORDER])
 
 

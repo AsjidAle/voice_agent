@@ -165,11 +165,11 @@ def _nav_links():
 
 
 def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(), updated=None, og_type="website", reading=False,
-           status=200, minutes=None):
+           status=200, minutes=None, index=True):
     v = _v()
     url = f"{v['app']}{path}"
     head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
-                  if status == 200 else '<meta name="robots" content="noindex">')
+                  if status == 200 and index else '<meta name="robots" content="noindex">')
     full = title if v["brand"] in title else f"{title} | {v['brand']}"
     ld = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": i + 1, "name": n, "item": f"{v['app']}{u}"} for i, (n, u) in enumerate(crumbs)]}]
@@ -219,7 +219,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {(updated or sc.HOME_UPDATED).year} {e(v['entity'])}. All rights reserved.</span></div>
-<nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
 </footer>
 {site_widget()}

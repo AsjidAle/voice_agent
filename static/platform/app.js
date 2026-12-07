@@ -658,7 +658,7 @@
 
   // ---------- routing ----------
   var routes = { overview: viewOverview, orgs: viewOrgs, users: viewUsers, plans: viewPlans, coupons: viewCoupons,
-    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: function (parts) { viewStorage(parts, "backups"); },  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": function (parts) { viewIdentity(parts, "lead-cleanup"); } };
+    referrals: viewReferrals, billing: viewBilling, audit: viewAudit, system: viewSystem, questions: viewQuestions, identity: viewIdentity, facts: function (parts) { viewIdentity(parts, "facts"); }, email: viewEmail, careers: viewCareers, "voice-engine": viewVoiceEngine, phone: viewPhoneCalls, storage: viewStorage, backups: function (parts) { viewStorage(parts, "backups"); },  "voice-calls": viewVoiceCalls, categories: viewCategories, "lead-cleanup": function (parts) { viewIdentity(parts, "lead-cleanup"); } };
 
   function route() {
     cleanups.splice(0).forEach(function (f) { try { f(); } catch (e) { /* ignore */ } });
@@ -710,6 +710,7 @@
     token = null; me = null; twoFactor = null; store(TOKEN_KEY, null); route();
   }
   function loadProvider() {
+    loadAppsCount();
     api("GET", "/api/platform/checklist").then(function (c) {
       var el = document.getElementById("sys-count"); if (el) el.textContent = c.problems ? String(c.problems) : "";
     }).catch(function () {});
@@ -1655,6 +1656,118 @@
       render(u);
     }
     load();
+  }
+
+  // ---------- hiring: applications from /careers (app/api/careers.py) ----------
+  var APP_STATUS = { new: ["New", "info"], shortlisted: ["Shortlisted", "violet"], interview: ["Interview", "warn"], offer: ["Offer", "warn"],
+    hired: ["Hired", "ok"], rejected: ["Rejected", "muted"] };
+  function appPill(st) { var s = APP_STATUS[st] || [humanise(st), "muted"]; return h("span.status-pill." + s[1], s[0]); }
+  function loadAppsCount() {
+    api("GET", "/api/platform/careers").then(function (d) {
+      var el = document.getElementById("apps-count"); if (el) el.textContent = d.statuses.new ? String(d.statuses.new) : "";
+    }).catch(function () {});
+  }
+  /** A file from an admin-only endpoint: fetched with the session, then saved by the browser. */
+  function download(path, fallbackName) {
+    return fetch(path, { headers: { Authorization: "Bearer " + token } }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (res) { throw new Error(errMessage(res) || "Download failed (" + r.status + ")"); });
+      var m = /filename="([^"]+)"/.exec(r.headers.get("Content-Disposition") || "");
+      return r.blob().then(function (b) {
+        var url = URL.createObjectURL(b), a = h("a", { href: url, download: m ? m[1] : fallbackName });
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      });
+    });
+  }
+  function viewCareers() {
+    var st = { status: "", role: "", q: "", page: 1 }, sum = null, timer;
+    var tabsBox = h("div"), tableBox = h("div", skTable(5)), foot = h("div.row.pf-pager", { style: "padding:12px 16px;border-top:1px solid var(--line)" });
+    var roleSel = select([["", "All roles"]], "", { "aria-label": "Role", onchange: function () { st.role = roleSel.value; st.page = 1; load(); } });
+    var exportBtn = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, download("/api/platform/careers/export?" + qs(), "applications.csv"));
+    } }, icon("download", 15), "Export CSV");
+    var openPage = h("a.btn", { href: "/careers", target: "_blank", rel: "noopener" }, "Open careers page");
+    foot.hidden = true;
+    main.appendChild(h("div", header("Applications", "People who applied on reyoz.com/careers. New ones first; open one to read it, download the CV and move it along.", [openPage, exportBtn]),
+      h("div.card.table-card", h("div.toolbar", tabsBox, h("div.tb-row", searchBox("Search name, email, phone or city", function (v) {
+        st.q = v; st.page = 1; clearTimeout(timer); timer = setTimeout(load, 250);
+      }), roleSel)), tableBox, foot)));
+    function qs() { return "role=" + encodeURIComponent(st.role) + "&status=" + encodeURIComponent(st.status) + "&q=" + encodeURIComponent(st.q); }
+    function drawTabs() {
+      clear(tabsBox);
+      if (!sum) return;
+      var items = [["", "All", sum.total]].concat(Object.keys(APP_STATUS).map(function (k) { return [k, APP_STATUS[k][0], sum.statuses[k] || 0]; }));
+      tabsBox.appendChild(filterTabs(items, st.status, function (k) { st.status = k; st.page = 1; drawTabs(); load(); }));
+    }
+    function loadSummary() {
+      return api("GET", "/api/platform/careers").then(function (d) {
+        sum = d; drawTabs();
+        var cur = roleSel.value;
+        clear(roleSel);
+        [["", "All roles"]].concat(d.roles.map(function (r) { return [r.slug, r.title + " (" + r.total + (r.new ? ", " + r.new + " new" : "") + ")" + (r.open ? "" : " · closed")]; }))
+          .forEach(function (o) { roleSel.appendChild(h("option", { value: o[0] }, o[1])); });
+        roleSel.value = cur;
+        var el = document.getElementById("apps-count"); if (el) el.textContent = d.statuses.new ? String(d.statuses.new) : "";
+      }).catch(fail);
+    }
+    function load() {
+      return api("GET", "/api/platform/careers/applications?" + qs() + "&page=" + st.page).then(function (d) {
+        clear(tableBox); clear(foot);
+        if (!d.applications.length) {
+          foot.hidden = true;
+          return tableBox.appendChild(sum && !sum.total ? emptyState("users", "No applications yet", "When someone applies on reyoz.com/careers, they appear here.", openPage.cloneNode(true))
+            : emptyState("search", "No applications match", "Try another tab, role or search."));
+        }
+        tableBox.appendChild(table(["Applicant", "Role", "Experience", "Status", "Applied"], d.applications.map(function (a) {
+          return { item: a, cells: [h("div", h("b", a.name), h("div.small.muted", a.email + (a.location ? " · " + a.location : ""))),
+            h("span.small", a.role_title), h("span.small", a.experience || "—"), appPill(a.status),
+            h("span.nowrap", { title: when(a.created_at) }, ago(a.created_at))] };
+        }), openApp));
+        var from = (d.page - 1) * d.per + 1, to = from + d.applications.length - 1;
+        function go(label, p, off) { return h("button.btn.sm", { type: "button", disabled: off, onclick: function () { st.page = p; load().then(function () { window.scrollTo(0, 0); }); } }, label); }
+        foot.hidden = false;
+        foot.appendChild(h("span.small.muted", from + "–" + to + " of " + d.total));
+        foot.appendChild(h("span.grow"));
+        if (d.pages > 1) {
+          foot.appendChild(go("Previous", d.page - 1, d.page <= 1));
+          foot.appendChild(h("span.small", "Page " + d.page + " of " + d.pages));
+          foot.appendChild(go("Next", d.page + 1, d.page >= d.pages));
+        }
+      }).catch(fail);
+    }
+    function openApp(a) {
+      var d = drawer(a.name, a.role_title);
+      function render(a) {
+        var body = clear(d.body);
+        var stSel = select(Object.keys(APP_STATUS).map(function (k) { return [k, APP_STATUS[k][0]]; }), a.status, { "aria-label": "Status" });
+        var notes = h("textarea", { rows: 4, maxlength: 5000, placeholder: "Your notes: call outcome, interview feedback…" }, a.notes || "");
+        var save = h("button.btn.primary.sm", { type: "button", onclick: function (e) {
+          busy(e.currentTarget, api("PATCH", "/api/platform/careers/applications/" + a.id, { status: stSel.value, notes: notes.value }).then(function (a2) {
+            toast("Saved"); render(a2); load(); loadSummary();
+          }));
+        } }, "Save");
+        body.appendChild(section("Status", h("div.stack", h("div.row", appPill(a.status), h("span.small.muted", "Applied " + when(a.created_at) + (a.times_applied > 1 ? " · applied " + a.times_applied + " times" : ""))),
+          field("Move to", stSel), field("Notes", notes), h("div", save))));
+        var rows = [["Email", h("a", { href: "mailto:" + a.email }, a.email)], ["Phone", h("a", { href: "tel:" + String(a.phone || "").replace(/[^+\d]/g, "") }, a.phone)],
+          ["Location", a.location], ["Experience", a.experience], ["Can start", a.start], ["Expected pay", a.pay || "—"],
+          ["LinkedIn", a.linkedin ? h("a", { href: /^https?:/i.test(a.linkedin) ? a.linkedin : "https://" + a.linkedin, target: "_blank", rel: "noopener noreferrer" }, "Profile") : "—"]];
+        body.appendChild(section("Contact", h("dl.dgrid", rows.map(function (r) { return h("div", h("dt", r[0]), h("dd", r[1])); }))));
+        body.appendChild(section("CV", a.cv ? h("div.row", h("span.small", a.cv.name + " · " + Math.max(1, Math.round(a.cv.size / 1024)) + " KB"),
+          h("button.btn.sm", { type: "button", onclick: function (e) { busy(e.currentTarget, download("/api/platform/careers/applications/" + a.id + "/cv", a.cv.name)); } }, icon("download", 14), "Download"))
+          : h("p.small.muted", "No CV.")));
+        body.appendChild(section("Their answer", h("p", { style: "white-space:pre-wrap" }, a.answer || "—")));
+        if (a.message) body.appendChild(section("Anything else", h("p", { style: "white-space:pre-wrap" }, a.message)));
+        body.appendChild(section("Delete", h("div.stack", h("p.small.muted", "Deletes the application and the CV for good, for example when they ask you to."),
+          h("div", h("button.btn.danger.sm", { type: "button", onclick: function (e) {
+            var btn = e.currentTarget;
+            confirmBox("Delete " + a.name + "'s application?", "The application and CV are deleted for good.", "Delete", true).then(function (ok) {
+              if (ok) busy(btn, api("DELETE", "/api/platform/careers/applications/" + a.id).then(function () { d.close(); toast("Deleted"); load(); loadSummary(); }));
+            });
+          } }, "Delete application")))));
+      }
+      render(a);
+    }
+    loadSummary().then(load);
   }
 
   // ---------- plans ----------
