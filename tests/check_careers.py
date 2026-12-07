@@ -47,13 +47,25 @@ def send(slug, data, cv=("cv.pdf", PDF, "application/pdf"), ip="203.0.113.7"):
 
 # ---------- the pages ----------
 r = client.get("/careers")
-ok(r.status_code == 200 and all(html.escape(C.ROLES[s]["title"]) in r.text for s in C.ROLE_ORDER), "/careers lists every open role")
-for slug, typ in (("sales-intern", "INTERN"), ("senior-hr", "FULL_TIME"), ("junior-hr", "FULL_TIME")):
-    rr = client.get(f"/careers/{slug}")
-    ok(rr.status_code == 200 and f'"employmentType": "{typ}"' in rr.text, f"{slug}: open, with its job type ({typ}) for Google")
-ok(C.ROLES["sales-intern"]["openings"] == 3 and "People &amp; HR" in r.text, "3 sales intern openings; HR has its own team on /careers")
+ok(r.status_code == 200 and all(html.escape(C.ROLES[s]["title"]) in r.text for s in C.open_roles()), "/careers lists every open role")
+ok(all(C.ROLES[s]["type"] == "Full-time" for s in C.open_roles()) and '"employmentType": "FULL_TIME"' in client.get("/careers/hr").text,
+   "every open role is full-time")
+hidden = ("sales-intern", "appointment-setter", "business-developer")
+ok(not any(s in C.open_roles() or f'href="/careers/{s}"' in r.text or client.get(f"/careers/{s}").status_code != 404 for s in hidden)
+   and "Sales Intern" not in r.text and "Appointment Setter" not in r.text and "Business Development Executive" not in r.text,
+   "Sales Intern, Appointment Setter and Business Development Executive are hidden for now")
+ok("People &amp; HR" in r.text, "HR has its own team on /careers")
 ok("3 openings" in r.text and "2 openings" in r.text, "roles with several openings say how many")
-ok(all(f'href="/careers/{s}"' in r.text for s in C.ROLE_ORDER), "each role links to its own page")
+ok(all(f'href="/careers/{s}"' in r.text for s in C.open_roles()), "each role links to its own page")
+remote = [s for s in C.open_roles() if C.ROLES[s].get("remote")]
+ok(remote == ["telephony-engineer", "software-qa"] and "Johar Town, Lahore" in r.text and "in the US" not in r.text,
+   "only the two engineering roles are remote; the rest are on-site in Lahore")
+q = client.get("/careers/call-qa").text
+qld = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', q, re.S))
+       for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]
+ok("On-site, Lahore" in q and "On-site, Johar Town, Lahore" in q and qld and "jobLocationType" not in qld[0]
+   and qld[0]["jobLocation"]["address"]["addressLocality"] == "Lahore" and qld[0]["jobLocation"]["address"]["addressCountry"] == "PK",
+   "an on-site role says so, and its JobPosting has the office's address")
 
 r = client.get("/careers/telephony-engineer")
 ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', r.text, re.S)]
@@ -65,28 +77,42 @@ ok('<header class="nav">' in r.text and 'class="mmenu"' in r.text and "We&#x27;r
    "careers pages have the home page's header and no badges")
 ok(jobs and jobs[0]["title"] == "Software Engineer, Telephony & Voice" and jobs[0]["hiringOrganization"]["name"]
    and jobs[0]["datePosted"] and jobs[0]["employmentType"] == "FULL_TIME", "a role page carries JobPosting data")
-ok(jobs and jobs[0].get("jobLocationType") == "TELECOMMUTE" and jobs[0]["applicantLocationRequirements"][0]["name"] == "USA",
-   "the JobPosting is a remote job for applicants in the US")
+ok(jobs and jobs[0].get("jobLocationType") == "TELECOMMUTE" and "applicantLocationRequirements" not in jobs[0]
+   and jobs[0]["jobLocation"]["address"]["addressLocality"] == "Lahore" and "Remote, from anywhere" in r.text,
+   "a remote role is a remote job from anywhere (with the office as its place, as Google needs one)")
 ok('<link rel="canonical" href="https://reyoz.example/careers/telephony-engineer">' in r.text, "a role page has its canonical address")
 ok(client.get("/careers/astronaut").status_code == 404, "an unknown role is a 404")
+hr = [s for s in C.ROLE_ORDER if C.ROLES[s]["team"] == "people"]
+ok(hr == ["hr"] and C.ROLES["hr"]["openings"] == 1 and C.ROLES["hr"]["need"][0].startswith("4+ years")
+   and C.ROLES["call-qa"]["need"][0].startswith("3+ years"), "one HR role (1 opening, 4+ years); Call QA asks for 3+ years")
+ok(all(client.get(f"/careers/{s}", follow_redirects=False).headers.get("location") == "/careers/hr" for s in ("senior-hr", "junior-hr")),
+   "the old Senior and Junior HR addresses go to the HR role")
+C.applications.insert_one({"_id": "app_oldhr", "role": "junior-hr", "role_title": "Junior HR Associate", "email": "x@example.com",
+                           "status": "new", "created_at": db.now()})
+ok(C.move_merged_roles() == 1 and C.applications.find_one({"_id": "app_oldhr"})["role"] == "hr",
+   "applications sent to the old HR roles move to the HR role")
+C.applications.delete_one({"_id": "app_oldhr"})
+js = (__import__("pathlib").Path(__file__).resolve().parent.parent / "static/site/careers.js").read_text()
+ok('class="selw"' in r.text and ".sel-list" in r.text and "sel-btn" in js and 'role", "listbox"' in js
+   and 'sel.dispatchEvent(new Event("change"' in js, "the form's dropdowns open the site's own dark list (the browser's can't be styled); the <select> still sends the value")
 
 sm = client.get("/sitemap.xml").text
 ok("https://reyoz.example/careers</loc>" in sm and "https://reyoz.example/careers/call-qa</loc>" in sm, "the careers pages are in the sitemap")
 ok('href="/careers"' in client.get("/").text and 'href="/careers"' in client.get("/blog").text, "the home page and blog link to careers")
 
 # ---------- applying ----------
-r = send("appointment-setter", form())
-ok(r.status_code == 303 and r.headers["location"] == "/careers/appointment-setter/thanks", "a good application goes to the thank-you page")
+r = send("calling-agent", form())
+ok(r.status_code == 303 and r.headers["location"] == "/careers/calling-agent/thanks", "a good application goes to the thank-you page")
 a = C.applications.find_one({"email": "ayesha@example.com"})
 f = C.application_files.find_one({"_id": a["_id"]}) if a else None
-ok(a and a["status"] == "new" and a["role_title"] == "Appointment Setter" and a["cv"]["type"] == "application/pdf"
+ok(a and a["status"] == "new" and a["role_title"] == "Calling Agent" and a["cv"]["type"] == "application/pdf"
    and f and bytes(f["data"]) == PDF, "the application and its CV are saved, as new")
-t = client.get("/careers/appointment-setter/thanks")
-ok(t.status_code == 200 and 'content="noindex"' in t.text and "Appointment Setter" in t.text, "the thank-you page names the role and isn't indexed")
-ok("What happens next" in t.text and t.text.count('class="rc"') == 4 and 'href="/careers/appointment-setter"' not in t.text,
+t = client.get("/careers/calling-agent/thanks")
+ok(t.status_code == 200 and 'content="noindex"' in t.text and "Calling Agent" in t.text, "the thank-you page names the role and isn't indexed")
+ok("What happens next" in t.text and t.text.count('class="rc"') == 4 and 'href="/careers/calling-agent"' not in t.text,
    "the thank-you page says what happens next and suggests four other roles, not the one just applied for")
 
-r = send("appointment-setter", form(pay="140,000"), cv=("cv.docx", DOCX, "application/octet-stream"))
+r = send("calling-agent", form(pay="140,000"), cv=("cv.docx", DOCX, "application/octet-stream"))
 a2 = C.applications.find_one({"email": "ayesha@example.com"})
 ok(r.status_code == 303 and C.applications.count_documents({"email": "ayesha@example.com"}) == 1 and a2["_id"] == a["_id"]
    and a2["times_applied"] == 2 and a2["pay"] == "PKR 140,000" and a2["cv"]["name"] == "cv.docx",
@@ -139,7 +165,7 @@ try:
     s = client.get("/api/platform/careers").json()["data"]
     ok(s["statuses"]["new"] == s["total"] and [x for x in s["roles"] if x["slug"] == "software-qa"][0]["total"] == C.PER_IP_HOUR,
        "the summary counts applications by status and by role")
-    d = client.get("/api/platform/careers/applications?role=appointment-setter").json()["data"]
+    d = client.get("/api/platform/careers/applications?role=calling-agent").json()["data"]
     ok(d["total"] == 1 and d["applications"][0]["email"] == "ayesha@example.com" and "ip" not in d["applications"][0], "filtering by role works, and the IP isn't shown")
     ok(client.get("/api/platform/careers/applications?q=AYESHA@Example").json()["data"]["total"] == 2, "search is by name, email, phone or city")
     u = client.patch(f"/api/platform/careers/applications/{a['_id']}", json={"status": "shortlisted", "notes": "Strong caller"}).json()
@@ -149,7 +175,7 @@ try:
     cv = client.get(f"/api/platform/careers/applications/{a['_id']}/cv")
     ok(cv.status_code == 200 and cv.content == DOCX and "attachment" in cv.headers["content-disposition"], "the CV downloads as a file")
     C.applications.update_one({"_id": a["_id"]}, {"$set": {"notes": "=HYPERLINK(\"http://x\")"}})
-    rows = list(csv.reader(io.StringIO(client.get("/api/platform/careers/export?role=appointment-setter").content.decode("utf-8-sig"))))
+    rows = list(csv.reader(io.StringIO(client.get("/api/platform/careers/export?role=calling-agent").content.decode("utf-8-sig"))))
     ok(rows[0][:3] == ["created_at", "role_title", "status"] and len(rows) == 2 and rows[1][-1].startswith("'="),
        "the CSV export has a row per application, and a formula in a cell is never run")
     ok(client.delete(f"/api/platform/careers/applications/{a['_id']}").status_code == 200

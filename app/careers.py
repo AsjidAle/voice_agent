@@ -32,27 +32,36 @@ STATUS_LABEL = {"new": "New", "shortlisted": "Shortlisted", "interview": "Interv
                 "hired": "Hired", "rejected": "Rejected"}
 EXPERIENCE = ("Less than 1 year", "1–2 years", "3–5 years", "6–9 years", "10+ years")
 START = ("Right away", "Within 2 weeks", "Within a month", "In 1–3 months")
-# the applicant picks the currency of their expected pay; it's saved with the amount ("USD 3,500")
-CURRENCIES = ("USD", "CAD", "GBP", "EUR", "AUD", "INR", "PKR", "PHP", "Other")
+# the applicant picks the currency of their expected pay; it's saved with the amount ("PKR 150,000")
+CURRENCIES = ("PKR", "USD", "CAD", "GBP", "EUR", "AUD", "INR", "PHP", "Other")
 PER_IP_HOUR = 5               # applications from one address in an hour (all roles)
-# Countries applicants may live in (e.g. ["USA"]). Google for Jobs lists a remote job only when this is
-# set; empty keeps the roles on the site without that listing.
-APPLICANT_COUNTRIES: list[str] = ["USA"]
+# Where the work is. Roles are on-site at the office unless marked "remote": True (then from anywhere).
+OFFICE = {"area": "Johar Town", "city": "Lahore", "region": "Punjab", "country": "PK", "country_name": "Pakistan"}
+# Countries a remote role's applicants may live in (e.g. ["USA"]) for Google's job listing; empty: anywhere.
+APPLICANT_COUNTRIES: list[str] = []
 EMAIL_RE = re.compile(r"^[^@\s<>\"']{1,64}@[A-Za-z0-9.-]{1,190}\.[A-Za-z]{2,24}$")
 
 TEAMS = {"sales": "Sales", "engineering": "Engineering", "quality": "Quality", "growth": "Business development",
          "people": "People & HR"}
 TYPES = {"Full-time": "FULL_TIME", "Part-time": "PART_TIME", "Internship": "INTERN"}   # -> JobPosting employmentType
 
+
+def where(r, long=False):
+    """A role's location for the pages: "On-site, Lahore" or "Remote" (long: with the area, or "from anywhere")."""
+    if r.get("remote"):
+        return "Remote, from anywhere" if long else "Remote"
+    return f"On-site, {OFFICE['area']}, {OFFICE['city']}" if long else f"On-site, {OFFICE['city']}"
+
+
 ROLES = {
     "sales-lead": {
         "title": "Sales Lead", "team": "sales", "type": "Full-time", "openings": 1,
-        "summary": "Lead our calling team: set the targets, coach the setters and agents, own the pipeline, and close the bigger accounts yourself.",
+        "summary": "Lead our calling team: set the targets, coach the calling agents, own the pipeline, and close the bigger accounts yourself.",
         "about": "Reyoz sells an AI receptionist to roofers and other home-service businesses in the US. You run the team that "
-                 "finds them and books the demos: appointment setters, calling agents and a closer. You set daily targets, "
+                 "finds them and books the demos: calling agents and a closer. You set daily targets, "
                  "sharpen the call scripts with what you hear on the phones, and make sure every lead is followed up.",
         "do": ["Set daily and weekly targets for calls, conversations and booked demos, and hit them as a team",
-               "Coach setters and calling agents: listen to calls, give feedback the same day, run short role-plays",
+               "Coach the calling agents: listen to calls, give feedback the same day, run short role-plays",
                "Own the pipeline in our CRM: every lead has a next step and a date",
                "Improve the call and email scripts from what objections you hear most",
                "Close the bigger accounts (several locations) yourself",
@@ -68,8 +77,8 @@ ROLES = {
     },
     "closer": {
         "title": "Sales Closer", "team": "sales", "type": "Full-time", "openings": 1,
-        "summary": "Run the demos our setters book, show business owners Reyoz answering a real call, and turn them into paying customers.",
-        "about": "Our setters book video calls with roofing and home-service business owners. You run those calls: find out "
+        "summary": "Run the demos our calling team books, show business owners Reyoz answering a real call, and turn them into paying customers.",
+        "about": "Our calling agents book video calls with roofing and home-service business owners. You run those calls: find out "
                  "how many calls they miss, show Reyoz answering one live, answer the hard questions honestly, and close. "
                  "Then you hand each new customer to onboarding so they go live the same week.",
         "do": ["Run 4 to 8 demos a day by video call with US business owners",
@@ -81,13 +90,13 @@ ROLES = {
         "need": ["2+ years closing deals by phone or video call, ideally with US small business owners",
                  "A track record you can show: deals closed, close rate, average deal size",
                  "Excellent spoken English and a calm, confident manner",
-                 "Able to work US business hours"],
+                 "Able to work US business hours (a night shift in Pakistan)"],
         "nice": ["Sold to contractors, roofers, HVAC, plumbers or other trades",
                  "Sold a monthly subscription product"],
         "question": "What was your close rate in your last sales job, and what were you selling?",
     },
     "appointment-setter": {
-        "title": "Appointment Setter", "team": "sales", "type": "Full-time", "openings": None,
+        "title": "Appointment Setter", "team": "sales", "type": "Full-time", "openings": None, "open": False,
         "summary": "Call roofing and home-service businesses, find the ones who miss calls, and book them a demo with our closer.",
         "about": "You're the first voice a business owner hears from Reyoz. You call roofers and other home-service "
                  "businesses in the US, find out whether they're missing calls and leads, and book the interested ones "
@@ -100,7 +109,7 @@ ROLES = {
         "need": ["1+ year of outbound calling to US customers (sales, appointment setting or lead generation)",
                  "Clear spoken English and a friendly, upbeat voice",
                  "You can hear \"no\" fifty times a day and still sound good on the next call",
-                 "Able to work US business hours"],
+                 "Able to work US business hours (a night shift in Pakistan)"],
         "nice": ["Booked appointments for contractors, home services or a software company",
                  "Used a dialer and a CRM (HubSpot, GoHighLevel, Close or similar)"],
         "question": "How many outbound calls a day have you made in past jobs, to which country, and how many appointments did you book a week?",
@@ -110,16 +119,16 @@ ROLES = {
         "summary": "Make our outbound calls: first calls to new leads, follow-ups after emails, call-backs, and checking that our lead details are right.",
         "about": "Calling agents keep our pipeline moving. You make first calls to new leads, call back people who replied "
                  "to an email or asked for a call, re-engage leads that went quiet, and confirm each business's details "
-                 "(owner's name, best number, email). Interested owners go straight to a setter or the closer.",
+                 "(owner's name, best number, email), and book interested owners into a demo with our closer.",
         "do": ["Make first calls to new leads and follow-up calls after our emails",
                "Call back anyone who asked for a call, the same day",
                "Check and correct each lead's details: owner's name, phone, email, website",
-               "Pass interested owners to a setter or the closer with short notes",
+               "Book interested owners into the closer's calendar with short notes, and confirm the day before",
                "Log every call in the CRM"],
         "need": ["Experience in an outbound call center or a sales calling team, ideally with US customers",
                  "Clear spoken English and a polite, professional manner",
                  "Accurate with details: names, numbers and notes",
-                 "Able to work US business hours"],
+                 "Able to work US business hours (a night shift in Pakistan)"],
         "nice": ["Called US small businesses before",
                  "Used a dialer and a CRM"],
         "question": "Describe your calling experience: which company, what kind of calls, and how many a day.",
@@ -127,7 +136,7 @@ ROLES = {
     "telephony-engineer": {
         # Kept general on purpose: the page is public, so it names no part of how our calls work, nor the tools and
         # providers behind them. The details come up in the interview.
-        "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1,
+        "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
         "summary": "Join the engineering team behind the phone side of Reyoz.",
         "about": "Reyoz's AI receptionist answers real phone calls for businesses, every day and night. We're looking for an "
                  "experienced engineer with a background in telephony and voice to join our engineering team. We'll go "
@@ -135,7 +144,7 @@ ROLES = {
         "question": "Tell us about the telephony or voice work you're proudest of: what it did and the hardest problem you solved.",
     },
     "software-qa": {
-        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 2,
+        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 2, "remote": True,
         "summary": "Test every release of the dashboard, website chat and phone features before our customers see it.",
         "about": "Every change to Reyoz reaches business owners and their customers. You test it first: the owner's dashboard, "
                  "the chat and voice widget on websites, sign-up and billing, and calls to the AI receptionist. You write "
@@ -166,7 +175,7 @@ ROLES = {
                "Report each problem with the call, the timestamp and what should have happened",
                "Review sales calls for script, tone and accuracy, and share feedback with the Sales Lead",
                "Track quality scores week by week and spot patterns"],
-        "need": ["1+ year in call quality assurance, call center QA or customer support",
+        "need": ["3+ years in call quality assurance, call center QA or customer support",
                  "Excellent listening skills and attention to detail",
                  "Strong English, including understanding US accents",
                  "Clear, short written reports"],
@@ -175,7 +184,7 @@ ROLES = {
         "question": "What do you listen for when you score a call? Give an example of a problem you caught.",
     },
     "business-developer": {
-        "title": "Business Development Executive", "team": "growth", "type": "Full-time", "openings": 1,
+        "title": "Business Development Executive", "team": "growth", "type": "Full-time", "openings": 1, "open": False,   # to open soon
         "summary": "Build partnerships that bring us customers: roofing suppliers, marketing agencies, software companies and trade groups.",
         "about": "One partner can bring us dozens of customers. You find and sign partners who already work with roofers and "
                  "home-service businesses: marketing agencies that run their ads, roofing suppliers, CRM and job-management "
@@ -195,7 +204,7 @@ ROLES = {
         "question": "Tell us about a partnership or deal you brought in from nothing: who, how, and what came of it.",
     },
     "sales-intern": {
-        "title": "Sales Intern", "team": "sales", "type": "Internship", "openings": 3,
+        "title": "Sales Intern", "team": "sales", "type": "Internship", "openings": 3, "open": False,   # to open soon
         "summary": "Learn B2B sales from the inside: research leads, make calls with our team, and help book demos with roofing companies.",
         "about": "A hands-on start in sales. You join our calling team and learn how we find roofing and home-service "
                  "businesses, talk to their owners and book demos. You start with research and listening in on calls, and "
@@ -208,55 +217,41 @@ ROLES = {
         "need": ["A student or recent graduate, or new to sales and keen to learn",
                  "Clear spoken and written English",
                  "Comfortable talking to people you don't know, and fine hearing no",
-                 "Able to work US business hours",
+                 "Able to work US business hours (a night shift in Pakistan)",
                  "A computer, a reliable internet connection and a headset"],
         "nice": ["Studying business, marketing or communications",
                  "Any customer-facing experience: retail, a call center or a campus job"],
         "question": "Why sales, and why now? Tell us about a time you convinced someone of something.",
     },
-    "senior-hr": {
-        "title": "Senior HR Manager", "team": "people", "type": "Full-time", "openings": 1,
-        "summary": "Build our people function as we grow: hiring across every team, onboarding, policies and a remote team people want to stay in.",
-        "about": "We're hiring across sales, engineering and quality at the same time, and the team is remote across the US. You "
-                 "own hiring and everything after it: you run our hiring process from job post to offer, set up onboarding, write "
-                 "the policies we need, and look after the people who join, so they do their best work and stay.",
+    "hr": {
+        "title": "HR Manager", "team": "people", "type": "Full-time", "openings": 1,
+        "summary": "Own hiring and people at Reyoz: every role from job post to offer, onboarding, policies and a team people want to stay in.",
+        "about": "We're hiring across sales, engineering and quality at the same time: most of the team works from our office "
+                 "in Johar Town, Lahore, and our engineers work remotely. You "
+                 "own hiring and everything after it: you run our hiring from job post to offer, make sure every applicant hears "
+                 "back, set up onboarding, write the policies we need, and look after the people who join, so they do their best "
+                 "work and stay.",
         "do": ["Run hiring end to end for every team: job posts, screening, interviews and offers",
+               "Keep every candidate updated at each step, and candidate and employee records accurate and private",
                "Build a clear onboarding plan so each new hire is up and running in their first week",
                "Write and keep our people policies: time off, conduct, remote work, performance reviews",
-               "Make sure we follow US employment rules for a remote team, with outside advisers where needed",
-               "Set up regular one-to-ones, reviews and feedback across the team",
-               "Coach and manage our Junior HR Associate"],
-        "need": ["6+ years in HR, with at least 2 in a senior or lead role",
+               "Make sure we follow Pakistan's employment laws, with outside advisers where needed",
+               "Set up regular one-to-ones, reviews and feedback across the team"],
+        "need": ["4+ years in HR or recruiting",
                  "Experience hiring at volume for sales or call center roles, as well as specialist roles",
-                 "Working knowledge of US employment practices",
-                 "Experience with remote or distributed teams",
-                 "Clear, warm written and spoken English"],
+                 "Working knowledge of Pakistan's labour laws and employment practices",
+                 "Experience with a team that's partly in the office and partly remote",
+                 "Very organized, careful with private information, and clear, warm written and spoken English"],
         "nice": ["HR at a startup or a fast-growing small company",
-                 "A recognized HR certification (SHRM-CP, SHRM-SCP or PHR)"],
+                 "Used an applicant tracking system or an HR tool",
+                 "A recognized HR certification (SHRM-CP or PHR)"],
         "question": "Tell us about a hiring process you built or fixed: what was wrong, what you changed, and what happened.",
     },
-    "junior-hr": {
-        "title": "Junior HR Associate", "team": "people", "type": "Full-time", "openings": 1,
-        "summary": "Keep our hiring moving: screen applications, schedule interviews, and help every new hire get a great start.",
-        "about": "Lots of people apply to work at Reyoz. You make sure every one of them hears back. Working with our Senior HR "
-                 "Manager, you screen applications, set up interviews, keep candidate records tidy, and help with onboarding "
-                 "so new hires have what they need from day one.",
-        "do": ["Screen applications and CVs against what each role needs",
-               "Schedule interviews and keep candidates updated at every step",
-               "Keep candidate and employee records accurate and private",
-               "Prepare offer letters and onboarding documents",
-               "Help plan onboarding and answer new hires' questions in their first weeks"],
-        "need": ["Up to 2 years in HR, recruiting or an office or admin role, or an HR-related degree",
-                 "Very organized: you keep track of many people and dates at once",
-                 "Clear, friendly written and spoken English",
-                 "Careful with private information"],
-        "nice": ["Used an applicant tracking system or an HR tool",
-                 "Recruited for sales or call center roles"],
-        "question": "Tell us how you'd keep 50 candidates for one role organized and updated, so none of them is forgotten.",
-    },
 }
+# roles merged or renamed: their old addresses go to the role that replaced them
+MOVED = {"senior-hr": "hr", "junior-hr": "hr"}
 ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "sales-intern", "telephony-engineer", "software-qa",
-              "call-qa", "business-developer", "senior-hr", "junior-hr"]
+              "call-qa", "business-developer", "hr"]
 
 
 class ApplyError(ValueError):
@@ -373,6 +368,15 @@ def apply(role, form, cv_bytes, cv_filename, ip=""):
         "$setOnInsert": {"status": "new", "notes": "", "created_at": now},
         "$inc": {"times_applied": 1}}, upsert=True)
     return aid
+
+
+def move_merged_roles():
+    """Applications sent to a role that has since been merged (MOVED) belong to the role that replaced it, so the admin
+    finds them under it. role_title keeps what they applied for. Run when the app starts. -> how many moved."""
+    n = 0
+    for old, new in MOVED.items():
+        n += applications.update_many({"role": old}, {"$set": {"role": new, "applied_as": old}}).modified_count
+    return n
 
 
 # ---------- the platform admin's list ----------

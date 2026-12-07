@@ -212,6 +212,8 @@ MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 def _move_cvs():
     from . import careers
     try:
+        if careers.move_merged_roles():
+            logging.getLogger(__name__).info("Moved applications from merged roles")
         n = careers.move_cvs_to_storage()
         if n:
             logging.getLogger(__name__).info("Moved %s CVs to file storage", n)

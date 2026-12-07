@@ -23,7 +23,6 @@ from .guides import _v, layout
 router = APIRouter()
 api = ApiRouter()
 e = html.escape
-LOCATION = "Remote (US)"
 
 _P = {   # small line icons (24x24, stroke)
     "bolt": "M13 2 4 14h7l-1 8 9-12h-7z",
@@ -96,6 +95,58 @@ CSS = """<style>
 .band{display:flex;justify-content:space-between;align-items:center;gap:20px;flex-wrap:wrap;padding:clamp(24px,3vw,36px);border-radius:20px;
  border:1px solid rgba(96,165,250,.3);background:radial-gradient(600px 200px at 0 0,rgba(59,130,246,.18),transparent),#0a1129}
 .band h2{margin:0 0 6px;color:#fff;font-size:22px}.band p{margin:0;color:var(--ink2)}
+/* /careers: the hero, its numbers in one divided row, the roles as a list by team beside a sticky team menu, the steps
+   as a timeline */
+.cr-top .cw{padding-bottom:0}
+.kick{margin:0 0 14px;font-size:15px;font-weight:600;color:#7fb0ff}
+.cr-top h1{font-size:clamp(38px,5vw,68px);max-width:980px;letter-spacing:-.04em}
+.cr-top .lede{max-width:720px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:clamp(36px,5vw,60px) 0 0;border-top:1px solid var(--line)}
+.kpis>div{padding:22px 24px 30px;border-left:1px solid var(--line)}.kpis>div:first-child{border-left:0;padding-left:0}
+.kpis dd{margin:0;font-size:clamp(26px,2.6vw,36px);font-weight:650;color:#fff;letter-spacing:-.02em;line-height:1.1}
+.kpis dt{order:2;font-size:14px;color:var(--mut);margin-top:6px}.kpis>div{display:flex;flex-direction:column}
+#roles{scroll-margin-top:70px}
+.roles-grid{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(28px,4vw,64px);align-items:start}
+.tnav .in{position:sticky;top:96px;display:grid;gap:2px}
+.tnav a{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-radius:10px;color:var(--ink2);
+ text-decoration:none;font-size:15px;font-weight:500}
+.tnav a span{font-size:13px;color:var(--mut);font-variant-numeric:tabular-nums}
+.tnav a:hover{background:rgba(255,255,255,.04);color:#fff}
+.tnav a[aria-current="true"]{background:rgba(59,130,246,.12);color:#fff}.tnav a[aria-current="true"] span{color:#93c5fd}
+.tsec{scroll-margin-top:96px}.tsec+.tsec{margin-top:clamp(32px,4vw,48px)}
+.th{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 12px;margin:0 0 14px}
+.th h3{margin:0;font-size:20px;color:#fff;font-weight:600;letter-spacing:-.01em}.th>span{font-size:14px;color:var(--mut)}
+.th p{flex-basis:100%;margin:0;font-size:15px;color:var(--ink2)}
+.jlist{border:1px solid var(--line);border-radius:18px;overflow:hidden;background:rgba(255,255,255,.015)}
+.jr{display:grid;grid-template-columns:minmax(0,1fr) auto 34px;gap:12px 28px;align-items:center;padding:22px 26px;
+ border-top:1px solid var(--line);color:inherit;text-decoration:none;transition:background .15s}
+.jr:first-child{border-top:0}
+.jr:hover{background:rgba(59,130,246,.07)}
+.jr-main b{display:block;color:#fff;font-size:17.5px;font-weight:600;line-height:1.35}
+.jr-main>span{display:block;margin-top:4px;font-size:15px;line-height:1.55;color:var(--ink2)}
+.jr-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.jr-meta span{font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
+.jr-meta .hi{border-color:rgba(74,222,128,.4);color:#86efac;background:rgba(74,222,128,.06)}
+.jr-go{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);color:var(--ink2);
+ transition:background .15s,color .15s,border-color .15s,transform .15s}
+.jr:hover .jr-go{background:#2563eb;border-color:#2563eb;color:#fff;transform:translateX(2px)}
+/* why work here and how we hire: no boxes */
+.why .wc{padding:24px 0 0;border:0;border-top:1px solid var(--line2);border-radius:0;background:none}
+.flow:not(.next) li{position:relative;padding:0 18px 0 0;border:0;border-radius:0;background:none}
+.flow:not(.next) li::before{position:relative;z-index:1;width:36px;height:36px;margin-bottom:18px;background:#0a1129;border:1px solid rgba(96,165,250,.5);color:#93c5fd}
+.flow:not(.next) li::after{content:"";position:absolute;left:44px;right:8px;top:18px;height:1px;background:linear-gradient(90deg,rgba(96,165,250,.45),rgba(96,165,250,.08))}
+.flow:not(.next) li:last-child::after{display:none}
+@media (max-width:1080px){.flow:not(.next){grid-template-columns:1fr;gap:0}
+ .flow:not(.next) li{display:grid;grid-template-columns:36px minmax(0,1fr);column-gap:18px;padding:0 0 24px}
+ .flow:not(.next) li::before{grid-row:1/span 2;margin:0}
+ .flow:not(.next) li::after{left:18px;right:auto;top:40px;bottom:4px;width:1px;height:auto;background:rgba(96,165,250,.3)}
+ .flow:not(.next) li b{margin-top:6px}}
+@media (max-width:980px){.roles-grid{grid-template-columns:minmax(0,1fr);gap:20px}.tnav{min-width:0}
+ .tnav .in{position:static;display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+ .tnav a{flex:none;border:1px solid var(--line2);border-radius:999px;padding:7px 14px;font-size:14px}
+ .jr{grid-template-columns:minmax(0,1fr) 34px}.jr-meta{grid-row:2;justify-content:flex-start}.jr-go{grid-row:1/span 2}}
+@media (max-width:720px){.kpis{grid-template-columns:1fr 1fr}.kpis>div:nth-child(3){border-left:0;padding-left:0}
+ .kpis>div:nth-child(n+3){border-top:1px solid var(--line)}.jr{padding:18px}.jr-go{display:none}.jr{grid-template-columns:1fr}}
 /* a role */
 .rbody{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:clamp(28px,4vw,48px);align-items:start;padding-top:clamp(32px,4vw,56px);padding-bottom:clamp(56px,7vw,96px)}
 .stackc{display:grid;gap:20px;min-width:0}
@@ -140,6 +191,22 @@ CSS = """<style>
 .fl select{-webkit-appearance:none;appearance:none;padding-right:44px;cursor:pointer;color-scheme:dark;text-overflow:ellipsis}
 .fl select option{background:#0a1129;color:#eef2fb}
 .fl select:has(option[value=""]:checked){color:var(--mut)}
+/* with the script (careers.js): our own button and list in place of the browser's */
+.selw.js select{position:absolute;inset:0;opacity:0;pointer-events:none}
+.sel-btn{display:block;width:100%;height:52px;text-align:left;font:inherit;font-size:15.5px;color:var(--ink);background:#060b1d;
+ border:1px solid var(--line2);border-radius:11px;padding:0 44px 0 14px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+ transition:border-color .15s}
+.sel-btn:hover{border-color:rgba(255,255,255,.24)}.sel-btn:focus-visible,.sel-btn[aria-expanded="true"]{outline:2px solid #3b82f6;outline-offset:1px;border-color:transparent}
+.sel-btn.ph{color:var(--mut)}.sel-btn.bad{border-color:rgba(248,113,113,.7)}
+.sel-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:30;margin:0;padding:6px;list-style:none;max-height:300px;overflow-y:auto;
+ background:#0b1230;border:1px solid var(--line2);border-radius:12px;box-shadow:0 24px 48px -16px rgba(0,0,0,.7)}
+.sel-list.up{top:auto;bottom:calc(100% + 6px)}
+.sel-list li{position:relative;margin:0;padding:10px 36px 10px 12px;border-radius:8px;font-size:15px;line-height:1.4;color:var(--ink);cursor:pointer}
+.sel-list li.none{color:var(--mut)}
+.sel-list li.act{background:rgba(59,130,246,.16)}
+.sel-list li[aria-selected="true"]{color:#fff;font-weight:600}
+.sel-list li[aria-selected="true"]::after{content:"";position:absolute;right:14px;top:50%;width:5px;height:10px;margin-top:-7px;
+ border-right:2px solid #60a5fa;border-bottom:2px solid #60a5fa;transform:rotate(45deg)}
 .money{display:grid;grid-template-columns:minmax(128px,32%) minmax(0,1fr);gap:8px}.money select{padding-right:36px}.money .selw::after{right:15px}
 .fl textarea{min-height:124px;resize:vertical;line-height:1.55}
 .fl input:focus,.fl select:focus,.fl textarea:focus{outline:2px solid #3b82f6;outline-offset:1px;border-color:transparent}
@@ -175,8 +242,15 @@ body{min-height:100vh;display:flex;flex-direction:column}body>main{flex:1 0 auto
 
 WHY = [("bolt", "Real ownership", "A small team means your work ships and your ideas get used. No layers between you and the people who decide."),
        ("heart", "A product owners need", "Every missed call is a lost job for a roofer. You'll help local businesses answer every one of them."),
-       ("home", "Remote, in the US", "Work from home anywhere in the US. Calling and sales roles work US business hours."),
+       ("home", "An office in Lahore", "Most roles work from our office in Johar Town, Lahore; engineering roles are remote, "
+        "from anywhere. Calling and sales roles work US business hours."),
        ("clock", "Quick, clear hiring", "We read every application and reply within a week. You'll know the pay and hours before you say yes.")]
+
+TEAM_LINE = {"sales": "Find the owners who miss calls, and show them what Reyoz does.",
+             "engineering": "Build the product that answers the phone.",
+             "quality": "Make sure every release, and every call, is right.",
+             "growth": "Partnerships that bring us customers.",
+             "people": "Hire well, and look after the people who join."}
 
 HOW = [("Apply", "Send the form with your CV. It takes about five minutes."),
        ("We read it", "If your experience fits, we contact you by email or phone within a week."),
@@ -191,7 +265,7 @@ def _openings(r):
 
 
 def _chips(r, team=True):
-    out = [r["type"], LOCATION] + ([C.TEAMS[r["team"]]] if team else [])
+    out = [r["type"], C.where(r)] + ([C.TEAMS[r["team"]]] if team else [])
     html_ = "".join(f'<span class="chip">{e(x)}</span>' for x in out)
     if _openings(r):
         html_ += f'<span class="chip hi">{e(_openings(r))}</span>'
@@ -218,30 +292,35 @@ def careers_index():
     slugs = C.open_roles()
     teams = [(t, label, [s for s in slugs if C.ROLES[s]["team"] == t]) for t, label in C.TEAMS.items()]
     teams = [x for x in teams if x[2]]
-    pills = "".join(f'<a class="pill" href="#team-{t}">{e(label)}<span>{len(ss)}</span></a>' for t, label, ss in teams)
+    tnav = (f'<a href="#roles" aria-current="true">All roles<span>{len(slugs)}</span></a>'
+            + "".join(f'<a href="#team-{t}">{e(label)}<span>{len(ss)}</span></a>' for t, label, ss in teams))
+
+    def row(s):
+        r = C.ROLES[s]
+        meta = f'<span>{e(r["type"])}</span><span>{e(C.where(r))}</span>' + (f'<span class="hi">{e(_openings(r))}</span>' if _openings(r) else "")
+        return (f'<a class="jr" href="/careers/{s}"><span class="jr-main"><b>{e(r["title"])}</b><span>{e(r["summary"])}</span></span>'
+                f'<span class="jr-meta">{meta}</span><span class="jr-go" aria-hidden="true">{_ic("arrow", 16)}</span></a>')
     groups = "".join(
-        f'<div class="team" id="team-{t}"><h3>{e(label)}</h3><div class="grid2">' + "".join(
-            f'<a class="rc" href="/careers/{s}"><b>{e(C.ROLES[s]["title"])}</b><p>{e(C.ROLES[s]["summary"])}</p>'
-            f'<div class="foot">{_chips(C.ROLES[s], team=False)}<span class="go">View role {_ic("arrow", 15)}</span></div></a>'
-            for s in ss) + "</div></div>" for t, label, ss in teams)
+        f'<section class="tsec" id="team-{t}" aria-labelledby="th-{t}"><div class="th"><h3 id="th-{t}">{e(label)}</h3>'
+        f'<span>{len(ss)} {"role" if len(ss) == 1 else "roles"}</span>{f"<p>{e(TEAM_LINE[t])}</p>" if t in TEAM_LINE else ""}</div>'
+        f'<div class="jlist">{"".join(row(x) for x in ss)}</div></section>' for t, label, ss in teams)
     roles = groups or "<p>We don't have open roles right now. Check back soon.</p>"
-    stats = [(str(len(slugs)), "open roles"), (str(len(teams)), "teams hiring"), ("Remote", "anywhere in the US"), ("1 week", "to hear back")]
+    stats = [(str(len(slugs)), "open roles"), (str(len(teams)), "teams hiring"), (C.OFFICE["city"], f"office in {C.OFFICE['area']}"), ("1 week", "to hear back")]
     why = "".join(f'<div class="wc"><span class="ibox">{_ic(i, 19)}</span><b>{e(t)}</b><p>{e(d)}</p></div>' for i, t, d in WHY)
     body = f"""{CSS}
-<section class="cr-hero"><div class="cw">
+<section class="cr-hero cr-top"><div class="cw">
 {_crumbs([("Home", "/"), ("Careers", "/careers")])}
-<div class="hero-grid"><div>
-<h1>Work at {e(v['brand'])}</h1>
+<p class="kick">Careers at {e(v['brand'])}</p>
+<h1>Help local businesses answer every call.</h1>
 <p class="lede">{e(v['brand'])} is an AI receptionist for roofers and other home-service businesses. It answers their calls and
-website chats day and night, quotes from their own prices and books the job. We're a small remote team growing fast, and we're
+website chats day and night, quotes from their own prices and books the job. We're a small team in Lahore, growing fast, and we're
 hiring people who like to own their work.</p>
 <div class="acts"><a class="btn primary" href="#roles">See open roles</a><a class="btn ghost" href="/">What we build</a></div>
-</div>
-<div class="stats">{"".join(f'<div class="stat"><b>{e(a)}</b><span>{e(b)}</span></div>' for a, b in stats)}</div>
-</div></div></section>
-<section class="blk" id="roles" style="scroll-margin-top:70px"><div class="cw">
-<div class="sh"><div><h2>Open roles</h2><p>Remote, in the US. Pick a role to see the details and apply.</p></div><div class="pills">{pills}</div></div>
-{roles}
+<dl class="kpis">{"".join(f'<div><dt>{e(b)}</dt><dd>{e(a)}</dd></div>' for a, b in stats)}</dl>
+</div></section>
+<section class="blk" id="roles"><div class="cw">
+<div class="sh"><div><h2>Open roles</h2><p>On-site at our office in Johar Town, Lahore; engineering roles are remote. Pick a role to see the details and apply.</p></div></div>
+<div class="roles-grid"><nav class="tnav" aria-label="Teams"><div class="in">{tnav}</div></nav><div class="tlist">{roles}</div></div>
 </div></section>
 <section class="blk"><div class="cw">
 <div class="sh"><div><h2>Why work here</h2></div></div>
@@ -258,7 +337,8 @@ hiring people who like to own their work.</p>
 {SCRIPT}"""
     return layout("/careers", f"Careers at {v['brand']}: open roles",
                   f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, sales "
-                  "internships, telephony engineering, software QA, call quality, business development and HR. Remote, US.",
+                  "telephony engineering, software QA, call quality, business development and HR. On-site in Lahore, Pakistan; "
+                  "engineering roles remote.",
                   "Careers", f"Work at {v['brand']}", None, body, [("Home", "/"), ("Careers", "/careers")], updated=C.UPDATED,
                   plain=True, home_nav=True)
 
@@ -311,8 +391,8 @@ def _form(slug, r, vals=None, error=None):
 <fieldset class="fs"><legend><i>1</i>About you</legend><div class="fg">
 {_field("name", "Full name", f.get("name"), attrs=' autocomplete="name" maxlength="100"')}
 {_field("email", "Email", f.get("email"), "email", attrs=' autocomplete="email" maxlength="200"')}
-{_field("phone", "Phone", f.get("phone"), "tel", attrs=' autocomplete="tel" maxlength="40" placeholder="(303) 555-0100"')}
-{_field("location", "City and state", f.get("location"), attrs=' autocomplete="address-level2" maxlength="100" placeholder="Denver, CO"')}
+{_field("phone", "Phone", f.get("phone"), "tel", attrs=' autocomplete="tel" maxlength="40" placeholder="+92 300 1234567"')}
+{_field("location", "City and country", f.get("location"), attrs=' autocomplete="address-level2" maxlength="100" placeholder="Lahore, Pakistan"')}
 {_field("linkedin", "LinkedIn profile", f.get("linkedin"), "url", required=False, attrs=' maxlength="300" placeholder="https://www.linkedin.com/in/your-name"')}
 {_pay(f)}
 </div></fieldset>
@@ -350,9 +430,14 @@ def _job_ld(slug, r, v):
           "directApply": True, "url": f"{v['app']}/careers/{slug}"}
     if r.get("openings"):
         ld["totalJobOpenings"] = r["openings"]
-    if C.APPLICANT_COUNTRIES:   # Google lists remote jobs only with the countries applicants may live in
+    o = C.OFFICE   # on-site roles are there; a remote role names it too, since Google needs a place or a country
+    ld["jobLocation"] = {"@type": "Place", "address": {"@type": "PostalAddress", "streetAddress": o["area"],
+                                                       "addressLocality": o["city"], "addressRegion": o["region"],
+                                                       "addressCountry": o["country"]}}
+    if r.get("remote"):
         ld["jobLocationType"] = "TELECOMMUTE"
-        ld["applicantLocationRequirements"] = [{"@type": "Country", "name": c} for c in C.APPLICANT_COUNTRIES]
+        if C.APPLICANT_COUNTRIES:
+            ld["applicantLocationRequirements"] = [{"@type": "Country", "name": c} for c in C.APPLICANT_COUNTRIES]
     return ld
 
 
@@ -368,7 +453,7 @@ def _role_page(slug, vals=None, error=None, status=200):
     ul = lambda xs, cls="ck": f'<ul class="{cls}">' + "".join(f"<li>{e(x)}</li>" for x in xs) + "</ul>"   # noqa: E731
     d = C.UPDATED
     facts = "".join(f"<div><span>{e(k)}</span><b>{e(val)}</b></div>" for k, val in
-                    [("Team", C.TEAMS[r["team"]]), ("Type", r["type"]), ("Location", LOCATION)]
+                    [("Team", C.TEAMS[r["team"]]), ("Type", r["type"]), ("Location", C.where(r, long=True))]
                     + ([("Openings", str(r["openings"]))] if r.get("openings") else [])
                     + [("Posted", f"{d.strftime('%b')} {d.day}, {d.year}")])
     others = [s for s in C.open_roles() if s != slug][:5]
@@ -399,8 +484,8 @@ def _role_page(slug, vals=None, error=None, status=200):
 <aside class="rside" aria-label="About this role"><div class="in">{side}</div></aside></div>
 {SCRIPT}"""
     # a form sent back with a mistake (422) is noindex: the role's own address is the one that's indexed
-    return layout(f"/careers/{slug}", f"{r['title']} (Remote) | Careers at {v['brand']}",
-                  f"{r['summary']} {r['type']}, remote in the US. Apply online at {v['brand']}.",
+    return layout(f"/careers/{slug}", f"{r['title']} ({C.where(r)}) | Careers at {v['brand']}",
+                  f"{r['summary']} {r['type']}, {C.where(r, long=True).lower()}. Apply online at {v['brand']}.",
                   f"Careers · {C.TEAMS[r['team']]}", r["title"], None, body,
                   [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")], [_job_ld(slug, r, v)],
                   updated=C.UPDATED, status=status, plain=True, home_nav=True)
@@ -408,6 +493,8 @@ def _role_page(slug, vals=None, error=None, status=200):
 
 @router.get("/careers/{slug}", response_class=HTMLResponse, include_in_schema=False)
 def role(slug: str):
+    if slug in C.MOVED:                              # a merged or renamed role: its old address still works
+        return RedirectResponse(f"/careers/{C.MOVED[slug]}", status_code=301)
     return _role_page(slug)
 
 
