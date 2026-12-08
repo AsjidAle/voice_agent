@@ -80,15 +80,38 @@ ok(r_faq.status_code == 200 and "FAQPage" in faq_types and len(faq_ld.get("mainE
    f"/faq renders 200 with FAQPage JSON-LD ({len(faq_ld.get('mainEntity') or [])} questions)")
 
 r_map = client.get("/sitemap.xml")
-ok(r_map.status_code == 200 and "/faq</loc>" in r_map.text and "/blog/best-ai-receptionist-small-business</loc>" in r_map.text,
-   "sitemap.xml includes /faq and new blog URLs")
+ok(r_map.status_code == 200 and "/faq</loc>" in r_map.text and "/blog/best-ai-receptionist-small-business</loc>" in r_map.text
+   and "/blog/roofing-answering-service-vs-ai-receptionist</loc>" in r_map.text,
+   "sitemap.xml includes /faq and new roofing blog URLs")
 
-# 4. AI crawler Markdown feeds (/llms.txt and /llms-full.txt)
+# 4. AI crawler Markdown feeds (/llms.txt and /llms-full.txt) + robots.txt + <head> alternate links
 r_llms = client.get("/llms.txt")
 r_llms_full = client.get("/llms-full.txt")
-ok(r_llms.status_code == 200 and "/faq" in r_llms.text and "<a " not in r_llms.text and "<p>" not in r_llms.text,
+ok(r_llms.status_code == 200 and "/faq" in r_llms.text and "/llms-full.txt" in r_llms.text
+   and "<a " not in r_llms.text and "<p>" not in r_llms.text,
    "/llms.txt serves clean Markdown directory for AI crawlers without stray HTML tags")
-ok(r_llms_full.status_code == 200 and "**Q:" in r_llms_full.text and "best-ai-receptionist-small-business" in r_llms_full.text,
-   "/llms-full.txt serves complete structured Q&A Markdown corpus for AI crawlers")
+ok(r_llms_full.status_code == 200 and "**Q:" in r_llms_full.text and "roofing-answering-service-vs-ai-receptionist" in r_llms_full.text,
+   "/llms-full.txt serves complete structured Q&A Markdown corpus including roofing guides")
+
+r_rob = client.get("/robots.txt")
+ok(r_rob.status_code == 200 and "OAI-SearchBot" in r_rob.text and "PerplexityBot" in r_rob.text
+   and "ClaudeBot" in r_rob.text and "LLMs-Txt:" in r_rob.text and "Disallow: /dashboard" in r_rob.text,
+   "/robots.txt advertises AI search crawlers and llms.txt while keeping private routes disallowed")
+
+# 5. Entity disambiguation, WebPage/Service @id links, and <link rel="alternate" href="/llms.txt">
+r_home = client.get("/")
+home_ld = extract_ld(r_home.text)
+home_org = next((b for b in home_ld if b.get("@type") == "Organization"), {})
+home_wp = next((b for b in home_ld if b.get("@type") == "WebPage"), {})
+home_app = next((b for b in home_ld if b.get("@type") == "SoftwareApplication"), {})
+r_roof = client.get("/ai-receptionist-for-roofers")
+roof_svc = next((b for b in extract_ld(r_roof.text) if b.get("@type") == "Service"), {})
+alt_ok = all('href="/llms.txt"' in client.get(p).text for p in ("/", "/about", "/faq", "/ai-receptionist-for-roofers", "/legal"))
+ok(r_home.status_code == 200 and bool(home_org.get("disambiguatingDescription"))
+   and (home_wp.get("mainEntity") or {}).get("@id", "").endswith("/#organization")
+   and (home_app.get("brand") or {}).get("@id", "").endswith("/#organization")
+   and (roof_svc.get("provider") or {}).get("@id", "").endswith("/#organization")
+   and alt_ok,
+   "Home, roofing service, and legal pages link unified #organization @id, disambiguatingDescription, and llms.txt")
 
 db._client.drop_database("va_test_seo_geo")

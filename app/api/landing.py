@@ -1807,6 +1807,10 @@ def organization_ld():
             **({"legalName": config.LEGAL_ENTITY} if config.LEGAL_ENTITY != brand else {}),
             "url": site + "/", "logo": {"@type": "ImageObject", "url": f"{app}/site/reyoz-mark-512.png", "width": 512, "height": 512},
             "image": f"{app}/site/og.png", "description": config.BRAND_DEFINITION,
+            "disambiguatingDescription": (f"{brand} ({site.split('//', 1)[-1]}) is an AI receptionist and 24/7 answering service "
+                                          "software platform for roofing companies and home service businesses—distinct from any "
+                                          "esports player or gaming content creator."),
+            "mainEntityOfPage": f"{site}/about",
             "slogan": "You're with a customer. We'll answer the phone.", "foundingDate": "2026",
             "knowsAbout": ["AI receptionist", "Answering service for roofers", "Roofing lead capture", "Call answering for contractors",
                            "Website chat for home service businesses", "Appointment booking"],
@@ -1829,16 +1833,28 @@ def _render_home(currency, snap):
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
     # One Organization (the brand) that the site and the product point to by @id: this, with the logo and sameAs links to
     # the brand's other pages, is what lets Google tie a search for the name to this site (and show its name and logo).
-    org_id, site_id = f"{site}/#organization", f"{site}/#website"
+    org_id, site_id, prod_id = f"{site}/#organization", f"{site}/#website", f"{site}/#product"
     ld = [
         organization_ld(),
         {"@context": "https://schema.org", "@type": "WebSite", "@id": site_id, "name": brand,
          "alternateName": [f"{brand} AI receptionist", site.split("//", 1)[-1]], "url": site + "/",
          "publisher": {"@id": org_id}},
-        {"@context": "https://schema.org", "@type": "SoftwareApplication", "@id": f"{site}/#product", "name": brand,
+        {"@context": "https://schema.org", "@type": "WebPage", "@id": f"{site}/#webpage", "url": app + "/",
+         "name": title, "description": config.BRAND_DEFINITION, "isPartOf": {"@id": site_id},
+         "mainEntity": {"@id": org_id}, "about": {"@id": prod_id},
+         "primaryImageOfPage": {"@type": "ImageObject", "url": f"{app}/site/og.png"}, "inLanguage": "en-US"},
+        {"@context": "https://schema.org", "@type": "SoftwareApplication", "@id": prod_id, "name": brand,
          "alternateName": f"{brand} AI receptionist", "applicationCategory": "BusinessApplication",
          "applicationSubCategory": "AI receptionist", "operatingSystem": "Web", "description": config.BRAND_DEFINITION,
-         "url": app + "/", "publisher": {"@id": org_id}, "audience": AUDIENCE_LD,
+         "url": app + "/", "brand": {"@id": org_id}, "publisher": {"@id": org_id}, "audience": AUDIENCE_LD,
+         "mainEntityOfPage": f"{site}/about",
+         "featureList": [
+             "24/7 phone call, website chat and browser voice answering",
+             "Quotes from owner-approved roofing and trade price ranges",
+             "Service-area ZIP code and postcode qualification",
+             "Active leak and storm-damage emergency transfer with call whisper",
+             "Direct roof inspection booking into Google Calendar",
+         ],
          **({"offers": offers} if offers else {})},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]},
@@ -1889,6 +1905,8 @@ def _render_home(currency, snap):
 <title>{e(title)}</title>
 <meta name="description" content="{e(desc)}">
 <link rel="canonical" href="{e(app)}/">
+<link rel="alternate" type="text/markdown" title="{e(brand)} AI crawler guide (llms.txt)" href="/llms.txt">
+<link rel="alternate" type="text/markdown" title="{e(brand)} full FAQ and guides (llms-full.txt)" href="/llms-full.txt">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{e(brand)}">
@@ -1949,8 +1967,8 @@ def _render_home(currency, snap):
 
 <section id="features" class="sec" aria-labelledby="features-h"><div class="wrap">
   <div class="shead">
-    <p class="kicker">What it does</p>
-    <h2 id="features-h">Like a receptionist who knows your price list.</h2>
+    <p class="kicker">What {e(brand)} does</p>
+    <h2 id="features-h">{e(brand)}: an AI receptionist that knows your roofing price list.</h2>
     <p class="sub">Point it at your website, check what it says, and it starts taking inquiries for you. You stay in charge of every answer.</p>
   </div>
   <div class="fx">
@@ -2075,11 +2093,12 @@ def _render_home(currency, snap):
 
 <section id="cases" class="sec" aria-labelledby="cases-h"><div class="wrap">
   <div class="shead">
-    <div><p class="kicker">Example calls</p><h2 id="cases-h">Handles the calls you actually get.</h2></div>
+    <div><p class="kicker">Example roofing calls</p><h2 id="cases-h">Handles the roofing calls you actually get.</h2></div>
     <div><p class="sub">It's set up for the work you do. For a roofer, that means knowing a slipped tile from a burst downpipe, and which one can wait. These are illustrations for {sample}, a made-up roofing business{"." if site_key else "; try the live demo to see real replies."}</p></div>
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
+  <p class="trades">Roofing guides: <a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a> · <a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a> · <a href="/blog/roofing-answering-service-vs-ai-receptionist">Roofing answering service vs AI</a> · <a href="/blog/hail-damage-roof-calls">Hail damage calls</a> · <a href="/blog/roof-leak-call-script">Roof leak call script</a> · <a href="/blog/google-local-services-ads-roofers">Local Services Ads</a></p>
 </div></section>
 
 <section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
@@ -2190,8 +2209,8 @@ def _render_home(currency, snap):
 
 <section id="faq" class="sec" aria-labelledby="faq-h"><div class="wrap faq-grid">
   <div class="faq-side"><p class="kicker">FAQ</p>
-    <h2 id="faq-h">Questions we get asked.</h2>
-    <p class="sub">The short answers. If yours isn't here, ask it.</p>
+    <h2 id="faq-h">{e(brand)} AI receptionist: questions we get asked.</h2>
+    <p class="sub">The short answers about {e(brand)}. <a href="/faq">See all FAQs</a>, or ask it yourself.</p>
     <div class="faq-ask">
       <span class="fa-ic">{_icon('chat', 18)}</span>
       <b>Ask the assistant itself</b>
@@ -2218,9 +2237,9 @@ def _render_home(currency, snap):
   <div class="wrap">
     <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
       <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span><span>{e(brand)} is operated by {e(config.LEGAL_OPERATOR)}.</span></div>
-    <nav aria-label="Footer"><a href="/about">About</a><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="#faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="/careers">Careers</a><a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
+    <nav aria-label="Footer"><a href="/about">About</a><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="/careers">Careers</a><a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>
-  <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}</div>
+  <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}<a href="/llms.txt">llms.txt</a></div>
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>
     <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation</a><a href="/legal/refunds">Refund Policy</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
 </footer>

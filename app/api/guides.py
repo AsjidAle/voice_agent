@@ -177,7 +177,10 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
     home_nav: the home page's header (landing.site_nav) in place of this one."""
     v = _v()
     url = f"{v['app']}{path}"
-    head_index = (f'<link rel="canonical" href="{e(url)}">\n<meta name="robots" content="index, follow, max-image-preview:large">'
+    head_index = (f'<link rel="canonical" href="{e(url)}">\n'
+                  f'<link rel="alternate" type="text/markdown" title="{e(v["brand"])} AI crawler guide (llms.txt)" href="/llms.txt">\n'
+                  f'<link rel="alternate" type="text/markdown" title="{e(v["brand"])} full FAQ and guides (llms-full.txt)" href="/llms-full.txt">\n'
+                  '<meta name="robots" content="index, follow, max-image-preview:large">'
                   if status == 200 and index else '<meta name="robots" content="noindex">')
     full = title if v["brand"] in title else f"{title} | {v['brand']}"
     ld = [{"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
@@ -229,7 +232,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {(updated or sc.HOME_UPDATED).year} {e(v['entity'])}. All rights reserved.</span></div>
 <nav aria-label="Footer"><a href="/about">About</a>{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
-<div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
+<div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/llms.txt">llms.txt</a><a href="/legal">Legal</a></div>
 </footer>
 {'<script src="/site/nav.js" defer></script>' if home_nav else ""}
 {site_widget()}
@@ -387,7 +390,8 @@ def industry(slug: str):
     ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
         {"@type": "Question", "name": _body(q, v), "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
           {"@context": "https://schema.org", "@type": "Service", "name": p["title"], "serviceType": "AI receptionist",
-           "provider": {"@type": "Organization", "name": v["brand"], "url": v["site"]}, "areaServed": ["GB", "US"],
+           "provider": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},
+           "audience": {"@type": "BusinessAudience", "audienceType": _t(p["kicker"], v)}, "areaServed": ["GB", "US"],
            "description": _t(p["description"], v), "url": f"{v['app']}/ai-receptionist-for-{slug}"}]
     suffix = " · 24/7 answering" if len(p["title"]) <= 36 else ""     # long names: keep the tab title short enough to show in full
     return layout(f"/ai-receptionist-for-{slug}", f"{p['title']}{suffix} | {v['brand']}",
@@ -480,7 +484,8 @@ to outside AI companies or used to train other models. Calls are recorded and ca
 <ul><li><a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a></li>
 <li><a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a></li>
 <li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li>
-<li><a href="/faq">Frequently asked questions</a></li></ul>
+<li><a href="/faq">Frequently asked questions</a></li>
+<li><a href="/llms.txt">Structured summary for AI crawlers (llms.txt)</a> · <a href="/llms-full.txt">Complete FAQ &amp; guide index (llms-full.txt)</a></li></ul>
 """
     body = _reading(inner, v) + _cta(v)
     org = organization_ld()

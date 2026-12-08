@@ -22,7 +22,10 @@ HOME_UPDATED = date(2026, 12, 8)
 
 INDUSTRIES = {
     "roofers": {
-        "name": "Roofers", "updated": date(2026, 12, 8), "guides": ['blog/how-roofers-get-more-leads', 'blog/hail-damage-roof-calls', 'blog/google-local-services-ads-roofers', 'blog/answering-service-for-roofers', 'blog/roof-leak-call-script',
+        "name": "Roofers", "updated": date(2026, 12, 8), "guides": ['blog/how-roofers-get-more-leads', 'blog/roofing-answering-service-vs-ai-receptionist',
+                                                       'blog/emergency-roof-tarp-leak-dispatch-workflow', 'blog/commercial-vs-residential-roofing-phone-intake',
+                                                       'blog/hail-damage-roof-calls', 'blog/google-local-services-ads-roofers', 'blog/roofing-seo-local-search',
+                                                       'blog/roof-repair-or-replace-conversation', 'blog/gutter-company-calls', 'blog/answering-service-for-roofers', 'blog/roof-leak-call-script',
                                                        'blog/storm-season-playbook-roofers', 'blog/roofing-price-questions',
                                                        'blog/google-business-profile-for-roofers', 'blog/get-more-roofing-reviews',
                                                        'blog/roofing-website-that-gets-calls', 'blog/qualify-roofing-leads-on-the-phone'],
@@ -1020,11 +1023,13 @@ a way to book without waiting for the morning.</li>
 <li>Add real photos of your jobs regularly: before and after, crews at work, your vans.</li>
 <li>Answer every review, good and bad, briefly and politely.</li>
 <li>Keep your hours and phone number accurate, and make sure that number is always answered.</li></ul>
-<p>Step by step: <a href="/blog/google-business-profile-for-roofers">Google Business Profile for roofers</a>.</p>
+<p>Step by step: <a href="/blog/google-business-profile-for-roofers">Google Business Profile for roofers</a>, then the rest
+of <a href="/blog/roofing-seo-local-search">local SEO for roofers</a>.</p>
 <h2>3. Ask every customer for a review</h2>
 <p>Reviews are what homeowners read before they call. Ask every customer on the day the job is finished, while they're pleased,
 and send a direct link so it takes them thirty seconds (asking only the ones you expect to be positive is against Google's rules).
-See <a href="/blog/get-more-roofing-reviews">how roofers get more Google reviews</a>. Mentioning the town and the job ("new roof in Littleton") helps the next customer from that
+See <a href="/blog/get-more-roofing-reviews">how roofers get more Google reviews</a>, and turn happy customers into
+<a href="/blog/roofing-referral-program">a steady source of referrals</a>. Mentioning the town and the job ("new roof in Littleton") helps the next customer from that
 area.</p>
 <h2>4. Build a website that answers questions</h2>
 <ul><li>A page for each main service: roof repairs, replacements, flat roofs, gutters, chimneys.</li>
@@ -1785,8 +1790,8 @@ the lead urgent and forwards the call straight to your on-call phone.</p>
 <p>Running one tool for missed phone calls and a different widget for website chat doubles the work every time your hours or prices
 change. Update a price or service area once in {brand} and both phone callers and web visitors hear the exact same answer.</p>
 <h2>4. Test booking into your real calendar</h2>
-<p>Check that it connects directly to Google Calendar or your calendar feed (iCal), respects buffer notice hours and time-off
-blocks, and only offers open slots rather than emailing back and forth.</p>
+<p>Check that it books directly into Google Calendar (or checks busy times from your Outlook or Apple calendar address),
+respects buffer notice hours and time-off blocks, and only offers open slots rather than emailing back and forth.</p>
 <h2>5. Check data privacy and cancellation terms</h2>
 <ul><li>Can you test your real website and price book free before paying?</li>
 <li>Are customer conversations kept isolated and excluded from training outside AI models?</li>
@@ -1798,7 +1803,7 @@ blocks, and only offers open slots rather than emailing back and forth.</p>
             ("Can a small business use both website chat and phone answering in one tool?",
              "Yes. Every {brand} setup shares one knowledge base, calendar and lead inbox across phone calls, browser voice calls and your website chat widget."),
             ("How do I know it won't take a booking when we're away?",
-             "Connect your Google Calendar or iCal feed and set office hours, notice time and time-off dates in the dashboard; slots that overlap existing events or blocked days are never offered."),
+             "Connect Google Calendar (or link your Outlook or Apple calendar address to avoid clashes) and set office hours, notice time and time-off dates in the dashboard; slots that overlap existing events or blocked days are never offered."),
             ("Do I need technical skills to set it up?",
              "No. Paste your website URL to draft your profile and answers, edit anything in plain English, and copy one script tag onto WordPress, Wix, Squarespace, Shopify or any custom site."),
         ],
@@ -1888,7 +1893,7 @@ commercial scaffolding). Callers outside scope get a polite, honest answer befor
 <h2>Step 3: Route active leaks to your on-call phone, and everything else to your calendar</h2>
 <ul><li><strong>Active leaks / storm damage / water near wiring:</strong> Instant safety guidance, details captured, emailed immediately,
 and forwarded 24/7 to your on-call phone with whisper screening so you know who's calling before accepting.</li>
-<li><strong>Standard quotes &amp; inspections:</strong> Booked directly into open survey slots in Google Calendar or iCal.</li>
+<li><strong>Standard quotes &amp; inspections:</strong> Booked directly into open survey slots in Google Calendar (and checked against Outlook or Apple calendar busy times).</li>
 <li><strong>"Speak to a person" requests:</strong> Forwarded to the office during working hours, or scheduled for callback after hours.</li></ul>
 """,
         "faq": [
@@ -3580,6 +3585,575 @@ Local Services inbox, so keep an eye on those yourself.</p>
              "Yes. Forward the calls to {brand} and it answers every one at any hour, books inspections or takes the details, and puts urgent leaks through to you. Message leads in the Local Services inbox still need your reply."),
         ],
     },
+    "roofing-answering-service-vs-ai-receptionist": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Roofing answering service vs AI receptionist",
+        "title": "24/7 roofing answering service vs AI receptionist: which books more roof inspections?",
+        "description": "Compare voicemail, a traditional live roofing call center and an AI receptionist built for roofers on price ranges, active leak forwarding, inspection booking and spam filtering.",
+        "related": ["industry/roofers", "compare/ai-receptionist-vs-answering-service", "blog/ai-receptionist-for-small-roofing-company",
+                    "blog/hail-damage-roof-calls"],
+        "body": """
+<p class="lead">When a homeowner calls about a leak or a full roof replacement, you're usually either up a ladder, driving between
+estimates or meeting an adjuster. Most contractors eventually try voicemail, a live answering call center or an AI receptionist
+such as {brand}.</p>
+<h2>Side-by-side comparison for roofing contractors</h2>
+<table class="cmp">
+<thead><tr><th>What happens on the call</th><th>Voicemail</th><th>Traditional call center</th><th>{brand} (AI for roofers)</th></tr></thead>
+<tbody>
+<tr><td><strong>Pick-up speed</strong></td><td>4–6 rings, then beep</td><td>Hold time during storms</td><td>First ring, multiple calls at once</td></tr>
+<tr><td><strong>Roofing price questions</strong></td><td>None</td><td>"Someone will call you back"</td><td>Quotes from your approved roofing price book</td></tr>
+<tr><td><strong>Service-area ZIP check</strong></td><td>No</td><td>Often takes out-of-area messages</td><td>Checks your towns, ZIP codes or radius live</td></tr>
+<tr><td><strong>Roof inspection booking</strong></td><td>No</td><td>Usually takes a callback note</td><td>Books open slots into Google Calendar</td></tr>
+<tr><td><strong>Midnight ceiling leak</strong></td><td>Waits until morning</td><td>Reads a flat script, takes a ticket</td><td>Gives safety advice and forwards to on-call with whisper</td></tr>
+<tr><td><strong>Cold callers &amp; SEO spam</strong></td><td>Fills your inbox</td><td>You still pay per-minute</td><td>Taken as a message, not put through to you</td></tr>
+<tr><td><strong>Monthly cost</strong></td><td>"Free" (costs lost jobs)</td><td>Base fee plus per-minute overages</td><td>Fixed plan ({price_from}, {intro}% off first month)</td></tr>
+</tbody>
+</table>
+<h2>Where call centers lose roofing jobs</h2>
+<p>An operator reading 40 unrelated scripts doesn't know the difference between ridge-cap damage, soffit rot or TPO ponding water.
+Homeowners asking "roughly how much do gutter repairs cost?" or "do you inspect hail damage in 80211?" hate hearing "I'll pass a
+note to the office." They hang up and ring the next roofer on Google.</p>
+<h2>How a roofing-specific AI receptionist works instead</h2>
+<p>{brand} starts from your own website, roofing price ranges, service-area list and up to 10 intake questions you choose
+(active leak, roof age, stories, shingle/metal/flat, insurance claim). When it isn't sure—say a homeowner asks for an unusual roof
+coating you haven't listed—it tells them honestly and captures a callback request rather than guessing.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist replace a traditional roofing answering service?",
+             "Yes for most 1-to-20 van roofing companies. Unlike a generic call center, {brand} quotes your approved roofing ranges, checks ZIP codes, books Google Calendar inspection slots, filters sales spam and forwards active leaks 24/7 for a flat monthly plan ({price_from})."),
+            ("Will homeowners still reach a real roofer if they have an active leak?",
+             "Yes. You set call-forwarding rules so water coming through ceilings or around wet wiring is marked urgent and rings your on-call mobile with whisper screening (press 1 to connect, 2 to decline back to callback capture)."),
+            ("Does it know the difference between residential shingles and commercial flat roofs?",
+             "Yes, once you list your services and guide ranges in your roofing price book and intake questions; excluded roof types or areas are turned down politely."),
+            ("What if a caller insists on speaking to a person?",
+             "With a phone number connected, {brand} forwards to your chosen person during office hours using your rules, or logs a priority callback when you're off the clock."),
+            ("Is there a per-minute surprise bill after a hailstorm?",
+             "No surprise overage bills: plans follow clear monthly allowances with built-in daily caps and no lock-in contract."),
+        ],
+    },
+    "emergency-roof-tarp-leak-dispatch-workflow": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "After-hours roof leak and tarping dispatch workflow",
+        "title": "After-hours roof leak and emergency tarping calls: a dispatch workflow that protects your sleep",
+        "description": "How small roofing companies separate true midnight ceiling leaks needing emergency tarping from non-urgent repair calls using triage rules and whisper screening.",
+        "related": ["blog/roof-leak-call-script", "blog/24-7-emergency-answering-plumbers-hvac-roofers",
+                    "blog/storm-season-playbook-roofers", "industry/roofers"],
+        "body": """
+<p class="lead">Offering 24/7 emergency roof leak repairs and tarping helps you win high-margin urgent work—until a homeowner rings at
+1:30 am because two shingles lifted three weeks ago. The fix isn't turning your phone off; it's using clear triage rules before
+your personal phone ever rings.</p>
+<h2>Three-tier triage for out-of-hours roofing calls</h2>
+<table class="cmp">
+<thead><tr><th>Caller situation</th><th>Right response at midnight</th><th>Routing action</th></tr></thead>
+<tbody>
+<tr><td><strong>Water pouring through ceiling / near light fixtures or breaker box / tree strike</strong></td><td>Advise staying clear of wet wiring, placing a bucket and not climbing on the roof</td><td>Marked urgent, emailed immediately &amp; transferred to on-call phone with whisper</td></tr>
+<tr><td><strong>Missing shingles, small damp spot, storm hail, no active drip inside</strong></td><td>Collect address, roof type, photos/damage notes &amp; tarping interest</td><td>Book first-morning inspection slot in Google Calendar; wake nobody</td></tr>
+<tr><td><strong>General estimate request, gutter clean, commercial solicitation</strong></td><td>Share approved guide prices or service hours</td><td>Log lead for morning or discard telemarketer</td></tr>
+</tbody>
+</table>
+<h2>Use whisper screening so you never answer blind at 2 am</h2>
+<p>When {brand} forwards an urgent roof leak call, call whisper speaks a quick summary before connecting you—so you hear the
+caller's issue first. Press <strong>1</strong> to speak to the homeowner live and confirm dispatch/tarping fees, or press
+<strong>2</strong> if you're tied up so the assistant steps back in to confirm their number and schedule first-thing callback.</p>
+<h2>Set clear emergency tarping boundaries in your Answer Bank</h2>
+<ul><li>Add your after-hours emergency callout or temporary tarping range so callers aren't shocked on arrival.</li>
+<li>Specify whether you require safe roof pitch / wind-speed limits before putting a ladder up in the dark.</li>
+<li>List the exact ZIP codes or mile radius you will travel to after hours.</li></ul>
+""",
+        "faq": [
+            ("How should a roofing company answer a midnight ceiling leak call?",
+             "Verify whether water is near light fittings or electrical panels first, advise the homeowner to keep clear and avoid climbing onto the roof in the dark, capture their street address and phone number, and route active leaks to an on-call roofer."),
+            ("What is whisper call screening on emergency roof leak transfers?",
+             "Before connecting a forwarded emergency call, {brand} plays your on-call roofer a quick spoken summary of who is calling and why. Press 1 to take the call or 2 to send the caller back to the assistant for a recorded callback."),
+            ("Does an AI receptionist give DIY roof repair advice to callers?",
+             "No. In {brand}, safety guidance is strictly limited to simple precautions you approve—such as placing a bucket, moving valuables and staying clear of wet electrical fixtures."),
+            ("What if the on-call roofer sleeps through the forwarded ring?",
+             "If nobody picks up within your timeout, {brand} brings the caller back seamlessly, confirms their details and marks the lead urgent by email so it is top of the morning list."),
+        ],
+    },
+    "commercial-vs-residential-roofing-phone-intake": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Commercial vs residential roofing phone intake",
+        "title": "Residential vs commercial roofing phone intake: qualifying TPO flat roofs, HOAs and home leaks cleanly",
+        "description": "Why residential shingle quotes and commercial flat-roof work orders need different intake questions, price-book entries and routing rules on your roofing phone line.",
+        "related": ["blog/commercial-roofing-calls", "blog/qualify-roofing-leads-on-the-phone",
+                    "blog/roofing-price-questions", "industry/roofers"],
+        "body": """
+<p class="lead">Roofing contractors who serve both homeowners and commercial buildings often lose profitable flat-roof work because
+their phone intake asks a facility manager the wrong questions—or gives residential per-square pricing when the caller actually
+needs a TPO membrane repair with a work order.</p>
+<h2>Residential vs commercial roofing phone intake checklist</h2>
+<table class="cmp">
+<thead><tr><th>Intake step</th><th>Residential homeowner</th><th>Commercial / HOA / Property manager</th></tr></thead>
+<tbody>
+<tr><td><strong>Primary roofing systems</strong></td><td>Asphalt shingles, standing seam metal, clay/concrete tile, cedar, gutters</td><td>TPO, EPDM, PVC, modified bitumen, BUR, metal warehouse panels, parapet flashing</td></tr>
+<tr><td><strong>Qualifying questions</strong></td><td>Active leak? Stories (1 vs 2+)? Roof age? Insurance claim or retail quote?</td><td>Building/unit address? Occupied interior leak? Roof hatch/ladder access? Work order/PO #? NTE limit?</td></tr>
+<tr><td><strong>Pricing expectations</strong></td><td>Guide range for repair / gutter / full roof by size after inspection</td><td>Inspection fee, T&amp;M diagnostic rate or work-order NTE cap; COI readiness</td></tr>
+<tr><td><strong>Best next step</strong></td><td>Book inspection slot in Google Calendar</td><td>Flag commercial account &amp; route urgent leaks to commercial project lead</td></tr>
+</tbody>
+</table>
+<h2>Setting up both cleanly inside {brand}</h2>
+<ol><li><strong>Separate price-book entries:</strong> List homeowner guide ranges alongside commercial service-call or diagnostic rates—or mark commercial re-roofs as "confirmed after site survey".</li>
+<li><strong>Use up to 10 custom intake questions:</strong> Capture address/ZIP, roof type (shingle, metal or flat), urgency and optional commercial PO/access notes.</li>
+<li><strong>Keep excluded work explicit:</strong> If you don't handle built-up coal-tar pitch or multi-story crane jobs, add that to your profile so out-of-scope callers get an honest answer immediately.</li></ol>
+""",
+        "faq": [
+            ("Can one AI receptionist qualify both residential homeowners and commercial property managers?",
+             "Yes. In {brand}, you add both residential and commercial guide ranges to your price book, configure custom intake questions for roof type, urgency and property access, and set call-forwarding rules by urgency and hours."),
+            ("What should a roofer ask a commercial facility manager on the first phone call?",
+             "Ask for the building address and exact unit/area, whether water is entering an occupied tenant space, roof access details (hatch, ladder or on-site escort), any work order or purchase order (PO) number, and their not-to-exceed (NTE) authorization."),
+            ("Can {brand} quote per-square or per-square-foot commercial flat roof prices?",
+             "Yes—your price book supports fixed repair ranges as well as per-unit guide rates with clear notes explaining that final written proposals follow a roof inspection."),
+            ("Does {brand} push commercial work orders directly into Jobber or ServiceTitan?",
+             "Not directly yet. Completed leads, transcripts and intake answers arrive by email and in your dashboard, where you can export leads as CSV files."),
+        ],
+    },
+
+    # ---------- more for roofing companies (December 2026) ----------
+    "roofing-seo-local-search": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Roofing SEO: how to rank in local search",
+        "title": "Roofing SEO: how a small roofing company ranks in local search",
+        "description": "Local SEO for roofing companies in plain English: Google Business Profile, service and city pages that aren't spam, reviews, citations, and turning visits into calls.",
+        "related": ["blog/google-business-profile-for-roofers", "blog/roofing-website-that-gets-calls",
+                    "blog/get-more-roofing-reviews", "blog/how-roofers-get-more-leads"],
+        "body": """
+<p class="lead">When a homeowner searches "roofer near me" or "roof repair Aurora", Google shows the map pack first and the websites
+below it. Local SEO is the work of showing up in both. None of it is secret, and most of it is free; it just takes steady effort.</p>
+<h2>1. The map pack: your Google Business Profile</h2>
+<p>For most roofers, the map pack brings more calls than the website. Google says local ranking depends on relevance, distance and
+prominence. You can't move your office, but you can control the rest:</p>
+<ul><li>Primary category "Roofing contractor", with secondary categories only for work you really do (gutters, siding).</li>
+<li>Every service listed, a service area that matches where you work, and accurate hours.</li>
+<li>Real photos of your crews and jobs, added regularly.</li>
+<li>Your real business name. Adding keywords ("Best Roofer Denver Roofing") breaks Google's guidelines and can get a profile suspended.</li>
+<li>If customers don't visit your office, hide the address and show a service area instead.</li></ul>
+<p>Step by step: <a href="/blog/google-business-profile-for-roofers">Google Business Profile for roofers</a>.</p>
+<h2>2. Reviews: the strongest signal you control</h2>
+<p>A steady flow of recent reviews helps both ranking and the homeowner's decision. Ask every customer, the same day, with a direct
+link, and reply to every review. See <a href="/blog/get-more-roofing-reviews">how to get more roofing reviews</a>.</p>
+<h2>3. Service pages: one page per job</h2>
+<p>Homeowners search for the job, not the company: roof repair, roof replacement, storm damage, gutter installation, flat roofs,
+metal roofs. Give each its own page with what the job involves, a typical price range, photos, FAQs and your phone number. A
+single "Services" page with a bulleted list can't rank for all of those.</p>
+<h2>4. City pages, done honestly</h2>
+<p>A page for each main town you serve can help, but only if each one is genuinely useful: jobs you've done there, local roof types
+and weather, how fast you get there, reviews from customers in that town. Copying one page and swapping the town name creates what
+Google calls doorway pages, which its spam policies target. Five good city pages beat fifty thin ones.</p>
+<h2>5. Citations and links</h2>
+<ul><li>Use the same business name, phone number and website everywhere: Google, Bing, Apple Maps, Yelp, Facebook, the BBB,
+your manufacturer's contractor directory and your local chamber of commerce.</li>
+<li>Links from local websites (a sponsored youth team, a supplier's "find a contractor" page, a local news story) count for more
+than any directory you pay for.</li></ul>
+<h2>6. The technical basics</h2>
+<ul><li>A fast site that works well on a phone. Most roofing searches happen on phones.</li>
+<li>A clear title on every page ("Roof Repair in Aurora, CO | Oak Ridge Roofing").</li>
+<li>Your phone number in text, not an image, so it can be tapped.</li>
+<li>Structured data for your business (LocalBusiness or RoofingContractor), which many website builders add for you.</li></ul>
+<h2>7. Turn visits into calls</h2>
+<p>Ranking is only half the job. A visitor who can't find a price range, isn't sure you cover their town, or arrives at 10pm with a
+question will go back to the results. Put answers on every page, make the phone number obvious, and give evening visitors a way to
+get answers. {brand} adds a chat assistant to your site that answers from your own prices and service area and books inspections,
+and it answers the calls your rankings bring in when you're on a roof.</p>
+<h2>What not to waste money on</h2>
+<ul><li>Guarantees of "page one in 30 days".</li><li>Buying links or reviews.</li>
+<li>Hundreds of near-identical city pages.</li><li>Fake office addresses to appear in more towns. Google removes them.</li></ul>
+""",
+        "faq": [
+            ("How do roofing companies rank higher on Google Maps?",
+             "Complete your Google Business Profile with the right category, services, service area, hours and real photos, collect reviews steadily, use your real business name, and keep your name, phone number and website consistent across directories."),
+            ("Do city pages help roofing SEO?",
+             "They can, if each page is genuinely useful: jobs done in that town, local reviews, local roof types and response times. Copying one page and swapping the town name creates doorway pages, which Google's spam policies target."),
+            ("How long does roofing SEO take to work?",
+             "Profile and review improvements can help within weeks. Website rankings for competitive searches usually take months of steady work. Be wary of anyone guaranteeing page one quickly."),
+            ("Should I put keywords in my roofing company's Google Business name?",
+             "No. Google's guidelines say to use your real business name. Adding keywords or town names that aren't part of it can get your profile suspended."),
+        ],
+    },
+    "roofing-referral-program": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "How to build a roofing referral program",
+        "title": "How to build a roofing referral program that brings in steady work",
+        "description": "How roofing companies get more referrals from past customers, real estate agents, home inspectors and other trades: what to offer, when to ask and how to track it.",
+        "related": ["blog/how-roofers-get-more-leads", "blog/get-more-roofing-reviews",
+                    "blog/track-roofing-leads", "blog/roofing-slow-season-work"],
+        "body": """
+<p class="lead">Referred customers are usually the easiest roofing jobs you'll ever win: they already trust you, they compare
+fewer quotes and they cost nothing in advertising. Most roofers get some referrals by accident. A referral program makes them
+happen on purpose.</p>
+<h2>Where roofing referrals come from</h2>
+<table class="cmp"><thead><tr><th>Source</th><th>Why they refer</th><th>How to earn it</th></tr></thead><tbody>
+<tr><td>Past customers</td><td>Neighbors ask who did the roof</td><td>A great job, a clean site, and asking at the right moment</td></tr>
+<tr><td>Real estate agents</td><td>Inspection reports flag roofs before closing</td><td>Fast, clear repair estimates that don't kill the deal</td></tr>
+<tr><td>Home inspectors</td><td>Clients ask "who should I call?"</td><td>Being easy to reach and honest about what's needed</td></tr>
+<tr><td>Other trades</td><td>Gutter, siding, solar, HVAC and painting crews see roofs daily</td><td>Referring work back to them</td></tr>
+<tr><td>Property managers</td><td>They need a roofer they can rely on</td><td>Quick responses, clear invoices, photos of every job</td></tr></tbody></table>
+<h2>Ask past customers at the right moments</h2>
+<ol><li><strong>On the last day of the job</strong>, when the site is clean and they're pleased: "If any neighbors ask about the
+roof, we'd love to help them too."</li>
+<li><strong>When they leave a good review</strong>: thank them and mention you're happy to look at friends' roofs.</li>
+<li><strong>A year later</strong>, with a check-in or a free gutter check.</li></ol>
+<p>Leave yard signs up (with permission) for a week or two after the job. Neighbors are your best referral source.</p>
+<h2>What to offer</h2>
+<p>A thank-you for every referral that becomes a job works better than a points scheme nobody understands: a gift card, a donation to
+a local cause, or a discount on future gutter work. Keep it simple and pay it quickly.</p>
+<p>Check the rules first. Some professionals, such as real estate and insurance agents, may be limited by their own licensing rules
+in accepting referral payments, so ask before offering them anything. And never tie a reward to a review: that's against Google's
+and the FTC's rules.</p>
+<h2>Make referred customers easy to recognize</h2>
+<p>Ask "How did you hear about us?" on every call and write down the name of whoever referred them. Without it, you can't thank the
+referrer, and they stop referring. It's also how you'll know whether the program works.</p>
+<h2>Answer referred calls like VIPs</h2>
+<p>A referred homeowner who reaches voicemail is a referral lost and a referrer embarrassed. {brand} answers every call and chat,
+asks how they heard about you (one of up to 10 questions of your own), and the answer comes to you with the lead, so you know
+whom to thank.</p>
+""",
+        "faq": [
+            ("How do roofing companies get more referrals?",
+             "Do great, clean work, ask happy customers on the last day of the job, leave yard signs up, build relationships with real estate agents, home inspectors, other trades and property managers, and thank every referrer quickly."),
+            ("What should I give for a roofing referral?",
+             "A simple thank-you for each referral that becomes a job, such as a gift card or a local donation. Check first whether the referrer's own licensing rules limit what they can accept, and never tie a reward to a review."),
+            ("How do I track roofing referrals?",
+             "Ask every new caller how they heard about you and record the referrer's name with the lead. Review it monthly to see which sources send jobs."),
+            ("Can {brand} ask callers how they heard about us?",
+             "Yes. Add it as one of up to 10 questions of your own, and the answer arrives with every lead by email and in your dashboard."),
+        ],
+    },
+    "roofing-crm-small-company": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Do small roofing companies need a CRM?",
+        "title": "Do small roofing companies need a CRM? What to track and how to start simply",
+        "description": "When a small roofing company needs a CRM, what to track from first call to paid invoice, simple options from spreadsheets to roofing CRMs, and mistakes to avoid.",
+        "related": ["blog/track-roofing-leads", "blog/follow-up-roofing-estimates",
+                    "blog/qualify-roofing-leads-on-the-phone", "blog/roofing-company-hire-receptionist"],
+        "body": """
+<p class="lead">Every roofing company has a CRM, even if it's a notebook in the truck and a phone full of texts. The question is
+whether it still works. Here's how to tell when it's time for something better, and what that should look like.</p>
+<h2>Signs you've outgrown your current system</h2>
+<ul><li>You've forgotten to follow up an estimate, and found out when the homeowner hired someone else.</li>
+<li>Two people called the same lead, or nobody did.</li><li>You can't say how many inspections turned into signed jobs last month.</li>
+<li>Job photos, measurements and insurance paperwork live in four different places.</li>
+<li>You don't know which marketing brings the jobs.</li></ul>
+<h2>What to track, from first call to paid</h2>
+<ol><li><strong>Lead:</strong> name, phone, address, source, what they need, urgency.</li>
+<li><strong>Inspection:</strong> date, who went, photos, measurements, notes.</li>
+<li><strong>Estimate:</strong> amount, date sent, follow-up dates.</li>
+<li><strong>Decision:</strong> won or lost, and why.</li>
+<li><strong>Job:</strong> materials, crew, dates, permit, insurance claim details.</li>
+<li><strong>Close-out:</strong> invoice, payment, warranty registration, review request.</li></ol>
+<h2>Your options, simplest first</h2>
+<table class="cmp"><thead><tr><th>Option</th><th>Good for</th><th>Watch out for</th></tr></thead><tbody>
+<tr><td>A shared spreadsheet</td><td>Owner-operators and very small teams</td><td>Needs discipline; no reminders</td></tr>
+<tr><td>A general small-business CRM</td><td>Simple pipelines and follow-up reminders</td><td>Nothing roofing-specific</td></tr>
+<tr><td>A roofing CRM (for example AccuLynx, JobNimbus or Roofr)</td><td>Measurements, estimates, insurance jobs, crews</td><td>Cost and setup time; pick what you'll use</td></tr></tbody></table>
+<h2>Mistakes to avoid</h2>
+<ul><li>Buying the biggest system first. Start with the stages above; add features when you miss them.</li>
+<li>Letting each person keep their own notes. One place, one set of fields.</li>
+<li>Not recording why you lost a job. That's where your pricing and process lessons are.</li>
+<li>Typing leads in by hand at 10pm. Get them in the same format from the start.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is the front door, not the CRM. It answers calls and website chats, asks the same questions every time and sends each
+lead by email with the details. Leads are also in your dashboard, where you can export them as a CSV file to bring into a
+spreadsheet or CRM. It doesn't connect directly to CRMs yet.</p>
+""",
+        "faq": [
+            ("Does a small roofing company need a CRM?",
+             "Once you're forgetting follow-ups, can't say how many inspections become jobs, or have job details scattered across phones and folders, a CRM helps. Owner-operators can start with a well-kept spreadsheet."),
+            ("What should a roofing CRM track?",
+             "Every stage from lead to paid: lead source and details, inspections, estimates and follow-ups, won or lost and why, job details, invoices, warranty registration and review requests."),
+            ("What is the best CRM for roofers?",
+             "The one your team will actually use. Roofing CRMs such as AccuLynx, JobNimbus and Roofr handle measurements, estimates and insurance jobs; simpler tools are fine for small teams."),
+            ("Does {brand} integrate with roofing CRMs?",
+             "Not directly yet. Leads reach you by email and in your dashboard, where you can export them as a CSV file to import into a spreadsheet or CRM."),
+        ],
+    },
+    "gutter-company-calls": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Gutter companies: answer every call and quote fast",
+        "title": "Gutter companies: how to answer every call and turn quote requests into booked jobs",
+        "description": "What customers ask gutter cleaning and installation companies, how to price on the phone, seasonal call rushes, and how to stop losing quote requests to voicemail.",
+        "related": ["industry/roofers", "blog/roofing-price-questions", "blog/how-fast-to-respond-to-leads",
+                    "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">Gutter work is fast, seasonal and price-sensitive. Customers often call three companies and book whoever answers
+with a clear price. Here's how gutter cleaning and installation companies win more of those calls.</p>
+<h2>What gutter customers ask</h2>
+<ul><li><strong>"How much is a gutter cleaning?"</strong> Usually priced by the length of gutter, the number of stories and access.
+Give a range for a typical home and say what changes it.</li>
+<li><strong>"Do you clean the downspouts too?"</strong> Say exactly what's included: debris removed and bagged, downspouts
+flushed, a photo report.</li>
+<li><strong>"Do you install gutter guards?"</strong> Which types, a price range per foot, and what they do and don't prevent.</li>
+<li><strong>"How much for new gutters?"</strong> Seamless aluminum, steel or copper, priced per foot, plus downspouts. Measure before
+quoting firmly.</li>
+<li><strong>"My gutter is pulling away from the house."</strong> Usually a repair visit, sometimes a sign of fascia rot to check.</li>
+<li><strong>"Do I need to be home?"</strong> Many gutter cleanings don't need it; say so.</li></ul>
+<h2>Answer with a price, then book</h2>
+<p><em>"For a two-story home, cleaning is usually $180 to $280 including downspouts, confirmed when we see it. We have Tuesday or
+Thursday next week. What's your address?"</em> Clear, honest and with a next step. Compare that with "we'll need to come out and
+take a look", which sends the caller to the next company.</p>
+<h2>Plan for the fall rush</h2>
+<ul><li>Contact last year's customers in late summer to book fall cleanings before the rush.</li>
+<li>Offer a twice-a-year plan (spring and fall) at a small discount.</li>
+<li>Group bookings by neighborhood so a crew does five houses on one street.</li>
+<li>Have a short answer ready for "how soon can you come?" when you're booked three weeks out.</li></ul>
+<h2>Upsells that customers welcome</h2>
+<p>A photo of a sagging section, a damaged downspout or worn shingles near the gutter line is worth a thousand words. Offer repairs
+and guards with photos, not pressure. If you also do roofing, a gutter visit is the most natural way to spot roof work early.</p>
+<h2>Don't let quote requests go to voicemail</h2>
+<p>With small jobs, speed decides who wins. {brand} answers your calls and website chats from your own gutter prices: it gives the
+range for their home, says what's included, checks their ZIP code, and books the visit into your calendar or takes the details for
+you.</p>
+""",
+        "faq": [
+            ("How do gutter companies price cleaning?",
+             "Usually by the length of gutter, the number of stories and how easy the access is. Many give a range for a typical single- or two-story home and confirm on site."),
+            ("How can a gutter company get more customers?",
+             "Answer every call with a clear price range, book quickly, contact past customers before the fall rush, offer twice-a-year plans, collect reviews and group jobs by neighborhood."),
+            ("Should gutter cleaning prices be on the website?",
+             "Yes. Ranges for typical homes, and what's included, answer the most common question and help customers book without calling."),
+            ("Can {brand} book gutter cleaning jobs?",
+             "Yes. It answers price questions from your ranges, explains what's included, checks the customer is in your area and books into free slots in your calendar."),
+        ],
+    },
+    "roof-repair-or-replace-conversation": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Roof repair or replacement? How to explain it",
+        "title": "Repair or replace? How roofers can explain the choice to homeowners honestly",
+        "description": "How roofing companies explain repair versus replacement to homeowners: the factors that decide it, how to show the evidence, and words that build trust instead of suspicion.",
+        "related": ["blog/roofing-estimates-homeowners-accept", "blog/roof-inspection-checklist",
+                    "blog/roofing-price-questions", "blog/roof-financing-questions"],
+        "body": """
+<p class="lead">"Do I need a new roof, or can you just fix it?" is the question behind most roofing calls, and the one homeowners
+most suspect they'll be upsold on. Explaining it clearly, with evidence, is how you win their trust and the job.</p>
+<h2>The factors that decide it</h2>
+<table class="cmp"><thead><tr><th>Factor</th><th>Points to repair</th><th>Points to replacement</th></tr></thead><tbody>
+<tr><td>Roof age</td><td>Well within its expected life</td><td>Near or past it</td></tr>
+<tr><td>Damage</td><td>One area: a few shingles, flashing, a vent boot</td><td>Spread across the roof, or several leaks</td></tr>
+<tr><td>Decking</td><td>Solid</td><td>Soft or rotten in several places</td></tr>
+<tr><td>Past repairs</td><td>Few</td><td>Repair after repair</td></tr>
+<tr><td>Materials</td><td>Matching shingles still available</td><td>Discontinued; patches won't match</td></tr>
+<tr><td>Homeowner's plans</td><td>Selling soon, tight budget</td><td>Staying for years, wants it done once</td></tr>
+<tr><td>Insurance</td><td>Small, uncovered damage</td><td>Covered storm damage across the roof</td></tr></tbody></table>
+<h2>Show, don't tell</h2>
+<p>Take photos of everything you saw: the damaged area, the shingle granules in the gutters, the soft decking, the cracked boots,
+and a few photos of the good parts too. Homeowners can't climb up, so your photos are their only view. Walk them through on a
+tablet or send them with the estimate.</p>
+<h2>Give both options when both are reasonable</h2>
+<p>"We can repair this area for about $650. Your roof is 19 years old, though, so expect more repairs in the next few years. A
+replacement is about $14,000. Here's what I'd do in your position, and why." Offering the cheaper option when it's genuinely
+reasonable is the single best way to be believed when you recommend a replacement.</p>
+<h2>Words that build trust</h2>
+<ul><li>"Here's what I found" instead of "you need".</li><li>"This has a few good years left if…" when it does.</li>
+<li>"I wouldn't spend money on this yet" when that's the truth. Homeowners tell their neighbors about roofers who say that.</li></ul>
+<h2>Answer the question before the visit</h2>
+<p>Homeowners often ask on the first call. {brand} can explain the factors in your own words, give your price ranges for repairs and
+replacements, ask the roof's age and the problem, and book the inspection, without ever promising a repair will be enough before
+someone has looked.</p>
+""",
+        "faq": [
+            ("How do I know if I need a roof repair or replacement?",
+             "Roof age, how widespread the damage is, the condition of the decking, how many repairs you've had, whether matching materials exist and how long you'll stay in the home all matter. An inspection with photos shows which applies."),
+            ("Is it cheaper to repair or replace a roof?",
+             "A repair is cheaper now. On an older roof with repeated problems, a replacement can cost less over the years than a series of repairs. A good roofer shows you both options when both are reasonable."),
+            ("How do I know a roofer isn't upselling me a new roof?",
+             "Ask for photos of the damage, the roof's age and expected life, and a price for a repair as well as a replacement. Get a second opinion on major work."),
+            ("Can {brand} answer repair or replacement questions?",
+             "It explains the factors in your own wording, gives your approved price ranges, asks about the roof's age and the problem, and books an inspection. It never promises an outcome before someone has looked."),
+        ],
+    },
+    "roofing-warranty-questions": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Roofing warranty questions homeowners ask",
+        "title": "Roofing warranty questions homeowners ask, and how to answer them clearly",
+        "description": "Manufacturer vs workmanship warranties, what voids a roof warranty, transfers when a house sells, and how roofing companies can explain their warranty in one minute.",
+        "related": ["blog/questions-customers-ask-roofers", "blog/roofing-estimates-homeowners-accept",
+                    "blog/local-roofers-vs-storm-chasers", "blog/roof-repair-or-replace-conversation"],
+        "body": """
+<p class="lead">Warranties come up on almost every roof replacement estimate, and most homeowners don't understand them. A roofer
+who explains the warranty clearly, in a minute, looks more trustworthy than one with a longer warranty nobody can explain.</p>
+<h2>The two warranties, explained simply</h2>
+<ul><li><strong>Manufacturer warranty</strong>: covers defects in the materials. Basic warranties are often long but limited, and
+can be prorated, paying less as the roof ages. Many manufacturers offer enhanced system warranties when a certified contractor
+installs their full system and registers it.</li>
+<li><strong>Workmanship warranty</strong>: the roofer's own promise to fix installation mistakes, such as leaks from flashing or
+nailing. Its length varies widely between contractors, and it's only as good as the company behind it.</li></ul>
+<p>Most leaks on newer roofs come from installation, not materials. That's why the workmanship warranty, and whether the company
+will still be around, matters so much.</p>
+<h2>Questions homeowners ask</h2>
+<h3>"What does the warranty actually cover?"</h3>
+<p>Give the one-sentence version of each, and hand over the written terms. Never say "lifetime" without saying what it means.</p>
+<h3>"What would void it?"</h3>
+<p>Common examples: unapproved alterations, another contractor's work on the roof, poor ventilation, satellite dishes or solar
+mounts installed without following the manufacturer's rules, and not registering the warranty when that's required.</p>
+<h3>"Does it transfer if I sell the house?"</h3>
+<p>Many manufacturer warranties can transfer, sometimes once and sometimes with a fee or a deadline. Check your manufacturer's terms
+and your own workmanship warranty, and say clearly what applies.</p>
+<h3>"Do I need to register it?"</h3>
+<p>Often, yes. Many roofers register it for the homeowner. Say whether you do.</p>
+<h3>"What happens if you go out of business?"</h3>
+<p>Be honest: the manufacturer's material warranty usually still applies; a workmanship warranty depends on the company. Enhanced
+manufacturer warranties sometimes include some workmanship cover, which can be a selling point.</p>
+<h2>A one-minute warranty explanation</h2>
+<p><em>"Your shingles carry the manufacturer's warranty against defects, and because we're certified and install their full
+system, we register an upgraded warranty for you. On top of that, our own workmanship warranty covers our installation for X years.
+Here's the paperwork, and we register it within a week of finishing."</em></p>
+<h2>Answer it before the estimate</h2>
+<p>Homeowners comparing roofers often ask about warranties on the first call. {brand} answers from the warranty terms you approve,
+in your words, and passes anything specific about a claim to your team.</p>
+""",
+        "faq": [
+            ("What is the difference between a manufacturer and workmanship roof warranty?",
+             "A manufacturer warranty covers defects in the roofing materials. A workmanship warranty is the roofer's own promise to fix installation mistakes, and it depends on the company being around to honor it."),
+            ("What voids a roof warranty?",
+             "Common causes include unapproved alterations, other contractors' work on the roof, poor ventilation, mounting equipment without following the manufacturer's rules, and not registering the warranty when that's required. Check the written terms."),
+            ("Does a roof warranty transfer to a new owner?",
+             "Many manufacturer warranties can transfer, sometimes once and sometimes with a fee or deadline. Workmanship warranties vary by contractor. Check both sets of terms."),
+            ("Can {brand} explain my roofing warranty to customers?",
+             "Yes. It answers warranty questions from the terms you approve, in your own wording, and passes claim-specific questions to your team."),
+        ],
+    },
+    "roof-replacement-day-communication": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "What homeowners ask before a roof replacement",
+        "title": "Before the crew arrives: answering homeowners' roof replacement questions (and fewer worried calls)",
+        "description": "The questions homeowners ask before and during a roof replacement, from noise and nails to weather delays, and how roofers keep them informed so the phone stays quiet.",
+        "related": ["blog/roofing-estimates-homeowners-accept", "blog/get-more-roofing-reviews",
+                    "blog/questions-customers-ask-roofers", "blog/roofing-warranty-questions"],
+        "body": """
+<p class="lead">Between signing and the last nail, homeowners get nervous. Every unanswered worry becomes a phone call, usually
+while you're on someone else's roof. A little communication up front prevents most of them and earns better reviews.</p>
+<h2>Questions homeowners ask before install day</h2>
+<ul><li><strong>"When exactly will you start?"</strong> Give a date and say how weather affects it.</li>
+<li><strong>"How long will it take?"</strong> Most homes take one to a few days; say what you expect for theirs.</li>
+<li><strong>"Do I need to be home?"</strong> Say when you need them (start and walkthrough) and when you don't.</li>
+<li><strong>"What should I do to prepare?"</strong> Move cars, patio furniture and grills; take down wall hangings on top-floor
+walls; cover items in the attic; keep pets inside and away from the work.</li>
+<li><strong>"Will it be loud?"</strong> Yes, during working hours. Mention it to neighbors, and suggest anyone working from home
+plan around it.</li>
+<li><strong>"What about nails in my yard?"</strong> Explain your cleanup: tarps, magnetic sweeps and a final check.</li>
+<li><strong>"Where will the dumpster go?"</strong> Say where, and how you protect the driveway.</li></ul>
+<h2>During the job</h2>
+<ul><li><strong>Weather:</strong> say what happens if rain is forecast. Crews don't open more roof than they can dry-in the same day.</li>
+<li><strong>Rotten decking:</strong> explain in advance that replacing damaged decking may add cost, at a price per sheet agreed in the
+contract, and that you'll show photos before replacing it.</li>
+<li><strong>Daily update:</strong> a short text at the end of each day ("tear-off done, underlayment on, shingles tomorrow") stops
+most calls before they happen.</li></ul>
+<h2>After the job</h2>
+<ul><li>A walkthrough, photos of the finished roof and the warranty paperwork.</li>
+<li>The final invoice, explained.</li><li>A review request, the same day, while they're pleased.</li></ul>
+<h2>Put it in writing once</h2>
+<p>A one-page "what to expect" sheet sent with the signed contract answers most of these questions before they're asked. Put the
+same answers on your website.</p>
+<h2>When they call anyway</h2>
+<p>{brand} answers "what should I do before install day?", "will it be loud?" and "how do you clean up nails?" from your own
+answers, at any hour, and passes anything about a specific job, such as a changed start date, to your team.</p>
+""",
+        "faq": [
+            ("How should I prepare for a roof replacement?",
+             "Move cars, patio furniture and grills; take down wall hangings on top-floor walls; cover items in the attic; keep pets away from the work; and let neighbors know it will be noisy."),
+            ("How long does a roof replacement take?",
+             "Many homes are done in one to a few days, depending on size, complexity, decking repairs and weather. Your roofer should give an estimate for your home."),
+            ("What happens if it rains during a roof replacement?",
+             "Good crews only tear off what they can cover the same day and watch the forecast. Rain usually delays the job rather than damaging the home."),
+            ("Can {brand} answer install-day questions for my customers?",
+             "Yes. It answers general questions about preparation, noise, cleanup and timing from your own answers, and passes job-specific questions to your team."),
+        ],
+    },
+    "metal-roofing-questions": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Metal roofing questions homeowners ask",
+        "title": "Metal roofing questions homeowners ask, and honest answers",
+        "description": "The questions homeowners ask metal roofing contractors: cost vs shingles, noise, lightning, dents, lifespan, standing seam vs exposed fastener, and installing over shingles.",
+        "related": ["blog/questions-customers-ask-roofers", "blog/roofing-price-questions",
+                    "blog/roofing-warranty-questions", "blog/roof-repair-or-replace-conversation"],
+        "body": """
+<p class="lead">Homeowners considering a metal roof arrive with a list of worries, many of them myths. Answering them clearly on the
+first call is how metal roofing contractors win the inspection.</p>
+<h2>"Is it louder than shingles?"</h2>
+<p>Installed over a solid roof deck with underlayment and an attic, a metal roof is usually not much louder in the rain than
+shingles. The loud metal roofs people remember are often on barns and sheds with no deck underneath.</p>
+<h2>"Does it attract lightning?"</h2>
+<p>No more than other roofs. Lightning strikes the tallest object nearby, whatever it's made of, and a metal roof is noncombustible.</p>
+<h2>"Will hail dent it?"</h2>
+<p>Large hail can dent metal, depending on the gauge and profile. Some panels are impact-rated. Dents are often cosmetic rather than
+leaks, and some insurers treat cosmetic damage differently, so homeowners should check their policy.</p>
+<h2>"How long does it last?"</h2>
+<p>Usually much longer than asphalt shingles, often several decades, depending on the metal, coating and installation. Give the
+manufacturer's figures for the products you install.</p>
+<h2>"Why does it cost more?"</h2>
+<p>Materials and skilled labor cost more upfront. The case for metal is lifespan, low maintenance and, for some homes, energy
+savings from reflective coatings. Give ranges for your common jobs and compare them honestly with shingles.</p>
+<h2>"Standing seam or exposed fastener?"</h2>
+<table class="cmp"><thead><tr><th></th><th>Standing seam</th><th>Exposed fastener</th></tr></thead><tbody>
+<tr><td>Fasteners</td><td>Hidden under the seams</td><td>Screws through the panel face</td></tr>
+<tr><td>Maintenance</td><td>Very little</td><td>Screws and washers need checking over time</td></tr>
+<tr><td>Look</td><td>Clean, modern lines</td><td>More agricultural</td></tr>
+<tr><td>Cost</td><td>Higher</td><td>Lower</td></tr></tbody></table>
+<h2>"Can you put it over my shingles?"</h2>
+<p>Sometimes, where the local building code and the manufacturer allow it and the deck is sound. Many contractors still prefer a
+tear-off to inspect the decking. Explain what you recommend and why.</p>
+<h2>"Can I put solar panels on it?"</h2>
+<p>Standing seam roofs are well suited to clamp-on solar mounts that don't pierce the panels. Mention it; it's a selling point.</p>
+<h2>Answer the myths before they shop elsewhere</h2>
+<p>{brand} answers these questions on your website chat and phone in your own words, gives your price ranges for metal and shingle
+jobs, and books the estimate.</p>
+""",
+        "faq": [
+            ("Is a metal roof noisy in the rain?",
+             "Installed over a solid deck with underlayment and an attic, a metal roof is usually not much louder than shingles. Noisy metal roofs are typically on buildings with no deck underneath."),
+            ("Do metal roofs attract lightning?",
+             "No more than other roofs. Lightning tends to strike the tallest nearby object regardless of material, and a metal roof is noncombustible."),
+            ("How long does a metal roof last?",
+             "Usually much longer than asphalt shingles, often several decades, depending on the metal, coating and installation. Check the manufacturer's figures for the specific product."),
+            ("Can a metal roof go over shingles?",
+             "Sometimes, if local building code and the manufacturer allow it and the deck is sound. Many contractors prefer a tear-off so they can inspect and repair the decking."),
+        ],
+    },
+    "roofing-social-media-what-to-post": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "What should a roofing company post on social media?",
+        "title": "What should a roofing company post on Facebook and Instagram? 12 ideas that bring calls",
+        "description": "Social media for roofing companies without a marketing team: 12 post ideas homeowners care about, how often to post, and how to turn comments and messages into inspections.",
+        "related": ["blog/how-roofers-get-more-leads", "blog/get-more-roofing-reviews",
+                    "blog/roofing-referral-program", "blog/roofing-seo-local-search"],
+        "body": """
+<p class="lead">Most roofing social media is either empty or full of stock photos. Homeowners don't follow roofers for
+entertainment. They check your page before calling to see whether you're real, local and busy. Post for that.</p>
+<h2>12 post ideas</h2>
+<ol><li><strong>Before and after photos</strong> of every job, with the town ("New roof in Littleton").</li>
+<li><strong>The problem you found</strong>: rotted decking, a failed vent boot, hail bruising. Short and clear.</li>
+<li><strong>Your crew at work</strong>: real people, safety gear on.</li>
+<li><strong>A 20-second video tip</strong>: how to spot missing shingles from the ground, when to clean gutters.</li>
+<li><strong>Storm updates</strong>: "We're inspecting in Aurora this week after Tuesday's hail."</li>
+<li><strong>Customer reviews</strong>, shared with permission.</li>
+<li><strong>Answers to common questions</strong>: repair or replace, how long a roof lasts, what a warranty covers.</li>
+<li><strong>Seasonal reminders</strong>: fall gutter cleaning, pre-winter checks.</li>
+<li><strong>Behind the scenes</strong>: a delivery of materials, the morning meeting.</li>
+<li><strong>Community</strong>: the team you sponsor, a local event.</li>
+<li><strong>Certifications and training</strong>, explained in one line.</li>
+<li><strong>A clear call to action</strong> on every post: "Free inspections: call or book on our website."</li></ol>
+<h2>How often</h2>
+<p>Two or three posts a week from real jobs is plenty. Consistency matters more than volume. Take photos on every job; that's your
+content.</p>
+<h2>Don't</h2>
+<ul><li>Use fear: "Your roof could collapse!"</li><li>Post photos of customers' homes with addresses or house numbers visible without permission.</li>
+<li>Promise insurance outcomes or free roofs.</li><li>Ignore comments and messages.</li></ul>
+<h2>Turn messages into inspections</h2>
+<p>Facebook and Instagram messages are leads, and they expect quick replies. Check them often, or point people to your website
+chat or phone. {brand} doesn't reply on Facebook or Instagram, but when you send people to your website or phone, it answers
+them at any hour, gives your price ranges and books the inspection.</p>
+""",
+        "faq": [
+            ("What should roofers post on social media?",
+             "Before and after photos with the town, problems found on real roofs, crew photos, short tips, storm updates, reviews, answers to common questions, seasonal reminders and a clear way to book on every post."),
+            ("How often should a roofing company post on Facebook?",
+             "Two or three posts a week from real jobs is plenty for most small roofing companies. Consistency matters more than volume."),
+            ("Does social media bring roofing leads?",
+             "It helps most as proof that you're real, local and busy when homeowners check you before calling. Reply to messages quickly and point people to your phone or website to book."),
+            ("Can {brand} answer Facebook or Instagram messages?",
+             "Not yet. It answers your website chat and phone calls, so point social media followers there to get answers and book at any hour."),
+        ],
+    },
 }
 # the order on /blog within each topic heading (TOPICS); the 404 page suggests the first three
 POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-receptionist-small-business",
@@ -3590,7 +4164,9 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "after-hours-answering-options", "after-hours-call-script",
               "does-my-website-need-a-chatbot", "add-chat-to-your-website", "ai-voice-agent-vs-missed-call-text-back",
               "website-visitors-to-booked-jobs", "google-local-services-ads-calls",
-              "how-roofers-get-more-leads", "ai-receptionist-for-small-roofing-company", "answering-service-for-roofers",
+              "how-roofers-get-more-leads", "roofing-answering-service-vs-ai-receptionist",
+              "emergency-roof-tarp-leak-dispatch-workflow", "commercial-vs-residential-roofing-phone-intake",
+              "ai-receptionist-for-small-roofing-company", "answering-service-for-roofers",
               "roof-leak-call-script", "storm-season-playbook-roofers", "hail-damage-roof-calls", "google-local-services-ads-roofers",
               "roofing-price-questions", "google-business-profile-for-roofers", "get-more-roofing-reviews", "roofing-website-that-gets-calls",
               "roofing-insurance-claim-conversations", "how-to-answer-the-phone-roofing-company", "roof-inspection-checklist",
@@ -3598,6 +4174,9 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "shared-roofing-leads-worth-it", "roofing-slow-season-work", "questions-customers-ask-roofers",
               "qualify-roofing-leads-on-the-phone", "book-roof-inspections-online", "roofing-website-chat",
               "roofing-voicemail-greeting", "local-roofers-vs-storm-chasers", "roof-financing-questions",
+              "roofing-seo-local-search", "roofing-social-media-what-to-post", "roofing-referral-program", "roofing-crm-small-company",
+              "roof-repair-or-replace-conversation", "roofing-warranty-questions", "roof-replacement-day-communication",
+              "metal-roofing-questions", "gutter-company-calls",
               "commercial-roofing-calls", "track-roofing-leads", "roofing-company-hire-receptionist",
               "how-plumbers-get-more-calls", "plumbing-emergency-call-triage", "plumbing-price-questions-on-the-phone",
               "hvac-no-heat-no-cool-call-script", "hvac-seasonal-call-rush", "hvac-maintenance-agreements",
@@ -3635,7 +4214,7 @@ SITE_FAQS = [
         ("Can I screen transferred calls before accepting them?",
          "Yes. With call whisper enabled, your phone plays a short summary of who's calling and why; press 1 to connect or 2 to send them back to the assistant for a callback note."),
         ("How does appointment booking work?",
-         "Connect Google Calendar or an iCal feed and set office hours, slot duration and time-off dates. {brand} only offers free slots and writes confirmed appointments straight to your calendar."),
+         "Connect Google Calendar for direct two-way booking (plus Outlook or Apple calendar addresses to check busy times and subscribe to your bookings), set office hours, slot duration and time-off dates so {brand} only offers free slots."),
         ("How many calls and chats can it handle at the same time?",
          "Multiple concurrent phone calls and unlimited website chats simultaneously—customers aren't stuck on hold because your line is busy."),
     ]),

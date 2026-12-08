@@ -566,6 +566,8 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <title>{e(full_title)}</title>
 <meta name="description" content="{e(description)}">
 <link rel="canonical" href="{e(canonical)}">
+<link rel="alternate" type="text/markdown" title="{e(v['brand'])} AI crawler guide (llms.txt)" href="/llms.txt">
+<link rel="alternate" type="text/markdown" title="{e(v['brand'])} full FAQ and guides (llms-full.txt)" href="/llms-full.txt">
 <meta name="robots" content="index, follow">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{e(v['brand'])}">
@@ -604,7 +606,7 @@ def _layout(slug, title, description, body_html, v, crumbs):
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span><span>{e(v['brand'])} is operated by {e(v['operator'])}.</span></div>
 <nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/faq">FAQ</a><a href="/#pricing">Pricing</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
-<div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}</div>
+<div class="wrap legal">{"".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)}<a href="/llms.txt">llms.txt</a></div>
 </footer>
 {site_widget()}
 </body>
@@ -658,11 +660,18 @@ def favicon():
 
 @router.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
 def robots():
-    """Everything public is crawlable; only the signed-in app and its API are kept out."""
+    """Everything public is crawlable by search and AI crawlers; only the signed-in app and its API are kept out."""
     app = config.PUBLIC_URL.rstrip("/")
-    return ("User-agent: *\nDisallow: /dashboard\nDisallow: /admin/\nDisallow: /api/\nDisallow: /platform/\n"
-            "Disallow: /media/\nDisallow: /demo/\nDisallow: /pay\n"
-            f"\nSitemap: {app}/sitemap.xml\n")
+    private = ("Disallow: /dashboard\nDisallow: /admin/\nDisallow: /api/\nDisallow: /platform/\n"
+               "Disallow: /media/\nDisallow: /demo/\nDisallow: /pay\n")
+    ai_bots = "\n".join(
+        f"User-agent: {bot}\nAllow: /\n{private}"
+        for bot in ("OAI-SearchBot", "ChatGPT-User", "GPTBot", "PerplexityBot", "ClaudeBot", "Google-Extended", "Applebot-Extended")
+    )
+    return (f"User-agent: *\nAllow: /\n{private}\n"
+            f"{ai_bots}\n"
+            f"LLMs-Txt: {app}/llms.txt\n"
+            f"Sitemap: {app}/sitemap.xml\n")
 
 
 def sitemap_entries():
@@ -723,6 +732,7 @@ def _llms_text(full=False):
         f"- [Frequently asked questions]({base}/faq): pricing, accuracy, call forwarding, setup and privacy.",
         f"- [Industries]({base}/industries): industry pages with trade-specific examples and FAQs.",
         f"- [Blog]({base}/blog): practical guides for roofing companies and other local service businesses.",
+        f"- [Full Q&A Knowledge Base]({base}/llms-full.txt): single-file complete Markdown corpus of all FAQs and trade guides.",
         "",
         "## For roofing companies",
     ]
