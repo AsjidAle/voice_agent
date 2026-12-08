@@ -13,15 +13,16 @@ live plans when the page is shown. A post's `topic` puts it under a heading on /
 from datetime import date
 
 NEW = date(2026, 12, 6)     # the questions-answered articles, and the industry pages that link to them
+NEW2 = date(2026, 12, 8)    # buyer questions, plumbers, HVAC, electricians, dental practices and salons
 
 # when the home page and index pages last changed (sitemap lastmod)
-HOME_UPDATED = date(2026, 12, 6)
+HOME_UPDATED = date(2026, 12, 8)
 
 # ---------- industries: /ai-receptionist-for-<slug> ----------
 
 INDUSTRIES = {
     "roofers": {
-        "name": "Roofers", "updated": NEW, "guides": ['blog/how-roofers-get-more-leads', 'blog/answering-service-for-roofers', 'blog/roof-leak-call-script',
+        "name": "Roofers", "updated": date(2026, 12, 8), "guides": ['blog/how-roofers-get-more-leads', 'blog/hail-damage-roof-calls', 'blog/google-local-services-ads-roofers', 'blog/answering-service-for-roofers', 'blog/roof-leak-call-script',
                                                        'blog/storm-season-playbook-roofers', 'blog/roofing-price-questions',
                                                        'blog/google-business-profile-for-roofers', 'blog/get-more-roofing-reviews',
                                                        'blog/roofing-website-that-gets-calls', 'blog/qualify-roofing-leads-on-the-phone'],
@@ -58,7 +59,8 @@ INDUSTRIES = {
                  "when to expect a reply. You can take over a live chat from your phone.")],
     },
     "plumbers": {
-        "name": "Plumbers", "updated": NEW, "guides": ['blog/after-hours-answering-options', 'blog/forward-calls-to-ai-receptionist', 'blog/how-fast-to-respond-to-leads'],
+        "name": "Plumbers", "updated": NEW2, "guides": ['blog/how-plumbers-get-more-calls', 'blog/plumbing-emergency-call-triage', 'blog/plumbing-price-questions-on-the-phone',
+                                                         'blog/google-local-services-ads-calls', 'blog/after-hours-answering-options', 'blog/forward-calls-to-ai-receptionist'],
         "title": "AI receptionist for plumbers",
         "description": "Never miss a plumbing job again. {brand} is an AI receptionist that answers calls and chats 24/7, "
                        "triages burst pipes and leaks, books service calls and sends you every lead with the details.",
@@ -91,7 +93,8 @@ INDUSTRIES = {
                  "then you check its answers before it goes live.")],
     },
     "electricians": {
-        "name": "Electricians", "updated": NEW, "guides": ['blog/stop-missing-calls-on-the-job', 'blog/how-fast-to-respond-to-leads', 'blog/forward-calls-to-ai-receptionist'],
+        "name": "Electricians", "updated": NEW2, "guides": ['blog/how-electricians-get-more-leads', 'blog/electrical-emergency-calls', 'blog/ev-charger-installation-questions',
+                                                             'blog/google-local-services-ads-calls', 'blog/stop-missing-calls-on-the-job', 'blog/forward-calls-to-ai-receptionist'],
         "title": "AI receptionist for electricians",
         "description": "An AI receptionist for electricians that answers calls and website chats 24/7, quotes from your rates, "
                        "books jobs and sends power-loss emergencies straight to you.",
@@ -124,7 +127,8 @@ INDUSTRIES = {
                  "the question to your list so you can teach it the answer once.")],
     },
     "hvac": {
-        "name": "Heating & air conditioning", "updated": NEW, "guides": ['blog/hvac-seasonal-call-rush', 'blog/after-hours-answering-options', 'blog/ai-receptionist-emergencies-angry-callers'],
+        "name": "Heating & air conditioning", "updated": NEW2, "guides": ['blog/hvac-no-heat-no-cool-call-script', 'blog/hvac-seasonal-call-rush', 'blog/hvac-maintenance-agreements',
+                                                                           'blog/google-local-services-ads-calls', 'blog/after-hours-answering-options', 'blog/ai-receptionist-emergencies-angry-callers'],
         "title": "AI receptionist for HVAC and heating companies",
         "description": "A 24/7 AI receptionist for HVAC, heating and air conditioning companies. {brand} answers calls and "
                        "chats, books servicing, handles breakdowns and sends you every lead.",
@@ -156,7 +160,8 @@ INDUSTRIES = {
                  "a person whenever they ask.")],
     },
     "dentists": {
-        "name": "Dental practices", "updated": NEW, "guides": ['blog/dental-practice-missed-calls', 'blog/will-callers-know-its-ai', 'compare/ai-receptionist-vs-hiring-a-receptionist'],
+        "name": "Dental practices", "updated": NEW2, "guides": ['blog/dental-new-patient-phone-calls', 'blog/dental-practice-missed-calls', 'blog/dental-after-hours-calls',
+                                                                 'blog/ai-receptionist-dental-hipaa', 'blog/will-callers-know-its-ai', 'compare/ai-receptionist-vs-hiring-a-receptionist'],
         "title": "AI receptionist for dental practices",
         "description": "An AI receptionist for dental practices that answers calls and website chats 24/7, explains treatments "
                        "and fees from your price list, books appointments and flags urgent cases to your team.",
@@ -188,7 +193,8 @@ INDUSTRIES = {
                 ("Can it explain our fees?", "Yes, from the fees you add, and it always says when a price depends on an exam.")],
     },
     "salons": {
-        "name": "Salons & beauty", "updated": NEW, "guides": ['blog/salon-late-night-bookings-no-shows', 'blog/does-my-website-need-a-chatbot', 'blog/add-chat-to-your-website'],
+        "name": "Salons & beauty", "updated": NEW2, "guides": ['blog/salon-questions-before-booking', 'blog/salon-answer-phone-while-with-client', 'blog/salon-late-night-bookings-no-shows',
+                                                                'blog/does-my-website-need-a-chatbot', 'blog/add-chat-to-your-website'],
         "title": "AI receptionist for salons and beauty businesses",
         "description": "An AI receptionist for hair salons, barbers and beauty clinics. {brand} answers calls and Instagram-hour "
                        "website chats, explains prices and books appointments 24/7.",
@@ -991,7 +997,7 @@ minutes</a>.</p>
 
     # ---------- for your trade ----------
     "how-roofers-get-more-leads": {
-        "date": NEW, "topic": "roofing",
+        "updated": NEW2, "date": NEW, "topic": "roofing",
         "seo_title": "How roofing companies get more leads",
         "title": "How roofing companies get more leads (and stop losing the ones they already have)",
         "description": "How roofing companies get more leads: Google Business Profile, reviews, a website that answers questions, storm-season planning and never missing a call.",
@@ -1036,7 +1042,8 @@ season:</p>
 <li>If you do insurance work, say so, and explain what photos and reports you provide (see <a
 href="/blog/roofing-insurance-claim-conversations">talking to homeowners about insurance claims</a>).</li></ul>
 <p>The full plan: <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofing companies</a>, and
-<a href="/blog/local-roofers-vs-storm-chasers">how local roofers win against storm chasers</a>.</p>
+<a href="/blog/local-roofers-vs-storm-chasers">how local roofers win against storm chasers</a>. When hail hits:
+<a href="/blog/hail-damage-roof-calls">handling the flood of hail damage calls</a>.</p>
 <p>An AI receptionist answers every caller at the same time, takes the details, and puts the urgent ones through to you, so a
 storm night fills your calendar instead of your voicemail.</p>
 <h2>6. Follow up every quote</h2>
@@ -1048,7 +1055,8 @@ roofing lead</a>, and <a href="/blog/book-roof-inspections-online">letting homeo
 <p>Paid ads (including Google's Local Services Ads where they're available) can bring steady leads, but every one you pay for and
 then miss is money thrown away. Fix answering and follow-up first, then ask every new customer how they found you, so you know
 what's paying for itself.</p>
-<p>A simple way to keep score: <a href="/blog/track-roofing-leads">tracking roofing leads from first call to signed contract</a>.</p>
+<p>If you do buy leads, start with <a href="/blog/google-local-services-ads-roofers">Google Local Services Ads for roofers</a>.
+A simple way to keep score: <a href="/blog/track-roofing-leads">tracking roofing leads from first call to signed contract</a>.</p>
 """,
     },
     "follow-up-roofing-estimates": {
@@ -1094,7 +1102,7 @@ the homeowner who's ready to go ahead at 9pm reaches you. The follow-ups themsel
 """,
     },
     "dental-practice-missed-calls": {
-        "date": NEW, "topic": "trades",
+        "date": NEW, "updated": NEW2, "topic": "appointments",
         "seo_title": "How dental practices can answer more calls",
         "title": "How dental practices can answer more calls without more front-desk staff",
         "description": "Where dental practices miss calls, quick fixes for the front desk, and how an AI receptionist can help with practical questions and booking requests.",
@@ -1128,7 +1136,7 @@ handled under UK GDPR, as set out in our privacy policy.</p>
 """,
     },
     "salon-late-night-bookings-no-shows": {
-        "date": NEW, "topic": "trades",
+        "date": NEW, "updated": NEW2, "topic": "appointments",
         "seo_title": "Salons: catch late-night bookings and cut no-shows",
         "title": "Salons: how to catch late-night booking requests and cut no-shows",
         "description": "How salons, barbers and beauty businesses answer booking requests at any hour and cut no-shows with deposits, reminders and clear policies.",
@@ -2509,17 +2517,1081 @@ after your page, so it doesn't slow your site down.</p>
              "Yes. {brand} books inspections straight into Google Calendar, offering only times you're free, and emails you every booking."),
         ],
     },
+
+    # ---------- questions buyers ask (December 2026) ----------
+    "ai-receptionist-pros-and-cons": {
+        "date": NEW2, "topic": "start",
+        "seo_title": "AI receptionist pros and cons: an honest list",
+        "title": "AI receptionist pros and cons: an honest list for small businesses",
+        "description": "What an AI receptionist does well, where it falls short, and how to tell whether the trade-off is right for your small business before you pay for one.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-cost", "blog/questions-to-ask-before-buying-ai-receptionist",
+                    "compare/ai-receptionist-vs-hiring-a-receptionist"],
+        "body": """
+<p class="lead">Most articles about AI receptionists are written to sell you one. This one is too, in the end, but we'd rather you
+bought with your eyes open. Here's what an AI receptionist is good at, what it isn't, and how to decide.</p>
+<h2>The pros</h2>
+<h3>It answers every call and chat, at any hour</h3>
+<p>The most common reason a small business loses work isn't price or reputation. It's that nobody picked up. An AI receptionist
+answers on the first ring at 7am, at lunchtime, at 11pm and on a Sunday, and it never has a day off.</p>
+<h3>It handles several conversations at once</h3>
+<p>A person can take one call at a time. During a storm, a heatwave or a Monday morning rush, an AI receptionist answers callers
+side by side, so nobody hears a busy tone and tries the next number.</p>
+<h3>It gives the same answer every time</h3>
+<p>It answers from the information you've approved: your services, your price ranges, your area and your hours. It doesn't have a
+bad day, forget the new price list or round a quote down to win the job.</p>
+<h3>Every lead arrives with the details taken</h3>
+<p>Name, number, address or ZIP code, what the job is and how urgent. You don't have to listen to a rambling voicemail and call back
+to ask what they meant.</p>
+<h3>It costs a fraction of a person</h3>
+<p>A full-time receptionist costs a salary plus payroll taxes and benefits, and still only covers office hours. An AI receptionist
+is a fixed monthly price: {brand} costs {price_from}.</p>
+<h2>The cons</h2>
+<h3>Some callers would rather talk to a person</h3>
+<p>Not everyone likes talking to an AI, and some will say so. A good one is upfront that it's an AI, keeps the conversation short
+and offers to pass the caller to your team. You'll still lose the occasional caller who hangs up the moment they realize.</p>
+<h3>It only knows what you've told it</h3>
+<p>If your price list is out of date or a service isn't listed, it can't make up for it. The first couple of weeks are about
+reading conversations and adding the answers it didn't have. That's work, though it's mostly a one-off.</p>
+<h3>It can't use judgment the way an experienced person can</h3>
+<p>It won't spot that a regular customer sounds unusually upset, or bend a policy because it's the right thing to do. It follows
+your rules and hands anything unusual to your team.</p>
+<h3>It doesn't do everything a receptionist does</h3>
+<p>It answers incoming calls and chats, takes inquiries and books appointments. It doesn't chase unpaid invoices, make outbound
+follow-up calls, sort the post or greet people at the door.</p>
+<h3>Speech recognition isn't perfect</h3>
+<p>Strong accents, a bad cell signal or a noisy job site can trip it up, the same as they would a person on the phone. A good system
+reads back numbers and addresses so mistakes are caught on the call.</p>
+<h2>Who it suits, and who it doesn't</h2>
+<table class="cmp"><thead><tr><th>Usually a good fit</th><th>Usually not a good fit</th></tr></thead><tbody>
+<tr><td>Owner-operators and small teams who are out on jobs</td><td>Businesses where most calls need expert judgment on the spot</td></tr>
+<tr><td>Businesses that miss calls after hours or at busy times</td><td>Businesses that already answer every call, every time</td></tr>
+<tr><td>Trades, clinics and salons with common, repeatable questions</td><td>US medical practices that need to collect health information (it would need a BAA)</td></tr>
+<tr><td>Anyone whose customers ask the same ten questions</td><td>Customers who mostly don't speak English (it's English only for now)</td></tr></tbody></table>
+<h2>How to decide</h2>
+<ol><li>Count the calls you miss in a normal week, and what one new customer is worth to you.</li>
+<li>Try one on your own business before paying. With {brand} you can set it up and test it free.</li>
+<li>Call it yourself with the five questions customers ask most, and one awkward one.</li>
+<li>Read every conversation in the first two weeks and fill the gaps.</li></ol>
+""",
+        "faq": [
+            ("What are the main advantages of an AI receptionist?",
+             "It answers every call and chat at any hour, handles several conversations at once, gives consistent answers from the information you've approved, takes the same details from every caller, and costs a fixed monthly price rather than a salary."),
+            ("What are the disadvantages of an AI receptionist?",
+             "Some callers prefer a person, it only knows what you've told it, it can't use judgment the way an experienced receptionist can, it doesn't do office tasks beyond calls and chats, and speech recognition can struggle with a bad line or a noisy background."),
+            ("Will an AI receptionist replace my staff?",
+             "For most small businesses it covers the calls staff can't get to: after hours, when the line is busy or when everyone is on a job. Anything that needs a person is handed to your team."),
+            ("Does {brand} pretend to be a human?",
+             "No. It introduces itself as your business's virtual assistant and says plainly that it's an AI if anyone asks. Callers who want a person are handed to your team."),
+            ("Can I try {brand} before I pay?",
+             "Yes. You can set it up on your own business and test it free. You only pay when you put it live, and every payment has a 14-day money-back guarantee."),
+        ],
+    },
+    "questions-to-ask-before-buying-ai-receptionist": {
+        "date": NEW2, "topic": "start",
+        "seo_title": "12 questions to ask before buying an AI receptionist",
+        "title": "12 questions to ask before you buy an AI receptionist (and our answers)",
+        "description": "The questions that separate a useful AI receptionist from an expensive voicemail: accuracy, call transfers, booking, data, contracts and price. With our own answers.",
+        "related": ["blog/best-ai-receptionist-small-business", "blog/ai-receptionist-pros-and-cons", "blog/ai-receptionist-cost",
+                    "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">Every AI receptionist demo sounds impressive. The differences show up later: when a caller asks something
+unusual, when there's an emergency, or when you try to cancel. Ask these twelve questions of any provider. We've answered them for
+{brand} too, including where the answer is "not yet".</p>
+<h2>About the answers it gives</h2>
+<h3>1. Where do its answers come from?</h3>
+<p>You want answers that come from your business, not from the internet in general. <strong>Our answer:</strong> {brand} reads
+your website and drafts your profile and answers, and you approve, edit or hide each one before it goes live.</p>
+<h3>2. What happens when it doesn't know?</h3>
+<p>The worst answer is a confident guess. <strong>Our answer:</strong> it says it doesn't know, takes the details and offers a
+callback from your team. Unanswered questions are listed in your dashboard for you to fill in.</p>
+<h3>3. Can it quote prices without making them up?</h3>
+<p><strong>Our answer:</strong> it only gives prices and ranges you've approved, says the final price is confirmed by your team,
+and won't invent discounts.</p>
+<h2>About calls</h2>
+<h3>4. Can it put urgent calls through to me?</h3>
+<p><strong>Our answer:</strong> yes. You choose which calls go where: emergencies to an on-call phone, other calls to your office
+in office hours. With call whisper, you hear who's calling and why before you accept.</p>
+<h3>5. Do I have to change my phone number?</h3>
+<p><strong>Our answer:</strong> no. On the Business plan your assistant gets its own number, and you forward your existing number
+to it, for example only the calls you miss. See <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</p>
+<h3>6. How many calls can it take at once?</h3>
+<p><strong>Our answer:</strong> up to three calls at once as standard, plus as many website chats as come in.</p>
+<h2>About bookings and leads</h2>
+<h3>7. Can it book appointments into my calendar?</h3>
+<p><strong>Our answer:</strong> it books straight into Google Calendar and only offers times you're free. Outlook and Apple
+calendars connect by their calendar address so it can see when you're busy.</p>
+<h3>8. How do leads reach me?</h3>
+<p><strong>Our answer:</strong> by email for every new lead, and in your dashboard, where you can export them as a CSV file. There's
+no CRM integration or text alert yet.</p>
+<h3>9. Can I choose what it asks?</h3>
+<p><strong>Our answer:</strong> it always takes a name, a number and what the inquiry is about, and you can add up to 10 questions of
+your own.</p>
+<h2>About data, contracts and price</h2>
+<h3>10. Who sees my customers' conversations?</h3>
+<p><strong>Our answer:</strong> only your team. The AI runs on our own servers, so conversations aren't sent to outside AI
+companies or used to train other models. Calls are recorded, and callers hear a short notice first.</p>
+<h3>11. Is there a contract or setup fee?</h3>
+<p><strong>Our answer:</strong> no setup fee and no contract. You can cancel or pause from your dashboard, and every payment has a
+14-day money-back guarantee.</p>
+<h3>12. What does it really cost per month?</h3>
+<p>Watch for per-minute charges, per-lead fees and "setup" costs that don't appear on the pricing page. <strong>Our answer:</strong>
+a fixed monthly plan, priced below:</p>
+{plans_table}
+<h2>What it can't do yet</h2>
+<p>Honesty saves you a refund. {brand} works in English only, for businesses in the US and UK. It doesn't reply by text message,
+WhatsApp or social media, doesn't make outbound calls, doesn't take payments, and isn't HIPAA compliant.</p>
+""",
+        "faq": [
+            ("What should I look for in an AI receptionist?",
+             "Answers that come from your own approved information, an honest 'I don't know' instead of a guess, a way to put urgent calls through to you, calendar booking, the details you need on every lead, clear data handling, no long contract and a price with no hidden per-minute or per-lead fees."),
+            ("Do AI receptionists make things up?",
+             "Some can. Ask how the provider stops it. {brand} only gives prices, guarantees and promises from answers you've approved, and when it doesn't know something it takes the details for your team instead of guessing."),
+            ("Can I keep my business phone number with an AI receptionist?",
+             "Usually, yes. With {brand} you keep your number and forward calls to your assistant's number, for example only the ones you don't answer."),
+            ("Does {brand} integrate with my CRM?",
+             "Not directly yet. Leads reach you by email and in your dashboard, where you can export them as a CSV file, and bookings sync with Google Calendar."),
+            ("Is there a contract with {brand}?",
+             "No. There's no contract, no setup fee and no cancellation fee. You can cancel or pause your plan from your dashboard."),
+        ],
+    },
+    "set-up-ai-receptionist-checklist": {
+        "date": NEW2, "topic": "start",
+        "seo_title": "How to set up an AI receptionist: a checklist",
+        "title": "How to set up an AI receptionist: a checklist for your first week",
+        "description": "A step-by-step checklist for setting up an AI receptionist well: the information it needs, urgent-call rules, test calls, call forwarding and the first week of reviews.",
+        "related": ["blog/forward-calls-to-ai-receptionist", "blog/add-chat-to-your-website", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/questions-to-ask-before-buying-ai-receptionist"],
+        "body": """
+<p class="lead">An AI receptionist is only as good as what you teach it. The setup itself takes about ten minutes; the difference
+between a good assistant and a frustrating one is the hour you spend checking its answers and the first week of reading
+conversations. Here's the checklist we'd follow.</p>
+<h2>Before you start: gather five things</h2>
+<ul><li><strong>Your services</strong>, including the ones you don't do (customers ask).</li>
+<li><strong>Price ranges</strong> for your most common jobs, and how a final price is confirmed.</li>
+<li><strong>Your service area</strong>: towns, ZIP codes or a radius.</li>
+<li><strong>Your hours</strong>, including holidays and when emergencies are covered.</li>
+<li><strong>Your urgent list</strong>: the situations that should reach a person right away.</li></ul>
+<h2>Day 1: set it up</h2>
+<ol><li><strong>Paste your website.</strong> {brand} reads it and drafts your business profile and starter answers.</li>
+<li><strong>Check every answer.</strong> Approve the right ones, fix the nearly right ones and hide anything you don't want said.
+Pay most attention to prices, guarantees and anything that sounds like a promise.</li>
+<li><strong>Add what your website doesn't say.</strong> Payment methods, warranty terms, how soon you can usually visit, whether you
+do weekend work.</li>
+<li><strong>Choose what it asks every lead.</strong> Name, number and the reason for the call are always taken. Add the questions
+you'd ask yourself, up to 10, such as the address, the age of the system or how they heard about you.</li>
+<li><strong>Set your call rules.</strong> Who gets emergencies, who gets everything else in office hours, and what happens when
+nobody picks up.</li>
+<li><strong>Connect your calendar</strong> if you want it to book: Google Calendar for booking, or an Outlook or Apple calendar
+address so it sees when you're busy. Set slot length and time off.</li>
+<li><strong>Choose its name, voice and tone</strong>, and add your logo and colors to the chat.</li></ol>
+<h2>Day 1: test it like a customer</h2>
+<p>Use the playground, then call it from your own phone. Try:</p>
+<ul><li>Your five most common questions.</li><li>A price question for a job you do, and one you don't.</li>
+<li>An address outside your area.</li><li>An emergency from your urgent list.</li>
+<li>"Can I speak to a person?"</li><li>Something it can't possibly know.</li></ul>
+<p>If an answer is wrong, fix it in your answers and call again. Don't go live until the emergency test reaches the right phone.</p>
+<h2>Day 2: put it live</h2>
+<ul><li><strong>Website:</strong> paste the one-line install code into your site, or ask whoever runs it. It works on WordPress, Wix,
+Squarespace, Shopify, Webflow and through Google Tag Manager.</li>
+<li><strong>Phone:</strong> turn on forwarding for the calls you miss, when you're busy, or after hours. Start with missed calls
+only if you're nervous; widen it once you trust it.</li></ul>
+<h2>Days 3 to 7: read everything</h2>
+<p>Read every conversation for the first week. You're looking for three things: questions it couldn't answer (add the answer),
+answers that were right but worded badly (edit them), and leads that should have been urgent (add them to your urgent list). Most
+businesses find a handful of gaps in week one and very few after that.</p>
+<h2>After the first month</h2>
+<ul><li>Check your overview: conversations, leads, calls answered and how much it handled on its own.</li>
+<li>Update prices whenever your own price list changes.</li>
+<li>Before a busy season, add the questions that season brings.</li></ul>
+""",
+        "faq": [
+            ("How long does it take to set up an AI receptionist?",
+             "Setting up {brand} takes about ten minutes: paste your website, check the answers it drafts and add the install line. Plan another hour to check answers properly and test it, and some time in the first week reading conversations."),
+            ("What information does an AI receptionist need?",
+             "Your services, price ranges, service area, hours, the situations that count as urgent, and the details you want taken from every caller. Most of it can come from your website."),
+            ("Should I forward all my calls to the AI receptionist?",
+             "Start with the calls you miss: unanswered after a few rings, when your line is busy, and after hours. Once you trust its answers, you can send more."),
+            ("How do I test an AI receptionist before going live?",
+             "Ask it your most common questions, a price question, an address outside your area, an emergency, a request to speak to a person and something it can't know. Fix any wrong answers and test again, and make sure the emergency reaches the right phone."),
+            ("Do I need technical skills to install {brand}?",
+             "No. The website chat is one line of code with steps for WordPress, Shopify, Wix and Google Tag Manager, and phone answering uses your carrier's call forwarding."),
+        ],
+    },
+    "google-local-services-ads-calls": {
+        "date": NEW2, "topic": "leads",
+        "seo_title": "Google Local Services Ads: answer every lead",
+        "title": "Google Local Services Ads: why answering every call matters as much as your bid",
+        "description": "How Google Local Services Ads leads work for home service businesses, why responsiveness affects your ranking, and how to answer every lead you pay for.",
+        "related": ["blog/how-fast-to-respond-to-leads", "blog/how-much-does-a-missed-call-cost-trades",
+                    "blog/google-business-profile-for-roofers", "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">Local Services Ads, the listings with the Google Guaranteed or Google Screened badge at the top of the results,
+charge you per lead rather than per click. That makes every unanswered call doubly expensive: you've paid for a customer who then
+calls someone else.</p>
+<h2>How Local Services Ads work, briefly</h2>
+<ul><li>You pass Google's background and license checks for your trade, set a weekly budget and choose the job types and areas
+you serve.</li>
+<li>Customers call or message you straight from the ad. You pay for leads related to your services, not for clicks.</li>
+<li>Leads that don't fit (a job type you don't offer, outside your area, a sales call) can often be disputed for a credit in
+your account. Check Google's current rules, which change from time to time.</li></ul>
+<h2>Why answering matters for your ranking</h2>
+<p>Google says it ranks Local Services Ads on things like your distance from the customer, your reviews, your business hours and
+your <strong>responsiveness to customer inquiries</strong>. In plain terms: businesses that pick up and reply quickly tend to be
+shown more. Missed calls and slow replies don't just lose that lead; over time, they can mean fewer leads.</p>
+<h2>Setting your hours honestly</h2>
+<p>It's tempting to list 24/7 hours to appear in more searches. Only do it if someone or something really answers at 2am. A
+customer who reaches voicemail at night is a lost lead and possibly a bad review. If an AI receptionist covers your nights, list
+the hours it covers and make sure urgent calls reach your on-call phone.</p>
+<h2>Answering every lead you pay for</h2>
+<ol><li><strong>Pick up in seconds.</strong> Customers usually contact more than one business. The first one to answer usually gets
+the job. See <a href="/blog/how-fast-to-respond-to-leads">how fast to respond to leads</a>.</li>
+<li><strong>Reply to message leads within minutes</strong>, not at the end of the day.</li>
+<li><strong>Take the same details every time</strong>: name, number, address, job type, urgency.</li>
+<li><strong>Mark each lead's outcome</strong> in the Local Services dashboard (booked, not booked) so you can see your real cost
+per job.</li>
+<li><strong>Ask happy customers for a review.</strong> Reviews feed your ranking too.</li></ol>
+<h2>Where an AI receptionist fits</h2>
+<p>Forward the calls you can't take to {brand} and every Local Services lead is answered on the first ring, day or night. It
+answers from your own prices and service area, books the job or takes the details, and emails you each lead. Urgent jobs go
+straight to your phone. It doesn't reply inside the Local Services messaging inbox, so keep an eye on message leads yourself.</p>
+<h2>Track it</h2>
+<p>Ask every new customer how they found you, and compare Local Services leads, calls answered and jobs booked each month. If you're
+paying for leads, the cheapest improvement is answering all of them.</p>
+""",
+        "faq": [
+            ("Do I pay for missed calls on Google Local Services Ads?",
+             "Google charges for leads related to your business, and its rules on which calls count change over time, so check its current help pages. Either way, a missed call is a customer you paid to reach who may now call a competitor."),
+            ("How does Google rank Local Services Ads?",
+             "Google says it considers factors such as your distance from the customer, your review score and number of reviews, your responsiveness to inquiries, your business hours and any serious complaints. Your budget affects how many leads you can get."),
+            ("Can I dispute a bad Local Services lead?",
+             "Often, yes. Leads for job types you don't offer, outside your area or that are spam can usually be disputed for a credit. Google publishes the current rules in its help center."),
+            ("Can an AI receptionist answer Google Local Services calls?",
+             "Yes. Forward the calls to {brand} and it answers every one, takes the details or books the job, and puts urgent calls through to you. It doesn't reply to message leads inside the Local Services inbox."),
+        ],
+    },
+
+    # ---------- for plumbers, HVAC and electricians ----------
+    "how-plumbers-get-more-calls": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "How plumbers get more calls: 10 ways that work",
+        "title": "How plumbers get more calls: 10 ways that work for a small plumbing business",
+        "description": "Practical, low-cost ways for a small plumbing business to get more calls: Google profile, reviews, Local Services Ads, a website that converts, and answering every call.",
+        "related": ["industry/plumbers", "blog/plumbing-emergency-call-triage", "blog/plumbing-price-questions-on-the-phone",
+                    "blog/google-local-services-ads-calls"],
+        "body": """
+<p class="lead">Most plumbing work starts with a search on a phone, often in a hurry. Getting more calls is about being in those
+results, looking trustworthy at a glance, and answering when the customer calls. Here are ten things that work, roughly cheapest
+first.</p>
+<h2>1. Answer the calls you already get</h2>
+<p>Before you spend a dollar on marketing, check how many calls you miss. Plumbers are under sinks, in crawl spaces and driving
+between jobs. If a third of your calls go to voicemail, fixing that is worth more than any ad. Forward unanswered calls to someone
+or something that picks up.</p>
+<h2>2. Complete your Google Business Profile</h2>
+<p>Pick the right primary category (Plumber), list every service, set your service area, add real photos of your van, team and work,
+and keep your hours accurate. Post an update every couple of weeks. This is free and it's what customers see first.</p>
+<h2>3. Get more reviews, steadily</h2>
+<p>Ask every satisfied customer, by text with a direct link, the same day the job is done. A steady flow of recent reviews beats a
+burst of old ones. Reply to every review, including the bad ones, calmly. Don't offer rewards for reviews or only ask the happy
+customers you're sure of: Google's and the FTC's rules prohibit that.</p>
+<h2>4. Make your website answer the big three questions</h2>
+<p>Do you cover my area? Roughly what will it cost? How soon can you come? Put the answers on your home page, with your phone number
+big enough to tap. Add a page for each main service (drain cleaning, water heaters, leak repair) and each main town you serve.</p>
+<h2>5. Answer website visitors at night</h2>
+<p>Many people research a dripping faucet or a slow drain in the evening. A chat assistant that answers questions and books the job
+catches the ones who'd otherwise fill in a contact form on three websites.</p>
+<h2>6. Try Google Local Services Ads</h2>
+<p>You pay per lead, not per click, and the Google Guaranteed badge builds trust. It only pays off if you answer quickly: see
+<a href="/blog/google-local-services-ads-calls">why answering matters for Local Services Ads</a>.</p>
+<h2>7. Be known for emergencies (or clearly not)</h2>
+<p>If you do emergency work, say so clearly, with your hours. If you don't, say that too and point people to what to do meanwhile.
+Either way, have a plan for night calls. See our <a href="/blog/plumbing-emergency-call-triage">plumbing emergency triage guide</a>.</p>
+<h2>8. Partner with people who see plumbing problems first</h2>
+<p>Property managers, real estate agents, home inspectors and general contractors all need a plumber they trust. One good property
+manager can be worth dozens of individual customers.</p>
+<h2>9. Follow up on estimates</h2>
+<p>Water heater replacements and repipes are considered purchases. A short call or text two days after the estimate wins jobs that
+would otherwise drift.</p>
+<h2>10. Track where calls come from</h2>
+<p>Ask every new customer how they found you, and write it down. After three months you'll know which of the above actually pays.</p>
+<h2>Where {brand} helps</h2>
+<p>{brand} answers your calls and website chats when you can't: it gives your service call fee and price ranges, checks the ZIP code
+against your area, books routine jobs into your calendar and puts burst pipes and leaks straight through to your phone.</p>
+""",
+        "faq": [
+            ("How can a plumber get more customers without spending much?",
+             "Answer every call, complete your Google Business Profile, ask every happy customer for a review the same day, make your website answer area, price and timing questions, and build relationships with property managers and real estate agents."),
+            ("Are Google Local Services Ads worth it for plumbers?",
+             "They can be, because you pay per lead and the Google Guaranteed badge builds trust. They only pay off if you answer leads quickly, since unanswered leads still cost money and Google considers responsiveness."),
+            ("How many calls does a plumbing business miss?",
+             "It varies, but owner-operators often miss a large share while working or driving. Check your call log for a week and count the unanswered calls; that number tells you whether answering is your biggest problem."),
+            ("Can {brand} book plumbing jobs?",
+             "Yes. It books routine jobs into Google Calendar using only your free slots, or takes the details for you to confirm, and sends urgent jobs like leaks straight to your phone."),
+        ],
+    },
+    "plumbing-emergency-call-triage": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "Which plumbing calls are emergencies? A triage guide",
+        "title": "Which plumbing calls are emergencies? A phone triage guide for plumbers",
+        "description": "How to tell a true plumbing emergency from a next-day job on the phone, what to tell the customer to do right away, and how to get the call to whoever is on call.",
+        "related": ["industry/plumbers", "blog/24-7-emergency-answering-plumbers-hvac-roofers", "blog/after-hours-call-script",
+                    "blog/how-plumbers-get-more-calls"],
+        "body": """
+<p class="lead">To the customer, every plumbing problem feels like an emergency. To you, some are, some can wait until morning,
+and some are next week. Deciding quickly and consistently on the phone protects your nights, your customers' homes and your
+reputation.</p>
+<h2>Ask these first</h2>
+<ol><li><strong>Is water coming out right now, and can you stop it?</strong></li>
+<li><strong>Is it near anything electrical?</strong> Outlets, the breaker panel, light fittings.</li>
+<li><strong>Can you smell gas?</strong> If yes, this isn't a plumbing call yet: see below.</li>
+<li><strong>Do you have any working toilet and water?</strong></li>
+<li><strong>Is sewage coming up anywhere?</strong></li>
+<li><strong>What's the address?</strong></li></ol>
+<h2>Emergency, same day or tomorrow?</h2>
+<table class="cmp"><thead><tr><th>Situation</th><th>Usually</th><th>Tell the customer</th></tr></thead><tbody>
+<tr><td>Burst pipe or water pouring through a ceiling</td><td>Emergency</td><td>Shut off the main water valve; keep away from wet electrics</td></tr>
+<tr><td>Sewage backing up into the house</td><td>Emergency</td><td>Stop running water and flushing; keep people and pets away</td></tr>
+<tr><td>No water at all to the home</td><td>Emergency (check with the water utility first)</td><td>Ask neighbors; check the utility's outage page</td></tr>
+<tr><td>Water heater leaking heavily</td><td>Emergency or same day</td><td>Turn off its cold water supply and power or gas, if they know how</td></tr>
+<tr><td>Only toilet blocked, no other toilet</td><td>Same day</td><td>Don't keep flushing</td></tr>
+<tr><td>No hot water, no leak</td><td>Same day or next day</td><td>Check the breaker or pilot light, if safe</td></tr>
+<tr><td>Dripping faucet, slow drain, running toilet</td><td>Book it in</td><td>Turn off the fixture's shut-off valve if it's annoying</td></tr></tbody></table>
+<h2>Gas smells are not a plumbing call</h2>
+<p>If the customer smells gas, they should leave the house, avoid switching anything on or off, and call their gas utility's
+emergency line or 911 from outside. Once the utility has made it safe, you can talk about the repair. Whoever answers your phone
+should say this every time, word for word.</p>
+<h2>Teach every customer where the main shut-off is</h2>
+<p>Half of a burst pipe's damage happens while the customer looks for the valve. Common places: where the water line enters the house,
+in the basement or crawl space, near the water heater, in a utility closet, or at the meter by the street. Put a short guide on
+your website and mention it on every emergency call.</p>
+<h2>Getting the call to the right person</h2>
+<ul><li>Decide who's on call each night and weekend, and write it down.</li>
+<li>Agree your emergency call-out fee and say it on the call, so there's no argument at the door.</li>
+<li>Take the address and a callback number before anything else, in case the call drops.</li>
+<li>Send routine jobs to the morning list rather than waking anyone up.</li></ul>
+<h2>How {brand} handles it</h2>
+<p>{brand} asks your triage questions on every call and chat, at any hour. For a burst pipe or sewage backup it gives the safety
+steps you've approved, takes the address and puts the call through to your on-call phone, or sends an urgent alert. A dripping
+faucet at midnight gets booked into a free slot instead, and you sleep.</p>
+""",
+        "faq": [
+            ("What counts as a plumbing emergency?",
+             "Burst pipes, water coming through ceilings or near electrics, sewage backing up into the house, a heavily leaking water heater and a complete loss of water (after checking for a utility outage). Dripping faucets, slow drains and most no-hot-water calls can usually wait for the next working day."),
+            ("What should a customer do while waiting for an emergency plumber?",
+             "Turn off the main water shut-off valve, keep away from wet outlets and electrics, move valuables, and catch what they can with buckets and towels. With a sewage backup, stop running water and flushing."),
+            ("Should a plumber take calls about a gas smell?",
+             "The first step isn't a plumber. The customer should leave the building, avoid switching anything on or off, and call the gas utility's emergency line or 911 from outside. The repair comes after the utility has made it safe."),
+            ("Can {brand} tell which plumbing calls are urgent?",
+             "Yes. You list what counts as urgent, and it asks the right questions, gives the safety advice you approve and puts urgent calls through to your on-call phone. Routine jobs are booked or taken down for the morning."),
+        ],
+    },
+    "plumbing-price-questions-on-the-phone": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "How plumbers answer 'how much do you charge?'",
+        "title": "How plumbers should answer \"how much do you charge?\" on the phone",
+        "description": "How to answer plumbing price questions on the phone without scaring customers off or quoting blind: service call fees, flat-rate pricing, ranges and what to say.",
+        "related": ["industry/plumbers", "blog/how-plumbers-get-more-calls", "blog/roofing-price-questions",
+                    "blog/after-hours-call-script"],
+        "body": """
+<p class="lead">"How much do you charge?" is usually the first question, and the most common reason a call ends without a booking.
+Say "it depends" and the customer calls the next plumber. Quote a number blind and you lose money or trust at the door. Here's a
+middle way that works.</p>
+<h2>Why customers ask first</h2>
+<p>They're not trying to trap you. Most people have no idea whether a water heater costs $500 or $5,000, and they're scared of a
+surprise bill. What they want is reassurance that you're fair and a sense of the size of the job. Give them that, and most will
+book.</p>
+<h2>Know your own pricing model, and say it plainly</h2>
+<ul><li><strong>Service call or trip fee:</strong> what it costs for you to come out and diagnose, and whether it's credited against
+the repair. Always say this upfront.</li>
+<li><strong>Flat-rate pricing:</strong> a set price per task (replace a wax ring, install a garbage disposal). Easiest for customers
+to understand.</li>
+<li><strong>Time and materials:</strong> an hourly rate plus parts. Honest, but harder for customers to picture, so give a typical
+total too.</li>
+<li><strong>After-hours rates:</strong> if evenings and weekends cost more, say so before you go out.</li></ul>
+<h2>The answer that works</h2>
+<p>Use a range for the typical job, explain what moves it, and offer the next step:</p>
+<p><em>"Most garbage disposal replacements are between $250 and $450 including the unit, depending on which model you want. Our
+service call is $89, and it's credited if you go ahead. I can get someone out tomorrow morning. What's your ZIP code?"</em></p>
+<p>That answer gives a number, sets expectations, shows the fee is fair and asks for the booking.</p>
+<h2>Jobs you shouldn't price on the phone</h2>
+<p>Hidden leaks, sewer line problems, repipes and anything involving digging. Explain why: "I'd be guessing, and I don't want to give
+you a number that changes. The diagnostic is $X and you'll get a firm price before any work starts."</p>
+<h2>Common questions, ready answers</h2>
+<ul><li><strong>"Do you charge to come out?"</strong> Say the fee and whether it's credited.</li>
+<li><strong>"Is it cheaper if I buy the parts?"</strong> Explain your policy on customer-supplied parts and warranties.</li>
+<li><strong>"Do you give free estimates?"</strong> Many plumbers do for larger jobs (water heaters, repipes) and charge a diagnostic
+for repairs. Say which is which.</li>
+<li><strong>"Do you offer financing?"</strong> If you do, say for which jobs and who the lender is.</li>
+<li><strong>"Can you match this other quote?"</strong> Ask what's included in it before you answer.</li></ul>
+<h2>Put prices where customers can see them</h2>
+<p>A short "typical prices" page on your website, with ranges and your service call fee, filters out bargain hunters and builds trust
+with everyone else. It also means fewer calls that are only about price.</p>
+<h2>Consistent answers, even when you're busy</h2>
+<p>{brand} answers price questions on calls and chat from the ranges you set, always mentions your service call fee and says the
+final price is confirmed on site. If a customer quotes a price outside your range or asks for a discount, it doesn't agree to it: it
+takes the details for you.</p>
+""",
+        "faq": [
+            ("Should plumbers give prices over the phone?",
+             "Give a range for typical jobs and your service call fee, explain what changes the price, and confirm the final price on site. Avoid firm quotes for hidden leaks, sewer problems or anything you can't see."),
+            ("What is a plumbing service call fee?",
+             "A charge for coming out and diagnosing the problem. Many plumbers credit it against the repair if the customer goes ahead. Say the amount and whether it's credited before you book."),
+            ("Is flat-rate pricing better than hourly for plumbers?",
+             "Flat-rate prices are easier for customers to understand and compare, which helps on the phone. Hourly pricing is fair for unpredictable work, but give a typical total so customers can picture the cost."),
+            ("Will {brand} quote my plumbing prices correctly?",
+             "It only gives the prices and ranges you've approved, mentions your service call fee, says the final price is confirmed on site and won't agree to discounts. Anything it can't price is taken down for you."),
+        ],
+    },
+    "hvac-no-heat-no-cool-call-script": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "No-heat and no-cool call script for HVAC companies",
+        "title": "No heat or no AC: a call script for HVAC companies (with safety checks)",
+        "description": "A phone script for HVAC no-heat and no-cool calls: safety questions first, simple checks the homeowner can do, how to prioritize and what to promise.",
+        "related": ["industry/hvac", "blog/hvac-seasonal-call-rush", "blog/hvac-maintenance-agreements",
+                    "blog/24-7-emergency-answering-plumbers-hvac-roofers"],
+        "body": """
+<p class="lead">A no-heat call on the first cold night or a no-AC call in a heatwave is stressful for the homeowner and busy for
+you. A good script keeps people safe, fixes the easy problems over the phone, and books the rest in the right order.</p>
+<h2>Step 1: safety first, every time</h2>
+<ul><li><strong>"Is your carbon monoxide alarm going off, or does anyone feel dizzy, sick or have a headache?"</strong> If yes:
+everyone out of the house now, and call 911 from outside.</li>
+<li><strong>"Can you smell gas?"</strong> If yes: leave the house, don't switch anything on or off, and call the gas utility's
+emergency line or 911 from outside.</li>
+<li><strong>"Is anyone in the house very young, elderly or unwell?"</strong> This moves the call up your list.</li></ul>
+<h2>Step 2: the five-minute checks</h2>
+<p>A surprising number of calls are solved here. Ask the homeowner, only if they're comfortable:</p>
+<ol><li><strong>Thermostat:</strong> is it set to heat (or cool), above (or below) the room temperature, and does the screen
+work? Dead thermostat batteries are a classic.</li>
+<li><strong>Breaker:</strong> has the furnace or air conditioner breaker tripped? Reset it once; if it trips again, leave it off.</li>
+<li><strong>Furnace switch:</strong> the light-style switch near the furnace is often turned off by accident.</li>
+<li><strong>Filter:</strong> a very dirty filter can stop a system. When was it last changed?</li>
+<li><strong>Outdoor unit (AC):</strong> is it running? Is it iced up or blocked by leaves?</li></ol>
+<p>If one of these fixes it, you've earned a loyal customer without a truck roll. Offer a tune-up booking anyway.</p>
+<h2>Step 3: take the details your technician needs</h2>
+<ul><li>Address and best callback number.</li><li>Type of system: gas furnace, heat pump, boiler, central AC, mini-split.</li>
+<li>Approximate age and make, if they know.</li><li>Any error code or flashing light on the unit.</li>
+<li>What happened: no air at all, air but not warm or cool, strange noise, water leaking.</li>
+<li>Whether they're on a maintenance plan with you.</li></ul>
+<h2>Step 4: prioritize honestly</h2>
+<p>When everyone wants a visit today, apply your order the same way on every call: safety first, vulnerable people without heat or
+cooling next, then no heat or cooling at all, then partial faults and servicing. Tell callers your real lead time. People cope with
+"Thursday morning" far better than with silence.</p>
+<h2>Step 5: what to say while they wait</h2>
+<ul><li><strong>No heat:</strong> use safe electric space heaters with clearance from furniture, close doors to keep heat in
+one room, and keep taps dripping in a hard freeze to protect pipes.</li>
+<li><strong>No AC:</strong> close blinds, use fans, drink water, and spend the hottest hours somewhere cool if anyone's vulnerable.</li>
+<li>Never suggest running a gas oven or grill indoors for heat.</li></ul>
+<h2>Running the script at 2am</h2>
+<p>{brand} follows your script on every call and chat, any hour. It asks the safety questions first and gives your approved
+advice, walks through the simple checks, takes the system details and error code, books servicing into free slots, and puts true
+emergencies through to your on-call technician.</p>
+""",
+        "faq": [
+            ("What should I check before calling an HVAC company for no heat?",
+             "Make sure the thermostat is set to heat and has working batteries, check the furnace breaker and the switch near the furnace, and look at the filter. If there's a gas smell or a carbon monoxide alarm, leave the house and call the utility or 911 from outside."),
+            ("Is no heat an emergency?",
+             "It's urgent when it's very cold, when pipes could freeze, or when young children, elderly or unwell people are in the home. A gas smell or carbon monoxide alarm is always an emergency for the utility or 911 first."),
+            ("What details should an HVAC dispatcher take?",
+             "The address, a callback number, the type and age of the system, any error code, what exactly is happening, whether anyone vulnerable is in the home, and whether they're on a maintenance plan."),
+            ("Can {brand} follow my HVAC call script?",
+             "Yes. It asks your safety questions first, gives the advice you approve, takes the system details and up to 10 questions of your own, books routine visits and puts emergencies through to your on-call phone."),
+        ],
+    },
+    "hvac-maintenance-agreements": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "How to sell more HVAC maintenance agreements",
+        "title": "How to sell more HVAC maintenance agreements (and keep the members you have)",
+        "description": "How HVAC companies sell maintenance agreements that customers keep: what to include, how to price and explain them, when to offer them and how to book the visits.",
+        "related": ["industry/hvac", "blog/hvac-seasonal-call-rush", "blog/hvac-no-heat-no-cool-call-script",
+                    "blog/how-much-does-a-missed-call-cost-trades"],
+        "body": """
+<p class="lead">Maintenance agreements smooth out the seasons: steady work in spring and fall, loyal customers who call you first
+when something breaks, and recurring revenue that makes a business worth more. The hard part is selling them without sounding
+like an upsell.</p>
+<h2>What a good agreement includes</h2>
+<ul><li><strong>One or two tune-ups a year</strong>: heating in the fall, cooling in spring.</li>
+<li><strong>Priority scheduling</strong> when it's busy. This is the benefit customers value most on the first cold night.</li>
+<li><strong>A discount on repairs</strong>, often 10 to 15 percent.</li>
+<li><strong>No overtime charge</strong>, or a reduced one, for members.</li>
+<li><strong>Reminders</strong> so they never have to remember to book.</li></ul>
+<p>Keep it simple. Two tiers at most. A customer should understand the plan in one sentence.</p>
+<h2>Price it so it pays for itself, visibly</h2>
+<p>Customers buy when the math is obvious: "Two tune-ups would normally cost more than the plan, and you get priority and a repair
+discount on top." Monthly billing lowers the barrier; annual billing lowers your churn. Many companies offer both.</p>
+<h2>When to offer it</h2>
+<ol><li><strong>After a repair</strong>, when the customer has just felt the pain of a breakdown.</li>
+<li><strong>At the end of every tune-up</strong>, with the technician's findings in hand.</li>
+<li><strong>On install day</strong>, often with the first year included in the price of a new system.</li>
+<li><strong>On the phone</strong>, when a caller asks how much a tune-up costs: "It's $X, or it's included in our plan, which also
+gets you priority when it's busy."</li></ol>
+<h2>How to explain it without the hard sell</h2>
+<p>Talk about what they get, not what it is. Not "would you like our Comfort Club?" but "Members get seen first when it's busy, and
+two tune-ups a year that keep the warranty valid and catch problems early." Then stop talking.</p>
+<h2>Keep the members you've got</h2>
+<ul><li>Actually deliver priority when it's busy. Nothing loses a member faster than waiting behind non-members.</li>
+<li>Contact members to book their tune-up before they have to think about it.</li>
+<li>Leave a short written report after each visit, so they see what they paid for.</li>
+<li>Renew automatically, with a reminder before the charge.</li></ul>
+<h2>Answer members first</h2>
+<p>{brand} can tell callers what your plan includes and what it costs, using your wording, and it asks every caller whether they're
+on a plan, so members are flagged on the lead you receive. It books tune-ups into free slots in your calendar. It doesn't make the
+reminder calls or take payments: keep those in your field service software.</p>
+""",
+        "faq": [
+            ("What should an HVAC maintenance agreement include?",
+             "Usually one or two tune-ups a year, priority scheduling when it's busy, a discount on repairs, reduced or no overtime charges, and reminders to book. Keep it to one or two simple tiers."),
+            ("How do you sell HVAC maintenance plans?",
+             "Offer them after a repair, at the end of every tune-up, on install day and when callers ask about tune-up prices. Explain what members get, such as priority service and repair discounts, rather than pushing the plan's name."),
+            ("Why do HVAC companies want maintenance agreements?",
+             "They fill quiet months with tune-ups, keep customers loyal when something breaks, and bring recurring revenue that makes cash flow steadier and the business more valuable."),
+            ("Can {brand} tell callers about my maintenance plan?",
+             "Yes. It explains your plan and price in your own words, asks callers whether they're members so you can prioritize them, and books tune-ups into your calendar. It doesn't take payments or make reminder calls."),
+        ],
+    },
+    "how-electricians-get-more-leads": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "How electricians get more leads: a practical guide",
+        "title": "How electricians get more leads (without paying for shared ones)",
+        "description": "Practical ways for small electrical contractors to get more residential leads: Google profile, reviews, EV charger and panel pages, partners and answering every call.",
+        "related": ["industry/electricians", "blog/electrical-emergency-calls", "blog/ev-charger-installation-questions",
+                    "blog/shared-roofing-leads-worth-it"],
+        "body": """
+<p class="lead">Electrical work has a trust problem the customer can't see past: they can't judge your work, only whether you seem
+safe, licensed and reliable. The electricians who get the most leads make that obvious, then answer the phone.</p>
+<h2>1. Make your license and insurance impossible to miss</h2>
+<p>Put your license number, insurance and any certifications on your website, Google profile and van. "Licensed and insured" with a
+number behind it beats any slogan.</p>
+<h2>2. Build pages for the jobs people search for</h2>
+<p>Homeowners don't search for "electrician" as much as for the job: EV charger installation, panel upgrade, generator hookup,
+outlet not working, recessed lighting, ceiling fan installation. A page for each, with a typical price range, a photo and your
+phone number, brings in searches that a single home page never will.</p>
+<h2>3. Own your Google Business Profile</h2>
+<p>Choose Electrician as your primary category, list every service, set your service area, and add photos of real jobs (tidy panels
+are surprisingly persuasive). Keep hours accurate, especially if you take emergency calls.</p>
+<h2>4. Ask for reviews that mention the job</h2>
+<p>Ask every customer, the same day, with a direct link. Reviews that say "installed our EV charger" help you show up for that
+search. Don't offer rewards or filter who you ask.</p>
+<h2>5. Partner with people who need electricians</h2>
+<p>General contractors, remodelers, HVAC companies, solar installers, property managers and EV dealerships all send electrical work
+somewhere. One reliable referral partner can keep a small shop busy.</p>
+<h2>6. Be clear about emergencies</h2>
+<p>Say whether you take emergency calls and when. Have a plan for what callers hear at night. Our
+<a href="/blog/electrical-emergency-calls">electrical emergency call guide</a> covers what to tell them.</p>
+<h2>7. Think twice about shared leads</h2>
+<p>Lead marketplaces sell the same homeowner to several contractors, and the one who calls back first usually wins. If you buy them,
+you need to answer instantly. The money is often better spent on your own profile and website.</p>
+<h2>8. Answer every call</h2>
+<p>An electrician on a ladder with both hands in a panel can't take a call. Every one that goes to voicemail is a customer deciding
+whether to wait. Forward the calls you miss to a person or an AI receptionist that can take the details or book the job.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} answers your calls and website chats when you're working: it explains your services and price ranges for EV chargers,
+panel upgrades and repairs, checks the customer is in your area, books estimates into your calendar and puts urgent safety calls
+through to you.</p>
+""",
+        "faq": [
+            ("How do electricians find new customers?",
+             "Through a complete Google Business Profile, steady reviews, website pages for specific jobs like EV chargers and panel upgrades, referral partners such as contractors and property managers, and by answering every call quickly."),
+            ("Are shared lead services worth it for electricians?",
+             "They can bring volume, but the same homeowner is often sold to several contractors, so only the fastest responder wins. Many small shops do better investing in their own Google profile, website and reviews."),
+            ("What services should an electrician list on their website?",
+             "List the jobs people search for: EV charger installation, panel upgrades, generator hookups, lighting, ceiling fans, outlet and switch repairs, rewiring and inspections, each with its own page and a typical price range."),
+            ("Can {brand} answer calls for an electrical contractor?",
+             "Yes. It answers calls and website chats from your own services and prices, books estimates, takes the details you choose, and puts urgent safety calls through to your phone."),
+        ],
+    },
+    "electrical-emergency-calls": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "Electrical emergency calls: what to tell customers",
+        "title": "Electrical emergency calls: what to tell a customer before you get there",
+        "description": "How electricians should handle emergency calls: which situations need 911 or the utility first, safe advice to give on the phone, and how to prioritize what comes next.",
+        "related": ["industry/electricians", "blog/how-electricians-get-more-leads", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/24-7-emergency-answering-plumbers-hvac-roofers"],
+        "body": """
+<p class="lead">Electrical problems can be dangerous in a way that most trade calls aren't. Whoever answers your phone needs to
+know which calls are for the fire department or the utility first, what safe advice to give, and what can wait until morning.</p>
+<h2>Calls where you're not the first call</h2>
+<ul><li><strong>Fire, smoke or flames</strong> from an outlet, panel or appliance: get out and call 911.</li>
+<li><strong>Someone has had an electric shock</strong> and is hurt: call 911. Don't touch them if they may still be in contact with
+the source.</li>
+<li><strong>A downed power line</strong>: stay well away (at least 35 feet is common advice), keep others away, and call 911 and
+the utility.</li>
+<li><strong>Power out across the street or neighborhood</strong>: it's usually the utility's problem. Check their outage map.</li></ul>
+<p>Say these the same way on every call. Afterward, the customer may well need you, and they'll remember who kept them safe.</p>
+<h2>Urgent: get someone out today</h2>
+<ul><li>A burning smell from outlets, switches or the panel, with no visible fire.</li>
+<li>Outlets or switches that are hot, buzzing, sparking or discolored.</li>
+<li>Water near the panel or wiring, such as a leak or flooding.</li>
+<li>A breaker that trips again straight after resetting.</li>
+<li>Partial power loss in the house when neighbors have power.</li></ul>
+<h2>Safe advice to give on the phone</h2>
+<ul><li>Don't touch anything wet near electrics. Don't stand in water to reach the panel.</li>
+<li>If it's safe to reach the panel and they know how, switch off the affected circuit, or the main breaker if told to.</li>
+<li>Unplug appliances on the affected circuit if it's safe.</li>
+<li>Don't reset a breaker that keeps tripping.</li>
+<li>Don't use extension cords to run around the problem.</li></ul>
+<p>Keep the advice to steps you're comfortable with any customer following, and agree on them with your team before anyone gives
+them.</p>
+<h2>Can wait until the next working day</h2>
+<ul><li>One outlet or light not working, with no heat, smell or sparks.</li>
+<li>Flickering in a single fixture.</li><li>Quotes for EV chargers, panel upgrades, lighting and remodels.</li></ul>
+<h2>Details to take on every urgent call</h2>
+<p>Address, callback number, what they see, hear or smell, whether power is off to part or all of the house, whether water is
+involved, the age of the home if known, and whether anyone is vulnerable or relies on medical equipment that needs power.</p>
+<h2>Answering safety calls at night</h2>
+<p>{brand} answers every call and chat at any hour. You list what counts as urgent and the safety advice to give; it tells callers
+when to call 911 or the utility first, gives your approved steps, takes the details and puts urgent calls through to your on-call
+phone. Quotes and routine repairs are booked for working hours.</p>
+""",
+        "faq": [
+            ("What counts as an electrical emergency?",
+             "Fire or smoke, an electric shock injury and downed power lines need 911 and the utility first. A burning smell, hot or sparking outlets, water near wiring and a breaker that trips again immediately need an electrician the same day."),
+            ("What should I do if my breaker keeps tripping?",
+             "Unplug appliances on that circuit and reset it once. If it trips again straight away, leave it off and call an electrician. Don't keep resetting it or run extension cords from other circuits."),
+            ("Should I call an electrician or the power company?",
+             "If the power is out for your neighbors too, or a line is down, call the utility. If only your home or part of it is affected, or the problem is inside the house, call an electrician."),
+            ("Can {brand} handle electrical emergency calls?",
+             "It recognizes the situations you list as urgent, tells callers when to call 911 or the utility, gives the safety advice you approve, takes the details and puts the call through to your on-call phone."),
+        ],
+    },
+    "ev-charger-installation-questions": {
+        "date": NEW2, "topic": "trades",
+        "seo_title": "EV charger installation: questions customers ask",
+        "title": "EV charger installation: the questions customers ask electricians, answered",
+        "description": "The questions homeowners ask before an EV charger installation, from panel capacity and permits to cost and charging speed, and how electricians can answer them quickly.",
+        "related": ["industry/electricians", "blog/how-electricians-get-more-leads", "blog/electrical-emergency-calls",
+                    "blog/does-my-website-need-a-chatbot"],
+        "body": """
+<p class="lead">EV charger installations are some of the most searched-for electrical jobs, and the customers ask the same
+questions every time. Answer them well on your website and the phone, and you'll win the job before a competitor calls back.</p>
+<h2>The questions, and how to answer them</h2>
+<h3>"Do I need a Level 2 charger?"</h3>
+<p>Level 1 plugs into a standard 120-volt outlet and adds only a few miles of range per hour. Level 2 uses a 240-volt circuit and
+can recharge most cars overnight. Most owners who drive daily want Level 2.</p>
+<h3>"Can my panel handle it?"</h3>
+<p>The honest answer is "probably, but we need to check". A Level 2 charger usually needs a dedicated circuit, commonly 40 to 60
+amps. Older homes with 100-amp panels may need a load calculation, a load management device or a panel upgrade. Ask for a photo of
+the panel label: it often answers the question before a visit.</p>
+<h3>"How much does it cost?"</h3>
+<p>Give a range for a straightforward install (panel near the garage, enough capacity) and explain what pushes it up: distance from
+the panel, running wire through finished walls, trenching to a driveway, or a panel upgrade. Say whether the charger itself is
+included.</p>
+<h3>"Do I need a permit?"</h3>
+<p>In most places, yes, and the electrician usually pulls it. Say that you handle the permit and inspection; it reassures customers
+that the job is done properly.</p>
+<h3>"Which charger should I buy?"</h3>
+<p>Recommend a few you're happy to install and warranty, and explain that the car's onboard charger limits charging speed, so a bigger
+charger doesn't always mean faster charging.</p>
+<h3>"Are there rebates?"</h3>
+<p>Some utilities and states offer rebates or special EV rates. They change often, so point customers to their utility's website
+rather than promising a figure.</p>
+<h3>"How long does installation take?"</h3>
+<p>A simple install is often done in a few hours. Panel upgrades and long runs take longer, and permits and inspections add days.</p>
+<h2>Take the right details on the first call</h2>
+<ul><li>Address and ZIP code.</li><li>Panel size (from the label), age of the home, and where the panel is.</li>
+<li>Where they want the charger: garage, driveway, carport.</li><li>Rough distance from the panel.</li>
+<li>Car make and model, and whether they've bought a charger.</li><li>Photos of the panel and the spot, if they can send them.</li></ul>
+<h2>Answer these at 10pm too</h2>
+<p>New EV owners research in the evening. {brand} answers these questions on your website chat and phone from your own wording and
+price ranges, asks your qualifying questions (panel size, distance, charger bought) and books an estimate into your calendar. It
+asks customers to email or bring photos rather than collecting them in the chat.</p>
+""",
+        "faq": [
+            ("How much does it cost to install an EV charger at home?",
+             "It depends on the distance from the panel, how the wire is run, whether the panel has capacity and whether a permit and charger are included. Electricians usually give a range for a straightforward install and confirm after seeing the panel."),
+            ("Do I need a panel upgrade for an EV charger?",
+             "Not always. Many homes have enough capacity. Older homes with 100-amp panels may need a load calculation, a load management device or an upgrade. An electrician can often tell from a photo of the panel label."),
+            ("Do I need a permit to install an EV charger?",
+             "In most areas, yes. A licensed electrician usually pulls the permit and arranges the inspection."),
+            ("Can {brand} answer EV charger questions for my electrical business?",
+             "Yes. It answers from your own wording and price ranges, asks the qualifying questions you choose, such as panel size and charger location, and books estimates into your calendar."),
+        ],
+    },
+
+    # ---------- for dental practices and salons ----------
+    "dental-new-patient-phone-calls": {
+        "date": NEW2, "topic": "appointments",
+        "seo_title": "Turn new-patient calls into booked appointments",
+        "title": "How dental practices turn new-patient phone calls into booked appointments",
+        "description": "The questions new dental patients ask on the phone (insurance, cost, first visit, payment plans) and how the front desk can answer them and book the appointment.",
+        "related": ["industry/dentists", "blog/dental-practice-missed-calls", "blog/dental-after-hours-calls",
+                    "blog/ai-receptionist-dental-hipaa"],
+        "body": """
+<p class="lead">A new patient's first phone call is usually shopping. They're calling two or three practices and booking with the
+one that answers, sounds welcoming and gives clear answers. Here's how to be that practice.</p>
+<h2>The questions new patients ask most</h2>
+<h3>"Do you take my insurance?"</h3>
+<p>Have a clear list of the plans you're in network with, and a simple answer for everything else: "We're out of network with that
+plan, but we'll file the claim for you and most patients get part of the cost back." Put the list on your website too.</p>
+<h3>"How much is a cleaning without insurance?"</h3>
+<p>Give the price of a new-patient exam, X-rays and cleaning as a package if you can. Mention any membership plan for uninsured
+patients; it's often what wins the booking.</p>
+<h3>"Are you taking new patients?"</h3>
+<p>If yes, say so with enthusiasm and offer a time. If there's a wait, say how long.</p>
+<h3>"How soon can I get in?"</h3>
+<p>Offer two specific times rather than asking when suits them. People book when they're given a choice.</p>
+<h3>"What happens at the first visit?"</h3>
+<p>Explain briefly: forms, X-rays, an exam and usually a cleaning, how long it takes and what to bring.</p>
+<h3>"Do you offer payment plans or financing?"</h3>
+<p>Say what you offer and for which treatments.</p>
+<h2>A short script for the front desk</h2>
+<ol><li>"Thanks for calling Oakfield Dental, this is Maria. How can I help?"</li>
+<li>Answer the question they asked, clearly and briefly.</li>
+<li>"We'd love to see you. I have Tuesday at 9 or Thursday at 3. Which works better?"</li>
+<li>Take the name, phone number, email and insurance carrier.</li>
+<li>"You'll get a confirmation and new-patient forms by email."</li></ol>
+<h2>Where new-patient calls get lost</h2>
+<ul><li>Calls during the morning check-in rush and at lunchtime.</li>
+<li>Evening and weekend browsers who never call at all.</li>
+<li>Voicemails returned the next day, after they've booked elsewhere.</li></ul>
+<h2>Covering the gaps</h2>
+<p>{brand} answers the practical new-patient questions on your website and calls your team can't reach: insurance accepted, fees
+from your price list, new-patient availability, first-visit information, location and parking. It takes booking requests for your
+team to confirm, or books into free slots in your calendar. It doesn't give clinical advice and isn't HIPAA compliant: read
+<a href="/blog/ai-receptionist-dental-hipaa">what that means for a dental practice</a> before using it in the US.</p>
+""",
+        "faq": [
+            ("What do new dental patients ask on the phone?",
+             "Mostly whether you take their insurance, what an exam and cleaning costs without insurance, whether you're taking new patients, how soon they can get in, what happens at the first visit and whether you offer payment plans."),
+            ("How can a dental office book more new patients?",
+             "Answer every call, give clear answers about insurance and cost, offer two specific appointment times, put the same answers on your website, and cover evenings and busy times when calls would otherwise go to voicemail."),
+            ("Should dental offices list prices on their website?",
+             "Listing the price of a new-patient exam and cleaning, and any membership plan for uninsured patients, answers the most common question and makes shoppers more likely to book."),
+            ("Can {brand} answer new-patient calls for a dental practice?",
+             "It can answer practical questions such as insurance accepted, fees, availability and first-visit information, and take booking requests. It doesn't give clinical advice and isn't HIPAA compliant, so it shouldn't collect patients' health information."),
+        ],
+    },
+    "dental-after-hours-calls": {
+        "date": NEW2, "topic": "appointments",
+        "seo_title": "Dental after-hours calls: a plan for practices",
+        "title": "Dental after-hours calls: what patients should hear when the practice is closed",
+        "description": "How dental practices handle after-hours calls: what to put in the message, which situations need the ER, how on-call works and how to catch next-day bookings.",
+        "related": ["industry/dentists", "blog/dental-new-patient-phone-calls", "blog/ai-receptionist-dental-hipaa",
+                    "blog/after-hours-answering-options"],
+        "body": """
+<p class="lead">Patients call a dental practice after hours for two reasons: something hurts, or they finally have time to book.
+Your after-hours setup should look after the first group safely and not lose the second.</p>
+<h2>Decide your after-hours policy first</h2>
+<ul><li>Does a dentist take emergency calls, and until what time?</li>
+<li>Do existing patients get a different route from new ones?</li>
+<li>What's the fee for an emergency visit outside normal hours?</li>
+<li>When will routine messages be returned? ("By 10am the next working day" is a promise patients can plan around.)</li></ul>
+<p>Write it down. Whoever, or whatever, answers your phone after hours needs exactly the same rules.</p>
+<h2>What the message should say</h2>
+<ol><li>The practice is closed, and when it reopens.</li>
+<li><strong>When to go to the emergency room or call 911</strong>: for example, facial swelling that affects breathing or swallowing,
+uncontrolled bleeding, or an injury to the face or jaw.</li>
+<li>How to reach the on-call dentist, if you have one, and for which problems.</li>
+<li>How to request an appointment or leave a message for the morning.</li></ol>
+<p>Agree on the wording with your dentists. It should come from the practice's own clinical judgment, not a template from the
+internet.</p>
+<h2>Common after-hours situations</h2>
+<table class="cmp"><thead><tr><th>Situation</th><th>Usual route (as your dentists decide)</th></tr></thead><tbody>
+<tr><td>Swelling affecting breathing or swallowing, uncontrolled bleeding, jaw injury</td><td>Emergency room or 911</td></tr>
+<tr><td>Knocked-out adult tooth</td><td>On-call dentist straight away; time matters</td></tr>
+<tr><td>Severe toothache, swelling, broken tooth with pain</td><td>On-call dentist or first appointment next day</td></tr>
+<tr><td>Lost filling or crown, no pain</td><td>Next available appointment</td></tr>
+<tr><td>Routine booking, cleaning, cosmetic questions</td><td>Booking request for the morning</td></tr></tbody></table>
+<h2>Don't lose the evening bookings</h2>
+<p>Many after-hours calls aren't emergencies at all. They're people who couldn't call during their own working day. If all they
+hear is a recorded message, many won't call back. Give them a way to request an appointment there and then: online booking, a
+website chat or an answering service that takes the request.</p>
+<h2>Where {brand} fits, and where it doesn't</h2>
+<p>{brand} can answer the practical after-hours questions on your website and phone (hours, location, insurance accepted, fees,
+new-patient availability) and take booking requests for your team in the morning. It passes urgent situations you list to your
+on-call phone and repeats your approved guidance on when to call 911. It doesn't give clinical advice or triage symptoms, and
+it isn't HIPAA compliant, so it shouldn't collect details of a patient's condition. See
+<a href="/blog/ai-receptionist-dental-hipaa">AI receptionists and HIPAA</a>.</p>
+""",
+        "faq": [
+            ("What should a dental office after-hours message say?",
+             "That the practice is closed and when it reopens, when to go to the emergency room or call 911, how to reach the on-call dentist and for which problems, and how to request an appointment or leave a message for the morning."),
+            ("Is a toothache a dental emergency?",
+             "A severe toothache with swelling needs attention soon, and swelling that affects breathing or swallowing needs the emergency room. Your practice's own dentists should set the rules your after-hours message gives."),
+            ("How do dental practices handle after-hours calls?",
+             "Usually with an on-call dentist for urgent problems, clear guidance on when to go to the ER, and a way to leave a message or request an appointment, returned at a set time the next working day."),
+            ("Can {brand} answer a dental practice's phone after hours?",
+             "It can answer practical questions, take booking requests and pass urgent calls to your on-call phone using your approved wording. It doesn't give clinical advice and isn't HIPAA compliant, so it shouldn't collect health details."),
+        ],
+    },
+    "ai-receptionist-dental-hipaa": {
+        "date": NEW2, "topic": "appointments",
+        "seo_title": "Can a dental practice use an AI receptionist? HIPAA",
+        "title": "Can a dental practice use an AI receptionist? HIPAA, BAAs and what's safe",
+        "description": "What US dental and medical practices need to know about AI receptionists and HIPAA: when a vendor needs a BAA, what counts as health information, and safe ways to use one.",
+        "related": ["industry/dentists", "blog/dental-new-patient-phone-calls", "blog/dental-after-hours-calls",
+                    "blog/uk-ai-call-recording-gdpr-small-business"],
+        "body": """
+<p class="lead">AI receptionists can take a lot of pressure off a dental front desk. But in the US, anything that touches patient
+health information brings HIPAA into play. Here's a plain-English guide to the question, including where {brand} stands. It isn't
+legal advice: talk to your compliance adviser before you decide.</p>
+<h2>The short version</h2>
+<ul><li>HIPAA protects patients' <strong>protected health information (PHI)</strong>: health information that can be linked to a
+person, held by a practice (a "covered entity") or by a vendor working for it.</li>
+<li>A vendor that creates, receives, stores or sends PHI for your practice is a <strong>business associate</strong>, and you need
+a <strong>business associate agreement (BAA)</strong> with it.</li>
+<li>{brand} isn't HIPAA compliant and doesn't sign BAAs. So in the US it should only be used in ways that don't involve PHI.</li></ul>
+<h2>What counts as PHI on a phone call?</h2>
+<p>Clearly PHI: symptoms, diagnoses, treatment details, medical history, medications, insurance member IDs, and anything that ties a
+named person to their care. "This is John Smith, my crown came off and I'm on blood thinners" is PHI.</p>
+<p>Grey areas exist. Even a name and phone number tied to an appointment at a dental practice can be PHI in some situations. This
+is exactly the question to ask your compliance adviser before an AI tool takes booking requests.</p>
+<h2>Safer ways to use an AI receptionist without a BAA</h2>
+<ul><li><strong>General questions</strong> that need no personal details: opening hours, location and parking, whether you're
+taking new patients, which insurance plans you accept, typical fees, what happens at a first visit, payment options.</li>
+<li><strong>Pointing people to the right place</strong>: your online booking system or patient portal (which should have its own
+BAA), or your phone line during office hours.</li>
+<li><strong>Clear instructions</strong> in the assistant's answers not to ask about symptoms or treatment, and to pass anything
+clinical to your team.</li></ul>
+<h2>If you need the AI to handle patient details</h2>
+<p>Then you need a vendor that signs a BAA and can show how it protects PHI: encryption, access controls, audit logs, data
+retention and breach procedures. Ask for the BAA before the demo, not after.</p>
+<h2>Outside the US</h2>
+<p>In the UK, patient data is special category data under UK GDPR, with its own rules. Practices there should check their lawful
+basis and data processing agreements. Our <a href="/blog/uk-ai-call-recording-gdpr-small-business">UK call recording and GDPR
+guide</a> covers the basics for small businesses.</p>
+<h2>Where {brand} stands, plainly</h2>
+<p>{brand} doesn't give clinical advice, isn't HIPAA compliant and doesn't sign BAAs. Conversations are only seen by your team, the
+AI runs on our own servers rather than outside AI companies, and data is encrypted in transit. Many practices use it for the
+practical questions that make up most calls. If you need patient details handled, choose a vendor with a BAA.</p>
+""",
+        "faq": [
+            ("Is an AI receptionist HIPAA compliant?",
+             "Some are and some aren't. A vendor that handles protected health information for a US practice must sign a business associate agreement. Ask for the BAA before you sign up. {brand} isn't HIPAA compliant and doesn't sign BAAs."),
+            ("Does a dental office need a BAA with an AI answering service?",
+             "Yes, if the service creates, receives, stores or sends protected health information for the practice. If it only answers general questions without patient details, discuss with your compliance adviser whether one is needed."),
+            ("What can a dental practice use {brand} for?",
+             "General questions that don't involve patient health information: hours, location, parking, insurance plans accepted, typical fees, new-patient availability and first-visit information. Anything clinical is passed to your team."),
+            ("Is a patient's name and phone number PHI?",
+             "It can be, when it's linked to their care at a healthcare provider. Whether booking requests count depends on the details, so ask your compliance adviser before using any tool without a BAA for them."),
+        ],
+    },
+    "salon-questions-before-booking": {
+        "date": NEW2, "topic": "appointments",
+        "seo_title": "Questions salon clients ask before booking",
+        "title": "The questions salon clients ask before booking (and the answers that win the booking)",
+        "description": "The questions clients ask hair, nail and beauty salons before booking, from price and duration to patch tests and deposits, and how to answer them fast.",
+        "related": ["industry/salons", "blog/salon-late-night-bookings-no-shows", "blog/salon-answer-phone-while-with-client",
+                    "blog/does-my-website-need-a-chatbot"],
+        "body": """
+<p class="lead">Before a new client books, they want to know four things: what it costs, how long it takes, whether you can do what
+they want, and when they can come in. Answer quickly and clearly and they book. Make them wait and they book the salon down the road.</p>
+<h2>Price questions</h2>
+<h3>"How much is a balayage / full set / cut and color?"</h3>
+<p>Give a "from" price and what moves it: hair length and thickness, the stylist's level, extra services like toner or a treatment.
+<em>"Balayage starts at $180 with a junior stylist and $240 with a senior stylist; longer or thicker hair can take it higher. We'll
+confirm at your consultation."</em></p>
+<h3>"Why is there a price range?"</h3>
+<p>Explain plainly: longer hair takes more product and time. Clients accept ranges when you say why.</p>
+<h2>Time and availability</h2>
+<h3>"How long will it take?"</h3>
+<p>Give a realistic time, including processing. Clients who've booked their lunch break for a three-hour service won't be back.</p>
+<h3>"Do you have anything on Saturday?"</h3>
+<p>Offer specific times, and offer a waiting list if you're full.</p>
+<h2>Will you be able to do it?</h2>
+<ul><li><strong>"Can you go from black to blonde in one session?"</strong> Be honest that it may take several, and suggest a
+consultation.</li>
+<li><strong>"Do you work with curly / textured hair?"</strong> Say which stylists specialize.</li>
+<li><strong>"Can I bring a photo?"</strong> Always yes.</li></ul>
+<h2>Policies</h2>
+<ul><li><strong>Patch tests:</strong> many salons ask new color clients for a patch test at least 48 hours before, following the
+color manufacturer's instructions. Say so when they book, not on the day.</li>
+<li><strong>Deposits:</strong> say how much, for which services, and when it's refunded.</li>
+<li><strong>Cancellations:</strong> your notice period and what happens if they miss it.</li>
+<li><strong>Running late:</strong> how late is too late.</li></ul>
+<h2>Practical</h2>
+<p>Parking, payment methods, whether kids are welcome, accessibility, and gift cards. Small questions, but unanswered ones are
+reasons to book elsewhere.</p>
+<h2>Put the answers everywhere</h2>
+<p>Your website, your Instagram highlights, your Google Business Profile and your booking page should all carry the same answers.
+And have someone, or something, answering questions while you're with a client.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} answers these questions in your website chat and on the phone at any hour, from your own price list and policies, and
+books into free slots in your Google Calendar or takes the request for you to confirm. It doesn't take deposits, so keep those in
+your booking system.</p>
+""",
+        "faq": [
+            ("What do salon clients ask before booking?",
+             "Mostly price, how long the service takes, whether the salon can achieve the look they want, availability, patch test and deposit policies, cancellation rules, parking and payment methods."),
+            ("Should salons show prices on their website?",
+             "Yes. 'From' prices with a short explanation of what changes them answer the most common question and help clients book without calling."),
+            ("Do I need a patch test before hair color?",
+             "Many salons ask new color clients for a patch test at least 48 hours before, following the color manufacturer's instructions. Salons should explain their policy when the client books."),
+            ("Can {brand} take salon bookings?",
+             "Yes. It answers questions from your price list and policies and books into free slots in your Google Calendar, or takes the request for you to confirm. It doesn't take deposits."),
+        ],
+    },
+    "salon-answer-phone-while-with-client": {
+        "date": NEW2, "topic": "appointments",
+        "seo_title": "How salons answer the phone while with a client",
+        "title": "How to answer the salon phone when you're with a client",
+        "description": "Options for salon owners and stylists who can't answer the phone mid-appointment: front desk, voicemail, online booking, answering services and AI receptionists.",
+        "related": ["industry/salons", "blog/salon-questions-before-booking", "blog/salon-late-night-bookings-no-shows",
+                    "compare/ai-receptionist-vs-voicemail"],
+        "body": """
+<p class="lead">Every stylist knows the moment: hands full of foils, phone ringing on the station. Answer it and your client feels
+ignored. Leave it and a new client books somewhere else. Here are the options, from free to fully covered.</p>
+<h2>Option 1: let it go to voicemail</h2>
+<p><strong>Cost:</strong> free. <strong>Problem:</strong> many callers don't leave a message, and those who do often book elsewhere
+before you call back between clients. If you use voicemail, keep the greeting short and point to your online booking link.</p>
+<h2>Option 2: online booking, everywhere</h2>
+<p><strong>Cost:</strong> usually part of your salon software. <strong>Good for:</strong> clients who know exactly what they want.
+<strong>Not good for:</strong> questions ("will this work on my hair?"), new clients who aren't sure which service to choose, and
+people who prefer to call.</p>
+<h2>Option 3: a front desk</h2>
+<p><strong>Cost:</strong> a wage. <strong>Good for:</strong> busy salons with several chairs, where a receptionist also checks
+clients in, takes payments and sells retail. <strong>Problem:</strong> they still only work set hours, and they're busy at the same
+moments you are.</p>
+<h2>Option 4: an answering service</h2>
+<p><strong>Cost:</strong> usually per minute or per call. <strong>Good for:</strong> taking messages. <strong>Problem:</strong> they
+don't know your services, prices or stylists, so most can only say "someone will call you back".</p>
+<h2>Option 5: an AI receptionist</h2>
+<p><strong>Cost:</strong> a fixed monthly fee. <strong>Good for:</strong> answering questions from your own price list and policies,
+booking into free slots, and doing it at 10pm as well as mid-color. <strong>Problem:</strong> some clients prefer a person, so
+it should hand over when asked.</p>
+<h2>A combination that works for most small salons</h2>
+<ol><li>Online booking link in your Instagram bio, Google profile and website.</li>
+<li>Prices, durations and policies on your website, so most questions are answered before anyone calls.</li>
+<li>Calls you can't answer forwarded to an assistant that answers questions and books, not to voicemail.</li>
+<li>Ten minutes at the end of the day to look over new bookings and messages.</li></ol>
+<h2>Where {brand} fits</h2>
+<p>Forward your missed calls to {brand} and add it to your website. It answers questions about your services, prices, durations
+and policies, books into your Google Calendar or takes the request for you to confirm, and hands anyone who wants a person to you.
+It says plainly that it's a virtual assistant, and it doesn't take payments or deposits.</p>
+""",
+        "faq": [
+            ("How do hairstylists answer the phone while working?",
+             "Most don't. They use online booking, a front desk, voicemail or an answering service, and increasingly an AI receptionist that answers questions and books appointments while they're with a client."),
+            ("Is voicemail OK for a salon?",
+             "It's free, but many callers don't leave a message and book elsewhere before you call back. Keep the greeting short and point callers to your online booking link."),
+            ("Do salons need a receptionist?",
+             "Busy salons with several chairs often do, for check-in, payments and retail. Smaller salons usually manage with online booking plus a way to answer calls they miss."),
+            ("Can {brand} answer my salon's phone?",
+             "On the Business plan, yes. Forward the calls you can't take and it answers questions from your price list and policies, books appointments and hands anyone who asks for a person to you."),
+        ],
+    },
+    "hail-damage-roof-calls": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Hail damage calls: a guide for roofing companies",
+        "title": "After a hailstorm: how roofing companies should handle the flood of hail damage calls",
+        "description": "What homeowners ask after a hailstorm, what to say on the phone, how to book inspections fairly when everyone calls at once, and how to stay clear of storm-chaser habits.",
+        "related": ["blog/storm-season-playbook-roofers", "blog/roofing-insurance-claim-conversations",
+                    "blog/local-roofers-vs-storm-chasers", "blog/qualify-roofing-leads-on-the-phone"],
+        "body": """
+<p class="lead">A hailstorm can bring weeks of roofing work into a single afternoon, and most of it arrives by phone in the next
+48 hours. The roofers who come out best are the ones who answer every call, book inspections in a sensible order and treat
+homeowners honestly while storm chasers knock on doors.</p>
+<h2>What homeowners ask after hail</h2>
+<h3>"Do I even have damage?"</h3>
+<p>Most homeowners can't see hail damage from the ground. Say so honestly: dented gutters, downspouts, vents or a car in the
+driveway are hints, but only an inspection on the roof tells them. Tell them not to climb up themselves.</p>
+<h3>"Will my insurance cover it?"</h3>
+<p>You can't promise that, and shouldn't. What you can say: many homeowners' policies cover hail damage, the policy and the adjuster
+decide, and many policies have a time limit for reporting storm damage, so it's worth checking their policy soon.</p>
+<h3>"Do I call you or my insurance company first?"</h3>
+<p>Many roofers suggest an inspection first, so the homeowner knows whether there's damage worth claiming. Explain your approach,
+and that the decision to claim is theirs.</p>
+<h3>"How soon can you come?"</h3>
+<p>Give a real date. "Within the week" is fine if you mean it; "as soon as possible" isn't an answer.</p>
+<h3>"Someone knocked on my door and offered a free roof. Is that real?"</h3>
+<p>Never promise a free roof, and never offer to cover a deductible: in many states that's illegal. Explain what a legitimate
+process looks like. See <a href="/blog/local-roofers-vs-storm-chasers">local roofers vs storm chasers</a>.</p>
+<h2>What to take on every hail call</h2>
+<ul><li>Name, phone number and full address (to group inspections by neighborhood).</li>
+<li>Active leak right now: yes or no. Leaks jump the queue.</li>
+<li>Roof type and rough age.</li><li>Visible damage: gutters, siding, windows, skylights.</li>
+<li>Whether they've opened a claim, and the adjuster date if booked.</li>
+<li>How they heard about you.</li></ul>
+<h2>Book inspections in a sensible order</h2>
+<ol><li><strong>Active leaks first</strong>: tarp now, inspect properly later.</li>
+<li><strong>Adjuster dates</strong>: inspect before the adjuster visits if the homeowner wants you there.</li>
+<li><strong>By neighborhood</strong>: cluster the rest by ZIP code so a crew inspects a street, not a county.</li>
+<li><strong>Everyone else</strong>, with an honest date.</li></ol>
+<h2>Keep everyone informed</h2>
+<p>After a big storm, silence is what loses jobs. Confirm every booking, say when you'll arrive, and tell people on the waiting
+list where they stand. A homeowner who hears nothing for four days signs with whoever knocks next.</p>
+<h2>Answering every call on storm day</h2>
+<p>You can't take 80 calls in an afternoon. {brand} can answer them side by side, around the clock: it tells homeowners how your
+inspections work and how soon you can come, asks your hail questions (leak now, roof age, claim, adjuster date), books inspections
+into free calendar slots or takes the details for your team, and puts active leaks straight through to your phone. It never
+promises insurance outcomes or free roofs, because you only approve answers that don't.</p>
+""",
+        "faq": [
+            ("How do I know if my roof has hail damage?",
+             "Dented gutters, downspouts, vents or cars are signs that hail was big enough to matter, but most roof damage can only be seen up close. A roofing inspection tells you for sure. Don't climb onto the roof yourself."),
+            ("Should I call my roofer or my insurance company first after hail?",
+             "Many roofers suggest an inspection first so you know whether there's damage worth claiming. The decision to claim is yours, and many policies have a time limit for reporting storm damage, so check your policy soon."),
+            ("Can a roofer pay my insurance deductible?",
+             "Be wary of any roofer who offers to. In many states, waiving or covering a homeowner's deductible is illegal, and it's a common storm-chaser tactic."),
+            ("How do roofing companies handle so many calls after a hailstorm?",
+             "The best ones answer every call, take the same details each time, put active leaks first, book inspections by neighborhood and keep everyone informed. Many use an answering service or an AI receptionist like {brand} so no call goes to voicemail."),
+        ],
+    },
+    "google-local-services-ads-roofers": {
+        "date": NEW2, "topic": "roofing",
+        "seo_title": "Google Local Services Ads for roofers: what works",
+        "title": "Google Local Services Ads for roofers: are they worth it, and how to win more of the leads",
+        "description": "How Google Local Services Ads work for roofing companies: cost per lead, the Google Guaranteed badge, disputing bad leads, ranking higher and answering every lead you pay for.",
+        "related": ["blog/google-local-services-ads-calls", "blog/how-roofers-get-more-leads",
+                    "blog/google-business-profile-for-roofers", "blog/shared-roofing-leads-worth-it"],
+        "body": """
+<p class="lead">Local Services Ads sit at the very top of Google when a homeowner searches "roofer near me", above the normal ads
+and the map. For many roofing companies they're the best paid lead source there is, as long as you answer the leads you pay for.</p>
+<h2>How they work for roofers</h2>
+<ul><li>You pass Google's screening for roofing (background checks, license and insurance checks where required) and get a badge
+such as Google Guaranteed.</li>
+<li>You choose the job types (repair, replacement, inspection, gutters) and the areas you serve, and set a weekly budget.</li>
+<li>Homeowners call or message you from the ad. You pay per lead, not per click, and the price per lead varies by market and job
+type.</li>
+<li>Leads that clearly don't fit, such as a job type you don't offer or an address outside your area, can often be disputed for a
+credit. Check Google's current rules.</li></ul>
+<h2>Are they worth it for a roofer?</h2>
+<p>Do the simple math for your own business. If a roof replacement brings in thousands in profit and you close even a modest share
+of the leads, the cost per lead is usually easy to cover. They're less attractive if most leads are small repairs in a market
+with a high cost per lead, or if you can't answer quickly. Unlike <a href="/blog/shared-roofing-leads-worth-it">shared lead
+services</a>, each lead comes to you alone, from a homeowner who chose you.</p>
+<h2>How to show up more often</h2>
+<p>Google says ranking depends on things like distance to the customer, your reviews, your business hours, your responsiveness to
+inquiries and whether there are serious complaints about you. For roofers, that means:</p>
+<ol><li><strong>Reviews, steadily.</strong> Ask every customer the same day the job is done. Reviews you collect through Local Services
+Ads count there too. See <a href="/blog/get-more-roofing-reviews">how to get more roofing reviews</a>.</li>
+<li><strong>Answer fast.</strong> Pick up calls on the first rings and reply to messages within minutes.</li>
+<li><strong>Honest hours.</strong> List the hours someone really answers. If an AI receptionist covers nights and weekends,
+those hours are real.</li>
+<li><strong>The right job types</strong>, so you're not paying for leads you'll turn down.</li></ol>
+<h2>Handle every lead the same way</h2>
+<p>Take the address, the problem, whether water is coming in now, the roof type and age, any insurance claim and the timeline: the
+same questions as in our <a href="/blog/qualify-roofing-leads-on-the-phone">guide to qualifying roofing leads</a>. Mark each lead
+booked or not booked in the Local Services dashboard, and work out your real cost per signed job every month.</p>
+<h2>The leak in most roofers' Local Services budget</h2>
+<p>Missed calls. You pay to reach a homeowner who's looking for a roofer right now, and if you're on a roof when they call, they
+tap the next ad. Forward the calls you can't answer to {brand}: it picks up on the first ring at any hour, answers from your prices
+and service area, books the inspection or takes the details, and puts leaks through to you. It doesn't reply to messages inside the
+Local Services inbox, so keep an eye on those yourself.</p>
+""",
+        "faq": [
+            ("Are Google Local Services Ads worth it for roofing companies?",
+             "For many roofers, yes: leads come from homeowners who chose you, you pay per lead rather than per click, and a roof replacement covers a lot of lead cost. They work best when you answer every lead quickly and choose your job types carefully."),
+            ("How much do Local Services Ads cost for roofers?",
+             "You pay per lead, and the price varies by market and job type. Set a weekly budget, track how many leads become signed jobs, and work out your real cost per job each month."),
+            ("How do I rank higher in Google Local Services Ads as a roofer?",
+             "Google says it considers your distance to the customer, reviews, business hours, responsiveness and any serious complaints. Collect reviews steadily, answer calls and messages fast, list honest hours and choose the right job types."),
+            ("Can I get a refund for a bad Local Services lead?",
+             "Often you can dispute leads that don't fit, such as job types you don't offer, addresses outside your area or spam, for a credit. Google's help center lists the current rules."),
+            ("Can {brand} answer my Google Local Services calls?",
+             "Yes. Forward the calls to {brand} and it answers every one at any hour, books inspections or takes the details, and puts urgent leaks through to you. Message leads in the Local Services inbox still need your reply."),
+        ],
+    },
 }
 # the order on /blog within each topic heading (TOPICS); the 404 page suggests the first three
 POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-receptionist-small-business",
+              "ai-receptionist-pros-and-cons", "questions-to-ask-before-buying-ai-receptionist", "set-up-ai-receptionist-checklist",
               "will-callers-know-its-ai", "forward-calls-to-ai-receptionist",
               "ai-receptionist-emergencies-angry-callers", "uk-ai-call-recording-gdpr-small-business",
               "stop-missing-calls-on-the-job", "how-fast-to-respond-to-leads", "how-much-does-a-missed-call-cost-trades",
               "after-hours-answering-options", "after-hours-call-script",
               "does-my-website-need-a-chatbot", "add-chat-to-your-website", "ai-voice-agent-vs-missed-call-text-back",
-              "website-visitors-to-booked-jobs",
+              "website-visitors-to-booked-jobs", "google-local-services-ads-calls",
               "how-roofers-get-more-leads", "ai-receptionist-for-small-roofing-company", "answering-service-for-roofers",
-              "roof-leak-call-script", "storm-season-playbook-roofers",
+              "roof-leak-call-script", "storm-season-playbook-roofers", "hail-damage-roof-calls", "google-local-services-ads-roofers",
               "roofing-price-questions", "google-business-profile-for-roofers", "get-more-roofing-reviews", "roofing-website-that-gets-calls",
               "roofing-insurance-claim-conversations", "how-to-answer-the-phone-roofing-company", "roof-inspection-checklist",
               "roofing-estimates-homeowners-accept", "follow-up-roofing-estimates", "roofing-markup-vs-margin",
@@ -2527,10 +3599,14 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "qualify-roofing-leads-on-the-phone", "book-roof-inspections-online", "roofing-website-chat",
               "roofing-voicemail-greeting", "local-roofers-vs-storm-chasers", "roof-financing-questions",
               "commercial-roofing-calls", "track-roofing-leads", "roofing-company-hire-receptionist",
-              "24-7-emergency-answering-plumbers-hvac-roofers", "hvac-seasonal-call-rush",
-              "dental-practice-missed-calls", "salon-late-night-bookings-no-shows"]
-TOPICS = [("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"), ("roofing", "For roofing companies"),
-          ("trades", "For other trades")]
+              "how-plumbers-get-more-calls", "plumbing-emergency-call-triage", "plumbing-price-questions-on-the-phone",
+              "hvac-no-heat-no-cool-call-script", "hvac-seasonal-call-rush", "hvac-maintenance-agreements",
+              "how-electricians-get-more-leads", "electrical-emergency-calls", "ev-charger-installation-questions",
+              "24-7-emergency-answering-plumbers-hvac-roofers",
+              "dental-new-patient-phone-calls", "dental-practice-missed-calls", "dental-after-hours-calls", "ai-receptionist-dental-hipaa",
+              "salon-questions-before-booking", "salon-answer-phone-while-with-client", "salon-late-night-bookings-no-shows"]
+TOPICS = [("roofing", "For roofing companies"), ("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"),
+          ("trades", "For plumbers, HVAC and electricians"), ("appointments", "For dental practices and salons")]
 
 SITE_FAQS = [
     ("Pricing, trials & billing", [

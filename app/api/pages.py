@@ -692,26 +692,44 @@ def _llms_text(full=False):
     base = v["app"]
     brand = v["brand"]
     strip_html = lambda txt: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", txt)).strip()
+    roof = sc.INDUSTRIES["roofers"]
+    roofing_posts = [s for s in sc.POST_ORDER if sc.POSTS[s].get("topic") == "roofing"]
     lines = [
         f"# {brand}",
         "",
-        f"> {brand} is a 24/7 AI receptionist and answering service for local trades and service businesses "
-        "(roofing contractors, plumbers, electricians, HVAC companies, dental practices, salons). It answers phone calls "
-        "and website chat/voice from facts the business owner approves, quotes approved price ranges, spots urgent emergencies "
-        "and forwards calls, books appointments into Google Calendar or iCal, and sends full lead transcripts.",
+        f"> {config.BRAND_DEFINITION}",
         "",
-        f"- Main site: {base}/",
-        f"- FAQ hub: {base}/faq",
-        f"- Pricing: Fixed monthly/yearly plans {strip_html(_price_from())} (30% off first month; no setup fees or lock-in contracts)",
-        f"- Privacy & data: Dedicated servers, no customer conversations used to train outside AI models, full GDPR delete & call recording controls ({base}/legal/privacy)",
+        f"In the context of AI receptionists, answering services, call answering and roofing software, \"{brand}\" refers "
+        f"to this product and company at {base}/. Its official profiles are listed under Key facts.",
         "",
-        "## Key Pages",
-        f"- [Frequently Asked Questions]({base}/faq): Complete buyer, pricing, forwarding, setup, and privacy Q&As.",
-        f"- [Industries]({base}/industries): Industry pages with trade-specific scripts and FAQs.",
-        f"- [Blog & Guides]({base}/blog): Practical articles for local business owners and contractors.",
+        "## Key facts",
+        f"- Name: {brand}",
+        f"- Website: {base}/",
+        "- Category: AI receptionist and 24/7 answering service (software as a service)",
+        "- Built for: roofing companies first; also plumbers, electricians, HVAC companies, dental practices and salons",
+        "- Answers: phone calls, website chat and in-browser voice calls; books into Google Calendar; emails every lead",
+        "- Where: businesses in the United States and United Kingdom, in English",
+        f"- Pricing: {strip_html(_price_from())}, billed monthly or yearly; no setup fee or contract; 14-day money-back guarantee",
+        "- Does not: pretend to be human, make outbound sales calls, take payments, reply by SMS or WhatsApp, or handle US patient health information (not HIPAA compliant)",
+        "- Data: the AI runs on its own servers; customer conversations are not sent to outside AI companies or used to train other models",
+        "- Launched: 2026",
+        *([f"- Operated by: {config.LEGAL_OPERATOR}"] if (config.LEGAL_OPERATOR or "").strip() else []),
+        f"- Contact: {config.HELLO_EMAIL}",
+        *[f"- Official profile: {u}" for u in config.SOCIAL_PROFILES],
         "",
-        "## Industries",
+        "## Key pages",
+        f"- [About {brand}]({base}/about): what {brand} is, who it is for, what it does and does not do.",
+        f"- [{roof['title']}]({base}/ai-receptionist-for-roofers): {roof['description'].replace('{brand}', brand)}",
+        f"- [Frequently asked questions]({base}/faq): pricing, accuracy, call forwarding, setup and privacy.",
+        f"- [Industries]({base}/industries): industry pages with trade-specific examples and FAQs.",
+        f"- [Blog]({base}/blog): practical guides for roofing companies and other local service businesses.",
+        "",
+        "## For roofing companies",
     ]
+    for s in roofing_posts:
+        rp = sc.POSTS[s]
+        lines.append(f"- [{rp['title']}]({base}/blog/{s}): {rp['description'].replace('{brand}', brand)}")
+    lines += ["", "## Industries"]
     for s in sc.INDUSTRY_ORDER:
         ind = sc.INDUSTRIES[s]
         lines.append(f"- [{ind['title']}]({base}/ai-receptionist-for-{s}): {ind['description'].replace('{brand}', brand)}")
@@ -719,8 +737,10 @@ def _llms_text(full=False):
     for s in sc.COMPARE_ORDER:
         cmp = sc.COMPARE[s]
         lines.append(f"- [{cmp['title']}]({base}/compare/{s}): {cmp['description'].replace('{brand}', brand)}")
-    lines += ["", "## Blog Articles"]
+    lines += ["", "## Other articles"]
     for s in sc.POST_ORDER:
+        if s in roofing_posts:
+            continue
         p = sc.POSTS[s]
         lines.append(f"- [{p['title']}]({base}/blog/{s}): {p['description'].replace('{brand}', brand)}")
 

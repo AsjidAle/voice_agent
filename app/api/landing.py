@@ -65,6 +65,9 @@ ICONS = {
     "brush": "M14 4l6 6-8.5 8.5a3 3 0 0 1-4.2 0l-1.8-1.8a3 3 0 0 1 0-4.2zM4 20l3-3",
 }
 FAQ = [
+    (f"What is {config.BRAND_NAME}?",
+     config.BRAND_DEFINITION + " It was built first for roofers, who can't answer the phone from a roof, and it also "
+     "works for plumbers, electricians, HVAC companies, dental practices and salons in the US and UK."),
     ("Will it make up prices or promises?",
      "It's built not to. Prices, guarantees and promises only ever come from your approved answers and business profile, and it "
      "won't agree discounts or take on work you don't do. If it doesn't know, it says so and offers to have your team call back, and "
@@ -1792,13 +1795,35 @@ def home(request: Request):
                                        "Cache-Control": "public, max-age=60, stale-while-revalidate=600"})
 
 
+AUDIENCE_LD = {"@type": "BusinessAudience", "audienceType": "Roofing companies and home service businesses"}
+
+
+def organization_ld():
+    """The brand as one entity (same @id on every page that names it): what it is, its logo, and its own pages elsewhere
+    (sameAs), which is how search engines and AI answers tie a search for the name to this business and not another."""
+    brand, app, site = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/"), config.BRAND_URL
+    return {"@context": "https://schema.org", "@type": "Organization", "@id": f"{site}/#organization", "name": brand,
+            "alternateName": [f"{brand} AI", f"{brand} AI receptionist", site.split("//", 1)[-1]],
+            **({"legalName": config.LEGAL_ENTITY} if config.LEGAL_ENTITY != brand else {}),
+            "url": site + "/", "logo": {"@type": "ImageObject", "url": f"{app}/site/reyoz-mark-512.png", "width": 512, "height": 512},
+            "image": f"{app}/site/og.png", "description": config.BRAND_DEFINITION,
+            "slogan": "You're with a customer. We'll answer the phone.", "foundingDate": "2026",
+            "knowsAbout": ["AI receptionist", "Answering service for roofers", "Roofing lead capture", "Call answering for contractors",
+                           "Website chat for home service businesses", "Appointment booking"],
+            "areaServed": [{"@type": "Country", "name": "United States"}, {"@type": "Country", "name": "United Kingdom"}],
+            "audience": AUDIENCE_LD, "email": config.INFO_EMAIL,
+            **({"sameAs": config.SOCIAL_PROFILES} if config.SOCIAL_PROFILES else {}),
+            "contactPoint": [{"@type": "ContactPoint", "contactType": "customer support", "email": config.SUPPORT_EMAIL},
+                             {"@type": "ContactPoint", "contactType": "sales", "email": config.HELLO_EMAIL},
+                             {"@type": "ContactPoint", "contactType": "billing support", "email": config.BILLING_EMAIL}]}
+
+
 def _render_home(currency, snap):
     brand, app, site = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/"), config.BRAND_URL
     plans, labels = _plans(currency)
-    title = f"{brand} · AI receptionist & 24/7 answering service for small businesses"
-    desc = (f"{brand} is an AI receptionist and 24/7 answering service: it answers your calls and website chats, takes "
-            "leads, books appointments and gets emergencies to you right away, so you never miss a call. "
-            "30% off your first month.")
+    title = f"{brand} · AI receptionist & 24/7 answering service for roofers"
+    desc = (f"{brand} is an AI receptionist for roofing companies and home service businesses: it answers your calls and "
+            "website chats 24/7, quotes your prices, books inspections and puts leaks through to you. 30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
@@ -1806,19 +1831,14 @@ def _render_home(currency, snap):
     # the brand's other pages, is what lets Google tie a search for the name to this site (and show its name and logo).
     org_id, site_id = f"{site}/#organization", f"{site}/#website"
     ld = [
-        {"@context": "https://schema.org", "@type": "Organization", "@id": org_id, "name": brand,
-         **({"legalName": config.LEGAL_ENTITY} if config.LEGAL_ENTITY != brand else {}),
-         "url": site + "/", "logo": {"@type": "ImageObject", "url": f"{app}/site/reyoz-mark-512.png", "width": 512, "height": 512},
-         "description": desc, "email": config.INFO_EMAIL,
-         **({"sameAs": config.SOCIAL_PROFILES} if config.SOCIAL_PROFILES else {}),
-         "contactPoint": [{"@type": "ContactPoint", "contactType": "customer support", "email": config.SUPPORT_EMAIL},
-                          {"@type": "ContactPoint", "contactType": "sales", "email": config.HELLO_EMAIL},
-                          {"@type": "ContactPoint", "contactType": "billing support", "email": config.BILLING_EMAIL}]},
+        organization_ld(),
         {"@context": "https://schema.org", "@type": "WebSite", "@id": site_id, "name": brand,
          "alternateName": [f"{brand} AI receptionist", site.split("//", 1)[-1]], "url": site + "/",
          "publisher": {"@id": org_id}},
-        {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": brand, "applicationCategory": "BusinessApplication",
-         "operatingSystem": "Web", "description": desc, "url": app + "/", "publisher": {"@id": org_id},
+        {"@context": "https://schema.org", "@type": "SoftwareApplication", "@id": f"{site}/#product", "name": brand,
+         "alternateName": f"{brand} AI receptionist", "applicationCategory": "BusinessApplication",
+         "applicationSubCategory": "AI receptionist", "operatingSystem": "Web", "description": config.BRAND_DEFINITION,
+         "url": app + "/", "publisher": {"@id": org_id}, "audience": AUDIENCE_LD,
          **({"offers": offers} if offers else {})},
         {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
             {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]},
@@ -1894,9 +1914,9 @@ def _render_home(currency, snap):
 <main id="main">
 <section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">
   <div>
-    <p class="kicker">The AI receptionist for busy businesses</p>
+    <p class="kicker">The AI receptionist for roofing companies</p>
     <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
-    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're working, so you never miss a call. It quotes from your own prices, books appointments into your calendar and gets emergencies to you right away.</p>
+    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're on a roof or with a customer, so you never miss a job. It quotes from your own prices, books appointments into your calendar and gets emergencies to you right away.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
@@ -2198,7 +2218,7 @@ def _render_home(currency, snap):
   <div class="wrap">
     <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
       <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span><span>{e(brand)} is operated by {e(config.LEGAL_OPERATOR)}.</span></div>
-    <nav aria-label="Footer"><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="#faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="/careers">Careers</a><a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
+    <nav aria-label="Footer"><a href="/about">About</a><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="#faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="/careers">Careers</a><a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>
   <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}</div>
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>

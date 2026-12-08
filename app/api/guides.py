@@ -228,7 +228,7 @@ def layout(path, title, description, kicker, h1, sub, body, crumbs, ld_extra=(),
 <footer>
 <div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(v['brand'])}</a>
 <span>© {(updated or sc.HOME_UPDATED).year} {e(v['entity'])}. All rights reserved.</span></div>
-<nav aria-label="Footer">{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
+<nav aria-label="Footer"><a href="/about">About</a>{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
 <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>' for s in sc.INDUSTRY_ORDER)}<a href="/legal">Legal</a></div>
 </footer>
 {'<script src="/site/nav.js" defer></script>' if home_nav else ""}
@@ -414,14 +414,80 @@ def compare(slug: str):
     body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get("related"))
     ld = [{"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "description": _t(p["description"], v),
            "dateModified": p["updated"].isoformat(), "datePublished": p.get("published", p["updated"]).isoformat(),
-           "author": {"@type": "Organization", "name": v["brand"]},
-           "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
+           "author": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},
+           "publisher": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "mainEntityOfPage": f"{v['app']}/compare/{slug}"}]
     if faq_ld:
         ld.append(faq_ld)
     return layout(f"/compare/{slug}", p.get("seo_title", p["title"]), _t(p["description"], v), "Compare", p["title"], None, body,
                   [("Home", "/"), ("Blog", "/blog"), (p["short"], f"/compare/{slug}")], ld, p["updated"], "article", reading=True,
                   minutes=_minutes(inner))
+
+
+# ---------- about: what the brand is, in one place ----------
+
+@router.get("/about", response_class=HTMLResponse, include_in_schema=False)
+def about_page():
+    """Who and what {brand} is, stated plainly: the page search engines and AI answers can quote when someone searches the
+    name. Same facts as the home page's structured data (landing.organization_ld) and /llms.txt."""
+    from .landing import organization_ld
+    v = _v()
+    b = e(v["brand"])
+    profiles = "".join(f'<li><a href="{e(u)}" rel="me">{e(u.split("//", 1)[-1])}</a></li>' for u in config.SOCIAL_PROFILES)
+    operator = (config.LEGAL_OPERATOR or "").strip()
+    inner = f"""
+<p class="lead">{e(config.BRAND_DEFINITION)}</p>
+<h2>What {b} is</h2>
+<p>{b} is software: a ready-made AI receptionist for small businesses that can't always get to the phone. A business pastes
+its website, {b} drafts its services, prices, service area and hours, and the owner approves every answer before it goes live.
+From then on it answers the business's phone calls and website chats around the clock, takes the details of every inquiry,
+books appointments into the business's calendar and puts urgent calls through to the owner.</p>
+<h2>Built for roofing companies first</h2>
+<p>{b} started with roofers. A roofer on a roof can't answer the phone, storm nights bring more calls than any office can take,
+and a homeowner with water coming through the ceiling calls the next roofer if nobody picks up. So {b} knows roofing work:
+it quotes from a roofer's own price ranges, checks the ZIP code against their service area, books roof inspections, asks the
+roofer's own qualifying questions (roof age, stories, insurance claim) and treats active leaks and storm damage as urgent.</p>
+<p>The same receptionist now works for <a href="/ai-receptionist-for-plumbers">plumbers</a>,
+<a href="/ai-receptionist-for-electricians">electricians</a>, <a href="/ai-receptionist-for-hvac">HVAC companies</a>,
+<a href="/ai-receptionist-for-dentists">dental practices</a> and <a href="/ai-receptionist-for-salons">salons</a>.</p>
+<h2>Quick facts</h2>
+<table class="cmp"><tbody>
+<tr><th>Name</th><td>{b}</td></tr>
+<tr><th>What it is</th><td>AI receptionist and 24/7 answering service (software as a service)</td></tr>
+<tr><th>Website</th><td><a href="{e(v['site'])}/">{e(v['site'].split("//", 1)[-1])}</a></td></tr>
+<tr><th>Built for</th><td>Roofing companies first; also plumbers, electricians, HVAC companies, dental practices and salons</td></tr>
+<tr><th>Answers</th><td>Phone calls, website chat and voice calls in the browser</td></tr>
+<tr><th>Where</th><td>Businesses in the United States and the United Kingdom, in English</td></tr>
+<tr><th>Launched</th><td>2026</td></tr>
+{f'<tr><th>Operated by</th><td>{e(operator)}</td></tr>' if operator else ''}
+<tr><th>Contact</th><td><a href="mailto:{e(config.HELLO_EMAIL)}">{e(config.HELLO_EMAIL)}</a></td></tr>
+</tbody></table>
+<h2>What it does, and what it doesn't</h2>
+<ul><li><strong>Does:</strong> answers calls and website chats 24/7, quotes only prices the business has approved, takes leads with
+the details the business asks for, books into Google Calendar, puts emergencies through to an on-call phone, and emails every
+lead to the owner.</li>
+<li><strong>Doesn't:</strong> pretend to be a person (it says it's a virtual assistant), make outbound sales calls, take payments,
+reply by text message or WhatsApp, work in languages other than English, or handle US patient health information (it isn't
+HIPAA compliant).</li></ul>
+<h2>How it handles data</h2>
+<p>Only the business's own team sees its customers' conversations. The AI runs on {b}'s own servers, so conversations aren't sent
+to outside AI companies or used to train other models. Calls are recorded and callers hear a notice first. The
+<a href="/legal/privacy">privacy policy</a> has the details.</p>
+<h2>Official pages</h2>
+<p>{b}'s only website is {e(v['site'].split("//", 1)[-1])}. Its official profiles elsewhere:</p>
+<ul>{profiles}</ul>
+<h2>Learn more</h2>
+<ul><li><a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a></li>
+<li><a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a></li>
+<li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li>
+<li><a href="/faq">Frequently asked questions</a></li></ul>
+"""
+    body = _reading(inner, v) + _cta(v)
+    org = organization_ld()
+    ld = [{"@context": "https://schema.org", "@type": "AboutPage", "name": f"About {v['brand']}", "url": f"{v['app']}/about",
+           "description": config.BRAND_DEFINITION, "mainEntity": {"@id": org["@id"]}, "inLanguage": "en-US"}, org]
+    return layout("/about", f"About {v['brand']}: the AI receptionist for roofing companies", config.BRAND_DEFINITION,
+                  "About", f"About {v['brand']}", None, body, [("Home", "/"), ("About", "/about")], ld, sc.HOME_UPDATED, reading=True)
 
 
 # ---------- FAQ hub ----------
@@ -494,8 +560,8 @@ def post(slug: str):
     body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get('related'))
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
            "datePublished": p["date"].isoformat(), "dateModified": _post_updated(p).isoformat(),
-           "author": {"@type": "Organization", "name": v["brand"], "url": v["site"]},
-           "publisher": {"@type": "Organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
+           "author": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},
+           "publisher": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "logo": {"@type": "ImageObject", "url": f"{v['app']}/site/reyoz-mark-512.png"}},
            "image": f"{v['app']}/site/og.png", "mainEntityOfPage": f"{v['app']}/blog/{slug}", "wordCount": _words(inner),
            "articleSection": dict(sc.TOPICS).get(p.get("topic"), "Guides"), "inLanguage": "en"}]
     if faq_ld:
@@ -518,7 +584,8 @@ def not_found_page():
 
 def all_urls():
     """[(path, lastmod date, changefreq, priority)] for the sitemap and IndexNow."""
-    out = [("/industries", sc.HOME_UPDATED, "monthly", "0.8"),
+    out = [("/about", sc.HOME_UPDATED, "monthly", "0.8"),
+           ("/industries", sc.HOME_UPDATED, "monthly", "0.8"),
            ("/faq", sc.HOME_UPDATED, "weekly", "0.8")]
     out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "0.9") for s in sc.INDUSTRY_ORDER]
     out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.7") for s in sc.COMPARE_ORDER]

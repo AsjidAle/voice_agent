@@ -43,7 +43,9 @@ ok(qs["Do you offer a payment plan?"]["layer"] == "pricing" and qs["What colours
    "each filed under the layer it's about")
 
 home = site_answers.extract([{"url": "https://reyoz.com/", "html": TestClient(app).get("/").text}])
-ok(len(home) == 7 and all(f["how"] == "schema" for f in home), f"Reyoz's own home page: its 7 FAQ answers, once each ({len(home)})")
+from app.api.landing import FAQ as HOME_FAQ
+ok(len(home) == len(HOME_FAQ) and all(f["how"] == "schema" for f in home),
+   f"Reyoz's own home page: its {len(HOME_FAQ)} FAQ answers, once each ({len(home)})")
 
 tid = tenant["_id"]
 bank.rebuild_site_answers(tid, found)
