@@ -585,16 +585,22 @@
   function section(title, kids) { return h("section.dr-section", h("h3", title), kids); }
 
   /** Modal dialog. buttons: [[label, "primary"|"danger"|"", fn(close)]]. */
-  function dialog(title, content, buttons) {
+  function dialog(title, content, buttons, headerRight, onClose) {
     var dlg = document.getElementById("dialog"), body = clear(document.getElementById("dialog-body"));
     function close() { if (dlg.open) dlg.close(); }
-    body.appendChild(h("h2", { id: "dialog-title", style: "margin-top:0" }, title));
+    if (dlg._onClose) { dlg.removeEventListener("close", dlg._onClose); dlg._onClose = null; }
+    if (typeof onClose === "function") {
+      dlg._onClose = function () { onClose(); };
+      dlg.addEventListener("close", dlg._onClose, { once: true });
+    }
+    var titleEl = h("h2", { id: "dialog-title", style: "margin:0" }, title);
+    body.appendChild(headerRight ? h("div.spread", { style: "margin-bottom:14px;gap:12px" }, titleEl, headerRight) : h("div", { style: "margin-bottom:14px" }, titleEl));
     body.appendChild(h("div.stack", content));
     body.appendChild(h("div.row.end", { style: "margin-top:16px" }, (buttons || [["OK", "primary", close]]).map(function (b) {
       return h("button.btn" + (b[1] ? "." + b[1] : ""), { type: "button", onclick: function (e) { b[2](close, e.currentTarget); } }, b[0]);
     })));
     dlg.showModal ? dlg.showModal() : dlg.setAttribute("open", "");
-    return { close: close, body: body };
+    return { close: close, body: body, dlg: dlg };
   }
   /** Yes/no question in the shared dialog (static/admin/ask.js). -> Promise<boolean> */
   function confirmBox(title, text, okLabel, danger, iconName) {
@@ -2258,12 +2264,66 @@
   function callLead(c) {
     var num = normalizeLeadPhone(c && c.phone, c && c.market);
     if (!num) return toast("This contact doesn't have a phone number yet", true);
-    pendingDial = { to: num, name: (c && (c.name || c.business || c._id)) || "", company: (c && c.business) || "" };
+    pendingDial = {
+      to: num,
+      name: (c && (c.name || c.business || c._id)) || "",
+      company: (c && c.business) || "",
+      email: (c && (c._id || c.email)) || ""
+    };
     location.hash = "#/phone/dialer";
   }
 
   var ENDED_STATES = ["completed", "busy", "no-answer", "failed", "canceled", "ended"];
   function isCallEnded(s) { return ENDED_STATES.indexOf(s) >= 0; }
+  function fmtDur(sec) {
+    var s = Math.max(0, parseInt(sec || 0, 10));
+    return Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+  }
+  function renderCallInsightCard(c, opts) {
+    opts = opts || {};
+    var card = h("article.em-callcard");
+    var dir = c.direction === "inbound" ? "Inbound" : "Outbound";
+    var pill = c.status === "connected" ? "ok" : c.status === "ringing" ? "info" : c.status === "failed" ? "bad" : "muted";
+    var meta = [dir, c.from_number + " \u2192 " + c.to_number];
+    if (c.duration_s) meta.push(fmtDur(c.duration_s));
+    if (c.created_at) meta.push(ago(new Date(c.created_at * 1000).toISOString()));
+    var reBtn = c.has_recording ? h("button.btn.sm", { type: "button", onclick: function () {
+      busy(reBtn, api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/analyze").then(function (upd) {
+        toast("Call analyzed");
+        if (opts.onReload) opts.onReload(upd);
+      }));
+    } }, c.analysis_status === "ready" ? "Re-analyze" : "Analyze") : null;
+    card.appendChild(h("div.spread",
+      h("div", h("b", meta.slice(0, 2).join(" · ")), h("div.small.muted", meta.slice(2).join(" · "))),
+      h("div.row", h("span.status-pill." + pill, humanise(c.status)), reBtn)));
+    if (c.has_recording && c.recording_url) {
+      card.appendChild(h("audio", { controls: true, preload: "none", src: c.recording_url }));
+    } else if (c.analysis_status === "processing") {
+      card.appendChild(h("p.small.muted", { style: "margin:0" }, "Saving recording, transcribing speech, and extracting strategy\u2026"));
+    }
+    if (c.summary) {
+      card.appendChild(h("div.em-insight", h("div.em-insight-hd", "Call Summary"), c.summary));
+    }
+    if (c.strategy) {
+      var stratHead = h("div.em-insight-hd", h("span", "AI Sales Strategy"),
+        opts.onApplyStage && c.suggested_stage && STAGE_LABELS[c.suggested_stage]
+          ? h("button.btn.sm", { type: "button", onclick: function () { opts.onApplyStage(c.suggested_stage); } }, "Set stage: " + STAGE_LABELS[c.suggested_stage])
+          : null);
+      card.appendChild(h("div.em-insight.strategy", stratHead, c.strategy));
+    }
+    if (c.extracted_notes) {
+      var notesHead = h("div.em-insight-hd", h("span", "Extracted Notes"),
+        opts.onAddNotes
+          ? h("button.btn.sm", { type: "button", onclick: function () { opts.onAddNotes(c); } }, "+ Add to Outreach Notes")
+          : null);
+      card.appendChild(h("div.em-insight", notesHead, c.extracted_notes));
+    }
+    if (c.transcript) {
+      card.appendChild(h("details", h("summary.small", { style: "cursor:pointer;font-weight:600" }, "Full transcript"),
+        h("pre.em-transcript", c.transcript)));
+    }
+    return card;
+  }
   function createCallSession(onUpdate) {
     var st = { active: null, ws: null, ctx: null, stream: null, nodes: [], tone: null, muted: false, poll: null, liveAt: 0, connectedAt: 0 };
     function stopTone() {
@@ -2869,14 +2929,23 @@
             var dir = c.direction === "inbound" ? "Inbound" : "Outbound";
             var redialTo = c.direction === "inbound" ? c.from_number : c.to_number;
             var redialFrom = c.direction === "inbound" ? c.to_number : c.from_number;
+            var detailsBtn = (c.has_recording || c.strategy || c.transcript || c.analysis_status === "processing")
+              ? h("button.btn.sm", { type: "button", onclick: function () {
+                var box = h("div.stack");
+                function drawModal(item) {
+                  clear(box).appendChild(renderCallInsightCard(item, { onReload: function (upd) { drawModal(upd); loadHistory(); } }));
+                }
+                drawModal(c);
+                dialog("Call recording & AI insights", box, [["Close", "primary", function (cl) { cl(); }]]);
+              } }, "Details") : null;
             return { cells: [
               h("span.small", dir),
               h("span.mono", c.from_number),
               h("span.mono", c.to_number),
               c.mode === "phone" ? "Via phone" : "Browser",
-              h("span.status-pill." + (c.status === "connected" ? "ok" : c.status === "ringing" ? "info" : "muted"), humanise(c.status)),
+              h("span.status-pill." + (c.status === "connected" ? "ok" : c.status === "ringing" ? "info" : c.status === "failed" ? "bad" : "muted"), humanise(c.status)),
               h("span.small.muted", ago(new Date(c.created_at * 1000).toISOString())),
-              h("button.btn.sm", { type: "button", onclick: function () {
+              h("div.row", { style: "gap:6px;flex-wrap:nowrap" }, detailsBtn, h("button.btn.sm", { type: "button", onclick: function () {
                 if ([].slice.call(fromPick.options).some(function (o) { return o.value === redialFrom; })) {
                   fromPick.value = redialFrom; customWrap.hidden = true;
                 } else {
@@ -2884,7 +2953,7 @@
                 }
                 toIn.value = redialTo;
                 toIn.focus();
-              } }, "Use numbers")
+              } }, "Use numbers"))
             ] };
           })));
         }).catch(function () {});
@@ -2903,7 +2972,12 @@
         clearInterval(timer); timer = null;
         session.cleanup();
         callBtn.disabled = true;
-        api("POST", "/api/platform/telephony/call", { from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum })
+        api("POST", "/api/platform/telephony/call", {
+          from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum,
+          contact_email: lead && lead.email ? lead.email : "",
+          contact_name: lead && lead.name ? lead.name : "",
+          business: lead && lead.company ? lead.company : ""
+        })
           .then(function (c) {
             st.active = c;
             renderLive(c);
@@ -4235,13 +4309,197 @@
       aurl = input("url", c.ad_url || "", { placeholder: "Meta Ad Library link or ad URL" }),
       tg = input("text", (c.tags || []).join(", "), { placeholder: "roofers, dallas, src-meta" }),
       dt = h("textarea", { rows: 2, placeholder: "Business info, crews, reviews (e.g. 84 reviews, 4.8 stars)" }),
-      nt = h("textarea", { rows: 2, placeholder: "Call history, notes, owner objections" });
+      nt = h("textarea", { rows: 3, placeholder: "Call history, notes, owner objections" });
     dt.value = c.details || ""; nt.value = c.notes || "";
     var st = select([["prospect", "Prospect (cold: I found them, e.g. on Google Maps)"], ["subscribed", "Opted in (asked to hear from us)"], ["unsubscribed", "Unsubscribed"]],
       ["prospect", "subscribed", "unsubscribed"].indexOf(c.status) >= 0 ? c.status : "prospect");
     var src = sourcePicker(c.lead_source);
     var locked = c.status === "bounced" || c.status === "complained";
-    dialog(c._id ? "Edit contact & lead info" : "Add prospective roofer", [
+
+    var MY_KEY = "va_admin_my_phone";
+    var callBar = h("div.em-callbar", { hidden: true });
+    var activeTab = "details";
+    var detailsTabBox = h("div.stack");
+    var callsTabBox = h("div.stack", { hidden: true }, h("p.small.muted", "Loading call history\u2026"));
+    var callsCount = 0;
+    var tabBar = h("div.row", { style: "gap:6px;margin-bottom:4px" });
+    var callTimer = null, analysisPoll = null, telMeta = null;
+    var callSession = createCallSession(function (upd, ended) {
+      drawCallBar(upd);
+      if (ended) {
+        clearInterval(callTimer); callTimer = null;
+        loadContactCalls(true);
+      }
+    });
+
+    function showModalTab(t) {
+      activeTab = t;
+      detailsTabBox.hidden = t !== "details";
+      callsTabBox.hidden = t !== "calls";
+      clear(tabBar);
+      [
+        ["details", "Details & Pipeline"],
+        ["calls", "Calls & AI Strategy" + (callsCount ? " (" + callsCount + ")" : "")]
+      ].forEach(function (x) {
+        tabBar.appendChild(h("button.btn.sm" + (t === x[0] ? ".primary" : ""), { type: "button", onclick: function () { showModalTab(x[0]); } }, x[1]));
+      });
+    }
+
+    function appendNotes(callDoc) {
+      var block = [];
+      if (callDoc.summary) block.push("Summary: " + callDoc.summary);
+      if (callDoc.extracted_notes) block.push(callDoc.extracted_notes);
+      if (callDoc.strategy) block.push("Next strategy: " + callDoc.strategy);
+      if (!block.length) return;
+      var stamp = new Date((callDoc.created_at || Date.now() / 1000) * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+      var entry = "[Call " + stamp + "]\n" + block.join("\n");
+      nt.value = (nt.value.trim() ? nt.value.trim() + "\n\n" : "") + entry;
+      showModalTab("details");
+      nt.focus();
+      toast("Added call notes to Outreach Notes — click Save to keep");
+    }
+
+    function loadContactCalls(switchTab) {
+      var emailKey = (c._id || em.value || "").trim().toLowerCase();
+      if (!emailKey) {
+        clear(callsTabBox).appendChild(h("p.small.muted", "Save this contact's email first, or dial to record and analyze calls."));
+        return;
+      }
+      api("GET", "/api/platform/telephony/calls?contact_email=" + encodeURIComponent(emailKey)).then(function (res) {
+        var list = (res && res.calls) || [];
+        callsCount = list.length;
+        if (switchTab && list.length) showModalTab("calls");
+        else showModalTab(activeTab);
+        clear(callsTabBox);
+        if (!list.length) {
+          return callsTabBox.appendChild(h("p.small.muted", "No recorded calls with this contact yet. Click Call at the top-right to dial and auto-extract strategy & notes."));
+        }
+        var anyProcessing = list.some(function (x) { return x.analysis_status === "processing"; });
+        if (anyProcessing) {
+          clearTimeout(analysisPoll);
+          analysisPoll = setTimeout(function () { loadContactCalls(false); }, 3000);
+        }
+        list.forEach(function (item) {
+          callsTabBox.appendChild(renderCallInsightCard(item, {
+            onReload: function () { loadContactCalls(false); },
+            onAddNotes: appendNotes,
+            onApplyStage: function (stage) {
+              stg.value = stage;
+              if (stg._rs) stg._rs.sync();
+              showModalTab("details");
+              toast("Stage updated to " + (STAGE_LABELS[stage] || stage) + " — click Save to keep");
+            }
+          }));
+        });
+      }).catch(function () {});
+    }
+
+    function drawCallBar(liveCall) {
+      callBar.hidden = false;
+      clear(callBar);
+      if (liveCall && !isCallEnded(liveCall.status)) {
+        callBar.classList.add("live");
+        var st = callSession.st;
+        if (liveCall.status === "connected" && !st.connectedAt) st.connectedAt = Date.now();
+        var timerEl = h("b.mono", "0:00");
+        var tick = function () {
+          if (!st.connectedAt) return;
+          timerEl.textContent = fmtDur(Math.floor((Date.now() - st.connectedAt) / 1000));
+        };
+        tick();
+        if (liveCall.status === "connected" && !callTimer) callTimer = setInterval(tick, 500);
+        var muteBtn = liveCall.mode === "browser" ? h("button.btn.sm", { type: "button", onclick: function () {
+          st.muted = !st.muted;
+          muteBtn.textContent = st.muted ? "Unmute" : "Mute";
+        } }, st.muted ? "Unmute" : "Mute") : null;
+        var hangBtn = h("button.btn.sm.danger", { type: "button", onclick: function () {
+          hangBtn.disabled = true;
+          clearInterval(callTimer); callTimer = null;
+          callSession.hangup().then(function () {
+            callBar.classList.remove("live");
+            drawCallBar(null);
+            loadContactCalls(true);
+          }).catch(fail);
+        } }, "Hang up");
+        var statusTxt = liveCall.status === "connected" ? "Connected" : liveCall.status === "ringing" ? "Ringing\u2026" : humanise(liveCall.status);
+        callBar.appendChild(h("div.spread",
+          h("div", h("span.status-pill." + (liveCall.status === "connected" ? "ok" : "info"), statusTxt), " ",
+            h("span.em-rec-dot", "Recording"), " ", h("span.small.muted", liveCall.from_number + " \u2192 " + liveCall.to_number)),
+          h("div.row", liveCall.status === "connected" ? timerEl : null, muteBtn, hangBtn)));
+        return;
+      }
+
+      callBar.classList.remove("live");
+      var toNum = normalizeLeadPhone(ph.value.trim(), mkt.value);
+      if (!telMeta) {
+        callBar.appendChild(h("span.small.muted", "Loading phone numbers\u2026"));
+        api("GET", "/api/platform/twilio").then(function (d) { telMeta = d; drawCallBar(null); }).catch(function () {
+          clear(callBar).appendChild(h("span.bad-text.small", "Could not load telephony settings."));
+        });
+        return;
+      }
+      if (!telMeta.configured) {
+        return callBar.appendChild(h("div.spread",
+          h("span.small.muted", "Connect Twilio or SignalWire in Phone calls first."),
+          h("button.btn.sm", { type: "button", onclick: function () { callBar.hidden = true; } }, "Close")));
+      }
+      var nums = telMeta.numbers || [];
+      var fromSel = select(nums.map(function (n) { return [n.number, n.number]; }), nums.length ? nums[0].number : "");
+      var modeSel = select([["browser", "Browser mic"], ["phone", "Via my phone"]], "browser");
+      var myNumIn = input("tel", read(MY_KEY) || "", { placeholder: "Your phone (+1...)", style: "max-width:170px", hidden: true });
+      modeSel.addEventListener("change", function () { myNumIn.hidden = modeSel.value !== "phone"; });
+      var dialBtn = h("button.btn.sm.primary", { type: "button", onclick: function () {
+        var dest = normalizeLeadPhone(ph.value.trim(), mkt.value);
+        if (!dest) { ph.focus(); return toast("Enter a valid phone number first", true); }
+        var fromNum = fromSel.value;
+        if (!fromNum) return toast("No phone numbers found in your account", true);
+        if (modeSel.value === "phone") {
+          if (!myNumIn.value.trim()) { myNumIn.focus(); return toast("Enter your phone number", true); }
+          store(MY_KEY, myNumIn.value.trim());
+        }
+        dialBtn.disabled = true;
+        callSession.cleanup();
+        api("POST", "/api/platform/telephony/call", {
+          from_number: fromNum,
+          to_number: dest,
+          mode: modeSel.value,
+          my_number: myNumIn.value.trim(),
+          contact_email: (c._id || em.value || "").trim().toLowerCase(),
+          contact_name: nm.value.trim() || c.name || "",
+          business: bz.value.trim() || c.business || ""
+        }).then(function (live) {
+          callSession.st.active = live;
+          drawCallBar(live);
+          if (modeSel.value === "browser") {
+            return callSession.connectAudio(live, true).catch(function (err) {
+              fail(err);
+              callSession.hangup().catch(function () {});
+              drawCallBar(null);
+            });
+          }
+          callSession.startPoll(live);
+        }).catch(function (err) {
+          dialBtn.disabled = false;
+          fail(err);
+        });
+      } }, icon("phone", 14), " Dial " + (toNum || ""));
+      callBar.appendChild(h("div.stack", { style: "gap:8px" },
+        h("div.spread",
+          h("span.small", h("b", "Call ", toNum || ph.value || "contact"), " · auto-recorded & analyzed"),
+          h("button.btn.sm.ghost", { type: "button", onclick: function () { callBar.hidden = true; } }, icon("x", 14))),
+        h("div.row", { style: "gap:8px;align-items:center" }, fromSel, modeSel, myNumIn, dialBtn)));
+    }
+
+    var headerCallBtn = h("button.btn.primary.sm", { type: "button", onclick: function () {
+      if (!ph.value.trim()) { ph.focus(); return toast("Enter a phone number in Phone first", true); }
+      if (!callBar.hidden && !(callSession.st.active && !isCallEnded(callSession.st.active.status))) {
+        callBar.hidden = true;
+      } else {
+        drawCallBar(callSession.st.active && !isCallEnded(callSession.st.active.status) ? callSession.st.active : null);
+      }
+    } }, icon("phone", 15), " Call");
+
+    detailsTabBox.appendChild(h("div.stack",
       h("h4", { style: "margin:0 0 4px" }, "Contact & Business"),
       field("Email", em),
       h("div.grid2", field("Contact Name", nm), field("Phone", ph)),
@@ -4255,26 +4513,37 @@
         locked ? h("p.warn-text", "This address " + (c.status === "complained" ? "reported spam" : c.status) + ", so it's never emailed again.") : field("Email status", st)),
       c._id ? h("p.small.muted", "Email check: ", emCheckPill(c), " ", ((c.email_check || {}).reason || "")) : null,
       field("Business Details / Lead Intel", dt),
-      field("Outreach Notes / History", nt)
+      field("Outreach Notes / History", nt)));
+
+    showModalTab("details");
+    loadContactCalls(false);
+
+    dialog(c._id ? "Edit contact & lead info" : "Add prospective roofer", [
+      callBar,
+      tabBar,
+      detailsTabBox,
+      callsTabBox
     ], [["Cancel", "", function (close) { close(); }],
-      ["Call", "", function (close) {
-        var num = ph.value.trim();
-        if (!num) return toast("Enter a phone number first", true);
-        close();
-        callLead({ _id: c._id || em.value, name: nm.value.trim() || c.name, business: bz.value.trim() || c.business, phone: num, market: mkt.value });
-      }],
       ["Save", "primary", function (close, btn) {
-      busy(btn, api("PUT", EM + "/contacts", {
-        email: em.value, name: nm.value, business: bz.value, phone: ph.value, website: ws.value,
-        city: ct.value, market: mkt.value, stage: stg.value, ad_source: asrc.value, ad_offer: aoff.value,
-        ad_url: aurl.value, tags: tg.value, details: dt.value, notes: nt.value, lead_source: src.value(),
-        status: locked ? c.status : st.value
-      }).then(function (saved) {
-        close(); var ck = (saved.email_check || {}).status;
-        toast(ck === "invalid" ? "Saved, but this address can't receive email: " + saved.email_check.reason : ck === "risky" ? "Saved. The address looks risky: " + saved.email_check.reason : "Saved");
-        after();
-      }));
-    }]]);
+        busy(btn, api("PUT", EM + "/contacts", {
+          email: em.value, name: nm.value, business: bz.value, phone: ph.value, website: ws.value,
+          city: ct.value, market: mkt.value, stage: stg.value, ad_source: asrc.value, ad_offer: aoff.value,
+          ad_url: aurl.value, tags: tg.value, details: dt.value, notes: nt.value, lead_source: src.value(),
+          status: locked ? c.status : st.value
+        }).then(function (saved) {
+          close(); var ck = (saved.email_check || {}).status;
+          toast(ck === "invalid" ? "Saved, but this address can't receive email: " + saved.email_check.reason : ck === "risky" ? "Saved. The address looks risky: " + saved.email_check.reason : "Saved");
+          after();
+        }));
+      }]], headerCallBtn, function () {
+      clearInterval(callTimer); callTimer = null;
+      clearTimeout(analysisPoll); analysisPoll = null;
+      if (callSession.st.active && !isCallEnded(callSession.st.active.status)) {
+        callSession.hangup().catch(function () {});
+      } else {
+        callSession.cleanup();
+      }
+    });
   }
 
   function emContacts(box, o) {

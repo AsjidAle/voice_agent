@@ -271,4 +271,51 @@ with TestClient(app) as tc:
        and "Geographic Permissions" in r_intl.text,
        "502 surfaces exact SignalWire error message and international Geographic Permissions hint")
 
+    # 7. Contact-linked calls, stereo recording, signed audio playback, and AI strategy/notes extraction
+    from app import llm, mailer
+    from app.voice import stt
+    mailer.upsert_contact({"email": "julie@auniva.co", "name": "Julie Anderson", "business": "Auniva Roofing", "phone": "+12145550199"})
+    r_cc = tc.post("/api/platform/telephony/call", json={
+        "from_number": "+14409043909", "to_number": "+12145550199", "mode": "browser",
+        "contact_email": "julie@auniva.co", "contact_name": "Julie Anderson", "business": "Auniva Roofing",
+    })
+    ok(r_cc.status_code == 200 and r_cc.json()["data"]["contact_email"] == "julie@auniva.co",
+       "contact call stores contact_email on the call record")
+    cc_id = r_cc.json()["data"]["id"]
+    tc.post(f"/api/platform/telephony/call/{cc_id}/hangup")
+
+    # Mock STT + LLM and run stereo recording save + analysis
+    class FakeStt:
+        def recognize(self, pcm, sample_rate=16000):
+            return "We miss after-hours roofing calls and want pricing tomorrow."
+    stt._get = lambda: FakeStt()
+    llm.available = lambda: True
+    llm.chat_json = lambda *a, **kw: {
+        "summary": "Julie misses after-hours roofing calls and wants pricing tomorrow.",
+        "extracted_notes": "- Misses after-hours leads\n- Wants pricing follow-up tomorrow",
+        "strategy": "Send the after-hours missed-call ROI demo and book a 10-minute pricing walkthrough tomorrow morning.",
+        "suggested_stage": "demo_sent",
+    }
+
+    t_tone = np.linspace(0, 1.0, 16000, endpoint=False)
+    loud = (np.sin(2 * np.pi * 440 * t_tone) * 12000).astype(np.int16).tobytes()
+    admin_dialer._save_browser_recording(cc_id, [(0.1, loud)], [(1.2, loud)])
+
+    contact_calls = tc.get("/api/platform/telephony/calls?contact_email=julie@auniva.co").json()["data"]["calls"]
+    ok(len(contact_calls) == 1 and contact_calls[0]["has_recording"] and contact_calls[0]["analysis_status"] == "ready",
+       "contact-filtered call list returns recorded and analyzed call")
+    cc = contact_calls[0]
+    ok(cc["strategy"].startswith("Send the after-hours") and "Misses after-hours" in cc["extracted_notes"]
+       and cc["suggested_stage"] == "demo_sent" and "[Lead]" in cc["transcript"] and "[You]" in cc["transcript"],
+       "stereo transcription and LLM strategy/notes extraction saved on call")
+
+    r_aud = tc.get(cc["recording_url"])
+    ok(r_aud.status_code == 200 and len(r_aud.content) > 500, "signed recording URL streams saved audio")
+    r_bad_aud = tc.get(f"/api/platform/telephony/call/{cc_id}/audio?exp=9999999999&sig=bad")
+    ok(r_bad_aud.status_code == 403, "tampered recording signature rejected (403)")
+
+    r_re = tc.post(f"/api/platform/telephony/call/{cc_id}/analyze")
+    ok(r_re.status_code == 200 and r_re.json()["data"]["analysis_status"] == "ready",
+       "re-analyze endpoint re-runs transcription and strategy extraction")
+
 db._client.drop_database("va_test_admin_dialer")

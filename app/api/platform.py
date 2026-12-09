@@ -553,6 +553,9 @@ class OutboundCallIn(BaseModel):
     to_number: str = Field(..., max_length=24)
     mode: Literal["browser", "phone"] = "browser"
     my_number: str = Field("", max_length=24)
+    contact_email: str = Field("", max_length=160)
+    contact_name: str = Field("", max_length=120)
+    business: str = Field("", max_length=160)
 
 
 # ---------- phone calls (Twilio & SignalWire) ----------
@@ -596,22 +599,35 @@ def get_admin_inbox(user=Depends(platform_admin)):
 
 
 @router.get("/api/platform/telephony/calls")
-def list_admin_calls(user=Depends(platform_admin)):
+def list_admin_calls(contact_email: str = "", user=Depends(platform_admin)):
     from ..voice import admin_dialer
-    return {"calls": admin_dialer.list_history()}
+    return {"calls": admin_dialer.list_history(contact_email=contact_email)}
 
 
 @router.post("/api/platform/telephony/call")
 def start_admin_call(body: OutboundCallIn, user=Depends(platform_admin)):
     """Place an outbound call from Platform Admin using any chosen From number."""
     from ..voice import admin_dialer
-    return admin_dialer.start_call(body.from_number, body.to_number, body.mode, body.my_number, user)
+    return admin_dialer.start_call(
+        body.from_number, body.to_number, body.mode, body.my_number, user,
+        contact_email=body.contact_email, contact_name=body.contact_name, business=body.business,
+    )
 
 
 @router.get("/api/platform/telephony/call/{call_id}")
 def get_admin_call(call_id: str, user=Depends(platform_admin)):
     from ..voice import admin_dialer
     return admin_dialer.get_call(call_id)
+
+
+@router.post("/api/platform/telephony/call/{call_id}/analyze")
+def analyze_admin_call(call_id: str, user=Depends(platform_admin)):
+    """Run or re-run speech-to-text and AI strategy/notes extraction on a recorded call."""
+    from ..voice import admin_dialer
+    res = admin_dialer.analyze_call_recording(call_id)
+    if not res:
+        raise HTTPException(404, "No recording found for that call")
+    return res
 
 
 @router.post("/api/platform/telephony/call/{call_id}/answer")
