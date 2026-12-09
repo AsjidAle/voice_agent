@@ -252,7 +252,12 @@ def _faq_section(items, v, heading="Frequently asked questions"):
     return f"<h2>{e(heading)}</h2>{rows}", _faq_ld(items, v)
 
 
-def _cta(v):
+def _cta(v, roofing=False):
+    if roofing:     # roofing articles all point at the one page meant to rank for roofing searches
+        return (f'<section class="ctab"><div><h2>An AI receptionist for roofers</h2><p>{e(v["brand"])} answers your calls and '
+                'website chats 24/7, quotes your prices, books inspections and puts active leaks through to you. '
+                '<a href="/ai-receptionist-for-roofers">See how the AI receptionist and answering service for roofers works</a>.</p></div>'
+                '<a class="btn primary" href="/signup">Get started</a></section>')
     return (f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(v["brand"])} up and test it free. '
             'Go live with 30% off your first month. Cancel any time.</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>')
@@ -394,7 +399,7 @@ def industry(slug: str):
            "audience": {"@type": "BusinessAudience", "audienceType": _t(p["kicker"], v)}, "areaServed": ["GB", "US"],
            "description": _t(p["description"], v), "url": f"{v['app']}/ai-receptionist-for-{slug}"}]
     suffix = " · 24/7 answering" if len(p["title"]) <= 36 else ""     # long names: keep the tab title short enough to show in full
-    return layout(f"/ai-receptionist-for-{slug}", f"{p['title']}{suffix} | {v['brand']}",
+    return layout(f"/ai-receptionist-for-{slug}", f"{p.get('seo_title') or p['title'] + suffix} | {v['brand']}",
                   _t(p["description"], v), _t(p["kicker"], v), p["title"], _t(p["lead"], v), body,
                   [("Home", "/"), ("Industries", "/industries"), (p["name"], f"/ai-receptionist-for-{slug}")], ld, p["updated"], reading=True)
 
@@ -566,7 +571,7 @@ def post(slug: str):
         faq_html = "".join(_faq_section(items, v, heading)[0] for heading, items in p["faq_groups"]) + faq_html
         faq_ld = _faq_ld(sc.post_faqs(p), v)
     inner = _body(p['body'], v) + faq_html
-    body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get('related'))
+    body = _reading(inner, v) + _cta(v, roofing=p["topic"] == "roofing") + _related(v, refs=p.get('related'))
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
            "datePublished": p["date"].isoformat(), "dateModified": _post_updated(p).isoformat(),
            "author": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},

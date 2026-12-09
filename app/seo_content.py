@@ -33,6 +33,7 @@ INDUSTRIES = {
                                                        'blog/storm-season-playbook-roofers', 'blog/roofing-price-questions',
                                                        'blog/google-business-profile-for-roofers', 'blog/get-more-roofing-reviews',
                                                        'blog/roofing-website-that-gets-calls', 'blog/qualify-roofing-leads-on-the-phone'],
+        "seo_title": "AI receptionist & answering service for roofers",
         "title": "AI receptionist for roofers",
         "description": "An AI receptionist and 24/7 answering service for roofing companies. {brand} answers calls and website "
                        "chats while you're up a ladder, quotes from your price list, books inspections and puts leaks through to you.",
@@ -1312,8 +1313,8 @@ your website and in your assistant's answers before next season.</p>
     # ---------- for roofing companies ----------
     "answering-service-for-roofers": {
         "date": NEW, "topic": "roofing",
-        "seo_title": "Answering service for roofers: what to look for",
-        "title": "Answering service for roofing companies: what to look for before you sign up",
+        "seo_title": "Choosing a roofing answering service: 7 things to check",
+        "title": "Choosing an answering service for your roofing company: what to check before you sign up",
         "description": "What a roofing company needs from an answering service: 24/7 cover, storm surges, leak triage, the right details and booked inspections.",
         "related": ["industry/roofers", "blog/roof-leak-call-script", "blog/storm-season-playbook-roofers",
                     "compare/ai-receptionist-vs-answering-service"],
