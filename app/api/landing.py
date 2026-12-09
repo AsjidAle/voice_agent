@@ -1812,8 +1812,13 @@ def organization_ld():
                                           "esports player or gaming content creator."),
             "mainEntityOfPage": f"{site}/about",
             "slogan": "You're with a customer. We'll answer the phone.", "foundingDate": "2026",
-            "knowsAbout": ["AI receptionist", "Answering service for roofers", "Roofing lead capture", "Call answering for contractors",
-                           "Website chat for home service businesses", "Appointment booking"],
+            "knowsAbout": ["AI receptionist", "AI phone receptionist", "AI virtual receptionist",
+                           "Artificial intelligence receptionist", "Roofing answering service",
+                           "Answering service for roofers", "AI receptionist for plumbers",
+                           "AI receptionist for electricians", "Electrician answering service",
+                           "AI receptionist for salons", "Roofing lead capture",
+                           "Call answering for contractors", "Website chat for home service businesses",
+                           "Appointment booking"],
             "areaServed": [{"@type": "Country", "name": "United States"}, {"@type": "Country", "name": "United Kingdom"}],
             "audience": AUDIENCE_LD, "email": config.INFO_EMAIL,
             **({"sameAs": config.SOCIAL_PROFILES} if config.SOCIAL_PROFILES else {}),
@@ -1844,7 +1849,8 @@ def _render_home(currency, snap):
          "mainEntity": {"@id": org_id}, "about": {"@id": prod_id},
          "primaryImageOfPage": {"@type": "ImageObject", "url": f"{app}/site/og.png"}, "inLanguage": "en-US"},
         {"@context": "https://schema.org", "@type": "SoftwareApplication", "@id": prod_id, "name": brand,
-         "alternateName": f"{brand} AI receptionist", "applicationCategory": "BusinessApplication",
+         "alternateName": [f"{brand} AI receptionist", "AI phone receptionist", "AI virtual receptionist"],
+         "applicationCategory": "BusinessApplication",
          "applicationSubCategory": "AI receptionist", "operatingSystem": "Web", "description": config.BRAND_DEFINITION,
          "url": app + "/", "brand": {"@id": org_id}, "publisher": {"@id": org_id}, "audience": AUDIENCE_LD,
          "mainEntityOfPage": f"{site}/about",
@@ -2098,13 +2104,14 @@ def _render_home(currency, snap):
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
-  <p class="trades">Roofing guides: <a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a> · <a href="/blog/roofing-answering-service-faq">Roofers' questions answered</a> · <a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a> · <a href="/blog/roofing-answering-service-vs-ai-receptionist">Roofing answering service vs AI</a> · <a href="/blog/hail-damage-roof-calls">Hail damage calls</a> · <a href="/blog/roof-leak-call-script">Roof leak call script</a> · <a href="/blog/google-local-services-ads-roofers">Local Services Ads</a></p>
+  <p class="trades">Roofing guides: <a href="/ai-receptionist-for-roofers">Roofing answering service &amp; AI receptionist</a> · <a href="/blog/roofing-answering-service-faq">Roofers' questions answered</a> · <a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a> · <a href="/blog/roofing-answering-service-vs-ai-receptionist">Roofing answering service vs AI</a> · <a href="/blog/hail-damage-roof-calls">Hail damage calls</a> · <a href="/blog/roof-leak-call-script">Roof leak call script</a> · <a href="/blog/google-local-services-ads-roofers">Local Services Ads</a></p>
+  <p class="trades">AI receptionist guides: <a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a> · <a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs answering service</a> · <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI receptionist vs virtual receptionist</a> · <a href="/blog/ai-receptionist-cost">AI receptionist cost</a></p>
 </div></section>
 
 <section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
   <div><p class="kicker">Voice &amp; phone</p>
     <h2 id="voice-h">Customers can call it, not just type.</h2>
-    <p class="sub">Plenty of people would rather talk. They can call from your website or your own number, and cut in like they would with a person.</p>
+    <p class="sub">Plenty of people would rather talk. Your AI phone receptionist answers calls from your website or your own number, and callers can cut in just like they would with a person.</p>
     <ul class="ticklist">
       <li><span>{_icon('mic', 18)}</span><div><b>A call button on your website</b><small>One tap and they're talking to it. No app, no download.</small></div></li>
       <li><span>{_icon('phone', 18)}</span><div><b>Your own phone number</b><small>Connect a number and it picks up day and night, passing calls on by your rules.</small></div></li>

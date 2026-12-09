@@ -115,7 +115,10 @@ def main():
     for slug in pages.ORDER:
         save(f"legal/{slug}.html", to_static(get(f"/legal/{slug}")))
     from app.api.guides import all_urls
-    for path, _, _, _ in all_urls():     # industry pages, comparisons and the blog
+    from app.api.careers import urls as careers_urls
+    for path, _, _, _ in all_urls():     # industry pages, comparisons, /about, /faq and the blog
+        save(path.lstrip("/") + ".html", to_static(get(path)))
+    for path, _, _, _ in careers_urls():
         save(path.lstrip("/") + ".html", to_static(get(path)))
     js = get("/landing.js")
     save("landing.js", js)
@@ -125,7 +128,9 @@ def main():
             shutil.copy2(f, out / "site" / f.name)
             print(f"  site/{f.name}")
 
-    save("robots.txt", f"User-agent: *\nAllow: /\nSitemap: {site}/sitemap.xml\n")
+    save("llms.txt", get("/llms.txt"))
+    save("llms-full.txt", get("/llms-full.txt"))
+    save("robots.txt", get("/robots.txt"))
     entries = [(p, d) for p, d, _, _ in pages.sitemap_entries()] + [("/uk/", pages.UPDATED)]
     save("sitemap.xml", '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
          + "".join(f"<url><loc>{site}{p}</loc><lastmod>{d.isoformat()}</lastmod></url>" for p, d in entries) + "</urlset>")
