@@ -75,6 +75,8 @@ class FakeClient:
                  "voice_application_sid": None, "trunk_sid": None}
             ]})
         if url.endswith("/Calls.json") and method == "POST":
+            if (data or {}).get("To") == "+923310000001":
+                return FakeResp(400, {"message": "Permission to call +92 not enabled"})
             call_seq += 1
             return FakeResp(201, {"sid": f"CA_out_{call_seq}"})
         if "/Calls/" in url and method == "POST":
@@ -260,5 +262,13 @@ with TestClient(app) as tc:
         ev_done = json.loads(ws_in2.receive_text())
         ok(r_st.status_code == 200 and ev_done["type"] == "incoming_handled" and ev_done["id"] == ev_ring["call"]["id"],
            "caller hangup while ringing clears incoming call popup")
+
+    # 6. Provider HTTP error details + international hint surfaced
+    r_intl = tc.post("/api/platform/telephony/call", json={
+        "from_number": "+14409043909", "to_number": "+923310000001", "mode": "browser"
+    })
+    ok(r_intl.status_code == 502 and "SignalWire HTTP 400: Permission to call +92 not enabled" in r_intl.text
+       and "Geographic Permissions" in r_intl.text,
+       "502 surfaces exact SignalWire error message and international Geographic Permissions hint")
 
 db._client.drop_database("va_test_admin_dialer")

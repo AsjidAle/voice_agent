@@ -257,7 +257,7 @@ def start_call(from_number, to_number, mode, my_number, admin):
     answer_url = twilio.public_url(answer_path, id=cid, sig=sig)
     status_url = twilio.public_url(f"{prefix}/admin-call-status", id=cid, sig=sig)
 
-    res = twilio._api("/Calls.json", {
+    res, api_err = twilio._api_result("/Calls.json", {
         "To": to_e164 if mode == "browser" else my_e164,
         "From": from_e164,
         "Url": answer_url,
@@ -273,8 +273,9 @@ def start_call(from_number, to_number, mode, my_number, admin):
         call.ended_at = time.time()
         call.closed.set()
         _remember(call)
+        hint = " (If calling an international number like +92, make sure International Services / Geographic Permissions are enabled on your account.)" if not to_e164.startswith("+1") else ""
         raise ApiError(
-            "The telephony provider couldn't place that call. Check that the From number is verified or owned by your account, and that the destination number is valid.",
+            (api_err or "The telephony provider couldn't place that call.") + hint,
             502,
         )
 

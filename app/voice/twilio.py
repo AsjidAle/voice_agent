@@ -317,22 +317,34 @@ def _api_target(account=None, provider=None):
     return (API, sid, token, "twilio") if sid and token else (None, None, None, "twilio")
 
 
-def _api(path, data=None, method="POST", account=None, provider=None):
-    """Call the Twilio or SignalWire Compatibility REST API. -> JSON dict or None (errors are logged without secrets)."""
+def _api_result(path, data=None, method="POST", account=None, provider=None):
+    """Call the Twilio or SignalWire Compatibility REST API. -> (JSON dict or None, error message or None)."""
     base, sid, token, prov = _api_target(account=account, provider=provider)
     if not base:
-        return None
+        return None, "Telephony provider isn't configured"
     try:
         with httpx.Client(timeout=10, auth=(sid, token)) as c:
             r = c.request(method, f"{base}/Accounts/{sid}{path}", data=data if method == "POST" else None,
                           params=data if method == "GET" else None)
         if r.status_code >= 400:
             print(f"[{prov}] {path.split('/')[1]} failed: HTTP {r.status_code} {r.text[:200]}")
-            return None
-        return r.json()
+            msg = ""
+            try:
+                body = r.json()
+                msg = (body.get("message") or body.get("error") or "").strip()
+            except ValueError:
+                msg = r.text[:160].strip()
+            return None, f"{'SignalWire' if prov == 'signalwire' else 'Twilio'} HTTP {r.status_code}" + (f": {msg}" if msg else "")
+        return r.json(), None
     except (httpx.HTTPError, ValueError) as e:
         print(f"[{prov}] {path.split('/')[1]} failed: {type(e).__name__}")
-        return None
+        return None, f"{'SignalWire' if prov == 'signalwire' else 'Twilio'} request failed ({type(e).__name__})"
+
+
+def _api(path, data=None, method="POST", account=None, provider=None):
+    """Call the Twilio or SignalWire Compatibility REST API. -> JSON dict or None (errors are logged without secrets)."""
+    res, _err = _api_result(path, data=data, method=method, account=account, provider=provider)
+    return res
 
 
 def list_numbers(account=None):
