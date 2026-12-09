@@ -2098,7 +2098,7 @@ def _render_home(currency, snap):
   </div>
   {cases_html}
   <p class="trades">See it for your trade: {" · ".join(f'<a href="/ai-receptionist-for-{s}">{e(seo_content.INDUSTRIES[s]["name"])}</a>' for s in seo_content.INDUSTRY_ORDER)}</p>
-  <p class="trades">Roofing guides: <a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a> · <a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a> · <a href="/blog/roofing-answering-service-vs-ai-receptionist">Roofing answering service vs AI</a> · <a href="/blog/hail-damage-roof-calls">Hail damage calls</a> · <a href="/blog/roof-leak-call-script">Roof leak call script</a> · <a href="/blog/google-local-services-ads-roofers">Local Services Ads</a></p>
+  <p class="trades">Roofing guides: <a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a> · <a href="/blog/roofing-answering-service-faq">Roofers' questions answered</a> · <a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a> · <a href="/blog/roofing-answering-service-vs-ai-receptionist">Roofing answering service vs AI</a> · <a href="/blog/hail-damage-roof-calls">Hail damage calls</a> · <a href="/blog/roof-leak-call-script">Roof leak call script</a> · <a href="/blog/google-local-services-ads-roofers">Local Services Ads</a></p>
 </div></section>
 
 <section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">

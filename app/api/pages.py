@@ -729,6 +729,7 @@ def _llms_text(full=False):
         "## Key pages",
         f"- [About {brand}]({base}/about): what {brand} is, who it is for, what it does and does not do.",
         f"- [{roof['title']}]({base}/ai-receptionist-for-roofers): {roof['description'].replace('{brand}', brand)}",
+        f"- [Roofing FAQ]({base}/blog/roofing-answering-service-faq): 40 questions roofing companies ask about {brand}, answered.",
         f"- [Frequently asked questions]({base}/faq): pricing, accuracy, call forwarding, setup and privacy.",
         f"- [Industries]({base}/industries): industry pages with trade-specific examples and FAQs.",
         f"- [Blog]({base}/blog): practical guides for roofing companies and other local service businesses.",
@@ -776,7 +777,7 @@ def _llms_text(full=False):
                 lines.append("")
         for s in sc.COMPARE_ORDER + sc.POST_ORDER:
             src = sc.COMPARE.get(s) or sc.POSTS[s]
-            faqs = src.get("faq") or []
+            faqs = sc.post_faqs(src)
             if faqs:
                 kind = "compare" if s in sc.COMPARE else "blog"
                 lines.append(f"### {src['title']} ({base}/{kind}/{s})")

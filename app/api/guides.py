@@ -376,7 +376,7 @@ def industry(slug: str):
     handles = "".join(f"<li>{e(_t(x, v))}</li>" for x in p["handles"])
     convo = "".join(f'<p class="{w}">{e(_t(x, v))}</p>' for w, x in p["convo"])
     steps = "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in sc.STEPS)
-    faq = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_t(a, v))}</p></details>" for q, a in p["faq"])
+    faq = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>" for q, a in p["faq"])
     plural = p["name"].lower()
     inner = f"""
 <h2>The calls {e(plural)} miss</h2><div class="two">{missed}</div>
@@ -388,7 +388,7 @@ def industry(slug: str):
 {_guides_for(v, p.get("guides"))}"""
     body = _reading(inner, v) + _cta(v) + _related(v, slug)
     ld = [{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-        {"@type": "Question", "name": _body(q, v), "acceptedAnswer": {"@type": "Answer", "text": _t(a, v)}} for q, a in p["faq"]]},
+        {"@type": "Question", "name": _body(q, v), "acceptedAnswer": {"@type": "Answer", "text": _body(a, v)}} for q, a in p["faq"]]},
           {"@context": "https://schema.org", "@type": "Service", "name": p["title"], "serviceType": "AI receptionist",
            "provider": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},
            "audience": {"@type": "BusinessAudience", "audienceType": _t(p["kicker"], v)}, "areaServed": ["GB", "US"],
@@ -482,6 +482,7 @@ to outside AI companies or used to train other models. Calls are recorded and ca
 <ul>{profiles}</ul>
 <h2>Learn more</h2>
 <ul><li><a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a></li>
+<li><a href="/blog/roofing-answering-service-faq">40 questions roofing companies ask about {b}</a></li>
 <li><a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a></li>
 <li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li>
 <li><a href="/faq">Frequently asked questions</a></li>
@@ -561,6 +562,9 @@ def post(slug: str):
         raise HTTPException(404, "Not found")
     v = _v()
     faq_html, faq_ld = _faq_section(p.get("faq") or [], v)
+    if p.get("faq_groups"):     # a question hub: each group under its own heading, one FAQPage for them all
+        faq_html = "".join(_faq_section(items, v, heading)[0] for heading, items in p["faq_groups"]) + faq_html
+        faq_ld = _faq_ld(sc.post_faqs(p), v)
     inner = _body(p['body'], v) + faq_html
     body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get('related'))
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
