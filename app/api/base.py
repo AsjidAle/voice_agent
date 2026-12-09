@@ -139,7 +139,7 @@ def _readable(err):
     return field, err.get("msg") or "Invalid value"
 
 
-_NOT_PAGES = ("/api", "/media", "/widget", "/voice", "/twilio", "/ws", "/app/", "/site/", "/demo/", "/platform/", "/admin/")
+_NOT_PAGES = ("/api", "/media", "/widget", "/voice", "/twilio", "/signalwire", "/ws", "/app/", "/site/", "/demo/", "/platform/", "/admin/")
 
 
 def _wants_page(request: Request, exc) -> bool:

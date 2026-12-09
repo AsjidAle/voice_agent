@@ -37,7 +37,7 @@ class BodyLimit:
     """Refuse oversized request bodies while they arrive, not after they've been read into memory or spooled:
     a Content-Length over the limit gets 413 at once, and a body that streams past it is cut off."""
     LIMITS = [("/api/billing/webhook/", 1024 * 1024), ("/api/admin/voice/clone", 26 * 1024 * 1024),
-              ("/api/widget/", 6 * 1024 * 1024), ("/api/twilio/", 1024 * 1024),
+              ("/api/widget/", 6 * 1024 * 1024), ("/api/twilio/", 1024 * 1024), ("/api/signalwire/", 1024 * 1024),
               ("/api/platform/backups/upload", 4 * 1024 * 1024 * 1024)]   # a whole database backup (platform admin only)
     DEFAULT = 8 * 1024 * 1024
 

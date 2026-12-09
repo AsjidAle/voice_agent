@@ -91,6 +91,10 @@ SMS_PROVIDER = os.environ.get("SMS_PROVIDER")  # e.g. "twilio"; not implemented 
 # Phone numbers (app/voice/twilio.py, docs/handover.md). Unset: no phone calls; everything else works.
 TWILIO_ACCOUNT_SID = os.environ.get("TWILIO_ACCOUNT_SID")
 TWILIO_AUTH_TOKEN = os.environ.get("TWILIO_AUTH_TOKEN")
+SIGNALWIRE_SPACE_URL = os.environ.get("SIGNALWIRE_SPACE_URL")
+SIGNALWIRE_PROJECT_ID = os.environ.get("SIGNALWIRE_PROJECT_ID")
+SIGNALWIRE_API_TOKEN = os.environ.get("SIGNALWIRE_API_TOKEN")
+SIGNALWIRE_SIGNING_KEY = os.environ.get("SIGNALWIRE_SIGNING_KEY")
 
 # Live calls are premium; while testing every plan gets them. Set to 0 to require plan == "premium".
 CALL_FOR_ALL_PLANS = os.environ.get("CALL_FOR_ALL_PLANS", "1") == "1"

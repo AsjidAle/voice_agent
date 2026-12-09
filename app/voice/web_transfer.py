@@ -84,9 +84,10 @@ def _hang_up(bridge, sid):
 
 def _dial(bridge, number, attempt, seconds):
     tid = bridge.tenant["_id"]
-    answer = twilio.public_url("/api/twilio/web-answer", tenant=tid, b=bridge.id, n=attempt,
+    prefix = twilio.webhook_prefix()
+    answer = twilio.public_url(f"{prefix}/web-answer", tenant=tid, b=bridge.id, n=attempt,
                                sig=twilio.link_token(tid, bridge.id, attempt))
-    status = twilio.public_url("/api/twilio/web-leg", tenant=tid, b=bridge.id, sig=twilio.link_token(tid, bridge.id))
+    status = twilio.public_url(f"{prefix}/web-leg", tenant=tid, b=bridge.id, sig=twilio.link_token(tid, bridge.id))
     res = twilio._api("/Calls.json", {"To": number, "From": twilio.settings(bridge.tenant)["phone_number"], "Url": answer,
                                       "Method": "POST", "Timeout": seconds, "StatusCallback": status,
                                       "StatusCallbackEvent": "completed", "TimeLimit": 3600})
@@ -160,12 +161,13 @@ async def ring(call, to):
                 await run_in_threadpool(_hang_up, bridge, s)
 
 
-# ---------- Twilio's webhooks for the team's leg ----------
+# ---------- provider webhooks for the team's leg ----------
 
 def _bridge(request, *signed):
     q = request.query_params
+    prov = twilio._req_provider(request)
     tid, bid = q.get("tenant", ""), q.get("b", "")
-    want = twilio.link_token(tid, bid, *[q.get(k) for k in signed])
+    want = twilio.link_token(tid, bid, *[q.get(k) for k in signed], provider=prov)
     if not hmac.compare_digest(q.get("sig", ""), want):
         raise HTTPException(403, "Bad signature")
     return _bridges.get(bid), tid, bid
@@ -175,15 +177,15 @@ def _bye(text, tenant=None):
     return twilio._xml(twilio.twiml(twilio.say(text, tenant), "<Hangup/>"))
 
 
-def _join(bridge, sid):
+def _join(bridge, sid, prov=None):
     """This team member takes the call: their phone's audio comes to us as a media stream."""
     if bridge.accepted and bridge.accepted != sid:
         return _bye(TAKEN, bridge.tenant)
     bridge.accepted = sid
     bridge.mark(sid, "answered")
     tid = bridge.tenant["_id"]
-    url = twilio.public_url(f"/api/twilio/web-bridge/{tid}").replace("https://", "wss://").replace("http://", "ws://")
-    params = {"token": twilio.stream_token(tid, sid), "bridge": bridge.id}
+    url = twilio.public_url(f"{twilio.webhook_prefix(prov)}/web-bridge/{tid}").replace("https://", "wss://").replace("http://", "ws://")
+    params = {"token": twilio.stream_token(tid, sid, provider=prov), "bridge": bridge.id}
     return twilio._xml(twilio.twiml(
         twilio.say("Connecting you now.", bridge.tenant), "<Connect><Stream url=" + quoteattr(url) + ">"
         + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
@@ -191,18 +193,21 @@ def _join(bridge, sid):
 
 
 @router.post("/api/twilio/web-answer")
+@router.post("/api/signalwire/web-answer")
 async def web_answer(request: Request):
     """A team member picked up. With call screening they hear who's waiting and press 1; without it they're joined."""
     p = await twilio.verified_form(request)
+    prov = twilio._req_provider(request)
     bridge, tid, bid = _bridge(request, "n")
     sid = p.get("CallSid", "")
     if not bridge or bridge.call.done.is_set() or (bridge.accepted and bridge.accepted != sid):
         return _bye(TAKEN if bridge and bridge.accepted else GONE, bridge.tenant if bridge else None)
     bridge.mark(sid, "answered")
     if not twilio.flow(bridge.tenant)["screening"]:
-        return _join(bridge, sid)
+        return _join(bridge, sid, prov=prov)
     n = request.query_params.get("n")
-    accept = twilio.public_url("/api/twilio/web-accept", tenant=tid, b=bid, n=n, sig=twilio.link_token(tid, bid, n))
+    accept = twilio.public_url(f"{twilio.webhook_prefix(prov)}/web-accept", tenant=tid, b=bid, n=n,
+                               sig=twilio.link_token(tid, bid, n, provider=prov))
     summary = phone.whisper_summary(bridge.call.conv).rstrip(".?! ")
     return twilio._xml(twilio.twiml(
         f'<Gather numDigits="1" timeout="8" action={quoteattr(accept)} method="POST">',
@@ -211,17 +216,20 @@ async def web_answer(request: Request):
 
 
 @router.post("/api/twilio/web-accept")
+@router.post("/api/signalwire/web-accept")
 async def web_accept(request: Request):
     p = await twilio.verified_form(request)
+    prov = twilio._req_provider(request)
     bridge, _tid, _bid = _bridge(request, "n")
     if not bridge or bridge.call.done.is_set():
         return _bye(GONE, bridge.tenant if bridge else None)
     if p.get("Digits") != "1":
         return _bye("No problem, I'll try someone else.", bridge.tenant)
-    return _join(bridge, p.get("CallSid", ""))
+    return _join(bridge, p.get("CallSid", ""), prov=prov)
 
 
 @router.post("/api/twilio/web-leg")
+@router.post("/api/signalwire/web-leg")
 async def web_leg(request: Request):
     """Status callback of a team leg: it ended (no answer, busy, hung up)."""
     p = await twilio.verified_form(request)
@@ -232,18 +240,20 @@ async def web_leg(request: Request):
 
 
 @router.websocket("/api/twilio/web-bridge/{tenant_id}")
+@router.websocket("/api/signalwire/web-bridge/{tenant_id}")
 async def web_bridge(ws: WebSocket, tenant_id: str):
     """The team member's audio. Everything they say goes to the visitor's browser; the other way is from_browser."""
     await ws.accept()
+    prov = twilio._ws_provider(ws)
     try:
-        start = await twilio._start_event(ws) if twilio.configured() else None
+        start = await twilio._start_event(ws) if twilio.configured(prov) else None
     except (asyncio.TimeoutError, ValueError, WebSocketDisconnect, RuntimeError):
         start = None
     custom = (start or {}).get("customParameters") or {}
     sid = (start or {}).get("callSid", "")
     bridge = _bridges.get(custom.get("bridge") or "")
     if (not start or not bridge or bridge.tenant["_id"] != tenant_id or bridge.accepted != sid
-            or not twilio.check_stream_token(tenant_id, sid, custom.get("token"))):
+            or not twilio.check_stream_token(tenant_id, sid, custom.get("token"), provider=prov)):
         return await ws.close(code=4403)
     bridge.stream_sid, bridge.stream = start.get("streamSid", ""), ws
     prev = 0.0

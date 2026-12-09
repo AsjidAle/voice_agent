@@ -5498,7 +5498,7 @@
       if (!t.feature) box.appendChild(h("div.notice", icon("lock", 16), h("span", "Phone numbers are part of the Business plan. ", h("a", { href: "#/billing" }, "See plans"))));
       if (!t.configured) {
         box.appendChild(h("section.card", emptyState("phone", "Phone calls aren't connected on this server",
-          "Whoever runs this platform needs to add a Twilio account (Platform admin → Phone calls). Website chat, voice and website calls work without it.")));
+          "Whoever runs this platform needs to connect a phone provider (Twilio or SignalWire under Platform admin → Phone calls). Website chat, voice and website calls work without it.")));
         return;
       }
       var f = JSON.parse(JSON.stringify(t.flow || {}));

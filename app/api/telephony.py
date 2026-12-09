@@ -38,9 +38,10 @@ class TelephonyIn(BaseModel):
 def view(tenant):
     s = twilio.settings(tenant)
     f = twilio.flow(tenant)
+    prov = twilio.active_provider()
     return {"configured": twilio.configured(), "enabled": s["enabled"], "phone_number": s["phone_number"],
-            "provider": "twilio", "webhook_url": twilio.public_url("/api/twilio/voice"),
-            "status_callback_url": twilio.public_url("/api/twilio/status"),
+            "provider": prov, "webhook_url": twilio.webhook_url(prov),
+            "status_callback_url": twilio.status_callback_url(prov),
             "feature": handover.has_feature(tenant, "phone_number"), "flow": f,
             "connected": bool((tenant.get("telephony") or {}).get("webhooks_set")),
             "callback_example": forwarding.callback_promise(tenant, None, f),
@@ -85,7 +86,7 @@ def get_telephony(tenant=Depends(tenant_for_admin)):
 
 @router.put("/api/admin/telephony")
 def put_telephony(body: TelephonyIn, tenant=Depends(tenant_for_admin)):
-    update = {"telephony.provider": "twilio"}
+    update = {"telephony.provider": twilio.active_provider()}
     region = tenant.get("region") or "uk"
     number = (tenant.get("telephony") or {}).get("phone_number")
     if body.enabled is not None:

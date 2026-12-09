@@ -531,15 +531,27 @@ class TwilioIn(BaseModel):
     auth_token: str = Field("", max_length=128)     # blank: keep the saved one
 
 
+class SignalWireIn(BaseModel):
+    space_url: str = Field("", max_length=200)
+    project_id: str = Field("", max_length=64)
+    api_token: str = Field("", max_length=128)      # blank: keep the saved one
+    signing_key: str = Field("", max_length=256)    # blank: keep the saved one
+
+
+class TelephonyProviderIn(BaseModel):
+    provider: Literal["twilio", "signalwire"]
+
+
 class AssignIn(BaseModel):
     number: str = Field(..., max_length=20)
     tenant_id: str | None = Field(None, max_length=64)   # None: free the number
     keep: bool = False                                    # with no tenant_id: keep it for the platform's own use
 
 
-# ---------- phone calls (Twilio) ----------
+# ---------- phone calls (Twilio & SignalWire) ----------
 
 @router.get("/api/platform/twilio")
+@router.get("/api/platform/telephony")
 def get_twilio(user=Depends(platform_admin)):
     return phone_admin.view()
 
@@ -550,9 +562,22 @@ def put_twilio(body: TwilioIn, user=Depends(platform_admin)):
     return phone_admin.save_account(body.account_sid, body.auth_token, user)
 
 
+@router.put("/api/platform/signalwire")
+def put_signalwire(body: SignalWireIn, user=Depends(platform_admin)):
+    """Save the SignalWire account (checked via LaML API first). Secrets are stored encrypted and never sent back."""
+    return phone_admin.save_signalwire(body.space_url, body.project_id, body.api_token, body.signing_key, user)
+
+
+@router.put("/api/platform/telephony/provider")
+def put_telephony_provider(body: TelephonyProviderIn, user=Depends(platform_admin)):
+    """Switch the active telephony provider ('twilio' | 'signalwire')."""
+    return phone_admin.switch_provider(body.provider, user)
+
+
 @router.post("/api/platform/twilio/assign")
+@router.post("/api/platform/telephony/assign")
 def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
-    """Give a Twilio number to a business and point it at this server, free it, or keep it for the platform."""
+    """Give a number to a business and point it at this server, free it, or keep it for the platform."""
     return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)
 
 
