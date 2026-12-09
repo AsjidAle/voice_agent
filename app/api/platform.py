@@ -548,6 +548,13 @@ class AssignIn(BaseModel):
     keep: bool = False                                    # with no tenant_id: keep it for the platform's own use
 
 
+class OutboundCallIn(BaseModel):
+    from_number: str = Field(..., max_length=24)
+    to_number: str = Field(..., max_length=24)
+    mode: Literal["browser", "phone"] = "browser"
+    my_number: str = Field("", max_length=24)
+
+
 # ---------- phone calls (Twilio & SignalWire) ----------
 
 @router.get("/api/platform/twilio")
@@ -579,6 +586,31 @@ def put_telephony_provider(body: TelephonyProviderIn, user=Depends(platform_admi
 def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
     """Give a number to a business and point it at this server, free it, or keep it for the platform."""
     return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)
+
+
+@router.get("/api/platform/telephony/calls")
+def list_admin_calls(user=Depends(platform_admin)):
+    from ..voice import admin_dialer
+    return {"calls": admin_dialer.list_history()}
+
+
+@router.post("/api/platform/telephony/call")
+def start_admin_call(body: OutboundCallIn, user=Depends(platform_admin)):
+    """Place an outbound call from Platform Admin using any chosen From number."""
+    from ..voice import admin_dialer
+    return admin_dialer.start_call(body.from_number, body.to_number, body.mode, body.my_number, user)
+
+
+@router.get("/api/platform/telephony/call/{call_id}")
+def get_admin_call(call_id: str, user=Depends(platform_admin)):
+    from ..voice import admin_dialer
+    return admin_dialer.get_call(call_id)
+
+
+@router.post("/api/platform/telephony/call/{call_id}/hangup")
+def hangup_admin_call(call_id: str, user=Depends(platform_admin)):
+    from ..voice import admin_dialer
+    return admin_dialer.hangup_call(call_id, user)
 
 
 # ---------- file storage (server disk, Cloudflare R2, Amazon S3) ----------

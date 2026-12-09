@@ -204,6 +204,7 @@ from .api import handover as handover_api
 from .api import telephony as telephony_api
 from .voice import twilio as twilio_routes
 from .voice import web_transfer as web_transfer_routes
+from .voice import admin_dialer as admin_dialer_routes
 
 MEDIA_DIR = config.DATA_DIR / "media"
 MEDIA_DIR.mkdir(parents=True, exist_ok=True)
@@ -294,6 +295,7 @@ app.include_router(handover_api.router)
 app.include_router(telephony_api.router)
 app.include_router(twilio_routes.router)
 app.include_router(web_transfer_routes.router)
+app.include_router(admin_dialer_routes.router)
 app.include_router(billing_api.router)
 app.include_router(platform_api.router)
 app.include_router(mail_api.router)
