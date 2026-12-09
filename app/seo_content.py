@@ -1161,7 +1161,10 @@ roofing lead</a>, and <a href="/blog/book-roof-inspections-online">letting homeo
 then miss is money thrown away. Fix answering and follow-up first, then ask every new customer how they found you, so you know
 what's paying for itself.</p>
 <p>If you do buy leads, start with <a href="/blog/google-local-services-ads-roofers">Google Local Services Ads for roofers</a>.
-A simple way to keep score: <a href="/blog/track-roofing-leads">tracking roofing leads from first call to signed contract</a>.</p>
+A simple way to keep score: <a href="/blog/track-roofing-leads">tracking roofing leads from first call to signed contract</a>,
+and <a href="/blog/roofing-lead-sources-compared">how the main roofing lead sources compare</a>. To plan the year, see
+<a href="/blog/roofing-revenue-calendar">the roofing revenue calendar</a>; to grow the value of every customer, see
+<a href="/blog/roof-repair-to-replacement-pipeline">turning repair customers into future replacements</a>.</p>
 """,
     },
     "follow-up-roofing-estimates": {
@@ -5411,7 +5414,14 @@ contracts signed.</li>
 <p>Our <a href="/blog/roofing-kpis-monthly-numbers">seven monthly numbers</a> article shows how to track it without software, and
 <a href="/blog/roofing-lead-audit-call-your-own-company">calling your own company</a> shows the leaks in 30 minutes. For the
 stage that's usually weakest after answering, see <a href="/blog/roofing-booking-rate">booking rate</a> and
-<a href="/blog/roofing-callback-trap">the callback trap</a>.</p>
+<a href="/blog/roofing-callback-trap">the callback trap</a>. After the inspection, speed matters again:
+<a href="/blog/roofing-estimate-turnaround-time">estimate turnaround</a>, and
+<a href="/blog/recover-unbooked-roofing-leads">a recovery routine for leads that didn't book</a>.</p>
+<h2>Funnels for different kinds of roofing work</h2>
+<p>Insurance work has more stages than retail: see <a href="/blog/insurance-restoration-roofing-funnel">the insurance restoration
+funnel</a>. Commercial work runs on accounts, not one-off jobs: see <a href="/blog/commercial-roofing-funnel-property-managers">the
+commercial roofing funnel</a>. And the funnel itself changes as you grow: <a href="/blog/roofing-funnel-as-you-grow">from
+owner-operator to three crews</a>.</p>
 <h2>Where {brand} fits in the funnel</h2>
 <p>{brand} fixes stages 2 to 5, the front of the funnel: it answers every call and website chat at any hour, answers price and
 area questions from your own information, asks your qualifying questions, and books the inspection into a free slot in your
@@ -6108,6 +6118,360 @@ can pause or cancel at any time. That's what makes a fair 90-day test possible.<
              "Yes. There's no contract; you can cancel or pause any time from your dashboard, and every payment has a 14-day money-back guarantee."),
         ],
     },
+
+    # ---------- roofing funnel and revenue, part three (December 2026) ----------
+    "insurance-restoration-roofing-funnel": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "The insurance restoration roofing funnel",
+        "title": "The insurance restoration roofing funnel: from storm call to final payment",
+        "description": "The stages of an insurance restoration roofing job, where storm leads and revenue leak at each one, and how contractors keep jobs moving to final payment.",
+        "related": ["blog/roofing-insurance-claim-conversations", "blog/hail-damage-roof-calls",
+                    "blog/roofing-storm-week-phone-capacity", "blog/roofing-sales-funnel"],
+        "body": """
+<p class="lead">Insurance restoration work has a longer funnel than a retail roof: more steps, more people involved and more weeks
+between the first call and the final check. Every extra step is a place where jobs stall. Here's the funnel, and where it leaks.</p>
+<h2>The stages</h2>
+<table class="cmp"><thead><tr><th>Stage</th><th>Where it leaks</th><th>Keep it moving</th></tr></thead><tbody>
+<tr><td>1. Storm call or inquiry</td><td>Unanswered calls during the surge</td><td>Answer every caller; book by neighborhood</td></tr>
+<tr><td>2. Inspection</td><td>No-shows, slow scheduling</td><td>Book on the first call; confirm</td></tr>
+<tr><td>3. Homeowner decides to file</td><td>Confusion, fear of premiums</td><td>Explain the process plainly; the decision is theirs</td></tr>
+<tr><td>4. Adjuster meeting</td><td>Roofer not there, damage missed</td><td>Offer to attend if the homeowner wants you</td></tr>
+<tr><td>5. Claim decision</td><td>Denials, partial approvals, silence</td><td>Help the homeowner understand the paperwork</td></tr>
+<tr><td>6. Contract and build</td><td>Long gaps, poor communication</td><td>Firm dates; daily updates during the job</td></tr>
+<tr><td>7. Supplements and final payment</td><td>Missed items, paperwork delays</td><td>Document everything; submit promptly</td></tr>
+<tr><td>8. Review and referrals</td><td>Never asked</td><td>Ask on completion; storms hit whole streets</td></tr></tbody></table>
+<h2>Stay on the right side of the rules</h2>
+<p>Rules about what a contractor can do in an insurance claim vary by state. In many states, only a licensed public adjuster can
+negotiate a claim on a homeowner's behalf, and offering to cover or waive a deductible is often illegal. Know your state's rules, and
+never promise that insurance will pay.</p>
+<h2>Why stage 1 decides everything</h2>
+<p>Storm leads are perishable. Homeowners call several companies, and out-of-town crews knock on doors the same week. The company
+that answers, books an inspection and shows up first is usually the one whose name goes on the contract. A missed storm call isn't one
+lost repair; it can be a lost insurance-funded replacement and the neighbors who follow.</p>
+<h2>Communication keeps jobs alive</h2>
+<p>Most stalls in stages 3 to 7 are silence: the homeowner doesn't know what's happening, so they doubt you. A short update at each
+step ("the adjuster is booked for Thursday", "we've submitted the supplement") keeps the job yours.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} handles stage 1 and the start of stage 2: it answers every storm call and website chat, asks your questions (leak now,
+roof age, claim filed, adjuster date), books inspections into free slots and puts active leaks through to your phone. It answers
+general questions about how your inspections work with insurance in your own words, and never promises a claim outcome. The claim,
+the build and the paperwork stay with your team.</p>
+""",
+        "faq": [
+            ("What are the steps in an insurance roofing job?",
+             "Typically: the storm call, an inspection, the homeowner filing a claim, the adjuster meeting, the claim decision, the contract and build, supplements and final payment, and the review and referrals."),
+            ("Can a roofing contractor negotiate an insurance claim?",
+             "It depends on the state. In many states only a licensed public adjuster can negotiate a claim on a homeowner's behalf. Know your state's rules and never promise that insurance will pay."),
+            ("Why do insurance roofing jobs stall?",
+             "Usually because of silence: the homeowner doesn't know what's happening between the inspection, the adjuster, the decision and the build. Regular short updates keep jobs moving."),
+            ("Does {brand} help with insurance claims?",
+             "It answers storm calls, asks whether a claim is filed and the adjuster date, books inspections and explains your process in your words. It never promises claim outcomes; the claim stays with your team."),
+        ],
+    },
+    "roof-repair-to-replacement-pipeline": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "Turning roof repair customers into replacements",
+        "title": "Turning roof repair customers into future replacements: a simple pipeline",
+        "description": "How roofers turn small repair calls into a pipeline of future replacements: honest condition reports, records, check-ins and being the first call later.",
+        "related": ["blog/roofing-customer-lifetime-value", "blog/roof-repair-or-replace-conversation",
+                    "blog/roof-maintenance-plans", "blog/roofing-sales-funnel"],
+        "body": """
+<p class="lead">Many roofers treat repair calls as low-value interruptions. The smart ones treat them as the start of a
+replacement pipeline: every repair customer has a roof that will need replacing one day, and they'll call the roofer they trust.</p>
+<h2>Step 1: answer the repair call properly</h2>
+<p>A $300 repair caller who reaches voicemail calls someone else, and that someone becomes their roofer. Answering small calls fast
+is how the pipeline starts.</p>
+<h2>Step 2: leave an honest condition report</h2>
+<p>After every repair, give the homeowner a short note with photos: what you fixed, the overall condition of the roof, its rough age
+and how many years you'd expect it to last. No pressure, just facts. When they're ready, they'll remember who told them the truth.</p>
+<h2>Step 3: keep a simple record</h2>
+<table class="cmp"><thead><tr><th>Field</th><th>Example</th></tr></thead><tbody>
+<tr><td>Address and contact</td><td>Sam Jones, 80211</td></tr><tr><td>Roof type and age</td><td>Asphalt shingle, about 17 years</td></tr>
+<tr><td>Work done</td><td>Replaced vent boot, 6 shingles</td></tr><tr><td>Condition</td><td>Fair; granule loss on south side</td></tr>
+<tr><td>Expected replacement window</td><td>3 to 6 years</td></tr><tr><td>Next check-in</td><td>Next spring</td></tr></tbody></table>
+<h2>Step 4: check in, lightly</h2>
+<p>A once-a-year note before storm season or a free gutter check keeps you in mind. Offer a <a href="/blog/roof-maintenance-plans">
+maintenance plan</a> to customers who want one.</p>
+<h2>Step 5: be easy to reach when it's time</h2>
+<p>Years later, the homeowner searches their email or Google for your name and calls. If nobody answers, the pipeline you built
+leaks at the very end.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} answers repair calls as carefully as replacement calls, asks the roof's age (one of your own questions), books the visit and
+sends you the lead, so the record starts with good information. And when past customers call back years later, it answers at any
+hour. The condition reports and check-ins stay with your team.</p>
+""",
+        "faq": [
+            ("How do roofers turn repair customers into replacement jobs?",
+             "Answer repair calls quickly, leave an honest condition report with photos and an expected replacement window, keep a simple record, check in yearly and be easy to reach when the time comes."),
+            ("Should roofers bother with small repair jobs?",
+             "Yes. Repair customers have roofs that will need replacing, and many will call the roofer who helped them honestly before."),
+            ("What should a roof condition report include?",
+             "Photos, the work done, the roof's type and rough age, its overall condition and an honest estimate of how many years it has left."),
+            ("Does {brand} treat small repair calls seriously?",
+             "Yes. It answers every call, gives your repair price ranges, asks your questions such as roof age, books the visit and sends you the lead."),
+        ],
+    },
+    "recover-unbooked-roofing-leads": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "Recovering roofing leads that didn't book",
+        "title": "Leads that didn't book: a simple recovery routine for roofing companies",
+        "description": "What to do with roofing leads that called or chatted but didn't book an inspection: sort them, follow up at the right times, and win back jobs you've already paid for.",
+        "related": ["blog/roofing-booking-rate", "blog/follow-up-roofing-estimates",
+                    "blog/roofing-callback-trap", "blog/track-roofing-leads"],
+        "body": """
+<p class="lead">Every week, some homeowners get their questions answered and then don't book. Many aren't lost; they're busy,
+waiting on a spouse or not quite ready. A simple recovery routine wins a share of them back, at no extra marketing cost.</p>
+<h2>Sort them first</h2>
+<table class="cmp"><thead><tr><th>Group</th><th>Example</th><th>Next step</th></tr></thead><tbody>
+<tr><td>Ready soon</td><td>"Let me check with my husband"</td><td>Follow up in 1 to 2 days</td></tr>
+<tr><td>Researching</td><td>"Just getting a ballpark"</td><td>Follow up in a week; send useful info</td></tr>
+<tr><td>Waiting on something</td><td>Adjuster visit, selling the house, tax refund</td><td>Follow up after that date</td></tr>
+<tr><td>Not a fit</td><td>Outside your area, work you don't do</td><td>Refer them on; no follow-up</td></tr></tbody></table>
+<h2>The follow-up routine</h2>
+<ol><li><strong>Day 1 or 2:</strong> a short call or message: "You asked about your roof leak on Tuesday. Would Thursday at 10 suit for
+a free inspection?"</li>
+<li><strong>Day 7:</strong> one more, with something useful: what to watch for, a link to your reviews.</li>
+<li><strong>Their date:</strong> for people waiting on something, follow up when it's passed.</li>
+<li><strong>Then stop.</strong> Two or three polite contacts, not ten.</li></ol>
+<h2>Make it someone's job</h2>
+<p>Recovery only happens if someone owns it. Twenty minutes, twice a week, with the list of unbooked leads in front of them.</p>
+<h2>Respect the rules</h2>
+<p>Follow-up calls and texts to people who contacted you are normal business, but automated texting and calling have legal rules
+in the US. If you use automation, check the consent requirements first.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} captures every lead with the details and a summary of the conversation, including the ones that didn't book and why, and
+emails each one to you. Your dashboard lists them all, and you can export them as a CSV file for your follow-up list. {brand}
+doesn't make the follow-up calls or send texts: that part is yours.</p>
+""",
+        "faq": [
+            ("What should I do with roofing leads that didn't book?",
+             "Sort them by readiness, follow up within a day or two with a specific time, again after a week, and after any date they were waiting for. Stop after two or three polite contacts."),
+            ("How many times should a roofer follow up with a lead?",
+             "Two or three polite contacts is usually enough: soon after the inquiry, about a week later, and after any date they mentioned."),
+            ("Are follow-up texts to roofing leads legal?",
+             "Personal follow-up to people who contacted you is normal business, but automated calls and texts have US legal rules, including consent requirements. Check them before using automation."),
+            ("Does {brand} follow up with leads?",
+             "No. It captures every lead with a conversation summary, emails it to you and lists it in your dashboard for export. Follow-up calls and messages stay with your team."),
+        ],
+    },
+    "roofing-estimate-turnaround-time": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "Roofing estimate turnaround: why speed wins jobs",
+        "title": "Estimate turnaround: why fast roofing estimates win more jobs",
+        "description": "Why the time between a roof inspection and the estimate decides many jobs, how to deliver same-day or next-day estimates, and how to free up the time to do it.",
+        "related": ["blog/roofing-estimates-homeowners-accept", "blog/follow-up-roofing-estimates",
+                    "blog/roofing-owner-time-bottleneck", "blog/roofing-sales-funnel"],
+        "body": """
+<p class="lead">You've answered the call, booked the inspection and been on the roof. Then the estimate takes five days, and the
+homeowner signs with a roofer who sent theirs the next morning. Turnaround is one of the most overlooked stages of the roofing
+funnel.</p>
+<h2>Why slow estimates lose jobs</h2>
+<ul><li>The homeowner is still getting other quotes. The first clear one sets the standard.</li>
+<li>Urgency fades. A leak that was urgent on Monday is "we'll think about it" by Friday.</li>
+<li>Silence feels like disinterest.</li></ul>
+<h2>How to deliver estimates faster</h2>
+<ol><li><strong>Use a template</strong> for your common jobs: repair, replacement by material, gutters.</li>
+<li><strong>Measure efficiently</strong>: aerial measurement reports or apps can speed up replacements.</li>
+<li><strong>Write it before you leave the driveway</strong> for simple repairs.</li>
+<li><strong>Set a promise and keep it</strong>: "You'll have it by tomorrow at noon."</li>
+<li><strong>Send photos with it</strong>, so the homeowner can see what you saw.</li>
+<li><strong>Block estimate time</strong> in your day, so it doesn't get pushed to midnight.</li></ol>
+<h2>Present it, don't just send it</h2>
+<p>Where you can, walk through the estimate on the spot or on a short call: the options, what's included, the warranty and the timeline.
+A PDF in an inbox competes with three others.</p>
+<h2>Find the time for it</h2>
+<p>The reason estimates are slow is usually the owner's day: inspections, crews and constant phone calls. Taking the routine calls
+off your plate is often what makes same-day estimates possible.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} doesn't write estimates. It gives you back the time to write them: it answers your calls and website chats, answers routine
+questions and books inspections, and only interrupts you for active leaks or the calls you choose. And when homeowners call to ask
+"when will I get my estimate?", it can tell them your usual turnaround in your own words.</p>
+""",
+        "faq": [
+            ("How fast should a roofing estimate be sent?",
+             "As fast as you can do it well: same day for simple repairs and within a day or two for replacements. Tell the homeowner when to expect it, and keep the promise."),
+            ("Why do slow roofing estimates lose jobs?",
+             "Homeowners are comparing roofers, urgency fades, and silence feels like disinterest. The first clear, professional estimate often sets the standard."),
+            ("How can roofers write estimates faster?",
+             "Use templates for common jobs, efficient measuring, write simple ones on site, block time for estimates and reduce interruptions during the day."),
+            ("Does {brand} write roofing estimates?",
+             "No. It frees your time by answering calls and chats and booking inspections, and it can tell homeowners your usual estimate turnaround."),
+        ],
+    },
+    "commercial-roofing-funnel-property-managers": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "The commercial roofing funnel: property managers",
+        "title": "The commercial roofing funnel: winning property managers and building owners",
+        "description": "How the commercial roofing sales funnel differs from residential, what property managers expect at each stage, and why responsiveness wins long-term accounts.",
+        "related": ["blog/commercial-roofing-calls", "blog/commercial-vs-residential-roofing-phone-intake",
+                    "blog/flat-roof-questions", "blog/roof-maintenance-plans"],
+        "body": """
+<p class="lead">Commercial roofing works differently from residential. Fewer, larger customers; repeat work across many
+buildings; and decision-makers who value reliability over a slightly lower price. One property manager who trusts you can be worth more
+than a hundred homeowners.</p>
+<h2>The commercial funnel</h2>
+<table class="cmp"><thead><tr><th>Stage</th><th>What the property manager expects</th></tr></thead><tbody>
+<tr><td>1. First contact (often a leak)</td><td>Answered quickly, including after hours</td></tr>
+<tr><td>2. Service call</td><td>A clear arrival time and a work order or PO process</td></tr>
+<tr><td>3. Repair and report</td><td>Photos, a written report and an invoice that matches</td></tr>
+<tr><td>4. Proposal for larger work</td><td>Options, budgets, and timing around tenants</td></tr>
+<tr><td>5. Approval</td><td>Often by an owner or board; the paperwork must be complete</td></tr>
+<tr><td>6. Project</td><td>Safety, tenant communication, minimal disruption</td></tr>
+<tr><td>7. Ongoing account</td><td>Maintenance agreements, priority response, more buildings</td></tr></tbody></table>
+<h2>Why responsiveness wins accounts</h2>
+<p>A property manager with water dripping onto a tenant's inventory calls whoever answers. If that's you, and you show up when you
+said, you've started a relationship. If it's voicemail, they've found another roofer, possibly for every building they manage.</p>
+<h2>What property managers need from you</h2>
+<ul><li>A certificate of insurance on request, quickly.</li><li>A clear process for work orders, purchase orders and not-to-exceed amounts.</li>
+<li>Photos and short written reports for owners.</li><li>Invoices that match the work order.</li><li>A direct contact who answers.</li></ul>
+<h2>Grow the account</h2>
+<p>After a good first job, offer a roof survey of their other buildings and a <a href="/blog/roof-maintenance-plans">maintenance
+agreement</a>. Regular inspections catch problems before tenants do, and they keep you as the first call.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} answers commercial calls at any hour: it asks for the building, the property manager's details, the problem, whether water
+is reaching occupied space or equipment, and any work order or PO number (as your own questions), and puts urgent leaks through to
+your phone. It answers general questions about your commercial services in your own words. Proposals and contracts stay with your team.</p>
+""",
+        "faq": [
+            ("How is commercial roofing sales different from residential?",
+             "Customers are fewer and larger, work repeats across buildings, decisions often involve owners or boards, and reliability and paperwork matter as much as price."),
+            ("How do roofers win property management accounts?",
+             "Answer leak calls quickly, show up when promised, provide clear reports, photos and matching invoices, supply certificates of insurance promptly, then offer surveys and maintenance agreements."),
+            ("What do property managers expect from a roofing contractor?",
+             "Fast response, a clear work order or PO process, photos and written reports, matching invoices, insurance certificates and a direct contact who answers."),
+            ("Can {brand} take commercial roofing calls?",
+             "Yes. It asks your commercial questions, such as the building, work order number and whether water is reaching occupied space, and puts urgent leaks through to your phone."),
+        ],
+    },
+    "roofing-revenue-calendar": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "A roofing revenue calendar: month by month",
+        "title": "A roofing revenue calendar: what homeowners call about, month by month",
+        "description": "A month-by-month guide to what US homeowners call roofers about, from ice dams to hail season and fall gutter work, and how to prepare ahead of each.",
+        "related": ["blog/roofing-slow-season-work", "blog/storm-season-playbook-roofers",
+                    "blog/ice-dam-calls-roofers", "blog/roofing-storm-week-phone-capacity"],
+        "body": """
+<p class="lead">Roofing demand follows the weather. Knowing what homeowners will call about next month lets you prepare the
+answers, the marketing and the capacity before the calls arrive, instead of scrambling when they do. Adjust this to your region.</p>
+<h2>The calendar</h2>
+<table class="cmp"><thead><tr><th>When</th><th>What homeowners call about</th><th>Prepare</th></tr></thead><tbody>
+<tr><td>December to February</td><td>Ice dams, leaks from snow melt, wind damage, emergency repairs</td><td>Ice dam answers; on-call rota; book spring work</td></tr>
+<tr><td>March to May</td><td>Spring inspections, winter damage, hail in many regions</td><td>Storm questions; inspection capacity</td></tr>
+<tr><td>June to August</td><td>Replacements, storms; hurricane season begins on the Atlantic coast</td><td>Crew scheduling; storm-week plan</td></tr>
+<tr><td>September to November</td><td>Pre-winter checks, gutter cleaning, last replacements before cold</td><td>Gutter offers; maintenance plan renewals</td></tr></tbody></table>
+<h2>Use the quiet months</h2>
+<ul><li>Contact past customers for inspections and gutter work.</li><li>Sell <a href="/blog/roof-maintenance-plans">maintenance plans</a>.</li>
+<li>Update your website and Google profile with the season's questions.</li><li>Get reviews from the busy season's customers.</li></ul>
+<h2>Prepare your answers before each season</h2>
+<p>Each season brings its own questions: "Is this ice dam dangerous?", "Do I have hail damage?", "Can you do the roof before winter?"
+Write the answers before the calls start, and put them on your website.</p>
+<h2>Plan capacity for the peaks</h2>
+<p>Storm peaks are when answering breaks down. Decide in advance who answers, what's urgent, and how inspections are booked. See
+<a href="/blog/roofing-storm-week-phone-capacity">storm week math</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>Before each season, add that season's answers to {brand}: ice dam advice in winter, hail questions in spring, gutter offers in fall.
+It answers them on every call and chat at any hour, books the right visits and sends urgent calls to you, so each peak is answered and
+each quiet month is booked.</p>
+""",
+        "faq": [
+            ("When is roofing busy season?",
+             "It varies by region, but many US roofers are busiest from spring through fall, with storm peaks after hail, wind and hurricanes. Winter brings ice dam and emergency calls in cold climates."),
+            ("What do roofers do in winter?",
+             "Emergency repairs, ice dam calls, booking spring work, selling maintenance plans, contacting past customers and updating their website and reviews."),
+            ("How should a roofing company prepare for storm season?",
+             "Write answers to storm questions in advance, plan who answers the phone and how inspections are booked, set urgency rules and add answering capacity before storms arrive."),
+            ("Can I update {brand}'s answers for each season?",
+             "Yes. You can add or edit answers in your dashboard at any time, such as ice dam advice in winter or hail questions in spring."),
+        ],
+    },
+    "roofing-funnel-as-you-grow": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "How the roofing funnel changes as you grow",
+        "title": "From owner-operator to three crews: how your roofing funnel changes as you grow",
+        "description": "How a roofing company's lead handling must change as it grows, from the owner answering everything to an office team, and what breaks first at each step.",
+        "related": ["blog/roofing-owner-time-bottleneck", "blog/roofing-company-hire-receptionist",
+                    "blog/starting-a-roofing-company", "blog/roofing-sales-funnel"],
+        "body": """
+<p class="lead">The way you handle leads with one truck won't work with three crews, and what works with three crews will break at
+ten. Knowing what breaks next lets you fix it before it costs you jobs.</p>
+<h2>Stage 1: owner-operator</h2>
+<p><strong>How leads are handled:</strong> the owner's cell phone, voicemail, texts at night.<br>
+<strong>What breaks first:</strong> calls missed on roofs and while driving; estimates written at midnight.<br>
+<strong>Fix:</strong> hand off the phone first (see <a href="/blog/roofing-owner-time-bottleneck">the owner as bottleneck</a>), keep
+a simple lead list, book inspections on the first call.</p>
+<h2>Stage 2: two or three crews</h2>
+<p><strong>How leads are handled:</strong> the owner sells, a family member or part-timer answers some calls.<br>
+<strong>What breaks first:</strong> inconsistent answers, leads lost between people, nobody owning follow-up.<br>
+<strong>Fix:</strong> one set of answers and qualifying questions, one shared calendar, one lead list, and someone who owns follow-up.</p>
+<h2>Stage 3: an office and sales team</h2>
+<p><strong>How leads are handled:</strong> an office manager, estimators, maybe a CRM.<br>
+<strong>What breaks first:</strong> after-hours and storm overflow; office hours don't match when homeowners call.<br>
+<strong>Fix:</strong> cover evenings, weekends and surges; measure answer rate and booking rate by source.</p>
+<h2>Stage 4: multiple locations</h2>
+<p><strong>What breaks first:</strong> different answers in each branch, and no single view of leads.<br>
+<strong>Fix:</strong> shared standards for answering and booking, reporting across branches.</p>
+<h2>What stays the same at every stage</h2>
+<p>Answer every lead, answer it well, and book the inspection on the first contact. The tools change; the principle doesn't.</p>
+<h2>{brand} at each stage</h2>
+<ul><li><strong>Owner-operator:</strong> answers every call and chat so you can stay on the roof.</li>
+<li><strong>Small team:</strong> the same answers and questions on every lead, team members on the Pro plan and above.</li>
+<li><strong>Office team:</strong> covers after hours and overflow, and hands calls to your office by your forwarding rules.</li>
+<li><strong>Several locations:</strong> the Business plan covers several websites; Enterprise is priced around your branches.</li></ul>
+""",
+        "faq": [
+            ("How should lead handling change as a roofing company grows?",
+             "Owner-operators need to hand off the phone; small teams need one set of answers, one calendar and one lead list; office teams need after-hours and storm cover; multi-location companies need shared standards and reporting."),
+            ("What breaks first when a roofing company grows?",
+             "Usually answering: calls missed on roofs at first, then inconsistent answers between people, then after-hours and storm overflow once there's an office."),
+            ("When should a roofing company get an office manager?",
+             "When the owner's time on calls, scheduling and paperwork is clearly limiting sales and quality. Many hand off the phone to a service or AI receptionist first."),
+            ("Does {brand} work for larger roofing companies?",
+             "Yes. Team members are on the Pro plan and above, the Business plan covers several websites, and Enterprise is priced around multiple branches."),
+        ],
+    },
+    "roofing-lead-sources-compared": {
+        "date": NEW3, "topic": "roofing",
+        "seo_title": "Roofing lead sources compared: which converts?",
+        "title": "Inbound, door-knocking, referrals or bought leads: how roofing lead sources compare",
+        "description": "How the main roofing lead sources compare on cost, trust, competition and how quickly you must respond, and why every source depends on answering the phone.",
+        "related": ["blog/roofing-cost-per-signed-job", "blog/shared-roofing-leads-worth-it",
+                    "blog/roofing-referral-program", "blog/google-local-services-ads-roofers"],
+        "body": """
+<p class="lead">Roofing leads come from many places, and they don't behave the same way. A referral who already trusts you is
+nothing like a shared lead sold to four other roofers. Understanding the differences tells you where to spend and how to respond.</p>
+<h2>How the sources compare</h2>
+<table class="cmp"><thead><tr><th>Source</th><th>Trust at first contact</th><th>Competition</th><th>How fast you must respond</th></tr></thead><tbody>
+<tr><td>Referrals</td><td>High</td><td>Low</td><td>Fast, but they'll often wait a little</td></tr>
+<tr><td>Past customers</td><td>High</td><td>Low</td><td>Fast</td></tr>
+<tr><td>Google Business Profile and organic search</td><td>Medium</td><td>Medium</td><td>Very fast: they're comparing</td></tr>
+<tr><td>Google Local Services Ads</td><td>Medium</td><td>Medium</td><td>Very fast</td></tr>
+<tr><td>Shared lead marketplaces</td><td>Low</td><td>High: sold to several roofers</td><td>Immediately</td></tr>
+<tr><td>Door-knocking and canvassing</td><td>Low to medium</td><td>Varies</td><td>Follow up while it's fresh</td></tr>
+<tr><td>Yard signs and trucks</td><td>Medium: they saw your work</td><td>Low</td><td>Fast</td></tr></tbody></table>
+<h2>What the table means</h2>
+<ul><li><strong>The higher the competition, the more speed matters.</strong> For shared leads and search, the first roofer to answer
+usually wins.</li>
+<li><strong>High-trust sources are the cheapest jobs you'll ever win</strong>, so invest in reviews, referrals and past customers.</li>
+<li><strong>Every source ends in a phone call or a website visit.</strong> If that moment fails, the source doesn't matter.</li></ul>
+<h2>Measure each source honestly</h2>
+<p>Ask every lead how they found you, and calculate <a href="/blog/roofing-cost-per-signed-job">cost per signed job</a> for each source.
+Cut the ones that don't produce jobs; spend more on the ones that do.</p>
+<h2>Where {brand} fits</h2>
+<p>Whatever the source, the lead arrives as a call or a website visit. {brand} answers both, at any hour, immediately, which matters
+most for the competitive sources. It asks how they heard about you, so the source arrives with every lead, and it books the inspection
+on the first contact.</p>
+""",
+        "faq": [
+            ("What is the best lead source for roofing companies?",
+             "Referrals and past customers usually convert best and cost least. Search, Google profiles and Local Services Ads bring volume. Shared leads are the most competitive. Measure cost per signed job for each."),
+            ("Why do shared roofing leads convert poorly?",
+             "Because the same homeowner is often sold to several roofers, so only the fastest responder usually wins, and trust at first contact is low."),
+            ("How do I know which roofing marketing works?",
+             "Ask every lead how they found you and calculate cost per signed job by source over a few months."),
+            ("Does {brand} record where leads come from?",
+             "Yes. Add 'How did you hear about us?' as one of your own questions and the answer arrives with every lead, ready to export."),
+        ],
+    },
 }
 
 
@@ -6130,7 +6494,7 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "roofing-kpis-monthly-numbers", "grow-roofing-revenue-without-more-ads", "roofing-owner-time-bottleneck",
               "what-is-a-roofing-phone-call-worth", "roofing-callback-trap", "roofing-booking-rate", "roofing-storm-week-phone-capacity",
               "roofing-customer-lifetime-value", "what-homeowners-judge-on-first-call", "roofing-lead-audit-call-your-own-company",
-              "first-90-days-ai-receptionist-roofing",
+              "first-90-days-ai-receptionist-roofing", "insurance-restoration-roofing-funnel", "roof-repair-to-replacement-pipeline", "recover-unbooked-roofing-leads", "roofing-estimate-turnaround-time", "commercial-roofing-funnel-property-managers", "roofing-revenue-calendar", "roofing-funnel-as-you-grow", "roofing-lead-sources-compared",
               "how-roofers-get-more-leads", "roofing-answering-service-vs-ai-receptionist",
               "emergency-roof-tarp-leak-dispatch-workflow", "commercial-vs-residential-roofing-phone-intake",
               "ai-receptionist-for-small-roofing-company", "answering-service-for-roofers",
