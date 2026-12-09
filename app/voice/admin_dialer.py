@@ -1,10 +1,15 @@
-"""Outbound calls from Platform Admin using any chosen caller ID (`From` number) via Twilio or SignalWire.
+"""Outbound and inbound calls in Platform Admin via Twilio or SignalWire.
 
-Two modes:
+Outbound:
 - browser: dials `to_number` from `from_number`; when answered, streams audio via `<Connect><Stream>` to/from the
   admin's browser WebSocket (16 kHz mono PCM16 <-> 8 kHz mu-law).
 - phone: dials `my_number` from `from_number`; when the admin picks up, `<Dial callerId={from_number}>` connects
   them to `to_number`.
+
+Inbound ("Kept for us" numbers):
+- When a number marked "Kept for us" receives a call, `incoming_webhook` rings every open Platform Admin browser
+  via `/api/platform/telephony/inbox/ws` and puts the caller on a brief hold. Clicking Answer redirects the caller's
+  live leg into `<Connect><Stream>` and bridges two-way audio to the admin's browser.
 """
 import asyncio
 import base64
@@ -28,16 +33,21 @@ from . import twilio
 router = APIRouter()
 
 _E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
-_ENDED = ("completed", "busy", "no-answer", "failed", "canceled")
+_ENDED = ("completed", "busy", "no-answer", "failed", "canceled", "ended")
 _HISTORY_MAX = 25
+_INBOX_TOKEN_S = 3600
 _calls = {}
+_by_sid = {}
 _history = []
+_inbox_clients = {}   # ws -> admin email
+_inbox_tokens = {}    # token -> (email, expires_at)
 
 
 class AdminCall:
-    def __init__(self, call_id, provider, from_number, to_number, mode, my_number, admin):
+    def __init__(self, call_id, provider, from_number, to_number, mode, my_number, admin, direction="outbound"):
         self.id = call_id
         self.provider = provider
+        self.direction = direction
         self.from_number = from_number
         self.to_number = to_number
         self.mode = mode
@@ -57,6 +67,7 @@ class AdminCall:
     def summary(self):
         return {
             "id": self.id,
+            "direction": self.direction,
             "provider": self.provider,
             "from_number": self.from_number,
             "to_number": self.to_number,
@@ -85,6 +96,25 @@ def _remember(call):
     del _history[_HISTORY_MAX:]
 
 
+def _drop_call(call):
+    _calls.pop(call.id, None)
+    if call.call_sid and _by_sid.get(call.call_sid) is call:
+        _by_sid.pop(call.call_sid, None)
+
+
+def _connect_stream_twiml(call):
+    stream_url = twilio.public_url(
+        f"{twilio.webhook_prefix(call.provider)}/admin-call-stream/{call.id}"
+    ).replace("https://", "wss://").replace("http://", "ws://")
+    token = twilio.stream_token("admin", call.id, provider=call.provider)
+    return twilio.twiml(
+        f"<Connect><Stream url={quoteattr(stream_url)}>"
+        f"<Parameter name=\"token\" value={quoteattr(token)}/>"
+        f"</Stream></Connect>",
+        "<Hangup/>",
+    )
+
+
 async def _notify_browser(call, payload):
     ws = call.ws_browser
     if ws is None:
@@ -95,10 +125,115 @@ async def _notify_browser(call, payload):
         pass
 
 
-def _hangup_provider(call):
-    if call.call_sid and call.status not in _ENDED and call.status != "ended":
-        twilio._api(f"/Calls/{call.call_sid}.json", {"Status": "completed"})
+async def _broadcast_inbox(payload):
+    msg = json.dumps(payload)
+    for ws in list(_inbox_clients):
+        try:
+            await ws.send_text(msg)
+        except Exception:
+            _inbox_clients.pop(ws, None)
 
+
+def _hangup_provider(call):
+    if call.call_sid and call.status not in _ENDED:
+        twilio._api(f"/Calls/{call.call_sid}.json", {"Status": "completed"}, provider=call.provider)
+
+
+# ---------- Inbox (real-time incoming call alerts for Kept-for-us numbers) ----------
+
+def mint_inbox_token(admin):
+    now = time.time()
+    for k in [k for k, (_e, exp) in _inbox_tokens.items() if exp < now]:
+        _inbox_tokens.pop(k, None)
+    tok = secrets.token_urlsafe(24)
+    _inbox_tokens[tok] = ((admin or {}).get("email") or "admin", now + _INBOX_TOKEN_S)
+    ringing = [c.summary() for c in _calls.values() if c.direction == "inbound" and c.status == "ringing" and not c.closed.is_set()]
+    return {"token": tok, "ringing": ringing, "history": list_history()}
+
+
+@router.websocket("/api/platform/telephony/inbox/ws")
+async def admin_inbox_ws(ws: WebSocket):
+    await ws.accept()
+    tok = ws.query_params.get("token", "")
+    info = _inbox_tokens.get(tok)
+    if not info or info[1] < time.time():
+        _inbox_tokens.pop(tok, None)
+        return await ws.close(code=4403)
+    _inbox_clients[ws] = info[0]
+    ringing = [c.summary() for c in _calls.values() if c.direction == "inbound" and c.status == "ringing" and not c.closed.is_set()]
+    try:
+        await ws.send_text(json.dumps({"type": "snapshot", "ringing": ringing}))
+        while True:
+            msg = await ws.receive_text()
+            if msg == "ping":
+                await ws.send_text('{"type":"pong"}')
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        _inbox_clients.pop(ws, None)
+
+
+async def incoming_webhook(p, prov):
+    """Handle an inbound call to a 'Kept for us' number: ring Platform Admin browsers if online."""
+    from_num = (p.get("From") or "Unknown").strip()
+    to_num = re.sub(r"[\s().-]", "", p.get("To") or "")
+    call_sid = (p.get("CallSid") or "").strip()
+    if not _inbox_clients:
+        return twilio.twiml(
+            twilio.say("Sorry, nobody is available to take your call right now. Please try again later."),
+            "<Hangup/>",
+        )
+    cid = db.new_id("ac")
+    call = AdminCall(cid, prov, from_num, to_num, "browser", "", None, direction="inbound")
+    call.call_sid = call_sid
+    call.status = "ringing"
+    _calls[cid] = call
+    if call_sid:
+        _by_sid[call_sid] = call
+    _remember(call)
+    await _broadcast_inbox({"type": "incoming_call", "call": call.summary()})
+    return twilio.twiml(
+        twilio.say("Connecting you now, please hold."),
+        '<Pause length="25"/>',
+        twilio.say("Sorry, nobody could answer right now. Please try again later."),
+        "<Hangup/>",
+    )
+
+
+def answer_inbound(call_id, admin):
+    call = _calls.get(call_id)
+    if not call or call.direction != "inbound" or call.closed.is_set() or call.status in _ENDED:
+        raise NotFound("That incoming call is no longer ringing")
+    res = twilio._api(
+        f"/Calls/{call.call_sid}.json",
+        {"Twiml": _connect_stream_twiml(call)},
+        provider=call.provider,
+    )
+    if not res:
+        raise ApiError("Couldn't connect that incoming call right now", 502)
+    call.status = "connected"
+    call.admin_email = (admin or {}).get("email") or call.admin_email
+    _remember(call)
+    audit(admin, "phone.inbound_answer", call.from_number, {"to": call.to_number, "provider": call.provider, "id": call.id})
+    return {**call.summary(), "ws_token": call.ws_token}
+
+
+async def on_provider_status(call_sid, status):
+    call = _by_sid.get(call_sid)
+    if not call:
+        return
+    st = (status or "").strip().lower()
+    if st in _ENDED:
+        call.status = st
+        call.ended_at = call.ended_at or time.time()
+        call.closed.set()
+        _remember(call)
+        _drop_call(call)
+        await _notify_browser(call, {"type": "status", "status": st})
+        await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": st})
+
+
+# ---------- Outbound & shared call controls ----------
 
 def start_call(from_number, to_number, mode, my_number, admin):
     if not twilio.configured():
@@ -113,7 +248,7 @@ def start_call(from_number, to_number, mode, my_number, admin):
 
     prov = twilio.active_provider()
     cid = db.new_id("ac")
-    call = AdminCall(cid, prov, from_e164, to_e164, mode, my_e164, admin)
+    call = AdminCall(cid, prov, from_e164, to_e164, mode, my_e164, admin, direction="outbound")
     _calls[cid] = call
 
     prefix = twilio.webhook_prefix(prov)
@@ -131,9 +266,9 @@ def start_call(from_number, to_number, mode, my_number, admin):
         "StatusCallbackMethod": "POST",
         "StatusCallbackEvent": "completed",
         "TimeLimit": 3600,
-    })
+    }, provider=prov)
     if not res or not res.get("sid"):
-        _calls.pop(cid, None)
+        _drop_call(call)
         call.status = "failed"
         call.ended_at = time.time()
         call.closed.set()
@@ -144,6 +279,7 @@ def start_call(from_number, to_number, mode, my_number, admin):
         )
 
     call.call_sid = res["sid"]
+    _by_sid[call.call_sid] = call
     call.status = "ringing"
     _remember(call)
     audit(admin, "phone.outbound_call", to_e164, {"from": from_e164, "mode": mode, "provider": prov, "id": cid})
@@ -164,6 +300,27 @@ def list_history():
     return list(_history)
 
 
+async def hangup_call_async(call_id, admin=None):
+    call = _calls.get(call_id)
+    if not call:
+        for item in _history:
+            if item["id"] == call_id:
+                return item
+        raise NotFound("Call not found")
+    await run_in_threadpool(_hangup_provider, call)
+    if call.status not in _ENDED:
+        call.status = "ended"
+    call.ended_at = call.ended_at or time.time()
+    call.closed.set()
+    _remember(call)
+    _drop_call(call)
+    await _notify_browser(call, {"type": "status", "status": call.status})
+    await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": call.status})
+    if admin:
+        audit(admin, "phone.outbound_hangup", call.to_number, {"id": call_id, "provider": call.provider})
+    return call.summary()
+
+
 def hangup_call(call_id, admin=None):
     call = _calls.get(call_id)
     if not call:
@@ -177,7 +334,7 @@ def hangup_call(call_id, admin=None):
     call.ended_at = call.ended_at or time.time()
     call.closed.set()
     _remember(call)
-    _calls.pop(call_id, None)
+    _drop_call(call)
     if admin:
         audit(admin, "phone.outbound_hangup", call.to_number, {"id": call_id, "provider": call.provider})
     return call.summary()
@@ -200,20 +357,13 @@ def _check_admin_link(request):
 async def admin_call_answer(request: Request):
     """Browser mode: remote party answered; connect their audio stream to the admin's browser WS."""
     await twilio.verified_form(request)
-    call, cid, prov = _check_admin_link(request)
+    call, _cid, _prov = _check_admin_link(request)
     if not call or call.closed.is_set():
         return twilio._xml(twilio.twiml("<Hangup/>"))
     call.status = "connected"
     _remember(call)
     await _notify_browser(call, {"type": "status", "status": "connected"})
-    stream_url = twilio.public_url(f"{twilio.webhook_prefix(prov)}/admin-call-stream/{cid}").replace("https://", "wss://").replace("http://", "ws://")
-    token = twilio.stream_token("admin", cid, provider=prov)
-    return twilio._xml(twilio.twiml(
-        f"<Connect><Stream url={quoteattr(stream_url)}>"
-        f"<Parameter name=\"token\" value={quoteattr(token)}/>"
-        f"</Stream></Connect>",
-        "<Hangup/>",
-    ))
+    return twilio._xml(_connect_stream_twiml(call))
 
 
 @router.post("/api/twilio/admin-bridge-answer")
@@ -243,14 +393,14 @@ async def admin_bridge_answer(request: Request):
 @router.post("/api/signalwire/admin-bridge-done")
 async def admin_bridge_done(request: Request):
     p = await twilio.verified_form(request)
-    call, cid, _prov = _check_admin_link(request)
+    call, _cid, _prov = _check_admin_link(request)
     if call:
         ds = (p.get("DialCallStatus") or "").strip().lower()
         call.status = ds if ds in _ENDED else "completed"
         call.ended_at = time.time()
         call.closed.set()
         _remember(call)
-        _calls.pop(cid, None)
+        _drop_call(call)
     return twilio._xml(twilio.twiml("<Hangup/>"))
 
 
@@ -258,16 +408,17 @@ async def admin_bridge_done(request: Request):
 @router.post("/api/signalwire/admin-call-status")
 async def admin_call_status(request: Request):
     p = await twilio.verified_form(request)
-    call, cid, _prov = _check_admin_link(request)
+    call, _cid, _prov = _check_admin_link(request)
     if call:
         st = (p.get("CallStatus") or "").strip().lower()
         if st in _ENDED:
             call.status = st
-            call.ended_at = time.time()
+            call.ended_at = call.ended_at or time.time()
             call.closed.set()
             _remember(call)
-            _calls.pop(cid, None)
+            _drop_call(call)
             await _notify_browser(call, {"type": "status", "status": st})
+            await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": st})
     return twilio._xml(twilio.twiml())
 
 
@@ -289,6 +440,11 @@ async def admin_call_stream(ws: WebSocket, call_id: str):
         return await ws.close(code=4403)
     call.stream_sid = start.get("streamSid", "")
     call.ws_provider = ws
+    if call.status != "connected":
+        call.status = "connected"
+        _remember(call)
+        await _notify_browser(call, {"type": "status", "status": "connected"})
+        await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": "connected"})
     prev = 0.0
     try:
         while not call.closed.is_set():
@@ -318,13 +474,16 @@ async def admin_call_stream(ws: WebSocket, call_id: str):
     except Exception:
         traceback.print_exc()
     finally:
+        if call.ws_provider is ws:
+            call.ws_provider = None
         if call.status not in _ENDED:
             call.status = "completed"
         call.ended_at = call.ended_at or time.time()
         call.closed.set()
         _remember(call)
-        _calls.pop(call_id, None)
+        _drop_call(call)
         await _notify_browser(call, {"type": "status", "status": call.status})
+        await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": call.status})
         try:
             await ws.close()
         except Exception:
@@ -352,12 +511,15 @@ async def admin_browser_ws(ws: WebSocket, call_id: str):
                 half = pcm[: len(pcm) // 2 * 2].astype(np.int32).reshape(-1, 2).mean(axis=1).astype(np.int16)
                 payload = base64.b64encode(twilio.ulaw_encode(half)).decode() if len(half) else ""
                 if payload:
-                    async with call.lock:
-                        await call.ws_provider.send_text(json.dumps({
-                            "event": "media",
-                            "streamSid": call.stream_sid,
-                            "media": {"payload": payload},
-                        }))
+                    try:
+                        async with call.lock:
+                            await call.ws_provider.send_text(json.dumps({
+                                "event": "media",
+                                "streamSid": call.stream_sid,
+                                "media": {"payload": payload},
+                            }))
+                    except Exception:
+                        break
             elif msg.get("text"):
                 try:
                     evt = json.loads(msg["text"])
@@ -383,7 +545,8 @@ async def admin_browser_ws(ws: WebSocket, call_id: str):
             call.ended_at = call.ended_at or time.time()
             call.closed.set()
             _remember(call)
-            _calls.pop(call_id, None)
+            _drop_call(call)
+            await _broadcast_inbox({"type": "incoming_handled", "id": call.id, "status": call.status})
         try:
             await ws.close()
         except Exception:

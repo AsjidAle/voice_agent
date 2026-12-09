@@ -712,10 +712,12 @@
       });
   }
   function logout() {
+    if (typeof stopAdminInbox === "function") stopAdminInbox();
     if (token) api("POST", "/api/auth/logout").catch(function () {});
     token = null; me = null; twoFactor = null; store(TOKEN_KEY, null); route();
   }
   function loadProvider() {
+    if (typeof startAdminInbox === "function") startAdminInbox();
     loadAppsCount();
     api("GET", "/api/platform/checklist").then(function (c) {
       var el = document.getElementById("sys-count"); if (el) el.textContent = c.problems ? String(c.problems) : "";
@@ -2241,6 +2243,306 @@
   }
 
   // ---------- voice cloning & AI hardware engine ----------
+  var pendingDial = null;
+  function normalizeLeadPhone(raw, market) {
+    var s = String(raw || "").replace(/[\s().-]/g, "");
+    if (!s) return "";
+    if (s[0] === "+") return s;
+    if (s.indexOf("00") === 0) return "+" + s.slice(2);
+    var mkt = String(market || "").toUpperCase();
+    if (mkt === "UK" || s[0] === "0") return "+44" + s.replace(/^0+/, "");
+    if (/^\d{10}$/.test(s)) return "+1" + s;
+    if (/^1\d{10}$/.test(s)) return "+" + s;
+    return "+" + s;
+  }
+  function callLead(c) {
+    var num = normalizeLeadPhone(c && c.phone, c && c.market);
+    if (!num) return toast("This contact doesn't have a phone number yet", true);
+    pendingDial = { to: num, name: (c && (c.name || c.business || c._id)) || "", company: (c && c.business) || "" };
+    location.hash = "#/phone/dialer";
+  }
+
+  var ENDED_STATES = ["completed", "busy", "no-answer", "failed", "canceled", "ended"];
+  function isCallEnded(s) { return ENDED_STATES.indexOf(s) >= 0; }
+  function createCallSession(onUpdate) {
+    var st = { active: null, ws: null, ctx: null, stream: null, nodes: [], tone: null, muted: false, poll: null, liveAt: 0, connectedAt: 0 };
+    function stopTone() {
+      if (!st.tone) return;
+      clearTimeout(st.tone.timer);
+      try { st.tone.gain.gain.cancelScheduledValues(0); st.tone.gain.gain.value = 0; } catch (e) {}
+      st.tone.oscs.forEach(function (o) { try { o.stop(); o.disconnect(); } catch (e) {} });
+      try { st.tone.gain.disconnect(); } catch (e) {}
+      st.tone = null;
+    }
+    function startTone(ctxOpt) {
+      var ctx = ctxOpt || st.ctx;
+      if (st.tone || !ctx) return;
+      var g = ctx.createGain();
+      var oscs = [440, 480].map(function (f) { var o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); return o; });
+      g.gain.value = 0; g.connect(ctx.destination);
+      var tone = st.tone = { gain: g, oscs: oscs, timer: null };
+      var ring = function (at, s) { g.gain.setTargetAtTime(0.05, at, 0.015); g.gain.setTargetAtTime(0, at + s, 0.015); };
+      var burst = function () {
+        if (st.tone !== tone || ctx.state === "closed") return;
+        var t = ctx.currentTime;
+        ring(t, 0.4); ring(t + 0.6, 0.4);
+        tone.timer = setTimeout(burst, 3000);
+      };
+      burst();
+    }
+    function playLive(ab) {
+      if (!st.ctx || ab.byteLength < 2) return;
+      var pcm = new Int16Array(ab, 0, ab.byteLength >> 1), buf = st.ctx.createBuffer(1, pcm.length, 16000);
+      var ch = buf.getChannelData(0);
+      for (var i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
+      var src = st.ctx.createBufferSource();
+      src.buffer = buf; src.connect(st.ctx.destination);
+      var now = st.ctx.currentTime;
+      if (st.liveAt < now + 0.02 || st.liveAt > now + 1) st.liveAt = now + 0.1;
+      src.start(st.liveAt);
+      st.liveAt += buf.duration;
+    }
+    function cleanup() {
+      stopTone();
+      clearInterval(st.poll); st.poll = null;
+      if (st.ws) { try { st.ws.close(); } catch (e) {} st.ws = null; }
+      st.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
+      st.nodes = [];
+      if (st.stream) { st.stream.getTracks().forEach(function (t) { t.stop(); }); st.stream = null; }
+      if (st.ctx) { try { st.ctx.close(); } catch (e) {} st.ctx = null; }
+      st.muted = false; st.liveAt = 0; st.connectedAt = 0;
+    }
+    function finishWith(snap) {
+      cleanup();
+      if (onUpdate) onUpdate(snap, true);
+    }
+    function startPoll(c) {
+      clearInterval(st.poll);
+      st.poll = setInterval(function () {
+        if (!st.active || st.active.id !== c.id) { clearInterval(st.poll); return; }
+        api("GET", "/api/platform/telephony/call/" + encodeURIComponent(c.id)).then(function (c2) {
+          if (!st.active || st.active.id !== c.id) return;
+          st.active = Object.assign({}, st.active, c2);
+          if (c2.status === "connected") { stopTone(); if (!st.connectedAt) st.connectedAt = Date.now(); }
+          if (isCallEnded(c2.status)) return finishWith(st.active);
+          if (onUpdate) onUpdate(st.active, false);
+        }).catch(function () { clearInterval(st.poll); });
+      }, 2000);
+    }
+    function connectAudio(c, playRing) {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        return Promise.reject(new Error("This browser doesn't support microphone calls. Try 'Via my phone' instead."));
+      }
+      st.active = c;
+      startPoll(c);
+      return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
+        if (!st.active || st.active.id !== c.id || isCallEnded(st.active.status)) {
+          stream.getTracks().forEach(function (t) { t.stop(); });
+          return;
+        }
+        st.stream = stream;
+        st.ctx = new AudioCtx();
+        if (st.ctx.state === "suspended") st.ctx.resume();
+        var wsProto = location.protocol === "https:" ? "wss://" : "ws://";
+        var ws = st.ws = new WebSocket(wsProto + location.host + "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/ws?token=" + encodeURIComponent(c.ws_token));
+        ws.binaryType = "arraybuffer";
+        ws.onopen = function () {
+          if (playRing && st.active && st.active.id === c.id && st.active.status === "ringing") startTone();
+        };
+        ws.onmessage = function (ev) {
+          if (typeof ev.data === "string") {
+            try {
+              var m = JSON.parse(ev.data);
+              if (m.type === "status" && st.active && st.active.id === c.id) {
+                st.active.status = m.status;
+                if (m.status === "connected") { stopTone(); if (!st.connectedAt) st.connectedAt = Date.now(); }
+                if (isCallEnded(m.status)) return finishWith(Object.assign({}, st.active));
+                if (onUpdate) onUpdate(st.active, false);
+              }
+            } catch (e) {}
+          } else if (ev.data instanceof ArrayBuffer) {
+            stopTone();
+            playLive(ev.data);
+          }
+        };
+        ws.onclose = function () {
+          if (st.active && st.active.id === c.id && !isCallEnded(st.active.status)) {
+            st.active.status = "ended";
+            finishWith(Object.assign({}, st.active));
+          }
+        };
+        var src = st.ctx.createMediaStreamSource(stream);
+        var ratio = st.ctx.sampleRate / 16000, pos = 0, carry = new Float32Array(0);
+        var proc = st.ctx.createScriptProcessor(2048, 1, 1);
+        var zero = st.ctx.createGain(); zero.gain.value = 0;
+        proc.onaudioprocess = function (e) {
+          if (!st.ws || st.ws.readyState !== 1 || st.muted) return;
+          var inp = e.inputBuffer.getChannelData(0), buf = inp;
+          if (carry.length) { buf = new Float32Array(carry.length + inp.length); buf.set(carry); buf.set(inp, carry.length); }
+          var out = [];
+          while (pos + ratio <= buf.length) {
+            var a = Math.floor(pos), b = Math.max(a + 1, Math.floor(pos + ratio)), sum = 0;
+            for (var k = a; k < b; k++) sum += buf[k];
+            var s = Math.max(-1, Math.min(1, sum / (b - a)));
+            out.push(s < 0 ? s * 32768 : s * 32767);
+            pos += ratio;
+          }
+          var keep = Math.floor(pos);
+          carry = buf.slice(keep); pos -= keep;
+          if (out.length) {
+            var i16 = new Int16Array(out.length);
+            for (var j = 0; j < out.length; j++) i16[j] = out[j];
+            st.ws.send(i16.buffer);
+          }
+        };
+        src.connect(proc); proc.connect(zero); zero.connect(st.ctx.destination);
+        st.nodes.push(src, proc, zero);
+      });
+    }
+    function hangup() {
+      var c = st.active;
+      if (st.ws && st.ws.readyState === 1) { try { st.ws.send(JSON.stringify({ type: "hangup" })); } catch (e) {} }
+      cleanup();
+      if (!c) return Promise.resolve(null);
+      return api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/hangup").then(function (c2) {
+        st.active = c2;
+        if (onUpdate) onUpdate(c2, true);
+        return c2;
+      });
+    }
+    return { st: st, startPoll: startPoll, connectAudio: connectAudio, cleanup: cleanup, hangup: hangup, stopTone: stopTone };
+  }
+
+  var adminInbox = { ws: null, retry: null, dock: null, ringCtx: null, ringTimer: null, session: null, timer: null, current: null };
+  function stopInboxRing() {
+    clearTimeout(adminInbox.ringTimer); adminInbox.ringTimer = null;
+    if (adminInbox.ringCtx) { try { adminInbox.ringCtx.close(); } catch (e) {} adminInbox.ringCtx = null; }
+  }
+  function startInboxRing() {
+    stopInboxRing();
+    var AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    try {
+      var ctx = adminInbox.ringCtx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume().catch(function () {});
+      var g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination);
+      [523.25, 659.25].forEach(function (f) { var o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); });
+      var burst = function () {
+        if (adminInbox.ringCtx !== ctx) return;
+        var t = ctx.currentTime;
+        g.gain.setTargetAtTime(0.05, t, 0.015); g.gain.setTargetAtTime(0, t + 0.35, 0.015);
+        g.gain.setTargetAtTime(0.05, t + 0.5, 0.015); g.gain.setTargetAtTime(0, t + 0.85, 0.015);
+        adminInbox.ringTimer = setTimeout(burst, 2800);
+      };
+      burst();
+    } catch (e) {}
+  }
+  function hideInboxDock() {
+    stopInboxRing();
+    clearInterval(adminInbox.timer); adminInbox.timer = null;
+    if (adminInbox.dock) { adminInbox.dock.remove(); adminInbox.dock = null; }
+    adminInbox.current = null;
+  }
+  function renderInboxDock(c) {
+    if (!c || isCallEnded(c.status)) return hideInboxDock();
+    adminInbox.current = c;
+    if (!adminInbox.dock) {
+      adminInbox.dock = h("section.card.stack.pf-incoming");
+      document.body.appendChild(adminInbox.dock);
+    }
+    var dock = adminInbox.dock;
+    clear(dock);
+    dock.setAttribute("data-state", c.status === "ringing" ? "ringing" : "connected");
+    var provName = c.provider === "signalwire" ? "SignalWire" : "Twilio";
+    if (c.status === "ringing") {
+      startInboxRing();
+      var ansBtn = h("button.btn.primary", { type: "button", onclick: function () {
+        ansBtn.disabled = true;
+        stopInboxRing();
+        api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/answer").then(function (c2) {
+          adminInbox.session = createCallSession(function (upd, ended) {
+            if (ended) {
+              if (adminInbox.session) adminInbox.session.cleanup();
+              adminInbox.session = null;
+              hideInboxDock();
+              toast("Call ended (" + humanise(upd.status) + ")");
+            } else renderInboxDock(upd);
+          });
+          renderInboxDock(c2);
+          return adminInbox.session.connectAudio(c2, false);
+        }).catch(function (err) {
+          fail(err);
+          api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/hangup").catch(function () {});
+          hideInboxDock();
+        });
+      } }, icon("phone", 15), " Answer");
+      var decBtn = h("button.btn.danger", { type: "button", onclick: function () {
+        decBtn.disabled = true;
+        api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/hangup").finally(hideInboxDock);
+      } }, "Decline");
+      dock.appendChild(h("div.spread",
+        h("div", h("span.status-pill.info", "Incoming call · " + provName), h("h3", { style: "margin:6px 0 2px" }, c.from_number),
+          h("div.small.muted", "To ", h("b.mono", c.to_number)))),
+        h("div.row.end", decBtn, ansBtn));
+    } else {
+      stopInboxRing();
+      var ses = adminInbox.session;
+      if (ses && !ses.st.connectedAt) ses.st.connectedAt = Date.now();
+      var timerEl = h("b.mono", "0:00");
+      var tick = function () {
+        if (!ses || !ses.st.connectedAt) return;
+        var s = Math.max(0, Math.floor((Date.now() - ses.st.connectedAt) / 1000));
+        timerEl.textContent = Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
+      };
+      tick();
+      clearInterval(adminInbox.timer);
+      adminInbox.timer = setInterval(tick, 500);
+      var muteBtn = h("button.btn.sm", { type: "button", onclick: function () {
+        if (!ses) return;
+        ses.st.muted = !ses.st.muted;
+        muteBtn.textContent = ses.st.muted ? "Unmute" : "Mute";
+      } }, ses && ses.st.muted ? "Unmute" : "Mute");
+      var hangBtn = h("button.btn.sm.danger", { type: "button", onclick: function () {
+        hangBtn.disabled = true;
+        if (ses) ses.hangup().finally(function () { adminInbox.session = null; hideInboxDock(); });
+        else hideInboxDock();
+      } }, "Hang up");
+      dock.appendChild(h("div.spread",
+        h("div", h("span.status-pill.ok", "Connected · " + provName), h("h3", { style: "margin:6px 0 2px" }, c.from_number),
+          h("div.small.muted", "On ", h("b.mono", c.to_number))),
+        timerEl),
+        h("div.row.end", muteBtn, hangBtn));
+    }
+  }
+  function stopAdminInbox() {
+    clearTimeout(adminInbox.retry); adminInbox.retry = null;
+    if (adminInbox.ws) { try { adminInbox.ws.onclose = null; adminInbox.ws.close(); } catch (e) {} adminInbox.ws = null; }
+    if (adminInbox.session) { adminInbox.session.cleanup(); adminInbox.session = null; }
+    hideInboxDock();
+  }
+  function startAdminInbox() {
+    if (!token || !me || adminInbox.ws) return;
+    api("GET", "/api/platform/telephony/inbox").then(function (d) {
+      if (!token || !me || adminInbox.ws) return;
+      if (d.ringing && d.ringing.length && !adminInbox.session) renderInboxDock(d.ringing[0]);
+      var wsProto = location.protocol === "https:" ? "wss://" : "ws://";
+      var ws = adminInbox.ws = new WebSocket(wsProto + location.host + "/api/platform/telephony/inbox/ws?token=" + encodeURIComponent(d.token));
+      ws.onmessage = function (ev) {
+        try {
+          var m = JSON.parse(ev.data);
+          if (m.type === "snapshot" && m.ringing && m.ringing.length && !adminInbox.session) renderInboxDock(m.ringing[0]);
+          else if (m.type === "incoming_call" && m.call && !adminInbox.session) renderInboxDock(m.call);
+          else if (m.type === "incoming_handled" && adminInbox.current && adminInbox.current.id === m.id && !adminInbox.session) hideInboxDock();
+        } catch (e) {}
+      };
+      ws.onclose = function () {
+        adminInbox.ws = null;
+        if (token && me) adminInbox.retry = setTimeout(startAdminInbox, 5000);
+      };
+    }).catch(function () {});
+  }
+
   /** Phone calls: the platform's telephony provider (Twilio or SignalWire, saved encrypted; .env is the fallback) and
    *  its numbers. Businesses get a free number automatically when they turn calls on; here the admin moves, frees or
    *  keeps one (keeping it for the platform's own use, e.g. a support line on a SIP phone). How each business's calls
@@ -2468,6 +2770,7 @@
         return box.appendChild(h("section.card", emptyState("phone", "No " + label + " account yet", "Connect a telephony provider first before making outbound calls.",
           h("button.btn.primary", { type: "button", onclick: function () { show("account"); } }, "Open Accounts"))));
       }
+      var lead = pendingDial; pendingDial = null;
       var nums = d.numbers || [];
       var MY_KEY = "va_admin_my_phone";
       var CUSTOM = "__custom";
@@ -2480,7 +2783,7 @@
       var customWrap = h("div", { hidden: fromPick.value !== CUSTOM, style: "margin-top:8px" }, customFrom);
       fromPick.addEventListener("change", function () { customWrap.hidden = fromPick.value !== CUSTOM; if (!customWrap.hidden) customFrom.focus(); });
 
-      var toIn = input("tel", "", { placeholder: "+12145550199", autocomplete: "off" });
+      var toIn = input("tel", lead ? lead.to : "", { placeholder: "+12145550199", autocomplete: "off" });
       var myIn = input("tel", read(MY_KEY) || "", { placeholder: "+12145550100", autocomplete: "tel" });
       var mode = "browser";
       var myWrap = field("Your phone number (rings you first)", myIn, "Must be a full E.164 number, e.g. +1... or +44...");
@@ -2502,65 +2805,29 @@
       var liveBox = h("section.card.stack", { hidden: true });
       var histBox = h("section.card.table-card", h("div.pf-pad", h("span.muted.small", "Loading recent calls\u2026")));
 
-      var st = { active: null, ws: null, ctx: null, stream: null, nodes: [], tone: null, muted: false, poll: null, timer: null, liveAt: 0, connectedAt: 0 };
-      function stopTone() {
-        if (!st.tone) return;
-        clearTimeout(st.tone.timer);
-        st.tone.oscs.forEach(function (o) { try { o.stop(); o.disconnect(); } catch (e) {} });
-        try { st.tone.gain.disconnect(); } catch (e) {}
-        st.tone = null;
-      }
-      function startTone() {
-        if (st.tone || !st.ctx) return;
-        var ctx = st.ctx, g = ctx.createGain();
-        var oscs = [440, 480].map(function (f) { var o = ctx.createOscillator(); o.frequency.value = f; o.connect(g); o.start(); return o; });
-        g.gain.value = 0; g.connect(ctx.destination);
-        var tone = st.tone = { gain: g, oscs: oscs, timer: null };
-        var ring = function (at, s) { g.gain.setTargetAtTime(0.05, at, 0.015); g.gain.setTargetAtTime(0, at + s, 0.015); };
-        var burst = function () {
-          if (st.tone !== tone || !st.ctx) return;
-          var t = ctx.currentTime;
-          ring(t, 0.4); ring(t + 0.6, 0.4);
-          tone.timer = setTimeout(burst, 3000);
-        };
-        burst();
-      }
-      function playLive(ab) {
-        if (!st.ctx || ab.byteLength < 2) return;
-        var pcm = new Int16Array(ab, 0, ab.byteLength >> 1), buf = st.ctx.createBuffer(1, pcm.length, 16000);
-        var ch = buf.getChannelData(0);
-        for (var i = 0; i < pcm.length; i++) ch[i] = pcm[i] / 32768;
-        var src = st.ctx.createBufferSource();
-        src.buffer = buf; src.connect(st.ctx.destination);
-        var now = st.ctx.currentTime;
-        if (st.liveAt < now + 0.02 || st.liveAt > now + 1) st.liveAt = now + 0.1;
-        src.start(st.liveAt);
-        st.liveAt += buf.duration;
-      }
-      function cleanupCall() {
-        stopTone();
-        clearInterval(st.poll); st.poll = null;
-        clearInterval(st.timer); st.timer = null;
-        if (st.ws) { try { st.ws.close(); } catch (e) {} st.ws = null; }
-        st.nodes.forEach(function (n) { try { n.disconnect(); } catch (e) {} });
-        st.nodes = [];
-        if (st.stream) { st.stream.getTracks().forEach(function (t) { t.stop(); }); st.stream = null; }
-        if (st.ctx) { try { st.ctx.close(); } catch (e) {} st.ctx = null; }
-        st.muted = false; st.liveAt = 0; st.connectedAt = 0;
-        callBtn.disabled = false;
-      }
+      var timer = null;
+      var session = createCallSession(function (c, ended) {
+        renderLive(c);
+        if (ended) {
+          clearInterval(timer); timer = null;
+          callBtn.disabled = false;
+          loadHistory();
+        }
+      });
+      var st = session.st;
       cleanups.push(function () {
-        if (st.active && st.ws && st.ws.readyState === 1) {
+        clearInterval(timer); timer = null;
+        if (st.active && !isCallEnded(st.active.status) && st.ws && st.ws.readyState === 1) {
           try { st.ws.send(JSON.stringify({ type: "hangup" })); } catch (e) {}
         }
-        cleanupCall();
+        session.cleanup();
       });
 
       function renderLive(c) {
         if (!c) { liveBox.hidden = true; return; }
         liveBox.hidden = false;
         clear(liveBox);
-        var ended = ["completed", "busy", "no-answer", "failed", "canceled", "ended"].indexOf(c.status) >= 0;
+        var ended = isCallEnded(c.status);
         var pillCls = c.status === "connected" ? "ok" : ended ? "muted" : "info";
         var statusTxt = c.status === "connected" ? "Connected" : c.status === "ringing" ? "Ringing\u2026"
           : c.status === "dialing_callee" ? "Connecting to destination\u2026" : humanise(c.status);
@@ -2572,16 +2839,18 @@
           timerEl.textContent = Math.floor(s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60);
         }
         tick();
-        if (c.status === "connected" && !st.timer) st.timer = setInterval(tick, 500);
+        if (c.status === "connected" && !timer) timer = setInterval(tick, 500);
         var muteBtn = c.mode === "browser" && !ended ? h("button.btn", { type: "button", onclick: function () {
           st.muted = !st.muted;
           muteBtn.textContent = st.muted ? "Unmute" : "Mute";
         } }, st.muted ? "Unmute" : "Mute") : null;
         var hangBtn = !ended ? h("button.btn.danger", { type: "button", onclick: function () {
           hangBtn.disabled = true;
-          if (st.ws && st.ws.readyState === 1) { try { st.ws.send(JSON.stringify({ type: "hangup" })); } catch (e) {} }
-          api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/hangup").then(function (c2) {
-            st.active = c2; cleanupCall(); renderLive(c2); loadHistory();
+          clearInterval(timer); timer = null;
+          session.hangup().then(function (c2) {
+            callBtn.disabled = false;
+            if (c2) renderLive(c2);
+            loadHistory();
           }).catch(fail);
         } }, "Hang up") : h("button.btn", { type: "button", onclick: function () { liveBox.hidden = true; } }, "Dismiss");
 
@@ -2590,94 +2859,30 @@
           h("div.row", h("span.status-pill." + pillCls, statusTxt), c.status === "connected" ? timerEl : null, muteBtn, hangBtn)));
       }
 
-      function setupBrowserAudio(c) {
-        var AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          throw new Error("This browser doesn't support microphone calls. Try 'Via my phone' instead.");
-        }
-        return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }).then(function (stream) {
-          st.stream = stream;
-          st.ctx = new AudioCtx();
-          if (st.ctx.state === "suspended") st.ctx.resume();
-          var wsProto = location.protocol === "https:" ? "wss://" : "ws://";
-          var ws = st.ws = new WebSocket(wsProto + location.host + "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/ws?token=" + encodeURIComponent(c.ws_token));
-          ws.binaryType = "arraybuffer";
-          ws.onopen = function () { startTone(); };
-          ws.onmessage = function (ev) {
-            if (typeof ev.data === "string") {
-              try {
-                var m = JSON.parse(ev.data);
-                if (m.type === "status" && st.active) {
-                  st.active.status = m.status;
-                  if (m.status === "connected") stopTone();
-                  if (["completed", "busy", "no-answer", "failed", "canceled", "ended"].indexOf(m.status) >= 0) {
-                    var snap = Object.assign({}, st.active);
-                    cleanupCall(); renderLive(snap); loadHistory(); return;
-                  }
-                  renderLive(st.active);
-                }
-              } catch (e) {}
-            } else if (ev.data instanceof ArrayBuffer) {
-              stopTone();
-              playLive(ev.data);
-            }
-          };
-          ws.onclose = function () {
-            if (st.active && ["completed", "busy", "no-answer", "failed", "canceled", "ended"].indexOf(st.active.status) < 0) {
-              st.active.status = "ended";
-              var snap = Object.assign({}, st.active);
-              cleanupCall(); renderLive(snap); loadHistory();
-            }
-          };
-          var src = st.ctx.createMediaStreamSource(stream);
-          var ratio = st.ctx.sampleRate / 16000, pos = 0, carry = new Float32Array(0);
-          var proc = st.ctx.createScriptProcessor(2048, 1, 1);
-          var zero = st.ctx.createGain(); zero.gain.value = 0;
-          proc.onaudioprocess = function (e) {
-            if (!st.ws || st.ws.readyState !== 1 || st.muted) return;
-            var inp = e.inputBuffer.getChannelData(0), buf = inp;
-            if (carry.length) { buf = new Float32Array(carry.length + inp.length); buf.set(carry); buf.set(inp, carry.length); }
-            var out = [];
-            while (pos + ratio <= buf.length) {
-              var a = Math.floor(pos), b = Math.max(a + 1, Math.floor(pos + ratio)), sum = 0;
-              for (var k = a; k < b; k++) sum += buf[k];
-              var s = Math.max(-1, Math.min(1, sum / (b - a)));
-              out.push(s < 0 ? s * 32768 : s * 32767);
-              pos += ratio;
-            }
-            var keep = Math.floor(pos);
-            carry = buf.slice(keep); pos -= keep;
-            if (out.length) {
-              var i16 = new Int16Array(out.length);
-              for (var j = 0; j < out.length; j++) i16[j] = out[j];
-              st.ws.send(i16.buffer);
-            }
-          };
-          src.connect(proc); proc.connect(zero); zero.connect(st.ctx.destination);
-          st.nodes.push(src, proc, zero);
-        });
-      }
-
       function loadHistory() {
         api("GET", "/api/platform/telephony/calls").then(function (res) {
           clear(histBox);
           var calls = (res && res.calls) || [];
-          if (!calls.length) return histBox.appendChild(h("div.pf-pad", h("h3", "Recent outbound calls"), h("p.muted.small", "No outbound admin calls yet in this server session.")));
-          histBox.appendChild(h("div.pf-pad", h("h3", { style: "margin:0" }, "Recent outbound calls")));
-          histBox.appendChild(table(["From", "To", "Method", "Status", "When", ""], calls.map(function (c) {
+          if (!calls.length) return histBox.appendChild(h("div.pf-pad", h("h3", "Recent admin calls"), h("p.muted.small", "No admin calls yet in this server session.")));
+          histBox.appendChild(h("div.pf-pad", h("h3", { style: "margin:0" }, "Recent admin calls")));
+          histBox.appendChild(table(["Direction", "From", "To", "Method", "Status", "When", ""], calls.map(function (c) {
+            var dir = c.direction === "inbound" ? "Inbound" : "Outbound";
+            var redialTo = c.direction === "inbound" ? c.from_number : c.to_number;
+            var redialFrom = c.direction === "inbound" ? c.to_number : c.from_number;
             return { cells: [
+              h("span.small", dir),
               h("span.mono", c.from_number),
               h("span.mono", c.to_number),
               c.mode === "phone" ? "Via phone" : "Browser",
               h("span.status-pill." + (c.status === "connected" ? "ok" : c.status === "ringing" ? "info" : "muted"), humanise(c.status)),
               h("span.small.muted", ago(new Date(c.created_at * 1000).toISOString())),
               h("button.btn.sm", { type: "button", onclick: function () {
-                if ([].slice.call(fromPick.options).some(function (o) { return o.value === c.from_number; })) {
-                  fromPick.value = c.from_number; customWrap.hidden = true;
+                if ([].slice.call(fromPick.options).some(function (o) { return o.value === redialFrom; })) {
+                  fromPick.value = redialFrom; customWrap.hidden = true;
                 } else {
-                  fromPick.value = CUSTOM; customFrom.value = c.from_number; customWrap.hidden = false;
+                  fromPick.value = CUSTOM; customFrom.value = redialFrom; customWrap.hidden = false;
                 }
-                toIn.value = c.to_number;
+                toIn.value = redialTo;
                 toIn.focus();
               } }, "Use numbers")
             ] };
@@ -2695,7 +2900,8 @@
           if (!myNum) return toast("Enter your phone number so we can ring you first", true);
           store(MY_KEY, myNum);
         }
-        cleanupCall();
+        clearInterval(timer); timer = null;
+        session.cleanup();
         callBtn.disabled = true;
         api("POST", "/api/platform/telephony/call", { from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum })
           .then(function (c) {
@@ -2703,21 +2909,13 @@
             renderLive(c);
             loadHistory();
             if (mode === "browser") {
-              return setupBrowserAudio(c).catch(function (err) {
+              return session.connectAudio(c, true).catch(function (err) {
                 fail(err);
-                api("POST", "/api/platform/telephony/call/" + encodeURIComponent(c.id) + "/hangup").catch(function () {});
-                cleanupCall();
+                session.hangup().catch(function () {});
+                callBtn.disabled = false;
               });
             }
-            st.poll = setInterval(function () {
-              api("GET", "/api/platform/telephony/call/" + encodeURIComponent(c.id)).then(function (c2) {
-                st.active = c2;
-                renderLive(c2);
-                if (["completed", "busy", "no-answer", "failed", "canceled", "ended"].indexOf(c2.status) >= 0) {
-                  cleanupCall(); loadHistory();
-                }
-              }).catch(function () { clearInterval(st.poll); });
-            }, 2000);
+            session.startPoll(c);
           }).catch(function (err) {
             callBtn.disabled = false;
             fail(err);
@@ -2726,6 +2924,9 @@
         h("div.spread",
           h("h2", "Make an outbound call"),
           h("span.status-pill.ok", "Using " + label)),
+        lead ? h("div.notice", icon("phone", 16),
+          h("span", "Calling ", h("b", lead.name), lead.company && lead.company !== lead.name ? " (" + lead.company + ")" : "", " · ",
+            h("a", { href: "#/email/contacts" }, "Back to Contacts"))) : null,
         h("p.muted.small", "Place a call using any number in your " + label + " account (or another verified Caller ID) directly from your browser or by bridging to your phone."),
         h("div.grid2",
           field("From number (Caller ID)", h("div", fromPick, customWrap), "The number the recipient sees on their screen"),
@@ -4055,7 +4256,14 @@
       c._id ? h("p.small.muted", "Email check: ", emCheckPill(c), " ", ((c.email_check || {}).reason || "")) : null,
       field("Business Details / Lead Intel", dt),
       field("Outreach Notes / History", nt)
-    ], [["Cancel", "", function (close) { close(); }], ["Save", "primary", function (close, btn) {
+    ], [["Cancel", "", function (close) { close(); }],
+      ["Call", "", function (close) {
+        var num = ph.value.trim();
+        if (!num) return toast("Enter a phone number first", true);
+        close();
+        callLead({ _id: c._id || em.value, name: nm.value.trim() || c.name, business: bz.value.trim() || c.business, phone: num, market: mkt.value });
+      }],
+      ["Save", "primary", function (close, btn) {
       busy(btn, api("PUT", EM + "/contacts", {
         email: em.value, name: nm.value, business: bz.value, phone: ph.value, website: ws.value,
         city: ct.value, market: mkt.value, stage: stg.value, ad_source: asrc.value, ad_offer: aoff.value,
@@ -4103,10 +4311,17 @@
           if (c.ad_offer) adEl.appendChild(h("div.small.muted.clamp1", c.ad_offer));
           if (c.ad_url) adEl.appendChild(h("div.small", h("a", { href: c.ad_url, target: "_blank", rel: "noopener" }, "Ad Library ↗")));
 
+          var phEl = c.phone ? h("div.row", { style: "gap:6px;align-items:center;flex-wrap:nowrap" },
+            h("span.mono.small", c.phone),
+            h("button.btn.sm", { type: "button", title: "Call this contact", onclick: function (e) {
+              e.stopPropagation();
+              callLead(c);
+            } }, icon("phone", 14), " Call")) : "—";
+
           return { item: c, cells: [
             h("div", h("b", c.name || c._id), c.name ? h("div.small.muted", c._id) : null, h("div", { style: "margin-top:4px" }, emCheckPill(c))),
             bzEl,
-            c.phone || "—",
+            phEl,
             adEl,
             stagePill(c.stage),
             h("span.small", (c.tags || []).join(", ") || "—"),

@@ -588,6 +588,13 @@ def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
     return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)
 
 
+@router.get("/api/platform/telephony/inbox")
+def get_admin_inbox(user=Depends(platform_admin)):
+    """Mint a short-lived token for the Platform Admin incoming-call WebSocket and return any ringing calls."""
+    from ..voice import admin_dialer
+    return admin_dialer.mint_inbox_token(user)
+
+
 @router.get("/api/platform/telephony/calls")
 def list_admin_calls(user=Depends(platform_admin)):
     from ..voice import admin_dialer
@@ -607,10 +614,17 @@ def get_admin_call(call_id: str, user=Depends(platform_admin)):
     return admin_dialer.get_call(call_id)
 
 
-@router.post("/api/platform/telephony/call/{call_id}/hangup")
-def hangup_admin_call(call_id: str, user=Depends(platform_admin)):
+@router.post("/api/platform/telephony/call/{call_id}/answer")
+def answer_admin_call(call_id: str, user=Depends(platform_admin)):
+    """Answer a ringing inbound call to a Kept-for-us number in the browser."""
     from ..voice import admin_dialer
-    return admin_dialer.hangup_call(call_id, user)
+    return admin_dialer.answer_inbound(call_id, user)
+
+
+@router.post("/api/platform/telephony/call/{call_id}/hangup")
+async def hangup_admin_call(call_id: str, user=Depends(platform_admin)):
+    from ..voice import admin_dialer
+    return await admin_dialer.hangup_call_async(call_id, user)
 
 
 # ---------- file storage (server disk, Cloudflare R2, Amazon S3) ----------

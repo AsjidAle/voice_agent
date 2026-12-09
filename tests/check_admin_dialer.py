@@ -196,4 +196,69 @@ with TestClient(app) as tc:
     r_hang = tc.post(f"/api/platform/telephony/call/{c_ph['id']}/hangup")
     ok(r_hang.status_code == 200 and r_hang.json()["data"]["status"] == "ended", "hangup ends call via provider REST API")
 
+    # 5. Kept-for-us inbound calls -> browser inbox + answer + SignalWire Base64 HMAC-SHA1 signature
+    tc.put("/api/platform/telephony/provider", json={"provider": "signalwire"})
+    r_keep = tc.post("/api/platform/telephony/assign", json={"number": "+14409043909", "tenant_id": None, "keep": True})
+    ok(r_keep.status_code == 200, "marks +14409043909 as Kept for us")
+    keep_post = [x for x in posted if "/IncomingPhoneNumbers/" in x[1]][-1]
+    ok(keep_post[2]["VoiceUrl"] == "https://x.test/api/signalwire/voice", "Kept-for-us number is pointed at /api/signalwire/voice")
+
+    in_form = {"CallSid": "CA_sw_in_kept_1", "From": "+12145550188", "To": "+14409043909"}
+    in_sig = twilio.signature("https://x.test/api/signalwire/voice", in_form, secret=SIGN_KEY)
+
+    # No admin browser online -> polite unavailable message
+    r_no_admin = tc.post("/api/signalwire/voice", data=in_form, headers={"X-SignalWire-Signature": in_sig})
+    ok(r_no_admin.status_code == 200 and "nobody is available" in r_no_admin.text,
+       "X-SignalWire-Signature (Base64 HMAC-SHA1) accepted; no admin online returns unavailable message")
+
+    # Admin browser listening on inbox WS -> rings browser & holds caller -> Answer connects stream
+    inbox = tc.get("/api/platform/telephony/inbox").json()["data"]
+    with tc.websocket_connect(f"/api/platform/telephony/inbox/ws?token={inbox['token']}") as ws_in:
+        snap = json.loads(ws_in.receive_text())
+        ok(snap["type"] == "snapshot", "inbox WS sends initial snapshot")
+
+        r_ring = tc.post("/api/signalwire/voice", data=in_form, headers={"X-SignalWire-Signature": in_sig})
+        ok(r_ring.status_code == 200 and '<Pause length="25"' in r_ring.text,
+           "inbound call to Kept-for-us puts caller on hold while ringing admin browser")
+
+        evt = json.loads(ws_in.receive_text())
+        ok(evt["type"] == "incoming_call" and evt["call"]["from_number"] == "+12145550188",
+           "inbox WS receives incoming_call event")
+        in_id = evt["call"]["id"]
+
+        # Answer in browser -> redirects caller leg into <Connect><Stream>
+        r_ans_in = tc.post(f"/api/platform/telephony/call/{in_id}/answer")
+        ok(r_ans_in.status_code == 200 and r_ans_in.json()["data"]["status"] == "connected",
+           "answering inbound call updates live call and returns ws_token")
+        in_ws_tok = r_ans_in.json()["data"]["ws_token"]
+        upd_post = [x for x in posted if x[1].endswith(f"/Calls/{in_form['CallSid']}.json")][-1]
+        ok("<Connect><Stream" in upd_post[2]["Twiml"], "answer_inbound sends <Connect><Stream> Twiml to SignalWire")
+        in_st_tok = upd_post[2]["Twiml"].split('name="token" value="', 1)[1].split('"', 1)[0]
+
+        with tc.websocket_connect(f"/api/platform/telephony/call/{in_id}/ws?token={in_ws_tok}") as ws_b2:
+            st_msg = json.loads(ws_b2.receive_text())
+            ok(st_msg["status"] == "connected", "inbound browser WS receives connected status")
+            with tc.websocket_connect(f"/api/signalwire/admin-call-stream/{in_id}") as ws_p2:
+                ws_p2.send_text(json.dumps({
+                    "event": "start",
+                    "start": {"streamSid": "MZ_sw_in_2", "callSid": in_form["CallSid"], "customParameters": {"token": in_st_tok}},
+                }))
+                ulaw_in2 = base64.b64encode(twilio.ulaw_encode(np.full(80, 900, dtype=np.int16))).decode()
+                ws_p2.send_text(json.dumps({"event": "media", "media": {"track": "inbound", "payload": ulaw_in2}}))
+                ok(len(ws_b2.receive_bytes()) == 320, "inbound caller audio reaches admin browser as 16 kHz PCM16")
+
+    # Caller hangs up while ringing -> inbox WS notified
+    with tc.websocket_connect(f"/api/platform/telephony/inbox/ws?token={inbox['token']}") as ws_in2:
+        ws_in2.receive_text()
+        in_form2 = {"CallSid": "CA_sw_in_kept_2", "From": "+12145550199", "To": "+14409043909"}
+        sig2 = twilio.signature("https://x.test/api/signalwire/voice", in_form2, secret=SIGN_KEY)
+        tc.post("/api/signalwire/voice", data=in_form2, headers={"X-SignalWire-Signature": sig2})
+        ev_ring = json.loads(ws_in2.receive_text())
+        st_form = {"CallSid": "CA_sw_in_kept_2", "CallStatus": "canceled"}
+        st_sig = twilio.signature("https://x.test/api/signalwire/status", st_form, secret=SIGN_KEY)
+        r_st = tc.post("/api/signalwire/status", data=st_form, headers={"X-SignalWire-Signature": st_sig})
+        ev_done = json.loads(ws_in2.receive_text())
+        ok(r_st.status_code == 200 and ev_done["type"] == "incoming_handled" and ev_done["id"] == ev_ring["call"]["id"],
+           "caller hangup while ringing clears incoming call popup")
+
 db._client.drop_database("va_test_admin_dialer")

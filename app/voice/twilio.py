@@ -230,22 +230,25 @@ def signalwire_signature(url, raw_body, signing_key=None, algo="sha256"):
 def _valid_signalwire_sig(request, urls, raw_body, params, secret):
     if not secret:
         return False
+    body = raw_body or b""
     sha256_sig = request.headers.get("x-signalwire-sha256-signature", "").strip()
-    if sha256_sig:
-        return any(hmac.compare_digest(sha256_sig.lower(), signalwire_signature(u, raw_body, secret, "sha256")) for u in urls)
+    if sha256_sig and any(hmac.compare_digest(sha256_sig.lower(), signalwire_signature(u, body, secret, "sha256")) for u in urls):
+        return True
     sw_sig = request.headers.get("x-signalwire-signature", "").strip()
     if sw_sig:
-        if len(sw_sig) == 64:
-            return any(hmac.compare_digest(sw_sig.lower(), signalwire_signature(u, raw_body, secret, "sha256")) for u in urls)
-        if len(sw_sig) == 40:
-            return any(hmac.compare_digest(sw_sig.lower(), signalwire_signature(u, raw_body, secret, "sha1")) for u in urls)
-        body = raw_body or b""
-        return any(hmac.compare_digest(
+        if len(sw_sig) == 64 and any(hmac.compare_digest(sw_sig.lower(), signalwire_signature(u, body, secret, "sha256")) for u in urls):
+            return True
+        if len(sw_sig) == 40 and any(hmac.compare_digest(sw_sig.lower(), signalwire_signature(u, body, secret, "sha1")) for u in urls):
+            return True
+        if any(hmac.compare_digest(sw_sig, signature(u, params, secret)) for u in urls):
+            return True
+        if any(hmac.compare_digest(
             sw_sig, base64.b64encode(hmac.new(secret.encode(), u.encode() + body, hashlib.sha256).digest()).decode()
-        ) for u in urls)
+        ) for u in urls):
+            return True
     tw_sig = request.headers.get("x-twilio-signature", "").strip()
-    if tw_sig:
-        return any(hmac.compare_digest(tw_sig, signature(u, params, secret)) for u in urls)
+    if tw_sig and any(hmac.compare_digest(tw_sig, signature(u, params, secret)) for u in urls):
+        return True
     return False
 
 
@@ -293,7 +296,7 @@ def link_token(*parts, provider=None):
 
 # ---------- REST ----------
 
-def _api_target(account=None):
+def _api_target(account=None, provider=None):
     if isinstance(account, dict):
         space = normalize_space_url(account.get("space_url"))
         pid, tok = (account.get("project_id") or "").strip(), (account.get("api_token") or "").strip()
@@ -303,7 +306,7 @@ def _api_target(account=None):
     if isinstance(account, (tuple, list)):
         sid, token = account
         return (API, sid, token, "twilio") if sid and token else (None, None, None, "twilio")
-    prov = active_provider()
+    prov = provider or active_provider()
     if prov == "signalwire":
         sw = signalwire_creds()
         space = normalize_space_url(sw["space_url"])
@@ -314,9 +317,9 @@ def _api_target(account=None):
     return (API, sid, token, "twilio") if sid and token else (None, None, None, "twilio")
 
 
-def _api(path, data=None, method="POST", account=None):
+def _api(path, data=None, method="POST", account=None, provider=None):
     """Call the Twilio or SignalWire Compatibility REST API. -> JSON dict or None (errors are logged without secrets)."""
-    base, sid, token, prov = _api_target(account=account)
+    base, sid, token, prov = _api_target(account=account, provider=provider)
     if not base:
         return None
     try:
@@ -385,16 +388,21 @@ def check_signalwire_account(space_url, project_id, api_token):
     return True, body.get("friendly_name") or space
 
 
-def connect_number(tenant):
-    """Point the business's phone number at this server (voice webhook and status callback). -> True if done."""
-    number = settings(tenant).get("phone_number")
+def connect_raw_number(number, provider=None):
+    """Point a phone number in the active provider at this server's voice webhook and status callback."""
+    prov = provider or active_provider()
     match = next((n for n in (list_numbers() or []) if n["number"] == number), None)
     if not match:
         return False
     res = _api(f"/IncomingPhoneNumbers/{match['sid']}.json", {
-        "VoiceUrl": webhook_url(), "VoiceMethod": "POST",
-        "StatusCallback": status_callback_url(), "StatusCallbackMethod": "POST"})
+        "VoiceUrl": webhook_url(prov), "VoiceMethod": "POST",
+        "StatusCallback": status_callback_url(prov), "StatusCallbackMethod": "POST"}, provider=prov)
     return res is not None
+
+
+def connect_number(tenant):
+    """Point the business's phone number at this server (voice webhook and status callback). -> True if done."""
+    return connect_raw_number(settings(tenant).get("phone_number"))
 
 
 def twiml(*verbs):
@@ -740,7 +748,13 @@ def _req_provider(request):
 async def voice_webhook(request: Request):
     p = await verified_form(request)
     prov = _req_provider(request)
+    to_num = re.sub(r"[\s().-]", "", p.get("To", ""))
     tenant = await run_in_threadpool(_tenant_for_number, p.get("To", ""))
+    if not tenant:
+        from ..services import phone_admin
+        from . import admin_dialer
+        if to_num and to_num in await run_in_threadpool(phone_admin._reserved, prov):
+            return _xml(await admin_dialer.incoming_webhook(p, prov))
     if not tenant or not ready(tenant) or tenant.get("suspended"):
         return _xml(twiml(say(NOT_IN_SERVICE, tenant), "<Hangup/>"))
     call_sid = p.get("CallSid", "")
@@ -872,6 +886,8 @@ async def call_status(request: Request):
     p = await verified_form(request)
     status = p.get("CallStatus", "")
     if status in ("completed", "busy", "no-answer", "failed", "canceled"):
+        from . import admin_dialer
+        await admin_dialer.on_provider_status(p.get("CallSid", ""), status)
         doc = db.calls.find_one({"call_sid": p.get("CallSid")}, {"started_at": 1, "ended_at": 1})
         if doc and not doc.get("ended_at"):
             dur = int(p.get("CallDuration") or 0)

@@ -191,7 +191,9 @@ def assign_number(number, tenant_id, admin, keep=False):
     label = PROVIDER_NAMES.get(prov, "Twilio")
     if not re.fullmatch(r"\+[1-9]\d{7,14}", number):
         raise ApiError("Not a phone number", 422)
-    if not any(n["number"] == number for n in (twilio.list_numbers() or [])):
+    nums = twilio.list_numbers() or []
+    match = next((n for n in nums if n["number"] == number), None)
+    if not match:
         raise NotFound(f"That number isn't in the {label} account")
     if tenant_id:
         t = find_or_404(db.tenants, tenant_id, "No such business")
@@ -204,6 +206,8 @@ def assign_number(number, tenant_id, admin, keep=False):
                                                           "telephony.enabled": True}})
         if not _connect(t["_id"]):
             raise ApiError(f"Assigned, but {label} didn't accept the webhook change. Try again in a moment.", 502)
+    elif keep and not _elsewhere(match, twilio.webhook_url(prov)):
+        twilio.connect_raw_number(number, provider=prov)
     audit(admin, f"{prov}.assign", number, {"tenant_id": tenant_id, "kept": bool(keep and not tenant_id)})
     return view()
 
