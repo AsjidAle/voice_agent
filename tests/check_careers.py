@@ -48,18 +48,38 @@ def send(slug, data, cv=("cv.pdf", PDF, "application/pdf"), ip="203.0.113.7"):
 # ---------- the pages ----------
 r = client.get("/careers")
 ok(r.status_code == 200 and all(html.escape(C.ROLES[s]["title"]) in r.text for s in C.open_roles()), "/careers lists every open role")
-ok(all(C.ROLES[s]["type"] == "Full-time" for s in C.open_roles()) and '"employmentType": "FULL_TIME"' in client.get("/careers/hr").text,
-   "every open role is full-time")
-hidden = ("sales-intern", "appointment-setter", "business-developer")
+ok(all(C.ROLES[s]["type"] == "Full-time" for s in C.open_roles() if s != "sales-intern")
+   and '"employmentType": "FULL_TIME"' in client.get("/careers/hr").text
+   and '"employmentType": "INTERN"' in client.get("/careers/sales-intern").text,
+   "every open role is full-time but the Sales Intern, which is an internship")
+hidden = ("appointment-setter", "business-developer")
 ok(not any(s in C.open_roles() or f'href="/careers/{s}"' in r.text or client.get(f"/careers/{s}").status_code != 404 for s in hidden)
-   and "Sales Intern" not in r.text and "Appointment Setter" not in r.text and "Business Development Executive" not in r.text,
-   "Sales Intern, Appointment Setter and Business Development Executive are hidden for now")
+   and "Appointment Setter" not in r.text and "Business Development Executive" not in r.text,
+   "Appointment Setter and Business Development Executive are hidden for now")
+ok("sales-intern" in C.open_roles() and 'href="/careers/sales-intern"' in r.text, "the Sales Intern role is open")
+ok(all(s in C.open_roles() and C.ROLES[s]["team"] == "engineering" for s in ("full-stack-engineer", "frontend-developer", "devops-engineer"))
+   and "DevOps Engineer (AWS, GCP, Azure)" in r.text, "Full Stack, Frontend and DevOps engineering roles are open")
 ok("People &amp; HR" in r.text, "HR has its own team on /careers")
-ok("3 openings" in r.text and "2 openings" in r.text, "roles with several openings say how many")
+ok("3 openings" in r.text, "roles with several openings say how many")
+# the QA post split in two: one open, one hired for
+ok(C.ROLES["software-qa"]["openings"] == 1 and C.filled_roles() == ["software-qa-nov-2026"]
+   and "software-qa-nov-2026" not in C.open_roles(), "Software QA is two posts: one open, one filled")
+ok('id="filled"' in r.text and 'href="/careers/software-qa-nov-2026"' in r.text and "Posted Nov 27, 2026" in r.text
+   and r.text.index('id="filled"') > r.text.index('id="roles"'), "/careers lists the filled QA post under Recently filled, posted Nov 27, 2026")
+f = client.get("/careers/software-qa-nov-2026")
+fjobs = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', f.text, re.S))
+         for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]
+ok(f.status_code == 200 and "This role has been filled" in f.text and "Nov 27, 2026" in f.text and 'enctype="multipart/form-data"' not in f.text
+   and 'href="#apply"' not in f.text and not fjobs and "noindex" in f.text,
+   "the filled post's page says it's filled, has no form, no JobPosting and isn't indexed")
+ok(send("software-qa-nov-2026", form(email="late@example.com")).status_code == 404, "nobody can apply for a filled role")
+ok(all("All open roles" not in client.get(f"/careers/{s}").text for s in ("software-qa", "software-qa-nov-2026", "hr")),
+   "role pages have no All open roles button")
 ok(all(f'href="/careers/{s}"' in r.text for s in C.open_roles()), "each role links to its own page")
 remote = [s for s in C.open_roles() if C.ROLES[s].get("remote")]
-ok(remote == ["telephony-engineer", "software-qa"] and "Johar Town, Lahore" in r.text and "in the US" not in r.text,
-   "only the two engineering roles are remote; the rest are on-site in Lahore")
+ok(remote == ["telephony-engineer", "full-stack-engineer", "frontend-developer", "devops-engineer", "software-qa"]
+   and "Johar Town, Lahore" in r.text and "in the US" not in r.text,
+   "only the engineering and software QA roles are remote; the rest are on-site in Lahore")
 q = client.get("/careers/call-qa").text
 qld = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', q, re.S))
        for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]

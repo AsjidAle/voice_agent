@@ -127,6 +127,8 @@ CSS = """<style>
 .jr-meta{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .jr-meta span{font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
 .jr-meta .hi{border-color:rgba(74,222,128,.4);color:#86efac;background:rgba(74,222,128,.06)}
+.jr.filled .jr-main b{color:var(--ink2)}.jr-meta .done{border-color:rgba(148,163,184,.35);color:var(--mut);background:rgba(148,163,184,.06)}
+.filled-note{margin:22px 0 0;padding:14px 18px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,184,.06);color:var(--ink2);font-size:15px;line-height:1.55}.filled-note b{color:#fff}
 .jr-go{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);color:var(--ink2);
  transition:background .15s,color .15s,border-color .15s,transform .15s}
 .jr:hover .jr-go{background:#2563eb;border-color:#2563eb;color:#fff;transform:translateX(2px)}
@@ -259,6 +261,10 @@ HOW = [("Apply", "Send the form with your CV. It takes about five minutes."),
        ("Offer", "The pay, the hours and the start date, in writing.")]
 
 
+def _day(d):
+    return f"{d.strftime('%b')} {d.day}, {d.year}"
+
+
 def _openings(r):
     n = r.get("openings")
     return f"{n} openings" if n and n > 1 else None
@@ -305,6 +311,17 @@ def careers_index():
         f'<span>{len(ss)} {"role" if len(ss) == 1 else "roles"}</span>{f"<p>{e(TEAM_LINE[t])}</p>" if t in TEAM_LINE else ""}</div>'
         f'<div class="jlist">{"".join(row(x) for x in ss)}</div></section>' for t, label, ss in teams)
     roles = groups or "<p>We don't have open roles right now. Check back soon.</p>"
+
+    def filled_row(s):
+        r = C.ROLES[s]
+        meta = (f'<span class="done">Filled</span><span>Posted {e(_day(C.posted(r)))}</span>'
+                f'<span>{e(C.TEAMS[r["team"]])}</span>')
+        return (f'<a class="jr filled" href="/careers/{s}"><span class="jr-main"><b>{e(r["title"])}</b><span>{e(r["summary"])}</span></span>'
+                f'<span class="jr-meta">{meta}</span><span class="jr-go" aria-hidden="true">{_ic("arrow", 16)}</span></a>')
+    filled = C.filled_roles()
+    filled_html = (f'<section class="blk" id="filled"><div class="cw"><div class="sh"><div><h2>Recently filled</h2>'
+                   f'<p>Roles we\'ve hired for. They\'re no longer taking applications.</p></div></div>'
+                   f'<div class="jlist">{"".join(filled_row(x) for x in filled)}</div></div></section>') if filled else ""
     stats = [(str(len(slugs)), "open roles"), (str(len(teams)), "teams hiring"), (C.OFFICE["city"], f"office in {C.OFFICE['area']}"), ("1 week", "to hear back")]
     why = "".join(f'<div class="wc"><span class="ibox">{_ic(i, 19)}</span><b>{e(t)}</b><p>{e(d)}</p></div>' for i, t, d in WHY)
     body = f"""{CSS}
@@ -322,6 +339,7 @@ hiring people who like to own their work.</p>
 <div class="sh"><div><h2>Open roles</h2><p>On-site at our office in Johar Town, Lahore; engineering roles are remote. Pick a role to see the details and apply.</p></div></div>
 <div class="roles-grid"><nav class="tnav" aria-label="Teams"><div class="in">{tnav}</div></nav><div class="tlist">{roles}</div></div>
 </div></section>
+{filled_html}
 <section class="blk"><div class="cw">
 <div class="sh"><div><h2>Why work here</h2></div></div>
 <div class="why">{why}</div>
@@ -336,9 +354,9 @@ hiring people who like to own their work.</p>
 </div></section>
 {SCRIPT}"""
     return layout("/careers", f"Careers at {v['brand']}: open roles",
-                  f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, sales "
-                  "telephony engineering, software QA, call quality, business development and HR. On-site in Lahore, Pakistan; "
-                  "engineering roles remote.",
+                  f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, a sales "
+                  "internship, full stack, frontend, DevOps and telephony engineering, software QA, call quality and HR. "
+                  "On-site in Lahore, Pakistan; engineering roles remote.",
                   "Careers", f"Work at {v['brand']}", None, body, [("Home", "/"), ("Careers", "/careers")], updated=C.UPDATED,
                   plain=True, home_nav=True)
 
@@ -423,7 +441,7 @@ def _job_ld(slug, r, v):
         if r.get(key):
             desc += f"<p><strong>{head}</strong></p><ul>{''.join(f'<li>{e(x)}</li>' for x in r[key])}</ul>"
     ld = {"@context": "https://schema.org", "@type": "JobPosting", "title": r["title"], "description": desc,
-          "datePosted": C.UPDATED.isoformat(), "validThrough": (C.UPDATED + timedelta(days=120)).isoformat() + "T23:59",
+          "datePosted": C.posted(r).isoformat(), "validThrough": (C.posted(r) + timedelta(days=120)).isoformat() + "T23:59",
           "employmentType": C.TYPES.get(r["type"], "FULL_TIME"),
           "hiringOrganization": {"@type": "Organization", "name": v["brand"], "sameAs": v["site"],
                                  "logo": f"{v['app']}/site/reyoz-mark-512.png"},
@@ -443,19 +461,19 @@ def _job_ld(slug, r, v):
 
 def _role_page(slug, vals=None, error=None, status=200):
     r = C.ROLES.get(slug)
-    if not r or not r.get("open", True):
+    if not r or not (r.get("open", True) or r.get("filled")):
         raise HTTPException(404, "Not found")
+    filled = not r.get("open", True)          # hired for: the page stays, without the form or the job listing
     v = _v()
 
     def card(icon, title, inner):
         return f'<section class="card"><h2><span class="ibox">{_ic(icon, 17)}</span>{e(title)}</h2>{inner}</section>'
 
     ul = lambda xs, cls="ck": f'<ul class="{cls}">' + "".join(f"<li>{e(x)}</li>" for x in xs) + "</ul>"   # noqa: E731
-    d = C.UPDATED
     facts = "".join(f"<div><span>{e(k)}</span><b>{e(val)}</b></div>" for k, val in
                     [("Team", C.TEAMS[r["team"]]), ("Type", r["type"]), ("Location", C.where(r, long=True))]
-                    + ([("Openings", str(r["openings"]))] if r.get("openings") else [])
-                    + [("Posted", f"{d.strftime('%b')} {d.day}, {d.year}")])
+                    + ([("Status", "Filled")] if filled else [("Openings", str(r["openings"]))] if r.get("openings") else [])
+                    + [("Posted", _day(C.posted(r)))])
     others = [s for s in C.open_roles() if s != slug][:5]
     others_html = "".join(f'<a href="/careers/{s}">{e(C.ROLES[s]["title"])}<small>{e(C.TEAMS[C.ROLES[s]["team"]])}</small></a>' for s in others)
     main = "".join([
@@ -463,11 +481,16 @@ def _role_page(slug, vals=None, error=None, status=200):
         card("list", "What you'll do", ul(r["do"], "ck blue")) if r.get("do") else "",
         card("check", "What you need", ul(r["need"])) if r.get("need") else "",
         card("star", "Nice to have", ul(r["nice"], "ck blue")) if r.get("nice") else "",
-        card("steps", "How we hire", '<ol class="steps">' + "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in HOW) + "</ol>"),
-        _form(slug, r, vals, error)])
-    side = (f'<div class="cta-side"><b>Interested?</b><p>Applying takes about five minutes. Have your CV ready as a PDF or Word file.</p>'
-            f'<a class="btn primary" href="#apply">Apply now</a></div>'
-            + (f'<nav class="others" aria-label="Other open roles"><h3>Other open roles</h3>{others_html}</nav>' if others else ""))
+        "" if filled else card("steps", "How we hire", '<ol class="steps">' + "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in HOW) + "</ol>"),
+        "" if filled else _form(slug, r, vals, error)])
+    side = ('<div class="cta-side"><b>This role is filled</b><p>We\'ve hired for it and aren\'t taking applications. '
+            'See the other open roles below.</p></div>' if filled else
+            f'<div class="cta-side"><b>Interested?</b><p>Applying takes about five minutes. Have your CV ready as a PDF or Word file.</p>'
+            f'<a class="btn primary" href="#apply">Apply now</a></div>')
+    if others:
+        side += f'<nav class="others" aria-label="Other open roles"><h3>Other open roles</h3>{others_html}</nav>'
+    acts = ('<p class="filled-note"><b>This role has been filled.</b> We\'re no longer taking applications for it.</p>' if filled
+            else '<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a></div>')
     body = f"""{CSS}
 <section class="cr-hero"><div class="cw">
 {_crumbs([("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")])}
@@ -475,8 +498,7 @@ def _role_page(slug, vals=None, error=None, status=200):
 <h1>{e(r["title"])}</h1>
 <p class="lede">{e(r["summary"])}</p>
 {_chips(r)}
-<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a>
-<a class="btn ghost" href="/careers">{_ic("back", 15)} All open roles</a></div>
+{acts}
 </div>
 <div class="facts">{facts}</div></div>
 </div></section>
@@ -485,10 +507,11 @@ def _role_page(slug, vals=None, error=None, status=200):
 {SCRIPT}"""
     # a form sent back with a mistake (422) is noindex: the role's own address is the one that's indexed
     return layout(f"/careers/{slug}", f"{r['title']} ({C.where(r)}) | Careers at {v['brand']}",
-                  f"{r['summary']} {r['type']}, {C.where(r, long=True).lower()}. Apply online at {v['brand']}.",
+                  f"{r['summary']} {r['type']}, {C.where(r, long=True).lower()}. "
+                  + ("This role has been filled." if filled else f"Apply online at {v['brand']}."),
                   f"Careers · {C.TEAMS[r['team']]}", r["title"], None, body,
-                  [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")], [_job_ld(slug, r, v)],
-                  updated=C.UPDATED, status=status, plain=True, home_nav=True)
+                  [("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")], [] if filled else [_job_ld(slug, r, v)],
+                  updated=C.UPDATED, status=status, plain=True, home_nav=True, **({"index": False} if filled else {}))
 
 
 @router.get("/careers/{slug}", response_class=HTMLResponse, include_in_schema=False)

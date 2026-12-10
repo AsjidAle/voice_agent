@@ -8,8 +8,10 @@
                        bucket is set up, or the upload fails, is it kept in the database ("data"); move_cvs_to_storage
                        moves those to the bucket once it works.
 
-Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER); to close one, set "open": False. The words
-are US English, for the people the calling and sales roles talk to."""
+Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER); to close one, set "open": False. A role we
+hired for is "open": False and "filled": True: /careers lists it under "Recently filled" and its page stays up, without
+the form or a job listing for Google. "posted" is the day a role went up (POSTED when it has none). The words are US
+English, for the people the calling and sales roles talk to."""
 import logging
 import re
 import secrets
@@ -25,7 +27,8 @@ log = logging.getLogger(__name__)
 applications = db.db.applications
 application_files = db.db.application_files
 
-UPDATED = date(2026, 12, 7)
+UPDATED = date(2026, 12, 11)
+POSTED = date(2026, 12, 7)        # a role's posted date when it doesn't give its own
 MAX_CV = 5 * 1024 * 1024
 STATUSES = ("new", "shortlisted", "interview", "offer", "hired", "rejected")
 STATUS_LABEL = {"new": "New", "shortlisted": "Shortlisted", "interview": "Interview", "offer": "Offer",
@@ -143,8 +146,96 @@ ROLES = {
                  "through the work, the team and how we build in the interview.",
         "question": "Tell us about the telephony or voice work you're proudest of: what it did and the hardest problem you solved.",
     },
+    "full-stack-engineer": {
+        "title": "Full Stack Engineer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "posted": date(2026, 12, 11),
+        "summary": "Build features end to end, from the database to the dashboard: leads, bookings, billing and the tools business owners rely on.",
+        "about": "Reyoz turns phone calls and website chats into leads and bookings for business owners. You build features across "
+                 "the whole product: the API, the data, the background jobs and the screens owners use every day. You ship small "
+                 "changes often, test them properly and look after them once they're live.",
+        "do": ["Design and build features end to end, from the API and data to the screens",
+               "Connect the product to outside services: calendars, payments, email and the like",
+               "Write automated tests for what you build and keep every release safe",
+               "Find and fix bugs and slow spots in production",
+               "Review code and help keep the codebase simple"],
+        "need": ["4+ years building web applications end to end, in production",
+                 "Strong Python or another backend language, and solid JavaScript",
+                 "Experience with databases (document or SQL) and designing data that stays fast as it grows",
+                 "Worked with third-party APIs, webhooks and OAuth sign-in",
+                 "Good written English: we work remotely and write things down"],
+        "nice": ["Built a SaaS product with subscription billing",
+                 "Shipped features that use AI or large language models",
+                 "Owned features from idea to release in a small team"],
+        "question": "Tell us about a feature you built end to end: what it did, how you built it, and what you'd do differently.",
+    },
+    "frontend-developer": {
+        "title": "Frontend Developer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "posted": date(2026, 12, 11),
+        "summary": "Build the screens business owners use every day: the Reyoz dashboard, the chat widget on their websites and our own site.",
+        "about": "Business owners set up Reyoz, read their leads and listen to their calls in our dashboard, and their customers "
+                 "talk to it through a chat and voice widget on the owner's own website. You build and improve those screens so "
+                 "they're fast, clear and work on any phone or browser.",
+        "do": ["Build new dashboard features with the rest of the engineering team, from design to release",
+               "Keep the website widget small, fast and reliable on any customer's site",
+               "Make every page responsive and accessible: keyboard, screen readers, contrast",
+               "Improve page speed and Core Web Vitals on our website",
+               "Write tests for your work and fix the bugs QA finds"],
+        "need": ["3+ years building web front ends in production",
+                 "Strong JavaScript, HTML and CSS, including without a framework",
+                 "Layouts that work on phone browsers as well as desktop",
+                 "Accessibility basics you apply without being asked",
+                 "Good written English: we work remotely and write things down"],
+        "nice": ["Built an embeddable widget or a script that runs on other people's websites",
+                 "Worked with audio or real-time features in the browser",
+                 "Designed screens yourself, or worked closely with a designer"],
+        "question": "Show us something you built on the front end (a link if you can): what was hard about it, and what would you change?",
+    },
+    "devops-engineer": {
+        "title": "DevOps Engineer (AWS, GCP, Azure)", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "posted": date(2026, 12, 11),
+        "summary": "Keep Reyoz fast, secure and always on: deploys, monitoring, backups and the cloud setup behind a product that answers calls day and night.",
+        "about": "Our AI receptionist answers real calls at any hour, so downtime means a business misses a customer. You own how "
+                 "we run: how we deploy, how we watch it, how it copes when many calls come in at once, and how we recover when "
+                 "something breaks. You'll work across AWS, Google Cloud and Azure.",
+        "do": ["Run and improve our build and deploy pipeline, so every release is tested and easy to roll back",
+               "Set up monitoring, logs and alerts that tell us about a problem before a customer does",
+               "Manage cloud infrastructure as code",
+               "Keep servers, secrets and access secure and up to date",
+               "Own backups, and test that they restore",
+               "Respond to incidents, and write up what happened and what we changed"],
+        "need": ["3+ years in DevOps, site reliability or infrastructure work",
+                 "Hands-on experience with AWS, Google Cloud (GCP) and Azure",
+                 "Linux, Docker and networking: DNS, TLS, load balancers",
+                 "Infrastructure as code (Terraform or similar) and CI/CD (GitHub Actions or similar)",
+                 "Good written English: we work remotely and write things down"],
+        "nice": ["An AWS, Google Cloud or Azure certification",
+                 "Ran real-time or audio systems where a slow second matters",
+                 "Kubernetes, and running databases: replication, backups and upgrades"],
+        "question": "Tell us about an outage or incident you handled: what broke, how you found it, and what you changed afterwards.",
+    },
     "software-qa": {
-        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 2, "remote": True,
+        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 1, "remote": True,
+        "summary": "Test every release of the dashboard, website chat and phone features before our customers see it.",
+        "about": "Every change to Reyoz reaches business owners and their customers. You test it first: the owner's dashboard, "
+                 "the chat and voice widget on websites, sign-up and billing, and calls to the AI receptionist. You write "
+                 "clear bug reports, build automated checks, and tell us when a release isn't ready.",
+        "do": ["Write test plans for new features and run them before each release",
+               "Test on desktop and phone browsers (Chrome, Safari, Firefox) and on real phone calls",
+               "Write automated end-to-end tests (Playwright or similar) and API checks",
+               "Report bugs with exact steps, screenshots or recordings, and what you expected",
+               "Re-test fixes and run regression checks on every release"],
+        "need": ["2+ years in software QA for web applications",
+                 "Experience writing automated tests (Playwright, Cypress, Selenium or Python test scripts)",
+                 "Comfortable testing APIs (Postman or similar) and reading logs",
+                 "Careful and curious: you find the bug in the case nobody thought of",
+                 "Good written English"],
+        "nice": ["Tested SaaS products, payments or subscription billing",
+                 "Tested voice, chat or AI features"],
+        "question": "Describe the best bug you've found: how you found it and why it mattered.",
+    },
+    "software-qa-nov-2026": {   # the first of the two QA posts: hired
+        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 1, "remote": True,
+        "open": False, "filled": True, "posted": date(2026, 11, 27),
         "summary": "Test every release of the dashboard, website chat and phone features before our customers see it.",
         "about": "Every change to Reyoz reaches business owners and their customers. You test it first: the owner's dashboard, "
                  "the chat and voice widget on websites, sign-up and billing, and calls to the AI receptionist. You write "
@@ -204,7 +295,7 @@ ROLES = {
         "question": "Tell us about a partnership or deal you brought in from nothing: who, how, and what came of it.",
     },
     "sales-intern": {
-        "title": "Sales Intern", "team": "sales", "type": "Internship", "openings": 3, "open": False,   # to open soon
+        "title": "Sales Intern", "team": "sales", "type": "Internship", "openings": 3, "posted": date(2026, 12, 11),
         "summary": "Learn B2B sales from the inside: research leads, make calls with our team, and help book demos with roofing companies.",
         "about": "A hands-on start in sales. You join our calling team and learn how we find roofing and home-service "
                  "businesses, talk to their owners and book demos. You start with research and listening in on calls, and "
@@ -250,7 +341,8 @@ ROLES = {
 }
 # roles merged or renamed: their old addresses go to the role that replaced them
 MOVED = {"senior-hr": "hr", "junior-hr": "hr"}
-ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "sales-intern", "telephony-engineer", "software-qa",
+ROLE_ORDER = ["sales-lead", "closer", "appointment-setter", "calling-agent", "sales-intern", "telephony-engineer",
+              "full-stack-engineer", "frontend-developer", "devops-engineer", "software-qa", "software-qa-nov-2026",
               "call-qa", "business-developer", "hr"]
 
 
@@ -260,6 +352,14 @@ class ApplyError(ValueError):
 
 def open_roles():
     return [s for s in ROLE_ORDER if ROLES[s].get("open", True)]
+
+
+def filled_roles():
+    return [s for s in ROLE_ORDER if ROLES[s].get("filled")]
+
+
+def posted(r):
+    return r.get("posted") or POSTED
 
 
 def ensure_indexes():
