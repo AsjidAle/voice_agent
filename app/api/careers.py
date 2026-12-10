@@ -128,7 +128,6 @@ CSS = """<style>
 .jr-meta span{font-size:13px;font-weight:600;padding:4px 11px;border-radius:999px;border:1px solid var(--line2);color:var(--ink2);white-space:nowrap}
 .jr-meta .hi{border-color:rgba(74,222,128,.4);color:#86efac;background:rgba(74,222,128,.06)}
 .jr.filled .jr-main b{color:var(--ink2)}.jr-meta .done{border-color:rgba(148,163,184,.35);color:var(--mut);background:rgba(148,163,184,.06)}
-.filled-note{margin:22px 0 0;padding:14px 18px;border-radius:14px;border:1px solid var(--line2);background:rgba(148,163,184,.06);color:var(--ink2);font-size:15px;line-height:1.55}.filled-note b{color:#fff}
 .jr-go{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);color:var(--ink2);
  transition:background .15s,color .15s,border-color .15s,transform .15s}
 .jr:hover .jr-go{background:#2563eb;border-color:#2563eb;color:#fff;transform:translateX(2px)}
@@ -490,8 +489,7 @@ def _role_page(slug, vals=None, error=None, status=200):
             f'<a class="btn primary" href="#apply">Apply now</a></div>')
     if others:
         side += f'<nav class="others" aria-label="Other open roles"><h3>Other open roles</h3>{others_html}</nav>'
-    acts = ('<p class="filled-note"><b>This role has been filled.</b> We\'re no longer taking applications for it.</p>' if filled
-            else '<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a></div>')
+    acts = "" if filled else '<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a></div>'
     body = f"""{CSS}
 <section class="cr-hero"><div class="cw">
 {_crumbs([("Home", "/"), ("Careers", "/careers"), (r["title"], f"/careers/{slug}")])}

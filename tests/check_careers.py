@@ -74,7 +74,7 @@ ok(C.ROLES["software-qa-nov-2026"]["need"][0].startswith("8+ years") and C.ROLES
 f = client.get("/careers/software-qa-nov-2026")
 fjobs = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', f.text, re.S))
          for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]
-ok(f.status_code == 200 and "This role has been filled" in f.text and "Nov 27, 2026" in f.text and 'enctype="multipart/form-data"' not in f.text
+ok(f.status_code == 200 and "This role is filled" in f.text and "no longer taking applications for it" not in f.text and "Nov 27, 2026" in f.text and 'enctype="multipart/form-data"' not in f.text
    and 'href="#apply"' not in f.text and not fjobs and "noindex" in f.text,
    "the filled post's page says it's filled, has no form, no JobPosting and isn't indexed")
 ok(send("software-qa-nov-2026", form(email="late@example.com")).status_code == 404, "nobody can apply for a filled role")
