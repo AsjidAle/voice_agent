@@ -62,13 +62,20 @@ ok(all(s in C.open_roles() and C.ROLES[s]["team"] == "engineering" for s in ("fu
 ok("People &amp; HR" in r.text, "HR has its own team on /careers")
 ok("3 openings" in r.text, "roles with several openings say how many")
 # the QA post split in two: one open, one hired for
-ok(C.ROLES["software-qa"]["openings"] == 1 and C.filled_roles() == ["software-qa-nov-2026"]
+ok(C.ROLES["software-qa"]["openings"] == 1 and C.filled_roles() == ["sales-lead", "software-qa-nov-2026"]
    and "software-qa-nov-2026" not in C.open_roles(), "Software QA is two posts: one open, one filled")
 qsec = r.text[r.text.index('id="team-quality"'):]
 qsec = qsec[:qsec.index("</section>")]
-ok('id="filled"' not in r.text and 'class="jr filled" href="/careers/software-qa-nov-2026"' in qsec and "Posted Nov 27, 2026" in qsec
+ok('id="filled"' not in r.text and 'class="jr filled" href="/careers/software-qa-nov-2026"' in qsec and "Posted" not in qsec
+   and '<span>Full-time</span><span>Remote</span><span class="done">Filled</span>' in qsec
    and qsec.index('href="/careers/software-qa"') < qsec.index("software-qa-nov-2026") and "2 roles, 1 filled" in qsec,
-   "/careers lists the filled QA post in the Quality team, after the open roles, marked Filled and posted Nov 27, 2026")
+   "/careers lists the filled QA post in the Quality team, after the open roles, with its tags and Filled (no posted date)")
+ssec = r.text[r.text.index('id="team-sales"'):]
+ssec = ssec[:ssec.index("</section>")]
+ok('class="jr filled" href="/careers/sales-lead"' in ssec and ssec.index('href="/careers/closer"') < ssec.index("/careers/sales-lead")
+   and '<span>Full-time</span><span>On-site, Lahore</span><span class="done">Filled</span>' in ssec and "sales-lead" not in C.open_roles()
+   and send("sales-lead", form(email="lead-late@example.com")).status_code == 404,
+   "the Sales Lead role is filled: listed after the open sales roles, with its tags and Filled, and closed to applications")
 ok(C.ROLES["software-qa-nov-2026"]["need"][0].startswith("8+ years") and C.ROLES["software-qa"]["need"][0].startswith("2+ years"),
    "the filled QA post asked for 8+ years; the open one asks for 2+")
 f = client.get("/careers/software-qa-nov-2026")

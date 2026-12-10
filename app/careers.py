@@ -58,7 +58,7 @@ def where(r, long=False):
 
 ROLES = {
     "sales-lead": {
-        "title": "Sales Lead", "team": "sales", "type": "Full-time", "openings": 1,
+        "title": "Sales Lead", "team": "sales", "type": "Full-time", "openings": 1, "open": False, "filled": True,
         "summary": "Lead our calling team: set the targets, coach the calling agents, own the pipeline, and close the bigger accounts yourself.",
         "about": "Reyoz sells an AI receptionist to roofers and other home-service businesses in the US. You run the team that "
                  "finds them and books the demos: calling agents and a closer. You set daily targets, "

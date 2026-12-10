@@ -310,7 +310,7 @@ def careers_index():
 
     def filled_row(s):
         r = C.ROLES[s]
-        meta = f'<span class="done">Filled</span><span>Posted {e(_day(C.posted(r)))}</span>'
+        meta = f'<span>{e(r["type"])}</span><span>{e(C.where(r))}</span><span class="done">Filled</span>'
         return (f'<a class="jr filled" href="/careers/{s}"><span class="jr-main"><b>{e(r["title"])}</b><span>{e(r["summary"])}</span></span>'
                 f'<span class="jr-meta">{meta}</span><span class="jr-go" aria-hidden="true">{_ic("arrow", 16)}</span></a>')
 
