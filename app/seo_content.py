@@ -17,6 +17,8 @@ NEW2 = date(2026, 12, 8)    # buyer questions, plumbers, HVAC, electricians, den
 NEW3 = date(2026, 12, 8)    # roofing: ice dams, starting out, maintenance plans, home sales, flat roofs, solar, chimneys, permits
 NEW4 = date(2026, 12, 9)    # search-console keyword targeting: electricians, plumbers, salons, roofers, comparisons, AI receptionist guide
 NEW5 = date(2026, 12, 10)   # roofing buyer questions that support the roofer page: cost, example calls, worth it, switching
+NEW6 = date(2026, 12, 11)   # about Reyoz itself: what it is, how it works, pricing, who it's for, privacy
+NEW7 = date(2026, 12, 11)   # 30 supporting articles for "AI receptionist": setup, buying, trades and home services
 
 # when the home page and index pages last changed (sitemap lastmod)
 HOME_UPDATED = NEW4
@@ -74,7 +76,7 @@ INDUSTRIES = {
 <h2>Voicemail, a live answering service or {brand}</h2>
 <table class="cmp"><thead><tr><th></th><th>Voicemail</th><th>Live answering service</th><th>{brand}</th></tr></thead><tbody>
 <tr><td>A call at 2 a.m.</td><td>A message, if they leave one</td><td>Answered, sometimes at a higher rate</td><td>Answered</td></tr>
-<tr><td>Ten callers after a storm</td><td>The mailbox fills up</td><td>Callers may queue</td><td>Every caller answered at once</td></tr>
+<tr><td>Ten callers after a storm</td><td>The mailbox fills up</td><td>Callers may queue</td><td>Up to three calls at once as standard; others can leave a voicemail</td></tr>
 <tr><td>"Roughly what does it cost?"</td><td>No answer</td><td>Usually a message for you</td><td>Answered from your price ranges</td></tr>
 <tr><td>Booking the inspection</td><td>No</td><td>Varies by service</td><td>Booked into your calendar</td></tr>
 <tr><td>Website chat</td><td>No</td><td>Usually a separate product</td><td>The same assistant</td></tr>
@@ -217,7 +219,7 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                  "first. Beyond that it only says what you approve."),
                 ("Can it book annual services?", "Yes, into your calendar's free slots, or it takes the details for your team to "
                  "confirm."),
-                ("Can it handle a seasonal rush?", "Yes. It answers every caller and chat at the same time, so nobody waits on hold."),
+                ("Can it handle a seasonal rush?", "Yes. It takes up to three calls at once as standard and answers website chats side by side, so far fewer callers reach a busy line."),
                 ("Does it sound robotic on the phone?", "It uses a natural voice you choose, keeps answers short and passes callers to "
                  "a person whenever they ask.")],
     },
@@ -308,7 +310,7 @@ COMPARE = {
                 "pick-up speed, price quoting and appointment booking—and the right choice depends on what your callers actually need.",
         "related": ["compare/ai-receptionist-vs-virtual-receptionist", "compare/ai-receptionist-vs-hiring-a-receptionist",
                     "blog/what-is-an-ai-receptionist", "blog/roofing-answering-service-vs-ai-receptionist"],
-        "rows": [("Pick-up speed & busy times", "First ring, 24/7; handles multiple calls and unlimited chats at once", "Shared operators; callers wait on hold during storm surges or seasonal rushes"),
+        "rows": [("Pick-up speed & busy times", "First ring, 24/7; up to three calls at once as standard, and chats side by side", "Shared operators; callers wait on hold during storm surges or seasonal rushes"),
                  ("What it knows", "Your prices, service areas, hours and approved answers from your website", "A static greeting script; detailed questions go to a message"),
                  ("Bookings", "Books open slots into Google Calendar or takes structured details", "Usually writes a callback message for your office to schedule later"),
                  ("Emergencies", "Triages urgent issues and transfers to your on-call phone with whisper", "Follows escalation notes; often adds extra transfer/dispatch fees"),
@@ -341,7 +343,7 @@ answers, it honestly offers a team callback and logs the question in your dashbo
 <h2>Handling evening calls, emergency dispatch and sudden spikes</h2>
 <p>When a hailstorm hits or pipes freeze overnight, twenty customers can try calling in the same fifteen minutes. A call center with
 shared agents puts callers on hold—and a homeowner with water dripping through a ceiling doesn't wait on hold. An AI call
-receptionist picks up every caller simultaneously on the first ring, filters out routine quotes from genuine emergencies, gives
+receptionist picks up on the first ring, takes several calls at once (up to three as standard), filters out routine quotes from genuine emergencies, gives
 your approved safety advice, and transfers active leaks or power losses straight to your on-call phone with whisper screening.</p>
 <h2>When a human answering service is still the better fit</h2>
 <ul><li>Calls routinely involve long, emotional or legally sensitive intake (such as medical triage or complex legal disputes).</li>
@@ -448,7 +450,7 @@ and {brand} hands those over with the customer's details already taken.</p>
             ("Can {brand} work alongside an existing office manager or receptionist?",
              "Yes. Many businesses set up call forwarding so their office team picks up first during business hours, and {brand} catches overflow, lunch breaks, evenings and weekends."),
             ("What if two or three customers call at the exact same time?",
-             "Unlike a single front-desk phone line, {brand} answers multiple calls and unlimited website chats at once without putting callers on hold."),
+             "Unlike a single front-desk phone line, {brand} takes up to three calls at once as standard and answers website chats side by side. A caller who can't get through can leave a voicemail."),
             ("How long does onboarding take compared to hiring?",
              "About ten minutes: paste your website URL, review the draft profile and prices, and go live when you're ready."),
         ],
@@ -820,7 +822,7 @@ and emails you each lead, so the visitor who would have left becomes a job on yo
                     "compare/ai-receptionist-vs-answering-service"],
         "body": """
 <p class="lead">An <strong>AI receptionist</strong> (also called an <strong>artificial intelligence receptionist</strong>,
-<strong>AI phone receptionist</strong>, <strong>AI call receptionist</strong>, or <strong>AI virtual receptionist</strong>) is
+<strong>AI phone receptionist</strong>, <strong>AI call receptionist</strong>, <strong>AI-powered receptionist</strong>, or <strong>AI virtual receptionist</strong>) is
 software that answers your business's phone calls and website chats for you. It talks to callers in plain English, answers
 questions from your approved prices and policies, takes their details and books appointments—24 hours a day, with no hold music.</p>
 <h2>What an AI receptionist does</h2>
@@ -875,6 +877,14 @@ busy. People are still better at greeting walk-ins, calming an upset customer an
 <p>It's worth it if you miss calls or chats that would have become paid work. Count your missed calls for a week and multiply by how
 often a caller books and what a typical job is worth. We walk through that sum in
 <a href="/blog/ai-receptionist-cost">how much an AI receptionist costs</a>.</p>
+<h2>Related terms, explained</h2>
+<ul><li><a href="/blog/what-is-an-ai-answering-service">What is an AI answering service?</a></li>
+<li><a href="/blog/what-is-an-ai-voice-agent">What is an AI voice agent?</a></li>
+<li><a href="/blog/ai-virtual-assistant-for-small-business">AI virtual assistants for small business</a></li>
+<li><a href="/blog/ai-appointment-booking">How AI appointment booking works</a></li>
+<li><a href="/blog/ai-lead-capture">AI lead capture</a></li>
+<li><a href="/blog/ai-receptionist-features">AI receptionist features explained</a></li>
+<li><a href="/blog/ai-receptionist-glossary">AI receptionist glossary</a></li></ul>
 """,
         "faq": [
             ("Is an AI phone receptionist the same as an artificial intelligence receptionist or AI virtual receptionist?",
@@ -1253,7 +1263,7 @@ href="/blog/roofing-insurance-claim-conversations">talking to homeowners about i
 <p>The full plan: <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofing companies</a>, and
 <a href="/blog/local-roofers-vs-storm-chasers">how local roofers win against storm chasers</a>. When hail hits:
 <a href="/blog/hail-damage-roof-calls">handling the flood of hail damage calls</a>.</p>
-<p>An AI receptionist answers every caller at the same time, takes the details, and puts the urgent ones through to you, so a
+<p>An AI receptionist answers several callers at once, takes the details, and puts the urgent ones through to you, so a
 storm night fills your calendar instead of your voicemail.</p>
 <h2>6. Follow up every quote</h2>
 <p>Many roofing quotes go unanswered simply because nobody followed up. A short, friendly follow-up wins jobs you'd otherwise lose:
@@ -1403,7 +1413,7 @@ the same way:</p>
 simple checks they can do meanwhile: thermostat settings, the breaker, the furnace filter, and whether the outdoor unit is iced up or blocked.</p>
 <h2>Answer every caller</h2>
 <p>In a rush, the phone is the bottleneck. One person can take one call at a time; the rest go unanswered and try your competitor. An AI
-receptionist answers every caller at the same time, asks your triage questions, takes the address and the error code, books
+receptionist answers several callers at once, asks your triage questions, takes the address and the error code, books
 servicing into free slots and puts genuine emergencies through to your on-call technician.</p>
 <h2>Cover nights and weekends</h2>
 <p>Breakdowns don't wait for Monday. Decide what's handled after hours and by whom, and make sure routine calls are answered and
@@ -1426,7 +1436,7 @@ your website and in your assistant's answers before next season.</p>
 <p class="lead">Most answering services are built for doctors' offices and law firms. A roofing company's calls are different:
 they spike after storms, some are genuine emergencies, and the caller wants to know if you cover their area and roughly what it
 costs before they'll book. Here's what to check before you pay anyone to answer your phone.</p>
-<h2>1. It answers every call, at any hour, at the same time</h2>
+<h2>1. It answers at any hour, including several calls at once</h2>
 <p>After a hailstorm or high winds, dozens of homeowners call in the same evening. A service with a handful of agents puts callers in
 a queue, and a homeowner with water coming in won't wait. Ask what happens to the tenth caller in the same five minutes, and what
 nights, weekends and holidays cost.</p>
@@ -1453,7 +1463,7 @@ inspections directly, or at least offer the caller a time window your team confi
 <p>Per-minute pricing looks cheap in a quiet month and painful after a storm, which is exactly when you need it. A flat monthly price
 is easier to plan around. See <a href="/blog/ai-receptionist-cost">what an AI receptionist costs</a>.</p>
 <h2>Human answering service or AI receptionist?</h2>
-<p>A human service brings judgment on unusual calls. An AI receptionist answers every caller at once, day and night, from your own
+<p>A human service brings judgment on unusual calls. An AI receptionist answers several callers at once, day and night, from your own
 prices and service area, for a fixed price. Many roofing companies find that most of their calls are the same few questions, which
 is where AI does well. We compare them honestly in <a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs
 answering service</a>.</p>
@@ -1543,7 +1553,7 @@ href="/blog/follow-up-roofing-estimates">how to follow up on roofing estimates</
 <li><strong>Ask every finished customer for a review</strong>, while the work is fresh.</li>
 <li><strong>Look back</strong>: how many calls came in, how many were missed, how long people waited. Fix the biggest gap before
 the next storm.</li></ul>
-<p>{brand} answers every caller at the same time, whatever the hour, takes the address and the damage, books inspections into your
+<p>{brand} answers whatever the hour, takes up to three calls at once as standard, takes the address and the damage, books inspections into your
 free slots and puts the urgent ones through to you, so a storm night fills your calendar instead of your voicemail.</p>
 """,
     },
@@ -3804,7 +3814,7 @@ such as {brand}.</p>
 <table class="cmp">
 <thead><tr><th>What happens on the call</th><th>Voicemail</th><th>Traditional call center</th><th>{brand} (AI for roofers)</th></tr></thead>
 <tbody>
-<tr><td><strong>Pick-up speed</strong></td><td>4–6 rings, then beep</td><td>Hold time during storms</td><td>First ring, multiple calls at once</td></tr>
+<tr><td><strong>Pick-up speed</strong></td><td>4–6 rings, then beep</td><td>Hold time during storms</td><td>First ring, several calls at once</td></tr>
 <tr><td><strong>Roofing price questions</strong></td><td>None</td><td>"Someone will call you back"</td><td>Quotes from your approved roofing price book</td></tr>
 <tr><td><strong>Service-area ZIP check</strong></td><td>No</td><td>Often takes out-of-area messages</td><td>Checks your towns, ZIP codes or radius live</td></tr>
 <tr><td><strong>Roof inspection booking</strong></td><td>No</td><td>Usually takes a callback note</td><td>Books open slots into Google Calendar</td></tr>
@@ -4393,7 +4403,7 @@ low-pressure steam), say so and give your price.</p>
 balanced ventilation, and, when the roof is replaced, an ice barrier membrane along the eaves, which building codes in cold
 climates usually require. Explain this on the visit, write it in the estimate, and follow up before next winter.</p>
 <h2>Answering winter calls when you can't</h2>
-<p>Snow days are when everyone calls at once. {brand} answers every caller, gives the safety advice you approve, asks your ice dam
+<p>Snow days are when everyone calls at once. {brand} answers at any hour, gives the safety advice you approve, asks your ice dam
 questions, puts water-coming-in calls through to your phone and books inspections for the rest.</p>
 """,
         "faq": [
@@ -5388,7 +5398,7 @@ into your calendar and puts active leaks and storm damage straight through to yo
                 ("What is an AI receptionist for roofing companies?",
                  "An AI receptionist answers a roofing company's phone calls and website chats automatically, 24/7. {brand} is one built for roofers: it answers questions from the company's own approved information, takes the details of every lead, books roof inspections and sends urgent leaks to the roofer's phone."),
                 ("How is {brand} different from a regular answering service for roofers?",
-                 "A traditional answering service puts operators on your phones, usually working from a script and taking messages. {brand} answers every call and chat at once, gives your actual price ranges and service area, books inspections into your calendar, and costs a fixed monthly price rather than per minute."),
+                 "A traditional answering service puts operators on your phones, usually working from a script and taking messages. {brand} answers calls and chats 24/7, several at once, gives your actual price ranges and service area, books inspections into your calendar, and costs a fixed monthly price rather than per minute."),
                 ("Does {brand} know about roofing, or is it a general chatbot?",
                  "{brand} was built for roofing companies first. It understands roofing calls such as leaks, storm and hail damage, repairs, replacements, gutters, flashing and inspections, and it treats active leaks as urgent. It answers about your business from the information you approve."),
                 ("Will homeowners know they're talking to an AI?",
@@ -5724,7 +5734,7 @@ cost per signed job for each source. It costs {price_from}.</p>
             ("How can a roofer lower cost per job without more ad spend?",
              "Answer every lead, book inspections on the first contact, reduce no-shows and follow up every estimate. Each improves how many paid leads become jobs."),
             ("Can {brand} track where my roofing leads come from?",
-             "Yes. It asks callers how they heard about you, as one of your own questions, and the answer comes with every lead. You can export leads as a CSV file."),
+             "Yes. It asks callers how they heard about you, as one of your own questions, and the answer comes with every lead, in your email and your dashboard."),
         ],
     },
     "roofing-kpis-monthly-numbers": {
@@ -6570,7 +6580,7 @@ on the first contact.</p>
             ("How do I know which roofing marketing works?",
              "Ask every lead how they found you and calculate cost per signed job by source over a few months."),
             ("Does {brand} record where leads come from?",
-             "Yes. Add 'How did you hear about us?' as one of your own questions and the answer arrives with every lead, ready to export."),
+             "Yes. Add 'How did you hear about us?' as one of your own questions and the answer arrives with every lead, in your email and your dashboard."),
         ],
     },
 
@@ -6725,7 +6735,7 @@ need to guess: you can check it with three numbers from your own business.</p>
 your own numbers with the <a href="/blog/roofing-missed-call-revenue-worksheet">missed-call revenue worksheet</a>.</p>
 <h2>What's harder to count, but real</h2>
 <ul><li>Time back: fewer calls answered from a ladder or while driving.</li>
-<li>Storm weeks: every caller answered at once, instead of a full voicemail box.</li>
+<li>Storm weeks: several callers answered at once (up to three as standard), instead of a full voicemail box.</li>
 <li>The first impression: a homeowner who gets an answer at 9 p.m. remembers who picked up.</li></ul>
 <h2>When it isn't worth it</h2>
 <p>Be honest about these before you buy:</p>
@@ -6826,7 +6836,7 @@ business number throughout: customers notice nothing except that someone always 
 <h2>What changes for you</h2>
 <table class="cmp"><thead><tr><th></th><th>Typical live service</th><th>{brand}</th></tr></thead><tbody>
 <tr><td>Price</td><td>Often per minute or per call</td><td>Flat monthly plan with an allowance</td></tr>
-<tr><td>Storm surges</td><td>Callers may queue</td><td>Every caller answered at once</td></tr>
+<tr><td>Storm surges</td><td>Callers may queue</td><td>Up to three calls at once as standard, chats side by side</td></tr>
 <tr><td>Questions</td><td>Usually a message for you</td><td>Answered from your prices and service area</td></tr>
 <tr><td>Inspections</td><td>Varies by service</td><td>Booked into free slots in your calendar</td></tr>
 <tr><td>Website chat</td><td>Usually separate</td><td>Same assistant, same answers</td></tr>
@@ -6869,7 +6879,7 @@ with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.<
 <tr><td>Website chat</td><td>The same assistant answers on your website</td><td>Is it a separate product and price?</td></tr>
 <tr><td>Lead alerts</td><td>Tells you about each new lead</td><td>By email, text or app?</td></tr></tbody></table>
 <h2>The features that matter most for a small business</h2>
-<ol><li><strong>It answers everyone, at once.</strong> The busiest hour is when calls get missed.</li>
+<ol><li><strong>It answers several people at once.</strong> The busiest hour is when calls get missed, so ask how many calls it takes together.</li>
 <li><strong>It doesn't guess.</strong> Prices and promises should come only from answers you've approved.</li>
 <li><strong>It books, not just takes messages.</strong> A booked appointment is worth more than a callback request.</li>
 <li><strong>Emergencies reach a person.</strong> Fast, by your rules.</li>
@@ -7066,7 +7076,7 @@ It's built first for <a href="/ai-receptionist-for-roofers">roofing companies</a
 take some of them off your plate today. Others still need a person. Here's an honest split.</p>
 <h2>The roofing office, task by task</h2>
 <table class="cmp"><thead><tr><th>Task</th><th>AI assistant ({brand})</th><th>Still yours</th></tr></thead><tbody>
-<tr><td>Answering calls, day and night</td><td>Yes, every caller at once</td><td></td></tr>
+<tr><td>Answering calls, day and night</td><td>Yes, up to three calls at once as standard</td><td></td></tr>
 <tr><td>Website chat</td><td>Yes, with the same answers</td><td></td></tr>
 <tr><td>"Do you cover my area?"</td><td>Yes, from your towns or ZIP codes</td><td></td></tr>
 <tr><td>"Roughly what does it cost?"</td><td>Yes, from your approved price ranges</td><td>The final price</td></tr>
@@ -7102,6 +7112,6490 @@ roofing companies, that's the difference between needing a full-time office hire
              "{brand} builds a draft from your website for you to check; you add prices, area and rules, test it free and then forward your calls."),
         ],
     },
+
+    # ---------- explainers in the style of "What is an AI receptionist?" (December 2026) ----------
+    "what-is-an-ai-answering-service": {
+        "date": NEW5, "topic": "start",
+        "seo_title": "What is an AI answering service? How it works",
+        "title": "What is an AI answering service, and how is it different from a traditional one?",
+        "description": "An AI answering service answers your calls with software instead of a call center: what it does, how a call works, what it costs and when a human is better.",
+        "related": ["blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-answering-service",
+                    "blog/after-hours-answering-options", "blog/ai-receptionist-cost"],
+        "body": """
+<p class="lead">An <strong>AI answering service</strong> (also called an <strong>automated answering service</strong> or
+<strong>AI call answering service</strong>) answers your business's phone calls with software instead of a room of people. It
+greets callers in your business's name, answers their questions from information you've approved, takes their details, books
+appointments and passes urgent calls to you, at any hour.</p>
+<h2>What an AI answering service does</h2>
+<ul><li><strong>Answers every call</strong>, including several at once, nights, weekends and holidays.</li>
+<li><strong>Answers questions</strong> about prices, services, hours and areas from your own information, instead of just taking a
+message.</li>
+<li><strong>Takes the details</strong> you need from every caller, including your own questions.</li>
+<li><strong>Books appointments</strong> into your calendar, or takes the request for your team to confirm.</li>
+<li><strong>Passes urgent calls on</strong> to your phone, by rules you set.</li>
+<li><strong>Sends you every lead</strong>, with a transcript and recording of the call.</li></ul>
+<h2>How a call works</h2>
+<ol><li>Calls you don't pick up, or all calls after hours, forward from your business number to the service.</li>
+<li>It greets the caller with your business name and tells them the call is recorded.</li>
+<li>It listens, works out what they want and answers from your approved information.</li>
+<li>It takes their details, books a slot or puts an urgent call through to you.</li>
+<li>You get the lead by email, and the full conversation in your dashboard.</li></ol>
+<h2>AI answering service vs traditional answering service</h2>
+<table class="cmp"><thead><tr><th></th><th>Traditional answering service</th><th>AI answering service</th></tr></thead><tbody>
+<tr><td>Who answers</td><td>Agents working from a script</td><td>Software trained on your information</td></tr>
+<tr><td>Busy times</td><td>Callers may queue</td><td>Several callers answered at once</td></tr>
+<tr><td>Questions</td><td>Often a message for you</td><td>Answered from what you've approved</td></tr>
+<tr><td>Pricing</td><td>Often per minute or per call</td><td>Usually a flat monthly plan</td></tr>
+<tr><td>Unusual situations</td><td>A person can improvise</td><td>Hands over to your team</td></tr>
+<tr><td>Languages</td><td>Depends on the agents</td><td>Depends on the product</td></tr></tbody></table>
+<p>The full comparison: <a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs answering service</a>.</p>
+<h2>Is an AI answering service the same as an AI receptionist?</h2>
+<p>Mostly, yes. "AI answering service" is what people call it when they're replacing a call center; "AI receptionist" is what they
+call it when they're replacing a front desk or voicemail. The better products do both jobs and also answer website chats. See
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>When a human answering service is still better</h2>
+<ul><li>Callers need a language the AI doesn't speak.</li><li>Most calls need judgement a script can't capture, such as complex
+complaints.</li><li>You need someone to make outbound calls for you.</li></ul>
+<h2>What it costs</h2>
+<p>Most AI answering services charge a flat monthly price with an allowance, which doesn't jump in your busiest weeks the way a
+per-minute bill does. {brand} plans start {price_from}, with {intro}% off your first month and no setup fee. Read
+<a href="/blog/ai-receptionist-cost">how AI receptionists are priced</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> and answering service built first for
+<a href="/ai-receptionist-for-roofers">roofing companies</a> and other local businesses. It answers in English, never pretends to be a
+person, and hands anything that needs a person to your team.</p>
+""",
+        "faq": [
+            ("What is an AI answering service?",
+             "A service that answers your business calls with software instead of human agents: it greets callers in your name, answers questions from your information, takes details, books appointments and passes urgent calls to you."),
+            ("Is an AI answering service better than a human one?",
+             "It's better at answering several callers at once, 24/7, at a flat price, and at answering routine questions. A human service is better for other languages, complex judgement calls and outbound calling."),
+            ("How much does an AI answering service cost?",
+             "Usually a flat monthly price with an allowance. {brand} plans start {price_from}."),
+            ("Can I keep my number with an AI answering service?",
+             "Yes. You keep your number and forward calls to the service, for example the ones you miss or the ones after hours."),
+        ],
+    },
+    "what-is-an-ai-voice-agent": {
+        "date": NEW5, "topic": "start",
+        "seo_title": "What is an AI voice agent? Phone agents explained",
+        "title": "What is an AI voice agent? How AI phone agents work for small businesses",
+        "description": "An AI voice agent is software that holds spoken phone conversations. Here's how it works, inbound vs outbound agents, what they're good at, and their limits.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-glossary",
+                    "blog/will-callers-know-its-ai", "compare/ai-receptionist-vs-phone-menu"],
+        "body": """
+<p class="lead">An <strong>AI voice agent</strong> (also called an <strong>AI phone agent</strong> or <strong>voice AI
+assistant</strong>) is software that holds a spoken conversation on the phone. It listens to the caller, understands what they
+mean, and replies out loud in a natural voice. For a small business, the most common kind answers incoming calls: that's an
+<a href="/blog/what-is-an-ai-receptionist">AI receptionist</a>.</p>
+<h2>How an AI voice agent works</h2>
+<ol><li><strong>Speech recognition</strong> turns the caller's words into text as they speak.</li>
+<li><strong>A language model</strong> works out what they want, using the information the business has given it.</li>
+<li><strong>Rules</strong> decide what it's allowed to do: answer, book, take details or hand over to a person.</li>
+<li><strong>Text-to-speech</strong> turns the reply into a natural voice.</li>
+<li>All of that happens in a second or two, and the caller can interrupt, just as with a person.</li></ol>
+<h2>Inbound vs outbound voice agents</h2>
+<table class="cmp"><thead><tr><th></th><th>Inbound (answers calls)</th><th>Outbound (makes calls)</th></tr></thead><tbody>
+<tr><td>Typical jobs</td><td>Answering, questions, booking, routing urgent calls</td><td>Reminders, follow-ups, surveys, sales</td></tr>
+<tr><td>Who starts the call</td><td>The customer</td><td>The business</td></tr>
+<tr><td>Rules to know</td><td>Recording notices</td><td>Consent and calling laws, which are strict in the US</td></tr></tbody></table>
+<p>Inbound agents are the easier place to start: the caller wants to talk to you, and the job is to help them quickly.</p>
+<h2>AI voice agent vs phone menu</h2>
+<p>A phone menu (IVR) says "press 1 for sales". A voice agent asks "how can I help?" and understands the answer, even when it's long
+or messy. See <a href="/compare/ai-receptionist-vs-phone-menu">AI receptionist vs phone menu</a>.</p>
+<h2>What voice agents are good at, and their limits</h2>
+<ul><li><strong>Good at:</strong> answering immediately, several calls at once, consistent answers, taking details accurately, working
+24/7.</li>
+<li><strong>Limits:</strong> they should only say what they've been given, so gaps in your information become "I'll have the team
+call you"; heavy accents and bad lines can cause repeats; and anything that needs real judgement should go to a person.</li></ul>
+<h2>Should a voice agent say it's an AI?</h2>
+<p>Yes. Callers trust businesses that are straight with them. A good voice agent never pretends to be a person and says it's an AI
+when asked. See <a href="/blog/will-callers-know-its-ai">will callers know it's AI?</a></p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an inbound AI voice agent and website chat assistant: an <a href="/">AI receptionist</a> that answers your calls and
+chats, books appointments and hands urgent calls to you. It doesn't make sales or follow-up calls. It's built first for
+<a href="/ai-receptionist-for-roofers">roofing companies</a> and works for other local businesses.</p>
+""",
+        "faq": [
+            ("What is an AI voice agent?",
+             "Software that holds spoken phone conversations: it turns speech into text, works out what the caller wants, and replies in a natural voice, following the business's rules."),
+            ("Is an AI voice agent the same as an AI receptionist?",
+             "An AI receptionist is an inbound AI voice agent for a business: it answers calls, answers questions, books appointments and passes urgent calls on. Many also answer website chat."),
+            ("Can AI voice agents make outbound calls?",
+             "Some can, for reminders or sales, but outbound calling has strict consent rules in the US. {brand} answers incoming calls only."),
+            ("Can callers interrupt an AI voice agent?",
+             "Good ones let callers interrupt and change direction mid-sentence, just as with a person."),
+        ],
+    },
+    "ai-appointment-booking": {
+        "date": NEW5, "topic": "start",
+        "seo_title": "AI appointment booking: how it works",
+        "title": "AI appointment booking: how an AI books appointments by phone and chat",
+        "description": "How AI appointment booking works for small businesses: checking your calendar, offering free times, taking details and confirming, plus what to set up and its limits.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/book-roof-inspections-online",
+                    "blog/reduce-roof-inspection-no-shows", "blog/ai-receptionist-features"],
+        "body": """
+<p class="lead"><strong>AI appointment booking</strong> means an AI assistant books appointments for your business during a
+conversation: a caller or website visitor asks for a visit, and the AI checks your calendar, offers free times, takes their details
+and books it. No forms, no phone tag.</p>
+<h2>How it works</h2>
+<ol><li>The customer asks for an appointment, on the phone or in your website chat.</li>
+<li>The AI asks what it's for, and checks it's a job you do in an area you cover.</li>
+<li>It checks your calendar and offers only times you're free.</li>
+<li>The customer picks one; the AI takes their name, number and address, and reads the important details back.</li>
+<li>The booking goes into your calendar, and you get the details by email.</li></ol>
+<h2>Why it beats a booking form or a callback</h2>
+<ul><li><strong>It happens while the customer is ready.</strong> A callback tomorrow competes with the roofer, plumber or salon that
+answered today.</li>
+<li><strong>It asks follow-up questions.</strong> A form can't ask "is it leaking now?"</li>
+<li><strong>It works at 10 p.m.</strong>, when many people finally get round to it.</li></ul>
+<h2>What to set up first</h2>
+<ul><li>Which kinds of appointment it can book, and how long each takes.</li>
+<li>Your working hours and any buffer between visits.</li><li>Your service area, so it doesn't book jobs you won't travel to.</li>
+<li>The questions to ask before booking.</li><li>What it should never book itself, such as large jobs you want to discuss first.</li></ul>
+<h2>Limits to know about</h2>
+<ul><li>It's only as accurate as your calendar: if you don't block time, it can't know you're busy.</li>
+<li>Some calendars are easier to connect than others; check yours.</li>
+<li>Complex scheduling, such as crews and materials, still needs a person.</li></ul>
+<h2>How {brand} books appointments</h2>
+<p>{brand} books straight into Google Calendar and only offers times you're free. Outlook and Apple calendars connect by their
+calendar address so it can see when you're busy, and you can subscribe to a feed of your bookings. Calendly isn't supported. It books
+on calls and in website chat, and emails you every booking with the details. For roofers, see
+<a href="/blog/book-roof-inspections-online">booking roof inspections online</a>.</p>
+""",
+        "faq": [
+            ("What is AI appointment booking?",
+             "An AI assistant books appointments during a phone call or chat: it checks your calendar, offers free times, takes the customer's details and adds the booking."),
+            ("Can an AI book appointments over the phone?",
+             "Yes. An AI receptionist can book during a phone call, offering only times your calendar shows as free."),
+            ("Which calendars does {brand} work with?",
+             "It books straight into Google Calendar. Outlook and Apple calendars connect by their calendar address so it can see when you're busy. Calendly isn't supported."),
+            ("Will an AI double-book me?",
+             "It only offers times your calendar shows as free, so keep your calendar up to date and block time you're not available."),
+        ],
+    },
+    "ai-lead-capture": {
+        "date": NEW5, "topic": "leads",
+        "seo_title": "AI lead capture: what it is and how it works",
+        "title": "AI lead capture for small businesses: what it is and how it works",
+        "description": "AI lead capture means an AI assistant takes the details of every caller and website visitor who might become a customer. How it works, what to ask and where leads go.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/track-roofing-leads",
+                    "blog/recover-unbooked-roofing-leads", "compare/ai-receptionist-vs-contact-form"],
+        "body": """
+<p class="lead"><strong>AI lead capture</strong> means an AI assistant makes sure every inquiry becomes a usable lead: when someone
+calls or chats, it answers their questions, takes their details and sends them to you, at any hour. It replaces the lost voicemails,
+abandoned contact forms and "I'll call back later" that leak leads every week.</p>
+<h2>Where leads leak without it</h2>
+<ul><li>Calls that ring out while you're busy, and callers who don't leave a message.</li>
+<li>Website visitors who leave rather than fill in a form.</li><li>Messages that say "call me" with no details.</li>
+<li>Inquiries that arrive at night and go cold by morning.</li></ul>
+<h2>How AI lead capture works</h2>
+<ol><li>The AI answers the call or chat immediately.</li><li>It answers the customer's questions first, so they stay.</li>
+<li>It takes the details: name, number, address and what they need.</li><li>It asks your own qualifying questions.</li>
+<li>It books an appointment where it can.</li><li>It sends you the lead with a summary, and keeps the full conversation.</li></ol>
+<h2>What a good lead looks like</h2>
+<table class="cmp"><thead><tr><th>Field</th><th>Example (made up)</th></tr></thead><tbody>
+<tr><td>Name and number</td><td>Sam Jones, (303) 555-0123</td></tr><tr><td>Address or ZIP code</td><td>80211</td></tr>
+<tr><td>What they need</td><td>Gutter hanging off after wind</td></tr><tr><td>Urgency</td><td>Not leaking; this week if possible</td></tr>
+<tr><td>Your own questions</td><td>House is two stories; heard about you from a neighbor</td></tr>
+<tr><td>Outcome</td><td>Visit booked Thursday 10 a.m.</td></tr></tbody></table>
+<h2>Answer first, then ask</h2>
+<p>A chat that demands a phone number before answering anything loses people. The best results come from answering the question first,
+then asking for details as the natural next step.</p>
+<h2>Where the leads go</h2>
+<p>With {brand}, every new lead arrives by email and sits in your dashboard with its transcript; you can export them as a CSV file. It
+doesn't connect to CRMs or send text alerts yet. It's an <a href="/">AI receptionist</a> that captures leads on your phone line and
+website chat, built first for <a href="/ai-receptionist-for-roofers">roofing companies</a>.</p>
+""",
+        "faq": [
+            ("What is AI lead capture?",
+             "An AI assistant answers calls and website chats, answers questions, takes the customer's details and qualifying answers, and sends you a complete lead, at any hour."),
+            ("Is AI lead capture better than a contact form?",
+             "It usually captures more, because it answers the visitor's question first and asks follow-up questions a form can't. See AI chat assistant vs website contact form."),
+            ("What details should AI lead capture collect?",
+             "Name, number, address or ZIP code, what they need, how urgent it is, and your own qualifying questions."),
+            ("Where do {brand}'s leads go?",
+             "By email to you, and into your dashboard with the full conversation. You can export them as a CSV file."),
+        ],
+    },
+    "ai-receptionist-for-contractors": {
+        "date": NEW5, "topic": "trades",
+        "seo_title": "AI receptionist for contractors & home services",
+        "title": "AI receptionist for contractors and home service businesses: how it works on the job",
+        "description": "How an AI receptionist works for contractors and home service businesses: answering while you're on a job, triaging emergencies, quoting ranges and booking visits.",
+        "related": ["industry/roofers", "industry/plumbers", "industry/hvac", "industry/electricians"],
+        "body": """
+<p class="lead">Contractors miss calls for one simple reason: they're working. An <strong>AI receptionist for contractors</strong>
+answers the phone and website chat while you're on a roof, under a sink or in an attic, so the next job doesn't go to whoever picked
+up first.</p>
+<h2>Why contractors need one more than most</h2>
+<ul><li>The owner is often also the estimator, the crew lead and the receptionist.</li>
+<li>Many calls come in during working hours, when you can't answer.</li><li>Some calls are emergencies that can't wait.</li>
+<li>Weather and seasons send call volume up all at once.</li></ul>
+<h2>What it handles for a contractor</h2>
+<ul><li>Answers every call and chat with your business name, 24/7.</li><li>Checks whether the job is in your service area.</li>
+<li>Gives your own price ranges for common jobs, and only those.</li><li>Asks your questions, such as the age of the system or the
+size of the job.</li><li>Books visits and estimates into free slots in your calendar.</li>
+<li>Puts emergencies through to your phone, by your rules.</li></ul>
+<h2>Emergencies by trade</h2>
+<table class="cmp"><thead><tr><th>Trade</th><th>Typical urgent call</th><th>What the AI does first</th></tr></thead><tbody>
+<tr><td>Roofing</td><td>Water coming through the ceiling</td><td>Safety advice, address, straight to your on-call phone</td></tr>
+<tr><td>Plumbing</td><td>Burst pipe</td><td>Tells them to turn off the water if safe, then puts the call through</td></tr>
+<tr><td>HVAC</td><td>No heat in a cold snap</td><td>Takes details and puts the call through</td></tr>
+<tr><td>Electrical</td><td>Burning smell or sparking</td><td>Safety first: your approved advice, then the call through</td></tr></tbody></table>
+<p>You decide what counts as urgent and what advice it gives.</p>
+<h2>What stays with you</h2>
+<p>Estimates, follow-up calls, the work itself and anything that needs judgement. It doesn't make outbound calls or send texts, and it
+answers in English only for now.</p>
+<h2>Guides for your trade</h2>
+<ul><li><a href="/ai-receptionist-for-roofers">Roofing answering service and AI receptionist for roofers</a></li>
+<li><a href="/ai-receptionist-for-plumbers">AI receptionist for plumbers</a></li>
+<li><a href="/ai-receptionist-for-hvac">AI receptionist for HVAC companies</a></li>
+<li><a href="/ai-receptionist-for-electricians">AI receptionist for electricians</a></li></ul>
+<p>New to the idea? Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is and how it works</a>.</p>
+""",
+        "faq": [
+            ("What is an AI receptionist for contractors?",
+             "Software that answers a contractor's calls and website chats while they're working: it answers questions, quotes approved price ranges, books visits and puts emergencies through to the contractor's phone."),
+            ("Can an AI receptionist handle emergency calls for contractors?",
+             "Yes. You decide what counts as urgent and what safety advice it gives; it takes the address and puts the call through to your phone, or alerts you if nobody answers."),
+            ("Will an AI receptionist give my prices?",
+             "Only the price ranges you approve, and it says the final price comes after a visit or estimate."),
+            ("Which contractors does {brand} work for?",
+             "It's built first for roofing companies and works for plumbers, HVAC companies, electricians and other home service businesses."),
+        ],
+    },
+
+    # ---------- about Reyoz itself: what it is, how it works, pricing, who it's for, privacy (December 2026) ----------
+    "what-is-reyoz": {
+        "date": NEW6, "topic": "start",
+        "seo_title": "What is Reyoz? The AI receptionist for roofers",
+        "title": "What is Reyoz? The AI receptionist and answering service for roofing companies, explained",
+        "description": "Reyoz (reyoz.com) is an AI receptionist and 24/7 answering service for roofing companies and home service businesses. What it does, how it works, who it's for and what it costs.",
+        "related": ["blog/how-reyoz-works", "blog/reyoz-pricing-explained", "blog/who-is-reyoz-for", "industry/roofers"],
+        "body": """
+<p class="lead"><strong>{brand}</strong> (reyoz.com) is an <strong>AI receptionist and 24/7 answering service</strong> for roofing
+companies and other home service businesses. It answers phone calls and website chats, answers questions from the prices and
+information the business approves, books inspections and appointments, and puts emergencies through to the owner. This page is about
+{brand} the software, at reyoz.com.</p>
+<h2>{brand} in one minute</h2>
+<table class="cmp"><tbody>
+<tr><td>What it is</td><td>An AI receptionist: software that answers a business's calls and website chats</td></tr>
+<tr><td>Who it's for</td><td>Roofing companies first, and plumbers, HVAC companies, electricians and other local businesses</td></tr>
+<tr><td>Where</td><td>Businesses in the US and the UK</td></tr>
+<tr><td>Channels</td><td>Website chat (typed or spoken in the browser) and a phone number on the Business plan</td></tr>
+<tr><td>Hours</td><td>24/7</td></tr><tr><td>Language</td><td>English</td></tr>
+<tr><td>Price</td><td>A flat monthly plan, {price_from}</td></tr>
+<tr><td>Website</td><td>reyoz.com</td></tr></tbody></table>
+<h2>What {brand} does</h2>
+<ul><li><strong>Answers every call and chat</strong> with the business's name, day and night, several at once.</li>
+<li><strong>Answers questions</strong> about prices, services and the area covered, only from answers the business has approved.</li>
+<li><strong>Takes the details</strong> of every inquiry, including the business's own questions, such as roof age or whether a leak is
+active.</li>
+<li><strong>Books</strong> inspections and appointments into Google Calendar, offering only free times.</li>
+<li><strong>Puts urgent calls through</strong>, such as a roof leak, to an on-call phone, by the business's own rules.</li>
+<li><strong>Sends every lead</strong> to the owner by email, with the full conversation in the dashboard.</li></ul>
+<h2>Why roofing companies first</h2>
+<p>Roofers miss more calls than most businesses: they're on roofs, driving between jobs, or flooded with calls after a storm. A missed
+roofing call is often a lost inspection, and sometimes a lost replacement. {brand} is built around those calls: leak triage, storm
+surges, service-area checks and inspection booking. See <a href="/ai-receptionist-for-roofers">{brand} for roofers</a>.</p>
+<h2>How it learns a business</h2>
+<p>The business pastes its website address. {brand} reads it and writes a business profile and starter answers, and the owner approves,
+edits or hides each one. Anything it couldn't answer is listed for the owner to fill in. Read <a href="/blog/how-reyoz-works">how
+{brand} works, step by step</a>.</p>
+<h2>What {brand} isn't</h2>
+<ul><li>It isn't a person, and never pretends to be one: it introduces itself as the business's virtual assistant.</li>
+<li>It doesn't make sales or follow-up calls, send text messages or take payments.</li>
+<li>It isn't a call center: there are no agents reading scripts.</li></ul>
+<h2>What it costs</h2>
+<p>A flat monthly plan, {price_from}, with no setup fee and no contract. Setting up and testing is free; the first month on a monthly plan
+is {intro}% off. See <a href="/blog/reyoz-pricing-explained">{brand} pricing explained</a>.</p>
+<h2>More about {brand}</h2>
+<ul><li><a href="/about">About {brand}</a></li><li><a href="/blog/who-is-reyoz-for">Who {brand} is for, and who it isn't for</a></li>
+<li><a href="/blog/reyoz-privacy-and-security">How {brand} handles privacy and security</a></li>
+<li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li></ul>
+""",
+        "faq": [
+            ("What is {brand}?",
+             "{brand} (reyoz.com) is an AI receptionist and 24/7 answering service for roofing companies and other home service businesses. It answers calls and website chats, quotes approved prices, books inspections and puts emergencies through to the owner."),
+            ("Is {brand} a person or an AI?",
+             "An AI. It introduces itself as the business's virtual assistant and says plainly that it's an AI if anyone asks."),
+            ("Who uses {brand}?",
+             "Roofing companies first, plus plumbers, HVAC companies, electricians and other local service businesses in the US and the UK."),
+            ("How much does {brand} cost?",
+             "A flat monthly plan, {price_from}, with no setup fee or contract. The first month on a monthly plan is {intro}% off."),
+        ],
+    },
+    "how-reyoz-works": {
+        "date": NEW6, "topic": "start",
+        "seo_title": "How Reyoz works: from setup to the first lead",
+        "title": "How Reyoz works: from pasting your website to your first booked inspection",
+        "description": "How Reyoz works, step by step: it reads your website, you approve its answers, add the chat and forward your calls, then every inquiry reaches you as a lead.",
+        "related": ["blog/what-is-reyoz", "blog/set-up-ai-receptionist-checklist",
+                    "blog/forward-calls-to-ai-receptionist", "blog/ai-receptionist-roofing-example-calls"],
+        "body": """
+<p class="lead">{brand} goes from your website address to answering customers in a few steps, and you check everything before it
+talks to anyone. Here's the whole process.</p>
+<h2>1. Paste your website</h2>
+<p>{brand} reads your website and writes a business profile and starter answers: your services, the areas you cover, your hours and the
+questions customers ask. No website? On the Business plan you can write the answers yourself in the dashboard.</p>
+<h2>2. Check and approve the answers</h2>
+<p>You approve, edit or hide each answer. It only ever gives prices and promises you've approved. Anything it couldn't answer from your
+site is listed for you to fill in, and you can add your own questions and answers at any time.</p>
+<h2>3. Set your rules</h2>
+<ul><li><strong>Questions to ask:</strong> name, number and what they need, plus your own, such as roof age or insurance claim.</li>
+<li><strong>Calendar:</strong> connect Google Calendar so it books only free times. Outlook and Apple calendars connect by their
+calendar address so it can see when you're busy.</li>
+<li><strong>Call forwarding:</strong> who gets which calls and when, such as emergencies to your on-call phone at night.</li>
+<li><strong>Name, voice and tone:</strong> how it introduces itself.</li></ul>
+<h2>4. Test it, free</h2>
+<p>Ask it what a customer would: a price, an area you don't cover, an emergency, something it shouldn't know. Read the transcripts and
+adjust. Setting up and testing costs nothing.</p>
+<h2>5. Go live</h2>
+<ul><li><strong>Website chat:</strong> add one line of code to your site (WordPress, Wix, Squarespace, Shopify, Webflow or Google Tag
+Manager). The chat loads after your page, so it doesn't slow your site down.</li>
+<li><strong>Phone:</strong> on the Business plan your assistant gets a US or UK number. Keep your own number and forward the calls you
+want covered, such as missed or after-hours calls.</li></ul>
+<h2>6. What happens on each call or chat</h2>
+<ol><li>It answers with your business name; phone callers hear a short recording notice.</li>
+<li>It answers questions from your approved information.</li><li>It takes the details and asks your questions.</li>
+<li>It books a free slot, or puts urgent calls through to you by your rules.</li>
+<li>Anyone who asks for a person is handed over to your team, or a call back is arranged.</li></ol>
+<h2>7. What you get</h2>
+<p>An email for every new lead, call message and hand-over request. In your dashboard: every conversation with its transcript, call
+recordings, leads you can export as a CSV file, and an overview of conversations, leads and calls answered.</p>
+<p>See it on real roofing calls: <a href="/blog/ai-receptionist-roofing-example-calls">six example conversations</a>, or read
+<a href="/blog/what-is-reyoz">what {brand} is</a>.</p>
+""",
+        "faq": [
+            ("How does {brand} learn about my business?",
+             "It reads your website and writes a business profile and starter answers. You approve, edit or hide each one, and fill in anything it couldn't answer."),
+            ("How do I add {brand} to my website?",
+             "Add one line of code to your site. There are steps for WordPress, Shopify, Wix and Google Tag Manager on the Install page of your dashboard."),
+            ("How does {brand} answer my phone?",
+             "On the Business plan it gets a US or UK number. You keep your own number and forward the calls you want it to answer."),
+            ("Can I test {brand} before paying?",
+             "Yes. Setting up and testing on your own business is free; you pay only when you put it live."),
+        ],
+    },
+    "reyoz-pricing-explained": {
+        "date": NEW6, "topic": "start",
+        "seo_title": "Reyoz pricing explained: plans and what's included",
+        "title": "Reyoz pricing explained: the plans, what each includes and how billing works",
+        "description": "Reyoz pricing in plain English: the plans, which one includes phone answering, discounts, refunds, pausing and changing plan, and what isn't included.",
+        "related": ["blog/what-is-reyoz", "blog/ai-receptionist-cost",
+                    "blog/roofing-answering-service-cost", "blog/is-ai-receptionist-worth-it-roofers"],
+        "body": """
+<p class="lead">{brand} charges a flat monthly price per plan, with no setup fee and no contract. Here's what each plan is for, how
+billing works and the small print, in plain English.</p>
+<h2>The plans</h2>
+{plans_table}
+<h2>Which plan do you need?</h2>
+<ul><li><strong>Starter</strong> is the website chat on its own: it answers visitors and takes bookings.</li>
+<li><strong>Pro</strong> adds spoken replies in the chat, hand-over to your team, your own branding and team members.</li>
+<li><strong>Business</strong> adds phone answering: calls in the browser and its own US or UK phone number. You can use it with or
+without the chat on your site. It also includes chat memory and covers several websites.</li>
+<li><strong>Enterprise</strong> is for several branches or brands, priced around your branches and volume, and can be paid by invoice.</li></ul>
+<p>For a roofing company that wants its phone answered, that means the Business plan.</p>
+<h2>Discounts</h2>
+<ul><li>Your first month on a monthly plan is {intro}% off.</li><li>Yearly plans work out cheaper than paying monthly.</li>
+<li>A business that signs up through another's referral link gets a discount too.</li></ul>
+<h2>How billing works</h2>
+<ul><li>Pay by credit or debit card, monthly or yearly. Enterprise can pay by invoice.</li>
+<li>Prices are in US dollars, or pounds for UK businesses, and exclude sales tax and VAT.</li>
+<li>Every payment has a 14-day money-back guarantee.</li>
+<li>Change plan any time: moving up applies straight away, charged pro rata; moving down applies from your next billing date.</li>
+<li>Pause a paid plan for one, two or three months. You're not charged while it's paused, and your answers, leads and settings are
+kept.</li><li>Cancel any time from your dashboard. No contract, no cancellation fee.</li></ul>
+<h2>What's free</h2>
+<p>Setting up and testing your assistant on your own business. You pay only when you put it live.</p>
+<h2>What isn't included</h2>
+<ul><li>Text message alerts, outbound calls and payments: {brand} doesn't do these yet.</li>
+<li>Languages other than English.</li><li>Direct CRM connections: leads export as a CSV file.</li></ul>
+<p>Compare the cost with the alternatives: <a href="/blog/ai-receptionist-cost">what AI receptionists cost</a> and
+<a href="/blog/roofing-answering-service-cost">what roofing answering services cost</a>.</p>
+""",
+        "faq": [
+            ("How much does {brand} cost?",
+             "Plans start {price_from}. Phone answering is on the Business plan. There's no setup fee and no contract."),
+            ("Which {brand} plan answers phone calls?",
+             "The Business plan: it includes calls in the browser and its own US or UK phone number. Starter and Pro are website chat plans."),
+            ("Is there a free trial?",
+             "Setting up and testing on your own business is free. When you put it live, the first month on a monthly plan is {intro}% off, and every payment has a 14-day money-back guarantee."),
+            ("Can I pause or cancel?",
+             "Yes. You can pause a paid plan for up to three months, or cancel any time from your dashboard with no cancellation fee."),
+        ],
+    },
+    "who-is-reyoz-for": {
+        "date": NEW6, "topic": "start",
+        "seo_title": "Who Reyoz is for, and who it isn't for",
+        "title": "Who Reyoz is for, and who it isn't for: an honest fit check",
+        "description": "An honest guide to whether Reyoz fits your business: the businesses it's built for, the signs it will help, and the cases where something else would suit you better.",
+        "related": ["blog/what-is-reyoz", "blog/is-ai-receptionist-worth-it-roofers",
+                    "blog/ai-receptionist-pros-and-cons", "industry/roofers"],
+        "body": """
+<p class="lead">{brand} isn't for every business, and it's better to know before you sign up. Here's who it's built for, the signs
+it will help, and when you'd be better off with something else.</p>
+<h2>Built for</h2>
+<ul><li><strong>Roofing companies</strong>, first: leak calls, storm surges, inspections and service areas. See
+<a href="/ai-receptionist-for-roofers">{brand} for roofers</a>.</li>
+<li><strong>Other home service businesses:</strong> plumbers, HVAC companies, electricians and other contractors.</li>
+<li><strong>Appointment businesses:</strong> dental practices and salons, for questions, booking requests and opening hours.</li>
+<li><strong>Businesses in the US and the UK</strong>, with prices in dollars or pounds and US or UK phone numbers.</li></ul>
+<h2>Signs it will help you</h2>
+<ul><li>You miss calls while you're working, driving or after hours.</li>
+<li>Customers ask the same questions: area, rough price, availability.</li>
+<li>Your website gets visitors but few inquiries.</li><li>Storms, seasons or ads bring bursts of calls.</li>
+<li>You'd rather be on the job than on the phone.</li></ul>
+<h2>When something else would suit you better</h2>
+<table class="cmp"><thead><tr><th>If you need…</th><th>Why {brand} isn't the fit</th></tr></thead><tbody>
+<tr><td>Callers in Spanish or another language</td><td>It answers in English only for now</td></tr>
+<tr><td>Outbound calls, such as follow-ups or sales</td><td>It answers incoming calls and chats only</td></tr>
+<tr><td>Patient health information (HIPAA)</td><td>It doesn't offer HIPAA compliance or a BAA</td></tr>
+<tr><td>Taking payments or orders</td><td>It doesn't take payments, card details or orders</td></tr>
+<tr><td>A direct CRM connection</td><td>Leads come by email and CSV export; no CRM, Zapier or API link yet</td></tr>
+<tr><td>A guaranteed uptime (SLA) or SOC 2</td><td>Neither is offered yet</td></tr>
+<tr><td>Text message alerts</td><td>Alerts come by email</td></tr>
+<tr><td>A business outside the US and UK</td><td>Website chat works anywhere in English; phone numbers and billing are US and UK</td></tr></tbody></table>
+<h2>The easiest way to know</h2>
+<p>Set it up on your own business and test it, free. If it answers your customers' questions well, put it live; if not, you've lost
+nothing. Read <a href="/blog/what-is-reyoz">what {brand} is</a> and <a href="/blog/how-reyoz-works">how it works</a>.</p>
+""",
+        "faq": [
+            ("Who is {brand} for?",
+             "Roofing companies first, plus plumbers, HVAC companies, electricians, other contractors, dental practices and salons, in the US and the UK."),
+            ("Is {brand} right for a small business?",
+             "Often, yes, especially if you miss calls while working or after hours. You can test it on your own business free before deciding."),
+            ("When is {brand} not a good fit?",
+             "If you need another language, outbound calling, HIPAA compliance, payments, a direct CRM connection, an SLA or text alerts."),
+            ("Does {brand} work outside the US and UK?",
+             "The website chat works on any website in English, but phone numbers and billing are for US and UK businesses."),
+        ],
+    },
+    "reyoz-privacy-and-security": {
+        "date": NEW6, "topic": "start",
+        "seo_title": "Reyoz privacy and security: how data is handled",
+        "title": "Reyoz privacy and security: how your customers' conversations are handled",
+        "description": "How Reyoz handles privacy and security: who sees conversations, where the AI runs, call recording, cookies, payments, deletion, and the certifications it doesn't have.",
+        "related": ["blog/what-is-reyoz", "blog/us-call-recording-consent-ai-receptionist",
+                    "blog/uk-ai-call-recording-gdpr-small-business", "blog/who-is-reyoz-for"],
+        "body": """
+<p class="lead">When an AI answers your customers, you're trusting it with their names, numbers, addresses and problems. Here's
+exactly how {brand} handles that, including what it doesn't have yet.</p>
+<h2>Who can see conversations</h2>
+<p>Only your team sees your customers' conversations, in your dashboard. You choose what each team member can do.</p>
+<h2>Where the AI runs</h2>
+<p>The AI runs on {brand}'s own servers, so your customers' conversations aren't sent to outside AI companies.</p>
+<h2>Call recording</h2>
+<p>Calls are recorded, and phone callers hear a short notice first. Recordings and transcripts are in your dashboard. Recording rules
+vary by state and country: see <a href="/blog/us-call-recording-consent-ai-receptionist">call recording consent in the US</a> and
+<a href="/blog/uk-ai-call-recording-gdpr-small-business">UK GDPR</a>.</p>
+<h2>Security</h2>
+<ul><li>Data is encrypted in transit.</li>
+<li>Card payments are handled by the payment provider, so {brand} never sees or stores full card numbers.</li>
+<li>Sign-in is by email and password; single sign-on and two-step login aren't available yet.</li>
+<li>{brand} doesn't hold SOC 2 or ISO 27001 certification, and doesn't offer HIPAA compliance, so it shouldn't be used to collect patient
+health information.</li></ul>
+<h2>Cookies</h2>
+<p>The chat doesn't use advertising or tracking cookies, so {brand} itself doesn't need a cookie banner. It keeps a random visitor ID in
+the browser to stop misuse and, if chat memory is on, the conversation for a few hours. The <a href="/legal/cookies">cookie policy</a>
+lists everything.</p>
+<h2>Deleting data</h2>
+<p>You can ask for your data to be deleted at any time. Cancelling stops your plan but keeps your data; to close the account and delete
+everything, the account owner emails the privacy team from their login email.</p>
+<h2>The policy</h2>
+<p>The <a href="/legal/privacy">privacy policy</a> explains how data is handled, where it's processed, and people's rights under UK
+GDPR, EU GDPR and US state privacy laws.</p>
+""",
+        "faq": [
+            ("Does {brand} send conversations to outside AI companies?",
+             "No. The AI runs on {brand}'s own servers, so conversations aren't sent to outside AI companies."),
+            ("Who can see my customers' conversations?",
+             "Only your team, in your dashboard."),
+            ("Is {brand} SOC 2 or HIPAA compliant?",
+             "No. It doesn't hold SOC 2 or ISO 27001 certification and doesn't offer HIPAA compliance, so it shouldn't be used for patient health information."),
+            ("Can I delete my data?",
+             "Yes. You can ask for deletion at any time; to close the account and delete everything, the account owner emails the privacy team from their login email."),
+        ],
+    },
+
+    # ---------- supporting articles for "AI receptionist" (December 2026) ----------
+    "ai-powered-receptionist-callback-promises": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI-powered receptionist callback promises that hold up",
+        "title": "What your AI-powered receptionist should promise about callbacks, and how to keep it",
+        "description": "How to set the callback promise your AI-powered receptionist gives callers: realistic windows, example wording, keeping your word and what a broken promise costs.",
+        "related": ["blog/roofing-callback-trap", "blog/how-fast-to-respond-to-leads",
+                    "blog/after-hours-call-script", "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">The <strong>AI-powered receptionist callback</strong> line is the sentence most callers remember. The receptionist
+answers on the first ring, takes their name and number, then says when someone will call them back. That last part is a promise
+made in your business's name, and the software can't keep it for you. Your team does. This guide covers what to promise, how to
+word it, and how to make sure the call actually happens.</p>
+<h2>Why the AI-powered receptionist callback promise matters</h2>
+<p>A person at the front desk adjusts on the fly: "Mike's on a roof all afternoon, so probably tomorrow morning." An
+<a href="/blog/what-is-an-ai-receptionist">AI-powered receptionist</a> says what you approved, to every caller, at 2pm and at
+2am. If the answer is right, that consistency is a strength. If it says "within the hour" and you never call back within the hour,
+it makes the same broken promise forty times a week.</p>
+<p>Callers plan around what they're told. A homeowner told "someone will call this afternoon" keeps the phone nearby, holds off
+calling the next company, and maybe skips leaving the house. The promise costs them something, so missing it costs you something.</p>
+<h2>Realistic callback windows by situation</h2>
+<p>Pick the window you hit nearly every time on a normal week, not on your best day. Here's a starting point for a small home
+services business where the owner or a few staff return calls between jobs:</p>
+<table class="cmp"><thead><tr><th>When the call comes in</th><th>An honest promise</th><th>Why</th></tr></thead><tbody>
+<tr><td>Weekday, office staffed</td><td>Within two hours, or today</td><td>Someone is at a desk and reads leads as they arrive</td></tr>
+<tr><td>Weekday, everyone on jobs</td><td>By the end of the day</td><td>Calls get returned at lunch or from the truck after the last job</td></tr>
+<tr><td>Weekday evening</td><td>Tomorrow morning, before a set time</td><td>A clock time beats "first thing"</td></tr>
+<tr><td>Friday night or weekend</td><td>Monday morning, unless you work Saturdays</td><td>Don't imply weekend callbacks you won't make</td></tr>
+<tr><td>Busy season or storm week</td><td>Within one working day</td><td>Widen the window before you start missing it</td></tr>
+<tr><td>Active emergency</td><td>Not a callback at all</td><td>Put it through to the on-call phone</td></tr></tbody></table>
+<p>The last row matters most. A burst pipe or water coming through a ceiling shouldn't sit in a callback list. Set those to go
+straight to whoever is on call, and keep the callback promise for everything else. More on that in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>How to write the callback answer</h2>
+<ol><li><strong>Check what you really do.</strong> Look back at the last two weeks of messages and note when each one got a call.
+That's your real window, whatever you'd like it to be.</li>
+<li><strong>Use clock times, not soft words.</strong> "Shortly", "ASAP" and "as soon as possible" mean ten minutes to the caller and
+tomorrow to you. "Before 10 tomorrow morning" means the same thing to both of you.</li>
+<li><strong>Say who will call.</strong> "Our estimator, Dave" or "the office" tells them to pick up an unfamiliar number.</li>
+<li><strong>Split by time of day.</strong> One answer for office hours, one for evenings, one for weekends.</li>
+<li><strong>Give them a way out.</strong> If things get worse before the call, tell them to call back and say it's urgent.</li></ol>
+<p>Example wording for a roofing company (adjust names and times to yours):</p>
+<ul><li><strong>In hours:</strong> "Thanks, Dana. I've passed this to the office, and someone from Ridgeline Roofing will call you
+back today, usually within two hours."</li>
+<li><strong>Evening:</strong> "The office opens at 7:30. You're first on the list, and someone will call you before 10 tomorrow
+morning."</li>
+<li><strong>Weekend:</strong> "We're back Monday, and you'll get a call Monday morning. If water is coming in before then, tell me
+now and I'll put you through to the on-call phone."</li>
+<li><strong>Storm week:</strong> "We're very busy after last week's hail, so callbacks are running about a day behind. Expect a
+call by tomorrow afternoon."</li></ul>
+<p>The storm week line works because it's honest. Most people accept a slower answer when they're told why, and they'll wait for a
+company that told them the truth.</p>
+<h2>Keeping the promise is a back-office job</h2>
+<p>An AI receptionist takes the message. It doesn't make the call back. So the promise is only as good as the routine behind it:</p>
+<ul><li><strong>One owner for the inbox.</strong> Decide who reads new-lead emails, and who covers when that person is on a roof.</li>
+<li><strong>Fixed callback runs.</strong> For example, 10am, 1pm and 4pm. Three set times beat "when I get a minute".</li>
+<li><strong>Change the answer when reality changes.</strong> Two crew members out sick, a storm, a week of vacation: edit the
+callback line that morning, not after the complaints.</li>
+<li><strong>Read the transcript before you dial.</strong> Open with what they already told you: "You mentioned a stain over the
+back bedroom." Nobody likes repeating themselves.</li></ul>
+<p>Speed still matters. See <a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new lead</a> for why the first
+company to call back often wins.</p>
+<h2>What happens to trust when the promise breaks</h2>
+<p>Picture the caller who was told "this afternoon" and hears nothing by 6pm. They don't think "the software was wrong". They think
+"this company doesn't call back", and they're right. By the next morning they've usually called someone else, and this time they
+didn't leave a message with you first.</p>
+<p>There's a second cost. Callers who get burned once stop trusting the receptionist itself. Next time they'll say "just put me
+through to a person", or hang up. A broken callback promise makes the whole system less useful. If you do miss one, say so when you
+call: "I said yesterday, it's today, I'm sorry. Here's what I can do." The <a href="/blog/roofing-callback-trap">callback trap</a>
+covers why fewer callbacks is better still.</p>
+<h2>Book instead of promising, where you can</h2>
+<p>The callback you never need to make is the best one. If the caller wants an inspection or an estimate visit, the receptionist can
+offer a real free slot on your calendar. They hang up with a time, and nobody has to remember anything. Keep callbacks for what
+truly needs a person: detailed quotes, insurance questions, complaints and anything you haven't written an answer for.</p>
+<h2>What an AI receptionist can't do for your callbacks</h2>
+<ul><li>It can't make the call back. Your team does that.</li>
+<li>It doesn't know you're running behind unless you change its answer.</li>
+<li>It won't quote a price you haven't approved, so pricing calls often need a callback.</li>
+<li>It can't promise a window you haven't written. If you never wrote one, it can only say someone will be in touch.</li></ul>
+<h2>How {brand} handles callbacks</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>. It takes each caller's name, number and what
+they need, answers only from information you've approved, and when it doesn't know, it says so and offers a call back from your
+team. Anyone who asks for a person is handed over or offered a call back. You write the callback wording yourself, and you get an
+email for every lead, message and hand-over request, with the full transcript in your dashboard. It doesn't make outbound calls or
+text customers, so the callback is always yours to make. Plans start {price_from}.</p>
+""",
+        "faq": [
+            ("What callback time should an AI-powered receptionist promise?",
+             "The window you actually hit on a normal week, stated as a clock time. For many small home services businesses that's 'today' for weekday calls and 'before 10 tomorrow' for evening calls."),
+            ("Can an AI receptionist call the customer back for me?",
+             "Most inbound AI receptionists, including {brand}, don't make outbound calls. They take the details and send them to you, and your team makes the call."),
+            ("What if we can't keep the callback promise during a busy week?",
+             "Change the answer that morning to a wider window and say why, for example that you're busy after a storm. Callers accept an honest delay far better than a missed promise."),
+            ("Should emergencies get a callback promise?",
+             "No. Set urgent calls to go through to your on-call phone, and keep the callback promise for calls that can wait."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-a-new-business": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI-powered receptionist for a new business: day-one setup",
+        "title": "AI-powered receptionist for a new business: look established, catch the first leads, keep costs flat",
+        "description": "Starting a business? How an AI receptionist answers your first leads, what to write before you have a real website, when to hire a person, and its limits.",
+        "related": ["blog/starting-a-roofing-company", "blog/set-up-ai-receptionist-checklist",
+                    "blog/ai-receptionist-cost", "compare/ai-receptionist-vs-hiring-a-receptionist"],
+        "body": """
+<p class="lead">The first months of a new business are when every call matters most and when you're least able to answer
+them. An <strong>AI-powered receptionist for a new business</strong> picks up the calls and website chats you can't get to,
+answers routine questions from information you've written and approved, takes the caller's details, books them into your
+calendar and emails you the lead. Set up on day one, it means your first customers reach a business that answers, even when the
+business is you, in a truck, between jobs.</p>
+<h2>Why the first months are different</h2>
+<p>An established company can lose a call and barely notice: it has repeat customers and referrals. A new company doesn't.
+Your first leads come from a freshly verified Google Business Profile, a few yard signs and maybe a small ad budget you're
+watching closely. Each one cost you something, and plenty of callers who reach voicemail just try the next name on the
+list.</p>
+<p>Meanwhile you're doing everything. In week three of a new painting business, a Tuesday is an estimate at 8, prepping a room
+by 10, a supply run at noon and invoicing at night. The phone rings through all of it, and if you've just left a bigger company,
+nobody else answers it anymore. Our piece on <a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new
+lead</a> covers why the first minutes count.</p>
+<h2>How an AI-powered receptionist for a new business helps you look established</h2>
+<p>The fix for sounding small isn't pretending to be big. It's sounding organized:</p>
+<ul><li><strong>Every call is answered in your business name</strong>, at 7am, 9pm or on a Sunday.</li>
+<li><strong>Callers get answers, not a beep.</strong> Do you cover my zip code? Do you charge for estimates? Are you insured?
+Those are answered on the spot from what you approved.</li>
+<li><strong>They leave with something concrete</strong>: an estimate booked into a free slot on your calendar, or a clear note
+that you'll call back.</li>
+<li><strong>It's honest about what it is.</strong> It introduces itself as your business's virtual assistant and says it's an
+AI if asked.</li></ul>
+<p>It won't invent a team or a history you don't have, and you shouldn't either. Customers forgive being new, not
+being misled. If the idea is new to you, start with <a href="/blog/what-is-an-ai-receptionist">what an
+AI-powered receptionist is</a> and how a call works.</p>
+<h2>Writing answers before you have a long website</h2>
+<p>Most AI receptionists learn about your business by reading your website: they draft starter answers for you to approve and
+list what they couldn't find. A new business often has a three-page site, or none yet. That's fine, because you can write the
+answers yourself. Spend one evening on these, in plain words:</p>
+<ol><li><strong>Service area</strong>: the towns and zip codes you cover, and the ones you don't.</li>
+<li><strong>What you do and don't do.</strong> A new handyman who doesn't touch electrical should say so before the caller
+describes their panel.</li>
+<li><strong>Hours</strong>, and what happens to calls outside them.</li>
+<li><strong>Estimates</strong>: free or paid, and how soon you can come out.</li>
+<li><strong>How pricing works.</strong> Not a number you'll regret, but how you price: by the job, by the room, after a
+visit.</li>
+<li><strong>Licensing and insurance</strong>, stated exactly as they are today.</li>
+<li><strong>Payment</strong>: when you take a deposit and which methods you accept. The receptionist itself doesn't take
+payments.</li>
+<li><strong>What counts as urgent</strong> in your trade, and the safety advice to give while the caller waits for you.</li>
+<li><strong>The questions you want asked</strong> of every new lead: address, type of property, timeline, how they found
+you.</li></ol>
+<p>After the first week, read the transcripts. You'll find questions you didn't expect, like whether you do small jobs. Add those
+answers. The
+<a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a> covers the rest.</p>
+<h2>Setting it up on day one</h2>
+<ul><li><strong>Get a business number you own</strong> and put it on the truck, the cards and your Google profile. Forward
+calls from it to the receptionist. See
+<a href="/blog/forward-calls-to-ai-receptionist">how to forward business calls</a>.</li>
+<li><strong>Choose which calls it covers.</strong> Early on, many owners forward missed calls plus everything after
+hours.</li>
+<li><strong>Connect your calendar</strong> and block the hours you're on jobs, so it only offers times you can make.</li>
+<li><strong>Set the urgent rule</strong>: which calls should ring your cell even at night, and what happens if you don't pick
+up.</li>
+<li><strong>Call it yourself</strong> from a friend's phone before your first ad runs, and ask the awkward questions.</li></ul>
+<h2>Keeping costs flat while revenue is lumpy</h2>
+<p>New businesses have uneven months, so know each monthly bill before the month starts. How the usual options compare in
+year one:</p>
+<table class="cmp"><thead><tr><th>Option</th><th>How you pay</th><th>Nights and weekends</th><th>Answers questions</th><th>The
+catch</th></tr></thead><tbody>
+<tr><td>Answer it yourself</td><td>Your time</td><td>If you're awake</td><td>Yes</td><td>Calls during jobs go to
+voicemail</td></tr>
+<tr><td>Voicemail</td><td>Free</td><td>Yes</td><td>No</td><td>Many callers hang up and call someone else</td></tr>
+<tr><td>Human answering service</td><td>Often per minute or per call</td><td>Usually</td><td>Mostly takes messages</td><td>The
+bill rises in your busiest weeks</td></tr>
+<tr><td>Part-time receptionist</td><td>Hourly wage</td><td>Rarely</td><td>Yes</td><td>A fixed cost before the work is
+steady</td></tr>
+<tr><td>AI receptionist</td><td>Usually a flat monthly plan</td><td>Yes</td><td>From what you approve</td><td>Hands anything
+unusual back to you</td></tr></tbody></table>
+<p>More on pricing models in <a href="/blog/ai-receptionist-cost">how AI receptionists are priced</a>.</p>
+<h2>When to add people</h2>
+<p>An AI receptionist covers the front door, not the business. Signs it's time to hire a part-time office person or a
+salesperson:</p>
+<ul><li>You have more good leads in your inbox than you can call back the same day.</li>
+<li>Callers asking for a person are piling up during working hours.</li>
+<li>Estimates and follow-ups are slipping because you're on the tools all day. The receptionist doesn't make outbound or
+follow-up calls.</li>
+<li>More of your calls need judgement: complaints, disputes, insurance work, commercial bids.</li></ul>
+<p>When you hire, the receptionist doesn't have to go. It can keep nights, weekends and overflow while your hire does the work
+that needs a person. For the trade-offs, compare
+<a href="/compare/ai-receptionist-vs-hiring-a-receptionist">an AI receptionist vs hiring a receptionist</a>.</p>
+<h2>What it can't do for a new business</h2>
+<ul><li>It can't build your reputation. Good work, showing up on time and asking for reviews do that.</li>
+<li>It won't quote a price you haven't approved, or price a job nobody has seen.</li>
+<li>{brand} doesn't make outbound calls, reply by text message or take card payments.</li>
+<li>It doesn't connect to a CRM. Leads arrive by email and can be exported from the dashboard as a CSV.</li>
+<li>It speaks English only and is for US and UK businesses.</li>
+<li>On the phone it takes up to three calls at once. A fourth caller can leave a voicemail.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofing companies and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. If you're starting with a website
+and not much phone traffic, the Starter plan answers website chat and takes bookings. The Business plan adds live phone calls on
+its own US or UK number, which you forward your calls to. Plans start {price_from}, with {intro}% off your first month, no setup
+fee and no contract. Setting up and testing is free, there's a 14-day money-back guarantee, and you can pause for up to three
+months if your season goes quiet. Starting a roofing company in particular? Read the
+<a href="/blog/starting-a-roofing-company">first-year checklist for roofers</a>.</p>
+""",
+        "faq": [
+            ("Is an AI receptionist worth it for a brand-new business?",
+             "It helps most when you do the work yourself and can't answer during jobs, because early leads are scarce and a missed call often goes to a competitor. If you get only a few calls a week and answer nearly all of them, voicemail and a quick callback may do for now."),
+            ("Do I need a website before I set one up?",
+             "Not for phone calls: you can write the answers yourself in the dashboard. The website chat needs a website to sit on."),
+            ("Will customers think my business is too small if an AI answers?",
+             "It answers in your business name, gives real answers and books a time, which sounds organized. It says it's a virtual assistant and admits it's an AI if asked, so nobody is misled."),
+            ("When should a new business hire a person instead?",
+             "When leads, estimates and follow-ups pile up faster than you can handle them, or most calls need judgement. Many owners keep the AI receptionist for nights, weekends and overflow after hiring."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-ad-leads": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI-powered receptionist for ad leads: stop wasting clicks",
+        "title": "AI-powered receptionist for ad leads: answer the calls and chats your ads pay for",
+        "description": "Paying for ads but missing the calls? How an AI-powered receptionist answers ad leads, asks how they found you and helps you measure cost per booked job.",
+        "related": ["blog/google-local-services-ads-calls", "blog/ai-lead-capture",
+                    "blog/how-fast-to-respond-to-leads", "blog/add-chat-to-your-website"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for ad leads</strong> answers the phone calls and website chats your ads pay
+for, at the moment they come in, including the ones that land while you're on a roof, under a sink or asleep. It books the
+job and asks how the person heard about you, so you can see which ads bring booked work and which only make the phone ring.</p>
+<h2>Where the ad money actually goes missing</h2>
+<p>Most owners who run ads watch clicks and call counts. Fewer listen to what happens after the phone rings:</p>
+<ul><li><strong>The call during a job.</strong> Your search ad shows at 2pm on a Tuesday. You're on a ladder. The phone rings out,
+the homeowner taps the next company on the page, and you paid for the click either way.</li>
+<li><strong>The evening scroll.</strong> Social ads get seen at 9pm on the couch. Nobody calls a contractor that late, so they land
+on your page, see a contact form and move on.</li>
+<li><strong>The callback that comes too late.</strong> You return the call at 6pm. They booked someone at 3. More on that in
+<a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new lead</a>.</li></ul>
+<p>None of this shows up in the ad dashboard. As far as it knows, the click was a success.</p>
+<h2>How an AI-powered receptionist for ad leads handles a call</h2>
+<p>If you haven't looked at one closely, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist
+is</a>. For calls and chats that come from ads, the flow is short:</p>
+<ol><li>You keep the number that's in your ads. Calls you miss, calls after hours, or all calls forward to the receptionist.</li>
+<li>It answers in your business name, says it's your virtual assistant and lets the caller know the call is recorded.</li>
+<li>It answers questions from information you've approved: service area, what you do, the offer in the ad, and price ranges if
+you choose to give them.</li>
+<li>It takes their name, number and what the job is, then asks your own questions, including how they found you.</li>
+<li>It books a free slot in your Google Calendar, or takes the details for your team to call back.</li>
+<li>You get an email with the lead, and the transcript and recording are in your dashboard.</li></ol>
+<p>A typical one: someone sees your "free gutter inspection" ad, calls at 7:40pm, asks whether you cover their part of town, hears
+yes, and books Thursday at 10. You read the email after dinner.</p>
+<h2>Ask every caller how they heard about you</h2>
+<p>This one question does more for your ad budget than most reports. Have it asked on calls as well as chats:</p>
+<ul><li><strong>Ask it last.</strong> "Last one: how did you hear about us?" At the start, callers want their problem dealt with.</li>
+<li><strong>Decide your buckets in advance:</strong> search ad, Google Maps, Facebook, a mailer, a yard sign, a neighbor.</li>
+<li><strong>Expect rough answers.</strong> Plenty of people say "Google" when they mean an ad, your map listing or a review they
+read last year. Treat it as a strong hint, not proof.</li></ul>
+<p>A busy owner asks on some calls and forgets on the rest. The receptionist asks every time, so the answers are worth adding up.</p>
+<h2>Put chat on the landing page your ads point to</h2>
+<p>Lots of ad clicks never turn into a call: the person is at work, or it's late. A chat box on the landing page catches them. They type "do you do metal roofs?" or "how soon can you come out?", get an answer from what you've approved, and
+leave their details or book a time.</p>
+<ul><li><strong>Match the ad.</strong> If the ad says "free estimates" or "same-week service", approve an answer that says exactly
+that, with any conditions. Visitors ask about the offer first.</li>
+<li><strong>Answer the price question.</strong> Approve a range, or a line that explains why you quote after a visit.</li>
+<li><strong>Keep the install small.</strong> It's one line of code on WordPress, Wix, Squarespace, Shopify, Webflow or Google Tag
+Manager, and it loads after the page, so the landing page itself isn't held up.</li></ul>
+<p>The steps are in <a href="/blog/add-chat-to-your-website">adding a chat assistant to your website</a>.</p>
+<h2>Measure cost per booked job, not cost per lead</h2>
+<p>Cost per lead tells you what it costs to make the phone ring. Cost per booked job tells you what the work costs. Once every
+lead carries a "how did you hear" answer, the math takes half an hour a month:</p>
+<ol><li>Go through last month's leads in the dashboard or your lead emails, and tally them by where they heard about you.</li>
+<li>Count how many from each source became a booked job, from your calendar or job list.</li>
+<li>Divide each channel's monthly spend by its booked jobs.</li></ol>
+<p>An example with made-up numbers:</p>
+<table class="cmp"><thead><tr><th>Channel</th><th>Monthly spend</th><th>Leads</th><th>Booked jobs</th><th>Cost per lead</th><th>Cost per booked job</th></tr></thead><tbody>
+<tr><td>Search ads</td><td>$1,500</td><td>30</td><td>10</td><td>$50</td><td>$150</td></tr>
+<tr><td>Social ads</td><td>$600</td><td>24</td><td>2</td><td>$25</td><td>$300</td></tr>
+<tr><td>Mailer</td><td>$800</td><td>8</td><td>4</td><td>$100</td><td>$200</td></tr></tbody></table>
+<p>Here social ads look cheapest per lead and turn out the most expensive per job. Check your own numbers for that before moving
+budget. Roofers can go further with <a href="/blog/roofing-cost-per-signed-job">cost per lead vs cost per signed job</a>.</p>
+<h2>Ad calls worth preparing for</h2>
+<ul><li><strong>"I saw your ad for 10% off."</strong> If the offer isn't in its approved answers, it can't confirm it and offers a
+call back from your team. Add every live offer, and take it out when the ad stops.</li>
+<li><strong>"Do you come out to my town?"</strong> Ads often reach past where you actually work. Approve a clear list of towns or a
+radius so it turns the far ones down politely instead of booking a two-hour drive.</li>
+<li><strong>Marketing agencies.</strong> Once you run ads, agencies start calling to sell you more. Sales calls are taken as a
+message, not put through.</li>
+<li><strong>Emergencies.</strong> An ad for leak repair brings leak calls at night. Set a forwarding rule so urgent calls go to your
+on-call phone; if nobody answers, it takes the address and alerts you.</li></ul>
+<h2>What it won't do for your ads</h2>
+<ul><li>It doesn't know which ad someone clicked. It knows what they tell it. Ad-by-ad tracking is a job for the call tracking in
+your ad accounts.</li>
+<li>It doesn't connect to ad accounts or a CRM, so you match booked jobs to sources yourself.</li>
+<li>It doesn't make outbound calls. If someone doesn't book, your team follows up.</li>
+<li>It takes up to three phone calls at once. If a big promotion rings the phone harder than that, the next caller can leave a
+voicemail. Website chats run side by side with no queue.</li>
+<li>It works in English only, for US and UK businesses.</li>
+<li>It can't fix a weak offer or a badly targeted ad. It only makes sure the leads you paid for get answered.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, built first for roofers and used across the trades
+covered in <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Website chat and booking come with
+every plan; live phone calls come with the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up
+and testing is free, so you can call it with your own ad offers before a single paid click goes its way.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist tell me which ad a caller came from?",
+             "Only if the caller tells it. Have it ask 'how did you hear about us?' at the end of every call and chat, then tally the answers against booked jobs each month."),
+            ("Will it answer calls from Google Local Services Ads?",
+             "Yes, as long as those calls ring a number you forward to it. You keep your number in the ad and forward missed, after-hours or all calls."),
+            ("Should I put chat on my ad landing page?",
+             "Usually, yes. Many ad clicks happen at times people won't call, and chat lets them ask a question, leave their details or book a time without picking up the phone."),
+            ("Can it follow up with ad leads who didn't book?",
+             "No. It answers incoming calls and chats and doesn't make outbound calls. Your team follows up, using the details and transcript in the lead email and dashboard."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-appliance-repair": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for appliance repair shops",
+        "title": "AI-powered receptionist for appliance repair: what it handles and where it stops",
+        "description": "How an AI-powered receptionist answers appliance repair calls: brand and model questions, diagnostic fees, dead fridges, gas smells, service windows and limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/what-is-an-ai-receptionist",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/ai-appointment-booking"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for appliance repair</strong> answers the calls your techs can't pick up
+while they're on their knees behind a dishwasher. It tells callers which brands you service, what the diagnostic fee is and
+when you can get there, takes the model number and the symptom, and books a service window. Here are the calls you actually get, how
+each should be handled, and the limits.</p>
+<h2>The calls an appliance repair business gets</h2>
+<p>Most appliance calls sound alike once you've taken a few hundred of them:</p>
+<ul><li><strong>"Do you work on my brand?"</strong> Often followed by a model number read off a sticker inside the door.</li>
+<li><strong>"How much just to come out?"</strong> The diagnostic or trip fee, and whether it comes off the repair.</li>
+<li><strong>"My fridge is warm and I have a week of groceries in it."</strong> The caller wants today, not Thursday.</li>
+<li><strong>"The washer won't drain"</strong>, "the dryer runs but no heat", "the oven won't light". Symptom calls that need a
+booking, not a diagnosis on the phone.</li>
+<li><strong>"Is it worth fixing?"</strong> A judgement call about an older unit.</li>
+<li><strong>"Where's my tech?"</strong> Existing customers checking on a visit or a part on order.</li></ul>
+<p>When you're a two or three truck shop, those calls land while everyone is in someone's kitchen. Voicemail at that moment
+usually means the caller rings the next shop on the list. If you want the wider picture first, read
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and how a call works.</p>
+<h2>Brand and model questions</h2>
+<p>This is where an AI receptionist earns its keep, as long as you give it a clear list. Write down:</p>
+<ul><li>The brands you service, and any you don't (many shops skip certain high-end or imported brands).</li>
+<li>Appliance types you cover: refrigerators, washers, dryers, dishwashers, ranges, wall ovens, microwaves, ice makers.</li>
+<li>Whether you do gas appliances, built-ins, commercial units, or warranty work for a manufacturer.</li></ul>
+<p>With that list approved, a caller who asks "do you fix a five-year-old front-load washer?" gets a straight yes or no. Ask
+the receptionist to collect the <strong>brand, model number and age</strong> on every repair call, plus where the sticker is
+if the caller can't find it. Your tech walks in knowing what to expect, and sometimes with the right part already on the
+truck.</p>
+<p>What it shouldn't do is guess. If a caller names a brand that isn't on your list, it should say it isn't sure and take the
+details for your team to confirm, rather than promise a visit you'll have to cancel.</p>
+<h2>Diagnostic fee questions</h2>
+<p>"How much to come out?" is the most common price question in this trade, and it's the one you can answer up front. Put your
+approved wording in the receptionist's answers, for example:</p>
+<ul><li>What the diagnostic visit costs, and whether it's waived or credited if the customer goes ahead with the repair.</li>
+<li>Whether the fee is different for weekends, gas appliances or areas outside your main zone.</li>
+<li>That repair prices are quoted by the tech after diagnosis, because parts and labor depend on the fault.</li></ul>
+<p>A good AI receptionist answers only from what you've approved and never makes up a repair price. A
+caller asking "how much to replace a dryer heating element?" should hear that the tech quotes on site, plus the diagnostic fee,
+not a number pulled from thin air.</p>
+<h2>A fridge that's down is urgent, a gas smell is an emergency</h2>
+<p>These two calls need different handling, and it's worth setting them up deliberately.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist should do</th></tr></thead><tbody>
+<tr><td>Fridge or freezer not cooling</td><td>Treat it as priority. Offer the earliest free window, take the address, and pass on your
+approved tips (keep the doors shut, check the breaker). Put it through to whoever handles urgent jobs if you've set a rule.</td></tr>
+<tr><td>Smell of gas near a range, dryer or water heater</td><td>Tell the caller to leave the house, not to switch anything on
+or off, and to call the gas company or 911 from outside. Don't book it as a routine visit.</td></tr>
+<tr><td>Water on the floor from a washer or dishwasher</td><td>Tell them to shut the water valve behind the unit if they can
+reach it safely, then book the earliest window.</td></tr>
+<tr><td>Burning smell or sparking</td><td>Tell them to unplug or switch off at the breaker if it's safe, stop using the
+appliance, and call 911 if there's smoke or fire.</td></tr></tbody></table>
+<p>The gas wording is the one to get exactly right. An appliance tech is not the first call when someone smells gas; the gas
+utility is. Write that advice yourself, approve it, and check a test call says it word for word. For more on how urgent calls are
+routed, see <a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can handle emergencies</a>.</p>
+<h2>Booking service windows</h2>
+<p>Appliance repair runs on windows, not exact times: morning or afternoon, or a two to four hour slot. Set your calendar up the
+way you dispatch. If you book into Google Calendar, the receptionist offers only times that are free, so a caller can't grab a
+slot a tech already has. Outlook and Apple calendars can be connected by calendar address so it sees your busy times.</p>
+<p>Useful things to ask on every booking:</p>
+<ol><li>Name, phone number and the full address, including gate codes or apartment numbers.</li>
+<li>Appliance, brand, model number and age.</li>
+<li>The symptom in the caller's words, and any error code on the display.</li>
+<li>Whether someone over 18 will be home for the window.</li>
+<li>Whether the unit is under a manufacturer or extended warranty, if you handle those differently.</li></ol>
+<p>More on how this works in practice: <a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>What an AI receptionist can't do for an appliance shop</h2>
+<ul><li><strong>Diagnose the fault.</strong> It can collect symptoms and error codes, but it shouldn't tell a caller it's the
+control board.</li>
+<li><strong>Look up parts or order status</strong> in your parts or job software. A "where's my part?" call becomes a message
+for your office.</li>
+<li><strong>Take payment</strong> or card details for the diagnostic fee.</li>
+<li><strong>Call customers back</strong> or remind them by text before a visit. Follow-ups are still your team's job.</li>
+<li><strong>Make the "repair or replace" call</strong> on a fifteen-year-old fridge. That conversation belongs to your tech.</li>
+<li><strong>Speak languages other than English.</strong></li></ul>
+<p>Most of these become a clear message with the caller's details. The same logic applies across the trades, covered in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website to draft answers
+you approve, answers website chat around the clock and, on the Business plan, phone calls you forward to it: missed calls,
+after hours, or all of them. It takes up to three calls at once as standard, and a caller who can't get through can leave a
+voicemail. Urgent calls go to your on-call phone by rules you set, or you're alerted if nobody picks up. You get an email for
+every new lead, and every conversation is in your dashboard with a transcript and call playback.</p>
+<p>It introduces itself as your business's virtual assistant and says it's an AI if asked. Plans start {price_from}, with
+{intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist tell callers which appliance brands I repair?",
+             "Yes, if you give it the list. It answers from the brands and appliance types you approve, and takes details for your team to confirm when a caller names one it isn't sure about."),
+            ("Will it quote repair prices over the phone?",
+             "It can state your approved diagnostic fee and how it's credited. It won't invent a repair price; it explains that the tech quotes after diagnosis."),
+            ("What does it say if a caller smells gas?",
+             "Whatever safety advice you approve. For appliance shops that should be: leave the house, don't switch anything on or off, and call the gas company or 911 from outside."),
+            ("Can it book service windows instead of exact times?",
+             "Yes. It books into Google Calendar and only offers free times, so you can set up morning and afternoon windows the way you dispatch."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-chimney-sweeps": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for chimney services and sweeps",
+        "title": "AI-powered receptionist for chimney services: the fall rush, inspection questions and chimney fire calls",
+        "description": "How an AI-powered receptionist handles chimney sweep and repair calls: the fall booking rush, inspection level questions, smoke and fire calls, leaks and limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/chimney-skylight-leak-calls",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/ai-appointment-booking"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for chimney services</strong> answers the phone while you're on a roof with a
+brush rod in one hand: the homeowner who wants a sweep before the first cold weekend, the buyer's agent asking which inspection
+level the lender wants, the caller with smoke pouring back into the living room. This guide covers which of those calls software
+handles well, how to set it up so it gives only safety advice you've written, and where a person still has to take over.</p>
+<h2>Why chimney phones break in the fall</h2>
+<p>Most chimney companies do a big share of their year in a few weeks. From late August to the first hard frost, everyone who
+ignored the fireplace since March remembers it at once. The crew is booked out, the owner is often one of the people on the roof,
+and the office (if there is one) is answering the same five questions all day:</p>
+<ul><li>"How soon can you come out?"</li>
+<li>"How much is a sweep?"</li>
+<li>"Do I need an inspection too, or just a cleaning?"</li>
+<li>"Do you do gas fireplaces, wood stoves, pellet stoves, inserts?"</li>
+<li>"Do you service my town?"</li></ul>
+<p>None of those needs you personally. They need a clear answer and a booked slot before the caller tries the next company on the
+list. The calls that do need you, a chimney fire, a crumbling crown over a leak, a liner quote, get buried under them. That's the
+problem an AI-powered receptionist is good at: it takes the routine calls in full and gets the rest to you with the details already
+written down. If you're new to the idea, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and how a call works.</p>
+<h2>Booking sweeps and inspections in the rush</h2>
+<p>Booking is where it saves the most time. Connected to your Google Calendar, it offers only the times you have free, so it
+can't double-book a crew. Before it books, it asks your questions, for example:</p>
+<ol><li>What are you burning: wood, gas, pellets, oil?</li>
+<li>Fireplace, insert or free-standing stove? How many flues?</li>
+<li>When was it last swept, and has it been used this season?</li>
+<li>One story or two, and is the roof steep or easy to reach?</li>
+<li>Any pets, gates or access codes the tech should know about?</li></ol>
+<p>Those answers tell you how long to block out and whether you need the tall ladder. Jobs you'd rather approve first, such as
+commercial work, can be taken as requests for your team to confirm. More on that in <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>.</p>
+<h2>Inspection level questions it can answer</h2>
+<p>Homeowners and real estate agents ask about inspection levels constantly, and most of them have heard the terms without
+knowing what they mean. You write the answer once, in your own words, and it repeats it the same way every time. A short version
+many sweeps use, based on the three levels in the NFPA 211 standard:</p>
+<table class="cmp"><thead><tr><th>Level</th><th>When callers usually need it</th><th>What to tell them on the phone</th></tr></thead><tbody>
+<tr><td>Level 1</td><td>Routine yearly check, no changes to the system</td><td>A visual check of the readily accessible parts, often done with a sweep</td></tr>
+<tr><td>Level 2</td><td>Buying or selling a home, after a chimney fire, after changing the fuel or appliance</td><td>Includes a camera look inside the flue; ask the agent for the closing date</td></tr>
+<tr><td>Level 3</td><td>A Level 2 found a problem behind walls or masonry</td><td>Needs a tech on site first; can't be booked or quoted from a phone call</td></tr></tbody></table>
+<p>It only says what you've approved. If your prices depend on what the tech finds, it says so and takes the details for a call
+back, rather than guessing a number.</p>
+<h2>Smoke, chimney fire and carbon monoxide calls: safety first</h2>
+<p>These are the calls you worry about, and the rule is simple: your receptionist is not the fire department. Write the safety
+advice you want read out, keep it short, and put the emergency services line first. A typical approved script:</p>
+<ul><li><strong>Active chimney fire</strong> (roaring sound, flames or sparks from the top, a very hot chimney wall): get everyone
+out of the house now and call 911. Don't try to put it out from inside.</li>
+<li><strong>Carbon monoxide alarm going off:</strong> leave the house, call 911 or your gas utility from outside, and don't go back
+in until they say it's safe.</li>
+<li><strong>Smoke coming into the room</strong> with no fire signs: let the fire burn down, don't add fuel, open a window, and
+don't use the fireplace again until it's been checked.</li></ul>
+<p>After the safety advice, it takes the address and either puts the call through to your on-call phone or, if nobody answers,
+takes the message and alerts you. A homeowner who had a chimney fire last night and wants someone out this week is an urgent
+booking, not an emergency, and you can set it up to treat those differently. For how this works in general, see
+<a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can handle emergencies</a>.</p>
+<h2>Leak calls that overlap with roofing</h2>
+<p>"Water is coming in around the chimney" can be your job or a roofer's. Cracked crowns, missing caps, spalling brick and failed
+mortar joints are usually yours. Step flashing and counter flashing sit on the line, and the answer depends on whether you do
+flashing work. Decide that once and write it down. Then the receptionist asks where the water shows up (ceiling next to the
+chimney, inside the firebox, down the face of the brick), whether it only happens in wind-driven rain, and whether the roof is
+old or new. If you don't do flashing, it can say so plainly and still take the details in case you want to refer the job. Roofers
+see the same calls from the other side: see <a href="/blog/chimney-skylight-leak-calls">chimney and skylight leak calls</a>.</p>
+<h2>What it can't do for a chimney company</h2>
+<ul><li>It can't tell whether a flue is safe. Every "is it OK to use my fireplace tonight?" call gets your approved cautious answer
+and a booking, never a yes.</li>
+<li>It can't quote liners, rebuilds or crown repairs. Those need eyes on the chimney.</li>
+<li>It doesn't make outbound calls. Reminder calls for last year's customers in August are still your job.</li>
+<li>It can't reply by text message or take card deposits.</li>
+<li>It takes up to three phone calls at once as standard. On the busiest October morning a fourth caller can leave a voicemail.</li>
+<li>It speaks English only.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website to write a starting
+set of answers, which you approve, edit or hide, and it shows you the questions it couldn't answer so you can fill them in. On the
+Business plan it answers calls on its own number while you keep yours and forward the calls you want covered; every plan answers
+your website chat. You get an email for every lead and message, and a dashboard with transcripts and call recordings. It
+introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from}, with {intro}% off the first
+month, no contract and no setup fee. For how it fits other trades, see
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist handle a chimney fire call?",
+             "It reads out the safety advice you've approved, such as getting everyone out and calling 911, then takes the address and puts the call through to your on-call phone or alerts you if nobody answers. It never replaces emergency services."),
+            ("Can it explain chimney inspection levels to customers?",
+             "Yes, in the words you write. Most sweeps give a short description of Level 1, 2 and 3 and when each is usually needed, and leave anything beyond that to a tech."),
+            ("Will it book chimney sweeps into my calendar?",
+             "Yes. With Google Calendar connected it offers only your free times and asks your questions first, such as fuel type, number of flues and roof access. You can also have it take requests for your team to confirm."),
+            ("Can it quote a chimney liner or rebuild?",
+             "No. It answers only from prices you've approved and takes the details for a call back when a job needs someone on site first."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-concrete-contractors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for concrete contractors",
+        "title": "AI-powered receptionist for concrete contractors: answer estimate calls without stopping a pour",
+        "description": "How an AI-powered receptionist helps concrete and paving contractors take driveway and patio estimate calls, book site visits and handle weather questions.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for concrete contractors</strong> answers the phone when your crew can't:
+in the middle of a pour, while the finisher is on his knees with a float, or at 9pm when a homeowner finally sits down to price
+out a new driveway. It takes the job details, answers the routine questions you've approved and books the site visit, so the
+estimate request is still there when the truck is washed out.</p>
+<h2>Why concrete crews miss so many calls</h2>
+<p>Most trades can let a call ring and step away for a minute. You can't. Once the ready-mix truck starts discharging, the
+clock is running on the slab, and nobody is putting down a screed to answer a phone. The calls that come in during that window
+are often the best ones of the week:</p>
+<ul><li>A homeowner who just got their driveway tear-out quote from someone else and wants a second number.</li>
+<li>Someone planning a stamped patio before a graduation party in six weeks.</li>
+<li>A builder asking if you can fit a garage slab or basement floor in before the framers show up.</li>
+<li>A customer on next week's schedule asking whether Thursday's pour is still on with rain in the forecast.</li></ul>
+<p>Voicemail catches some of these. Plenty of people hang up and call the next contractor on the list. The general version of
+this problem is covered in <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>.</p>
+<h2>What an AI-powered receptionist for concrete contractors handles</h2>
+<p>If you haven't looked at one before, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist
+is</a>. For a flatwork company, the useful jobs are narrow and practical:</p>
+<ul><li><strong>Estimate requests.</strong> It takes the name, number, job address and what the caller wants poured or replaced.</li>
+<li><strong>Your own intake questions.</strong> Is there an old slab to tear out? Roughly how big is the area? Can a truck back up to
+it, or will it need a pump or a wheelbarrow run? Plain broom finish, exposed aggregate or stamped? When do they want it done?</li>
+<li><strong>Routine answers.</strong> Which towns you work in, whether you pull permits, your minimum job size, whether you do
+sealing or crack repair, and how long before a new driveway can take a car, all in your words.</li>
+<li><strong>Site visits.</strong> It books the estimate visit into the estimator's calendar, offering only free times.</li>
+<li><strong>Urgent or personal calls.</strong> Anyone who asks for you, or a call that fits a rule you've set, gets put through to
+your phone or turned into a call back request.</li></ul>
+<h2>Prices: rough ranges only if you approve them</h2>
+<p>"How much per square foot?" is the question every concrete contractor dreads on the phone, because the honest answer
+depends on tear-out, base prep, thickness, reinforcement, access and finish. A good AI receptionist doesn't guess. It answers
+only from information you've approved, and never invents a number.</p>
+<p>You have two sensible choices:</p>
+<ol><li><strong>No numbers.</strong> It explains that pricing depends on the site and offers a free visit. Many contractors prefer
+this.</li>
+<li><strong>A rough range you wrote.</strong> If you're happy to say something like "most plain driveway replacements we do fall in
+this range, and stamped work runs higher", write it once and approve it. It will repeat that range and nothing tighter.</li></ol>
+<p>Either way, the firm quote still comes from you after you've seen the slope, the drainage and the state of the old slab.</p>
+<h2>Weather days and rescheduled pours</h2>
+<p>Weather is where concrete differs from most home services. Customers call when they see rain in the forecast, when the
+temperature is dropping toward freezing, or when it's hot and windy and they've heard that matters. The receptionist can't
+read the sky and decide whether you're pouring. That's your call.</p>
+<p>What it can do is stop those calls from eating your morning. Approve a plain answer: "We make the weather call the day
+before and the crew lead will contact you directly." Then have it take the job address and the customer's question so your
+office can confirm. If you decide to move a whole day's pours, a person on your team still has to call those customers: an AI
+receptionist that only answers incoming calls won't ring them for you.</p>
+<h2>Which calls it handles and which it passes to you</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>What the AI does</th><th>What you do</th></tr></thead><tbody>
+<tr><td>New driveway or patio estimate</td><td>Takes details, answers basics, books a site visit</td><td>Measure, assess and quote</td></tr>
+<tr><td>Builder or GC with a slab date</td><td>Takes the job, address and date needed; hands over if asked</td><td>Check the schedule and confirm</td></tr>
+<tr><td>"Is my pour still on?"</td><td>Gives your approved weather answer, takes the question</td><td>Make the call and tell the customer</td></tr>
+<tr><td>Cracked slab or settling complaint</td><td>Takes the details and arranges a call back</td><td>Look at it and decide</td></tr>
+<tr><td>Supplier or pump company</td><td>Puts them through or takes a message, by your rules</td><td>Sort out the order</td></tr>
+<tr><td>Someone selling you something</td><td>Takes a message, doesn't put it through</td><td>Ignore it, or don't</td></tr></tbody></table>
+<h2>Setting it up for a flatwork business</h2>
+<ul><li><strong>Forward the right calls.</strong> Most concrete contractors start with missed calls and after-hours calls, then add
+all calls on pour days. See <a href="/blog/forward-calls-to-ai-receptionist">how to forward calls to an AI receptionist</a>.</li>
+<li><strong>Block pour days in the calendar.</strong> If the estimator is on a pour, mark it busy so no site visit lands there.</li>
+<li><strong>Write the questions you actually ask.</strong> Your intake list on paper becomes its intake list on the phone.</li>
+<li><strong>Ask for photos the way you already do.</strong> If you like a photo of the old driveway before a visit, approve an answer
+that tells callers where to email it.</li>
+<li><strong>Read a week of transcripts.</strong> You'll spot the questions it couldn't answer and fill them in.</li></ul>
+<p>Booking details are in <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>, and the broader trades
+picture is in <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+<h2>What it won't do for a concrete company</h2>
+<ul><li>It can't look at a heaved slab and tell the customer whether it needs mudjacking or replacing.</li>
+<li>It doesn't give firm quotes, take deposits or take card details.</li>
+<li>It doesn't make outbound calls, so reschedules and estimate follow-ups stay with you.</li>
+<li>It doesn't do text messaging, and it doesn't connect to estimating software or a CRM.</li>
+<li>It speaks English only. If many of your customers prefer another language, keep a person on those calls.</li>
+<li>It takes up to three phone calls at once; a fourth caller can leave a voicemail.</li></ul>
+<p>An even-handed list is in <a href="/blog/ai-receptionist-pros-and-cons">AI receptionist pros and cons</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other home service businesses, including concrete and
+paving contractors. It learns from your website, answers website chats on every plan and, on the Business plan, phone calls on
+its own US or UK number while you keep yours. It books site visits into Google Calendar, emails you every lead and keeps every
+call recording and transcript in your dashboard. It introduces itself as your business's virtual assistant and says it's an AI if
+asked. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract, and setting it up and
+testing it costs nothing.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist give concrete prices on the phone?",
+             "Only if you approve them. It answers from information you've written, so it can give a rough range you chose or explain that pricing needs a site visit, and it never makes up a number."),
+            ("Will it know if a pour is cancelled for weather?",
+             "No. It gives the answer you've approved, such as when you make the weather call, and takes the customer's question so your team can confirm. The decision and any reschedule calls stay with you."),
+            ("Can it book estimate visits around pour days?",
+             "Yes, if your calendar is Google Calendar. It offers only free times, so blocking pour days as busy keeps site visits off them."),
+            ("Does it work for commercial concrete and builders?",
+             "It takes the builder's details, job address and the date they need, and hands the call over to your team if they ask for a person. Bidding and scheduling decisions stay with you."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-dog-groomers": {
+        "date": NEW7, "topic": "appointments",
+        "seo_title": "AI-powered receptionist for dog groomers: what it handles",
+        "title": "AI-powered receptionist for dog groomers: prices, vaccines, bookings and the phone you can't reach",
+        "description": "What an AI-powered receptionist can do for a dog grooming salon: price ranges, vaccination questions, booking by breed and size, no-shows, and its limits.",
+        "related": ["industry/salons", "blog/salon-answer-phone-while-with-client", "blog/ai-appointment-booking",
+                    "blog/salon-cancellation-policy-wording"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for dog groomers</strong> answers your salon's phone and website chat while your
+hands are full of wet doodle and the dryer is running. It answers questions about prices, vaccinations and drop-off times, takes
+the dog's details, and books an appointment or takes the request for you to confirm. Here's what it should handle, how to set it
+up for grooming, and where it stops. If the idea is new to you, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.</p>
+<h2>Why the phone is so hard in a grooming salon</h2>
+<ul><li><strong>You can't put the dog down.</strong> A dog on the table in a grooming loop can't be left alone to grab a phone, and
+nobody wants to answer with scissors near a nervous terrier's eyes.</li>
+<li><strong>Calls bunch up at the worst times.</strong> Drop-off rush in the morning, "is she ready yet?" calls in the afternoon,
+and new clients ringing in the evening after noticing the dog smells or can't see through its fringe.</li>
+<li><strong>Mobile groomers have it worse.</strong> In the van, with the generator and the dryer going, the phone is often in a
+pocket under a wet apron.</li>
+<li><strong>Voicemail loses new clients.</strong> A new owner looking for a groomer usually calls down a list. If you don't pick
+up, the next salon might.</li></ul>
+<p>More on this in <a href="/blog/salon-answer-phone-while-with-client">how salons answer the phone while with a client</a>.</p>
+<h2>What an AI-powered receptionist for dog groomers handles</h2>
+<ul><li><strong>Price questions, using the ranges you approved.</strong> For example: a small-breed full groom starts at one
+price, large double-coated breeds start at another, and the final price depends on coat condition and matting. It never makes up
+a number you haven't given it.</li>
+<li><strong>Vaccination questions.</strong> Which vaccines you require, whether you need proof before the first visit, how to send
+it, and your rule for puppies who haven't finished their shots.</li>
+<li><strong>New client intake.</strong> Owner's name and number, dog's name, breed, rough weight, age, when it was last groomed,
+any matting, and how it copes with clippers, nail trims and dryers.</li>
+<li><strong>Bookings.</strong> It offers only free times from your calendar, or takes a request for you to confirm.</li>
+<li><strong>Everything else that eats your morning.</strong> Opening hours, drop-off and pickup windows, what to bring, whether
+you do cats, hand stripping or teeth brushing.</li></ul>
+<h2>Booking by breed and size</h2>
+<p>A bath and nail trim on a Yorkie and a full groom on a matted Bernedoodle are not the same appointment, and you know it the moment
+the owner says the breed. Software doesn't, unless you tell it. Booked slots are one length you set, so it won't stretch a slot for
+a giant breed by itself. The setup that works for most salons:</p>
+<ol><li><strong>Book straight away only the predictable services</strong>, such as baths, nail trims or small-breed tidies, and set
+the slot length to fit them.</li>
+<li><strong>Take a request for everything else</strong>: big dogs, doodles, first grooms, matted coats, dogs with a bite history.
+It collects the details and you call back to confirm a time and a price.</li>
+<li><strong>Write your own intake questions.</strong> "When was he last groomed?", "Any mats behind the ears or in the armpits?",
+"Is she okay with the dryer?" are the questions that stop surprises on the table.</li></ol>
+<p>The details behind this are in <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>.</p>
+<h2>Example calls and what happens</h2>
+<table class="cmp"><thead><tr><th>Caller says</th><th>What it does</th></tr></thead><tbody>
+<tr><td>"How much for a goldendoodle?"</td><td>Gives your approved range, explains coat and matting change the price, offers to take a request</td></tr>
+<tr><td>"Do you need his shot records?"</td><td>Reads your policy: which vaccines, and proof by email or at drop-off</td></tr>
+<tr><td>"Can you fit in a nail trim Saturday?"</td><td>Offers free times from your calendar and books one</td></tr>
+<tr><td>"He's badly matted, can you shave him down?"</td><td>Explains your matting policy, takes the details, arranges a call back</td></tr>
+<tr><td>"Is Max ready for pickup?"</td><td>It can't see your table, so it takes a message or puts the call through by your rules</td></tr>
+<tr><td>"Can I talk to the groomer?"</td><td>Hands the call to your team, or arranges a call back if nobody's free</td></tr></tbody></table>
+<h2>No-shows, late cancellations and deposits</h2>
+<p>An empty table at 9am is lost money you can't get back. An AI receptionist helps at the booking stage, not after it:</p>
+<ul><li>It reads out your cancellation and late-arrival policy before confirming, so nobody can say they weren't told.</li>
+<li>It repeats the date, drop-off time and dog's name back to the caller and takes a number you can reach.</li>
+<li>It cannot take a deposit or card details. If deposits are how you stop no-shows, keep them in your booking software or
+take them when you call back.</li>
+<li>It doesn't make reminder calls or follow-ups. Reminders stay with your booking software or you.</li></ul>
+<p>For the wording itself, see <a href="/blog/salon-cancellation-policy-wording">salon cancellation policy wording</a>.</p>
+<h2>What it can't do for a groomer</h2>
+<ul><li><strong>See the dog.</strong> It can't judge a coat from a description, look at photos or decide whether a reactive dog is
+safe to take. Those calls are yours.</li>
+<li><strong>Check vaccination records.</strong> It tells owners what you need and how to send it; checking the paperwork is your job.</li>
+<li><strong>Work inside grooming software.</strong> It books into Google Calendar. If your book lives only in a grooming app, use
+the request route and confirm bookings yourself.</li>
+<li><strong>Chase regulars.</strong> It won't ring owners whose dogs are due their six-weekly groom.</li>
+<li><strong>Speak other languages.</strong> It answers in English only.</li></ul>
+<h2>Setting it up in an afternoon</h2>
+<ol><li>Write your price ranges by size and coat type, and say clearly what changes the price.</li>
+<li>Write your vaccination, puppy, matting, senior dog and aggressive dog policies in plain sentences.</li>
+<li>Add drop-off and pickup windows, what to bring, and your cancellation policy.</li>
+<li>Decide which services it books and which become requests.</li>
+<li>Forward the calls you miss while grooming, then read the first week of transcripts and fix any answer that wasn't right.</li></ol>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofers and home service businesses, and it suits
+appointment businesses like grooming salons too; see the <a href="/ai-receptionist-for-salons">AI receptionist for salons</a> page.
+It reads your website, writes starter answers for you to approve, edit or hide, and lists the questions it couldn't answer so you
+can fill them in. Website chat is on every plan; live phone calls come with the Business plan, on its own US or UK number, while you
+keep your own number and forward the calls you want covered. It takes up to three calls at once, and a caller who can't get through
+can leave a voicemail. It introduces itself as your salon's virtual assistant and says it's an AI if asked. You get an email for
+every new lead and message. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist quote grooming prices?",
+             "Only the ranges you approve. It can explain that coat condition and matting change the final price, and it never makes up a number you haven't given it."),
+            ("Can it check a dog's vaccination records?",
+             "No. It tells owners which vaccines you require and how to send proof, but checking the records stays with you."),
+            ("Can it take a deposit to cut no-shows?",
+             "No, {brand} doesn't take payments or card details. It can read out your cancellation policy before confirming a booking, and deposits stay in your booking software."),
+            ("Does it work for a mobile dog groomer?",
+             "Yes. Forward the calls you miss while you're in the van, and add your own questions, such as the address and parking, so you have what you need to call back. Phone answering is on the Business plan."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-fencing-contractors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for fence companies: how it works",
+        "title": "AI-powered receptionist for fence companies: estimates, HOA questions and storm calls",
+        "description": "How an AI-powered receptionist for fence companies takes estimate requests, answers HOA and permit questions, books measure visits and handles storm calls.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/what-is-an-ai-receptionist",
+                    "blog/stop-missing-calls-on-the-job", "blog/ai-appointment-booking"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for fence companies</strong> answers the calls you can't get to while you're
+setting posts, walking a bid or driving between jobs. It greets callers in your company's name, asks the estimate questions you
+would ask (how many feet, what material, how many gates), answers HOA and permit questions only from wording you've approved,
+and books measure visits into your calendar. Here's how each kind of call should go, and where you take over.</p>
+<h2>The calls a fence company actually gets</h2>
+<p>Fence calls arrive when nobody can answer: the auger is running and you're in a back yard with a measuring wheel. A normal
+week brings:</p>
+<ul><li><strong>Estimate requests</strong>: "We just moved in and need a privacy fence for the dog. What would that run?"</li>
+<li><strong>Repairs</strong>: a leaning section, a gate that won't latch, a post hit by a car.</li>
+<li><strong>Storm damage</strong>: panels down, a dog that can't go out, a pool no longer closed off.</li>
+<li><strong>HOA and permit questions</strong>: "Does my HOA allow six feet?" "Do you pull the permit?"</li>
+<li><strong>Customers already booked</strong>: "When does the crew start?"</li>
+<li><strong>Sales calls</strong> from lead sellers and agencies.</li></ul>
+<p>Estimate calls matter most, and homeowners shop them: someone who reaches voicemail often dials the next fence company. See
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>.</p>
+<h2>How an AI-powered receptionist for fence companies handles an estimate request</h2>
+<p>You can't price a fence over the phone, but you can collect what you need to show up prepared. You write the questions once,
+and it asks them on every call:</p>
+<ol><li><strong>The address</strong>, and whether it's a home they live in, a rental or a new build.</li>
+<li><strong>Rough length</strong> in feet, or "the back yard and both sides". The measure visit settles it.</li>
+<li><strong>Material and height</strong>: wood privacy, vinyl, chain link, aluminum or ornamental, and how tall.</li>
+<li><strong>Gates</strong>: how many, single walk gates or a double drive gate, and whether a mower, trailer or boat has to fit
+through.</li>
+<li><strong>Old fence</strong>: is there one to tear out and haul away?</li>
+<li><strong>The reason</strong>: a dog, a pool, privacy, a house sale. A pool or a digger dog changes what you'll recommend.</li>
+<li><strong>Name and best number</strong>.</li></ol>
+<p>Then it offers a measure visit from the free times in your Google Calendar. The homeowner picks a slot on the call, and you get
+an email with the details and the transcript. Asked for a ballpark, it gives the per-foot range you approved, or says the estimator
+prices it on site. It never invents a number. The basics: <a href="/blog/what-is-an-ai-receptionist">what an AI-powered
+receptionist is</a>.</p>
+<h2>HOA and permit questions: approved answers only</h2>
+<p>"Can I put up a six-foot fence?" depends on the town, the HOA, corner lot rules and where the property line sits. Nobody on
+the phone, person or software, should guess. Write a few short answers and approve them, for example:</p>
+<ul><li>"We pull the fence permit in the towns we serve and include it in the quote." (Only if that's true for you.)</li>
+<li>"Most HOAs want a drawing and a material sample before they approve. We give you both after the measure visit so you can
+submit them."</li>
+<li>"We don't determine property lines. If you're not sure where yours is, check your survey or plat before we set posts."</li>
+<li>"We call in utility locates before we dig." (Again, only if you do.)</li></ul>
+<p>Anything else, such as "Will my HOA approve black aluminum?", gets an honest "I don't know, the estimator can go over that",
+and the question lands in your email. Setup also lists what it couldn't answer from your website, so you can fill the gaps.
+Roofers have the same problem: <a href="/blog/roofing-permit-hoa-questions">roofing permit and HOA questions</a>.</p>
+<h2>The spring rush and storm-damaged fences</h2>
+<p>Everyone who thought about a fence all winter calls in the same few weeks of spring. The receptionist takes up to three phone calls at once as
+standard, and a caller who still can't get through can leave a voicemail. Chats on your website run side by side with no queue.
+Leads get written down and measure visits go into real gaps, instead of voicemails you return on Monday. Why that matters:
+<a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new lead</a>.</p>
+<p>Storm calls are different. After a wind storm you get two kinds:</p>
+<ul><li><strong>Urgent</strong>: a pool fence down, dogs or livestock with no barrier, a section blown across a driveway. A forwarding rule
+sends these to your on-call phone, after the safety advice you approved (keep kids and pets away from the pool, stay clear of
+power lines). If nobody picks up, it takes the address and
+details and alerts you.</li>
+<li><strong>Can wait</strong>: a few leaning sections or broken pickets. It books a visit or takes details for your repair list,
+and asks whether they're filing an insurance claim.</li></ul>
+<p>More on how urgent calls get passed on:
+<a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI receptionist handle emergencies?</a></p>
+<h2>Which calls go where</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist does</th><th>What you do</th></tr></thead><tbody>
+<tr><td>New fence estimate</td><td>Asks your questions, books a measure visit</td><td>Arrive with length, material and gate notes</td></tr>
+<tr><td>Repair</td><td>Takes details, books a visit or takes a message</td><td>Price it once you've seen it</td></tr>
+<tr><td>Urgent storm damage</td><td>Gives approved safety advice, puts the call through to your on-call phone</td><td>Answer, or call back from the message</td></tr>
+<tr><td>HOA or permit question</td><td>Answers from approved wording only</td><td>Add answers for what it couldn't handle</td></tr>
+<tr><td>Caller asks for a person</td><td>Hands over to your team or arranges a call back</td><td>Pick up or call back</td></tr>
+<tr><td>Sales pitch</td><td>Takes a message, doesn't put it through</td><td>Read it when you have time</td></tr></tbody></table>
+<h2>What an AI-powered receptionist can't do for a fence company</h2>
+<ul><li><strong>It can't see the yard.</strong> Slope, roots, rock and property pins wait for the measure visit.</li>
+<li><strong>It won't quote a firm price</strong>, and won't give any number you haven't approved.</li>
+<li><strong>It doesn't know your HOA's rules</strong> or the town code unless you've written the answer down.</li>
+<li><strong>It doesn't call anyone back</strong>, and text messages aren't part of it. Chasing estimates stays your job.</li>
+<li><strong>It doesn't take deposits</strong> or card details.</li>
+<li><strong>It doesn't connect to a CRM</strong> or job software. Leads arrive by email and export as a CSV.</li>
+<li><strong>English only</strong>, and phone answering is for US and UK businesses.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> built first for roofing companies, and fence calls follow the same pattern. It
+reads your website, drafts starter answers for you to approve, edit or hide, and answers only from what you've approved. It introduces itself as your company's
+virtual assistant and says it's an AI if asked. Website chat is on every plan; live phone calls, with a US or UK number of its
+own, come with the Business plan. You keep your number and forward the calls you want covered: missed, after hours, or all of
+them. Plans start {price_from}, with {intro}% off the first month on a monthly plan, no setup fee and no contract. Setup and testing
+are free, so call it and ask about 200 feet of vinyl with two gates before a customer does. Other trades: <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give fence prices over the phone?",
+             "Only the price ranges you've approved. Without one, it tells the caller the estimator gives a firm price after the measure visit, and offers to book that visit."),
+            ("Will it tell homeowners whether their HOA allows a fence?",
+             "Not unless you've written and approved that answer. It answers HOA and permit questions only from your approved wording and passes anything else to you."),
+            ("What happens to an urgent storm call at night?",
+             "Your forwarding rules decide. It can give the safety advice you approved, take the address and put the call through to your on-call phone, and if nobody answers it takes a message and alerts you."),
+            ("How many calls can it take during the spring rush?",
+             "Up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. Website chats run side by side with no queue."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-flooring-installers": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for flooring companies & stores",
+        "title": "AI-powered receptionist for flooring companies: free measures, material questions and wet floors",
+        "description": "How an AI-powered receptionist helps flooring installers and stores book free measures, answer material and timeline questions, and handle water-damaged floors.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/what-is-an-ai-receptionist",
+                    "blog/ai-appointment-booking", "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for flooring companies</strong> answers the calls and website chats your store
+or crew can't get to: free measure requests, "do you carry waterproof vinyl plank?", "how long does a hardwood install take?", and
+the Monday morning call about a kitchen floor that sat in water all weekend. It answers from information you've approved, books
+measures into your calendar and passes the urgent calls to you.</p>
+<h2>Where flooring calls get lost</h2>
+<ul><li><strong>On the job.</strong> The installer is running a drum sander and can't hear the phone. The owner is on a measure.</li>
+<li><strong>In the showroom.</strong> One person is walking a couple through carpet samples when the phone rings.</li>
+<li><strong>After hours.</strong> Homeowners shop for floors in the evening and on Sunday, when nobody is there.</li></ul>
+<p>A caller who wants a free measure usually has two or three other stores' numbers ready. If you don't answer, the next store
+gets the measure. See <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on a job</a>.</p>
+<h2>What an AI-powered receptionist for flooring companies handles</h2>
+<p>If you haven't looked at one before, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist
+is</a>. For a flooring business, these are the calls it takes off your plate:</p>
+<table class="cmp"><thead><tr><th>The call</th><th>What it does</th></tr></thead><tbody>
+<tr><td>"Can someone come measure my living room?"</td><td>Takes name, number, address, rooms and current floor, then books a
+free measure into an open slot on your calendar.</td></tr>
+<tr><td>"Do you sell waterproof vinyl plank?"</td><td>Answers from your approved list of products and brands, and offers a
+showroom visit or a measure.</td></tr>
+<tr><td>"How long does the install take?"</td><td>Gives your own typical timelines, with the caveats you wrote.</td></tr>
+<tr><td>"Do you take up the old carpet?"</td><td>Explains what your removal includes and what the homeowner needs to do.</td></tr>
+<tr><td>"My floor got soaked and it's buckling."</td><td>Gives your approved safety steps, takes the address and puts the call
+through to your on-call phone.</td></tr>
+<tr><td>A sales rep selling ads or software</td><td>Takes a message instead of putting them through.</td></tr></tbody></table>
+<h2>Free measure bookings</h2>
+<p>The free measure is the front door of a flooring sale, so this is where to spend your setup time. Decide what you need to know
+before anyone drives out, and give the receptionist those questions:</p>
+<ol><li>Which rooms, and roughly how many square feet if they know.</li>
+<li>What's on the floor now: carpet, tile, sheet vinyl, hardwood or bare concrete.</li>
+<li>What they're thinking of putting down, and whether they've seen samples.</li>
+<li>Stairs, yes or no. Stairs change the job.</li>
+<li>House, condo or rental. Many condo buildings have rules about hard floors and sound.</li>
+<li>When they'd like the work done.</li></ol>
+<p>It books into Google Calendar and only offers times that are actually free, so a measure doesn't land on top of an install
+you've blocked out. If your estimator lives in Outlook or Apple Calendar, you can connect that calendar so those busy times are
+respected too. For the mechanics, see <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>.</p>
+<h2>Material, timeline and removal questions</h2>
+<p>These are the questions that eat a showroom person's day, and most of them have answers you can write down once. Good ones to
+approve:</p>
+<ul><li><strong>Materials:</strong> the product types and brands you carry, what's in stock and what's special order, which
+floors you recommend for kitchens, baths and basements, and which hold up to pets.</li>
+<li><strong>Timeline:</strong> your usual gap from measure to quote, typical lead time on special orders, how long a standard
+install takes, and any acclimation time you require before hardwood goes down.</li>
+<li><strong>Removal:</strong> whether you pull up and haul away old carpet, pad, tile or glued-down floors, whether that's in the
+quote, and who moves furniture, appliances and toilets.</li>
+</ul>
+<p>Where the honest answer is "it depends", write that. The receptionist answers only
+from what you've approved and won't invent a price per square foot. If you haven't given it a price, it says so and offers a call
+back from your team.</p>
+<p>One removal question needs a firm rule. Old floor tiles and sheet vinyl in older homes can contain asbestos, and nobody, person
+or AI, should guess about that on the phone. Approve an answer that says your team will look at it during the measure, and ask the
+receptionist to note it on the lead.</p>
+<h2>Water-damaged floors</h2>
+<p>A burst line under the sink or a washing machine hose that let go overnight brings you the most stressed caller of the week.
+Most flooring companies aren't the first call: the water has to stop and the subfloor has to dry before anyone lays a new floor.
+Your receptionist can still handle the call well:</p>
+<ul><li>Give the safety advice you approved: shut off the water at the main, stay away from outlets and cords near standing water,
+and take photos before anything is moved, for the insurance claim.</li>
+<li>Take the address, which rooms and floors are affected, and whether water is still coming in.</li>
+<li>Put the call through to your on-call phone if you take this work at night, or alert you if nobody answers.</li>
+<li>If you don't do drying, say so plainly and offer a replacement visit once the floor has dried.</li></ul>
+<p>You decide which calls count as urgent and who gets them. More in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI receptionist handle emergencies</a>.</p>
+<h2>Showroom visits and website chat</h2>
+<p>Plenty of customers would rather type than call: "Can I take samples home?" at 10pm. Website chat answers from the same approved
+information, gives your showroom hours and whether walk-ins are fine, and can book a showroom visit or a measure.</p>
+<h2>What it can't do for a flooring business</h2>
+<ul><li><strong>It can't measure or quote a job.</strong> It doesn't know the subfloor is out of level or the stairs have a
+bullnose. It books the person who does.</li>
+<li><strong>It doesn't check live stock.</strong> It knows what you've told it, not that a dye lot sold out this morning.</li>
+<li><strong>No deposits or card payments, and no text messages to customers.</strong> Confirmations and follow-ups stay with your
+team.</li>
+<li><strong>No outbound calls.</strong> It answers incoming calls and chats; your team makes the follow-up calls.</li>
+<li><strong>English only</strong>, and no link to a CRM or your flooring software. Leads arrive by email and export as a CSV.</li></ul>
+<p>The phone line takes up to three calls at once as standard; a caller who can't get through can leave a voicemail.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses, flooring installers and stores included. It
+reads your website, writes starter answers you approve, edit or hide, and lists the questions it couldn't answer so you can fill in
+your removal policy, lead times and showroom hours. Website chat comes with every plan; live phone calls on its own US or UK number
+come with the Business plan, and you keep your existing number and forward the calls you want covered. Plans start {price_from}, with {intro}% off your first month on a
+monthly plan, no setup fee and no contract, and setting up and testing is free. For other trades, see
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist book free flooring measures?",
+             "Yes. It asks your own questions, such as which rooms, what's on the floor now and whether there are stairs, then books the measure into a free slot in your Google Calendar."),
+            ("Will it quote a price per square foot?",
+             "Only if you've approved that answer. It never makes up prices; if it doesn't have one, it says so and offers a call back from your team."),
+            ("What happens when someone calls about a flooded floor at night?",
+             "It gives the safety steps you approved, takes the address and puts the call through to your on-call phone. If nobody answers, it takes a message and alerts you."),
+            ("Can it take deposits for flooring orders?",
+             "No. It doesn't take payments or card details. It takes the customer's details, and your team handles the deposit."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-foundation-repair": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for foundation repair companies",
+        "title": "AI-powered receptionist for foundation repair: worried homeowners, free inspections and the long sale",
+        "description": "How an AI-powered receptionist handles foundation repair calls: cracks and sticking doors, free inspection booking, urgent triage, real estate deadlines and limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/ai-appointment-booking", "blog/how-fast-to-respond-to-leads"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for foundation repair</strong> answers the calls your inspectors can't take
+from a crawl space or a basement with no signal: the homeowner who just noticed a stair-step crack in the brick, the couple whose
+back door started sticking in August, the buyer's agent with an inspection report and a closing date. This guide covers what those
+callers need on the first call, how to book the free inspection without anyone guessing at a diagnosis, and where a person still has
+to take over.</p>
+<h2>Why an AI-powered receptionist for foundation repair needs a different setup</h2>
+<p>Most people who call a foundation company are scared. They've read something online about houses sinking, they've noticed a
+crack that might have been there for ten years, and they're picturing a bill the size of a car. Very few of these calls are true
+emergencies, but almost all of them feel like one to the caller.</p>
+<p>The sale is also long. A homeowner may call three companies, wait for an engineer's report, talk it over with a spouse and come
+back in six weeks. That means the first call isn't about closing anything. It's about being the company that answered, sounded calm
+and got a sensible person out to look. If your line goes to voicemail while your inspector is under a house, the caller simply
+dials the next name on the search results.</p>
+<h2>What callers describe, and what to ask</h2>
+<p>Homeowners rarely say "foundation settlement". They describe symptoms. You write the follow-up questions once, and the receptionist
+asks them every time:</p>
+<ul><li><strong>Cracks:</strong> inside or outside, drywall or brick or the poured wall, straight or stair-step, how wide, and whether
+they've grown.</li>
+<li><strong>Doors and windows:</strong> which ones stick, whether there are gaps at the top of the frame, and when it started.</li>
+<li><strong>Floors:</strong> sloping, bouncy or cracked tile, and whether there's a crawl space or a basement.</li>
+<li><strong>Basement walls:</strong> bowing, leaning or leaking, and whether water comes in after heavy rain.</li>
+<li><strong>The house itself:</strong> age, slab or pier and beam, and whether there's been foundation work before.</li>
+<li><strong>The reason for calling now:</strong> just noticed it, selling the house, buying one, or an insurance or engineer's
+report.</li></ul>
+<p>Those answers let your inspector walk in knowing whether to bring a laser level, a moisture meter or both, and they let you
+spot the real estate calls that need a slot this week.</p>
+<h2>Booking the free inspection</h2>
+<p>For most foundation companies the free inspection is the whole point of the first call. An AI receptionist connected to your
+Google Calendar offers only the times that are actually free, books the slot, and sends the details to your team by email. If you use
+Outlook or Apple Calendar, it can read your busy times from a calendar address. Before you switch it on, decide:</p>
+<ol><li>How long an inspection takes, including drive time between service areas.</li>
+<li>Which towns or counties you cover, so out-of-area callers get a polite no instead of a booking.</li>
+<li>Whether both owners need to be there, which many companies ask for on the replacement-sized jobs.</li>
+<li>What the caller should have ready: photos, an old engineer's report, the home inspection from the sale.</li></ol>
+<p>See <a href="/blog/ai-appointment-booking">how AI appointment booking works</a> for the details on calendars and buffers.</p>
+<h2>Triage: which calls go to a person right away</h2>
+<p>You decide what counts as urgent, and you write the safety advice it gives. A sensible split for a foundation company:</p>
+<table class="cmp"><thead><tr><th>What the caller says</th><th>What happens</th></tr></thead><tbody>
+<tr><td>A wall moved suddenly, a beam cracked, or they're worried the house isn't safe to be in</td><td>Your approved safety advice
+(leave and call 911 if in doubt), then the call goes to your on-call phone</td></tr>
+<tr><td>They smell gas near a cracked wall</td><td>Your approved advice to leave and call the gas company, then a message to you</td></tr>
+<tr><td>Water coming through a basement crack during a storm</td><td>Details and address taken, put through to whoever covers water
+calls</td></tr>
+<tr><td>Real estate agent with a closing date</td><td>Put through to your office in hours, or a message flagged with the date</td></tr>
+<tr><td>A crack they just noticed, doors sticking for months</td><td>Free inspection booked, no transfer needed</td></tr></tbody></table>
+<p>Forwarding rules let you send night emergencies to an on-call phone and everything else to the office in hours. With call
+screening, the person who picks up hears who's calling and presses 1 to take it. If nobody answers, the receptionist takes a full
+message and you get an email. More on this in <a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist
+handles emergencies</a>.</p>
+<h2>The questions it should and shouldn't answer</h2>
+<p>Callers will ask "is this serious?" and "how much does a pier cost?" on almost every call. A well set up AI-powered receptionist
+answers only from information you've approved, so you control both:</p>
+<ul><li><strong>Is it serious?</strong> It should never diagnose. A good answer: "I can't tell from a description, and neither can
+anyone over the phone. That's what the free inspection is for."</li>
+<li><strong>Price:</strong> if you don't quote over the phone, say why in the approved answer: the number of piers or anchors depends
+on what the inspector finds. It never makes up a figure.</li>
+<li><strong>Methods:</strong> short, plain answers on push piers, helical piers, wall anchors or crack injection are fine if you
+write them. Leave the recommendation to the inspector.</li>
+<li><strong>Warranty and financing:</strong> only what's true for your company, word for word.</li></ul>
+<p>When a caller asks something it hasn't been given, it says so and offers a call back from your team.</p>
+<h2>What it can't do for a foundation company</h2>
+<ul><li>It can't look at a crack or tell a cosmetic one from a structural one.</li>
+<li>It doesn't make follow-up calls. Your long sales cycle still needs a person phoning back after the estimate.</li>
+<li>Text messages, social media replies, deposits and card details are all outside what it does.</li>
+<li>It doesn't connect to a CRM. Leads arrive by email and can be exported from the dashboard as a CSV.</li>
+<li>It answers in English only.</li>
+<li>It takes up to three phone calls at once. In the week after a long run of heavy rain, a fourth caller leaves a
+voicemail.</li></ul>
+<p>If most of your calls are engineers and general contractors negotiating scope, a person is still the better first voice. For the
+honest list, read <a href="/blog/ai-receptionist-pros-and-cons">AI receptionist pros and cons</a>, and for the wider home services
+view, the guide to an <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website, drafts answers you
+approve or edit, and lists what it couldn't answer for you to fill in. It introduces itself as your company's virtual assistant,
+says it's an AI if asked, and hands anyone who wants a person to your team. Website chat is on every plan; live phone calls on your
+forwarded number are on the Business plan. Plans start {price_from}, with {intro}% off the first month, no setup fee and no
+contract. If you want the background first, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist
+is</a>.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist tell a homeowner if their foundation crack is serious?",
+             "No, and it shouldn't try. It takes the details, gives any safety advice you've approved and books the free inspection so your inspector can judge it in person."),
+            ("Can it book free foundation inspections into my calendar?",
+             "Yes. It books into Google Calendar, offering only free times, and can read busy times from Outlook or Apple calendars by calendar address."),
+            ("What happens when a caller thinks the house is unsafe?",
+             "It gives the safety advice you wrote, takes the address and puts the call through to your on-call phone. If nobody answers, it takes a message and alerts you."),
+            ("Will it follow up on foundation repair estimates?",
+             "No. It answers calls and chats but doesn't make outbound calls, so estimate follow-up stays with your team."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-google-business-profile-calls": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI-powered receptionist for Google Business Profile calls",
+        "title": "AI-powered receptionist for Google Business Profile calls: answer the shoppers before the next listing does",
+        "description": "People who tap Call on your Google Business Profile are often phoning three companies in a row. How to answer them first, what they ask, and how to track them.",
+        "related": ["blog/google-business-profile-for-roofers", "blog/how-fast-to-respond-to-leads",
+                    "blog/forward-calls-to-ai-receptionist", "blog/google-local-services-ads-calls"],
+        "body": """
+<p class="lead">The Call button on your Google Business Profile brings you a particular kind of caller: someone who searched,
+looked at three or four businesses on the map, and is now working down the list. An <strong>AI-powered receptionist for Google
+Business Profile calls</strong> makes sure the first company they reach is you, and that they get a real answer instead of a
+voicemail beep. Here's what those callers want, how to make sure their calls reach the assistant, and where it falls short.</p>
+<h2>Why Google Business Profile callers are different</h2>
+<p>A customer who calls from your yard sign or a referral already picked you. A customer who taps Call on the map hasn't. They see
+your name next to two or three competitors, the same star ratings give or take, and a phone icon on each. If your line rings out,
+the next tap takes about two seconds.</p>
+<ul><li><strong>They're comparing, not committed.</strong> Most will book with the first business that answers and sounds like it
+can help.</li>
+<li><strong>They call at awkward times.</strong> Map searches happen when the problem happens: a garage door stuck at 7 in the
+morning, a leak spotted at 9 at night, a Saturday afternoon project idea.</li>
+<li><strong>They rarely leave a voicemail.</strong> Why would they? There's another number one tap away.</li>
+<li><strong>They don't call back.</strong> If you return the call an hour later, there's a fair chance they've already booked
+someone else.</li></ul>
+<p>That last point is why speed matters more here than almost anywhere else. More on that in
+<a href="/blog/how-fast-to-respond-to-leads">how fast you should reply to a new lead</a>.</p>
+<h2>What map callers usually ask</h2>
+<p>Run through a week of these calls and the same handful of questions come up again and again:</p>
+<ol><li><strong>"Are you open?"</strong> or "Can someone come today?" They want to know if you're a live option right now.</li>
+<li><strong>"Do you cover my area?"</strong> The map shows businesses near the searcher, not necessarily ones that serve them.</li>
+<li><strong>"Do you do this kind of job?"</strong> A flat roof, a tankless water heater, a commercial unit, a one-off repair you might
+not want.</li>
+<li><strong>"Roughly what does it cost?"</strong> Usually a ballpark or a call-out fee, not a quote.</li>
+<li><strong>"Are you licensed and insured?"</strong></li>
+<li><strong>"Can I book a time?"</strong></li></ol>
+<p>An answer to the first three in the first minute keeps the caller on the line. Notice that none of them need you personally. They
+need your information, given back accurately, which is exactly the work an
+<a href="/blog/what-is-an-ai-receptionist">AI-powered receptionist</a> is built for. If you're not sure what one does, start there.</p>
+<h2>How to make sure profile calls reach the assistant</h2>
+<p>The Call button dials whatever phone number is listed on your profile. You don't need to change that number, and in most cases
+you shouldn't: it's the number your reviews, website and directory listings already use.</p>
+<ol><li><strong>Keep your own number on the profile.</strong></li>
+<li><strong>Forward the calls you want covered</strong> from that number to the assistant: the ones you miss, the ones after hours,
+or all of them. Your phone carrier sets this up, usually in a few minutes. Here's
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works with an AI receptionist</a>.</li>
+<li><strong>Check the hours on your profile match reality.</strong> If Google says you're closed, some people won't call at all. If
+it says you're open and nobody answers, that's worse.</li>
+<li><strong>Call your own listing</strong> from a phone that isn't yours, at lunchtime and again at night, and hear what a stranger
+hears.</li></ol>
+<p>Don't forget the Website button on the same profile. Many people tap that instead of Call, read your homepage and then decide.
+If a chat on that page can answer the same questions, you catch the ones who don't like phoning.</p>
+<h2>Track where calls came from by asking</h2>
+<p>Google's own profile stats show roughly how many people tapped Call, but not who they were, what they wanted, or whether they
+booked. The simplest fix costs nothing: ask.</p>
+<p>Add one question to the details your receptionist takes from every new caller: "How did you hear about us?" Then look at the
+answers once a month. An example with made-up numbers:</p>
+<table class="cmp"><thead><tr><th>Caller said</th><th>New callers in a month</th><th>Booked</th></tr></thead><tbody>
+<tr><td>Google, the map, "searched online"</td><td>42</td><td>19</td></tr>
+<tr><td>Referral from a neighbor or past customer</td><td>15</td><td>11</td></tr>
+<tr><td>Yard sign or truck</td><td>6</td><td>3</td></tr>
+<tr><td>Not sure</td><td>9</td><td>2</td></tr></tbody></table>
+<p>It isn't perfect. People say "Google" when they mean an ad, a map listing or a search result, and some can't remember. Treat the
+answers as a rough guide, not an accounting system. Even rough, it tells you whether your profile is earning its keep, and whether
+the reviews and photos you've been adding are making the phone ring. For a simple way to keep the tally, see
+<a href="/blog/track-roofing-leads">how to track leads</a>.</p>
+<h2>What an AI-powered receptionist can't do for your profile</h2>
+<ul><li><strong>It doesn't improve your ranking.</strong> Where you show on the map depends on your profile, your reviews and your
+distance from the searcher. Answering calls well helps you win the caller, not the position. The
+<a href="/blog/google-business-profile-for-roofers">Google Business Profile setup guide</a> covers the profile itself.</li>
+<li><strong>It doesn't reply to reviews or edit your listing.</strong> That's still your job.</li>
+<li><strong>It can't quote a job it can't see.</strong> It gives the prices and ranges you've approved and takes the details for a
+proper quote. It won't guess.</li>
+<li><strong>It won't call shoppers back.</strong> If a caller hangs up before leaving details, that lead is gone, as it would be with
+voicemail.</li>
+<li><strong>It answers a few calls at a time, not an unlimited number.</strong> On a stormy night with a flood of calls, some
+callers may reach voicemail instead.</li>
+<li><strong>English only.</strong> If many of your map callers speak another language, a person still does that better.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. On the Business plan it answers your
+forwarded calls 24/7, up to three at once as standard, and a caller who can't get through can leave a voicemail. It learns your
+services, areas and hours by reading your website, then answers only from what you've approved. It asks your own questions, such
+as how the caller heard about you, books into Google Calendar, and puts urgent calls through to your on-call phone by the rules you
+set. You get an email for every new lead, and the dashboard keeps every transcript and recording, with leads you can export as a
+CSV to count where they came from.</p>
+<p>The same assistant answers chat on your website, for the people who tap Website on your profile instead of Call. Plans start
+{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Should I put the AI receptionist's number on my Google Business Profile?",
+             "Usually not. Keep your own number on the profile, where your reviews and listings already point, and forward the calls you want covered to the assistant."),
+            ("Can an AI receptionist tell me which calls came from Google?",
+             "Not automatically. The reliable way is to have it ask every new caller how they heard about you, then count the answers in your leads each month."),
+            ("Will answering calls faster help my Google ranking?",
+             "Not directly. Your map position depends on your profile, reviews and distance. Answering faster helps you win the people who do call."),
+            ("What happens if several people call from the map at the same time?",
+             "{brand} takes up to three calls at once as standard. A caller who can't get through can leave a voicemail."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-gyms-and-studios": {
+        "date": NEW7, "topic": "appointments",
+        "seo_title": "AI-powered receptionist for gyms: what it handles",
+        "title": "AI-powered receptionist for gyms and fitness studios: the calls it takes while you teach",
+        "description": "What an AI-powered receptionist can do for an independent gym or studio: trial class bookings, membership and policy questions, and the limits to know first.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-appointment-booking",
+                    "blog/salon-answer-phone-while-with-client", "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for gyms</strong> answers the phone and the website chat while you and your
+instructors are on the floor. It answers membership and class questions from information you've approved, books trial visits,
+explains your cancellation policy in your own words and passes anything that needs a person to your team. It won't take payments
+or change a membership. This guide covers what it handles well at an independent gym or studio, and where it stops.</p>
+<h2>The calls that ring while you're teaching</h2>
+<p>If you run a small gym, a yoga studio, a boxing club or a spin room, you know the pattern. The phone rings at 6:05 a.m., five
+minutes into the first class. It rings again at 5:40 p.m., right as the evening rush walks in and someone needs help with the
+squat rack. Most of these calls are short, and most are the same handful of questions:</p>
+<ul><li>"Do you do a free trial or a first class deal?"</li>
+<li>"Is there a drop-in rate, or do I need a membership?"</li>
+<li>"What time is the Saturday class, and do I need to book?"</li>
+<li>"Can my 15-year-old come with me?"</li>
+<li>"How do I cancel or freeze my membership?"</li>
+<li>"Is there parking, and are there showers?"</li></ul>
+<p>None of them is hard. The problem is timing. You can't stop a class of twelve to read out the timetable, and a new member who
+hits voicemail on a Monday in January often calls the next gym on the list instead.</p>
+<h2>What an AI-powered receptionist for gyms handles well</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>. For a
+gym, the useful jobs are these:</p>
+<ul><li><strong>Membership questions:</strong> what each option includes, whether there's a joining fee, guest passes, age rules,
+student or family options, all from answers you've written or approved.</li>
+<li><strong>Class questions:</strong> which classes suit beginners, what to bring, how early to arrive, whether a class needs booking.</li>
+<li><strong>Trial and first-visit bookings:</strong> booking an intro session or a tour into your calendar, or taking the request for
+your team to confirm.</li>
+<li><strong>Policy questions:</strong> cancellation notice, freezes, late-cancel rules for classes, in the exact wording you set.</li>
+<li><strong>Taking details:</strong> name, number, what they want, and your own questions, such as their goals or any injury they
+want to mention before a first session.</li>
+<li><strong>Hand-overs:</strong> anyone who asks for a person, or has a question it can't answer, is put through to your team or
+offered a call back.</li></ul>
+<h2>Trial classes and first visits</h2>
+<p>The trial booking is the call that matters most, because it's someone deciding whether to join. A good setup books it there
+and then. The receptionist offers only free times from your Google Calendar, so many studios keep a separate calendar for intro
+sessions and tours, with the slots the owner or head coach can actually cover.</p>
+<p>Be honest with yourself about one gap. An AI receptionist reading a calendar doesn't know how many spots are left in your 6 p.m.
+class inside your class booking software. If your trial is "come to any class", the simpler route is to have it take the caller's
+details and the class they want, and let your front desk confirm the place. Read more on <a href="/blog/ai-appointment-booking">how
+AI appointment booking works</a>.</p>
+<h2>Cancellation and freeze questions: answer the policy, don't process it</h2>
+<p>Cancellation calls are touchy. The member is often already a little annoyed, and a vague answer makes it worse. Write your
+policy once, plainly: how much notice, whether it has to be in writing, how freezes work and for how long. The receptionist
+repeats exactly that, takes the member's name and number, and passes the request to you. It doesn't cancel anything in your
+membership software, and it shouldn't argue the case. If someone wants to talk it through with a person, it hands them over. Salon
+owners deal with the same thing; this piece on <a href="/blog/salon-cancellation-policy-wording">cancellation policy wording</a>
+carries over well to class no-shows.</p>
+<h2>What it can't do for a gym</h2>
+<table class="cmp"><thead><tr><th>Call or task</th><th>AI receptionist</th><th>Your team</th></tr></thead><tbody>
+<tr><td>Prices, classes, hours, policies</td><td>Answers from approved information</td><td>Keeps the answers up to date</td></tr>
+<tr><td>Trial visit or tour</td><td>Books a free slot or takes the request</td><td>Confirms class places</td></tr>
+<tr><td>Joining fee or card payment</td><td>Doesn't take payments or card details</td><td>Takes payment in person or online</td></tr>
+<tr><td>Cancel or freeze a membership</td><td>Explains the policy, takes the request</td><td>Makes the change</td></tr>
+<tr><td>Class reminders or win-back calls</td><td>No outbound calls or text messages</td><td>Handles follow-up</td></tr>
+<tr><td>Injury or medical questions</td><td>Takes details, offers a call back</td><td>A coach answers</td></tr></tbody></table>
+<p>A few more limits to know. It answers in English only. It doesn't connect to gym management software, so new leads come to you
+by email and sit in a dashboard, not in your member system. And on the phone it takes up to three calls at once; a fourth caller
+can leave a voicemail. For most independent gyms that's plenty, but check it against your busiest January morning.</p>
+<h2>Setting it up around your class timetable</h2>
+<ol><li><strong>Let it read your website.</strong> It drafts starter answers from your pages; you approve, edit or hide each one.</li>
+<li><strong>Fill the gaps it lists.</strong> Gyms usually need to add guest policy, age rules, parking, showers and lockers,
+what to bring to a first class, and whether trials need booking.</li>
+<li><strong>Don't paste a timetable that changes every week.</strong> If your schedule moves around, have it point callers to the
+schedule page on your site and answer the stable things itself.</li>
+<li><strong>Choose which calls it takes.</strong> Many studios forward only the calls nobody picks up, so the desk still answers when
+someone is free, and all calls after closing.</li>
+<li><strong>Test it.</strong> Call as a nervous beginner, an annoyed member who wants to cancel, and a parent asking about a teen. Read
+the transcripts and fix the answers that sound off.</li></ol>
+<p>Members sometimes ask whether they're talking to a machine. A good receptionist says so when asked; see <a
+href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for small businesses in the US and UK. It answers your website chat on every
+plan, and live phone calls on its own number on the Business plan, with your own number forwarded to it. It introduces itself as
+your gym's virtual assistant, books into Google Calendar, emails you every new lead and call message, and keeps every
+conversation with its transcript in your dashboard. If you run a salon or studio as well, the <a
+href="/ai-receptionist-for-salons">salon page</a> covers similar bookings. Plans start {price_from}, with {intro}% off your first month
+on a monthly plan, no setup fee and no contract, and setting up and testing it costs nothing.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist book trial classes for my gym?",
+             "Yes. It can book an intro session or tour into free slots on your Google Calendar, or take the caller's details and the class they want so your team can confirm the place."),
+            ("Can it cancel or freeze a membership?",
+             "No. It explains your cancellation and freeze policy in the wording you approved, takes the member's details and passes the request to your team, who make the change."),
+            ("Can it take a joining fee or card payment over the phone?",
+             "No. It doesn't take payments or card details. Callers pay in person or through your usual online system."),
+            ("What happens if several people call during a class?",
+             "It takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. Website chats run side by side with no queue."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-handyman-services": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for handyman businesses",
+        "title": "AI-powered receptionist for handyman businesses: the 'can you do this?' calls, pricing and booking",
+        "description": "How an AI-powered receptionist handles handyman calls: 'can you do X' questions, hourly or per-job pricing, task lists, area-based booking and its honest limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead">A handyman's phone rings with a different job every time: a sticking door, a dripping tap, a TV to mount, a fence
+board that blew off. You're usually on a ladder or holding a drill when it does. An <strong>AI-powered receptionist for handyman
+businesses</strong> answers those calls and website chats while you work, tells people what you do and don't take on, gets the
+full task list and books the visit.</p>
+<h2>What a handyman's phone actually sounds like</h2>
+<p>Most calls fall into a few patterns, and few need you personally:</p>
+<ul><li><strong>"Can you do X?"</strong> Patch drywall, hang a mirror, assemble a bed frame, re-caulk a tub, swap a light fixture.</li>
+<li><strong>"How much do you charge?"</strong> Usually before they've said what the job is.</li>
+<li><strong>"I've got a list."</strong> Five or six small things saved up, which is the best kind of call you get.</li>
+<li><strong>"When can you come?"</strong> Often this week, often a specific day they're home.</li>
+<li><strong>Something leaking or broken right now.</strong> Rare, but it matters.</li>
+</ul>
+<p>If you stop to answer each one, a two-hour job becomes three. If you let them go to voicemail, many callers just ring the next
+name on the search results. If you're new to the idea, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.</p>
+<h2>Answering "can you do this?" without you on the line</h2>
+<p>This call eats the most time, and it's the easiest to hand off once your answers are written down. Make three lists:</p>
+<ol><li><strong>Yes:</strong> the jobs you take every week. Drywall repair, doors and locks hardware, shelving and mounting, furniture
+assembly, caulking and grout, small carpentry, fence and deck repairs, gutter cleaning if you do it.</li>
+<li><strong>No:</strong> jobs you never take. For most handymen that means anything needing a licensed trade where you work: new
+electrical circuits or panel work, gas lines, major plumbing, structural changes, roofing.</li>
+<li><strong>Depends:</strong> jobs where you need to know more, like replacing a light fixture, a toilet swap, or tiling a small floor.</li></ol>
+<p>The receptionist answers from those lists and nothing else. A "yes" job goes to booking. A "no" job gets a polite, clear answer
+("that needs a licensed electrician, so we're not the right fit"), which saves you a wasted call back. A "depends" job gets the
+details taken and a call back from you.</p>
+<h2>Hourly, per job or a minimum charge: only what you approve</h2>
+<p>Pricing is where you want the most control, and it's where a good AI-powered receptionist is most careful. It only says what
+you've approved, and it never makes up a price. Typical setups that work:</p>
+<ul><li><strong>Hourly with a minimum:</strong> it explains how you charge and that there's a minimum visit, in your own words.</li>
+<li><strong>Fixed prices for a few common jobs:</strong> if you always charge the same to mount a TV or assemble a standard wardrobe,
+approve that answer and it can give it.</li>
+<li><strong>Everything else:</strong> "the price depends on what we find, so we confirm it before starting" and a booking or call
+back.</li></ul>
+<p>If you don't approve a price for a job, it says it doesn't know and offers a call back from you. For more on how trades handle this question, see
+<a href="/blog/plumbing-price-questions-on-the-phone">how plumbers answer "how much do you charge?"</a>: the same approach works for
+a handyman.</p>
+<h2>Getting the whole task list, not just the first item</h2>
+<p>A caller who says "I need a shelf put up" often has four more things once you're in the house. Add your own questions so the
+receptionist asks them every time:</p>
+<ul><li>"Is there anything else on your list while we're there?"</li>
+<li>"Roughly how big is it, and what's the wall made of, if you know?"</li>
+<li>"Do you already have the parts, or should we bring them?"</li>
+</ul>
+<p>It takes the name, number and what the job is about, plus the answers to those questions, and you get an email with the lead.
+You arrive knowing whether it's a one-hour visit or a full day.</p>
+<h2>Booking visits and batching jobs by area</h2>
+<p>Handymen make money by not driving across town between two small jobs:</p>
+<table class="cmp"><thead><tr><th>Situation</th><th>What the receptionist does</th><th>What stays with you</th></tr></thead><tbody>
+<tr><td>Caller in your area, simple job</td><td>Books straight into Google Calendar, offering only free times</td><td>Nothing, unless you move it</td></tr>
+<tr><td>Caller outside your area</td><td>Says so from your approved service area</td><td>Nothing</td></tr>
+<tr><td>You group jobs by area on set days</td><td>Takes the address, task list and preferred days as a request</td><td>Matching it to the right day</td></tr>
+<tr><td>Job you need to see first</td><td>Books an estimate visit or takes the details</td><td>Quoting the job</td></tr></tbody></table>
+<p>It doesn't plan routes and it doesn't know you keep Tuesdays for the north side. If you batch by area, the honest setup is to
+have it take booking requests and confirm them yourself, or to book directly only the jobs where the day doesn't matter. More on how this works in
+<a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>The occasional urgent call</h2>
+<p>Most handyman work isn't an emergency, but a leak under a sink or a door that won't lock at night does come in. You decide what
+counts as urgent and what safety advice it gives, such as "turn off the shut-off valve under the sink." Then it takes the address
+and puts the call through to your phone, or alerts you if you don't pick up. See
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>What it won't do for a handyman</h2>
+<ul><li>It can't look at a photo or judge a job from a description. If you want photos, your approved answer can ask callers to
+email them to you.</li>
+<li>No texting, no deposits or card details, and no follow-up calls. Calling back is still your job.</li>
+<li>It takes up to three phone calls at once. A fourth caller can leave a voicemail.</li>
+<li>It speaks English only.</li>
+<li>It won't quote a price, or agree to a job, that you haven't approved.</li></ul>
+<p>The clearer your yes, no and pricing answers, the fewer calls end in "someone will call you back." For the bigger picture across trades, read
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a>.</p>
+<h2>How {brand} fits a handyman business</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website, writes a starter set of
+answers for you to approve, edit or hide, and lists what it couldn't answer so you can fill in your yes and no lists and pricing.
+You keep your own number and forward the calls you want covered: the ones you miss on a job, after hours, or all of them. Website
+chat is on every plan; live phone calls come with the Business plan, which includes its own US or UK number.</p>
+<p>Plans start {price_from}, with {intro}% off your first month on a monthly plan, no setup fee and no contract. Setting up and testing
+is free, so you can ring it with your own "can you hang a mirror?" call before a single customer does.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist tell callers which handyman jobs I take?",
+             "Yes, if you give it the lists. It answers from the jobs you approve as yes or no, and takes details for a call back on anything that depends."),
+            ("Will it quote prices for handyman work?",
+             "Only the prices and pricing rules you approve, such as an hourly rate with a minimum or a fixed price for common jobs. It never makes up a price and offers a call back when it doesn't know."),
+            ("Can it book handyman visits by area?",
+             "It books into Google Calendar using only free times, and it can tell callers outside your service area. It doesn't plan routes, so if you batch jobs by area, have it take requests that you confirm."),
+            ("What can't it do for a handyman business?",
+             "It can't judge a job from a photo, take deposits, text customers or make follow-up calls. It speaks English only and takes up to three phone calls at once."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-home-inspectors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for home inspectors: a guide",
+        "title": "AI-powered receptionist for home inspectors: booking, fees and report questions while you inspect",
+        "description": "How an AI-powered receptionist helps home inspectors: answering buyers and agents, fee and add-on questions, booking around your calendar, and its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-appointment-booking",
+                    "blog/stop-missing-calls-on-the-job", "blog/what-is-an-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for home inspectors</strong> answers the calls you can't take while you're in a
+crawlspace, on a roof or walking a buyer through what you found. It tells buyers and agents what you inspect and what you charge,
+from answers you approve, books the inspection into an open slot on your calendar, and takes a clear message for everything else.
+Here is what that looks like in an inspection business, and where it stops.</p>
+<h2>Why home inspectors miss the calls that matter most</h2>
+<p>Your calls cluster around accepted offers. A buyer goes under contract on a Thursday evening, their agent reminds them the
+inspection contingency is short, and they start calling inspectors that night. The first inspector who answers and gives them a
+date usually gets the job. The trouble is that you're the one doing the inspections. Through the day you're on a ladder, in an
+attic with a flashlight in your teeth, or under a house with no signal. Evenings go to writing reports.</p>
+<p>So the calls go to voicemail, and a buyer with a deadline doesn't wait for a call back. Their agent has two other names on the
+list. The general problem is covered in <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls when you're on a
+job</a>. The rest of this article is about what's specific to inspectors.</p>
+<h2>The calls an inspector actually gets</h2>
+<ul><li><strong>Buyers under contract</strong>: "Our offer was just accepted. Can you inspect on Tuesday, and what does it cost for a
+2,400 square foot house built in 1978?"</li>
+<li><strong>Buyer's agents booking for a client</strong>: they want a date, your fee, and to know the report goes to them as well as
+the buyer.</li>
+<li><strong>Add-on questions</strong>: radon testing, sewer scope, termite (WDI), mold sampling, well water, septic, pool and spa.
+"Do you do radon, and can it be the same day?"</li>
+<li><strong>Other inspection types</strong>: pre-listing inspections for sellers, new construction phase inspections, 11-month
+builder warranty inspections.</li>
+<li><strong>Report questions</strong>: "When will we get the report?" and "Can you send it to our lender too?"</li>
+<li><strong>Past clients</strong>: a question about something in the report, or a re-inspection after repairs.</li></ul>
+<p>Most of the first five come down to the same few facts you repeat every day. That's the part a receptionist can carry for you.</p>
+<h2>What an AI-powered receptionist for home inspectors handles</h2>
+<p>If the idea is new to you, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>. In
+short, it answers your calls and website chats around the clock, using only information you've approved. For an inspection business
+that looks like this:</p>
+<table class="cmp"><thead><tr><th>The call</th><th>What the AI receptionist does</th></tr></thead><tbody>
+<tr><td>"What do you charge?"</td><td>Gives your approved fee guidance: your base fee, how size, age or a crawlspace changes it, and the
+price of each add-on</td></tr>
+<tr><td>"Can you inspect before Friday?"</td><td>Offers open times from your calendar and books one</td></tr>
+<tr><td>"Do you test for radon?"</td><td>Answers from your services list, including what's involved</td></tr>
+<tr><td>"When do we get the report?"</td><td>Gives your standard turnaround, as you wrote it</td></tr>
+<tr><td>An agent asks for you by name</td><td>Puts the call through to you, or arranges a call back</td></tr>
+<tr><td>"What did you mean on page 14?"</td><td>Takes the question and the address for you to call back</td></tr></tbody></table>
+<p>Every call ends with the caller's name, number and what they need, plus any questions you add: property address, square
+footage, year built, basement or crawlspace, and the agent's name. You get an email for each one.</p>
+<h2>Fees and add-ons: write them down once</h2>
+<p>Inspection pricing has more moving parts than most trades. A typical fee sheet has a base price by square footage, a surcharge
+for older homes or crawlspaces, a line for each add-on, and a discount when add-ons are bundled. Write it out the way you'd explain
+it to a new office assistant. The AI quotes only what you've approved and never makes up a number. If a house falls outside your
+sheet, say a 6,000 square foot home with a guest house, it tells the caller you'll confirm the fee and takes the details.</p>
+<p>Be specific about add-ons that affect scheduling. Radon monitors stay in the house for a set period, so say how you handle
+pick-up. A sewer scope may depend on an accessible cleanout. If you sub out termite or septic work, say so, so nobody is promised
+something you don't do yourself.</p>
+<h2>Booking around your calendar</h2>
+<p>The AI books straight into Google Calendar and only offers times that are free. Outlook and Apple calendars connect by calendar
+address so it can see when you're busy. That makes your calendar the rule book, so keep it honest:</p>
+<ol><li>Block report-writing time as busy, or it will book an inspection into it.</li>
+<li>Block drive time if you cover towns far apart.</li>
+<li>Decide which jobs it books directly and which it only takes as a request. A standard single-family home is easy to book. A large
+property, a multi-unit building or a job that needs two inspectors is better as a request you confirm.</li>
+<li>Most inspectors arrange entry through the listing agent, so have it take the agent's details rather than asking callers for
+lockbox codes.</li></ol>
+<p>More on how this works in general: <a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>Agents, report timing and the calls that need you</h2>
+<p>Agents are your repeat customers, and many of them want to talk to you. Set forwarding rules so a caller who asks for you is
+put through to your phone. With call screening you hear who's calling and press 1 to take it. If you're under a house and don't pick
+up, it takes a message instead.</p>
+<p>Report timing questions are the easy ones: write your standard turnaround and how the report is delivered, and it answers the
+same way every time. What it can't do is check on a specific report, because it doesn't connect to your report software. It takes
+the address and passes the question to you.</p>
+<h2>What it can't do for an inspector</h2>
+<ul><li><strong>It won't discuss findings.</strong> It can't explain a defect, say whether a crack is serious or tell an agent
+whether something should hold up closing. That's your professional judgement and your liability, and it stays with you.</li>
+<li><strong>It doesn't take payment.</strong> If you collect the fee before releasing the report, that still runs through your own
+invoicing.</li>
+<li><strong>No text messages and no outbound calls.</strong> Confirmations and reminders still come from you or your own
+scheduling tools.</li>
+<li><strong>It doesn't connect to inspection software.</strong> Bookings land in your calendar; if you run a separate system, you
+copy them across.</li>
+<li><strong>It takes up to three calls at once.</strong> A fourth caller can leave a voicemail. It works in English only, for US and
+UK businesses.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>, and the same setup suits an inspection
+company. It reads your website to draft your services and fee answers, which you approve, edit or hide, and it lists the questions
+it couldn't answer so you can fill them in. It introduces itself as your virtual assistant and says it's an AI if asked. Live phone
+calls are on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee, no contract and a
+14-day money-back guarantee.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist quote my home inspection fees?",
+             "Yes, if you approve them. It gives the fees and add-on prices you've written down, and when a property falls outside them it takes the details for you to confirm. It never makes up a price."),
+            ("Will it talk to agents about my inspection findings?",
+             "No. It doesn't discuss or interpret findings. It takes the question and the address for you, or puts the call through if you've set it up to."),
+            ("Can it book inspections into my calendar?",
+             "Yes. It books into Google Calendar and only offers free times, and Outlook or Apple calendars connect by calendar address so it sees when you're busy. Calendly isn't supported."),
+            ("What does an AI-powered receptionist cost for a home inspector?",
+             "{brand} plans start {price_from}. Phone answering is on the Business plan, and the first month is {intro}% off with no setup fee."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-insulation-contractors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for insulation companies",
+        "title": "AI-powered receptionist for insulation companies: energy bill calls, rebates and assessments",
+        "description": "How an AI-powered receptionist handles insulation calls: high energy bills, attic inspections, rebate questions, seasonal rushes and booking assessments.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/what-is-an-ai-receptionist",
+                    "blog/hvac-seasonal-call-rush", "blog/forward-calls-to-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for insulation companies</strong> answers the calls and website chats that
+come in while you're in an attic, under a house or across town at an estimate. It answers from information you've approved,
+books energy assessments into your calendar and passes anything it can't handle to your team. Here's what that looks like for
+an insulation contractor, what to set up first, and where it falls short.</p>
+<h2>The calls an insulation company actually gets</h2>
+<p>Most insulation calls don't start with the word "insulation". They start with a symptom:</p>
+<ul><li>"Our electric bill doubled this winter and the furnace never shuts off."</li>
+<li>"The bedroom over the garage is freezing and the rest of the house is fine."</li>
+<li>"Upstairs is 85 degrees in July and the AC can't keep up."</li>
+<li>"We had icicles all along the gutters and the roofer said it's an attic problem."</li>
+<li>"We're buying a house and the inspector flagged the attic."</li>
+<li>"There were mice up there. Can you pull the old stuff out?"</li></ul>
+<p>Then there are calls from people who aren't homeowners: a builder asking if you can fit a new-construction job in before
+drywall, a program contractor checking on a job, and someone selling leads. Each needs a different answer, and most of them
+arrive while you're crouched between rafters with a blowing hose in your hand.</p>
+<h2>AI-powered receptionist for insulation companies: what it handles</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>. For an
+insulation business, the useful jobs are these:</p>
+<ul><li><strong>Answering the common questions</strong> from your approved answers: areas you cover, whether you do blown-in,
+batts, spray foam or air sealing, whether you remove old insulation, how long a typical attic job takes, whether someone needs
+to be home.</li>
+<li><strong>Turning a symptom into a booking.</strong> A caller with a high bill doesn't know they need air sealing and more
+depth in the attic. The receptionist doesn't diagnose. It takes the details and books the assessment, where your estimator
+does the diagnosing.</li>
+<li><strong>Asking your questions</strong> along with name, number and what the call is about, so the estimator walks in
+prepared.</li>
+<li><strong>Routing builders</strong> by forwarding rules you set. With call screening, your crew lead hears who's calling and
+presses 1 to take it. If nobody picks up, it takes a message.</li>
+<li><strong>Taking sales calls as a message</strong> instead of putting lead sellers through to your cell.</li></ul>
+<h2>Rebate and incentive questions: approved answers only</h2>
+<p>Rebate questions are where an insulation company gets into trouble on the phone, with or without AI. Programs open, close
+and change. Eligibility depends on the house, the household and the program's rules. Tax credits depend on the homeowner's own
+taxes. Someone in the office saying "yes, you'll get money back" turns into an angry call three months later.</p>
+<p>The rule to set: the receptionist says only what you've written down, and nothing about amounts or eligibility unless you've
+approved that exact wording. A safe approved answer reads something like this:</p>
+<p><em>"We work with the local utility rebate programs. Whether your home qualifies, and for how much, depends on the assessment
+and the program's rules, so our estimator goes through it with you at the visit. For tax credits, please check with your tax
+preparer."</em></p>
+<p>When a caller pushes ("So will I get the rebate or not?"), a well-built receptionist says it doesn't know and offers a call
+back from your team instead of guessing. Put a reminder in your own calendar to review that answer whenever a program changes,
+because the receptionist can only be as current as the words you gave it.</p>
+<h2>Booking energy assessments and attic inspections</h2>
+<p>An assessment slot is the most valuable thing in your calendar, so the call that fills it should collect what your estimator
+needs:</p>
+<ol><li>The address, and whether the caller owns the home. Renters usually can't sign off on the work.</li>
+<li>The type of house: ranch, two-story, cape with knee walls, a finished room over the garage.</li>
+<li>What's bothering them: bills, one cold or hot room, drafts, ice dams, pests, or a home inspection report.</li>
+<li>Attic access: a hatch in a closet, pull-down stairs, or none they know of.</li>
+<li>Anything odd about the existing insulation. The receptionist should not say whether old material is safe. It notes what
+the caller describes and your estimator judges it on site.</li>
+<li>Who will be home, and when.</li></ol>
+<p>It books straight into Google Calendar, offering only free times. Outlook and Apple calendars connect by calendar address so
+it sees when you're busy. If you'd rather confirm each visit yourself, have it take the request and call the homeowner back.</p>
+<h2>Seasonal peaks</h2>
+<p>Insulation work follows the weather. The first cold snap in fall, the first big heating bills in winter and the first heat
+wave in summer all push calls up on the same days your crews are busiest. HVAC companies see the same pattern, and their
+<a href="/blog/hvac-seasonal-call-rush">plan for the seasonal call rush</a> carries over well.</p>
+<p>On those days, the difference is simple: a call that rings out goes to the next company on the search page. A receptionist
+picks up, answers and books while you finish the job you're on.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist does</th><th>What your team does</th></tr></thead><tbody>
+<tr><td>High bill or one cold room</td><td>Takes the symptoms and books an assessment</td><td>Diagnoses at the visit</td></tr>
+<tr><td>Rebate question</td><td>Gives your approved wording only</td><td>Confirms eligibility and paperwork</td></tr>
+<tr><td>Builder needing a crew</td><td>Puts the call through by your rules, or takes a message</td><td>Schedules the job</td></tr>
+<tr><td>Old insulation or pests</td><td>Takes details, offers a call back</td><td>Assesses it on site</td></tr>
+<tr><td>Lead seller</td><td>Takes a message</td><td>Decides whether to reply</td></tr></tbody></table>
+<h2>What it can't do</h2>
+<ul><li><strong>It can't see the attic.</strong> It won't make up a price from a description. It gives price ranges only if
+you've approved them.</li>
+<li><strong>It can't judge hazards or eligibility.</strong> Questions about old insulation, mold or whether a house qualifies
+for a program go to your team.</li>
+<li><strong>It doesn't call people back.</strong> No outbound calls, estimate follow-ups or reminder calls, and no text
+messages. Your team still makes those calls.</li>
+<li><strong>It has limits on volume.</strong> Up to three phone calls at once as standard; a fourth caller can leave a
+voicemail. Website chats run side by side with no queue.</li>
+<li><strong>English only</strong>, for US and UK businesses.</li>
+<li><strong>No payments or deposits</strong>, and no CRM connection. Leads arrive by email and export as a CSV.</li></ul>
+<p>Some callers won't want to talk to software. It introduces itself as your business's virtual assistant, says it's an AI if
+asked, and hands anyone who asks for a person to your team or arranges a call back.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> built first for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It reads your website, writes
+starter answers you approve, edit or hide, and lists what it couldn't answer, which for insulation companies is usually rebates
+and service area. Website chat is on every plan; live phone calls on its own number come with the Business plan, and you
+<a href="/blog/forward-calls-to-ai-receptionist">forward the calls you want covered</a> from your existing number. Plans start
+{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist answer rebate questions for an insulation company?",
+             "Only with wording you've approved. It shouldn't promise amounts or eligibility; when a caller needs a firm answer, it offers a call back from your team."),
+            ("Can it book energy assessments and attic inspections?",
+             "Yes. It takes the address, the problem and your own questions, then books into Google Calendar, offering only free times."),
+            ("Will it give homeowners a price for insulation over the phone?",
+             "Not unless you've approved a price range. It never makes up prices, and most insulation pricing needs someone to see the attic."),
+            ("What happens when lots of people call after the first cold snap?",
+             "It takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. Website chats have no queue."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-junk-removal": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for junk removal companies",
+        "title": "AI-powered receptionist for junk removal: price questions, same-day requests and cleanouts",
+        "description": "How an AI-powered receptionist handles junk removal calls: load-size price ranges, same-day requests, items you won't take, pickup bookings and estate cleanouts.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/how-fast-to-respond-to-leads"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for junk removal</strong> answers the calls and website chats your crew can't
+get to while they're carrying a sleeper sofa down three flights of stairs. It gives the price ranges you've approved by load size,
+tells callers what you don't haul, books pickups into open slots on your calendar and takes the details of bigger jobs like estate
+cleanouts so you can call back with a real quote. This article walks through the calls a junk hauler actually gets, and where the
+software should stop and hand the caller to you.</p>
+<h2>The calls a junk removal company really gets</h2>
+<p>Most junk removal calls are short and repeat all day. If you've run a truck for more than a month, you know them by heart:</p>
+<ul><li><strong>"How much to haul a couch?"</strong> Or a hot tub, a piano, a garage full of boxes, a shed that needs knocking down.</li>
+<li><strong>"Can you come today?"</strong> A tenant moving out tomorrow, a landlord with a showing at 4pm, a contractor whose dumpster is full.</li>
+<li><strong>"Do you take paint?"</strong> Or tires, propane tanks, old TVs, mattresses, a fridge with the freon still in it.</li>
+<li><strong>"My mother passed and we need the house cleared."</strong> A long, careful call that deserves your time, not a rushed one.</li>
+<li><strong>"Where's my truck?"</strong> A booked customer checking the arrival time.</li></ul>
+<p>The problem is that these calls come in while you're loading, driving or at the transfer station. A caller who wants a couch gone
+today doesn't wait for a call back. They ring the next company on the list. See
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a> for the general fixes.</p>
+<h2>"How much to haul X?" Approved ranges by load size only</h2>
+<p>This is where most owners worry, and they're right to. Junk removal pricing depends on volume, weight, stairs and what the items
+are, and nobody can price a garage from a phone description. The safe setup is simple: the receptionist only gives the ranges you
+write down, by load size, and says the final price is confirmed on site.</p>
+<table class="cmp"><thead><tr><th>Caller asks about</th><th>What it can say</th><th>What it shouldn't do</th></tr></thead><tbody>
+<tr><td>A single item (couch, mattress)</td><td>Your approved single-item range, if you set one</td><td>Guess a price for an item you never listed</td></tr>
+<tr><td>A partial load</td><td>Your range for a quarter or half truck</td><td>Promise the low end</td></tr>
+<tr><td>A full truck</td><td>Your full-load range, confirmed on site</td><td>Quote a whole house cleanout</td></tr>
+<tr><td>Heavy or odd items (piano, hot tub)</td><td>That it's priced on site, and take the details</td><td>Make up a surcharge</td></tr></tbody></table>
+<p>A good AI-powered receptionist answers only from information you've approved. When a caller asks about something you haven't
+covered, it says it doesn't know and offers a call back from your team. That's far better than a confident wrong number that turns
+into an argument in the driveway. If you charge extra for stairs or heavy items, write that into the answer too, so callers hear it
+before the truck arrives.</p>
+<h2>Same-day and next-day requests</h2>
+<p>Same-day requests are some of your best calls: the caller has a deadline and is ready to book. Handle them in two ways:</p>
+<ol><li><strong>Keep real slots open on your calendar.</strong> If the receptionist books into Google Calendar, it only offers times
+that are free. If you hold a couple of afternoon windows open for same-day work, it can offer them straight away.</li>
+<li><strong>When there's nothing free,</strong> it takes the name, number, address, what needs hauling and the deadline, and you get an
+email. You decide whether to squeeze the job in.</li></ol>
+<p>Speed matters here more than almost anywhere. Read <a href="/blog/how-fast-to-respond-to-leads">how fast you should reply to a new
+lead</a>.</p>
+<h2>What you won't take: give it your list</h2>
+<p>Every hauler has a list of things they don't take or charge extra for, and it varies by your local dump and recycling rules. Common
+ones are paint, chemicals, propane tanks, tires, asbestos and medical waste. Write your own list in plain words and approve it as an
+answer. Then a caller asking "do you take paint?" gets a straight answer in seconds, and if you know where they can take it instead,
+include that too. If an item isn't on your list either way, the receptionist shouldn't guess. It should take the details and pass the
+question to you.</p>
+<h2>Booking pickup windows</h2>
+<p>Most junk removal companies book an arrival window rather than an exact time, because a job can run long. Set up your calendar to
+match how you work, for example morning and afternoon slots, and the receptionist offers only what's open. Before it books, it should
+collect the address, what's being hauled, roughly how much, whether there are stairs, and how to reach the caller. See
+<a href="/blog/ai-appointment-booking">how AI appointment booking works</a>. One honest limit: it can't see photos on a phone call, so
+for anything unclear your team asks for pictures when they follow up.</p>
+<h2>Estate cleanouts and other big jobs</h2>
+<p>Estate cleanouts, hoarder houses and foreclosure trash-outs are your biggest tickets, and they usually need a walkthrough. The
+caller is often grieving, out of state, or dealing with a realtor's deadline. Don't let any receptionist quote these. Set it up to
+take the address, the size of the property, the timeline, who has access to the house and the best time to call, then pass it to
+you. If the caller asks for a person, they're handed to your team or a call back is arranged. These calls are where your own voice
+wins the job.</p>
+<h2>Where an AI-powered receptionist for junk removal falls short</h2>
+<ul><li>It can't see the pile. Final prices are always confirmed on site.</li>
+<li>It has no texting, so "where's my truck?" updates still come from your crew.</li>
+<li>It doesn't make outbound calls or follow up on old quotes.</li>
+<li>It doesn't take payments or card details.</li>
+<li>It speaks English only.</li></ul>
+<p>Our wider guide covers the same ground for other trades: <a href="/blog/ai-receptionist-for-contractors">AI receptionist for
+contractors and home services</a>. If you're new to the idea, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.</p>
+<h2>How {brand} fits a junk removal business</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website, drafts answers for you to
+approve, and answers website chat on every plan. On the Business plan it also answers phone calls on its own number, up to three at
+once as standard, and you forward the calls you want covered: missed, after-hours or all of them. It books into Google Calendar,
+emails you every lead, and introduces itself as your business's virtual assistant, never as a person. Plans start {price_from}, with
+{intro}% off the first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist quote junk removal prices?",
+             "Only the ranges you approve, by load size, with the final price confirmed on site. If a caller asks about something you haven't covered, it says so and offers a call back."),
+            ("Can it book same-day junk pickups?",
+             "Yes, if there's a free slot on your Google Calendar. If nothing is open, it takes the details and the deadline and emails them to you."),
+            ("Will it tell callers what we don't haul?",
+             "Yes, from the list you write and approve. Items not on your list get passed to you instead of guessed at."),
+            ("Should an AI receptionist quote estate cleanouts?",
+             "No. Set it to take the address, property size, timeline and access details, then hand the job to you for a walkthrough."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-mold-remediation": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for mold remediation companies",
+        "title": "AI-powered receptionist for mold remediation: anxious callers, health questions and booked inspections",
+        "description": "How an AI-powered receptionist handles mold remediation calls: booking inspections, staying out of health and insurance promises, and where it stops.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/ai-appointment-booking", "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for mold remediation</strong> answers the calls your crew can't take: the
+homeowner who just pulled up a baseboard and found black spots, the buyer with a closing date in nine days, the tenant who wants
+to know if it's safe to sleep in the back bedroom. It books inspections, takes the details you need, and stays inside the lines
+you set on health and insurance questions. Here's how to set one up for a mold business, and where it stops.</p>
+<h2>Who calls a mold company, and what they want</h2>
+<p>Mold calls are rarely calm. The usual callers:</p>
+<ul><li><strong>The homeowner who found it.</strong> Spots behind the washer, a musty finished basement, fuzz on the attic
+sheathing. They want to know how bad it is and how soon you can look.</li>
+<li><strong>The worried parent.</strong> A baby with a cough, a child with asthma, and a question nobody can answer on the phone:
+is this making them sick?</li>
+<li><strong>The real estate call.</strong> A buyer's home inspector noted possible mold and there's an option period or a closing
+date. Speed matters more than anything else to this caller.</li>
+<li><strong>The tenant or the landlord.</strong> Each may want your findings to support their side. Find out who's paying before
+you book.</li>
+<li><strong>The insurance question.</strong> "Will my policy cover this?", asked before you've seen the house.</li>
+<li><strong>The active leak.</strong> Water still coming through the ceiling. That's an urgent call first and a mold job later.</li></ul>
+<p>Most of these land while you're inside containment with a respirator on, which is no time to pick up a phone.</p>
+<h2>Health questions: where the line sits</h2>
+<p>Get this part right first. You aren't a doctor, and neither is software. Callers will still ask:</p>
+<ul><li>"Is it black mold? Is it toxic?"</li>
+<li>"Should we move out until you're finished?"</li>
+<li>"My daughter keeps getting headaches. Is that the mold?"</li></ul>
+<p>Write one short approved answer for this group and nothing more. For example: "We can't give medical advice. If anyone in the
+home feels unwell, please talk to your doctor. What we can do is inspect, find the moisture source and tell you what we see." Add
+the general guidance you already give in person, such as not scrubbing or disturbing a large patch before the inspection. A
+receptionist that answers only from approved information will say that and stop there. It won't guess the type of mold from a
+description, and it won't tell anyone a room is safe. When it doesn't have an answer, it says so and offers a call back from your
+team.</p>
+<p>Read these transcripts in the first weeks, and add wording for anything callers keep asking.</p>
+<h2>Testing vs remediation: answer it once, properly</h2>
+<p>"Do I need testing or just removal?" is the question most mold companies explain over and over. Write your answer once and
+approve it. Cover:</p>
+<ul><li><strong>What your inspection includes:</strong> a visual check, moisture readings and finding the water source.</li>
+<li><strong>When you recommend sampling and when you don't.</strong> If your policy is that visible growth with an obvious cause
+rarely needs a lab to confirm it, say so in your own words.</li>
+<li><strong>Clearance testing</strong> after the work, and whether you do it or refer it to an independent assessor.</li>
+<li><strong>Your state's rules.</strong> Some states license mold assessors and remediators separately, and some don't let one
+company do both on the same job. If that applies to you, the answer should say it plainly so callers aren't surprised later.</li></ul>
+<h2>Insurance questions: no promises</h2>
+<p>Coverage depends on the policy and on what caused the mold, and only the insurer decides. Your receptionist should never say
+"insurance will cover it". A safer approved answer: "Coverage depends on your policy and the cause of the water. We document what
+we find, and you can share our report with your insurer. Your agent or adjuster can tell you what's covered." Then note whether
+they've opened a claim and the claim number if they have one.</p>
+<h2>What to collect before you book an inspection</h2>
+<ol><li>Name, number and the property address.</li>
+<li>Owner, tenant, landlord, buyer or agent, and who is paying for the inspection.</li>
+<li>Where the mold is and roughly how big: a dinner plate, a wall, a whole crawlspace.</li>
+<li>Any known water source: a past leak, a flood, a roof problem, condensation. Is it still wet?</li>
+<li>Deadlines: a closing date, an option period, a move-in.</li>
+<li>Whether an insurance claim is open.</li>
+<li>Access: crawlspace or attic entry, pets, gate codes.</li></ol>
+<p>With that, the inspection goes into a free slot on your calendar and you arrive knowing whether to bring the crawlspace gear.
+More on <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>.</p>
+<h2>Setting up an AI-powered receptionist for mold remediation calls</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist does</th><th>What reaches you</th></tr></thead><tbody>
+<tr><td>Found mold, wants a look</td><td>Answers your approved questions, takes details, books a free slot</td><td>An email with the lead and booking</td></tr>
+<tr><td>Health worry</td><td>Gives your approved line and suggests their doctor</td><td>The transcript, and a call back if they ask</td></tr>
+<tr><td>Insurance question</td><td>Gives your approved answer, makes no promises, notes the claim status</td><td>A lead email with the claim details</td></tr>
+<tr><td>Real estate deadline</td><td>Takes the closing date, books the earliest free time</td><td>A lead email with the deadline in it</td></tr>
+<tr><td>Active leak or flooding</td><td>Gives your approved safety advice, takes the address, puts the call through to your on-call phone</td><td>A live call, or an alert if nobody answers</td></tr>
+<tr><td>Wants a price</td><td>Gives the ranges you approved, or explains you quote after inspecting; never makes one up</td><td>A lead email</td></tr>
+<tr><td>Asks for a person</td><td>Hands over to your team or arranges a call back</td><td>A hand-over request</td></tr></tbody></table>
+<p>Forwarding rules let you send active leaks to the on-call phone at night and everything else to the office during hours. See
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies and upset callers</a>. If
+the whole idea is new, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.</p>
+<h2>What it can't do for a mold company</h2>
+<ul><li>It can't see the mold, so it can't tell anyone how bad it is or what kind it is.</li>
+<li>It can't give medical advice or promise insurance coverage, and you shouldn't want it to.</li>
+<li>It can't quote a remediation job. The scope depends on what's behind the wall.</li>
+<li>It doesn't make follow-up calls, and text messages aren't part of it. Calling the lead back is still your job.</li>
+<li>It answers in English only.</li>
+<li>It takes up to three calls at once. In a flood week, a fourth caller can leave a voicemail.</li>
+<li>Some frightened callers need to hear a person. It should hand them over.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for <a href="/blog/ai-receptionist-for-contractors">contractors and home
+service businesses</a>, mold remediation included. It reads your website, drafts answers you approve, edit or hide, and lists the
+questions it couldn't answer, which for a mold company is usually where your health and insurance wording goes. It answers website
+chat on every plan and phone calls on the Business plan, books inspections into Google Calendar, puts urgent calls through by your
+rules, and introduces itself as your virtual assistant, never as a person. Plans start {price_from}, with {intro}% off the first
+month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist answer health questions about mold?",
+             "It shouldn't, beyond the general guidance you approve. A good setup tells callers it can't give medical advice, suggests they speak to their doctor, and offers a call back from your team."),
+            ("Will an AI receptionist tell callers their insurance covers mold removal?",
+             "Not if it answers only from approved information. Give it an answer that explains coverage depends on the policy and the cause, and have it note whether a claim is open."),
+            ("Can it book mold inspections?",
+             "Yes. It takes the address, where the mold is, any water source and deadlines, then books into a free slot on your Google Calendar."),
+            ("What happens if a caller has an active leak?",
+             "It gives the safety advice you approved, takes the address and puts the call through to your on-call phone, or alerts you if nobody answers."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-pressure-washing": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for pressure washing businesses",
+        "title": "AI-powered receptionist for pressure washing: quotes, estimates and rain days without the missed calls",
+        "description": "How an AI-powered receptionist helps pressure and soft washing businesses take quote requests, book estimates and handle rain-day calls, and where it falls short.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/gutter-company-calls", "blog/ai-appointment-booking"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for pressure washing</strong> answers the calls and website chats you can't
+get to because you're on a ladder with a soft wash rig running, or holding a surface cleaner on a driveway with ear protection on.
+It asks the questions you'd ask for a quote, books estimates into your calendar and tells you who called. This guide covers how it
+fits a pressure and soft washing business, and what it won't do.</p>
+<h2>Why pressure washing calls get missed</h2>
+<p>Most pressure washing companies are one or two trucks. The owner is the washer, the estimator and the person who answers the
+phone. That means the phone rings at the worst moments:</p>
+<ul><li>Halfway through a two-story vinyl house wash, with chemical on the wall that can't be left to dry.</li>
+<li>Running a surface cleaner across a commercial lot at 5am before the store opens.</li>
+<li>Driving between jobs with a trailer behind you.</li>
+<li>The first warm weekend in spring, when everyone notices the green on their siding at once.</li></ul>
+<p>A homeowner who wants their house washed before a graduation party usually calls two or three companies. The one that answers and
+books a time tends to get the job. If you want the wider picture, see <a href="/blog/stop-missing-calls-on-the-job">how to stop
+missing calls when you're on a job</a>.</p>
+<h2>What an AI-powered receptionist does on a pressure washing call</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>. On a
+pressure washing line, the useful jobs are:</p>
+<ul><li><strong>Taking quote requests by surface.</strong> House, roof, driveway, deck, fence, patio, pool deck, gutters, storefront or
+dumpster pad. Each needs different details, and you decide which questions it asks.</li>
+<li><strong>Answering the routine questions</strong> from information you approve: do you soft wash roofs, is the chemical safe for
+plants and pets, do you need water from the house, what areas do you cover, do you do commercial work.</li>
+<li><strong>Booking estimates</strong> into Google Calendar, offering only times you're free.</li>
+<li><strong>Taking the details</strong>: name, number, address and what they want washed, so you can call back with a price.</li>
+<li><strong>Passing calls on</strong> by your rules, for example a property manager or a commercial account to your phone in work
+hours.</li></ul>
+<h2>Quote requests: the questions worth asking</h2>
+<p>Pricing a wash over the phone is guesswork without the right details. Tell the receptionist which questions to ask for each surface,
+so the message you get is something you can price from:</p>
+<table class="cmp"><thead><tr><th>Surface</th><th>Questions to set up</th></tr></thead><tbody>
+<tr><td>House wash</td><td>How many stories? Siding type (vinyl, stucco, brick, painted wood)? Green growth or black streaks? Outdoor
+water spigot that works?</td></tr>
+<tr><td>Roof</td><td>Shingle, tile or metal? Black streaks or moss? Roughly how steep? Any recent repairs?</td></tr>
+<tr><td>Driveway and patio</td><td>Concrete or pavers? Rough size, for example a two-car driveway? Oil or rust stains? Want it
+sealed after?</td></tr>
+<tr><td>Deck and fence</td><td>Wood or composite? Planning to stain? Rough length of fence?</td></tr>
+<tr><td>Commercial</td><td>What kind of site? How often? Hours you're allowed on site? Water reclaim needed?</td></tr></tbody></table>
+<p>One honest point: the receptionist can't see the house. It can't tell oxidized siding from mildew, or measure a driveway. Ask
+for the address and use satellite view yourself, or book an estimate visit for anything unusual. If you have set prices you're happy
+to say out loud, such as a minimum charge, you can approve them as answers. If you don't, it won't make one up.</p>
+<h2>Seasonal demand and recurring service</h2>
+<p>Pressure washing is lumpy. Spring brings pollen and the first wave of house washes. Early summer brings decks before cookouts and
+houses before parties and home sales. Fall brings a smaller wave before the holidays, and in colder areas winter goes quiet or
+switches to other work.</p>
+<ul><li><strong>In the rush,</strong> the receptionist answers while you work, up to three calls at once, and books estimates into the
+gaps in your calendar instead of you returning ten voicemails at 9pm.</li>
+<li><strong>For recurring work,</strong> such as a yearly house wash, a quarterly storefront or a monthly dumpster pad, it can answer
+"are you coming again this year?" from what you've approved and take the request for you to schedule.</li>
+<li><strong>In the slow season,</strong> it still answers the calls that do come, which are often commercial or pre-sale jobs worth
+having.</li></ul>
+<h2>Rain days and reschedules</h2>
+<p>Weather moves more pressure washing jobs than anything else. Rain, wind that carries chemical onto cars, and freezing mornings all
+push work back. The morning after a storm, the phone fills with "are you still coming today?"</p>
+<p>Approve a clear answer for that, such as: "If it's raining or below freezing, we'll call you the morning of the job to move it.
+If you haven't heard from us, we're coming." The receptionist gives that answer, takes a message if the customer wants a different
+day, and you get an email. It does not call customers to move jobs for you and it can't send them a text, so the outbound side of a
+rain day is still yours.</p>
+<h2>Limits to know before you buy</h2>
+<ul><li>It can't give a firm price for a job it can't see, unless you've approved that price.</li>
+<li>It doesn't make outbound calls, reminders or follow-ups, and has no text messaging.</li>
+<li>It doesn't take deposits or card details.</li>
+<li>It doesn't connect to job management software or a CRM. Leads come by email and as a CSV export.</li>
+<li>It answers in English only.</li>
+<li>A customer with a complaint about streaks or a damaged plant should talk to you. It hands those calls over or arranges a call
+back.</li></ul>
+<p>For a wider view of what this kind of tool does across the trades, see the guide to an
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+<h2>How {brand} fits a pressure washing business</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website to write a starter set of
+answers about your services, which you approve, edit or hide, and it lists the questions it couldn't answer so you can fill them in.
+It answers website chat on every plan, and phone calls on its own US or UK number on the Business plan. You keep your number and forward
+the calls you want covered: the ones you miss, after hours, or all of them.</p>
+<p>It introduces itself as your business's virtual assistant and says it's an AI if asked. Estimates book straight into Google
+Calendar; see <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>. Plans start {price_from}, with {intro}% off
+the first month, no setup fee and no contract. Setting up and testing it on your own quote questions is free.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give pressure washing quotes?",
+             "Only prices you've approved, such as a minimum charge. For everything else it asks your quote questions by surface, takes the address and books an estimate or a call back."),
+            ("What happens when a customer calls about a rain delay?",
+             "It gives the rain-day answer you've approved and takes a message if they want a new day. It doesn't call or text customers to reschedule, so that part stays with you."),
+            ("Can it book estimate visits?",
+             "Yes. It books into Google Calendar and offers only times you're free. Outlook and Apple calendars can be connected so it sees your busy times."),
+            ("Will it handle commercial pressure washing calls?",
+             "It answers them and takes the site details you ask for. You can set a rule to put commercial or property manager calls through to your phone during work hours."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-real-estate-agents": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI-powered receptionist for real estate agents",
+        "title": "AI-powered receptionist for real estate agents: sign calls, showings and leads while you're out",
+        "description": "How real estate agents and small brokerages can use an AI receptionist for sign calls, listing questions and showing requests, and what it can't do for you.",
+        "related": ["blog/ai-lead-capture", "blog/how-fast-to-respond-to-leads",
+                    "blog/stop-missing-calls-on-the-job", "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for real estate agents</strong> answers the calls you can't take: the buyer
+who saw your sign on a Sunday evening, the person who wants to see the three-bed on Oak Lane before someone else does, and the
+homeowner who is thinking about selling and wants to talk to someone today. This guide is for solo agents and small brokerages.
+It covers which calls to hand over, how to set it up so it only says what you've approved, and where it falls short.</p>
+<h2>Why agents miss the calls that matter</h2>
+<p>An agent's phone rings most when the agent is busy. You're walking a buyer through a house and can't step out. You're at a
+listing appointment across a kitchen table. You're at a closing, a home inspection, or a dinner where answering would be rude.
+Meanwhile a sign call or a portal inquiry comes in, and that caller usually has several other numbers they can try.</p>
+<p>Voicemail doesn't solve it. Many people won't leave a message for a sign number, and the ones who do often leave half a
+name and a number with no context. By the time you call back between showings, they've already booked a tour with whoever
+answered. If you want the reasoning behind speed, see <a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new
+lead</a>.</p>
+<h2>What an AI-powered receptionist for real estate agents handles</h2>
+<ul><li><strong>Sign and listing calls.</strong> It answers questions about a listing from the facts you've approved: beds,
+baths, square footage, list price, HOA fee, parking, open house times.</li>
+<li><strong>Showing requests.</strong> It takes the caller's name, number, the property and when they'd like to see it, plus
+your own questions, such as whether they're working with an agent and whether they're pre-approved.</li>
+<li><strong>Seller leads.</strong> It asks about the property and timeline, then books a listing consultation into your Google
+Calendar, offering only times you're free.</li>
+<li><strong>Buyer leads.</strong> It asks what they're looking for, the area, the budget range and timing, and books a buyer
+consultation or a call back.</li>
+<li><strong>Everything else.</strong> Lenders, title companies, other agents and sales calls become messages, not interruptions.</li></ul>
+<p>Every new lead and message reaches you by email, with the full conversation and the call recording in a dashboard you can
+open in your phone's browser between appointments. More on the general idea in
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.</p>
+<h2>Showings: take the request, don't confirm it</h2>
+<p>Most showings need the seller's or listing agent's say-so, and many go through a showing service. An AI receptionist can't
+see that schedule. So the safe setup is simple: it collects the request and the buyer's preferred times, tells the caller
+someone will confirm, and you confirm once the seller agrees. Keep calendar bookings for things you control, such as
+a buyer consultation, a listing appointment or a call back.</p>
+<p>If you're mid-showing and a call comes in, call screening helps. A forwarding rule can try your phone first: you hear who's
+calling and press 1 to take it, or ignore it and the AI takes the details. A hot seller call can come through; a vendor's
+follow-up can wait.</p>
+<h2>Listing questions: approved facts only</h2>
+<p>This is the part to set up with care. The AI answers only from information you've approved and says it doesn't know when
+it doesn't. That suits real estate well, because a wrong answer about square footage, schools or an offer deadline causes real
+problems.</p>
+<ol><li><strong>Add each active listing</strong> as a short set of approved facts: address, price, beds and baths, key
+features, open house times and how to request a showing.</li>
+<li><strong>Remove or update it</strong> the day the status changes. There's no MLS connection, so it won't know a listing went
+under contract unless you tell it.</li>
+<li><strong>Keep judgement questions out.</strong> "Is it a good neighborhood?", "Is the price negotiable?" and "Are there other
+offers?" should go to you. Set those to a call back. Fair housing rules make neighborhood and school questions something you'll
+want to answer yourself, or point to official sources.</li>
+<li><strong>Write the answers you give every week</strong>: your service area, how you work with buyers, whether you handle
+rentals, how to reach you for a market review.</li></ol>
+<h2>What it won't do for an agent</h2>
+<table class="cmp"><thead><tr><th>Task</th><th>Can it help?</th></tr></thead><tbody>
+<tr><td>Answer sign and listing calls at any hour</td><td>Yes, from your approved facts</td></tr>
+<tr><td>Book consultations into Google Calendar</td><td>Yes, only into free times</td></tr>
+<tr><td>Check the MLS or your showing service</td><td>No, there's no connection</td></tr>
+<tr><td>Text a lead or reply by text</td><td>No, leads reach you by email</td></tr>
+<tr><td>Push leads into your CRM automatically</td><td>No, export leads as a CSV and import them</td></tr>
+<tr><td>Make outbound or follow-up calls</td><td>No, you call the lead back</td></tr>
+<tr><td>Talk price, offers or negotiation</td><td>No, that's your job and your license</td></tr>
+<tr><td>Speak languages other than English</td><td>No, English only</td></tr></tbody></table>
+<p>The texting gap matters in real estate, where a lot of follow-up happens by text. Plan to text the lead yourself from your
+phone once you've read the email. The AI's job is to make sure you have a name, number and reason instead of a missed call.</p>
+<h2>Setting it up for a solo agent or a small team</h2>
+<ul><li><strong>Keep your number.</strong> Forward the calls you miss from the number on your signs and cards, or forward
+everything after a set hour.</li>
+<li><strong>Route by person.</strong> On a small team, listing calls can go to the listing agent and buyer calls to whoever is
+on duty, with a message taken if nobody picks up.</li>
+<li><strong>Be clear it's an assistant.</strong> It introduces itself as your virtual assistant and says it's an AI if asked.
+Most callers just want the answer; see <a href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</li>
+<li><strong>Check recording rules.</strong> Calls are recorded after a short notice. Read
+<a href="/blog/us-call-recording-consent-ai-receptionist">call recording consent in the US</a> for your state.</li>
+<li><strong>Add website chat.</strong> Buyers browsing late at night ask the same questions in chat. A lot of this overlaps with
+<a href="/blog/ai-lead-capture">AI lead capture</a> in general.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> built for small businesses that can't answer every call themselves.
+It learns from your website, lists what it couldn't answer for you to fill in, and answers only from what you approve. It
+takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. Website chat is
+on every plan; live phone calls on your own US or UK number come with the Business plan. Plans start {price_from}, with
+{intro}% off your first month, no setup fee and no contract. Setting up and testing is free, so you can call your own sign
+number and hear how it handles a buyer before you rely on it.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist answer questions about my listings?",
+             "Yes, from facts you've approved for each listing. It has no MLS connection, so update or remove a listing as soon as its status changes."),
+            ("Can it book showings for buyers?",
+             "It can take the showing request with the buyer's details and preferred times, and you confirm once the seller agrees. It can book consultations or call backs straight into your Google Calendar."),
+            ("Will it send leads to my CRM or text them?",
+             "No. You get an email for every new lead and can export leads as a CSV for your CRM. Texting the lead is up to you, since it has no text messaging."),
+            ("Does it pretend to be me or a licensed agent?",
+             "No. It introduces itself as your virtual assistant, says it's an AI if asked, and hands questions about price, offers or negotiation to you."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-septic-services": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for septic companies: calls & limits",
+        "title": "AI-powered receptionist for septic companies: backups, pumping, inspections and rural calls",
+        "description": "How an AI receptionist handles septic calls: backups and sewage smells, routine pumping, inspections for home sales, rural service areas by ZIP, and its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/ai-appointment-booking", "blog/sewer-line-drain-questions"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for septic companies</strong> answers the phone while your driver is on a
+hose 40 minutes out of town and the office line rings to nobody. Septic calls come in three moods: panic (sewage in the
+basement shower), routine (it's been three years, time to pump) and deadline (the house closes in nine days and the lender wants
+an inspection). This guide covers how software can sort and handle each one, what you need to set up, and where you still need a
+person on the line.</p>
+<h2>The calls a septic company actually gets</h2>
+<ul><li><strong>Backups:</strong> toilets won't flush, the lowest drain in the house is gurgling or overflowing, water pooling
+over the drain field.</li>
+<li><strong>Smells:</strong> sewage odor in the yard or the house, which can be a full tank, a vent problem or a failing
+field.</li>
+<li><strong>Routine pumping:</strong> homeowners on a three to five year schedule, often unsure of tank size or when it was last
+done.</li>
+<li><strong>Real estate inspections:</strong> buyer's agents, seller's agents and lenders who need a date, a report and a
+price.</li>
+<li><strong>Alarms:</strong> the pump alarm on an aerobic or pump tank system is beeping and they want to know if it can
+wait.</li>
+<li><strong>Area questions:</strong> "do you come out to us?" from someone on a county road you may or may not cover.</li></ul>
+<p>Most of these arrive mid-job. Nobody takes a call with a suction hose running, and a caller with a backup who hears voicemail
+dials the next company.</p>
+<h2>What an AI-powered receptionist for septic companies does on each call</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>.
+In short, it answers in your company's name, works only from information you've approved, asks your questions, books into your
+calendar and passes urgent calls to you by rules you set.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What it does</th><th>What you set up</th></tr></thead><tbody>
+<tr><td>Backup or sewage in the house</td><td>Gives your approved safety advice, takes the address, puts the call through to the
+on-call phone, or alerts you if nobody answers</td><td>Your backup advice and an on-call number</td></tr>
+<tr><td>Smell or alarm</td><td>Asks your triage questions and treats it as urgent or routine based on your answers</td><td>Which
+answers mean "send someone today"</td></tr>
+<tr><td>Routine pumping</td><td>Asks tank size, last pump date and lid access, then books a free slot</td><td>Your questions and
+a Google Calendar</td></tr>
+<tr><td>Inspection for a sale</td><td>Takes the address, closing date, who's paying and the agent's details</td><td>The details
+your inspector needs</td></tr>
+<tr><td>Area question</td><td>Answers from your list of towns and ZIP codes</td><td>That list, and what to say outside it</td></tr>
+</tbody></table>
+<h2>Backups and sewage smells: the urgent calls</h2>
+<p>A homeowner with sewage coming up through the tub is scared and wants to be told what to do right now. The receptionist can give
+advice you wrote and approved, for example:</p>
+<ul><li>Stop running water: no laundry, dishwasher, showers or flushing until someone looks at it.</li>
+<li>Keep kids and pets away from wet spots in the yard and anything that has backed up.</li>
+<li>Don't open the tank lid or try to look inside.</li></ul>
+<p>Then it takes the address and puts the call through to whoever is on call. With call screening, your on-call tech hears who is
+calling and presses 1 to take it. If nobody picks up, it takes a full message and alerts you, so the lead is waiting in your email
+instead of lost in a voicemail box you check at 9pm.</p>
+<p>Write the line between urgent and routine yourself. A slow drain with no smell can usually wait for the next open slot. Sewage
+inside the house, or a pump alarm with water still going down the drains, probably can't. The receptionist follows your rules;
+it doesn't diagnose a failing field. For a wider look at this, read
+<a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can handle emergencies</a>.</p>
+<h2>Routine pumping: the questions that save a wasted trip</h2>
+<p>Routine pumping is where booking pays off. The jobs are predictable, and the details matter more than the time slot. Set your
+receptionist to ask:</p>
+<ol><li>Tank size, if they know it, and roughly when it was last pumped.</li>
+<li>Whether the lid is exposed, has a riser, or will need digging.</li>
+<li>How close the truck can get: long driveway, soft lawn, gate code, a dog in the yard.</li>
+<li>Whether anything is wrong right now, or it's purely scheduled maintenance.</li></ol>
+<p>It then offers only the free times in your Google Calendar. One honest catch: it sees free and busy time, not geography. If you
+run the north end of the county on Tuesdays, block your calendar that way, or tell the receptionist to take the request and have
+the office confirm the day. More on how this works in
+<a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>Inspections for home sales</h2>
+<p>Real estate calls have a hard deadline and often a third party paying. The caller may be the buyer's agent, who has never seen
+the property and doesn't know where the tank is. Have the receptionist collect the property address, the closing date, who is
+ordering and who is paying, the agent's name and number, and whether the house is occupied. If you have approved an inspection price in its answers, it can quote it; if you
+don't, it says the office will confirm the price, and never guesses.</p>
+<h2>Rural service areas by ZIP code</h2>
+<p>Septic customers live where the sewer lines stop, so "do you come out here?" is a daily question. Give the receptionist a list of
+the towns and ZIP codes you cover, and a sentence for the edges, such as "we cover that ZIP for pumping but not repairs" or "there's
+a travel charge past the county line, the office will confirm it". It answers from that list. It doesn't measure driving distance or
+look at a map, so a vague list gets vague answers.</p>
+<h2>The limits, plainly</h2>
+<ul><li>It can't diagnose a system or tell a caller whether their field is failing.</li>
+<li>It doesn't take payments or card details, so it can't hold an inspection slot with a deposit.</li>
+<li>It has no text messaging, so no reminder texts, and it doesn't make outbound or follow-up calls.</li>
+<li>It speaks English only.</li>
+<li>It doesn't know your county's permit or transfer rules unless you write them into its answers.</li>
+<li>It takes up to three phone calls at once as standard. A fourth caller in the same minute can leave a voicemail.</li></ul>
+<p>The setup pattern is the same as for any trade; <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors
+and home services</a> covers it in more detail.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website, writes starter answers
+you approve or edit, and lists what it couldn't answer so you can fill in tank sizes, service areas and inspection details. Phone
+calls are on the Business plan with a US or UK number; you keep your own number and forward the calls you want covered. It tells
+callers it's a virtual assistant and says it's an AI if asked. You get an email for every lead, and every call is in your dashboard
+with a transcript and playback. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle a septic backup call at night?",
+             "Yes, within your rules. It gives the safety advice you approved, takes the address and puts the call through to your on-call phone, or takes a message and alerts you if nobody answers."),
+            ("Will it tell a homeowner their drain field is failing?",
+             "No. It doesn't diagnose systems. It asks your triage questions, marks the call urgent or routine by your rules, and leaves the diagnosis to your tech."),
+            ("Can it book routine pumping into my schedule?",
+             "Yes. It books into Google Calendar and offers only free times. It doesn't know driving routes, so block area days in your calendar or have it take the request for the office to confirm."),
+            ("Does it know which ZIP codes I serve?",
+             "Only if you tell it. Give it your list of towns and ZIP codes and what to say about the edges, and it answers from that list."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-siding-contractors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for siding contractors",
+        "title": "AI-powered receptionist for siding contractors: storm calls, insurance questions and estimate bookings",
+        "description": "How an AI-powered receptionist handles siding calls: hail and wind damage, insurance questions it shouldn't promise on, material questions and estimate bookings.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/hail-damage-roof-calls",
+                    "blog/roofing-insurance-claim-conversations", "blog/storm-season-playbook-roofers"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for siding contractors</strong> answers the calls you can't take from a
+ladder or a lift: the homeowner who found cracked vinyl after last night's hail, the one asking if fiber cement is worth the
+money, the one who wants an estimate on Saturday. It answers from information you've approved, takes the details you need,
+books estimates into your calendar and puts real emergencies through to your phone. This guide covers the calls siding
+companies actually get, what an AI receptionist should say on each, and where it should stop.</p>
+<h2>The calls a siding company gets</h2>
+<p>Siding phones are quiet for weeks and then bury you. A hail or wind storm rolls through on a Tuesday and by Wednesday
+morning every neighborhood in its path is calling. Between storms the calls are slower: a re-side before selling, or someone tired of
+painting cedar. Most calls fall into a
+handful of types:</p>
+<ul><li><strong>Storm and hail damage:</strong> holes or cracks in vinyl, dented aluminum, chipped paint on fiber cement,
+panels blown off in the wind.</li>
+<li><strong>Insurance questions:</strong> "Will my insurance pay for this?", "Do you meet the adjuster?", "Can you match my
+siding if they only cover one side?"</li>
+<li><strong>Material questions:</strong> vinyl vs fiber cement vs engineered wood, insulated vinyl, colors, maintenance.</li>
+<li><strong>Estimate requests:</strong> full re-sides, repairs, trim and soffit work.</li>
+<li><strong>Roof crossover:</strong> "While you're here, can someone look at the roof and gutters?"</li></ul>
+<h2>Storm and hail damage calls</h2>
+<p>After a storm, speed matters more than anything. The homeowner calling you is often calling two or three others, and the
+first company to book a visit usually gets the inspection. An AI receptionist answers at 6 a.m. and 9 p.m. the same way it
+answers at noon, takes the address and a description of the damage, and books an inspection into an open slot.</p>
+<p>What it should ask, in your words: which sides of the house are damaged, roughly how many stories, what the siding is made
+of if they know, whether any panels are missing or wrap is showing, and whether water is getting inside. That last question
+decides whether the call is routine or urgent. A whole wall of vinyl torn off before more rain is urgent. A few dents in
+aluminum are not.</p>
+<p>For urgent calls, you write the safety advice once (stay away from downed power lines, don't climb a ladder in wind, move
+things away from a wall that's letting water in) and it gives that advice, takes the address and puts the call through to
+your on-call phone. If nobody answers, it alerts you so the call doesn't sit in an inbox overnight. The <a href="/blog/storm-season-playbook-roofers">storm season playbook</a> for
+roofers carries over almost line for line.</p>
+<h2>Insurance questions: answer carefully, promise nothing</h2>
+<p>This is where an AI receptionist can do real harm if you set it up loosely. Homeowners want to hear "yes, insurance will
+cover it." Nobody on your phone should say that, person or software, because the insurer decides. Write approved answers that
+explain your process and stop there:</p>
+<ul><li>"We inspect and document the damage with photos. Whether it's covered is up to your insurance company."</li>
+<li>"We can be there when the adjuster visits if you'd like. Let me take your details and the team will set that up."</li>
+<li>"Color and profile matching depends on what's still made. The estimator will check that on site."</li></ul>
+<p>Leave out anything about deductibles, waiving them, or what a policy pays. If a caller pushes, the receptionist says it
+doesn't know and offers a call back from your team. Roofers deal with the same conversation, and <a href="/blog/roofing-insurance-claim-conversations">talking to
+homeowners about insurance claims</a> covers the wording in more depth.</p>
+<h2>Material and price questions</h2>
+<p>Material questions are good calls to automate, because your answers don't change much. Write short, honest answers for
+the materials you install: how long each one tends to last, how much upkeep it needs, whether it can be painted, and which
+ones you don't install.</p>
+<p>Price is harder. Siding is priced by the wall area, the material, the trim and how much old siding comes off, so a phone
+number is rarely honest. If you're comfortable giving a typical range, approve it and the receptionist will use it, always
+saying the real price comes from the estimate. If you're not, it says so and books the estimate. It never makes up a
+price.</p>
+<h2>Booking estimates and the roofing overlap</h2>
+<p>An estimate booking is the main job. The receptionist offers only free times in your Google Calendar. Outlook and Apple calendars can be connected so it sees when you're
+busy. It takes the name, number, address and your own questions, for example whether there's an HOA that controls colors.</p>
+<p>Many siding customers also need roof, gutter or window work after the same storm. If you do roofs too, approve that
+answer and the visit can be booked as one inspection. If you don't, write down who you refer to, or have it take a message
+so you can decide.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the AI receptionist does</th><th>What stays with you</th></tr></thead><tbody>
+<tr><td>Hail damage, no water inside</td><td>Takes details, books an inspection</td><td>The inspection and photos</td></tr>
+<tr><td>Wall open to the weather</td><td>Gives your safety advice, puts the call through</td><td>Sending a crew to cover it</td></tr>
+<tr><td>"Will insurance cover it?"</td><td>Explains your process, makes no promise</td><td>Working with the adjuster</td></tr>
+<tr><td>Vinyl vs fiber cement</td><td>Answers from your approved notes</td><td>Recommending for that house</td></tr>
+<tr><td>"How much for my house?"</td><td>Gives your approved range, or books the estimate</td><td>The actual quote</td></tr>
+<tr><td>Asks for a person</td><td>Hands over, or arranges a call back</td><td>The conversation</td></tr></tbody></table>
+<h2>Honest limits</h2>
+<ul><li><strong>It can't see the wall.</strong> It can't tell hail damage from old wear. The inspection still decides.</li>
+<li><strong>It takes up to three phone calls at once.</strong> On a storm morning, a fourth caller can leave a voicemail. Website
+chats run side by side with no queue, so a chat button on your site takes some of the pressure off.</li>
+<li><strong>It doesn't call people back.</strong> No outbound calls and no text messages. Your team follows up.</li>
+<li><strong>It doesn't take deposits</strong> or card details.</li>
+<li><strong>English only</strong>, for US and UK businesses.</li>
+<li><strong>No CRM link.</strong> Leads arrive by email and in the dashboard, and export as a CSV file.</li></ul>
+<p>If you want the background first, read <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>,
+and for the wider trade picture, the guide to an <a href="/blog/ai-receptionist-for-contractors">AI receptionist for
+contractors</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofing companies and other home service businesses. It reads your website, writes
+starter answers for you to approve, and lists what it couldn't answer so you can fill in your materials, service area and
+insurance wording. You keep your number and forward the calls you want covered: missed, after-hours or all. Phone calls are
+on the Business plan. Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting up
+and testing is free, so you can call it yourself as a homeowner with hail damage and hear what it says.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist tell a homeowner whether insurance will cover siding damage?",
+             "It shouldn't, and a well set-up one won't. It explains your process, such as inspecting and documenting the damage and meeting the adjuster, and says the insurer decides coverage."),
+            ("Can it quote a price for new siding over the phone?",
+             "Only a range you've approved, and it says the real price comes from the estimate. Without an approved range it books the estimate and never makes up a number."),
+            ("What happens when a storm brings more calls than it can take?",
+             "It takes up to three phone calls at once, and a caller who can't get through can leave a voicemail. Website chats run side by side with no queue."),
+            ("Can it book a combined siding and roof inspection?",
+             "Yes, if you do both and approve that answer. It books into free times in your Google Calendar and takes the address and details your estimator needs."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-small-office-teams": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI-powered receptionist and office staff: who does what",
+        "title": "Working alongside an AI-powered receptionist: a guide for office staff",
+        "description": "For office staff working next to an AI receptionist: what comes off your desk, how hand-overs and call screening work, the dashboard, and your job.",
+        "related": ["compare/ai-receptionist-vs-hiring-a-receptionist", "blog/set-up-ai-receptionist-checklist",
+                    "blog/ai-receptionist-features", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead">If your boss has just signed up for an <strong>AI-powered receptionist</strong>, you probably have two questions:
+what does it change about my day, and is it coming for my job? This guide is for the office manager, the coordinator or the
+person who "does the phones" at a small trades or service company. It covers how an AI-powered receptionist and office staff
+split the work, how calls reach you, what to check each morning, and an honest answer on replacement.</p>
+<h2>What comes off your desk, and what stays</h2>
+<p>Think about the calls that break your concentration ten times a morning. Most of them are the same few questions: are you open
+Saturday, do you cover this town, how much is a service call, can someone come out this week. Those are the calls the AI takes
+well, because the answers are fixed and you've already written them down once.</p>
+<ul><li><strong>Comes off your desk:</strong> hours, service area and "do you do this kind of job" questions; taking a caller's name,
+number and what they need; booking a slot into a Google Calendar from the free times; the 7pm and Sunday calls nobody was
+answering; sales pitches, which it takes as a message instead of putting through.</li>
+<li><strong>Stays with you:</strong> the customer who is upset about last week's job; the supplier chasing an invoice; the
+homeowner with a long, specific question about their quote; anything that needs judgement, a promise or a decision.</li></ul>
+<p>The useful way to see it: the AI handles the first two minutes of most calls, and you handle the calls that need a person from
+the first word.</p>
+<table class="cmp"><thead><tr><th>Task</th><th>Before</th><th>With an AI receptionist</th></tr></thead><tbody>
+<tr><td>"Are you open Saturday?"</td><td>You stop what you're doing</td><td>Answered from approved hours</td></tr>
+<tr><td>New inquiry details</td><td>Scribbled on a pad while typing an email</td><td>Name, number and job in an email and the dashboard</td></tr>
+<tr><td>After-hours calls</td><td>Voicemail you play back at 8am</td><td>Answered, with a transcript waiting</td></tr>
+<tr><td>Upset customer</td><td>You</td><td>Still you, put through or flagged for a call back</td></tr>
+<tr><td>Payments and card details</td><td>You</td><td>Still you: it doesn't take payments</td></tr></tbody></table>
+<h2>How hand-overs and call screening work</h2>
+<p>The part office staff worry about most is losing control of who gets through. In practice you set the rules with the owner
+when it's set up, and you can change them later.</p>
+<ol><li><strong>Forwarding rules decide who gets which calls, and when.</strong> A common setup: during office hours, calls the AI
+can't finish go to the office line; at night, only emergencies go to the on-call phone. See
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding to an AI receptionist works</a>.</li>
+<li><strong>Call screening tells you who's on the line before you pick up.</strong> When a call is put through, you hear who's
+calling and what it's about, and press 1 to take it. If you're mid-conversation with a customer at the counter, you let it go.</li>
+<li><strong>If nobody picks up, it takes a message</strong>, so a missed transfer doesn't become a lost caller.</li>
+<li><strong>Anyone who asks for a person gets one.</strong> They're handed to the team, or a call back is arranged. Nobody gets
+stuck arguing with a machine.</li></ol>
+<p>Hand-over requests from website chats and call messages land in your inbox as emails, with the details already filled in. The
+habit to build is simple: treat those emails like a sticky note on your monitor, and clear them before lunch.</p>
+<h2>Reading the dashboard without wasting your morning</h2>
+<p>You don't need to read every conversation. A five-minute routine covers it.</p>
+<ol><li><strong>Overview first.</strong> It shows conversations, leads and calls answered for the dates you pick. A sudden jump
+usually means a storm, an ad going live or a problem on the website.</li>
+<li><strong>New leads next.</strong> Check overnight leads and call the urgent ones back first. You can export leads as a CSV file
+if you keep a spreadsheet of jobs.</li>
+<li><strong>Skim two or three transcripts.</strong> Pick the longest ones. Long conversations are where a caller asked something
+the AI didn't have an answer for.</li>
+<li><strong>Play back any call that reads oddly.</strong> Call recordings are there, so you can hear tone, not just words.</li></ol>
+<h2>Keeping its answers up to date</h2>
+<p>This is the job that quietly moves to you, and it matters more than anything else. The AI answers only from information your
+business has approved. When it doesn't know, it says so and offers a call back. That keeps it honest, but it also means stale
+answers stay stale until someone fixes them.</p>
+<ul><li><strong>When anything changes, update it the same day:</strong> new holiday hours, a price change, a new town you cover,
+a service you've stopped offering.</li>
+<li><strong>Check the list of questions it couldn't answer.</strong> It keeps one for you to fill in. Each item you answer is a
+call you won't get interrupted by next time.</li>
+<li><strong>Approve, edit or hide.</strong> Its starter answers come from reading your website. If the website says something
+you'd rather not repeat on the phone, hide that answer instead of leaving it in.</li></ul>
+<p>Office staff are usually the right owners for this because you already know what customers ask. The owner knows the trade;
+you know the phone.</p>
+<h2>AI-powered receptionist and office staff: will it replace you?</h2>
+<p>An honest answer: it replaces some of the tasks, not the person who knows the customers. If your whole job was answering the same
+five questions and writing down phone numbers, that part shrinks. Most office roles in a small company are much wider than
+that: scheduling crews, chasing payments, calming down a customer, ordering materials, knowing which homeowner needs a
+careful call.</p>
+<p>What usually happens is that the interruptions drop and the work that needs a person gets more of your attention. The AI
+can't build a relationship with a repeat customer, read a situation, or decide to bend a policy. If you want the owner's
+side of the math, read <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.
+It's also worth knowing what callers hear: the AI introduces itself as the business's virtual assistant and says it's an AI if
+asked. See <a href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</p>
+<h2>What it won't do for you</h2>
+<ul><li>It doesn't make outbound calls, so follow-ups and estimate chasing stay on your list.</li>
+<li>It doesn't take payments or card details, or reply on text, WhatsApp, Messenger or email.</li>
+<li>It doesn't connect to a CRM or job software. Leads reach you by email, the dashboard and a CSV export.</li>
+<li>It speaks English only.</li>
+<li>It takes up to three phone calls at once as standard; a caller who can't get through can leave a voicemail.</li></ul>
+<p>For the bigger picture, see <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and how it
+handles a call from start to finish.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> built for roofing companies and other home service businesses. On the Pro plan
+and above, the account owner can invite office staff as team members and choose what each person can do, and hand-overs to
+your team are included. The Business plan adds live phone calls on its own number, with the forwarding rules and call screening
+above. Plans start {price_from}, with {intro}% off the first month and no contract.</p>
+""",
+        "faq": [
+            ("Will an AI-powered receptionist replace our office staff?",
+             "It takes over repetitive questions and details, not the judgement, scheduling and customer relationships office staff handle. Most small offices find the interruptions drop and the rest of the job stays."),
+            ("How do I know who's calling before a call is put through to me?",
+             "With call screening, you hear who's calling and what it's about, and press 1 to take the call. If nobody picks up, it takes a message."),
+            ("Who should keep the AI's answers up to date?",
+             "Usually the person who answers the phone most, because they know what customers ask. Update answers the same day prices, hours or services change."),
+            ("Can office staff log in to the dashboard?",
+             "On {brand}'s Pro plan and above, the account owner can invite team members and choose what each of them can do."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-tree-services": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for tree services: a guide",
+        "title": "AI-powered receptionist for tree services: storm calls, estimates and what stays with you",
+        "description": "How an AI-powered receptionist helps tree service companies: storm calls about trees on houses and lines, estimate requests, crane jobs, and its honest limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/stop-missing-calls-on-the-job", "blog/24-7-emergency-answering-plumbers-hvac-roofers"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for tree services</strong> answers the calls you can't take while you're
+in a bucket truck, running a chainsaw or feeding a chipper. It gives storm callers the safety advice you've approved, takes the
+details for removal and trimming estimates, and passes real emergencies to whoever is on call. It does not look at trees, quote
+crane work or decide what gets cut first. That stays with you.</p>
+<h2>Why tree companies miss so many calls</h2>
+<p>Tree work is loud and you can't answer a phone at height. A crew lead with a running saw in one hand is not going to pick up,
+and a climber tied in 60 feet up can't either. Meanwhile the office line rings for routine things: "Can you look at an oak
+leaning toward my garage?", "Do you grind stumps?", "Do you come out to the lake area?" By the time someone calls back at lunch,
+the homeowner has often booked whoever answered first.</p>
+<p>Then a storm comes through and the phone goes from ten calls a day to more than you can count, most of them in the first night
+and morning. That's the week that pays for the year, and it's the week you have the least time to talk.</p>
+<h2>Storm calls: trees on houses and power lines</h2>
+<p>These are the calls where what gets said in the first minute matters most. Write the safety advice yourself, in your own words,
+and have the receptionist read it out exactly as approved. A typical set looks like this:</p>
+<ul><li><strong>Tree on or near a power line:</strong> stay well away, assume the line is live, keep kids and pets inside, and
+call the electric utility. If anything is sparking or burning, call 911. Never touch the tree, the line, or anything the line is
+lying on.</li>
+<li><strong>Tree on the house:</strong> if the roof or walls are damaged, or you smell gas, get everyone out and call 911 or the
+gas company first. Don't go into rooms under the damage.</li>
+<li><strong>Tree across the driveway or road:</strong> don't try to cut it yourself if it's under tension or tangled in wires.</li></ul>
+<p>Be clear with callers about lines. In most areas the utility, not a private tree company, deals with trees on power lines,
+at least until the power is cut or the line is made safe. Check what your local utility does and say exactly that in your answer.
+An AI that tells a frightened homeowner "we'll be right out" for a tree on a live line is the wrong setup.</p>
+<p>After the safety advice, the receptionist takes the address, what's down and where, whether anyone is hurt, and whether the
+house is open to the weather. Then it puts the call through to your on-call phone, or alerts you if nobody answers. For more on
+how this works, see <a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can handle
+emergencies</a>.</p>
+<h2>What an AI-powered receptionist for tree services handles</h2>
+<p>Most of your calls are not emergencies. They're estimate requests and questions, and those follow a pattern you can write
+down once:</p>
+<ol><li><strong>What they want:</strong> removal, trimming, deadwood, a hazard check, stump grinding or land clearing.</li>
+<li><strong>The tree:</strong> roughly how big, what kind if they know, and where it is: over the house, over a fence line,
+near wires or in the back yard.</li>
+<li><strong>Access:</strong> gate width, whether a truck can reach it, slopes, septic fields or a pool in the way. These decide
+whether it's a climb, a bucket job or a crane job.</li>
+<li><strong>Who owns it:</strong> a neighbor's tree hanging over the fence is a different conversation.</li>
+<li><strong>Name, number, address</strong>, and a good time for the estimator to come out.</li></ol>
+<p>It answers your service area, which services you offer, whether estimates are free, and anything else you've approved. If
+you use Google Calendar, it can book estimate visits into open slots only. It never invents a price. If someone asks "how much
+to take down a big maple?", it says the estimator will price it on site, which is the honest answer anyway.</p>
+<h2>What stays with the owner</h2>
+<table class="cmp"><thead><tr><th>The receptionist does</th><th>You or your team do</th></tr></thead><tbody>
+<tr><td>Reads your approved safety advice</td><td>Decide whether a storm job is safe to take tonight</td></tr>
+<tr><td>Takes size, location and access details</td><td>Judge the tree's health and how to bring it down</td></tr>
+<tr><td>Notes that a crane might be needed</td><td>Plan crane jobs, permits, road closures and pricing</td></tr>
+<tr><td>Books estimate visits into free slots</td><td>Write and present the quote</td></tr>
+<tr><td>Takes sales calls as a message</td><td>Decide which vendors to call back</td></tr>
+<tr><td>Hands over anyone who asks for a person</td><td>Handle disputes, damage claims and insurance adjusters</td></tr></tbody></table>
+<p>Crane work in particular should never be priced or promised by phone. The receptionist's job is to spot the signs (a large tree
+leaning over a house, no access for a bucket truck) and flag the lead so you call back knowing what you're walking into.</p>
+<h2>Honest limits to know before you buy</h2>
+<ul><li><strong>It can't see the tree.</strong> No phone assistant can tell a dying ash from a healthy one.</li>
+<li><strong>Storm volume has a ceiling.</strong> {brand} takes up to three phone calls at once as standard. A caller who can't get
+through can leave a voicemail, so after a big storm you'll still have messages to work through.</li>
+<li><strong>It makes no follow-up calls or text messages.</strong> Follow-ups on estimates are yours.</li>
+<li><strong>It doesn't take deposits</strong> or card details.</li>
+<li><strong>English only</strong>, for US and UK businesses.</li></ul>
+<p>If you want a wider view, read <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and how it
+differs from voicemail or an answering service.</p>
+<h2>Setting it up for a tree service</h2>
+<p>You keep your own number and forward the calls you want covered: the ones you miss on a job, everything after hours, or all
+of them during a storm week. See <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>. Then set
+forwarding rules so storm emergencies go to the on-call phone at night and ordinary estimate requests become emails for the office
+in the morning. The team member who answers a put-through call hears who's calling and presses 1 to take it.</p>
+<p>Test it the way a homeowner would. Call it and say "a branch is resting on the line to my house", then "I need a quote on three
+pines by the fence", and read the transcripts. Tighten any answer that sounds vague.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses, built first for roofing and set up for other
+trades. It reads your website to write starter answers you approve, answers website chat on every plan, and answers phone calls
+on the Business plan on its own US or UK number. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+contract. If you run a broader outfit, see our guide to an <a href="/blog/ai-receptionist-for-contractors">AI receptionist for
+contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Can an AI-powered receptionist handle a call about a tree on a power line?",
+             "It can read out the safety advice you've approved, such as staying away, assuming the line is live and calling the utility or 911, then take the address and put the call through to your on-call phone. It won't send a crew or promise anyone is coming."),
+            ("Will it give prices for tree removal?",
+             "Only prices you've written into its approved answers, such as a minimum charge. Otherwise it explains that the estimator prices the job on site and books or requests a visit."),
+            ("What happens after a big storm when everyone calls at once?",
+             "{brand} takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. You get an email for every lead and message, so nothing is lost, but you'll still have a list to work through."),
+            ("Does it work for crane jobs and land clearing?",
+             "It takes the details that matter, like tree size, location and access, and flags the lead. Planning and pricing crane work and land clearing stays with you."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-veterinary-clinics": {
+        "date": NEW7, "topic": "appointments",
+        "seo_title": "AI-powered receptionist for veterinary clinics: a guide",
+        "title": "AI-powered receptionist for veterinary clinics: what it can answer, and what stays with your team",
+        "description": "How an AI-powered receptionist helps a small vet clinic: calls during appointments, booking requests, emergency pet calls, refill messages and its limits.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/ai-appointment-booking", "blog/forward-calls-to-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for veterinary clinics</strong> answers the phone when your front desk can't:
+while the one person on reception is checking in a nervous dog, holding a cat for a blood draw, or taking payment from a client
+who just lost a pet. It answers routine questions from information you've approved, takes appointment requests and refill
+messages, and points emergency callers to the right place using your clinic's own instructions. It never gives medical advice.
+This guide covers what it handles well in a small practice, and where your team still has to pick up.</p>
+<h2>Why the phones are hard at a small vet clinic</h2>
+<p>Most small clinics run the front desk with one or two people who also do everything else. The calls arrive in bunches: the
+first hour after opening, right after lunch, and the last half hour before close, when people realize the dog has been limping all
+day. Meanwhile the person who should answer is in an exam room translating "she's been off her food" into something the vet can
+use.</p>
+<p>The calls themselves are a familiar mix:</p>
+<ul><li>"Do you have anything this week for vaccines?"</li>
+<li>"What time do you close on Saturday?" and "Do you see rabbits?"</li>
+<li>"I need a refill on his thyroid pills."</li>
+<li>"Are Bella's blood results back?"</li>
+<li>"My dog just ate a bar of dark chocolate. What do I do?"</li></ul>
+<p>Some of those need a person. Many don't, and they're the ones that pile up on voicemail and turn into a callback list at 6pm.</p>
+<h2>What an AI-powered receptionist for veterinary clinics handles</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>. In a
+vet clinic, the useful jobs are these:</p>
+<ul><li><strong>Hours, location and parking</strong>, including holiday hours and the lunch closure.</li>
+<li><strong>Which animals you see</strong>, whether you take new clients, and what to bring to a first visit.</li>
+<li><strong>Appointment requests</strong>: owner name, number, pet's name and species, what the visit is for and when suits them.</li>
+<li><strong>Refill and results messages</strong>, taken word for word for your team to deal with.</li>
+<li><strong>Urgent calls</strong>, handled by the rules you wrote, not by its own judgement.</li>
+<li><strong>Website chat</strong>, so the owner browsing your site at 11pm can ask about spay prices or boarding requirements and
+leave their details.</li></ul>
+<p>It answers only from what you've approved. If someone asks what your dental cleaning costs and you haven't given it that answer,
+it says so and offers a call back. It won't guess a price.</p>
+<h2>Emergency pet calls: directions, not diagnosis</h2>
+<p>This is the part to set up most carefully. An AI receptionist should never tell a caller whether their pet is okay, suggest a
+dose, or say "it can probably wait until morning". What it can do is follow a short, approved script:</p>
+<ol><li>You list the situations your clinic treats as urgent: trouble breathing, collapse, suspected poisoning, a dog that may have
+bloat, a cat straining to pee, a hit by a car.</li>
+<li>You write the exact words it should use, and the nearest emergency hospital's name, address and phone number.</li>
+<li>In your hours, it puts the call straight through to a phone you choose. After hours, it gives your approved directions to the
+emergency hospital, and can put the call through to an on-call vet if you have one.</li>
+<li>If nobody picks up, it takes the details and alerts you.</li></ol>
+<p>For the chocolate call above, a good answer sounds like: "I can't give medical advice, but the clinic asks that any possible
+poisoning is seen right away. The nearest emergency hospital is..." followed by the address and number you supplied. More on this
+in <a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>Refills, results and the calls that stay with your team</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>What the AI does</th><th>What your team does</th></tr></thead><tbody>
+<tr><td>Refill request</td><td>Takes owner, pet, medication as the caller says it, and pickup preference</td><td>Checks the record, gets
+the vet's approval, calls back</td></tr>
+<tr><td>Lab results</td><td>Takes a message; it can't see your records</td><td>Calls back with results</td></tr>
+<tr><td>New client, routine visit</td><td>Answers questions, takes or books the request</td><td>Confirms and sets up the file</td></tr>
+<tr><td>End-of-life questions</td><td>Offers a person straight away, or a gentle call back</td><td>Handles the conversation</td></tr>
+<tr><td>Billing dispute</td><td>Takes a message for the practice manager</td><td>Resolves it</td></tr></tbody></table>
+<p>Anyone who asks for a person is put through to your team, or a call back is arranged. That matters for grieving owners and for
+the regular client who only wants to talk to the receptionist they know.</p>
+<h2>Booking: what works and what doesn't</h2>
+<p>Be clear-eyed here. Most clinics keep appointments in practice management software, and an AI receptionist usually doesn't
+connect to it. {brand} books straight into Google Calendar, offering only free times, and can see busy times in Outlook or Apple
+calendars through a calendar address. In practice, small clinics tend to pick one of two setups:</p>
+<ul><li><strong>Requests only.</strong> It takes the full request and your team books it in the morning. Simple, and nothing
+double-books.</li>
+<li><strong>Book a few visit types directly.</strong> Nail trims, vaccine-only visits or new-client meet-and-greets go into a
+Google Calendar kept for that purpose, and everything else stays a request.</li></ul>
+<p>See <a href="/blog/ai-appointment-booking">how AI appointment booking works</a> for the general picture. The salon and dental
+worlds have the same problem of a front desk that's busy with the person in front of them; our page on
+<a href="/ai-receptionist-for-dentists">AI receptionists for dental practices</a> covers the overlap.</p>
+<h2>Honest limits for vet clinics</h2>
+<ul><li>It can't read your patient records, so it can't confirm vaccine dates, weights or results.</li>
+<li>It doesn't take card payments or deposits.</li>
+<li>Text reminders and outbound calls aren't part of it, so it won't fix no-shows on its own.</li>
+<li>It speaks English only.</li>
+<li>It takes up to three phone calls at once; a fourth caller in a rush can leave a voicemail.</li>
+<li>Owners who are upset will sometimes want a person no matter how well it answers. That's fine: it hands them over.</li></ul>
+<h2>How a small clinic usually starts</h2>
+<p>Most clinics begin by forwarding only the calls the desk misses during the day, plus everything after hours. That covers the
+exam-room problem without changing how regulars reach you. Setting up forwarding is a few minutes with your phone provider:
+<a href="/blog/forward-calls-to-ai-receptionist">how to forward business calls</a>.</p>
+<p>{brand} is an <a href="/">AI receptionist</a> that reads your website, drafts answers for you to approve, and lists what it
+couldn't answer so you can fill in the gaps, like your emergency hospital's number. It introduces itself as your clinic's virtual
+assistant, says it's an AI if asked, and tells callers the call is recorded. You get an email for every new message and request,
+and a transcript and recording of each call in your dashboard. Phone answering is on the Business plan; plans start {price_from},
+with {intro}% off your first month, no setup fee and a 14-day money-back guarantee.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give advice about a sick pet?",
+             "No, and it shouldn't. It follows your clinic's approved instructions: putting urgent calls through to your team, or giving callers the name, address and number of the nearest emergency hospital."),
+            ("Can an AI receptionist approve prescription refills?",
+             "No. It takes the refill request as a message, with the owner, pet and medication, and your team checks the record and gets the vet's approval before calling back."),
+            ("Does an AI-powered receptionist connect to veterinary practice software?",
+             "Usually not. {brand} books into Google Calendar, so many clinics have it take appointment requests for the team to enter, or book only a few simple visit types directly."),
+            ("Will pet owners know they're talking to an AI?",
+             "Yes. It introduces itself as your clinic's virtual assistant and says it's an AI if asked. Anyone who wants a person is put through to your team or offered a call back."),
+        ],
+    },
+
+    "ai-powered-receptionist-for-window-and-door-installers": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI-powered receptionist for window companies (and doors)",
+        "title": "AI-powered receptionist for window companies and door installers: quotes, broken glass and measure visits",
+        "description": "How window and door installers can use an AI receptionist for quote requests, broken glass calls, measuring visits and lead-time questions, plus its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/what-is-an-ai-receptionist",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for window companies</strong> answers the calls and website chats that come in
+while your installers are on ladders, your salesperson is in a living room measuring a bay window and the office phone is ringing
+out. It takes the replacement quote request, books the measuring visit, handles the panicked broken-glass call at 9pm and answers
+the same lead-time question for the tenth time that week. This guide covers what it should do for a window and door business, what
+to set up first and where it falls short.</p>
+<h2>The calls a window and door installer actually gets</h2>
+<p>Most window companies get the same handful of calls on repeat. Sorting them is half the job.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist can do</th><th>What still needs you</th></tr></thead><tbody>
+<tr><td>"How much to replace my windows?"</td><td>Takes the count, types and address, books a measure</td><td>The actual quote</td></tr>
+<tr><td>Broken glass, break-in, door won't lock</td><td>Approved safety advice, address, puts the call through</td><td>Board-up or emergency repair</td></tr>
+<tr><td>"When can you install?"</td><td>Gives your current lead time, as you wrote it</td><td>Firm dates once the order is placed</td></tr>
+<tr><td>Fogged glass, sticking slider, drafts</td><td>Takes install date, location and symptoms</td><td>Diagnosis and warranty decision</td></tr>
+<tr><td>Showroom hours, directions, brands</td><td>Answers from your approved information</td><td>Nothing, if your answers are current</td></tr>
+<tr><td>Builder or commercial bid</td><td>Takes the details, hands over or arranges a call back</td><td>The conversation itself</td></tr></tbody></table>
+<h2>AI-powered receptionist for window companies: the quote request</h2>
+<p>The replacement quote call is where most window leads are won or lost. A homeowner calls three companies on a Saturday morning
+and books with whoever answers and gets a measure on the calendar. A voicemail asking them to call back Monday usually loses that
+race.</p>
+<p>The receptionist can't give a price for twelve custom vinyl double-hungs, and it shouldn't try. It answers only from information
+you've approved and never makes up a price. What it can do is collect what your salesperson needs before the visit:</p>
+<ul><li><strong>How many openings</strong>, and whether it's windows, patio doors, entry doors or a mix.</li>
+<li><strong>The style</strong> they have now (double-hung, slider, casement, bay) if they know it.</li>
+<li><strong>Roughly how old the house is</strong>, which matters for older homes and older paint.</li>
+<li><strong>Whether there's an HOA</strong> with rules on frame color or grid patterns.</li>
+<li><strong>Who makes the decision</strong>, so you can ask for both homeowners at the measure if that's how you sell.</li></ul>
+<p>If you give a rough starting price per window on your website, you can approve that same wording as an answer. If you don't,
+it will say the price depends on the measure and offer a time.</p>
+<h2>Broken glass and break-ins: the urgent calls</h2>
+<p>A ball through the front window, a sliding door shattered by a break-in, a storm that blew out a pane: these callers are shaken
+and want someone now. Decide what you actually offer before you set anything up. If you do emergency board-up, set a forwarding
+rule that puts those calls through to your on-call phone at night. If nobody picks up, it takes a message and alerts you.</p>
+<p>Write the safety advice yourself and approve it: keep children and pets away from the glass, don't pull loose shards out of the
+frame by hand, cover the opening with plywood or heavy plastic if it's safe to do so, and call the police first after a break-in.
+If you don't do emergency work, say so plainly in an approved answer so the caller isn't left waiting on you. More on this in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>Measuring appointments and lead-time questions</h2>
+<p>Measuring visits book straight into Google Calendar, and only free times are offered. If your sales team runs on Outlook or
+Apple calendars, those connect by calendar address so busy times are respected. Block travel time between visits in the calendar
+itself, because the receptionist works from what's free.</p>
+<p>Lead time is the question that changes most. When your supplier goes from five weeks to nine in spring, update the approved
+answer the same day. A stale lead time causes more angry calls in this trade than almost anything else, and the receptionist will
+repeat whatever you last told it. Keep it honest: "custom orders are currently running about X weeks from the final measure" is
+better than a promise.</p>
+<h2>Showroom hours, service calls and warranty questions</h2>
+<p>If you have a showroom, put its hours, parking, whether walk-ins are welcome and which brands are on display into the business
+profile. The receptionist reads your website during setup and drafts these answers for you to approve, edit or hide. It also lists
+the questions it couldn't answer, so you can fill the gaps.</p>
+<p>Service calls on past installs need structure. Ask for the install year, which room, and what's happening: fog between the
+panes, a door that drags, a lock that won't catch, a draft. Your tech can then decide whether it's a seal failure under warranty
+before anyone drives out. The receptionist won't diagnose it, and you shouldn't want it to.</p>
+<h2>What it can't do for a window company</h2>
+<ul><li>It can't measure, quote a custom order, or look at a photo of the damage.</li>
+<li>It doesn't make follow-up calls on open quotes, and it doesn't text customers.</li>
+<li>It doesn't take deposits or card details for orders.</li>
+<li>It doesn't connect to your CRM; leads come by email and can be exported as a CSV.</li>
+<li>It takes up to three phone calls at once. A fourth caller can leave a voicemail.</li>
+<li>It works in English only, for US and UK businesses.</li>
+<li>It says it's an AI if asked, and hands anyone who wants a person to your team.</li></ul>
+<p>Weigh these honestly against what you lose today. A balanced list is in
+<a href="/blog/ai-receptionist-pros-and-cons">AI receptionist pros and cons</a>.</p>
+<h2>Setting it up for a window and door business</h2>
+<ol><li>Write your answers on price, lead times, brands, warranty and service area.</li>
+<li>Set forwarding: missed calls during the day, everything after hours, or all calls.</li>
+<li>Add your own questions to the intake, such as number of openings and HOA.</li>
+<li>Set the emergency rule for broken glass and break-ins.</li>
+<li>Call it yourself as a homeowner with a shattered slider and see what happens.</li></ol>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>, and
+for the wider trades picture see <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home
+services</a>. Forwarding steps are in <a href="/blog/forward-calls-to-ai-receptionist">how to forward calls to an AI
+receptionist</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, window and door installers included. It answers your
+website chat on every plan, and live phone calls on its own US or UK number on the Business plan, while you keep your existing
+number. You get an email for every lead and a dashboard with transcripts and call recordings. Plans start {price_from}, with {intro}%
+off the first month, no setup fee and no contract. Setting up and testing is free, so you can try the broken-glass call before you
+pay anything.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give window replacement quotes?",
+             "Not a real one. It can share a starting price only if you've approved that wording, and otherwise it takes the number of openings, types and address and books a measuring visit."),
+            ("What happens when someone calls about broken glass at night?",
+             "It gives the safety advice you approved, takes the address and puts the call through to your on-call phone. If nobody answers, it takes a message and alerts you."),
+            ("Can it book in-home measuring appointments?",
+             "Yes. It books into Google Calendar and offers only free times. Outlook and Apple calendars connect by calendar address so busy times are respected."),
+            ("Will it follow up on quotes I've already sent?",
+             "No. It answers incoming calls and website chats only; it doesn't make outbound calls or text customers."),
+        ],
+    },
+
+    "ai-powered-receptionist-holiday-and-weekend-coverage": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI-powered receptionist for holidays and weekends",
+        "title": "AI-powered receptionist for holidays and weekends: what to change before you close",
+        "description": "How to set up an AI-powered receptionist for holidays and weekends: hours, who's on call, emergency rules, what callers hear on Christmas Day, and the limits.",
+        "related": ["blog/after-hours-answering-options", "blog/24-7-emergency-answering-plumbers-hvac-roofers",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/after-hours-call-script"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for holidays and weekends</strong> answers the phone and the website chat
+while the office is shut, so a burst pipe on Christmas Eve or a quote request on a Saturday afternoon doesn't go to voicemail.
+The software runs every day of the year without being asked. What it says, who it puts calls through to and what it promises
+the caller is still up to you, and those things change on a holiday.</p>
+<h2>What changes on a weekend or a holiday</h2>
+<p>For a home service business, a Saturday and Christmas Day are not the same kind of closed. On a normal weekend you might have
+one tech on call and the owner checking email. Over the holidays the office may be shut for four days, the on-call tech is
+someone different, the supply house is closed and some of the calls are ones you never see in July.</p>
+<ul><li><strong>Hours:</strong> "We reopen Monday" is wrong if Monday is a holiday too.</li>
+<li><strong>Who's on call:</strong> the person who usually takes emergencies may be away, so the phone number changes.</li>
+<li><strong>What counts as urgent:</strong> no heat in December is a different call from no heat in April.</li>
+<li><strong>What you can promise:</strong> a callback "first thing tomorrow" isn't true when tomorrow is Boxing Day and nobody
+is in.</li></ul>
+<p>If you've never set one up, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and
+how it answers a call.</p>
+<h2>Setting up an AI-powered receptionist for holidays and weekends</h2>
+<p>Do this a week before, not on the afternoon of December 23rd. It takes about twenty minutes.</p>
+<ol><li><strong>Change your office hours</strong> for the closed days, so it tells callers when you're open again and when to expect
+a reply.</li>
+<li><strong>Add one approved answer about the closure:</strong> which days you're closed, the date you reopen, and whether
+emergency calls are still covered.</li>
+<li><strong>Remove or pause anything that won't be true:</strong> "same-day estimates", "we can be there tomorrow", a seasonal offer
+that ends on the 20th.</li>
+<li><strong>Check the calendar</strong> it books into. Block the closed days so it only offers times you'll actually work.</li>
+<li><strong>Update the call forwarding</strong> to the holiday on-call phone (more on that below).</li>
+<li><strong>Call your own number</strong> as a customer would and listen to what it says. Then try the website chat.</li>
+<li><strong>Put a reminder in your calendar</strong> for the day you reopen to change it all back.</li></ol>
+<p>The last step is the one people forget. A closure message still playing on January 9th tells callers you're closed when
+you're not.</p>
+<h2>Who's on call: forwarding for long weekends</h2>
+<p>Most small trades businesses rotate weekend cover, and holidays get swapped around more than any other week. Write down who
+covers each day before you change anything, then set the rules to match.</p>
+<ul><li><strong>Emergencies</strong> go to the on-call person's phone for that day. If two people split the holiday, change the
+rule at the handover, or give both a day each.</li>
+<li><strong>Everything else</strong> (quotes, reschedules, "do you do gutters?") is answered and taken as a message for when you
+reopen. Nobody needs to be woken for those.</li>
+<li><strong>If the on-call phone isn't answered</strong>, the caller's details, address and problem are taken down and emailed to
+you, so nothing is lost while the tech is under a sink.</li></ul>
+<p>Call screening helps here. The tech hears who's calling and what it's about, and presses 1 to take it, so a family dinner
+isn't interrupted by a sales call.</p>
+<h2>Emergency rules for holiday calls</h2>
+<p>Decide in advance which calls justify getting someone out on a holiday, and at what price. Then write the safety advice the
+receptionist may give while it puts the call through. An example for a plumbing and heating company:</p>
+<table class="cmp"><thead><tr><th>Call</th><th>Normal weekend</th><th>Christmas Day</th></tr></thead><tbody>
+<tr><td>Burst pipe, water coming through a ceiling</td><td>Straight to on-call</td><td>Straight to on-call, with advice to shut off
+the water main</td></tr>
+<tr><td>No heat, elderly person in the house, below freezing</td><td>Straight to on-call</td><td>Straight to on-call</td></tr>
+<tr><td>No heat, mild weather, space heaters available</td><td>On-call, or first job Monday</td><td>Message, first job when
+you reopen</td></tr>
+<tr><td>Dripping tap, running toilet</td><td>Message</td><td>Message</td></tr>
+<tr><td>Smell of gas</td><td colspan="2">Approved safety advice to leave the house and call the gas emergency line, then
+on-call</td></tr></tbody></table>
+<p>Roofers and HVAC companies will have different rows, but the idea is the same. More on this in
+<a href="/blog/24-7-emergency-answering-plumbers-hvac-roofers">24/7 emergency call handling for trades</a> and
+<a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can handle emergencies</a>.</p>
+<h2>What callers should hear on Christmas Day</h2>
+<p>Keep it short, say what's open and what isn't, and don't make the caller ask twice. A good opening, after the recording
+notice:</p>
+<p><em>"Thanks for calling Northside Plumbing, this is the company's virtual assistant. The office is closed today for Christmas
+and reopens Monday the 28th at 8. If you have water leaking or no heat, tell me now and I'll put you through to the technician on
+call. Otherwise I can take your details and book you a time."</em></p>
+<p>What it shouldn't do is pretend the office is open, quote a holiday call-out price you haven't approved, or promise a time
+your on-call tech hasn't agreed to. If a caller asks for a person, it hands them over or arranges a call back, the same as any
+other day. For wording ideas, see these <a href="/blog/after-hours-call-script">after-hours call scripts</a>.</p>
+<h2>The limits, honestly</h2>
+<ul><li><strong>It won't remember the holiday for you.</strong> If you don't update the hours and the closure answer, it will tell
+callers what it told them last Tuesday.</li>
+<li><strong>It can't send anyone out.</strong> It puts calls through and takes details. If the on-call tech is asleep with the
+phone on silent, the customer waits until someone reads the email.</li>
+<li><strong>Three calls at once is the usual limit.</strong> After an ice storm on a holiday weekend, a fourth caller may get
+voicemail rather than the receptionist.</li>
+<li><strong>English only,</strong> and it won't make follow-up calls when you reopen. Working through the messages on Monday is
+still your job.</li>
+<li><strong>Judgement calls stay with you.</strong> Whether a regular customer gets a free holiday visit is a decision for a person.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It answers website chat around the
+clock, and on the Business plan it answers phone calls too, while you keep your own number and forward the calls you want
+covered. You set your office hours and forwarding rules in the dashboard, it answers only from information you've approved, and
+every conversation is there for you to read when you're back. Plans start {price_from}, with {intro}% off the first month on a
+monthly plan and no contract.</p>
+""",
+        "faq": [
+            ("Does an AI-powered receptionist work on holidays and weekends?",
+             "Yes. It answers 24/7, including Christmas Day. What changes is what you tell it to say: your holiday hours, who's on call and which calls count as emergencies."),
+            ("How do I tell callers we're closed for a holiday?",
+             "Change your office hours for the closed days and add an approved answer with the dates and when you reopen. Then call your own number to hear it, and set a reminder to change it back."),
+            ("Can it put emergency calls through to whoever is on call over the holidays?",
+             "Yes. You choose which calls go to which phone and when. If nobody answers, it takes the caller's details and problem and emails them to you."),
+            ("What can't it do over a holiday weekend?",
+             "It can't send a technician, make follow-up calls or decide on exceptions for a customer. It also takes up to three phone calls at once, so in a very busy spell some callers may reach voicemail."),
+        ],
+    },
+
+    "ai-powered-receptionist-multiple-locations": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI-powered receptionist for multiple locations, explained",
+        "title": "AI-powered receptionist for multiple locations: one assistant or one per branch?",
+        "description": "Running two or more locations or brands? How to set up an AI-powered receptionist: shared or separate answers, routing by area, bookings, plans and limits.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/reyoz-pricing-explained",
+                    "blog/forward-calls-to-ai-receptionist", "blog/set-up-ai-receptionist-checklist"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist for multiple locations</strong> has one extra job that a single-shop setup
+never faces: working out which of your branches or brands the caller actually needs, then giving the answer that's true for that
+place. Get the setup right and a caller in the north office's area gets the north office's hours, service area and team. Get it
+wrong and someone in one town is booked for a crew that works forty miles away. This guide covers the choices an owner with two or
+more sites has to make, and the limits to plan around.</p>
+<h2>AI-powered receptionist for multiple locations: the two ways to set it up</h2>
+<p>There are really only two models, and most businesses know which one they are within a minute of thinking about it.</p>
+<ul><li><strong>One assistant, shared answers.</strong> Your locations sell the same services at the same prices, under one name,
+with one office team behind them. A roofing company with a main yard and a satellite office in the next county often looks like
+this. One assistant, one set of approved answers, and every lead lands in the same inbox.</li>
+<li><strong>One assistant per location or brand.</strong> Each site has its own prices, hours, service area, phone number and
+people. A plumbing company that bought a local drain-cleaning firm and kept its name and number is the classic case. Callers
+of the drain brand shouldn't hear about the plumbing company's water heater offer, and the two teams don't share a calendar.</li></ul>
+<p>If you're unsure, ask one question: would the right answer to "how much is a service call?" or "are you open Saturday?" ever
+differ between your locations? If yes, you need separate answers, at least for those topics.</p>
+<h2>What to share and what to keep separate</h2>
+<table class="cmp"><thead><tr><th></th><th>Usually shared</th><th>Usually separate</th></tr></thead><tbody>
+<tr><td>Company story, licensing, warranties</td><td>Yes, if it's one company</td><td>If brands are run as different businesses</td></tr>
+<tr><td>Services offered</td><td>When every branch does the same work</td><td>When one site does commercial and another residential</td></tr>
+<tr><td>Prices and call-out fees</td><td>Rarely, unless set company-wide</td><td>Most multi-site businesses</td></tr>
+<tr><td>Office hours</td><td>When one office answers for all</td><td>When branches keep their own hours or time zones</td></tr>
+<tr><td>Service area</td><td>Never, really</td><td>Always list towns or ZIP codes per branch</td></tr>
+<tr><td>Who gets urgent calls</td><td>One on-call phone for all</td><td>Each branch's own on-call person</td></tr></tbody></table>
+<h2>Routing calls by area</h2>
+<p>This is where most multi-location setups need the most care. An AI receptionist doesn't know where a caller is standing. If
+several branch numbers forward to one assistant, plan for it to <strong>ask</strong> rather than assume it knows which line was
+dialed.</p>
+<ol><li><strong>Add a question about the job's location.</strong> "What town is the property in?" or "What's the ZIP code?" goes
+into every lead, so the right branch can pick it up from the email in seconds.</li>
+<li><strong>Write the service area per branch</strong> into your answers, in plain words: "Our Lakeside office covers Lakeside,
+Fairview and Oak Hill." Then the assistant can tell a caller which office will look after them.</li>
+<li><strong>Decide who gets urgent calls.</strong> Forwarding rules usually work by type of call and time of day (an emergency at
+night goes to the on-call phone, everything else to the office in hours), not by the caller's town. If each branch has its own
+on-call person, that points toward separate assistants.</li></ol>
+<p>For the mechanics of pointing each number at the assistant, see <a href="/blog/forward-calls-to-ai-receptionist">how to forward
+business calls to an AI receptionist</a>.</p>
+<h2>Keeping answers consistent across locations</h2>
+<p>The quiet risk with several sites is drift. The south branch raises its call-out fee, someone updates the website page, and
+nobody tells the assistant. A few habits prevent most of it:</p>
+<ul><li><strong>One owner for the answers.</strong> Pick one person who approves every change, even if each branch manager
+suggests them.</li>
+<li><strong>Name the branch inside the answer</strong> whenever a fact differs: "At our Riverside shop, Saturday hours are 8 to
+noon." Vague answers like "we're open some Saturdays" create calls back.</li>
+<li><strong>Read a handful of transcripts each week</strong> from each location's callers. When the assistant says it doesn't
+know, that's your list of gaps to fill.</li>
+<li><strong>Update the website first.</strong> If the assistant learned from your site, keeping the site right keeps your
+starting point right.</li></ul>
+<h2>Bookings and calendars</h2>
+<p>Calendars are where shared setups trip up. A common way assistants handle several calendars is to treat each one as a crew and
+book the first free slot. That's fine for one service area. It's wrong when the free crew is two hours away from the job. If
+branches book separately, either keep separate assistants with their own calendars, or take the booking request with the town
+and let the branch confirm it.</p>
+<h2>Limits to plan around</h2>
+<ul><li><strong>Simultaneous calls.</strong> A shared assistant shares its capacity. On a storm Monday, when both branches' phones
+light up, check how many calls it takes at once and what happens to the next caller.</li>
+<li><strong>One set of hours, one time zone</strong> per assistant, in most products. Branches in different time zones are
+usually better as separate setups.</li>
+<li><strong>It won't pick the branch for you.</strong> Without a location question or a clear service-area answer, it can't know
+which site a caller belongs to.</li>
+<li><strong>Franchises and agencies.</strong> If each location is a separate business with its own owner, that's usually
+separate accounts, not one.</li></ul>
+<p>If you're still working out what the tool does day to day, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> and the
+<a href="/blog/questions-to-ask-before-buying-ai-receptionist">questions to ask before buying one</a>.</p>
+<h2>How {brand} handles several sites and brands</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for roofing companies and other
+<a href="/blog/ai-receptionist-for-contractors">home service businesses</a>. Here's how it maps to the choices above:</p>
+<ul><li><strong>Business plan:</strong> one assistant with one set of approved answers that can sit on several of your websites,
+plus live phone calls on its own US or UK number, team members and forwarding rules. A good fit for the shared model: two sites,
+one company, one office.</li>
+<li><strong>Enterprise:</strong> for several branches, custom limits and invoicing, priced around your branches and volume. This
+is the conversation to have when each location needs its own answers, number and team.</li></ul>
+<p>It takes up to three phone calls at once as standard (a caller who can't get through can leave a voicemail), and website
+chats run side by side with no queue. It answers in English only, for US and UK businesses, and it has no text-message alerts and doesn't
+connect to a CRM. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Compare them in
+<a href="/blog/reyoz-pricing-explained">{brand} pricing explained</a>.</p>
+""",
+        "faq": [
+            ("Can one AI-powered receptionist answer for several locations?",
+             "Yes, if the locations share prices, hours and a team. Add a question about the caller's town so each lead reaches the right branch."),
+            ("Should each branch have its own AI receptionist?",
+             "When branches have different prices, hours, service areas or on-call people, separate setups avoid mixed-up answers. {brand} covers several branches on its Enterprise plan."),
+            ("Can an AI receptionist route calls by area?",
+             "It can ask the caller's town or ZIP code and tell them which office covers it. Forwarding rules usually work by type of call and time of day, so per-branch on-call phones need separate setups."),
+            ("Which {brand} plan covers more than one website?",
+             "The Business plan covers several websites with one assistant. For more branches or brands, the Enterprise plan is priced around your branches and volume."),
+        ],
+    },
+
+    "ai-powered-receptionist-quote-requests": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI-powered receptionist for quote requests: a guide",
+        "title": "AI-powered receptionist for quote requests: what to say on the phone and what to save for the visit",
+        "description": "How an AI-powered receptionist should handle quote requests: which price ranges to give, what to save for the visit, what to collect and how to filter shoppers.",
+        "related": ["blog/ai-lead-capture", "blog/ai-receptionist-for-contractors",
+                    "blog/roofing-estimate-turnaround-time", "blog/plumbing-price-questions-on-the-phone"],
+        "body": """
+<p class="lead">"Can I get a quote?" is the call that pays the bills, and it tends to arrive while you're on a roof, under a sink
+or driving between jobs. An <strong>AI-powered receptionist for quote requests</strong> can pick up those calls at any hour, give
+the price ranges you've approved, explain what moves the number and collect the details your estimator needs. What it must never
+do is invent a price. This guide covers what to say on the phone, what to keep for the visit, which details to collect and how to
+stop price-shoppers from filling your week with drives that go nowhere.</p>
+<h2>What callers mean by "can I get a quote?"</h2>
+<p>The same words cover very different callers. In a normal week you'll hear most of these:</p>
+<ul><li><strong>The ballpark checker:</strong> "Roughly what does a new water heater cost?" They want to know if the job is
+$1,000 or $10,000 before they go any further.</li>
+<li><strong>The ready buyer:</strong> the old unit has died, the fence is down, the ceiling is stained. They want a date.</li>
+<li><strong>The comparison shopper:</strong> calling three or four companies off the same search. Not a bad lead, just one you
+need to win quickly.</li>
+<li><strong>The paperwork caller:</strong> a landlord, a property manager or a homeowner with an insurance claim who needs a
+written estimate for someone else.</li></ul>
+<p>Treat them all the same at the start: answer the question honestly, then collect the details. The sorting happens in what
+they tell you. If you're new to the idea, here's <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a>
+and how it answers calls.</p>
+<h2>What an AI-powered receptionist for quote requests should say about price</h2>
+<p>Give it approved ranges for your common jobs, and the reasons the price moves. That's what a good office manager does, and it's
+what callers are really asking for. An example with made-up numbers: "A standard 40-gallon water heater swap usually runs between
+$1,800 and $2,600 installed. The main things that change it are the size, whether it's gas or electric, how easy it is to get to,
+and whether the venting or connections need bringing up to code."</p>
+<p>Things worth approving for the phone:</p>
+<ul><li><strong>Ranges for your five to ten most-requested jobs</strong>, written the way you'd say them out loud.</li>
+<li><strong>What changes the price:</strong> size, access (second story, steep pitch, crawl space), condition once opened up,
+materials, permits, and timing such as nights and weekends.</li>
+<li><strong>Your estimate policy:</strong> free or paid, and whether a paid visit is credited against the job.</li>
+<li><strong>How long a written quote takes</strong> after the visit, so nobody calls back asking where it is.</li>
+<li><strong>Jobs you don't do</strong>, so the caller can move on without waiting for a call back.</li></ul>
+<p>More on the wording in <a href="/blog/roofing-price-questions">how roofers answer "how much will it cost?"</a>, which applies
+to most trades.</p>
+<h2>What to save for the visit</h2>
+<p>A number said on the phone becomes the number in the customer's head. Keep firm figures for after someone has seen the job.</p>
+<table class="cmp"><thead><tr><th></th><th>On the phone</th><th>At the visit</th></tr></thead><tbody>
+<tr><td>Price</td><td>Approved range and what moves it</td><td>A firm, written number</td></tr>
+<tr><td>Diagnosis</td><td>What the caller describes, in their words</td><td>What's actually wrong</td></tr>
+<tr><td>Materials</td><td>The options you offer</td><td>Samples, exact products, colors</td></tr>
+<tr><td>Insurance work</td><td>Whether you work with claims</td><td>Scope, photos, the adjuster meeting</td></tr>
+<tr><td>Discounts</td><td>Only ones you publish</td><td>Anything negotiated</td></tr></tbody></table>
+<h2>Details to collect so the quote is fast</h2>
+<p>Most slow quotes are slow because the first call missed something and the estimator has to ring back. Ask for it once:</p>
+<ol><li><strong>Name and best number</strong>, and a good time to reach them.</li>
+<li><strong>The job address</strong>, which also tells you if it's inside your service area.</li>
+<li><strong>What they want done</strong>, and what's wrong, in their own words.</li>
+<li><strong>Size and age:</strong> rough square footage, number of rooms or windows, age of the roof or unit.</li>
+<li><strong>Access:</strong> gated community, steep drive, dogs in the yard, no attic hatch.</li>
+<li><strong>Timeline:</strong> "this week", "before winter" or "planning for next year".</li>
+<li><strong>Who decides:</strong> owner or tenant, and whether both owners can be at the visit.</li>
+<li><strong>Insurance or not</strong>, if your trade sees claims.</li></ol>
+<p>With that list filled in, the estimator walks in already knowing the job. See
+<a href="/blog/roofing-estimate-turnaround-time">why estimate turnaround wins jobs</a>.</p>
+<h2>Keeping price-shoppers from wasting visits</h2>
+<p>Shoppers aren't the enemy. Plenty of them become good customers. The problem is driving 40 minutes to measure a job for someone
+who was never going to spend that much. A few habits help:</p>
+<ul><li><strong>Say the range early.</strong> A caller expecting half your price hears it on the phone, not in their kitchen.</li>
+<li><strong>Be clear about the estimate policy.</strong> A small, credited inspection fee filters out casual callers. Whether to
+charge is your call: see <a href="/blog/should-roofers-charge-for-inspections">should roofers charge for inspections</a>.</li>
+<li><strong>Ask the timeline.</strong> "Next year" callers can get a phone follow-up from your team instead of a truck roll.</li>
+<li><strong>Ask who decides</strong>, so you're not quoting twice for the second spouse.</li>
+<li><strong>Check the service area first</strong>, before anyone books a slot.</li></ul>
+<h2>The limits</h2>
+<p>An AI receptionist is good at the first conversation. It isn't an estimator, and it shouldn't act like one.</p>
+<ul><li><strong>It can't see the job.</strong> It can't look at a roof or read a meter, and over the phone it can't receive photos.
+Your team asks for those on follow-up.</li>
+<li><strong>It only knows what you approve.</strong> A slate roof on a historic house or a commercial building with no approved
+range gets "I don't know, I'll have the team call you back", which is the right answer.</li>
+<li><strong>It doesn't chase quotes.</strong> Following up on sent quotes is still your job. It doesn't make outbound calls.</li>
+<li><strong>It doesn't send the quote or take a deposit.</strong> No payments or card details.</li>
+<li><strong>It doesn't connect to quoting software.</strong> Leads arrive by email and can be exported as a CSV.</li>
+<li><strong>Ranges go stale.</strong> When material prices move, update the answers that day.</li></ul>
+<h2>How {brand} handles quote requests</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website, drafts answers you approve,
+edit or hide, and you add your price ranges and estimate policy. It answers only from that approved information, never makes up a
+price and, when it doesn't know, says so and offers a call back from your team. It takes the caller's name, number and what the
+job is, plus your own questions from the list above, and books estimate visits into Google Calendar, offering only free times. You
+get an email for every new lead, with the transcript in your dashboard.</p>
+<p>Website chat comes on every plan; live phone calls come on the Business plan. It speaks English only and works for US and UK
+businesses. Plans start {price_from}, with {intro}% off your first month, no setup fee and free setup and testing. More for trades in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Should an AI receptionist give prices on the phone?",
+             "It should give the price ranges you've approved for common jobs and explain what changes the price. Firm numbers belong after someone has seen the job."),
+            ("What details should be collected on a quote request?",
+             "Name, number, job address, what they want done, rough size and age, access, timeline, who decides and whether insurance is involved. That way the estimator doesn't have to call back for basics."),
+            ("Can an AI-powered receptionist book estimate visits?",
+             "Yes, if it's connected to your calendar. {brand} books into Google Calendar and offers only free times."),
+            ("Will it make up a price if a caller pushes?",
+             "It shouldn't. {brand} answers only from information you've approved; with no approved range, it says so and offers a call back from your team."),
+        ],
+    },
+
+    "ai-powered-receptionist-while-on-vacation": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI-powered receptionist while on vacation: a setup plan",
+        "title": "Using an AI-powered receptionist while on vacation: how to take a week off without losing calls",
+        "description": "How to use an AI-powered receptionist while on vacation: who covers emergencies, what callers hear about callbacks, a 10-minute daily check-in, and the limits.",
+        "related": ["blog/forward-calls-to-ai-receptionist", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/after-hours-answering-options", "blog/stop-missing-calls-on-the-job"],
+        "body": """
+<p class="lead">If you run a small service business, the phone is probably the reason you haven't had a real week off in years.
+Voicemail loses the new jobs, and answering from a beach chair ruins the trip. An <strong>AI-powered receptionist while on
+vacation</strong> answers every call it can take, tells people when you'll be back, books work into the days you've left open and
+sends real emergencies to whoever is covering. It doesn't go out to a job for you. This is how to set it up so you can actually
+switch off.</p>
+<h2>What actually keeps you tied to the phone</h2>
+<p>Look at last month's calls and they fall into a few piles:</p>
+<ul><li><strong>New inquiries:</strong> someone wants a quote, a repair or a booking. Miss these and they call the next company on
+the list.</li>
+<li><strong>Existing customers:</strong> "When is the crew coming?", "Did you get my photos?", "Can we move Thursday?"</li>
+<li><strong>Emergencies:</strong> a leak, no heat, a door that won't lock. These need a person, fast.</li>
+<li><strong>Suppliers and sales calls:</strong> rarely urgent, almost never worth picking up on vacation.</li>
+<li><strong>People who only want you:</strong> the long-time customer or the general contractor who has your number.</li></ul>
+<p>Only the emergencies truly need someone on the spot. Everything else needs to be answered politely, written down and handled
+when you're back. That's the part software can do.</p>
+<h2>Decide who covers what before you leave</h2>
+<p>Write this down a week before you go and share it with whoever is helping:</p>
+<table class="cmp"><thead><tr><th>Call type</th><th>Who handles it while you're away</th><th>What the caller hears</th></tr></thead><tbody>
+<tr><td>New inquiry</td><td>AI receptionist takes details or books a free slot after you're back</td><td>A real answer, and a date they'll hear from you</td></tr>
+<tr><td>Existing job question</td><td>Your lead tech or office, from the daily lead emails</td><td>Who will call back, and by when</td></tr>
+<tr><td>Emergency</td><td>On-call person you've named and paid</td><td>Safety advice you approved, then put through</td></tr>
+<tr><td>Sales or supplier call</td><td>Nobody until you're back</td><td>A message is taken</td></tr>
+<tr><td>Asks for you by name</td><td>You, after your return</td><td>You're away until a set date, and a call back is arranged</td></tr></tbody></table>
+<h2>Setting up an AI-powered receptionist while on vacation</h2>
+<p>If you've never used one, read <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist is</a> first. Then, about
+two weeks before you leave:</p>
+<ol><li><strong>Forward all calls, not just missed ones.</strong> At home you might only forward calls you can't pick up. On
+vacation you won't pick up any, so send them all. Here's <a href="/blog/forward-calls-to-ai-receptionist">how to forward your
+business number</a> without changing it.</li>
+<li><strong>Add an answer about your time away.</strong> Something like: "The owner is away until Monday the 14th. New quotes are
+booked from that week. For a job already in progress, Dave calls back within one working day."</li>
+<li><strong>Block the days you're gone in your calendar.</strong> It only offers free times, so if your vacation week is blocked,
+nobody gets booked for a Tuesday when you're on a plane. Leave the first two days back lighter than usual too.</li>
+<li><strong>Set forwarding rules for emergencies.</strong> Urgent calls go to the on-call phone. If nobody picks up, it takes the
+address and details and you get an email.</li>
+<li><strong>Make three test calls</strong> from a friend's phone: a new job, an existing customer, an emergency. Listen to what
+each caller hears.</li></ol>
+<h2>Emergencies: someone still has to drive there</h2>
+<p>Software can calm a caller down, read out the safety steps you approved, take the address and put the call through. It can't
+shut off a valve or tarp a roof. So pick one of these honestly:</p>
+<ul><li><strong>Your most experienced tech is on call,</strong> with extra pay for the week and a clear list of what counts as an
+emergency.</li>
+<li><strong>A trusted contractor in your trade covers for you,</strong> and you return the favor on their week off.</li>
+<li><strong>No emergency service this week.</strong> Then say so in your approved answers, and give the safety advice anyway. A
+caller who is told the truth early can find help in time.</li></ul>
+<p>The worst option is pretending someone is on call when nobody is. More on this in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>What to tell callers about callback times</h2>
+<p>"Someone will get back to you shortly" makes people call your competitor. A date makes them wait. Be specific:</p>
+<ul><li>"Mike is back on the 14th and calls new customers back that week."</li>
+<li>"For a job already booked, Dave from our team calls back within one working day."</li>
+<li>"If water is coming in right now, I can put you through to our on-call tech."</li></ul>
+<p>Tell your current customers before you go, too. A two-line email to everyone with a job in progress saves a dozen worried
+calls. If you want ready-made wording, the <a href="/blog/after-hours-call-script">after-hours call scripts</a> adapt well.</p>
+<h2>The ten-minute daily check-in</h2>
+<p>You'll get an email for every new lead, call message and hand-over request. Don't read them as they land. Pick one time a day,
+say after breakfast, and give it ten minutes:</p>
+<ol><li>Scan the new leads. Forward anything for an existing job to the person covering it.</li>
+<li>Look for anything that can't wait a week, like a big commercial quote with a deadline, and reply to that one only.</li>
+<li>Read one or two conversations in the dashboard. If an answer was wrong or missing, fix it there. It works in your phone's
+browser.</li>
+<li>Close the email and put the phone away.</li></ol>
+<p>If your partner or your crew lead can do this check instead of you, even better. The point is that nothing sits unseen for
+seven days.</p>
+<h2>The limits, honestly</h2>
+<ul><li><strong>It doesn't call anyone back.</strong> The callbacks are yours or your team's. A pile of leads is waiting when you
+land, so block a morning for them.</li>
+<li><strong>It only knows what you've approved.</strong> Ask it something new and it says it doesn't know and offers a call back.
+It won't invent a price.</li>
+<li><strong>Busy days have a ceiling.</strong> It takes up to three phone calls at once; a fourth caller can leave a voicemail.</li>
+<li><strong>Some customers will wait for you.</strong> The client who has used you for ten years may not want to talk to anyone
+else, and that's fine.</li>
+<li><strong>It speaks English only,</strong> and doesn't reply by text message.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI-powered receptionist</a> for roofers and other
+<a href="/blog/ai-receptionist-for-contractors">home service businesses</a>. It answers calls on the Business plan and website
+chats on every plan, books into Google Calendar, puts emergencies through by your rules and emails you every lead. It
+introduces itself as your business's virtual assistant and never pretends to be you. Plans start {price_from}, with {intro}% off
+the first month, no contract and no setup fee, so you can set it up and run test calls a few weeks before the trip.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist cover my phone while I'm on vacation?",
+             "Yes, for answering: it takes details, answers questions from your approved information, books free slots and tells callers when you'll be back. It can't do the work or make the callbacks, so plan who handles those."),
+            ("What happens to emergency calls while I'm away?",
+             "Your forwarding rules decide. It gives the safety advice you approved, takes the address and puts the call through to your on-call person; if nobody answers, it takes a message and you get an email."),
+            ("Will it call customers back for me?",
+             "No. It answers incoming calls and chats but doesn't make follow-up calls. Callbacks are for you or your team, so tell callers a real date."),
+            ("How often should I check in on vacation?",
+             "Once a day for about ten minutes is enough: scan new leads, pass on anything urgent, fix any wrong answers and then put the phone away."),
+        ],
+    },
+
+    "ai-receptionist-accents-noise-bad-lines": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist accents, noise and bad lines: what works",
+        "title": "AI receptionist accents, background noise and bad phone lines: what works and what still goes wrong",
+        "description": "How AI receptionists cope with accents, job site noise, kids, cars and one-bar mobile lines, why names and addresses go wrong, and the fallbacks that catch it.",
+        "related": ["blog/will-callers-know-its-ai", "blog/ai-receptionist-pros-and-cons",
+                    "blog/questions-to-ask-before-buying-ai-receptionist", "blog/set-up-ai-receptionist-checklist"],
+        "body": """
+<p class="lead">Most worries about <strong>AI receptionist accents</strong> aren't about the clean test call in a quiet office. They're
+about the real ones: a homeowner on speakerphone doing 70 on the interstate, a mom with two kids arguing in the back seat, a
+general contractor calling from next to a running compressor, an older caller with a soft voice and one bar of signal. This is an
+honest look at how an <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> copes with those calls, where it still slips,
+and what to set up so a misheard detail doesn't turn into a lost job.</p>
+<h2>The calls that are actually hard</h2>
+<p>Your callers aren't sitting at a desk. The difficult calls fall into a few groups:</p>
+<ul><li><strong>Noise:</strong> traffic, wind, a TV, a barking dog, a saw on a neighbor's job, kids.</li>
+<li><strong>Bad lines:</strong> rural coverage, a caller walking between rooms, a car going under a bridge, Wi-Fi calling that
+drops half a second here and there.</li>
+<li><strong>Accents and speaking styles:</strong> strong regional accents, callers whose first language isn't English, fast talkers,
+mumblers, people who trail off at the end of every sentence.</li>
+<li><strong>Hard details:</strong> unusual surnames, street names nobody can spell, house numbers that sound alike, email
+addresses.</li></ul>
+<p>A person on your front desk struggles with these calls too. The question isn't whether an AI is perfect, it's whether it
+handles them at least as well as the alternative, which for many small companies is voicemail or a phone ringing in a truck.</p>
+<h2>AI receptionist accents: what to expect</h2>
+<p>A modern voice AI copes with the everyday range of American, British, Southern, Midwestern,
+Scottish, Indian, Caribbean and Hispanic English accents far better than the old "press or say 1" phone menus did. Most callers with
+an accent get through a normal call about a leak or a quote without trouble.</p>
+<p>Where it still struggles:</p>
+<ul><li><strong>A strong accent plus a bad line.</strong> Either one alone is usually fine. Both together is where words go missing.</li>
+<li><strong>Proper nouns.</strong> A common word like "leak" or "gutter" is easy to guess from context. A surname like Nguyen,
+Szczepanski or Ó Briain, or a road like Tchoupitoulas Street, has no context to lean on.</li>
+<li><strong>Another language.</strong> If a caller switches to Spanish, an English-only receptionist can't follow. If a share of your
+customers prefer another language, plan a fallback for them before you go live.</li></ul>
+<h2>Background noise and one-bar mobile lines</h2>
+<p>Noise causes two problems. The first is obvious: words get lost. The second is less obvious: a voice AI listens for when the caller
+has stopped talking, and a slammed car door or a shout from the back seat can sound like speech, so the AI may pause or think it was
+interrupted. On a choppy line, a dropped half second can take a digit out of a phone number without anyone noticing.</p>
+<p>What helps on these calls is the same thing a good receptionist does by instinct:</p>
+<ol><li><strong>Short questions, one at a time.</strong> "What's the address of the property?" beats a three-part question the caller
+only half hears.</li>
+<li><strong>Asking again plainly</strong> when it didn't catch something, instead of guessing.</li>
+<li><strong>Asking the caller to spell</strong> a name or street when it's unusual.</li>
+<li><strong>Reading key details back</strong> and waiting for a clear yes.</li></ol>
+<h2>Names, addresses and numbers: where mistakes cost money</h2>
+<p>You can live with a slightly garbled description of the problem. You can't live with the wrong phone number or a crew driving to
+the wrong house. These are the details to watch:</p>
+<table class="cmp"><thead><tr><th>Detail</th><th>What goes wrong</th><th>What helps</th></tr></thead><tbody>
+<tr><td>Phone number</td><td>A dropped digit on a bad line; "fifteen" heard as "fifty"</td><td>Reading it back in groups of three and
+four</td></tr>
+<tr><td>House number</td><td>1418 vs 1480; "forty" vs "fourteen"</td><td>Reading it back digit by digit</td></tr>
+<tr><td>Street name</td><td>Elm Court vs Elm Street; local names spelled any of three ways</td><td>Asking for the town and the nearest
+cross street as well</td></tr>
+<tr><td>Surname</td><td>Reid vs Reed, Smyth vs Smith</td><td>Asking to spell it; in the end, your call back fixes it</td></tr>
+<tr><td>Email address</td><td>Dots, dashes and "is that m as in Mike?"</td><td>Don't make email the only way to reach the lead</td></tr></tbody></table>
+<p>The cross street question is worth adding to your intake questions whatever you use. Even with a mangled street name, "near Main
+and Third, in Riverside" gets your crew to the right block.</p>
+<h2>What still goes wrong</h2>
+<ul><li><strong>The distracted yes.</strong> A caller merging onto the highway says "yep, that's right" to a read-back they didn't
+really hear. No system catches that.</li>
+<li><strong>Calls that drop.</strong> If the line dies halfway through the address, you have a partial lead.</li>
+<li><strong>The rambler in a loud place.</strong> A long, wandering story told over a leaf blower is hard for anyone to summarize
+well.</li>
+<li><strong>Very quiet callers</strong> who hold the phone away from their face.</li></ul>
+<p>A busy office manager mishears addresses too. What matters is what you can check afterward.</p>
+<h2>The fallbacks that catch the rest</h2>
+<ul><li><strong>Listen to the recording.</strong> If the address in the lead looks odd, play the call back. Knowing the local streets, you'll often
+get it in seconds.</li>
+<li><strong>Read the transcript</strong> for any detail that looks wrong, rather than trusting the summary alone.</li>
+<li><strong>Call back to confirm.</strong> Most trades already confirm a visit by phone. Make confirming the address part of that call.</li>
+<li><strong>Hand over to a person.</strong> A caller who is struggling, or asks for a human, should be put through to your team or
+promised a call back.</li>
+<li><strong>Send urgent calls to a phone.</strong> For a leak in the middle of a storm, the safest path is to get the address and put the
+call through to whoever is on call.</li></ul>
+<p>For more on handling calls while you're on a roof, see <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on
+the job</a>, and for the trade side, <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home
+services</a>.</p>
+<h2>Test it the hard way before you go live</h2>
+<p>Don't judge any system on a call from a quiet office. Before switching it on, call it from your truck with the window down, from a
+job site and on speaker. Ask a relative or crew member with a strong accent to
+call. Give it the hardest street name in your service area and a surname with silent letters. Then read the leads. The
+<a href="/blog/roofing-lead-audit-call-your-own-company">call-your-own-company audit</a> and the
+<a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a> walk through this step by step.</p>
+<h2>How {brand} handles it</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a>. It answers in English only, for US and UK
+businesses, so plan another route if many of your callers prefer another language. Calls are recorded after a short notice, and every
+conversation is in your dashboard with a transcript and call playback, so a misheard address can be checked against the recording.
+It takes name, number and what the call is about, plus your own questions, such as the nearest cross street. Anyone who asks for a
+person is handed to your team or offered a call back, and urgent calls go to your on-call phone with the address taken. It can still mishear on a bad line. Setting up and testing is free, so you can run your own noisy test calls first. Plans start
+{price_from}.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist understand strong accents?",
+             "Usually, yes. Modern speech recognition handles the common range of English accents well. It struggles most when a strong accent is combined with a bad line or background noise, and with unusual names and street names."),
+            ("What happens if the AI mishears an address or phone number?",
+             "A good setup reads key details back and asks the caller to spell unusual names. If something still comes through wrong, the call recording and transcript let you check it, and your confirmation call fixes it."),
+            ("Does background noise stop an AI receptionist from working?",
+             "Not usually, but loud noise can cost words or make the AI think it was interrupted. Short questions, asking again and reading details back keep most noisy calls on track."),
+            ("Can an AI receptionist take calls in Spanish or other languages?",
+             "Some can. {brand} answers in English only, so if many of your callers prefer another language, plan a separate route for them."),
+        ],
+    },
+
+    "ai-receptionist-call-forwarding-rules": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist call transfer: rules for who gets what",
+        "title": "AI receptionist call transfer: how to decide which calls reach a person, and when",
+        "description": "Set AI receptionist call transfer rules that make sense: emergencies, customers, sales calls, nights, press-1 screening, and two example rule sets to copy.",
+        "related": ["blog/forward-calls-to-ai-receptionist", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/set-up-ai-receptionist-checklist", "blog/roofing-owner-time-bottleneck"],
+        "body": """
+<p class="lead">Most owners set up an AI receptionist to stop the phone pulling them off the job. Then they hit the real question:
+which calls should still reach me? <strong>AI receptionist call transfer</strong> rules answer it. They say which calls get put
+through to a person, to whom, at what hours, and what happens when nobody picks up. Get them right and you only hear the phone
+when it matters. Get them wrong and you're either back to answering everything or missing the one call that couldn't wait.</p>
+<h2>How AI receptionist call transfer works</h2>
+<p>The AI answers first, every time. It asks what the call is about, answers what it can from the information you approved, and
+takes the caller's details. When a call matches one of your rules, it puts the caller through to the phone you chose. If that
+phone isn't answered, it goes back to the caller, takes a message and you get the details by email. If you're new to the idea,
+start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>; for getting calls to it in the first place,
+see <a href="/blog/forward-calls-to-ai-receptionist">how to forward your business number</a>.</p>
+<p>Two things are easy to mix up. Forwarding is how calls get from your number to the AI. Transfer rules are how calls get from
+the AI back to a person. This article is about the second.</p>
+<h2>Sort your calls before you write any rules</h2>
+<p>Look at the last two weeks of calls, or just think through a normal Tuesday. Almost every call fits one of these:</p>
+<ul><li><strong>Emergencies.</strong> Water coming through a ceiling, no heat with a baby in the house, a sparking panel. Someone
+needs to hear these now.</li>
+<li><strong>Existing customers with live work.</strong> "Your crew is at my house and the dumpster is blocking my neighbor's
+drive." Short, specific, and it can't wait until tomorrow.</li>
+<li><strong>New inquiries.</strong> Quotes, inspections, "do you work in my area?" The AI can answer, take details and book these
+without you.</li>
+<li><strong>People asking for a person.</strong> Some callers just want a human. Fighting that costs you more than it saves.</li>
+<li><strong>Sales calls.</strong> SEO offers, lead lists, the fourth credit card processor this month. These never need to reach
+you live.</li>
+<li><strong>Everything else.</strong> Suppliers, the bank, a reference check. A message is fine.</li></ul>
+<p>Your rules only need to cover the first four. Everything else becomes a message by default.</p>
+<h2>Office hours vs nights and weekends</h2>
+<p>The same call deserves different treatment at 10am and 10pm. A simple way to set it out:</p>
+<table class="cmp"><thead><tr><th>Type of call</th><th>Office hours</th><th>Nights and weekends</th></tr></thead><tbody>
+<tr><td>Emergency</td><td>Office, or the owner's phone if the office is out</td><td>On-call phone</td></tr>
+<tr><td>Existing customer, live job</td><td>Office or the project lead</td><td>Message, first thing next morning</td></tr>
+<tr><td>New inquiry</td><td>AI books or takes details</td><td>AI books or takes details</td></tr>
+<tr><td>Asks for a person</td><td>Office</td><td>Call back arranged for the morning</td></tr>
+<tr><td>Sales call</td><td>Message</td><td>Message</td></tr></tbody></table>
+<p>The night column is where owners burn out. If every caller who says "urgent" rings your phone at 11pm, you'll be talking to
+someone about gutter cleaning before bed. Be strict about what counts as an emergency, and write it down in plain words the AI
+can match against: active leak, no heat below freezing, burning smell, flooding. A guide like
+<a href="/blog/plumbing-emergency-call-triage">this plumbing triage list</a> is a good model for any trade.</p>
+<h2>Call screening: hear it, then press 1</h2>
+<p>Screening is the part that makes transfers bearable. Before the caller is connected, your phone rings and you hear who's
+calling and why. You press 1 to take it. If you don't, the caller isn't left hanging: the AI takes a message.</p>
+<p>Picture a roofer on a ladder at 2pm. The phone buzzes. Without screening he has to guess: answer and lose his footing on the
+job, or ignore it and hope. With screening he hears "a homeowner on Birch Lane, water coming through the kitchen ceiling" and
+decides in five seconds.</p>
+<h2>What happens if nobody picks up</h2>
+<p>This is the question to answer before you turn anything on, because it will happen. The on-call phone is in a jacket in the
+truck, or the owner is at his kid's game.</p>
+<ul><li>The caller should never hit dead air or a voicemail box that says nothing useful.</li>
+<li>The AI should take the message, with the address and what's happening, and tell the caller honestly that the team has been
+alerted, not that someone is on the way.</li>
+<li>You should get the details by email straight away, with the transcript, so whoever sees it first can call back.</li>
+<li>For emergencies, decide who checks email at night. A rule that sends emergencies to a phone nobody answers is not a plan.</li></ul>
+<p>For the full after-hours side of this, including tarping and dispatch, read the
+<a href="/blog/emergency-roof-tarp-leak-dispatch-workflow">after-hours leak dispatch workflow</a>.</p>
+<h2>Two example rule sets</h2>
+<p><strong>A one-person business</strong> (a roofer or electrician who is also the office):</p>
+<ol><li>Emergencies, any hour: put through to my cell, with screening.</li>
+<li>Existing customers with live work, 7am to 6pm weekdays: put through to my cell, with screening.</li>
+<li>Asks for a person in working hours: put through to my cell; at night, arrange a call back for the morning.</li>
+<li>New inquiries: AI answers, books inspections into my calendar or takes details.</li>
+<li>Sales calls and everything else: message only.</li></ol>
+<p><strong>A small team</strong> (owner, an office manager and two crews):</p>
+<ol><li>Emergencies in office hours: office line. At night and weekends: whoever has the on-call phone that week.</li>
+<li>Existing customers with live work: office line in hours; message at night.</li>
+<li>Asks for a person: office line in hours; call back next morning otherwise.</li>
+<li>New inquiries: AI books or takes details. The office manager works the email leads each morning.</li>
+<li>Sales calls: message only. The owner's cell is not on any rule except as backup for emergencies.</li></ol>
+<p>Keeping the owner off the daytime rules is what frees up the day. If that's the harder habit to break, see
+<a href="/blog/roofing-owner-time-bottleneck">what owners should hand off first</a>.</p>
+<h2>Honest limits</h2>
+<ul><li>The AI decides from what the caller says. It doesn't look your customers up in a CRM, so a customer who doesn't mention
+their job may be treated like a new inquiry until they do.</li>
+<li>Callers can exaggerate. Screening is your check on that.</li>
+<li>A transfer only works if someone answers. The rules can't fix a thin on-call rota.</li>
+<li>Don't build a phone tree. If you need ten departments and extensions, you need a different system.</li></ul>
+<h2>Setting transfer rules in {brand}</h2>
+<p>{brand} is an <a href="/">AI receptionist built for roofers and home service businesses</a>. On the Business plan it answers
+calls, and under Call forwarding you choose who gets which calls and when: emergencies to an on-call phone at night, other calls
+to the office in hours. Screening lets the person hear who's calling and press 1 to take it; if nobody picks up, it takes a
+message and emails you. Sales calls are taken as messages, and anyone who asks for a person is handed over or offered a call
+back. It never pretends to be a person. See
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, with {intro}% off
+the first month, and setting up and testing your rules costs nothing.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist transfer calls to my cell phone?",
+             "Yes. You set rules for which calls go to which phone and when, for example emergencies to your cell at night and everything else to the office in hours."),
+            ("What is call screening on an AI receptionist?",
+             "Before you're connected, you hear who is calling and why, then press 1 to take the call. If you don't, the AI takes a message instead."),
+            ("What happens if nobody answers a transferred call?",
+             "The AI goes back to the caller and takes a message with their details, and you get it by email with the transcript so someone can call back."),
+            ("Should sales calls be transferred to me?",
+             "No. Have the AI take sales calls as a message. You can read them when it suits you, and they never interrupt a job."),
+        ],
+    },
+
+    "ai-receptionist-first-week": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist first week: a day-by-day plan",
+        "title": "Your AI receptionist's first week: a day-by-day plan for what to check and fix",
+        "description": "A day-by-day plan for an AI receptionist's first week: test calls, what to read in transcripts, which answers to fix, and how to check bookings and forwarding.",
+        "related": ["blog/set-up-ai-receptionist-checklist", "blog/forward-calls-to-ai-receptionist",
+                    "blog/first-90-days-ai-receptionist-roofing", "blog/ai-receptionist-emergencies-angry-callers"],
+        "body": """
+<p class="lead">The <strong>AI receptionist first week</strong> decides whether you trust it or switch it off. Setup gets it
+answering. The first seven days are where you learn what your callers actually ask, which of your answers were vague, and
+whether calls really go where you think they go. Plan on about twenty minutes a day. Here's the plan, and what normal teething
+problems look like.</p>
+<h2>Before day one: three calls from your own phone</h2>
+<p>Go live in the morning, not on a Friday night. Then, before any customer reaches it, call your business number from a cell phone
+that isn't on your account and play three callers:</p>
+<ol><li><strong>The easy one.</strong> "Do you do gutter repairs in [your town]? What are your hours?"</li>
+<li><strong>The booking.</strong> Ask for an estimate next Tuesday morning and see if the slot it offers is really free.</li>
+<li><strong>The urgent one.</strong> Describe your worst real call: a burst pipe, a leak through a ceiling, no heat with a baby in
+the house. Check that it gives the safety advice you approved, takes the address and rings the right phone.</li></ol>
+<p>If any of the three fails, fix it before lunch. The <a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a> covers
+the settings behind each one.</p>
+<h2>Day 1: confirm calls actually reach it</h2>
+<p>Most first-day problems are phone problems, not AI problems. Forwarding is set at your phone carrier, and the usual mistakes
+are boring ones:</p>
+<ul><li><strong>Your cell's voicemail grabs the call first</strong> because the no-answer delay is longer than the time your
+voicemail waits. Shorten the delay, or turn that voicemail off.</li>
+<li><strong>Only busy calls forward</strong>, not unanswered ones, because one forwarding type was switched on and the other wasn't.</li>
+<li><strong>After-hours forwarding works but daytime doesn't</strong>, or the other way round, because a schedule in your phone
+system overrides it.</li></ul>
+<p>Call at noon and again after closing and let it ring. If you hear your old greeting, it's the carrier setting. The steps for the
+common setups are in <a href="/blog/forward-calls-to-ai-receptionist">how to forward calls to an AI receptionist</a>.</p>
+<h2>Day 2: read every transcript, start to finish</h2>
+<p>Read all of them, even the dull ones. You're learning what your callers say in the first ten seconds,
+which is rarely what you'd guess. Mark each conversation with one of four notes:</p>
+<ul><li><strong>Good:</strong> answered, details taken, nothing to change.</li>
+<li><strong>Didn't know:</strong> it said it would have the team call back. That's correct behavior, but each one is an answer you
+could add.</li>
+<li><strong>Wrong or vague:</strong> it answered from information that is out of date or loosely worded.</li>
+<li><strong>Not for you:</strong> sales pitches, wrong numbers, a supplier chasing an invoice.</li></ul>
+<p>Look hardest at where callers hang up. A hang-up right after the greeting usually means the greeting is too long. A hang-up after
+a price question usually means the answer gave nothing useful, not even a range or what a visit costs.</p>
+<h2>Day 3: fix the answers, not the AI</h2>
+<p>Almost every bad answer traces back to something it was told, or wasn't. Work through your "didn't know" and "wrong" pile:</p>
+<ol><li><strong>Fill the gaps list first.</strong> The questions it couldn't answer are the cheapest wins. Typical ones: do you do
+small jobs, do you service a town just outside your area, do you take checks, how long is the warranty.</li>
+<li><strong>Rewrite vague answers in your own words.</strong> "We serve the greater metro area" produces a fuzzy answer when someone
+asks about one suburb. List the towns.</li>
+<li><strong>Hide anything you don't want said on the phone.</strong> If your website has an old promotion on it, the AI may have
+picked it up.</li>
+<li><strong>Add a question you wish it had asked.</strong> If three callers in a row didn't mention whether it's a rental property,
+make that one of your questions.</li></ol>
+<h2>Day 4: check every booking against the calendar</h2>
+<p>Open each booking it made and compare it with what the caller asked for. Check the day, the time, the address, the job type and
+whether the slot was really free once travel time is counted. If it offered a time your crew can't make, the calendar is usually
+the cause: a job someone kept on paper, or a busy block that wasn't on the calendar it reads. If your team works from Outlook or
+Apple calendars, add a test appointment there and check that the time disappears from what it offers.</p>
+<h2>Day 5: test hand-overs and the people side</h2>
+<p>Forwarding rules only work if the person on the other end picks up. Ask a friend to call and ask for "a real person" at a time you
+know the office is busy. Then check:</p>
+<ul><li>Did the right phone ring, and did your team member hear who was calling before pressing 1 to take it?</li>
+<li>When nobody picked up, was a message taken, and did the email reach someone who reads email in the field?</li>
+<li>Did anyone actually call back, and how long did it take?</li></ul>
+<p>That last one is on you. An AI receptionist takes the message; it doesn't make call-backs.</p>
+<h2>Days 6 and 7: the weekend, then a short review</h2>
+<p>On Monday, read the weekend's calls first, especially
+anything urgent at night. Check that on-call alerts went to the right person and that the advice given matches what you'd say.
+For how urgent calls and upset callers are handled, see
+<a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI receptionist handle emergencies</a>.</p>
+<p>Then write down three things: the questions you added, the problems that are gone, and the ones still open. That list is your
+starting point for the longer view in <a href="/blog/first-90-days-ai-receptionist-roofing">the first 90 days</a>.</p>
+<h2>Normal teething problems vs real problems</h2>
+<table class="cmp"><thead><tr><th>What you see</th><th>Usually means</th><th>What to do</th></tr></thead><tbody>
+<tr><td>"I'll have the team call you back" on simple questions</td><td>The answer isn't in its approved information</td><td>Add it</td></tr>
+<tr><td>A street or surname spelled oddly</td><td>Speech recognition on unusual names</td><td>Confirm on the call-back; add your town names</td></tr>
+<tr><td>Callers asking "is this a robot?"</td><td>Normal curiosity</td><td>Nothing; it says it's an AI</td></tr>
+<tr><td>Your old voicemail answers</td><td>Carrier forwarding setting</td><td>Fix at the carrier</td></tr>
+<tr><td>A slot offered that you can't make</td><td>Calendar out of date</td><td>Keep every job on the calendar it reads</td></tr>
+<tr><td>Wrong prices or services mentioned</td><td>Old or loose website wording</td><td>Edit or hide that answer today</td></tr></tbody></table>
+<p>The first four are teething problems. The last two cost you jobs, so fix them the same day.</p>
+<h2>What the first week can't tell you</h2>
+<p>One week is too short to judge bookings won or revenue. It also won't fix things outside its job: it speaks English only, doesn't do text messages or
+follow-up calls, and only knows what you've approved. If you're still deciding, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> or the guide for
+<a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
+<h2>How {brand} handles the first week</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofers and other local businesses. Every conversation is in your dashboard with
+its transcript and call playback, the questions it couldn't answer are listed for you to fill in, and you get an email for each new
+lead and hand-over request. Setting up and testing is free, plans start {price_from}, the first month is {intro}% off, and there's a
+14-day money-back guarantee if the first week shows it isn't for you.</p>
+""",
+        "faq": [
+            ("What should I check in the first week with an AI receptionist?",
+             "Check that forwarded calls actually reach it, read every transcript, fill in the questions it couldn't answer, compare each booking with your calendar, and test hand-overs to your team."),
+            ("How much time does the first week take?",
+             "Plan on about twenty minutes a day to read conversations and fix answers. Most of the work is in the first three days, while you add the answers your callers actually ask for."),
+            ("Why does my old voicemail still answer some calls?",
+             "That's almost always the forwarding setting at your phone carrier, not the AI. Shorten the no-answer delay or switch on forwarding for unanswered calls as well as busy ones."),
+            ("Is it normal for the AI to say it doesn't know?",
+             "Yes. A good AI receptionist says so and offers a call back instead of guessing. Each one is a question you can add an answer for, so they should get fewer over the week."),
+        ],
+    },
+
+    "ai-receptionist-for-auto-repair-shops": {
+        "date": NEW7, "topic": "appointments",
+        "seo_title": "AI receptionist for auto repair shops: what it handles",
+        "title": "AI receptionist for auto repair shops: brake quotes, drop-offs, status calls and tows",
+        "description": "How an AI receptionist for auto repair shops handles price calls, drop-off bookings, 'is my car ready' calls and towing questions, plus what it can't do.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/questions-to-ask-before-buying-ai-receptionist"],
+        "body": """
+<p class="lead">At an independent shop, the person who answers the phone is usually also the person writing up repair orders,
+ordering parts and test-driving the car that just came off the lift. An <strong>AI receptionist for auto repair shops</strong>
+picks up when nobody at the counter can: it answers the routine questions from information you've approved, books drop-offs,
+takes the details of every caller and gets the calls that need a person to the right person.</p>
+<h2>What the phone looks like at an independent shop</h2>
+<p>Most shops see the same pattern. The phone is busiest from opening to mid-morning, when customers drop cars off and call
+about the ones they couldn't get in, and again late afternoon, when everyone wants to know if their car is done before they leave
+work. In between, you get a steady trickle of:</p>
+<ul><li><strong>"How much for brakes?"</strong> and its cousins: oil changes, timing belts, a check engine light, an AC recharge.</li>
+<li><strong>"Can you look at it today?"</strong> from someone whose car is making a new noise.</li>
+<li><strong>"Is my car ready?"</strong> from customers whose cars are already in your bays.</li>
+<li><strong>"Do you work on diesels / Subarus / hybrids?"</strong> and "Do you do tires?"</li>
+<li><strong>Towing and breakdown calls</strong> from the side of the road.</li>
+<li><strong>Sales calls</strong> from parts reps, card processors and ad sellers.</li></ul>
+<p>When the tech who answers is under a car with greasy hands, most of these go to voicemail. A new customer with a grinding noise
+doesn't leave a message; they call the next shop on the map. That's the same problem every trade has, covered in
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls when you're on a job</a>.</p>
+<h2>What an AI receptionist for auto repair shops handles well</h2>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> answers the phone in your shop's name, holds a normal
+conversation and works only from what you've told it. For a repair shop, that covers a lot of the day:</p>
+<ul><li><strong>Price questions, honestly.</strong> If you're comfortable giving a starting price for a standard oil change or a
+"brakes usually start from" range, it can say that, and explain that the real number depends on what your tech finds once the car
+is on the lift. If you haven't approved a price for something, it doesn't guess. It says the shop will need to look at the car
+and offers to book an inspection or a call back.</li>
+<li><strong>Booking drop-offs.</strong> It books straight into your Google Calendar and only offers times that are free. See
+<a href="/blog/ai-appointment-booking">how AI appointment booking works</a>.</li>
+<li><strong>Intake questions.</strong> Year, make, model, rough mileage, what the car is doing, when it started, whether a warning
+light is on, whether it's safe to drive in. Your tech walks up to the car already knowing the complaint.</li>
+<li><strong>The everyday answers.</strong> Hours, where to park, how your after-hours key drop works, whether you have a shuttle or
+loaners, which makes you do and don't work on.</li>
+<li><strong>Sales calls.</strong> They're taken as a message, not put through to the counter.</li></ul>
+<h2>Book drop-off windows, not repair times</h2>
+<p>This is the part most shops get wrong at first. Software can't know whether a "clunk over bumps" is a sway bar link or a
+control arm, so it can't know how long the job takes. Don't ask it to schedule bay time. Instead, set up drop-off slots in your
+calendar, for example a handful of morning drop-offs and a couple of after-lunch ones, and let it fill those. Your service writer
+still decides what gets worked on first, the same way they do now.</p>
+<h2>"Is my car ready?" The call it can't answer</h2>
+<p>Be clear-eyed about this one, because it's a big share of afternoon calls. An AI receptionist doesn't see your shop management
+software, so it has no idea whether the Camry in bay two is waiting on a part or ready to go. What it can do:</p>
+<ol><li>Recognize it as a status call and take the customer's name, number and vehicle.</li>
+<li>During hours, put the call through to the counter. With call screening, your service writer hears who's calling and presses 1
+to take it, or lets it go if they're mid-conversation.</li>
+<li>If nobody picks up, take a message and tell the caller someone from the shop will call back. You get an email right away.</li></ol>
+<p>The real fix for status calls is on your side: a quick update to the customer when the diagnosis is done and again when the car
+is ready, so fewer people need to call at all.</p>
+<h2>Towing and breakdown calls</h2>
+<p>A caller on the shoulder of the highway needs clear, calm answers. You decide what it says: whether you tow or which towing
+company you send people to, whether the shop accepts towed cars after hours and where the keys go, and any safety advice you've
+approved, such as getting away from traffic and calling 911 if anyone is in danger. It takes the car's location and the caller's
+number, then puts the call through to your on-call phone or alerts you if nobody answers. It can't send a truck itself.</p>
+<h2>Who handles what</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>AI receptionist</th><th>Your team</th></tr></thead><tbody>
+<tr><td>"How much for brakes?"</td><td>Gives your approved starting price, books an inspection</td><td>Quotes the real job after inspection</td></tr>
+<tr><td>New drop-off</td><td>Books a free slot, takes the vehicle and symptoms</td><td>Writes the repair order at check-in</td></tr>
+<tr><td>"Is my car ready?"</td><td>Puts the call through or takes a message</td><td>Answers with the actual status</td></tr>
+<tr><td>Breakdown or tow</td><td>Gives your towing info, takes the location, alerts on-call</td><td>Arranges the truck</td></tr>
+<tr><td>Comeback or warranty complaint</td><td>Hands over to a person or arranges a call back</td><td>Handles it</td></tr>
+<tr><td>Parts and ad sales reps</td><td>Takes a message</td><td>Calls back if interested</td></tr></tbody></table>
+<h2>Limits to know before you buy</h2>
+<ul><li><strong>No connection to shop software.</strong> No repair order lookups, no job status, no vehicle history.</li>
+<li><strong>No diagnosis.</strong> It won't tell anyone what's wrong with their car, and it shouldn't.</li>
+<li><strong>No outbound calls or texts.</strong> It won't call customers about approved work or remind them about an oil change.</li>
+<li><strong>No payments.</strong> It doesn't take card details over the phone.</li>
+<li><strong>English only</strong>, and it takes up to three calls at once as standard. A caller who can't get through can leave a
+voicemail.</li>
+<li><strong>Anyone who wants a person gets one</strong>, or a call back is arranged. It never pretends to be human and says it's
+an AI if asked. More on that in <a href="/blog/will-callers-know-its-ai">will callers know they're talking to an AI?</a></li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for small service businesses</a>, built first for roofers and
+<a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>, and it works the same way for a repair shop. You
+keep your shop number and <a href="/blog/forward-calls-to-ai-receptionist">forward the calls you want covered</a>: only the missed
+ones, only after hours, or all of them. It reads your website to draft answers you approve, lists the questions it couldn't answer
+for you to fill in, and also answers the chat on your site, which is where people ask "do you do timing belts on a Honda?" at
+11pm. Phone calls are on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist tell customers if their car is ready?",
+             "No. It doesn't connect to shop management software, so it can't see job status. It puts status calls through to your counter or takes a message for a call back."),
+            ("Will an AI receptionist quote repair prices?",
+             "Only the prices or starting ranges you approve, such as a standard oil change. For anything else it says the shop needs to see the car and offers to book an inspection."),
+            ("Can it book drop-off appointments for my shop?",
+             "Yes. It books into Google Calendar and only offers free times. Most shops set up drop-off windows rather than repair times, since only a tech can say how long a job takes."),
+            ("What happens when someone calls about a breakdown or tow?",
+             "It gives the towing information and safety advice you approved, takes the car's location and number, then puts the call through to your on-call phone or alerts you if nobody answers."),
+        ],
+    },
+
+    "ai-receptionist-for-cleaning-companies": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for cleaning companies: what it handles",
+        "title": "AI receptionist for cleaning companies: quotes, recurring cleans and move-outs while you're on a job",
+        "description": "How an AI receptionist for cleaning companies handles quote calls by home size, recurring schedules, move-out cleans and reschedules, and what it can't do.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "compare/ai-receptionist-vs-voicemail"],
+        "body": """
+<p class="lead">If you run a cleaning company, there's a good chance you're still cleaning. You're scrubbing a shower in a
+three-bed house when the phone buzzes in your apron pocket, and by the time your gloves are off it's gone to voicemail. An
+<strong>AI receptionist for cleaning companies</strong> picks up those calls and website chats, answers the questions you get
+every day, takes the details you'd ask for yourself, and books the walkthrough or first clean, so you can finish the bathroom.</p>
+<h2>The calls a cleaning business actually gets</h2>
+<p>Most cleaning calls fall into a handful of types, and most of them repeat:</p>
+<ul><li><strong>"How much for a clean?"</strong> Nearly always the first question, and the honest answer depends on bedrooms,
+bathrooms, square footage, pets and how long since the last deep clean.</li>
+<li><strong>Recurring service:</strong> weekly, every two weeks or monthly, and which day you're in their area.</li>
+<li><strong>Move-out and move-in cleans:</strong> often urgent, tied to a lease end date or a closing, and usually asked about
+in the last week of the month.</li>
+<li><strong>"What's included?"</strong> Inside the oven, inside the fridge, baseboards, interior windows, laundry, dishes.</li>
+<li><strong>Reschedules and skips:</strong> "Can you come Thursday instead of Tuesday?" or "We're away, skip next week."</li>
+<li><strong>Commercial inquiries:</strong> an office manager wanting evening cleaning three nights a week, or a short-term
+rental host who needs turnovers between guests.</li></ul>
+<p>The new-customer calls are the ones you can't afford to miss. Someone searching for a cleaner usually calls two or three
+companies in a row, and the first one that answers and sounds organized tends to get the walkthrough.</p>
+<h2>What an AI receptionist for cleaning companies does on each call</h2>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> answers in your business's name, works out what the
+caller wants, and replies from information you've written and approved. For a cleaning company that looks like this:</p>
+<ol><li><strong>Quote questions:</strong> it gives the starting prices you've approved by home size, for example your standard
+clean for a two-bed, two-bath, and explains that the final price is confirmed after a walkthrough or once you've seen photos.
+It never makes up a figure you haven't given it.</li>
+<li><strong>Home details:</strong> it asks your questions: bedrooms, bathrooms, rough square footage, pets, the last time the
+home was professionally cleaned, and parking or access.</li>
+<li><strong>Booking:</strong> it offers free times from your Google Calendar for an estimate visit or a first clean, and books
+the one the caller picks.</li>
+<li><strong>What's included:</strong> it reads from your own checklist, so "Do you do inside the fridge?" gets the same answer
+every time, including whether it's an add-on.</li>
+<li><strong>Everything else:</strong> it takes the name, number and what the call is about, and emails it to you.</li></ol>
+<h2>Recurring schedules, move-outs and reschedules</h2>
+<p>These three need a little more thought when you set it up.</p>
+<p><strong>Recurring clients.</strong> Let it book the first clean or walkthrough, and take the requested frequency and
+preferred day as part of the details. You then set up the repeating slot yourself, because you know which clients share a
+street and which cleaner covers which area.</p>
+<p><strong>Move-out cleans.</strong> Add a question for the move-out date and whether the home will be empty. Write down what
+your move-out clean covers (inside cabinets, appliances, walls spot-cleaned) and whether you guarantee anything against the
+landlord's inspection. Callers ask about deposits all the time, and a clear, approved answer stops it from promising
+something you don't offer.</p>
+<p><strong>Reschedules and cancellations.</strong> The simplest setup is to have these taken as a message with the client's
+preferred new day, so you can move them on your schedule. Your cancellation policy goes in as an approved answer, so it's
+quoted word for word rather than paraphrased.</p>
+<h2>A real day, with an example</h2>
+<p>Here's an example of a Tuesday for an owner who cleans alongside one employee:</p>
+<table class="cmp"><thead><tr><th>Time</th><th>What happens</th><th>Who handles it</th></tr></thead><tbody>
+<tr><td>9:40am</td><td>A new caller wants a deep clean for a four-bed before family visits</td><td>AI gives your starting price,
+takes home details, books a walkthrough for Thursday</td></tr>
+<tr><td>11:15am</td><td>A regular client wants to skip next week</td><td>AI takes the message; you see it at lunch</td></tr>
+<tr><td>1:30pm</td><td>A property manager asks about a move-out clean on the 30th</td><td>AI takes the date, unit size and
+access details; you call back with a quote</td></tr>
+<tr><td>8:50pm</td><td>Someone types into your website chat asking if you bring your own supplies</td><td>AI answers from your
+approved list and offers a booking</td></tr></tbody></table>
+<p>None of that needed you to stop cleaning. The approach is the same one covered in
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>.</p>
+<h2>What it can't do for a cleaning company</h2>
+<p>Be clear-eyed about the gaps before you set one up:</p>
+<ul><li><strong>No payments.</strong> It doesn't take card details or deposits. If you take a deposit for move-out cleans,
+you'll send the invoice yourself.</li>
+<li><strong>No texts.</strong> Text confirmations and "on our way" messages aren't something it does, and it doesn't reply to texts either. If your
+clients are used to texting you, keep that habit.</li>
+<li><strong>No outbound calls.</strong> It won't ring clients to confirm tomorrow's clean or chase a quote.</li>
+<li><strong>No exact quotes from nothing.</strong> It can only share prices you've approved. A hoarding situation or a
+post-renovation clean still needs your eyes.</li>
+<li><strong>English only.</strong> If a lot of your clients prefer another language, it won't cover them.</li></ul>
+<p>It also won't pretend to be you. It introduces itself as your business's virtual assistant and says it's an AI if asked.
+Most callers just want an answer and a time; see <a href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</p>
+<h2>How to set one up for a cleaning business</h2>
+<ol><li>Write your starting prices by home size, and say plainly what changes them (pets, condition, add-ons).</li>
+<li>List what each clean type includes: standard, deep, move-in or move-out, and commercial.</li>
+<li>Add your questions: bedrooms, bathrooms, pets, access, frequency wanted.</li>
+<li>Connect your Google Calendar and block the hours you're already cleaning.</li>
+<li>Write your cancellation and lockout policies as approved answers.</li>
+<li>Forward the calls you miss, or all calls while you're on a job, and test it by calling yourself.</li></ol>
+<p>Other home service businesses set it up the same way; see <a href="/blog/ai-receptionist-for-contractors">AI receptionist
+for contractors and home services</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a>. It learns by reading your website, writes
+starter answers for you to approve or edit, and lists the questions it couldn't answer so you can fill them in. It answers
+website chat on every plan and live phone calls on the Business plan, books into Google Calendar, and emails you every lead
+and message. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting it up and
+testing it costs nothing, so you can call it with your own "how much for a three-bed?" before a client does.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give cleaning quotes over the phone?",
+             "It can give the starting prices you've approved, for example by number of bedrooms and bathrooms, and explain what changes the price. It won't invent a figure; anything unusual is taken as a message for you to quote."),
+            ("Can it book recurring cleans?",
+             "It can book the first clean or walkthrough into your Google Calendar and take the frequency and preferred day the client wants. You then set up the repeating slot yourself."),
+            ("Can it take a deposit for a move-out clean?",
+             "No. It doesn't take payments or card details, so deposits and invoices stay with you."),
+            ("Can it confirm cleans with my clients by text message?",
+             "No. It doesn't send or reply to text messages. You get an email for every lead and message, and the full conversation is in your dashboard."),
+        ],
+    },
+
+    "ai-receptionist-for-garage-door-companies": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for garage door repair: calls it handles",
+        "title": "AI receptionist for garage door repair: stuck cars, broken springs and same-day booking",
+        "description": "How an AI receptionist for garage door repair handles broken spring calls, stuck cars, price questions and same-day booking, plus the calls it shouldn't take.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/stop-missing-calls-on-the-job", "blog/set-up-ai-receptionist-checklist"],
+        "body": """
+<p class="lead">A garage door call is rarely casual. Someone heard a bang like a gunshot at 6:40 in the morning, the door won't
+open, and their car is on the wrong side of it with a shift starting at 7:30. An <strong>AI receptionist for garage door
+repair</strong> answers that call when your tech is up a ladder and your office line is ringing out, gives the caller safety
+advice you've approved, and gets them booked or put through to whoever is on call. Here's what it handles well, and where it should step aside.</p>
+<h2>The calls a garage door company gets in a week</h2>
+<p>The same handful of calls comes in over and over.</p>
+<ul><li><strong>Broken spring.</strong> The loud bang, the door that lifts a few inches and stops, the opener that strains and
+hums. This is the most common repair call and almost always wants a same-day visit.</li>
+<li><strong>Car stuck inside.</strong> Often the same broken spring, but now with a deadline: work, school run, a flight.</li>
+<li><strong>Door off track or crooked.</strong> Usually after someone backed into it or a cable snapped on one side.</li>
+<li><strong>Opener problems.</strong> Remote stopped working, door reverses before it closes, keypad dead after a storm.</li>
+<li><strong>"How much?"</strong> Spring replacement, a service call, a new door, an opener swap.</li>
+<li><strong>"Do you come out to us?"</strong> The service area question, usually from someone a town or two over.</li>
+<li><strong>New door quotes.</strong> Slower, planned work.</li></ul>
+<p>The first three are where a missed call costs you most. A homeowner with a car trapped in the garage calls the next company
+on the list within a minute or two.</p>
+<h2>What an AI receptionist for garage door repair does on those calls</h2>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> answers the phone in your company's name, works out what
+the caller needs, answers from information you've approved, and takes the details you'd want before sending a truck. For a
+garage door company that usually means:</p>
+<ol><li>Asking what happened: a bang, a snapped cable, a door that won't move, a dead remote.</li>
+<li>Asking whether a car is trapped inside and whether the door is stuck open, closed or partway.</li>
+<li>Giving your safety advice, word for word as you wrote it.</li>
+<li>Taking the address and checking it against the towns or ZIP codes you serve.</li>
+<li>Booking a slot from the free times in your calendar, or putting the call through to your on-call phone.</li>
+<li>Sending you the lead by email with a transcript, so the tech knows to bring springs before leaving the shop.</li></ol>
+<p>If you also do gates or general repairs, the wider guide on
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a> covers the overlap.</p>
+<h2>Broken spring calls: the safety advice comes first</h2>
+<p>The dangerous moment in a broken spring call is not the repair. It's the homeowner deciding to lift the door themselves
+because they need the car out. A garage door can weigh a few hundred pounds, and the spring was what made it feel light.
+Without it, the door drops hard.</p>
+<p>You write the safety advice once, and the receptionist says it on every call that matches. A typical approved version:</p>
+<ul><li><strong>Please don't try to lift the door by hand</strong> or with the opener. With a broken spring it's far heavier than
+it looks and can fall.</li>
+<li><strong>Don't touch the springs, cables or brackets.</strong> They hold a lot of tension even when one side has broken.</li>
+<li><strong>If the door is stuck open, keep people, pets and cars out from under it</strong> and don't pull the red emergency
+release cord, because the door can come down on its own.</li>
+<li><strong>Unplug the opener</strong> if it keeps trying to run.</li></ul>
+<p>The release cord point matters: plenty of homeowners assume it's the fix. The software doesn't improvise safety advice; it only says what you approved, so get your senior tech to read it before it goes
+live.</p>
+<h2>The car stuck inside</h2>
+<p>This is the call with a clock on it. The receptionist should ask the question directly ("Is a vehicle trapped in the
+garage?") and treat a yes as urgent. You decide what urgent means in your shop: put the call straight through to the on-call
+tech, offer the first slot of the morning, or both. If nobody picks up, it takes the details and alerts you, rather than leaving
+a stuck customer with voicemail. More on how that hand-off works in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<p>What it shouldn't do is promise a time you can't keep. If nothing is free before noon, it offers noon.</p>
+<h2>Price questions without a made-up number</h2>
+<p>"How much for a spring?" is the question every garage door company dreads on the phone, because the real answer depends on
+the door's size, its weight and if both springs get replaced. An AI receptionist answers this only from what you give it. Some
+owners approve a service call fee and a typical range for a pair of torsion springs. Others prefer "our tech gives you an exact
+price on site before any work starts." Either works. What it won't do is guess, and when a caller pushes past what you've
+approved, it says it doesn't know and offers a call back from your team.</p>
+<table class="cmp"><thead><tr><th>Question</th><th>What it can answer</th><th>What goes to your team</th></tr></thead><tbody>
+<tr><td>Spring replacement price</td><td>Your approved fee or range</td><td>Exact price for their door</td></tr>
+<tr><td>Same-day visit</td><td>Free slots in your calendar today</td><td>Squeezing in an extra job</td></tr>
+<tr><td>Service area</td><td>Towns and ZIP codes you listed</td><td>Edge cases just outside the line</td></tr>
+<tr><td>New door quote</td><td>Styles and brands you carry</td><td>Measuring and the final quote</td></tr>
+<tr><td>Warranty on past work</td><td>Your written warranty terms</td><td>Whether a specific failure is covered</td></tr></tbody></table>
+<h2>Same-day booking and service area</h2>
+<p>Same-day is the expectation for broken springs, so the receptionist needs to see your real schedule. It books into Google
+Calendar and only offers times that are free; Outlook and Apple calendars can be connected so it sees when you're busy. Leave a couple of open slots each afternoon for
+the emergency calls that always come.</p>
+<p>For service area, list the towns and ZIP codes you cover. A caller from outside them gets a polite no and, if you like, a
+message taken in case you make an exception.</p>
+<h2>Where it falls short</h2>
+<ul><li>It can't diagnose a door over the phone. It gathers symptoms; your tech decides.</li>
+<li>No text messages, no follow-up calls on unsold quotes, and no card payments or deposits.</li>
+<li>It doesn't connect to field service software. Leads arrive by email and in a dashboard, and someone enters the job.</li>
+<li>It speaks English only.</li>
+<li>Some regulars will always want you. Anyone who asks for a person is handed over, or gets a call back.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service companies</a>, including garage door repair. On the Business plan
+it answers calls on its own number, and you keep yours, forwarding the calls you miss or the ones after hours (see
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>). It takes up to three calls at once as standard,
+answers website chat too, introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from},
+with {intro}% off the first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle a broken garage door spring call?",
+             "Yes. It asks what happened, gives the safety advice you approved, such as not lifting the door by hand, takes the address and books a slot or puts the call through to your on-call tech."),
+            ("Will it quote prices for garage door repair?",
+             "Only prices you've approved, such as a service call fee or a typical range. It never makes up a number and offers a call back when a caller needs an exact quote."),
+            ("What happens when a caller's car is stuck in the garage?",
+             "You decide how urgent that is. It can put the call through to your on-call phone, offer the first free slot, and alert you if nobody answers."),
+            ("Can it book same-day garage door appointments?",
+             "Yes, if your schedule is in Google Calendar it offers only the free times, including same-day ones. Outlook and Apple calendars can be connected so it sees your busy times."),
+        ],
+    },
+
+    "ai-receptionist-for-landscapers": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for landscapers: what it handles",
+        "title": "AI receptionist for landscapers and lawn care companies: what it handles, what stays with you",
+        "description": "How an AI receptionist works for landscapers and lawn care: spring estimate calls, maintenance questions, service area checks, irrigation leaks, and its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/forward-calls-to-ai-receptionist", "blog/ai-receptionist-emergencies-angry-callers"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for landscapers</strong> answers the calls you can't hear over a zero-turn, a backpack
+blower or a skid steer. In April and May that's most of them. It tells callers whether you cover their street, explains how your
+weekly mowing and seasonal cleanups work, takes the details for an estimate and books the visit into your calendar. Calls that
+need you, like a mainline spraying water across a customer's driveway, go to your phone. Here's what it does well for a
+landscaping or lawn care company, and where it stops.</p>
+<h2>The calls a landscaping company actually gets</h2>
+<p>Most landscaping calls aren't hard. They're just constant, and they come when your hands are full. A typical spring week
+looks like this:</p>
+<ul><li><strong>New estimate requests:</strong> "Can someone look at my yard? I want weekly mowing and the beds redone."</li>
+<li><strong>Service area checks:</strong> "Do you come out to the far side of the county?"</li>
+<li><strong>Maintenance questions from current customers:</strong> "What day is my crew coming? Do you skip a week when it
+rains? When does the fall cleanup start?"</li>
+<li><strong>Seasonal work:</strong> spring cleanup, mulch, aeration and overseeding, leaf removal, irrigation start-up and
+winterization, and snow removal if you plow.</li>
+<li><strong>Urgent calls:</strong> a broken irrigation line, a stuck valve flooding a yard, a tree limb your crew needs to look
+at.</li>
+<li><strong>Sales calls</strong> from fertilizer reps, lead sellers and marketing agencies.</li></ul>
+<p>If you're running a crew, every one of those goes to voicemail. Lots of homeowners won't leave one. They call the next company
+on the list, and in spring that company might answer. More on that in
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>.</p>
+<h2>What an AI receptionist for landscapers handles</h2>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> is software that answers your phone and your website chat
+in your business's name, from information you've approved. For a landscaper, that means:</p>
+<ol><li><strong>It answers the service area question first.</strong> You list the towns and zip codes you cover. A caller outside
+them hears that plainly, which saves you a wasted drive and them a wasted wait.</li>
+<li><strong>It explains how your services work.</strong> What weekly mowing includes, whether you bag clippings, how you handle
+rain days, when you start spring cleanups, whether you need a yard measured before quoting.</li>
+<li><strong>It takes the estimate details.</strong> Name, number, address, what they want done, and your own questions: front
+and back yard, a gate code, a dog in the yard, an HOA with rules about mowing days.</li>
+<li><strong>It books the estimate visit</strong> into your Google Calendar, offering only times you're free. If you'd rather call
+everyone back yourself, it takes the request and you get an email.</li>
+<li><strong>It answers website chat too</strong>, so the homeowner filling in your contact form at 10pm gets an answer instead of
+waiting until you're off the mower tomorrow.</li></ol>
+<p>It doesn't make up prices. If you've approved a line like "weekly mowing for a typical quarter-acre lot starts from X", it can
+say that. If you haven't, it says the price depends on the yard and offers the estimate visit.</p>
+<h2>Irrigation emergencies and after-hours calls</h2>
+<p>A homeowner calling at 7pm because a sprinkler line burst and water is running into the street doesn't want a voicemail
+greeting. With forwarding rules, you decide what happens:</p>
+<ul><li>The AI gives the safety advice you approved, for example "shut off the water to the irrigation system at the backflow
+valve or the main shutoff".</li>
+<li>It takes the address and what's happening.</li>
+<li>It puts the call through to your on-call phone. You hear who's calling and press 1 to take it.</li>
+<li>If nobody answers, it takes a message and you get an alert by email.</li></ul>
+<p>A request for a quote on new sod at the same hour doesn't need to ring your phone. It can wait in your inbox until morning. Read
+how <a href="/blog/ai-receptionist-emergencies-angry-callers">AI receptionists handle emergencies and upset callers</a>.</p>
+<h2>What stays with you</h2>
+<p>Be clear about this before you buy anything. Some of the job is yours, and an AI that pretends otherwise will cost you
+customers.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>AI receptionist</th><th>You or your office</th></tr></thead><tbody>
+<tr><td>"Do you cover my area?"</td><td>Answers from your list</td><td>Edge cases near your boundary</td></tr>
+<tr><td>Mowing or cleanup estimate</td><td>Takes details, books the visit</td><td>Walks the yard, sets the price</td></tr>
+<tr><td>"When is my crew coming?"</td><td>Explains how your schedule works</td><td>Knows today's actual route</td></tr>
+<tr><td>Design or hardscape project</td><td>Takes the brief and books a consult</td><td>Plans, prices and sells it</td></tr>
+<tr><td>Burst irrigation line</td><td>Safety advice, address, puts it through</td><td>Sends someone or calls back</td></tr>
+<tr><td>Complaint about a missed spot</td><td>Takes it down, hands over if asked</td><td>Fixes it and keeps the customer</td></tr></tbody></table>
+<p>A few honest limits for a landscaping company:</p>
+<ul><li><strong>English only.</strong> If many of your customers prefer Spanish, an English-only receptionist will frustrate them.</li>
+<li><strong>It can't measure a yard</strong> or look at photos, so it can't quote a job that depends on square footage unless
+you've written a price that doesn't.</li>
+<li><strong>It doesn't know your route.</strong> It can't see that the crew is running late on Tuesday because of rain, unless you
+update its answers.</li>
+<li><strong>No outbound calls or texts.</strong> It won't call customers to renew their mowing contract in February or remind
+them of tomorrow's visit.</li>
+<li><strong>No payments.</strong> It won't take a deposit or card details.</li></ul>
+<h2>Getting it ready before the spring rush</h2>
+<p>Set it up in late winter, when the phone is quiet and you have an afternoon. Do it in March and you'll be fixing answers in the
+middle of your busiest weeks.</p>
+<ol><li><strong>Write your service area</strong> as towns and zip codes, not "about 20 minutes from the shop".</li>
+<li><strong>Write one paragraph per service:</strong> what's included, when it runs, and what you need to know before you
+quote.</li>
+<li><strong>Decide your price lines.</strong> Either an honest starting price, or "we quote after a visit". Both work. Vague
+doesn't.</li>
+<li><strong>Set forwarding:</strong> missed calls during the day, everything after hours, irrigation emergencies to the on-call
+phone. Here's <a href="/blog/forward-calls-to-ai-receptionist">how to forward your business calls</a>.</li>
+<li><strong>Call it yourself</strong> from a phone that isn't yours and play three customers: a new mowing estimate, an angry
+"you missed my backyard", and a flooding sprinkler.</li></ol>
+<p>The same steps work for other trades, covered in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a>. It reads your website, writes a business profile and
+starter answers for you to approve or edit, and lists what it couldn't answer, such as your service area or rain-day policy. It
+answers website chat on every plan, and live phone calls on the Business plan, on its own US or UK number. You keep your own number
+and forward the calls you want covered. It takes up to three calls at once, and a caller who can't get through can leave a
+voicemail.</p>
+<p>It introduces itself as your virtual assistant and says it's an AI if asked. You get an email for every lead, and every
+conversation is in your dashboard with a transcript and call recording. Plans start {price_from}, with {intro}% off the first month,
+no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give lawn care quotes?",
+             "Only from prices you've approved. If your price depends on the yard, it takes the details and books an estimate visit instead of guessing."),
+            ("What happens when a customer calls about a broken irrigation line at night?",
+             "It gives the safety advice you approved, such as shutting off the irrigation water, takes the address and puts the call through to your on-call phone. If nobody answers, it takes a message and alerts you by email."),
+            ("Will it tell callers I don't cover their area?",
+             "Yes, if you give it your list of towns or zip codes. Callers outside them hear it plainly instead of waiting for a callback."),
+            ("Can it remind customers about their mowing visit or renewal?",
+             "No. It answers incoming calls and website chats, and doesn't make outbound calls, and it has no text messaging."),
+        ],
+    },
+
+    "ai-receptionist-for-locksmiths": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for locksmiths: lockouts and rekeys",
+        "title": "AI receptionist for locksmiths: lockouts at 2am, urgent triage and booked rekey jobs",
+        "description": "How an AI receptionist for locksmiths sorts lockouts from routine work, takes the address and situation, puts urgent calls through and books commercial rekeys.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/24-7-emergency-answering-plumbers-hvac-roofers", "blog/forward-calls-to-ai-receptionist"],
+        "body": """
+<p class="lead">It's 1:50 in the morning. A woman is standing outside her apartment in a parking lot, keys on the kitchen counter,
+phone at 12%. Two locksmiths have already let her call ring out. Whoever answers next gets the job. An <strong>AI receptionist for locksmiths</strong> answers that call on the first ring while you're on another job
+or asleep, works out how urgent it is, takes the exact address and puts her through to your on-call phone. Here's what it does well,
+and where a person has to take over fast.</p>
+<h2>What a locksmith's phone really sounds like</h2>
+<p>The calls that pay come at the worst moments, from people who are stressed, cold or standing in the rain. A normal week brings:</p>
+<ul><li><strong>House and apartment lockouts</strong>, often late at night, often from someone who has already tried two other numbers.</li>
+<li><strong>Car lockouts and lost car keys</strong>, from a gas station or the third level of a parking garage.</li>
+<li><strong>Business lockouts</strong> at 6am, when a manager can't open the store and staff are waiting outside.</li>
+<li><strong>Break-in repairs</strong>: a kicked-in door, a broken lock, a homeowner who won't sleep until it's secure.</li>
+<li><strong>Planned work</strong>: rekeys after a move, lock changes after an employee leaves, master key systems, safe openings,
+access control quotes.</li>
+<li><strong>Price shoppers</strong> who want a number before they'll give you an address.</li></ul>
+<p>If one person runs the van and the phone, every call during a job gets ignored or answered with a drill in hand. For the
+basics, see
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>How an AI receptionist for locksmiths sorts urgent from routine</h2>
+<p>You decide what counts as urgent, and the AI follows your rules. A sensible starting setup:</p>
+<table class="cmp"><thead><tr><th>Call</th><th>How urgent</th><th>What the AI does</th></tr></thead><tbody>
+<tr><td>Child or pet locked in a car</td><td>Emergency</td><td>Tells them to call 911 now (your approved wording), then puts the call through</td></tr>
+<tr><td>Locked out of home or car at night</td><td>Urgent</td><td>Takes address and situation, puts the call through to on-call</td></tr>
+<tr><td>Door won't lock after a break-in</td><td>Urgent</td><td>Takes details, puts the call through, gives your approved safety advice</td></tr>
+<tr><td>Business can't open</td><td>Urgent in the morning</td><td>Puts the call through, or takes a message if nobody answers</td></tr>
+<tr><td>Rekey, lock change, master key quote</td><td>Routine</td><td>Answers questions and books a time in your calendar</td></tr>
+<tr><td>Someone selling you something</td><td>Not a customer</td><td>Takes a message, doesn't put it through</td></tr></tbody></table>
+<p>Write the emergency wording yourself: 911 first when a person or animal is at risk. More in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>Getting the address and the situation right the first time</h2>
+<p>A tech who drives to the wrong building at 2am loses an hour. The AI takes name and number first, in case the line drops,
+then asks your own questions, usually:</p>
+<ol><li><strong>Exact location</strong>: street address, apartment or suite number, gate code, which door. For cars, the business
+name, lot and level.</li>
+<li><strong>What's locked</strong>: front door, back door, car, safe, office suite, storage unit.</li>
+<li><strong>The lock or vehicle</strong>: deadbolt or knob lock, smart lock, high-security lock; for cars, year, make, model and
+whether it has push-to-start.</li>
+<li><strong>Keys lost or locked inside</strong>: this decides whether you're picking a lock or cutting and programming a key.</li>
+<li><strong>Proof of residence</strong>: "Will you have ID showing this address when the tech arrives?" Your tech still checks it
+on site; the question just sets expectations and puts off some of the wrong people.</li></ol>
+<p>It all lands in your email and dashboard with a transcript and recording, so the tech doesn't ask again.</p>
+<h2>Putting urgent calls through, fast</h2>
+<p>Often the AI's most important job is to get out of the way. A lockout caller wants a person and an arrival time, and the AI
+doesn't know where your van is. So pass those calls on quickly:</p>
+<ul><li><strong>Forwarding rules by time</strong>: lockouts go to the on-call phone at night, to the shop during the day.</li>
+<li><strong>Call screening</strong>: the on-call tech hears who's calling and why, then presses 1 to take it. A rekey quote at
+midnight can wait for a message.</li>
+<li><strong>If nobody picks up</strong>, the AI takes a full message and you get an email straight away.</li>
+<li><strong>Anyone who asks for a person</strong> is handed over or offered a call back. Nobody is trapped talking to software.</li></ul>
+<p>Be honest with yourself about the weak spot: if your on-call tech is asleep and doesn't hear the phone, the customer still
+waits. The AI makes sure the call is caught and the details are complete; it can't drive to the job. See also <a href="/blog/24-7-emergency-answering-plumbers-hvac-roofers">24/7 emergency call handling
+for trades</a>.</p>
+<h2>Price questions: ranges you've approved, nothing more</h2>
+<p>Locksmithing has a trust problem with pricing. Customers have heard about the low number on the phone that turns into a much
+bigger bill at the door, so many call to test you. The AI should answer only from what you've written: your service call fee,
+whether nights and weekends cost more, and the rough range you're comfortable quoting for a standard lockout or a rekey per
+cylinder. It should also say what changes the price, such as high-security locks, damaged hardware or key programming.</p>
+<p>It never makes up a number. Ask about a lock you haven't priced and it says it doesn't know and offers a call back. Being
+straight about price on the first call sets you apart from the bait-and-switch outfits.</p>
+<h2>Commercial rekeys and planned work, booked</h2>
+<p>Planned jobs are steady money: a landlord rekeying between tenants, an office changing locks after someone leaves, a
+property manager with twelve units. They don't need you right now; they need a time. The AI
+answers questions, asks how many doors and locks and whether they want a master key system, and books a free slot in your
+Google Calendar. If you use Outlook or Apple Calendar, it can see your busy times so it doesn't double-book.</p>
+<h2>What it can't do for a locksmith</h2>
+<ul><li>It can't verify that a caller owns the property or car. That check stays with your tech, on site.</li>
+<li>It can't give a live arrival time or track your van.</li>
+<li>It has no texting, so your ETA or a payment link still goes from your own phone.</li>
+<li>It doesn't take payments or card details on the call.</li>
+<li>It doesn't make outbound calls, so call-backs are yours.</li>
+<li>It answers in English only.</li>
+<li>It takes up to three calls at once as standard. A fourth caller can leave a voicemail.</li></ul>
+<p>If a reliable person already answers your phone at night, an AI adds less. If you miss calls while working, it adds a lot.
+See also the guide for
+<a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It answers only from information you approve and says
+it's an AI if asked. You keep your
+number and forward the calls you want covered: missed, after-hours or all of them (here's
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>). Live phone calls are on the Business plan.
+Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting it up and testing it with
+your own lockout calls is free.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle locksmith emergency calls?",
+             "It can answer them, take the address and situation, give safety advice you've approved and put the call through to your on-call phone. If nobody answers, it takes a full message and emails you right away."),
+            ("Will an AI receptionist give customers a price for a lockout?",
+             "Only the prices or ranges you've approved, such as your service call fee and a typical lockout range. If you haven't priced something, it says so and offers a call back."),
+            ("Can it check that a caller owns the home or car?",
+             "No. It can ask whether they'll have ID showing the address, but checking ownership stays with your tech on site."),
+            ("Can it book commercial rekey jobs?",
+             "Yes. It asks your questions, such as how many doors and locks, and books a free time straight into your Google Calendar."),
+        ],
+    },
+
+    "ai-receptionist-for-moving-companies": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for moving companies: quotes and estimates",
+        "title": "AI receptionist for moving companies: quote details, end-of-month rushes and estimate bookings",
+        "description": "How an AI receptionist for moving companies takes quote details, books in-home or virtual estimates, answers what's included, and what it can't do for movers.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-appointment-booking",
+                    "blog/how-fast-to-respond-to-leads", "blog/ai-lead-capture"],
+        "body": """
+<p class="lead">On the 28th of the month, a local mover's office phone does not stop. Two crews are out, the owner is on a
+truck in a stairwell, and the person who normally answers is trying to rebook a job that ran long. Meanwhile somebody with a
+lease ending Friday is calling three movers, and the first one who picks up and asks sensible questions usually gets the
+estimate. An <strong>AI receptionist for moving companies</strong> answers those calls and website chats, collects the details
+your estimator needs, books the in-home or video walkthrough, and answers the "what's included" questions from wording you've
+approved.</p>
+<h2>The calls a moving company actually gets</h2>
+<p>Most of what rings in falls into a few kinds of call:</p>
+<ul><li><strong>"How much to move a two-bedroom?"</strong> The most common opener, and the one you can't answer without
+details.</li>
+<li><strong>"Are you free on the 30th?"</strong> Date first, everything else second, often from someone who has left it
+late.</li>
+<li><strong>"What does the price include?"</strong> Wrapping furniture, taking beds apart, boxes, mattress bags, the truck
+fee, travel time.</li>
+<li><strong>Special items:</strong> a piano, a gun safe, a pool table, a treadmill, a glass-top table.</li>
+<li><strong>Existing customers:</strong> "What time is the crew coming?", "Can I add a storage unit stop?", "Something got
+scratched."</li></ul>
+<p>The first two are where jobs are won or lost. They come in evenings and weekends too, when people finally sit down and sort
+out their move.</p>
+<h2>What an AI receptionist for moving companies should collect</h2>
+<p>A moving quote is only as good as the information behind it. A tired person on the phone at 6pm forgets to ask about the
+third-floor walk-up, and your crew finds out on the day. Set the receptionist up to ask the same questions every time:</p>
+<ol><li><strong>Move date</strong>, and whether it's fixed or flexible by a day or two.</li>
+<li><strong>From and to</strong>: town or zip code for both, so you can judge drive time and whether it's local or long
+distance.</li>
+<li><strong>Home size</strong>: bedrooms, plus garage, basement, attic or shed that's full.</li>
+<li><strong>Access at both ends</strong>: stairs and how many flights, elevator (and whether it needs booking), long walk
+from the truck, tight street or no parking.</li>
+<li><strong>Heavy or awkward items</strong> you price separately.</li>
+<li><strong>Packing</strong>: full packing, fragile items only, or they pack themselves.</li>
+<li><strong>Storage</strong> needed between homes or not.</li>
+<li><strong>Name, number and the best time for your estimator to call.</strong></li></ol>
+<p>You write these as your own questions. Every lead then lands in your inbox with the same fields filled in, so your estimator
+can price a small local move straight from the notes and save the walkthrough for the bigger jobs.</p>
+<h2>End of month and peak season</h2>
+<p>Movers live by the calendar. Leases end on the last day of the month, closings cluster on Fridays, and summer is busy with
+families moving before school starts. That's when calls stack up, and when a missed call costs the most, because the caller
+needs a decision this week and will ring the next company on the list. Our piece on
+<a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new lead</a> covers why the first answer matters so much.</p>
+<p>An AI receptionist doesn't take breaks and doesn't get flustered by the fifth "are you free Saturday?" in an hour. It can't
+add trucks or crews, though. If you're fully booked on the 31st, it can only say so (if you've told it) and take the details for
+the nearest date you have. You decide whether that's the 29th, a weekday discount, or a polite no.</p>
+<h2>Booking in-home and virtual estimates</h2>
+<p>For bigger moves you want eyes on the house before you commit to a price. An AI receptionist can book that visit straight
+into the estimator's calendar, offering only times that are actually free. The usual setup:</p>
+<ul><li><strong>In-home estimate</strong>: a set length of slot, with the address taken and any gate code or parking note.</li>
+<li><strong>Virtual walkthrough</strong>: a shorter slot. The customer walks room to room on a video call your estimator
+starts.</li>
+<li><strong>Phone quote only</strong>: for studio and one-bedroom moves, a call back from the estimator instead of a visit.</li></ul>
+<p>The rules about which kind of move gets which kind of estimate are yours to set. More on how this works in
+<a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>Answering "what's included?"</h2>
+<p>These questions take a lot of office time, and the answers barely change, which makes them a good fit. Approve the wording
+once:</p>
+<table class="cmp"><thead><tr><th>Caller asks</th><th>What you approve as the answer</th></tr></thead><tbody>
+<tr><td>Do you wrap furniture?</td><td>Whether pads and stretch wrap are included or extra.</td></tr>
+<tr><td>Do you take beds apart?</td><td>Which items you disassemble and put back together.</td></tr>
+<tr><td>Is there a minimum?</td><td>Your minimum hours or minimum charge, if you publish one.</td></tr>
+<tr><td>Are you licensed and insured?</td><td>Your license details and what coverage applies.</td></tr>
+<tr><td>What if something breaks?</td><td>Your basic coverage and how to report damage.</td></tr>
+<tr><td>Do you sell boxes?</td><td>Whether you sell or deliver packing supplies.</td></tr></tbody></table>
+<p>If you haven't approved a price, it won't invent one. It says your estimator will confirm and takes the details for a call
+back. That beats a made-up number a customer holds you to on moving day.</p>
+<h2>What it can't do for a mover</h2>
+<ul><li><strong>Take a deposit.</strong> It doesn't take payments or card details, so holding a date with a deposit is still
+your office's job.</li>
+<li><strong>Give a binding quote.</strong> It can share rates you've approved; the final price is your estimator's call.</li>
+<li><strong>Chase leads.</strong> It doesn't make outbound calls or text customers to follow up on an estimate.</li>
+<li><strong>Update your moving software.</strong> It doesn't connect to CRMs. You get an email per lead and can export leads
+as a CSV.</li>
+<li><strong>Settle a damage claim.</strong> An upset customer is handed to your team or offered a call back.</li>
+<li><strong>Speak other languages.</strong> It works in English only.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website to draft answers you
+approve, asks your intake questions, and books estimates into Google Calendar. On the Business plan it answers phone calls on
+its own number, up to three at once as standard. You keep your number and forward the calls you want covered: missed, after
+hours or all. Anyone who asks for a person is put through to your team or offered a call back. It introduces itself as your
+virtual assistant and says it's an AI if asked.</p>
+<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. New to the idea? Start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it works across the trades in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give moving quotes?",
+             "It can share rates and minimums you've approved and collect the details a quote needs: date, addresses, home size, stairs and special items. The final price comes from your estimator."),
+            ("Can it book in-home or virtual moving estimates?",
+             "Yes. It books estimate visits or video walkthroughs into your Google Calendar, offering only free times, and takes the address and access notes."),
+            ("Can it take a deposit to hold a moving date?",
+             "No. It doesn't take payments or card details, so deposits stay with your office."),
+            ("What happens when it's the end of the month and the phones are busy?",
+             "It answers up to three phone calls at once as standard and takes website chats side by side. A caller who can't get through can leave a voicemail."),
+        ],
+    },
+
+    "ai-receptionist-for-one-person-business": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist for solo business owners: what it covers",
+        "title": "AI receptionist for solo business owners: what it takes off you, which plan fits, and what it can't do",
+        "description": "When you're the tech, the salesperson and the receptionist, calls get missed. What an AI receptionist can take on, how to keep it personal, and its limits.",
+        "related": ["blog/stop-missing-calls-on-the-job", "compare/ai-receptionist-vs-hiring-a-receptionist",
+                    "blog/forward-calls-to-ai-receptionist", "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">If you run a one-person business, you already know the problem: the phone rings when your hands are full. An
+<strong>AI receptionist for solo business owners</strong> answers the calls and website chats you can't get to, answers the routine
+questions from information you've approved, takes the caller's details, books them into your calendar and lets you know. It
+doesn't replace you. It covers the minutes you're under a sink, up a ladder or driving between jobs, so a caller doesn't move on
+to the next name on the list.</p>
+<h2>A normal day, and where the calls go</h2>
+<p>Take a solo plumber. At 7:40 he's on his back under a kitchen sink when the phone buzzes in his pocket. At 10:15 he's in a crawl
+space with no signal. At 6pm he's at the kitchen table writing up quotes, and the three voicemails from the afternoon are from people who have
+probably called someone else by now.</p>
+<p>A solo electrician, handyman, house cleaner or one-truck roofer has the same day. You are the technician, the salesperson and
+the receptionist, and you can only be one at a time. You pick the job in front of you, which is right, and the phone loses. We've written separately about
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>; this article is about handing that job to
+software.</p>
+<h2>What an AI receptionist for solo business owners can take off you</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. For a
+one-person business, these are the parts that matter:</p>
+<ul><li><strong>The routine questions.</strong> Do you cover my town? Do you do weekends? Are you licensed? Do you charge for an
+estimate? It answers from what you've approved, and when it doesn't know, it says so and offers a call back from you.</li>
+<li><strong>Taking details properly.</strong> Name, number, what the job is, plus your own questions, such as the address, how old
+the water heater is or whether there's a dog in the yard. That beats a voicemail that says "call me back" and nothing else.</li>
+<li><strong>Booking.</strong> It books straight into Google Calendar and offers only times you're free. Outlook and Apple calendars
+connect so it can see when you're busy.</li>
+<li><strong>Screening out the noise.</strong> Sales calls are taken as a message, not put through.</li>
+<li><strong>Urgent calls.</strong> For something like a burst pipe or a roof leak, it gives the safety advice you approved, takes the
+address, and puts the call through to your phone, or alerts you if you don't pick up.</li>
+<li><strong>The evening catch-up.</strong> You get an email for every new lead and message, and every conversation is in a dashboard
+with the transcript and a recording of the call, so you can see what was said before you call back.</li></ul>
+<h2>Which plan fits a one-person business</h2>
+<table class="cmp"><thead><tr><th>If this sounds like you</th><th>What you need</th><th>{brand} plan</th></tr></thead><tbody>
+<tr><td>Most new customers fill in your website form or message you there</td><td>Website chat that answers and books</td><td>Starter</td></tr>
+<tr><td>Website leads, and you want callers in chat to be able to ask for you</td><td>Spoken replies in chat, hand-over to you, your branding</td><td>Pro</td></tr>
+<tr><td>You miss phone calls while you work</td><td>Live phone calls and a phone number</td><td>Business</td></tr></tbody></table>
+<p>The point that trips people up: Starter and Pro answer your website, not your phone. If your problem is the phone ringing on a
+roof, you need Business, which adds live calls, its own US or UK number and chat memory. You keep your own number and forward the
+calls you want covered. Here's <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</p>
+<p>For one person, the cost question is simple. You were never going to hire a receptionist, so compare it with the jobs you lose
+to voicemail. For the staff comparison anyway, see <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
+<h2>Keeping the personal touch customers chose you for</h2>
+<p>People hire a one-person business because they want you: the same face every time, someone who remembers their house. A
+receptionist that sounds like a call center works against that. A few settings keep it personal:</p>
+<ol><li><strong>Forward only what you miss.</strong> Your phone still rings first. When you can pick up, you do. The AI only takes the
+calls that would have gone to voicemail, and the ones after hours.</li>
+<li><strong>Write the answers in your own words.</strong> It drafts starter answers from your website. Edit them to sound like you
+talk: "I don't do commercial work, but I can point you to someone who does" reads very differently from a stock reply.</li>
+<li><strong>Let it explain where you are.</strong> "Mike's on a job right now, I'm his virtual assistant, I can book you in or get a
+message to him" is honest and sounds like a small business, because it is one.</li>
+<li><strong>Put regulars through.</strong> Anyone who asks for you is handed over or gets a call back arranged. With call screening,
+you hear who's calling and press 1 to take it, so your best customer isn't stuck with the assistant.</li>
+<li><strong>Call back fast.</strong> The assistant buys you hours, not days. The personal part is still you calling back.</li></ol>
+<p>It introduces itself as your virtual assistant, never pretends to be a person and says it's an AI if asked. You choose its name,
+voice and tone. More on <a href="/blog/will-callers-know-its-ai">whether callers can tell it's AI</a>.</p>
+<h2>What it can't do for you</h2>
+<p>This is the part sales pages skip. For a solo owner, these limits matter:</p>
+<ul><li><strong>It won't call people back for you.</strong> It answers incoming calls and chats. Follow-ups, estimate chasers and
+reminder calls are still on you.</li>
+<li><strong>No text messages</strong>, and no replies on WhatsApp, Messenger, Instagram or email.</li>
+<li><strong>It can't take payments</strong> or card details over the phone.</li>
+<li><strong>It won't quote a price you haven't given it.</strong> If every job needs you to look at it first, it books the visit; it
+can't do the estimate.</li>
+<li><strong>It doesn't connect to CRMs or job management software.</strong> Leads come by email and export as a CSV file.</li>
+<li><strong>English only</strong>, for US and UK businesses.</li>
+<li><strong>No app.</strong> The dashboard works in your phone's browser, which is fine for checking a lead in the van.</li>
+<li><strong>Up to three calls at once</strong> as standard. A one-person business rarely hits that, and anyone who can't get
+through can leave a voicemail.</li></ul>
+<h2>Setting it up in an evening</h2>
+<p>Give it your website and it writes a business profile and starter answers for you to approve, edit or hide, plus a list of what
+it couldn't answer. Fill those gaps: service area, hours, what you don't do, what counts as an emergency. Connect your calendar, then call it
+yourself a few times, including one awkward call, before you forward anything. Setting up and testing is free.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for small businesses</a>, built first for roofers and other home service trades, and it
+suits a one-person operation as well as a crew. See how it handles <a href="/blog/ai-receptionist-for-contractors">contractor and
+home service calls</a>. Plans start {price_from}, with {intro}% off the first month on a monthly plan. There's no setup fee and no
+contract, a 14-day money-back guarantee, and you can pause for up to three months if your season goes quiet.</p>
+""",
+        "faq": [
+            ("Is an AI receptionist worth it for a one-person business?",
+             "It's worth it if you regularly miss calls while you work and those calls turn into paid jobs. If nearly all your work comes from repeat customers who text you directly, you may not need one."),
+            ("Which plan does a solo tradesperson need?",
+             "If you miss phone calls on the job, you need a plan that answers live calls; with {brand} that's Business. Starter and Pro cover website chat only."),
+            ("Will my regular customers end up talking to a robot?",
+             "Only if you let them. Forward just the calls you miss, and anyone who asks for you is handed over or gets a call back arranged."),
+            ("Can I pause it in my slow season?",
+             "Yes. {brand} can be paused for up to three months, and there's no contract, so you can cancel any time."),
+        ],
+    },
+
+    "ai-receptionist-for-painting-contractors": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for painters: book more estimates",
+        "title": "AI receptionist for painters: answering estimate calls while your crews are on the ladder",
+        "description": "How an AI receptionist for painters answers estimate requests, books estimate visits and handles color questions while crews work, and what it can't do for you.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/what-is-an-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for painters</strong> answers the calls and website chats that come in while you're
+cutting in a ceiling, spraying a fence or standing on the third rung of a 28-foot extension ladder. It takes the estimate request,
+asks the questions you'd ask, books the estimate visit into a free slot on your calendar and emails you the details. It doesn't
+pick colors, price a job sight unseen or move your schedule when the forecast turns. Here is where it helps a painting company
+and where it doesn't.</p>
+<h2>Why painters miss so many calls</h2>
+<p>Most painting companies are small. The owner runs estimates, buys materials, checks on crews and often still paints. The phone
+rings at the worst moments:</p>
+<ul><li>You're on a ladder with a full cup of paint and a brush in your hand.</li>
+<li>You're spraying, wearing a respirator, with the sprayer running.</li>
+<li>You're walking a house with a homeowner and it would be rude to answer.</li>
+<li>It's 8pm and a homeowner finally has time to look for a painter after the kids are in bed.</li></ul>
+<p>Spring and early summer make it worse. Exterior season opens, everyone notices their peeling trim at once, and the calls bunch
+up exactly when your crews are busiest. A homeowner who gets voicemail usually calls the next painter on the list. For more on
+this, see <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls when you're on a job</a>.</p>
+<h2>What a painting company's calls actually look like</h2>
+<p>Most calls fall into a handful of types. An AI receptionist can handle the first four well and should pass the rest to you.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the caller wants</th><th>What the AI can do</th></tr></thead><tbody>
+<tr><td>Interior estimate</td><td>Rooms, ceilings, trim, maybe cabinets</td><td>Ask which rooms, whether ceilings and trim are included, and book a visit</td></tr>
+<tr><td>Exterior estimate</td><td>Siding, trim, deck, fence</td><td>Ask the siding type, number of stories and visible peeling or rot, and book a visit</td></tr>
+<tr><td>"Do you do...?"</td><td>Cabinets, stain, wallpaper removal, drywall repair</td><td>Answer from the service list you approved</td></tr>
+<tr><td>Area and timing</td><td>"Do you work in my town? How far out are you booked?"</td><td>Answer from your service area and the lead time you set</td></tr>
+<tr><td>Price on the phone</td><td>"How much to paint a three-bedroom?"</td><td>Give only the ranges you approved, or explain that it needs a visit</td></tr>
+<tr><td>Current customer</td><td>"Is the crew coming tomorrow if it rains?"</td><td>Take a message or put the call through to you</td></tr>
+<tr><td>Complaint or touch-up</td><td>Drips, missed spots, peeling after a year</td><td>Hand over to you, since it needs a person</td></tr></tbody></table>
+<h2>The questions to have it ask before an estimate</h2>
+<p>A good intake saves you a wasted drive. You choose the questions; these are the ones most painters find useful:</p>
+<ol><li><strong>Interior, exterior or both?</strong> Then which rooms or which sides of the house.</li>
+<li><strong>Size and height.</strong> Number of stories for exteriors, ceiling height for interiors. A two-story foyer or a
+three-story gable changes the job and the ladder or lift you bring.</li>
+<li><strong>Surface condition.</strong> Peeling, bare wood, water stains, wallpaper still on the walls, nail pops.</li>
+<li><strong>When the house was built.</strong> If it was built before 1978, lead-safe work rules apply, and you want to know
+before you quote.</li>
+<li><strong>Timing.</strong> Is there a closing date, a move-in, a party or a listing photo shoot driving the deadline?</li>
+<li><strong>Occupied or empty?</strong> Moving furniture and working around a family takes longer than an empty rental.</li>
+<li><strong>Name, number, address and the best time to meet.</strong></li></ol>
+<p>With that on file, you can look at the street view before you go and bring the right samples.</p>
+<h2>Weather, scheduling and the limits of a calendar</h2>
+<p>Exterior painting lives and dies by the forecast. Paint needs dry surfaces and temperatures inside the label range, and a
+rain day pushes every job behind it. An AI receptionist helps with part of this and not the rest.</p>
+<ul><li><strong>It helps</strong> by booking estimate visits only into free times on your Google Calendar, so a rain week of
+rescheduled jobs doesn't get double-booked with new estimates. You can block days, or keep certain hours for estimates only.</li>
+<li><strong>It can answer</strong> the common question "what happens if it rains on my day?" with the policy you wrote.</li>
+<li><strong>It can't</strong> watch the forecast, move your jobs or call customers to reschedule. Those calls are still yours or
+your office's. It answers incoming calls; it doesn't make outgoing ones.</li></ul>
+<p>More on how booking works: <a href="/blog/ai-appointment-booking">AI appointment booking explained</a>.</p>
+<h2>Color and consultation questions</h2>
+<p>Homeowners ask a lot about color: "Can you help me pick?" "Do you match a sample?" "What sheen for a bathroom?" An AI receptionist
+can answer the questions you've approved answers to, such as whether you offer color consultations, which paint lines you use,
+your usual sheen advice for kitchens and baths, or that you'll bring sample cards to the estimate.</p>
+<p>What it can't do is look at a room. It can't see the north light in a living room, judge whether a gray will go blue, or tell
+someone their trim color clashes with the brick. That is your expertise, and it belongs in the estimate visit. Set it up to say
+so and book the visit.</p>
+<h2>Honest limits for a painting business</h2>
+<ul><li>It won't quote a job it hasn't seen. If you give it rough ranges it will use them; otherwise it says a visit is needed.</li>
+<li>No text messages, reminders or follow-ups on open estimates: chasing quotes is still your job.</li>
+<li>It doesn't take deposits or card details.</li>
+<li>It doesn't connect to your painting estimating software or a CRM. Leads arrive by email and can be exported as a spreadsheet.</li>
+<li>It speaks English only.</li>
+<li>A homeowner who wants a person gets one: the call is put through to you or a call back is arranged.</li></ul>
+<p>The wider picture for home service trades is in <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors
+and home services</a>, and the basics are in <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>How {brand} works for a painting company</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website, writes starter answers about your
+services, area and process, and lists what it couldn't answer so you can fill in the gaps, such as your rain policy or whether you
+paint cabinets. It answers only from what you approve and never makes up prices.</p>
+<ul><li>Website chat on every plan; live phone calls on the Business plan, on its own number. You keep your number and forward
+the calls you miss, the ones after hours, or all of them.</li>
+<li>Up to three phone calls at once as standard. Anyone who can't get through can leave a voicemail.</li>
+<li>Books estimate visits into Google Calendar, offering only free times.</li>
+<li>Introduces itself as your company's virtual assistant and says it's an AI if asked.</li>
+<li>Emails you each new lead, with the full conversation and call recording in your dashboard.</li></ul>
+<p>Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting up and testing is free, so
+you can call it yourself and ask what a homeowner would ask before you forward a single call.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist give painting estimates over the phone?",
+             "Only if you give it price ranges to use. Most painters set it up to explain that a price needs a visit, take the details and book the estimate appointment."),
+            ("Can it reschedule exterior jobs when it rains?",
+             "No. It answers incoming calls and chats and books new appointments into free times, but it doesn't make outgoing calls or move existing jobs. Rescheduling stays with you."),
+            ("Will it help homeowners choose paint colors?",
+             "It can answer questions you've approved, such as whether you offer color consultations or which paint lines you use. Choosing colors needs someone to see the room, so it books a visit."),
+            ("What happens when a customer calls about a problem with a finished job?",
+             "It takes the details and puts the call through to you, or arranges a call back if nobody picks up. Complaints and touch-ups need a person."),
+        ],
+    },
+
+    "ai-receptionist-for-pest-control": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for pest control: calls, safety, booking",
+        "title": "AI receptionist for pest control: wasp calls, bed bugs, inspections and service plans",
+        "description": "How an AI receptionist handles pest control calls: urgent wasp and rodent calls, kid and pet safety questions, inspection booking, service plans and its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/ai-receptionist-emergencies-angry-callers",
+                    "blog/ai-appointment-booking", "blog/set-up-ai-receptionist-checklist"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for pest control</strong> answers the calls your techs can't take from inside a crawl
+space: the homeowner with wasps by the front door, the tenant who just found droppings under the sink, the buyer's agent who needs a
+termite inspection before closing. This guide covers which of those calls software handles well, how to set it up so it never says
+something about chemicals you haven't approved, and where you still need a person.</p>
+<h2>Why pest control phones are hard to cover</h2>
+<p>Pest calls feel urgent to the caller even when they aren't urgent to you. Someone who saw a mouse run behind the stove at 9pm
+wants an answer tonight, and if your line goes to voicemail they call the next company on the list. Your office is often one
+person, your techs are on routes, and the phone rings hardest in the same weeks your schedule is fullest:</p>
+<ul><li><strong>Spring:</strong> termite swarmers on the windowsill, ants in the kitchen, carpenter bee questions.</li>
+<li><strong>Summer:</strong> wasps, hornets and yellow jackets, mosquitoes before the backyard party, fleas.</li>
+<li><strong>Fall:</strong> mice and rats moving into attics and garages, stink bugs and spiders coming indoors.</li>
+<li><strong>All year:</strong> bed bugs, cockroaches, real estate termite inspections and service plan customers with questions.</li></ul>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> doesn't replace your office. It picks up the calls your
+office misses, at lunch, after five, on Saturdays and during the July wasp rush, and gets each one to the right next step.</p>
+<h2>What a good call looks like, by pest</h2>
+<p>Most pest calls follow a pattern. You write the questions once and it asks them every time:</p>
+<ul><li><strong>Wasps and hornets:</strong> where the nest is (eaves, ground, inside a wall void, by a door), roughly how big, whether
+anyone in the house is allergic. Then it books a visit or, if it's one of your urgent cases, puts the call through to your
+on-call tech.</li>
+<li><strong>Rodents:</strong> mice or rats, where they've seen signs (droppings, gnawing, noises in the ceiling at night), how long
+it's been going on, whether it's a house, a rental or a restaurant.</li>
+<li><strong>Bed bugs:</strong> these callers are often embarrassed and stressed. It stays calm, takes the details, and explains the
+next steps you've written, such as what an inspection involves and what to do before you arrive.</li>
+<li><strong>Termites:</strong> swarmers versus mud tubes or damaged wood, and whether it's a home sale with a closing date. A
+real estate inspection with a deadline goes to the front of your list.</li></ul>
+<p>It records what the caller describes. It can't confirm whether those wings belong to a termite or a flying ant. Your tech does
+that on site.</p>
+<h2>Kid and pet safety questions: approved answers only</h2>
+<p>"Is the treatment safe for my kids and my dog?" is the question you hear on almost every residential call. It's also the one
+where a wrong answer can hurt someone, so it deserves the most care.</p>
+<p>An AI receptionist should answer it only from wording you've written and approved, and should never improvise. In practice that
+means a short, careful answer that matches what your techs actually say at the door, for example how long to keep pets and children
+off treated areas, whether they need to leave during the visit, and that the tech will go over the product label and precautions in
+person. Anything outside that, such as a question about a specific product, a pregnancy, a pet bird or fish tank, or a child with
+asthma, should get "I don't want to guess on that, I'll have a technician call you back" and a message to your team.</p>
+<p>If you don't write a safety answer at all, it should say it doesn't know and offer a call back. That's the right behavior. It
+also gives you a simple rule: anything it gets asked twice that it couldn't answer goes on your list to approve or leave to a
+person.</p>
+<h2>Booking inspections and first visits</h2>
+<p>Inspections and initial treatments are the easiest calls to automate because the questions are always the same. Connected to
+your calendar, it offers only times that are free, books the visit and takes the address, the pest, the access notes (gate code,
+dog in the yard, park on the street) and a callback number. You can decide which visit types it books on its own and which it only
+takes as a request for your office to confirm, for example commercial kitchens or whole-house fumigation quotes. More on how this
+works in <a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>Recurring service plan customers</h2>
+<p>A lot of your calls come from people you already serve: "When's my next quarterly?", "Can you come back, the ants are back two
+weeks after the treatment," "I'm moving, can I cancel?" An AI receptionist can answer what's true for everyone, like how your
+re-service guarantee works and what your plan includes, and it can book a return visit. It can't look up one customer's account,
+see their visit history or change their billing, so those calls become a clear message for your office instead of a voicemail
+that says "call me back."</p>
+<h2>Urgent calls and after-hours rules</h2>
+<p>Most pest calls can wait until morning. A few can't: a ground nest at a daycare entrance, someone allergic with hornets in the
+porch light, a restaurant that found rodents before an inspection. You set the rules. Calls that match your urgent list get your
+approved safety advice, such as keeping people away from the nest and calling 911 for a severe reaction, then go through to your
+on-call phone. If nobody picks up, it takes the full message and alerts you. Everything else gets booked or logged for the
+morning. See <a href="/blog/ai-receptionist-emergencies-angry-callers">how AI receptionists handle emergencies</a> for the general
+approach.</p>
+<h2>What it can't do for a pest control company</h2>
+<table class="cmp"><thead><tr><th>Call or task</th><th>AI receptionist</th><th>Your team</th></tr></thead><tbody>
+<tr><td>Identify the pest</td><td>Records the description</td><td>Confirms on site</td></tr>
+<tr><td>Safety questions</td><td>Approved wording only</td><td>Product and health specifics</td></tr>
+<tr><td>Quote a price</td><td>Only prices you've approved</td><td>Quotes after inspection</td></tr>
+<tr><td>Service plan account changes</td><td>Takes a message</td><td>Billing, cancellations, history</td></tr>
+<tr><td>Reminder calls and texts</td><td>Doesn't do them</td><td>Your own system</td></tr>
+<tr><td>Take payment</td><td>Doesn't do it</td><td>Your office</td></tr></tbody></table>
+<p>It also speaks English only, and it won't replace a tech's judgment about a structure or a treatment.</p>
+<h2>Setting one up, and where {brand} fits</h2>
+<p>The setup is the same as for other home service trades, covered in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>. You keep your number and
+forward the calls you want covered: missed, after hours or all of them, as described in
+<a href="/blog/forward-calls-to-ai-receptionist">how to forward calls</a>.</p>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a>. It reads your website, writes starter answers for you
+to approve or edit, and lists what it couldn't answer, which is where your safety wording and service area belong. It books into
+Google Calendar, takes up to three calls at once as standard, puts urgent calls through by your rules, says it's an AI if asked and
+emails you every lead with a transcript. Website chat starts on Starter; phone calls come with the Business plan. Plans start
+{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist answer pest control safety questions?",
+             "Only with wording you've approved, such as how long to keep kids and pets off treated areas. Anything more specific should get a call back from a technician, not a guess."),
+            ("Can it tell what pest a caller has?",
+             "No. It records what the caller describes, like droppings, wings or mud tubes, so your tech knows what to expect. The tech confirms the pest on site."),
+            ("Can it handle my recurring service plan customers?",
+             "It can explain what your plans include and book a return visit. It can't see a customer's account or billing, so those requests become a message for your office."),
+            ("What happens with an urgent wasp or hornet call at night?",
+             "It gives the safety advice you've approved, takes the address and puts the call through to your on-call phone if it matches your urgent rules. If nobody answers, it takes a message and alerts you."),
+        ],
+    },
+
+    "ai-receptionist-for-pool-service": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for pool service: what it handles",
+        "title": "AI receptionist for pool service companies: opening season, green pools and pump calls",
+        "description": "How an AI receptionist for pool service handles opening season, green pool calls, pump failures, weekly service sign-ups and ZIP checks, and where it falls short.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/stop-missing-calls-on-the-job",
+                    "blog/ai-appointment-booking", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for pool service</strong> answers the calls and website chats your techs can't
+take from the deck of a customer's pool. It tells people whether you cover their ZIP code, takes the details on a green pool
+or a pump that won't prime, signs up weekly service prospects for a call back, and books openings and repair visits into your
+calendar. This guide walks through the calls a pool company actually gets, which ones software handles well, and which ones
+still need you.</p>
+<h2>Why pool companies miss so many calls</h2>
+<p>A pool tech's day is a route: fifteen to twenty stops, wet hands, a test kit in one hand and a brush pole in the other. The
+phone rings while you're vacuuming a pool with the leaf canister full, and by the time you dry off and call back, the caller has
+already tried the next company on the list.</p>
+<p>The calls don't arrive evenly. They come in waves:</p>
+<ul><li><strong>Opening season.</strong> In colder states, the first warm weekend in spring sends half your customer base to the
+phone at once, all wanting their cover off before Memorial Day.</li>
+<li><strong>The first heat wave.</strong> Pools that sat closed all winter turn green, and owners call in a panic before a party.</li>
+<li><strong>Closing season.</strong> September and October bring a second wave of winterizing requests.</li>
+<li><strong>Equipment failures.</strong> Pumps, heaters and salt cells often fail on a Saturday.</li></ul>
+<p>Your busiest weeks for the phone are also your longest weeks on the route. More on that in
+<a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls on the job</a>.</p>
+<h2>The calls a pool service company gets, and what each one needs</h2>
+<table class="cmp"><thead><tr><th>Call</th><th>What the caller needs</th><th>What an AI receptionist can do</th></tr></thead><tbody>
+<tr><td>"Do you service my area?"</td><td>A yes or no, fast</td><td>Answer from the ZIP codes and towns you list</td></tr>
+<tr><td>Weekly service sign-up</td><td>What's included, how it works, when you can start</td><td>Explain your service from approved
+answers, take pool size, type and address, and pass it on</td></tr>
+<tr><td>Opening or closing</td><td>A date</td><td>Book a free slot in your calendar, or take the request</td></tr>
+<tr><td>Green pool</td><td>Someone to come out soon</td><td>Ask your questions (how green, how long, cover on or off) and take
+the details</td></tr>
+<tr><td>Pump or heater problem</td><td>A repair visit</td><td>Take make, symptoms and any error code, then book or pass it on</td></tr>
+<tr><td>Price question</td><td>A number</td><td>Give only the prices you've approved; otherwise say so and arrange a call
+back</td></tr>
+<tr><td>Chemical or equipment supplier</td><td>Your time</td><td>Take a message instead of putting it through</td></tr></tbody></table>
+<h2>Green pool calls: get the details right the first time</h2>
+<p>A bad intake call on a green pool means a wasted trip or a quote that's wrong once you see the water. Give the receptionist
+the questions you'd ask yourself:</p>
+<ol><li>Can you see the bottom, or the steps, or nothing at all?</li>
+<li>How long has it been like this? A week after a storm is not the same job as a foreclosure that sat empty all summer.</li>
+<li>Is there a cover on it, and is it full of leaves or water?</li>
+<li>Is the pump running? Does the filter have a pressure gauge, and what does it read?</li>
+<li>Is there a date it has to be ready by, like a party, a house sale or rental guests arriving?</li></ol>
+<p>It shouldn't promise a price for a pool nobody has seen. If you quote cleanups in ranges, approve the ranges and their
+conditions; if not, it says someone will call back with a number.</p>
+<h2>Pump failures and equipment calls</h2>
+<p>"My pump is humming but not running." "The heater shows an error code." Your tech needs the brand, single or variable speed,
+the code on the display, the equipment's age, and whether this is a route customer. An AI receptionist collects that in one
+conversation and emails it to you, so the tech arrives with the right capacitor instead of coming back for a second visit.</p>
+<p>Some equipment calls are safety calls. A customer who says they felt a tingle in the water, smelled something burning at the
+equipment pad, or mixed two chemicals and got fumes needs to hear the safety advice you've approved: stay out of the water, turn
+the breaker off if it's safe to reach, call 911 if anyone feels unwell. Then the call goes to your on-call phone, or you're alerted
+if nobody picks up. The general approach is in <a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist
+handles emergencies</a>.</p>
+<h2>Weekly service sign-ups and service area by ZIP</h2>
+<p>Weekly service is the steady money, and route density is everything: a customer three streets from an existing stop beats
+one across the county. Give the receptionist your ZIP codes or towns and decide what happens outside them: a polite no, or the
+details taken anyway in case a few more sign-ups make a new stop worth it.</p>
+<p>For in-area callers, it explains what your weekly visit includes (chemicals or not, brushing, skimming, filter checks) and
+takes pool size, chlorine or salt, and gate access notes. Starting weekly service means placing someone on a route day, so most
+owners have it take the request rather than book a slot. Openings, closings and repair visits are a better fit for
+<a href="/blog/ai-appointment-booking">direct booking</a>.</p>
+<h2>What an AI receptionist for pool service can't do</h2>
+<ul><li><strong>Diagnose equipment.</strong> It records symptoms and codes. It doesn't know if the motor is shot or a capacitor
+went.</li>
+<li><strong>Read your route software.</strong> It books into Google Calendar (or sees busy times from Outlook or Apple calendars).
+It doesn't connect to pool route apps or CRMs.</li>
+<li><strong>Call or message customers.</strong> It answers. It makes no reminder calls before openings and no on-my-way
+messages.</li>
+<li><strong>Take payments.</strong> No card numbers on the phone or in chat.</li>
+<li><strong>Speak other languages.</strong> It answers in English only, which matters in some service areas.</li>
+<li><strong>Handle a genuinely upset customer</strong> the way you would. Anyone who asks for a person gets handed to your team or
+a call back.</li></ul>
+<p>An honest list for any trade is in <a href="/blog/ai-receptionist-pros-and-cons">AI receptionist pros and cons</a>.</p>
+<h2>How {brand} fits a pool service company</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a> that answers your website chat and, on the Business
+plan, your phone calls on its own US or UK number. You keep your number and forward the calls you want covered: the ones you miss
+on the route, after hours, or all of them during opening season. It reads your website to build a first set of answers you approve
+or edit, lists what it couldn't answer, and only uses information you've approved.</p>
+<p>It takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. You get an
+email for every lead and message, with transcripts and recordings in the dashboard. It says it's an AI if asked.
+If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or read the wider
+guide for <a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
+<p>Plans start {price_from}, with {intro}% off the first month on a monthly plan, no setup fee and no contract. Setting it up and
+testing it on your own pool questions is free.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist tell callers if I service their ZIP code?",
+             "Yes, if you give it your list of ZIP codes or towns. It answers from that list and does whatever you choose for callers outside it: a polite no, or taking their details anyway."),
+            ("Can it quote a green pool cleanup?",
+             "Only if you approve the price ranges and conditions. Otherwise it takes the details (how green, how long, cover on or off) and arranges a call back with a quote."),
+            ("Will it connect to my pool route software?",
+             "No. It books into Google Calendar and can see busy times from Outlook or Apple calendars, but it doesn't connect to route apps or CRMs. Weekly sign-ups usually come through as a request for you to place on a route."),
+            ("What happens when a customer reports a pool safety problem?",
+             "It gives the safety advice you've approved, such as staying out of the water and calling 911 if anyone feels unwell, takes the address and puts the call through to your on-call phone, or alerts you if nobody answers."),
+        ],
+    },
+
+    "ai-receptionist-for-property-managers": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for property management companies",
+        "title": "AI receptionist for property management: night maintenance calls, showings and owner calls",
+        "description": "How a small property management company can use an AI receptionist for night maintenance calls, real emergencies, showings and owner calls, plus its limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/24-7-emergency-answering-plumbers-hvac-roofers",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/after-hours-answering-options"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for property management</strong> answers your office line when you can't: the
+tenant calling at 11 pm about a dripping tap, the one calling at 2 am because water is coming through the ceiling, the
+renter asking whether the two-bed on Maple Street takes dogs, and the owner who wants to know why the furnace bill was so high.
+This guide is for small management companies, the ones where the owner, a property manager and a maintenance tech share an
+on-call phone. It covers what to hand to an AI, how to sort real emergencies from routine requests, and what it can't do.</p>
+<h2>The calls a small property management office actually gets</h2>
+<p>If you manage a few hundred doors, your phone traffic falls into four piles:</p>
+<ul><li><strong>Maintenance requests from tenants.</strong> Most are routine: a running toilet, a dead dishwasher, a smoke
+alarm chirping. A few are urgent, and they rarely arrive at 10 am on a Tuesday.</li>
+<li><strong>Prospective tenants.</strong> Is the unit still available, what's the rent, are pets allowed, how do I apply,
+can I see it Saturday.</li>
+<li><strong>Owners.</strong> Questions about a statement, a vacancy, a repair estimate, or an owner thinking of hiring you.</li>
+<li><strong>Everything else.</strong> Vendors, neighbors complaining about a tenant, and sales calls.</li></ul>
+<p>The trouble is that the after-hours pile mixes the serious with the trivial, and a voicemail box treats them all the same.
+Your on-call person either answers every call, including the chirping smoke alarm at midnight, or checks voicemail and hopes
+nothing urgent sat there for an hour.</p>
+<h2>Sorting true emergencies from routine at 2 am</h2>
+<p>The most useful thing an AI receptionist does for a property manager is triage. You decide the rules once; it applies them
+on every call. A typical split looks like this, but your lease and local housing code decide the final list:</p>
+<table class="cmp"><thead><tr><th>Call</th><th>Usual category</th><th>What should happen</th></tr></thead><tbody>
+<tr><td>Water actively leaking, flooding, burst pipe</td><td>Emergency</td><td>Approved advice (find the shutoff), take the unit, put the call through to on-call</td></tr>
+<tr><td>Gas smell</td><td>Emergency</td><td>Tell them to leave and call the gas company or 911 from outside, then alert on-call</td></tr>
+<tr><td>No heat in winter</td><td>Emergency in most places</td><td>Take details, put through to on-call</td></tr>
+<tr><td>Sewage backing up</td><td>Emergency</td><td>Take details, put through to on-call</td></tr>
+<tr><td>Lockout</td><td>Depends on your policy</td><td>Explain your policy and any fee, then follow it</td></tr>
+<tr><td>Broken front door lock or entry door</td><td>Usually urgent</td><td>Put through to on-call</td></tr>
+<tr><td>Appliance down, slow drain, chirping alarm</td><td>Routine</td><td>Take a full request for the morning</td></tr>
+</tbody></table>
+<p>When something is urgent, it gives the safety advice you approved, takes the address and unit number, and puts the call
+through to your on-call phone. With call screening, your tech hears who's calling and what it's about, and presses 1 to take
+it. If nobody picks up, it takes the message and alerts you. For more on this, read
+<a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI receptionist handle emergencies</a>.</p>
+<p>One honest point about burst pipes in apartment buildings: when a riser lets go, several tenants call within minutes. A
+receptionist that takes up to three calls at once handles the first wave, and anyone who can't get through can leave a
+voicemail.</p>
+<h2>What it should ask on a maintenance call</h2>
+<p>A good request saves your tech a call back. Set the AI to collect:</p>
+<ol><li>Name, callback number, property address and unit number.</li>
+<li>What's wrong, in their words, and when it started.</li>
+<li>For leaks: is water still running, and have they found the shutoff?</li>
+<li>Permission to enter if they're not home, and whether there are pets inside.</li>
+<li>Your own questions, such as "is the unit below affected?"</li></ol>
+<p>You get an email for each request with the transcript, so the morning starts with a list instead of a voicemail box.</p>
+<h2>Prospective tenants and showings</h2>
+<p>Rental inquiries pile up in the evening, when people browse listings after work. An AI receptionist can answer the questions
+you've approved, the same way every time: rent, deposit, pet rules, parking, application steps and your screening criteria. Writing
+those answers once means every caller hears the same
+thing.</p>
+<p>It can book showings straight into a Google Calendar, offering only times that are free. If you show units from a
+leasing agent's Outlook or Apple calendar, it can connect by calendar address so it sees their busy times.</p>
+<p>The catch: it only knows what you tell it. When a unit leases, update the listing answer the same day, or it will keep
+telling callers the unit is open.</p>
+<h2>Owner calls</h2>
+<p>Owners don't want a script. Most owner calls should go to a person during office hours, and outside hours the AI should
+take a clear message: who, which property, what it's about, and the best time to call back. If an owner asks for a person,
+it hands them over or arranges the call back. Calls from landlords thinking of hiring a manager are new business: it takes
+their details, the number of units and the area, and books a call if you want.</p>
+<h2>Honest limits for property managers</h2>
+<ul><li><strong>No rent payments.</strong> It doesn't take payments or card details, so it can't take a late rent payment or a
+lockout fee.</li>
+<li><strong>No tenant portal or software link.</strong> It doesn't connect to property management software, a CRM or
+Zapier. It can't look up a balance, a lease date or the status of a work order. Requests arrive by email and in the dashboard,
+and someone enters them in your system.</li>
+<li><strong>No outbound calls or texting.</strong> It won't call the plumber, confirm the tech is on the way or text the
+tenant an update. Your team does that.</li>
+<li><strong>English only</strong>, which matters if many of your tenants prefer another language.</li>
+<li><strong>Judgement calls stay with you.</strong> A tenant dispute, a neighbor complaint or a possible habitability claim
+should go to a person. It takes the message and doesn't argue.</li></ul>
+<p>For the general strengths and weaknesses, see <a href="/blog/ai-receptionist-pros-and-cons">AI receptionist pros and cons</a>.</p>
+<h2>How to set it up for a small portfolio</h2>
+<ol><li><strong>Keep your number.</strong> Forward the calls you want covered: after-hours only, the ones you miss, or all of
+them. Here's <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</li>
+<li><strong>Write your emergency list</strong> and the safety advice for each item, in plain words.</li>
+<li><strong>Set routing rules:</strong> emergencies to the on-call phone at night, everything else to the office in the
+morning.</li>
+<li><strong>Load your listings and policies:</strong> pets, deposits, application steps, lockout policy.</li>
+<li><strong>Call it yourself</strong> as a panicked tenant, a picky prospect and an annoyed owner before you go live.</li></ol>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. The setup
+is close to what we describe for trades in <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and
+home services</a>.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for small businesses</a> that answers your website chat and, on the Business plan,
+your phone calls 24/7 on a US or UK number. It introduces itself as your company's virtual assistant, answers only from
+information you approved, says when it doesn't know, and records calls after a short notice. Plans start {price_from}, with
+{intro}% off your first month, no setup fee and no contract, and setting up and testing is free.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle tenant maintenance emergencies?",
+             "It can sort emergencies from routine requests using your list, give safety advice you approved, take the unit details and put the call through to your on-call phone. If nobody answers, it takes a message and alerts you."),
+            ("Can an AI receptionist take rent payments?",
+             "Not {brand}. It doesn't take payments or card details, so rent, deposits and lockout fees go through your usual payment system."),
+            ("Does it connect to property management software?",
+             "No. {brand} doesn't connect to property management software, CRMs or Zapier. You get each request by email and in the dashboard, and your team enters it in your system."),
+            ("Can it book rental showings?",
+             "Yes. It books showings into Google Calendar, offering only free times, and can see busy times on Outlook or Apple calendars connected by calendar address."),
+        ],
+    },
+
+    "ai-receptionist-for-seasonal-businesses": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist for seasonal businesses: peaks and lulls",
+        "title": "AI receptionist for seasonal businesses: handle the rush, then the quiet months",
+        "description": "How an AI receptionist helps HVAC, roofing, landscaping, pool and snow businesses get through the rush without temp hires, and what to do in quiet months.",
+        "related": ["blog/hvac-seasonal-call-rush", "blog/storm-season-playbook-roofers",
+                    "blog/ai-receptionist-for-contractors", "blog/ai-receptionist-cost"],
+        "body": """
+<p class="lead">If your business lives by the calendar, your phone does too. An <strong>AI receptionist for seasonal
+businesses</strong> answers calls and website chats during the weeks when everyone is on a job site, keeps answering at night, and
+costs nothing extra to train when the next rush comes. This guide is for HVAC, roofing, landscaping, pool and snow removal owners:
+what the rush does to your phone, what an AI receptionist handles, where it falls short, and what to do with it in the slow months.</p>
+<h2>What a peak season does to your phone</h2>
+<p>Every seasonal trade has its own version of the same week:</p>
+<ul><li><strong>HVAC:</strong> the first heat wave in June, when every unit that limped through last summer quits on the same
+afternoon. Then the first cold snap in October, when furnaces that haven't run since March don't light.</li>
+<li><strong>Roofing:</strong> the morning after hail or a windstorm, when half a neighborhood calls about the same storm.</li>
+<li><strong>Landscaping and lawn care:</strong> spring cleanups and first mows in March and April, leaf removal in the fall.</li>
+<li><strong>Pools:</strong> openings in May, closings in September, and a green pool emergency before every holiday weekend.</li>
+<li><strong>Snow removal:</strong> contract sign-ups in the fall, then the first real storm, when every customer wants to know
+when the plow is coming.</li></ul>
+<p>The pattern is always the same. The calls arrive when your crews are busiest, the office person is buried, and the owner is
+answering from a roof or a truck. The calls you miss in those weeks go to whoever picks up next.</p>
+<h2>The usual fixes, and what each one costs you</h2>
+<table class="cmp"><thead><tr><th></th><th>Temporary hire</th><th>Voicemail</th><th>Answering service</th><th>AI receptionist</th></tr></thead><tbody>
+<tr><td>Ready on day one of the rush</td><td>Rarely: needs training</td><td>Yes</td><td>Yes, from a script</td><td>Yes, once set up</td></tr>
+<tr><td>Answers questions</td><td>Once trained</td><td>No</td><td>Often takes a message</td><td>From answers you approved</td></tr>
+<tr><td>Nights and weekends</td><td>No</td><td>Records only</td><td>Yes</td><td>Yes, 24/7</td></tr>
+<tr><td>Quiet months</td><td>Let go, start again next year</td><td>Free</td><td>Depends on the contract</td><td>Keep running or pause</td></tr>
+<tr><td>Judgement calls</td><td>Yes</td><td>No</td><td>Some</td><td>Hands them to your team</td></tr></tbody></table>
+<p>The temp hire is the trap most owners know. By the time the new person knows your service area and which calls are urgent, the
+season is half over, and next year you start from zero. For the bigger comparison, see
+<a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
+<h2>How an AI receptionist for seasonal businesses handles the rush</h2>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. In a busy
+week, the useful parts are these:</p>
+<ul><li><strong>It picks up.</strong> Day or night, including the calls you'd have sent to voicemail while on a ladder.</li>
+<li><strong>It answers the repeat questions.</strong> Do you service my area? Do you do pool openings? Are you still taking
+snow contracts? Those answers come only from what you've approved.</li>
+<li><strong>It takes the details you need.</strong> Name, number and what the call is about, plus your own questions: system
+age for HVAC, pool type for an opening, driveway or lot size for snow, roof type after a storm.</li>
+<li><strong>It books into your calendar.</strong> With Google Calendar it offers only free times, so an estimate never lands on
+top of an install.</li>
+<li><strong>It puts urgent calls through.</strong> No heat with an elderly person in the house, water coming through a ceiling:
+those go to your on-call phone by the rules you set, and if nobody answers, you're alerted.</li></ul>
+<p>The rest arrives as an email per lead, with the full conversation in your dashboard to work through at the end of the day.</p>
+<h2>The honest limits in a rush</h2>
+<ul><li><strong>Call capacity has a ceiling.</strong> {brand} takes up to three phone calls at once as standard. On a storm morning
+when ten people call in the same minute, some will reach voicemail. Check those messages first, before the email leads. Website
+chats run side by side with no queue, so point people to your site in your greeting and on your Google profile.</li>
+<li><strong>It can't add crews.</strong> If you're booked three weeks out, it should say so plainly. An AI receptionist that books
+jobs you can't reach just moves the complaint to later.</li>
+<li><strong>It doesn't call or text anyone back.</strong> Follow-up is still your job, so block time for it each day of the peak.</li>
+<li><strong>It won't take deposits or card details,</strong> and it answers in English only.</li>
+<li><strong>It won't improvise.</strong> If a customer wants a discount or argues about last season's bill, it hands over to your
+team or takes a message.</li></ul>
+<h2>Update your answers every season</h2>
+<p>The single biggest mistake is leaving last season's answers running. A landscaper whose assistant still says "spring cleanups
+available" in October looks careless. Set a reminder for the first week of each season and spend twenty minutes on this:</p>
+<ol><li><strong>What you're offering now.</strong> Add the seasonal service, hide the one that's finished.</li>
+<li><strong>How far out you're booking.</strong> "Openings are booking for the week of May 12" saves a call back.</li>
+<li><strong>Emergency rules.</strong> Who's on call this season, and what counts as urgent (a dead AC in July is, a noisy one
+usually isn't).</li>
+<li><strong>Contract deadlines.</strong> Snow contracts close at a set date; say so, and say what happens after.</li>
+<li><strong>The "couldn't answer" list.</strong> Check it every few days during the rush. It shows you the questions customers
+are asking that you haven't covered yet.</li></ol>
+<p>Some prices change by season too. Only add one when you're ready for customers to hear it quoted; otherwise it says your team
+will confirm. For trade-specific ideas, read <a href="/blog/hvac-seasonal-call-rush">how HVAC companies handle the seasonal call
+rush</a> and the <a href="/blog/storm-season-playbook-roofers">storm season playbook for roofers</a>.</p>
+<h2>Quiet months: keep it running or pause?</h2>
+<p>For most seasonal businesses, the slow months are when next season gets sold. Maintenance agreements, pre-season tune-ups, snow
+contracts signed in September, pool closings booked in August: those calls are fewer, but each one is worth answering. A roofer in
+January can still book spring inspections, as the guide to <a href="/blog/roofing-slow-season-work">the roofing slow season</a>
+shows.</p>
+<p>If you truly shut down, such as a northern pool company in February or a snow-only operator in July, you can pause a paid
+{brand} plan for one, two or three months from the dashboard. You aren't charged while it's paused, and your answers, leads and
+settings are kept for when you switch back on. Before the pause starts, change your call forwarding so calls ring somewhere that
+will be answered or go to a voicemail that says when you reopen.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses, built first for roofers and used across the trades;
+see <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. You keep your own number and forward the
+calls you want covered: missed, after hours, or all of them in your peak weeks. Live phone calls are on the Business plan; the
+Starter plan covers website chat and bookings, which some owners start with in the off-season. Plans start {price_from}, with
+{intro}% off the first month, no setup fee and no contract. Setting up and testing is free, and there's a 14-day money-back
+guarantee.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle a seasonal call rush?",
+             "It answers every hour of the day, takes up to three phone calls at once as standard and runs website chats side by side. On the busiest mornings some callers may still reach voicemail, so check those messages first."),
+            ("Can I pause an AI receptionist in the off-season?",
+             "With {brand}, yes. You can pause a paid plan for up to three months from the dashboard, you aren't charged while it's paused, and your answers, leads and settings are kept."),
+            ("How do I change what it says each season?",
+             "Edit, add or hide answers in the dashboard at the start of each season: the services you offer now, how far out you're booking and who is on call. Check the list of questions it couldn't answer during the rush."),
+            ("Is an AI receptionist cheaper than a seasonal temp?",
+             "It's a flat monthly plan with no training time, and you can pause it when the season ends. A temp can handle judgement calls it can't, so many owners use the AI for the phones and keep people for the follow-up."),
+        ],
+    },
+
+    "ai-receptionist-for-solar-installers": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for solar companies: what it handles",
+        "title": "AI receptionist for solar companies: booking site assessments without promising savings",
+        "description": "How an AI receptionist works for solar installers: roof and shade questions, incentive calls it must not guess on, site assessment bookings, service calls, limits.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/solar-panels-roof-replacement",
+                    "blog/ai-appointment-booking", "blog/ai-receptionist-emergencies-angry-callers"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for solar companies</strong> answers the calls that come in while your designer is
+on a roof with a tape measure and your sales rep is at a kitchen table walking through a proposal. It answers the early
+questions from the information you've approved, collects what you need to judge whether a home is a fit, books the site
+assessment, and passes service problems to the right person. The one thing it must never do is promise a homeowner what solar
+will save them or which incentives they'll get. Here's how that works in practice, and where it stops being useful.</p>
+<h2>The calls a solar company actually gets</h2>
+<p>Solar inquiries aren't like a burst pipe. Most callers are months from signing, and many are comparing two or three
+installers. The calls fall into a few groups:</p>
+<ul><li><strong>Early shoppers:</strong> "Is my house any good for solar?" They saw a neighbor's install or got a high summer
+bill.</li>
+<li><strong>Door-knock and event callbacks:</strong> someone your canvasser spoke to on Saturday, calling back on Tuesday
+evening when nobody's in the office.</li>
+<li><strong>Money questions:</strong> loans, leases, cash price, tax credits, utility rebates, net metering.</li>
+<li><strong>Customers mid-project:</strong> "When does the permit come through?" "When do we get permission to operate?"</li>
+<li><strong>Existing systems:</strong> an inverter showing a fault light, the monitoring app reading zero, a roof leak near a
+mount, squirrels nesting under the array, or a homeowner whose original installer closed and who wants service.</li>
+<li><strong>Roof replacement under panels:</strong> a roofer or homeowner asking about detach and reset. Our guide on
+<a href="/blog/solar-panels-roof-replacement">solar panels and roof replacement</a> covers that conversation.</li></ul>
+<p>An early shopper who reaches voicemail on a Tuesday evening often books with whoever picks up first. A long sales cycle
+doesn't make the first call less important. It makes the first impression the thing they remember when they compare quotes.</p>
+<h2>Roof suitability: what it can ask, not decide</h2>
+<p>A homeowner wants to know if their roof works. An AI receptionist can't look at satellite images, run a shade report or size
+a system. What it can do is gather the facts your designer would ask for anyway, so the first real conversation starts in the
+right place. Set these up as your own intake questions:</p>
+<ol><li>Do you own the home? (Renters usually can't sign.)</li>
+<li>Roughly how old is the roof, and what is it made of?</li>
+<li>Which way does the main roof face, and is there heavy tree shade?</li>
+<li>Who is your electric utility, and roughly what is a typical monthly bill?</li>
+<li>Is there an HOA?</li>
+<li>Are you thinking about a battery, an EV charger or other new electrical load?</li></ol>
+<p>If the roof is near the end of its life, an approved answer can say so plainly: "Many homeowners replace an older roof
+before solar goes on. Our designer will look at it during the assessment." That's honest and it saves a wasted proposal.</p>
+<h2>Financing, incentives and savings: approved answers only</h2>
+<p>This is where solar sales get into trouble, with or without AI. Incentive rules change, utility rates change, and a caller's
+tax situation is their own. Write a small set of answers you're comfortable with on a recording, and let the assistant answer
+only from those. For example:</p>
+<ul><li><strong>Savings:</strong> "Savings depend on your roof, your usage and your utility's rates. Your designer will show you
+an estimate based on your actual bills."</li>
+<li><strong>Tax credits:</strong> "We can explain which incentives may apply, but we can't tell you whether you qualify. Please
+check with your tax adviser."</li>
+<li><strong>Financing:</strong> name the options you offer (cash, loan, lease, or whatever applies) and say the rep will go
+through terms in person.</li></ul>
+<p>A well-built AI receptionist answers from approved information and says so when it doesn't know. If someone asks "Will I pay
+nothing for electricity?", it should give your approved savings answer and offer a call back, not improvise a number. Read your
+transcripts in the first few weeks to make sure that's what it does. The same rules apply to people on your team; our guide on
+<a href="/blog/roof-financing-questions">answering financing questions</a> was written for roofers, but most of it carries
+over.</p>
+<h2>Booking the site assessment</h2>
+<p>The assessment is the step that turns an inquiry into a real opportunity. Have the assistant offer only the open slots in your
+designer's or rep's calendar, and ask the questions that make the visit worth the drive:</p>
+<ul><li>Will everyone who makes the decision be home? Proposals stall when one spouse wasn't there.</li>
+<li>Can we get into the attic and see the electrical panel?</li>
+<li>Can you have a recent utility bill ready?</li></ul>
+<p>If you do virtual consultations first, offer those as a separate appointment type. More on how calendar booking works in
+<a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
+<h2>Service calls on existing systems</h2>
+<p>Service is where an answering gap hurts reputations. Set rules by type:</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the assistant does</th></tr></thead><tbody>
+<tr><td>Monitoring shows zero, no other symptoms</td><td>Takes details and the system address, books or requests a service visit</td></tr>
+<tr><td>Inverter fault light</td><td>Gives your approved basic steps, then takes details for your service tech</td></tr>
+<tr><td>Burning smell, smoke, sparking, panel hanging after a storm</td><td>Gives your approved safety advice (stay clear, call 911 if there's fire), takes the address, puts the call through to your on-call phone</td></tr>
+<tr><td>Leak near a roof mount</td><td>Takes details and the address, and flags it to your team as urgent</td></tr>
+<tr><td>Not your customer, orphaned system</td><td>Answers whether you service other installers' systems, from your approved answer</td></tr></tbody></table>
+<p>For how urgent calls get routed, see <a href="/blog/ai-receptionist-emergencies-angry-callers">whether an AI receptionist can
+handle emergencies</a>.</p>
+<h2>Limits to know before you rely on one</h2>
+<ul><li>It can't check permit, utility interconnection or install status in your project software. "Where's my project?" becomes a
+message unless you give it a general timeline answer.</li>
+<li>It doesn't make follow-up calls. Long-cycle leads still need your team to call back after the proposal.</li>
+<li>It has no text messaging and no CRM connection. Leads arrive by email and export as a CSV file.</li>
+<li>It doesn't take payments, deposits, card details or credit applications.</li>
+<li>It works in English only.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website to draft answers you approve,
+answers website chat 24/7, and on the Business plan answers phone calls on a US or UK number while you keep your own. It books into
+Google Calendar using only free times, takes up to three calls at once as standard, puts urgent calls through to your on-call
+phone by your rules, and emails you every lead with the transcript. It introduces itself as your virtual assistant and says it's
+an AI if asked. Plans start {price_from} with {intro}% off the first month, no setup fee and no contract. If you're new to the
+idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it works across trades in
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a>.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist tell a homeowner how much solar will save them?",
+             "It shouldn't. It should give your approved answer, that savings depend on the roof, usage and utility rates, and pass the caller to your designer for an estimate based on real bills."),
+            ("Can it answer questions about solar tax credits?",
+             "Only from answers you've approved. A good setup explains what incentives may exist and tells the caller to check eligibility with their tax adviser, without promising anything."),
+            ("Can an AI receptionist book solar site assessments?",
+             "Yes. It can offer only the free times in your Google Calendar and ask your own questions, such as whether all decision makers will be home and whether the electrical panel is reachable."),
+            ("What happens when a customer reports a burning smell from their inverter?",
+             "It gives the safety advice you approved, takes the address and puts the call through to your on-call phone. If nobody answers, it alerts you and takes a message."),
+        ],
+    },
+
+    "ai-receptionist-for-water-damage-restoration": {
+        "date": NEW7, "topic": "homeservices",
+        "seo_title": "AI receptionist for water damage restoration calls",
+        "title": "AI receptionist for water damage restoration: intake, safety advice and on-call routing",
+        "description": "Water damage calls come at any hour. What an AI receptionist should ask, the safety advice it gives, how it reaches your on-call tech, and what it can't do.",
+        "related": ["blog/ai-receptionist-for-contractors", "blog/24-7-emergency-answering-plumbers-hvac-roofers",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/forward-calls-to-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for water damage restoration</strong> has a narrower job than one for a dentist or a
+salon. Nearly every call is someone standing on wet carpet, often in the middle of the night, and what they need is a person on the
+way. So the receptionist's real work is intake and routing: get the facts your on-call tech needs, give the caller the safety steps
+you've approved, and put the call through fast.</p>
+<h2>What a restoration phone line actually sounds like</h2>
+<p>You know the pattern. A supply line under the kitchen sink lets go while the family is at work. A water heater fails in a
+finished basement. A toilet overflows in a condo and the owner below calls first, with water coming through the light
+fixture. A hard freeze splits pipes across half the county in one night. A sewer line backs up into a
+basement bathroom on a Sunday morning.</p>
+<p>Mixed in with those are calls that aren't emergencies: an adjuster or property manager asking about a job in progress, a
+homeowner with an old stain who wants it checked for mold, a rep selling dehumidifiers. Whoever answers has to tell these apart in the first thirty seconds.</p>
+<h2>What to ask on a water damage call</h2>
+<p>Your on-call tech wants to know what kind of job this is before getting in the truck. Keep it short; the caller is stressed.
+In this order:</p>
+<ol><li><strong>Is the water still running?</strong> If yes, everything else waits until they've shut it off.</li>
+<li><strong>Where is it coming from?</strong> A supply line, an appliance, the water heater, the roof, groundwater, or a toilet or
+sewer backup. Sewage is a different job with different gear and different safety advice, so this answer matters most.</li>
+<li><strong>How long has it been wet?</strong> Water that sat through a weekend away raises the odds of
+contamination and mold.</li>
+<li><strong>Which rooms and floors, and roughly how much?</strong> One bathroom or the whole lower level. Is it in the ceiling,
+the walls, under hardwood?</li>
+<li><strong>The address, and who they are.</strong> Owner, tenant, landlord or property manager. A tenant usually can't approve
+the work, so take the owner's details too.</li>
+<li><strong>Insurance.</strong> Do they plan to claim, who is the insurer, and have they opened a claim yet? If there's a claim
+number, take it.</li>
+<li><strong>Anything that raises the risk.</strong> Water near outlets or the electrical panel, a sagging ceiling, someone elderly
+or very young in the home, nowhere else to stay.</li></ol>
+<p>A good dispatcher asks the same things. An AI receptionist asks them every time, at 3 a.m. too, and writes the answers down
+in the same order.</p>
+<h2>Safety advice to give before anyone arrives</h2>
+<p>This is the part you write and approve yourself. The receptionist should repeat only what you've signed off on, never improvise.
+A starting list most restoration owners would recognize:</p>
+<ul><li>Shut off the main water valve if it's safe to reach. Name the usual spots: near the water heater, where the line enters the
+basement, or in the crawlspace or garage.</li>
+<li>Stay out of rooms where water is near outlets, cords or the panel. Only switch off a breaker if it can be reached without
+standing in water.</li>
+<li>Keep away from any sagging ceiling.</li>
+<li>For a sewage backup, keep children and pets out, don't touch the water, and stop using sinks, showers and toilets.</li>
+<li>Take photos and video before anything is moved or thrown out. The insurer will ask for them.</li>
+<li>No household vacuums on standing water.</li></ul>
+<p>What it should never do: tell someone it's safe to stay in the home, guess whether insurance will pay, or say whether there's
+mold. Those belong to a person who has seen the house.</p>
+<h2>Putting calls straight through to on-call</h2>
+<p>For a restoration company, routing is the whole point. Set rules for who gets which calls and when:</p>
+<ul><li><strong>Active water, any hour:</strong> straight to the on-call phone once the key questions are answered.</li>
+<li><strong>Sewage, or anything with electrical risk:</strong> the same, with that stated up front so the tech hears it first.</li>
+<li><strong>Existing jobs, adjusters and property managers in office hours:</strong> to the project manager or the office.</li>
+<li><strong>Non-urgent calls after hours:</strong> a message for the morning.</li></ul>
+<p>With call screening, the tech hears who is calling and what happened, then presses 1 to take it. If nobody picks up, the
+receptionist takes a full message, alerts you, and tells the caller plainly that someone will call back, instead of promising an
+arrival time it has no way to keep. More on this in
+<a href="/blog/24-7-emergency-answering-plumbers-hvac-roofers">24/7 emergency call handling for trades</a> and
+<a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI receptionist handle emergencies?</a></p>
+<h2>Why booking matters less here</h2>
+<p>Most AI receptionist talk is about booking. In restoration, a burst pipe doesn't get a Tuesday 10 a.m.
+slot. It gets a tech tonight. For most of your calls, the calendar is beside the point. It still earns its keep on the calls that
+can wait: mold inspections, moisture checks on old stains, rebuild estimates once drying is done, and equipment pickups if you let
+customers choose a time.</p>
+<table class="cmp"><thead><tr><th>Call</th><th>What the receptionist does</th></tr></thead><tbody>
+<tr><td>Burst pipe, water still running</td><td>Shut-off advice, key questions, puts the call through to on-call</td></tr>
+<tr><td>Sewage backup</td><td>Sewage safety advice, key questions, puts it through marked as sewage</td></tr>
+<tr><td>Old stain, possible mold</td><td>Takes the details, books an inspection</td></tr>
+<tr><td>Adjuster or property manager about a job</td><td>Hands over in office hours, takes a message after</td></tr>
+<tr><td>Customer asking about drying equipment</td><td>Answers from your approved info or takes a message</td></tr>
+<tr><td>Equipment or marketing sales pitch</td><td>Takes a message, doesn't put it through</td></tr></tbody></table>
+<h2>What an AI receptionist can't do for a restoration company</h2>
+<ul><li>It doesn't dispatch. It has no idea where your trucks are or who is already on a job.</li>
+<li>It doesn't call anyone back. Callbacks, follow-ups and updates to the customer are on your team.</li>
+<li>It doesn't connect to your job software. Leads arrive by email and in an exportable dashboard.</li>
+<li>It can't judge coverage, price a job or take a deposit.</li>
+<li>A big freeze or storm can swamp any phone line. A caller who can't get through can leave a voicemail, but that night you'll want
+more people on call, not fewer.</li>
+<li>It works in English only.</li></ul>
+<p>If you work insurance programs with response-time rules, a person still has to return every call in time. The receptionist
+catches the call; it doesn't meet the commitment for you.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and other home service businesses</a>, and a water damage call looks a lot
+like the roof leak calls it was built around. On the Business plan it answers the calls you forward to it (missed, after hours, or
+all of them), takes up to three at once as standard, gives the safety advice you approve, takes the address and your own questions,
+and puts urgent calls through to your on-call phone with screening. It says it's an AI if asked. Plans start {price_from}, with {intro}% off your first month, no setup
+fee and no contract. New to the idea? Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, read
+the guide for <a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>, or see
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist handle water damage emergency calls?",
+             "Yes, for intake and routing. It asks where the water is coming from, how long it's been wet, which rooms and about insurance, gives the safety advice you approved and puts the call through to your on-call phone. It doesn't dispatch or replace your on-call tech."),
+            ("What should a restoration company ask on the first call?",
+             "Whether the water is still running, where it's coming from, how long it's been wet, which rooms are affected, the address, whether the caller owns the property, and the insurer and claim number if there is one."),
+            ("What happens if the on-call tech doesn't answer?",
+             "The receptionist takes a full message with the caller's details and the answers to your questions, alerts you, and tells the caller someone will call back rather than promising an arrival time."),
+            ("Can an AI receptionist tell callers whether insurance will cover the damage?",
+             "It shouldn't. It can take the insurer's name and claim number, but coverage is a question for the adjuster and your team."),
+        ],
+    },
+
+    "ai-receptionist-greeting-examples": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist greeting: examples that work",
+        "title": "AI receptionist greeting examples: what callers should hear in the first ten seconds",
+        "description": "Example AI receptionist greetings for roofers, plumbers, dentists and salons, what every greeting needs, what to leave out, and after-hours versions.",
+        "related": ["blog/will-callers-know-its-ai", "blog/after-hours-call-script",
+                    "compare/ai-receptionist-vs-phone-menu", "blog/us-call-recording-consent-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI receptionist greeting</strong> is the first thing a caller hears, and it decides whether they talk or
+hang up. In about ten seconds it has to tell them they reached the right business, that they're speaking with a virtual
+assistant, that the call is recorded, and that they can just say what they need. Below are example greetings you can adapt,
+the parts every one needs, what to cut, and the after-hours versions.</p>
+<h2>What a caller is thinking when the line picks up</h2>
+<p>Picture who's calling. A homeowner standing in the kitchen with a bucket under a drip. A property manager between two other
+calls. Someone who found you on a map listing, tapped the number, and isn't completely sure which company they rang. None of
+them want a speech. They want three answers fast: <strong>Is this the right place? Who am I talking to? Can I just say what's
+wrong?</strong></p>
+<p>Ten seconds at a normal speaking pace is roughly 25 words. That's your budget. Every word that doesn't answer one of those
+three questions is costing you callers who were already halfway to hanging up.</p>
+<h2>The four parts of a good AI receptionist greeting</h2>
+<ol><li><strong>Your business name, first.</strong> Say it in the opening breath. If you trade under a short name people use, use
+that one, not the legal name with "LLC" on the end.</li>
+<li><strong>That it's a virtual assistant.</strong> One short phrase: "I'm the virtual assistant." Callers take it far better
+when they're told up front than when they work it out halfway through. More on that in
+<a href="/blog/will-callers-know-its-ai">will callers know they're talking to an AI</a>.</li>
+<li><strong>A recording notice.</strong> "This call is recorded." Some US states need every party on a call to agree to
+recording, and UK rules expect you to say so too. Read <a href="/blog/us-call-recording-consent-ai-receptionist">call recording
+consent in the US</a> or the <a href="/blog/uk-ai-call-recording-gdpr-small-business">UK GDPR guide</a>, and check your own
+state.</li>
+<li><strong>An open question.</strong> "How can I help?" or "What's going on?" invites them to describe the problem in their own
+words, which is exactly what an AI receptionist is built to handle.</li></ol>
+<h2>Example greetings by type of business</h2>
+<p>Each one fits inside the ten-second budget. Swap in your own name and trade.</p>
+<ul><li><strong>Roofing company:</strong> "Thanks for calling Ridgeline Roofing, this is Sam, the virtual assistant. This call is
+recorded. Is this about a leak, a repair or a new roof?"</li>
+<li><strong>Plumber:</strong> "Hi, you've reached Northside Plumbing. I'm the virtual assistant, and this call is recorded. What's
+going on with your plumbing today?"</li>
+<li><strong>HVAC company:</strong> "Thanks for calling Comfort Air. I'm the virtual assistant and calls are recorded. Is your
+heating or cooling not working, or are you booking a service?"</li>
+<li><strong>Electrician:</strong> "Bright Line Electric, this is the virtual assistant. This call is recorded. How can I help?"</li>
+<li><strong>Dental practice:</strong> "Thank you for calling Maple Dental. I'm the practice's virtual assistant, and this call is
+recorded. Are you a current patient or new to us?"</li>
+<li><strong>Salon:</strong> "Hi, it's Studio Nine. I'm the virtual assistant, calls are recorded. Would you like to book, or do you
+have a question?"</li></ul>
+<p>Notice the roofing and HVAC versions end with a choice. When most of your calls fall into two or three kinds, offering them
+helps the caller start talking. Keep it to three options at most, said as a question, not a list of buttons.</p>
+<h2>What to leave out</h2>
+<table class="cmp"><thead><tr><th>Leave out</th><th>Why it costs you calls</th></tr></thead><tbody>
+<tr><td>"Press 1 for sales, press 2 for service"</td><td>It turns a conversation back into a phone menu. See
+<a href="/compare/ai-receptionist-vs-phone-menu">AI receptionist vs phone menu</a>.</td></tr>
+<tr><td>A fake human name with no disclosure</td><td>Callers notice within a few exchanges, and then they stop trusting
+everything else on the call.</td></tr>
+<tr><td>"Your call is important to us"</td><td>Everyone has heard it on hold. It sounds like a queue, even when there isn't
+one.</td></tr>
+<tr><td>Your slogan, years in business, awards</td><td>Nobody calling about a leak wants your history. Put it on the website.</td></tr>
+<tr><td>Hours and address read out</td><td>Only useful after hours, and even then only the hours.</td></tr>
+<tr><td>A promotion</td><td>A caller with a problem hears a sales pitch, not help.</td></tr></tbody></table>
+<h2>After-hours greeting examples</h2>
+<p>After hours the caller needs one extra fact: what happens now. Tell them, in one sentence, whether someone will call them
+tonight or in the morning.</p>
+<ul><li><strong>Roofing, evening:</strong> "Thanks for calling Ridgeline Roofing. The office is closed, but I'm the virtual
+assistant and I can help now. This call is recorded. If water is coming in, tell me and I'll reach our on-call team."</li>
+<li><strong>Plumber, overnight:</strong> "Northside Plumbing, this is the virtual assistant. We're closed until 7 a.m., and this
+call is recorded. If you have a burst pipe or no water, say so and I'll get it to the on-call plumber."</li>
+<li><strong>Dental, weekend:</strong> "Maple Dental's virtual assistant here. The practice is closed until Monday, and this call is
+recorded. I can book you in or take a message for the team."</li></ul>
+<p>Only promise an on-call response if someone really is on call. If nobody is, say when the team will call back, and keep to
+it. Our <a href="/blog/after-hours-call-script">after-hours call scripts</a> cover the rest of the conversation.</p>
+<h2>Test your greeting before callers hear it</h2>
+<ol><li>Call your own number from a cell phone, outside, with traffic noise. Can you catch the business name?</li>
+<li>Time it. If it runs past ten seconds, cut words, not the disclosure or the recording notice.</li>
+<li>Answer with something messy, like "yeah, my roof, uh, there's water", and check the reply makes sense.</li>
+<li>Ask "am I talking to a real person?" and make sure it answers honestly.</li>
+<li>Call again after hours and check the closed version plays.</li></ol>
+<h2>What a greeting can't fix</h2>
+<p>A good greeting gets the caller talking. It can't make up for thin information behind it. If the assistant can't answer
+"do you do metal roofs?" or "are you open Saturday?", a perfect opening only delays the disappointment. Some callers will still
+ask for a person straight away, whatever you say, so make sure that request goes somewhere. And a greeting in English won't help a
+caller who needs another language. For the basics of how the rest of the call works, see
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>How {brand} greets your callers</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It greets callers with your business
+name, introduces itself as your business's virtual assistant, and plays a short recording notice before the conversation. You
+choose its name, voice and tone. It never pretends to be a person, and says it's an AI if asked. Anyone who asks for a person is
+handed to your team or offered a call back. You set your office hours, and it uses them to tell callers when you're open and when
+your team will get back to them. Phone calls come with the Business plan; plans start {price_from}, and setting up and testing is
+free.</p>
+""",
+        "faq": [
+            ("What should an AI receptionist say when it answers?",
+             "Your business name, that the caller is speaking with a virtual assistant, that the call is recorded, and an open question like 'How can I help?'. Keep it to about ten seconds."),
+            ("Should an AI receptionist pretend to be a person?",
+             "No. Callers usually work it out within a few exchanges and then trust the call less. Saying it's a virtual assistant in the first sentence works better."),
+            ("Do I need a recording notice in the greeting?",
+             "If calls are recorded, it's the safe choice: some US states require every party's consent and UK rules expect you to tell callers. Check the rules where you operate."),
+            ("Should the after-hours greeting be different?",
+             "Yes. Add one sentence saying the office is closed and what happens next, such as an on-call team for emergencies or a call back in the morning."),
+        ],
+    },
+
+    "ai-receptionist-missed-after-hours-or-all-calls": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist after hours, missed calls or all calls?",
+        "title": "AI receptionist after hours, for missed calls, or for every call: which setup fits your business?",
+        "description": "Three ways to set up an AI receptionist: missed calls only, after hours only, or every call. Who each suits, how forwarding works, and when owners switch.",
+        "related": ["blog/forward-calls-to-ai-receptionist", "blog/after-hours-answering-options",
+                    "blog/stop-missing-calls-on-the-job", "compare/ai-receptionist-vs-voicemail"],
+        "body": """
+<p class="lead">Owners who look at an <strong>AI receptionist after hours</strong> are usually asking a bigger question: which calls
+should it take? There are three ways to set one up. It can answer only the calls you miss, only the calls that come in when
+you're closed, or every call before anyone on your team touches it. Each suits a different business and forwards differently. Here's how to pick.</p>
+<h2>The three setups in one sentence each</h2>
+<ul><li><strong>Missed calls only:</strong> your phone rings as it does today; if nobody picks up in a few rings, or the line is
+busy, the call goes to the AI instead of voicemail.</li>
+<li><strong>After hours only:</strong> your team answers during opening hours, and at closing time the calls switch over to the
+AI until you open again.</li>
+<li><strong>Every call:</strong> the AI answers first, deals with the routine questions and bookings, and puts the calls that need
+a person through to your team.</li></ul>
+<p>New to the idea? Read <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> first.</p>
+<h2>Missed calls only: for owners who answer their own phone</h2>
+<p>This is the setup for the roofer who is on a roof at 10am, the plumber under a sink, or the two-person crew where the owner's
+cell phone is the business line. You still answer when you can. The AI catches what would have gone to voicemail.</p>
+<p><strong>How the forwarding works:</strong> it's called conditional forwarding. On most cell phones you set "forward when not
+answered", "forward when busy" and "forward when unreachable" to the AI's number. You also choose how long your phone rings first, usually 15 to 25 seconds.</p>
+<p><strong>Pros:</strong> nothing changes for the customers who already reach you, you stay the first voice for repeat clients, and
+you can turn it on in five minutes. <strong>Cons:</strong> the caller hears your phone ring out before the AI picks up, and a few
+people hang up during those rings.</p>
+<p>A detail people miss: on most phones, a call you silence or decline counts as unanswered, so it forwards too. Put your phone on
+Do Not Disturb at night and missed-call forwarding quietly becomes night cover as well. Test it on your own phone before you rely
+on it.</p>
+<h2>AI receptionist after hours: for businesses with someone at the desk by day</h2>
+<p>This suits the company with an office manager from 8 to 5 who does a good job on the phone, but where evenings, weekends and
+holidays go to voicemail. The 9pm call about water coming through a bedroom ceiling, or the Saturday inspection request,
+gets a real answer instead of a beep.</p>
+<p><strong>How the forwarding works:</strong> this needs forwarding on a schedule. Office and internet phone systems usually have
+"business hours" or "time of day" rules: ring the office in hours, forward to the AI outside them. A plain cell phone usually has
+no schedule, so someone has to turn forwarding on at closing and off in the morning.
+If you only have a cell phone, the missed-calls setup plus Do Not Disturb often does the same job with less to remember.</p>
+<p><strong>Pros:</strong> your daytime process stays exactly as it is, and nights stop leaking leads. <strong>Cons:</strong> it does
+nothing for the busy Tuesday afternoon when your office manager is on one call and two more ring out. For that, add missed-call
+forwarding in the day as well. See our <a href="/blog/after-hours-call-script">after-hours call script</a>.</p>
+<h2>Every call: for offices where the phone never stops</h2>
+<p>This is for the business where answering the phone has become someone's whole job, or the owner is pulled off work twenty times a day
+for "do you do gutters?".</p>
+<p><strong>How the forwarding works:</strong> unconditional forwarding sends every call to the AI's number. Then you set rules for
+which calls come back to people: emergencies to the on-call phone, insurance adjusters to the office, everything else booked or
+taken as a message. Good systems let the team member hear who's calling first and decide whether to take it.</p>
+<p><strong>Pros:</strong> the same questions asked on every call, and your team only picks up the calls that need them. <strong>Cons:</strong> long-standing customers who are used to getting you straight away may not love it at
+first. And there is a limit on how many calls any phone setup takes at once, so check it before storm week.</p>
+<h2>The three setups side by side</h2>
+<table class="cmp"><thead><tr><th></th><th>Missed calls only</th><th>After hours only</th><th>Every call</th></tr></thead><tbody>
+<tr><td>Best for</td><td>Owner-operators and small crews</td><td>Businesses with a daytime receptionist</td><td>Busy offices and peak seasons</td></tr>
+<tr><td>Forwarding type</td><td>No answer, busy, unreachable</td><td>Time of day rules</td><td>Forward all calls</td></tr>
+<tr><td>Who answers first</td><td>You</td><td>Your team in hours, the AI after</td><td>The AI</td></tr>
+<tr><td>Main weakness</td><td>Callers wait through rings first</td><td>Daytime overflow still missed</td><td>Some regulars want you directly</td></tr>
+<tr><td>Effort to set up</td><td>Lowest</td><td>Needs a scheduled phone system</td><td>Needs clear rules for hand-over</td></tr></tbody></table>
+<p>The phone codes for each kind of forwarding, for iPhone, Android and office systems, are in
+<a href="/blog/forward-calls-to-ai-receptionist">how to forward business calls to an AI receptionist</a>.</p>
+<h2>How owners usually move between them</h2>
+<p>Few people pick the right setup on day one. Switching is a phone setting, not a new contract. The common path:</p>
+<ol><li><strong>Start with missed calls.</strong> Read every transcript for the first two weeks.</li>
+<li><strong>Fix the gaps.</strong> You'll find questions it couldn't answer, like whether you do metal roofs or how far out you'll
+drive. Add the answers.</li>
+<li><strong>Widen it if the calls are good.</strong> Owners who see it handle the routine calls well often move to every call in
+their busy season, then back to missed calls in the quiet months.</li></ol>
+<p>It goes the other way too: a company whose older customers keep asking for the owner may step back to after hours plus
+daytime overflow. The right setup is the one where the fewest calls
+end in voicemail and the fewest customers feel brushed off.</p>
+<h2>What none of these setups fixes</h2>
+<ul><li>An AI receptionist can't quote a roof from a phone call or judge a tricky insurance claim. It takes the details and gets
+the right person to call back.</li>
+<li>It won't call leads back for you. Someone on your team still has to return the call it booked.</li>
+<li>If your forwarding points urgent calls back to the same number that forwards to the AI, you get a loop. Use a separate on-call
+phone.</li></ul>
+<p>If you run a trade business, <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home
+services</a> covers the trade-specific calls in more detail.</p>
+<h2>How {brand} handles each setup</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a>. On the Business plan it has its own US or
+UK number; you keep yours and forward whichever calls you choose: missed, after hours, or all. Under Call forwarding you set who
+gets which calls and when, for example emergencies to an on-call phone at night and everything else to the office in the day. If
+nobody picks up, it takes a message, and you get an email for every lead and call message. It takes up to three calls at once as
+standard; a caller who can't get through can leave a voicemail. Plans start {price_from}, with {intro}% off the first month and no
+contract. Setting up and testing is free.</p>
+""",
+        "faq": [
+            ("Should an AI receptionist answer all my calls or only the ones I miss?",
+             "If you answer your own phone and like being the first voice, start with missed calls. If the phone interrupts your work all day, every call with clear hand-over rules usually works better."),
+            ("Can I use an AI receptionist only after hours?",
+             "Yes. Forward calls to it on a schedule from an office phone system, or turn forwarding on at closing time on a cell phone. Missed-call forwarding with Do Not Disturb at night often does the same job."),
+            ("Will customers still be able to reach me if the AI answers every call?",
+             "Yes. You set rules for which calls are put through to you or your team, such as emergencies, and anyone who asks for a person is handed over or offered a call back."),
+            ("Can I change the setup later?",
+             "Yes. Switching between missed calls, after hours and every call is a change to your phone's forwarding settings, so you can adjust it by season."),
+        ],
+    },
+
+    "ai-receptionist-name-voice-and-tone": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist voice: name, voice and tone that fit",
+        "title": "AI receptionist voice: choosing a name, voice and tone that sound like your business",
+        "description": "How to pick your AI receptionist's name, voice and tone: friendly or formal by trade, short phone replies, being open that it's AI, and testing with real people.",
+        "related": ["blog/will-callers-know-its-ai", "blog/how-to-answer-the-phone-roofing-company",
+                    "blog/set-up-ai-receptionist-checklist", "blog/what-homeowners-judge-on-first-call"],
+        "body": """
+<p class="lead">Your <strong>AI receptionist voice</strong> is the first thing a caller judges, before a single fact about your
+business reaches them. A homeowner with a wet ceiling decides in a few seconds whether this sounds like a company that will
+show up. The name, the voice and the tone you choose are small settings, but they shape every call. Here's how to pick them so
+the assistant sounds like your shop, not like a bank's phone line.</p>
+<h2>Why the AI receptionist voice matters more than the script</h2>
+<p>Most owners spend their setup time on answers: prices, service areas, hours. That work matters. But callers hear the voice
+first and the words second. A slow, formal voice reading a perfect answer about gutter guards still sounds like a recording. A
+clear, warm voice that asks "What's going on with the roof?" sounds like someone who wants the job.</p>
+<p>Think about who answers your phone today on a good day. Maybe it's your office manager, who's friendly, quick and knows when to
+stop talking. That's the target. If you haven't read the basics, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>Choosing a name</h2>
+<p>The name gets said in the greeting and maybe once more if the caller asks. It should be easy to hear on a bad cell signal and
+easy to say back.</p>
+<ul><li><strong>Keep it short.</strong> One or two syllables. "Sam" survives a truck cab on speakerphone; a long or unusual name
+gets misheard.</li>
+<li><strong>Don't borrow a real employee's name.</strong> If the assistant is "Lisa" and your office manager is also Lisa,
+customers will ask for "Lisa" and get confused about who promised what.</li>
+<li><strong>Pair it with a plain job title.</strong> "This is Sam, the virtual assistant for Hilltop Roofing" tells the caller
+exactly what they've reached.</li></ul>
+<h2>Choosing the voice</h2>
+<p>Pick the voice by ear, not from a description in a menu. Play each option the way your callers will hear it: on a cheap phone,
+on speaker, with a dishwasher running. You want three things.</p>
+<ol><li><strong>Clarity over character.</strong> A voice that's easy to follow beats one with personality you have to strain to
+hear.</li>
+<li><strong>A steady, unhurried pace.</strong> Callers are often writing down a time or spelling an address. Rushed voices cause
+repeats.</li>
+<li><strong>A fit with your callers.</strong> A retiree calling about a leaking skylight and a property manager calling about a
+flat roof both need to feel they've reached a capable business. Middle-of-the-road usually serves both.</li></ol>
+<h2>Friendly or formal: tone by trade</h2>
+<p>Tone is how the assistant talks: word choice, how casual it is, how much it says. Match it to how your best person on the
+phone already sounds. A rough guide:</p>
+<table class="cmp"><thead><tr><th>Business</th><th>Tone that usually fits</th><th>Sounds like</th></tr></thead><tbody>
+<tr><td>Residential roofing</td><td>Friendly, calm, direct</td><td>"Sorry to hear that. Is water coming in right now?"</td></tr>
+<tr><td>Commercial roofing</td><td>Brisk, professional</td><td>"Which property is it, and is there a work order number?"</td></tr>
+<tr><td>Plumbing and HVAC</td><td>Warm, practical</td><td>"Got it, no heat. Is anyone in the house elderly or very young?"</td></tr>
+<tr><td>Electrical</td><td>Calm, careful</td><td>"If you smell burning, switch off at the panel if it's safe to."</td></tr>
+<tr><td>Dental practice</td><td>Gentle, reassuring</td><td>"We can help with that. Are you in pain at the moment?"</td></tr>
+<tr><td>Salon or barbershop</td><td>Relaxed, upbeat</td><td>"Lovely. Which day works best for you?"</td></tr></tbody></table>
+<p>One rule cuts across every trade: when the caller is stressed, calm beats cheerful. "Awesome!" in reply to "my ceiling is
+coming down" loses the job. Approve the safety advice
+it gives in emergencies yourself, word for word.</p>
+<h2>Keep replies short on the phone</h2>
+<p>Website chat can show a paragraph. A phone call can't. People forget the first half of a long spoken sentence by the time the
+second half arrives, and they can't scroll back. Set your answers up so the assistant says one thing, then asks one question.</p>
+<ul><li><strong>Too long:</strong> "We offer full replacements, repairs, inspections, gutter work and storm restoration across the
+county, and we work with most insurance companies. What can we help with?"</li>
+<li><strong>Better:</strong> "Happy to help. Is this a repair, or are you thinking about a new roof?"</li></ul>
+<p>Go through your approved answers and cut each one to two sentences. If an answer needs a list, like what's included in an
+inspection, give the short version and offer to have the team send the detail. The same habits apply to people:
+<a href="/blog/how-to-answer-the-phone-roofing-company">how to answer the phone at a roofing company</a> covers them.</p>
+<h2>Be honest that it's an assistant</h2>
+<p>A natural voice is not the same as pretending to be human. Callers who find out later that "Sarah" was software feel tricked,
+and that sticks to your name. Callers told up front mostly don't mind, as long as they get help quickly and can reach a person
+when they need one.</p>
+<p>So the greeting should say "virtual assistant", and if anyone asks "Am I talking to a real person?" the answer is a plain yes,
+it's an AI, followed by an offer to pass them to the team. More on how callers react: <a href="/blog/will-callers-know-its-ai">will
+callers know they're talking to an AI?</a></p>
+<h2>Test with real people before you go live</h2>
+<p>You're the worst judge of your own assistant, because you know what it's supposed to say. Before you forward a single real
+call, get five people to ring it.</p>
+<ol><li>Pick people who don't know the setup: a relative, a neighbor, a crew lead, a past customer who likes you.</li>
+<li>Give each one a real situation: a leak at night, a price question, a request for "the owner".</li>
+<li>Ask them afterwards: Did you know what you'd reached? Did anything sound off? Was anything said twice? Would you call
+back?</li>
+<li>Read the transcripts, not just their opinions. Look for where they interrupted or repeated themselves. That's where a reply
+ran too long or a word got misheard.</li>
+<li>Change one setting at a time and test again.</li></ol>
+<h2>Common mistakes</h2>
+<ul><li><strong>Choosing a voice on laptop speakers</strong> and never hearing it on a phone.</li>
+<li><strong>Too much cheer.</strong> Exclamation-heavy tone sounds wrong on an emergency call.</li>
+<li><strong>Corporate wording</strong> a small crew would never use: "valued customer", "your call is important to us".</li>
+<li><strong>Long answers copied straight from the website</strong> without cutting them for speech.</li>
+<li><strong>Hiding that it's AI</strong>, which works until the first caller asks.</li>
+<li><strong>Setting it once and forgetting it.</strong> Read a week of calls and adjust, especially before your busy
+season.</li></ul>
+<h2>Setting name, voice and tone in {brand}</h2>
+<p>In {brand}, an <a href="/">AI receptionist</a> for roofers and other home service businesses, you choose the assistant's name,
+voice and tone yourself. It always introduces itself as your business's virtual assistant, never claims to be a person, and says
+it's an AI if asked. Phone callers hear a short recording notice. Live phone calls are on the Business plan, spoken replies in
+website chat are on Pro, and plans start {price_from}. Setting up and testing costs nothing, so you can run the five-caller test
+above before forwarding any real calls. It speaks English only, so if many of your callers prefer another language, it isn't the
+right fit for those calls. The setup order is in the <a href="/blog/set-up-ai-receptionist-checklist">AI receptionist setup
+checklist</a>.</p>
+""",
+        "faq": [
+            ("Should my AI receptionist have a human name?",
+             "It can, as long as the greeting also says it's a virtual assistant. Pick a short name that's easy to hear on the phone and doesn't match anyone on your team."),
+            ("What tone should an AI receptionist use?",
+             "Match how your best person on the phone already sounds: friendly and calm for homeowners, brisker for commercial clients. On urgent calls, calm always beats cheerful."),
+            ("Do I have to tell callers it's an AI?",
+             "You should. Callers who are told up front rarely mind, while callers who find out later feel misled. {brand} introduces itself as your virtual assistant and says it's an AI if asked."),
+            ("How do I test my AI receptionist's voice?",
+             "Have five people who don't know the setup call it with real situations, then read the transcripts for spots where they repeated themselves or interrupted. Change one thing at a time and test again."),
+        ],
+    },
+
+    "ai-receptionist-phone-and-website-chat": {
+        "date": NEW7, "topic": "leads",
+        "seo_title": "AI receptionist for website and phone: how it works",
+        "title": "AI receptionist for website and phone: why one assistant should answer both",
+        "description": "Why one AI assistant answering your phone and your website chat gives the same answers everywhere, catches late-night typers and puts every lead in one inbox.",
+        "related": ["blog/add-chat-to-your-website", "blog/does-my-website-need-a-chatbot",
+                    "blog/ai-lead-capture", "compare/ai-chatbot-vs-live-chat"],
+        "body": """
+<p class="lead">An <strong>AI receptionist for website and phone</strong> is one assistant that answers your calls and the chat box
+on your website, from the same set of approved answers, and drops every lead into the same inbox. For a home service business that
+matters more than it sounds. Your customers don't pick a channel the way you'd expect, and when the phone and the website tell them
+different things, you lose the job before anyone on your team knows it existed.</p>
+<h2>How the phone and the website drift apart</h2>
+<p>Most small businesses build their front door in pieces. The office manager answers the phone and knows this month's rules. The
+website was written two years ago by someone who has since moved on. The contact form emails an inbox that gets checked when
+somebody remembers.</p>
+<p>So the website still says "free estimates on all work", while the office has started charging a trip fee for small repairs. The
+caller hears one thing, the form-filler believes another, and the argument happens on the driveway. Or the service area changed:
+the phone turns away a town the website still lists. None of this is anyone's fault. It's what happens when two channels are
+kept up by two different people, or by nobody.</p>
+<p>When a single assistant answers both, there's one list of answers to keep right. Change the trip fee once and the caller at
+7 a.m. and the visitor at 11 p.m. hear the same thing.</p>
+<h2>Who types instead of calling</h2>
+<p>Owners who grew up on the phone tend to underestimate how many people would rather type. A few you'll recognize:</p>
+<ul><li><strong>The 11 p.m. browser.</strong> Kids are in bed, the stain on the bedroom ceiling finally got noticed, and they're
+comparing three contractors in three tabs. They won't ring a business at that hour. They will type a question.</li>
+<li><strong>The person at work.</strong> Sitting in an open office or on a break room bench, they can't talk about their gutters
+out loud, but they can type for two minutes.</li>
+<li><strong>The landlord or property manager</strong> who wants the address and access details written down, not read out.</li>
+<li><strong>The phone-shy.</strong> Some people simply don't like calls, and some find them hard to hear.</li></ul>
+<p>And who calls: the homeowner with water coming through a light fitting, the older customer who wants a voice, the person
+driving between jobs, anyone who has decided and wants it booked now. You need both doors open, and you need them to behave like
+the same business.</p>
+<h2>How chat and phone differ in practice</h2>
+<table class="cmp"><thead><tr><th></th><th>Website chat</th><th>Phone call</th></tr></thead><tbody>
+<tr><td>Typical timing</td><td>Evenings, lunch breaks, weekends</td><td>Business hours, plus real emergencies at night</td></tr>
+<tr><td>How people start</td><td>A short question: "do you do flat roofs?"</td><td>A story: what happened, when, how bad</td></tr>
+<tr><td>Contact details</td><td>Typed, so usually spelled right</td><td>Spoken, so names and emails need reading back</td></tr>
+<tr><td>Urgency</td><td>Mostly research and quotes</td><td>Where most emergencies arrive</td></tr>
+<tr><td>Drop-off</td><td>A tab gets closed mid-chat</td><td>A caller hangs up if they wait or get a menu</td></tr>
+<tr><td>Best ask</td><td>A phone number early, before they wander off</td><td>The address and what's going on, then book or route</td></tr></tbody></table>
+<p>The practical lesson: on chat, ask for a name and number early, because a visitor who leaves after the third question has given
+you nothing. On the phone, let the caller tell the story first, then take the details. A good setup asks for the same intake
+details on both, just in a different order.</p>
+<h2>What an AI receptionist for website and phone should do on each side</h2>
+<ul><li><strong>Same approved answers.</strong> Hours, service area, what you do and don't do, how estimates work. One source, both
+channels.</li>
+<li><strong>Same questions.</strong> If you need to know whether it's a repair or a replacement and how old the roof is, both
+channels should ask.</li>
+<li><strong>Same calendar.</strong> A chat visitor at midnight and a caller at 9 a.m. should be offered only the free slots, so
+nobody gets double-booked.</li>
+<li><strong>Urgent calls go to a person.</strong> On the phone, an active leak or no-heat call should reach your on-call phone, with
+a message taken if nobody answers.</li>
+<li><strong>"I'd rather talk to someone" always works.</strong> On either channel, a person who asks for a human gets handed over
+or a call back.</li></ul>
+<p>If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, then come back.</p>
+<h2>One lead inbox instead of four</h2>
+<p>Ask an office manager where Tuesday's leads are and you'll often hear: some on voicemail, some in the form inbox, one on a sticky
+note, one in the owner's texts. Every place is somewhere a lead can sit unanswered. When the phone and the chat feed the same
+dashboard, Monday morning starts with one list: who got in touch, what they wanted, a transcript and, for calls, the recording.
+That makes it easier to call people back fast, which is most of the battle (see
+<a href="/blog/how-fast-to-respond-to-leads">how fast to reply to a new lead</a>).</p>
+<p>One honest wrinkle: if someone chats at 11 p.m. and then rings at 8 a.m., expect two separate conversations in the list. You'll
+match them up by name and number, the same way you would today.</p>
+<h2>The limits worth knowing</h2>
+<ul><li>It won't call or text anyone back. Following up is still your team's job.</li>
+<li>It answers in English only.</li>
+<li>It can't take card payments over chat or phone.</li>
+<li>It only knows what you've approved. If your website is vague about pricing, the answers will be too, and it will offer a call
+back rather than guess.</li>
+<li>Complaints, warranty disputes and anything that needs judgement belong with a person. Set it up to hand those over.</li></ul>
+<h2>Setting it up without doing the work twice</h2>
+<ol><li>Fix the obvious mistakes on your website first: hours, service area, what estimates cost. The assistant learns from it.</li>
+<li>Write down your intake questions once and use them for both channels.</li>
+<li>Add the chat to your site. It's usually one line of code (see <a href="/blog/add-chat-to-your-website">adding chat to your
+website</a>).</li>
+<li>Forward the calls you want covered: missed, after-hours or all of them. Here's
+<a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</li>
+<li>Test like a customer: chat from your phone at night, then call your own number and ask the same question.</li></ol>
+<p>If you're replacing a contact form, it's worth reading <a href="/compare/ai-receptionist-vs-contact-form">chat assistant vs
+contact form</a> first.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for home service businesses</a> that answers website chat and, on the Business plan,
+live phone calls on its own US or UK number, from the same approved answers. It reads your website, drafts answers for you to
+approve, books into Google Calendar and emails you every lead. The Starter plan is chat on its own if you want to begin there.
+Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. For trade-specific examples, see
+<a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a>.</p>
+""",
+        "faq": [
+            ("Can one AI receptionist answer both my phone and my website chat?",
+             "Yes. The better products answer both from the same approved information, so callers and chat visitors get the same answers and every lead lands in one place."),
+            ("Do I need both phone and chat, or can I start with one?",
+             "You can start with either. Many businesses start with website chat because it's quick to add, then forward phone calls once they trust the answers."),
+            ("Will it know that a chat visitor and a caller are the same person?",
+             "Usually not. If someone chats at night and calls the next morning, expect two conversations in your dashboard that you match up by name and number."),
+            ("What's different about how people use chat compared with calling?",
+             "Chat visitors tend to ask short questions in the evening and leave quickly, so it helps to ask for a number early. Callers tell a longer story and bring most of the emergencies."),
+        ],
+    },
+
+    "ai-receptionist-roi-small-business": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist ROI: a break-even test for small business",
+        "title": "AI receptionist ROI: will it pay for itself? A break-even test from your own call log",
+        "description": "Work out AI receptionist ROI from your own call log: missed calls, close rate and profit per job, a made-up worked example, the soft returns, and when it won't pay.",
+        "related": ["blog/ai-receptionist-cost", "blog/how-much-does-a-missed-call-cost-trades",
+                    "compare/ai-receptionist-vs-hiring-a-receptionist", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead"><strong>AI receptionist ROI</strong> comes down to one question: will it win enough extra jobs each month to cover
+what it costs? You don't need an industry average to answer that. You need four numbers you already have: your call log, how many
+of those calls you miss, how often a real caller books, and what you keep from a typical job. Here's the math, with a made-up
+example, and the cases where it won't pay.</p>
+<h2>The four numbers you need</h2>
+<ol><li><strong>Inbound calls for the last four weeks.</strong> Your phone carrier's portal, your VoIP app or your cell's call
+history will show them.</li>
+<li><strong>How many you didn't answer.</strong> Count calls that rang out, went to voicemail, or came in after you closed.</li>
+<li><strong>Your booking rate.</strong> Of the new-customer calls you do answer, how many end in a booked job or visit? If you
+don't track it, go through last month's calendar and match bookings to calls. A rough number is fine.</li>
+<li><strong>Gross profit per job.</strong> Not the ticket price. Take the average invoice and subtract parts, materials and the
+tech's labor. That's what an extra job actually puts in your pocket.</li></ol>
+<p>If you've never added up your missed calls, read <a href="/blog/how-much-does-a-missed-call-cost-trades">what one missed call costs
+a trades business</a> first. It covers the counting in more detail.</p>
+<h2>Clean the missed calls before you count them</h2>
+<p>A raw missed-call number flatters any answering tool. Strip it down before you do the math:</p>
+<ul><li><strong>Spam, robocalls and sales pitches.</strong> These are a big share of any small business line.</li>
+<li><strong>Repeat dials.</strong> The same number calling three times in ten minutes is one person, not three leads.</li>
+<li><strong>Existing customers.</strong> Someone checking what time the tech arrives is a service call, not new revenue.</li>
+<li><strong>Calls you got back.</strong> If a caller left a voicemail and you returned it and booked the job, that job wasn't lost.
+Only count the callers who went nowhere.</li></ul>
+<p>What's left is the honest number: new customers who called, didn't reach anyone, and didn't end up booking with you. That's the
+pool an AI receptionist can actually work on.</p>
+<h2>The AI receptionist ROI formula</h2>
+<p>Missed new-customer calls that went nowhere, times the booking rate you expect when they're answered, times gross profit per job.
+That's your monthly return. Divide the monthly cost by gross profit per job and you get the break-even: the number of extra jobs a
+month it has to win to pay for itself.</p>
+<p>Be careful with the booking rate. Don't plug in your own best number. An AI receptionist answers from the
+information you approve and books open slots, but some callers will want you, and some jobs need a price only you can give. Use a lower rate than your own, and then
+test a pessimistic one too.</p>
+<h2>A worked example with made-up numbers</h2>
+<p>This is an invented garage door repair company with two techs and the owner running calls from the truck. None of these figures
+come from a real business; swap in your own.</p>
+<ul><li>Four weeks of calls: 420. Not answered: 96.</li>
+<li>Remove 30 spam and sales calls, 14 repeat dials and 12 existing customers: 40 missed new-customer calls.</li>
+<li>Of those, 12 left a voicemail the owner returned, and 5 booked. Take all 12 out: 28 callers went nowhere.</li>
+<li>The owner books about 45% of new callers he answers himself. Gross profit on an average job: about $200.</li>
+<li>Assume the receptionist costs $300 a month all in (a made-up figure; use the real price of the product you're looking at).</li></ul>
+<table class="cmp"><thead><tr><th></th><th>Pessimistic</th><th>Middle</th><th>Optimistic</th></tr></thead><tbody>
+<tr><td>Missed callers who went nowhere</td><td>28</td><td>28</td><td>28</td></tr>
+<tr><td>Booking rate when answered</td><td>15%</td><td>30%</td><td>45%</td></tr>
+<tr><td>Extra jobs a month</td><td>4</td><td>8</td><td>13</td></tr>
+<tr><td>Extra gross profit a month</td><td>$800</td><td>$1,600</td><td>$2,600</td></tr>
+<tr><td>After a $300 monthly cost</td><td>$500</td><td>$1,300</td><td>$2,300</td></tr></tbody></table>
+<p>Break-even here is $300 divided by $200: one and a half jobs a month. Even the pessimistic column clears it. If your break-even is two jobs and you lose twenty real callers a month, the answer is clear. If your break-even is six jobs
+and you lose eight callers a month, it's a coin toss, and the soft returns below decide it.</p>
+<p>One more cost to count: your time. Plan a few hours to set it up and test it, and about twenty minutes a week for the first month
+reading transcripts and fixing answers. After that, update it when prices or hours change.</p>
+<h2>The soft returns that don't show in the formula</h2>
+<ul><li><strong>You stop leaving the job to answer.</strong> No more climbing down a ladder or stepping out of a customer's
+kitchen for a call that turns out to be a robocall.</li>
+<li><strong>Evenings and weekends back.</strong> If you forward after-hours calls, you stop picking up at dinner just in case.</li>
+<li><strong>Fewer callbacks.</strong> Instead of a voicemail saying "call me back", you get a name, number, address and what the job
+is, or a booked slot.</li>
+<li><strong>A record of every call.</strong> Reading transcripts shows you what people actually ask.</li>
+</ul>
+<p>Use these to break a tie, not to rescue a deal the numbers say is bad.</p>
+<h2>When it doesn't pay</h2>
+<ul><li><strong>You already answer almost everything.</strong> A full-time office person who picks up nearly every call in hours,
+and little demand after hours, leaves very little to recover.</li>
+<li><strong>Your volume is low.</strong> A handful of new-customer calls a week, mostly from repeat clients who'll wait for you,
+won't cover even a small monthly bill.</li>
+<li><strong>You're booked solid for weeks.</strong> Extra leads only matter if you have room to do the work, though some owners use
+the extra demand to be pickier about jobs.</li>
+<li><strong>Your callers need what it can't do.</strong> If many speak a language other than English, want to pay by card on the
+call, or expect a text, an AI receptionist won't cover them. It also won't make follow-up calls on open estimates.</li>
+<li><strong>Your profit per job is thin.</strong> If most calls are price shoppers for small jobs, break-even can be more jobs than
+you'll ever recover.</li></ul>
+<p>If you're weighing it against a person, compare it with <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">hiring a
+receptionist</a>, and read the <a href="/blog/ai-receptionist-pros-and-cons">pros and cons</a> before you decide. New to the idea?
+Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, and see how it works for
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service companies</a>.</p>
+<h2>Test it with your own calls, not a forecast</h2>
+<p>The math gives you a reason to try it. The first month tells you if it's true. {brand} is an
+<a href="/">AI receptionist for small businesses</a> that answers website chat and, on the Business plan, phone calls. You keep your
+number and forward only the calls you'd miss or the ones after hours, so you can keep answering yourself and see exactly what it
+picks up. It takes up to three calls at once, books into Google Calendar using only free times, and emails you every new lead. The
+dashboard shows conversations, leads and calls answered, with transcripts and recordings, so you can mark which ones turned into
+jobs and redo the table above with real numbers.</p>
+<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free, and
+there's a 14-day money-back guarantee. Details are in <a href="/blog/ai-receptionist-cost">how AI receptionists are priced</a>.</p>
+""",
+        "faq": [
+            ("How do I calculate AI receptionist ROI?",
+             "Take the new-customer calls you missed that never booked, multiply by the booking rate you expect when they're answered, then by gross profit per job. Compare that with the monthly cost; break-even is the cost divided by profit per job."),
+            ("What booking rate should I assume for calls an AI answers?",
+             "Use a lower rate than your own on the phone, and test a pessimistic one too. If it still breaks even at the low rate, the decision is easy."),
+            ("When is an AI receptionist not worth it?",
+             "When you already answer nearly every call, when call volume is low, when you have no room for more work, or when callers need things it can't do, such as other languages, card payments or texts."),
+            ("How long before I know if it's paying off?",
+             "Usually a month of real calls is enough. Mark which captured leads booked and what they were worth, then redo the math with real numbers instead of estimates."),
+        ],
+    },
+
+    "ai-receptionist-vs-family-member-answering": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist vs family member answering the phone",
+        "title": "AI receptionist vs family member answering the phone: who should take which calls?",
+        "description": "Your spouse or relative answers the business phone. What they do better than any software, what it quietly costs them, and how to split the calls with an AI.",
+        "related": ["compare/ai-receptionist-vs-hiring-a-receptionist", "blog/roofing-owner-time-bottleneck",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/forward-calls-to-ai-receptionist"],
+        "body": """
+<p class="lead">In a lot of small businesses the "office" is a spouse's cell phone, a parent who picks up from the kitchen, or
+a son working the summer. Weighing an <strong>AI receptionist vs family member answering the phone</strong> isn't a choice
+between software and someone you love. It's a question of which calls deserve your family's time, and which ones are using it
+up for nothing. This is an honest look at both, for owners who have watched their partner take a leak call at the dinner
+table.</p>
+<h2>What a family member on the phone does well</h2>
+<p>Start with what you'd lose, because it's real.</p>
+<ul><li><strong>They know the business.</strong> Which crew is in which town today, that the Hendersons are on their third job
+with you, that you stopped doing siding last spring.</li>
+<li><strong>They make judgment calls.</strong> Calming a customer whose job got pushed by rain, squeezing in a regular, telling
+someone "he'll swing by after lunch" because they know he will.</li>
+<li><strong>Warmth.</strong> In a small town, callers may know her by name. Long-time customers like hearing a voice they
+recognize.</li>
+<li><strong>They care.</strong> A family member won't let a good job slip because a shift ended.</li>
+<li><strong>They're cheap or free.</strong> Often unpaid, or paid a lot less than a hire.</li></ul>
+<p>None of that should be thrown away. The goal is to point that knowledge at the calls that need it.</p>
+<h2>The costs nobody writes down</h2>
+<ul><li><strong>Their time.</strong> An example with made-up numbers: ten calls a day at four minutes each, plus a few minutes
+each time to get back to what they were doing, is close to an hour a day. Much of it is "do you work in my area?" and "are you
+open Saturday?"</li>
+<li><strong>The other job gets interrupted.</strong> The person answering often also does the books, the invoicing and the
+material orders, or has a job and kids of their own. A call in the middle of payroll costs more than four minutes.</li>
+<li><strong>Nights and weekends never end.</strong> The phone comes on vacation, to the kids' games, to the hospital waiting
+room. Burnout is slow. It shows up as a short temper on a Sunday call, or a Sunday call that doesn't get answered.</li>
+<li><strong>Two people, two answers.</strong> You tell one caller inspections are free; she tells the next one there's a fee
+now. A guessed price on the phone becomes the price the customer remembers.</li>
+<li><strong>No record.</strong> Sticky notes, texts to your phone, "someone called about gutters, the number's somewhere in my
+recents." Leads disappear with the call log.</li>
+<li><strong>It doesn't grow.</strong> Add a second crew and the calls grow. She doesn't. The second call rings while she's on the
+first.</li>
+<li><strong>Background noise.</strong> Kids, a dog, the TV. Some callers don't mind. Others decide you're not a real
+business.</li></ul>
+<h2>AI receptionist vs family member answering the phone, side by side</h2>
+<table class="cmp"><thead><tr><th></th><th>Family member</th><th>AI receptionist</th></tr></thead><tbody>
+<tr><td>Knows your customers</td><td>Yes, often by name</td><td>Only what you've written down</td></tr>
+<tr><td>Unusual or touchy calls</td><td>Can use judgment</td><td>Hands over or arranges a call back</td></tr>
+<tr><td>Nights and weekends</td><td>At a cost to family life</td><td>Answers 24/7</td></tr>
+<tr><td>Two or three calls at once</td><td>One at a time</td><td>Up to three phone calls at once</td></tr>
+<tr><td>Same answer every time</td><td>Depends on the day</td><td>Answers only from approved information</td></tr>
+<tr><td>Record of each call</td><td>Whatever got written down</td><td>Transcript, recording and an email per lead</td></tr>
+<tr><td>Sick days and vacations</td><td>The phone goes with them, or to voicemail</td><td>No change</td></tr></tbody></table>
+<p>If you're weighing a paid hire instead, see <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs
+hiring a receptionist</a>. For a plain explanation of the software side, read
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>Which calls to keep in the family, and which to hand off</h2>
+<p><strong>Good calls to hand off:</strong></p>
+<ul><li>Routine questions: service area, what you do and don't do, hours, how inspections or estimates work.</li>
+<li>New inquiries: taking the name, number, address and what the job is.</li>
+<li>Booking estimate or inspection slots into your calendar.</li>
+<li>Calls after hours and on weekends.</li>
+<li>The second call while she's on the first.</li>
+<li>Sales calls and vendors, which get taken as a message instead of interrupting anyone.</li></ul>
+<p><strong>Calls that still need family:</strong></p>
+<ul><li>An existing customer with a problem on a job in progress.</li>
+<li>Complaints, and anything about a bill in dispute.</li>
+<li>Pricing a specific job, and changes that mean juggling crews.</li>
+<li>Anyone who asks for her by name.</li></ul>
+<h2>How to set it up so both work</h2>
+<ol><li><strong>Log one week of calls.</strong> Whoever answers jots down the time, what the caller wanted, and whether a written
+answer sheet could have handled it. You'll see the split quickly.</li>
+<li><strong>Get what's in her head onto paper.</strong> Service area, what you don't do, how estimates work, what to say when
+someone asks about price. An AI receptionist answers only from what you approve, so this is the real work. It also means the
+business no longer depends on one person's memory. The <a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a>
+walks through it.</li>
+<li><strong>Pick which calls forward.</strong> You keep your number. Many family businesses start with after-hours and missed
+calls only. See <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</li>
+<li><strong>Set rules for who gets what.</strong> In the daytime, calls can be put through to her phone with screening: she hears
+who's calling and presses 1 to take it, or lets it go and a message is taken. At night, emergencies go to the on-call phone and
+everything else becomes a message or a booking.</li>
+<li><strong>Read the transcripts together for two weeks.</strong> Where the answer was thin, fix the wording. She'll spot gaps
+you won't.</li></ol>
+<h2>What an AI receptionist can't do here</h2>
+<ul><li>It doesn't know anything you haven't written down. It won't remember that Mr. Ortiz prefers mornings unless you tell it.</li>
+<li>It doesn't make return calls, and it can't text anyone back. Following up is still your family's job, or yours.</li>
+<li>Some regulars will only want her. It hands them over or arranges a call back, and it never pretends to be her or any
+person.</li>
+<li>It answers in English only.</li>
+<li>On a true emergency it can give safety advice you've approved and put the call through, but somebody still has to answer
+the on-call phone. More in <a href="/blog/ai-receptionist-emergencies-angry-callers">emergencies and angry callers</a>.</li></ul>
+<p>And if your family member enjoys the calls and the volume is manageable, you may only need nights and overflow covered.
+That's a perfectly good answer.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for small businesses</a>, built first for roofing companies and used by other
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It answers website chat on every
+plan and live phone calls on the Business plan, introduces itself as your business's virtual assistant, and hands anything that
+needs a person to your team. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.
+Setting up and testing is free, so you and your family member can call it yourselves before a single customer does.</p>
+""",
+        "faq": [
+            ("Is an AI receptionist better than having my spouse answer the phone?",
+             "Not for everything. A spouse knows your customers and can make judgment calls; an AI receptionist is better at nights, weekends, a second call at the same time and giving the same approved answer every time. Most family businesses do best splitting the calls."),
+            ("Can the AI put calls through to my spouse or relative?",
+             "Yes. Call forwarding rules let you choose who gets which calls and when, and with call screening they hear who's calling and press 1 to take it. If nobody picks up, it takes a message."),
+            ("Will long-time customers be put off by an AI?",
+             "Some regulars will want the person they know. If a caller asks for a person, the AI hands them to your team or arranges a call back, and it never pretends to be a family member."),
+            ("What should we do before switching?",
+             "Keep a simple log of every call for a week and write down the answers your family member gives from memory. That shows which calls the AI can take, and the written answers become what it answers from."),
+        ],
+    },
+
+    "ai-receptionist-vs-forwarding-calls-to-your-cell": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist vs call forwarding to cell, compared",
+        "title": "AI receptionist vs forwarding business calls to your cell: what each really costs you",
+        "description": "Forwarding the business line to your cell is free, but you pay in other ways. An honest look at an AI receptionist instead, and a setup that uses both.",
+        "related": ["blog/stop-missing-calls-on-the-job", "blog/forward-calls-to-ai-receptionist",
+                    "compare/ai-receptionist-vs-voicemail", "blog/ai-receptionist-emergencies-angry-callers"],
+        "body": """
+<p class="lead">Most owner-operators start the same way: the business line forwards to their cell, and they answer when they
+can. It costs nothing and customers get the owner. This is an honest look at <strong>AI receptionist vs call forwarding to
+cell</strong>: what forwarding quietly costs you, what an AI receptionist does better and worse, and a combined setup where the AI
+answers first and the calls that matter still ring your phone.</p>
+<h2>Why forwarding to your cell works at first</h2>
+<p>When you're running two crews and doing your own estimates, forwarding makes sense. You know the work better than anyone, you
+can quote on the spot, and a homeowner who reaches the owner feels taken care of.
+For a business taking a handful of calls a week, it can be the right answer for a long time.</p>
+<p>The trouble starts when the calls grow and you don't. Your phone becomes the only door into the business, and you can't hold it
+open all day.</p>
+<h2>What forwarding to your cell actually costs you</h2>
+<ul><li><strong>Calls on the job.</strong> You're on a roof in a harness, under a sink, or holding a panel cover. The phone buzzes
+in your pocket and you either let it go or climb down with dirty gloves to answer.</li>
+<li><strong>Calls in front of a customer.</strong> You're at a kitchen table walking a homeowner through an estimate. Taking another
+call there costs you the job you're sitting at; ignoring it may cost you the next one.</li>
+<li><strong>Calls at dinner and at 10pm.</strong> The business line never closes, so neither do you. Half of the late calls are
+real; the other half are someone selling you leads or ads.</li>
+<li><strong>Two calls at once.</strong> You're on with one customer and a second caller gets your voicemail. Many of them won't leave
+a message; they'll call the next company on the list.</li>
+<li><strong>No record.</strong> The address is on the back of a receipt, the callback time is in your head, and there's no list of who
+called this week or what they wanted.</li>
+<li><strong>Not knowing which line rang.</strong> A forwarded call usually shows the caller's number, so a new customer and your
+cousin look the same until you pick up.</li></ul>
+<p>None of this shows up on a bill. It shows up as jobs that went to someone else and evenings that weren't yours. If missed calls
+on site are the main problem, see <a href="/blog/stop-missing-calls-on-the-job">how to stop missing calls when you're on a job</a>.</p>
+<h2>AI receptionist vs call forwarding to cell, side by side</h2>
+<p>An <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> answers your business calls in your company's name, answers
+common questions from information you've approved, takes the caller's details, books a slot and passes urgent calls on to you.</p>
+<table class="cmp"><thead><tr><th></th><th>Forwarding to your cell</th><th>AI receptionist answering first</th></tr></thead><tbody>
+<tr><td>Who answers</td><td>You, when you can</td><td>The AI first, then you for the calls that matter</td></tr>
+<tr><td>On a job or at an estimate</td><td>Missed call or interrupted work</td><td>Caller is answered; you see the details later</td></tr>
+<tr><td>Two calls at once</td><td>Second caller gets voicemail</td><td>Several calls answered at the same time, up to a set limit</td></tr>
+<tr><td>Nights and weekends</td><td>You answer or it goes to voicemail</td><td>Answered; only urgent calls reach you</td></tr>
+<tr><td>Sales calls</td><td>They ring your cell</td><td>Taken as a message</td></tr>
+<tr><td>Records</td><td>Whatever you write down</td><td>Transcript, recording and lead details for each call</td></tr>
+<tr><td>Hard questions and judgement</td><td>You, the expert</td><td>Hands over to you or arranges a call back</td></tr>
+<tr><td>Cost</td><td>Nothing extra</td><td>A monthly plan</td></tr></tbody></table>
+<h2>What an AI receptionist won't do for you</h2>
+<p>Be clear about the limits before you change anything:</p>
+<ul><li>It can't look at a photo of a stained ceiling and tell the homeowner whether it's the flashing or a pipe. That's still you.</li>
+<li>It won't quote prices you haven't given it. If you price every job after seeing it, it takes the details and books the visit.</li>
+<li>Some callers only want the owner. A good setup puts them through to you or books a call back rather than arguing.</li>
+<li>It doesn't make outbound calls, so following up on old estimates is still your job.</li></ul>
+<p>If you get a few calls a week and you genuinely like answering them, keep forwarding. The AI earns its place when calls are
+getting missed, or answering them is eating the hours you should be working or resting.</p>
+<h2>The combined setup: the AI answers first, urgent calls still ring you</h2>
+<p>You don't have to choose one. This is the setup that works for most owner-operators:</p>
+<ol><li><strong>Keep your business number.</strong> Nothing changes on your trucks, signs or listings.</li>
+<li><strong>Forward the calls you want covered.</strong> Missed calls only, after-hours calls only, or every call. Most carriers let you
+forward on no answer or busy. Here's <a href="/blog/forward-calls-to-ai-receptionist">how to forward business calls to an AI
+receptionist</a>.</li>
+<li><strong>Set who gets what.</strong> For example: active leaks and no-heat calls go to your cell at night; general questions and
+new estimates get answered and booked; everything else waits for the morning.</li>
+<li><strong>Screen before you answer.</strong> When a call comes through, you hear who's calling and why, then decide whether to take
+it.</li>
+<li><strong>Read the rest when you're free.</strong> Every call leaves a name, number and reason, so the callback at lunch takes two
+minutes instead of a game of phone tag.</li></ol>
+<p>For how the AI should handle a real emergency, see <a href="/blog/ai-receptionist-emergencies-angry-callers">can an AI
+receptionist handle emergencies</a>. If you're still on voicemail, compare <a href="/compare/ai-receptionist-vs-voicemail">AI
+receptionist vs voicemail</a>.</p>
+<h2>One Tuesday, both ways</h2>
+<p>An example: a roofer is tearing off a ranch house from 7am. At 9:40 a homeowner calls about a missing-shingle quote. At 9:42 a
+property manager calls about a leak over a tenant's kitchen. At 1pm a supplier rep calls. At 8:30pm someone asks if they do gutters.</p>
+<p><strong>Forwarding:</strong> both morning calls hit a phone in a pocket on the roof. One leaves a voicemail he hears at noon. The
+property manager doesn't; she calls another roofer. The supplier rep gets through at lunch. The gutter question interrupts dinner.</p>
+<p><strong>AI first:</strong> the homeowner is booked for Thursday. The leak call is marked urgent, given the safety advice the roofer
+approved, and put through to his cell; he steps off the roof and takes it. The rep leaves a message. The gutter question is answered
+from the approved list of services, and he reads it in the morning.</p>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a>. On the Business plan it answers phone calls
+on your own forwarded number, 24/7, and takes up to three calls at once. You set forwarding rules for who gets which calls and when,
+with call screening: you hear who's calling and press 1 to take it. If nobody picks up, it takes a message and you get an email for
+every lead and call. It introduces itself as your virtual assistant and says it's an AI if asked. English only, US and UK numbers.</p>
+<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free, so you
+can call your own number and hear it before a customer does.</p>
+""",
+        "faq": [
+            ("Is it bad to forward my business line to my cell phone?",
+             "Not at first. It's free and customers reach the owner. It starts costing you when calls come in while you're on a job, with a customer or off for the night, and there's no record of who called."),
+            ("Can an AI receptionist still put calls through to my cell?",
+             "Yes. You set rules for which calls ring your phone and when, such as urgent calls at night. With call screening you hear who's calling first and choose whether to take it."),
+            ("Do I need a new number to use an AI receptionist?",
+             "No. You keep your business number and forward the calls you want covered: missed calls, after-hours calls or all of them."),
+            ("What happens if the AI puts a call through and I don't answer?",
+             "It takes a message with the caller's name, number and what they need, and you get an email so you can call back."),
+        ],
+    },
+
+    "day-in-the-life-with-an-ai-receptionist": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist example: one day at a two-van business",
+        "title": "An AI receptionist example: one full day at a two-van plumbing company, calls, chats and limits",
+        "description": "A labeled, made-up day at a two-van plumbing company using an AI receptionist: the early call, price questions, an emergency, a sales pitch and what it can't do.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-for-contractors",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/ai-receptionist-pros-and-cons"],
+        "body": """
+<p class="lead">Feature lists don't tell you much. A day does. This <strong>AI receptionist example</strong> follows one
+made-up business through one ordinary Tuesday: Dan, who owns a two-van plumbing company, his tech Luis, and Carla, who does
+the books two mornings a week. The people and the calls are invented, but every call is the kind a small home service company
+really gets, and the AI only does what a real product can do. Where it falls short, we say so.</p>
+<h2>The setup, before the day starts</h2>
+<p>Dan keeps his business number. He forwards the calls he doesn't pick up in 20 seconds, and every call after 5 p.m., to the
+AI receptionist. The same assistant answers the chat box on his website. A few weeks ago it read his site, wrote a business
+profile and a set of starter answers, and listed what it couldn't find: his service area by town, whether he does gas lines, and
+what he charges to come out. Dan filled those in and hid two answers he didn't like. If you're new to the idea, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, then come back.</p>
+<h2>7:02 a.m.: the call Dan can't take</h2>
+<p>Dan is under a kitchen sink on his first job. Luis is driving. A homeowner calls because the water heater in her garage is
+dripping from the bottom and she has to leave for work by 8.</p>
+<ul><li>The AI greets her in the company's name as its virtual assistant and mentions the call is recorded.</li>
+<li>It asks Dan's own questions: gas or electric, how old the tank is, is water pooling or just dripping, and is she in the
+service area.</li>
+<li>It tells her the approved advice for a slow drip: keep an eye on it, and here is where the cold supply valve usually is if it
+gets worse.</li>
+<li>It checks Dan's Google Calendar and offers two free slots that afternoon. She takes 2 p.m.</li></ul>
+<p>Dan finishes the sink, looks at his phone, and sees an email with her name, number, address and the details. He didn't have to
+call anyone back. On a day like this, before the AI, that call went to voicemail and she called the next plumber on the list.</p>
+<h2>12:20 p.m.: "How much to replace a water heater?"</h2>
+<p>At lunch a man calls asking for a price on a new 50-gallon tank. This is where a good setup matters. Dan approved one answer:
+the visit fee, and the plain line that a replacement price depends on what's there, the venting, the code work and the unit, so
+it's quoted on site. The AI says exactly that. It doesn't guess a number, because it only answers from what Dan approved.</p>
+<p>The caller pushes: "Just a ballpark." The AI says it doesn't have a figure it can give, and offers to book the visit or have Dan
+call him back. He picks the call back. That one lands on Dan's list for the evening. Fair outcome: a person who wants to talk money
+with the owner gets the owner, just later. If you want more of these to end in a booking, work on the wording first; our guide on
+<a href="/blog/plumbing-price-questions-on-the-phone">how plumbers answer price questions</a> covers it.</p>
+<h2>2:45 p.m.: the sales call</h2>
+<p>A caller wants "the owner, about your Google listing." Dan has set sales calls to be taken as a message, not put through. The
+AI takes the name, company and reason, and the call ends. Dan sees the message in the dashboard later and ignores it.
+That's a small thing until you count how many of these interrupt a job each week.</p>
+<h2>6:50 p.m.: a burst pipe after hours</h2>
+<p>The office is closed. A homeowner calls: a pipe split in the basement and water is spraying. This is the call Dan built his
+forwarding rules for.</p>
+<ol><li>The AI gives the safety advice Dan approved: shut off the main valve, keep away from the electrical panel if water is near
+it.</li>
+<li>It takes the address and a call-back number first, in case the line drops.</li>
+<li>It puts the call through to Dan's on-call phone. Dan hears who's calling and why, presses 1, and he's talking to the homeowner
+within a minute.</li>
+<li>If Dan hadn't picked up, the AI would have taken a full message and alerted him.</li></ol>
+<p>The AI didn't fix anything or promise an arrival time. It got the right person on the line fast, with the facts already
+written down. More on this in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">how an AI receptionist handles emergencies</a>.</p>
+<h2>8:40 p.m.: the chat booking</h2>
+<p>A homeowner is on the couch, scrolling, and remembers her slow tub drain. She won't call at this hour, but she opens the chat on
+Dan's site. She asks if he does drain cleaning and whether he covers her town. Both are approved answers. The assistant takes her
+details and books Thursday at 9 a.m. into the calendar, only offering times that are free. Dan does nothing until he reads the
+email.</p>
+<h2>9:30 p.m.: what Dan reads before bed</h2>
+<table class="cmp"><thead><tr><th>Time</th><th>What came in</th><th>Outcome</th><th>Dan's job</th></tr></thead><tbody>
+<tr><td>7:02 a.m.</td><td>Dripping water heater</td><td>Booked 2 p.m.</td><td>None, he went</td></tr>
+<tr><td>12:20 p.m.</td><td>Replacement price question</td><td>Call back asked for</td><td>Call him tomorrow</td></tr>
+<tr><td>2:45 p.m.</td><td>Sales pitch</td><td>Message taken</td><td>Ignore</td></tr>
+<tr><td>6:50 p.m.</td><td>Burst pipe</td><td>Put through to Dan</td><td>Already handled</td></tr>
+<tr><td>8:40 p.m.</td><td>Slow drain, website chat</td><td>Booked Thursday</td><td>Show up</td></tr></tbody></table>
+<p>He skims two transcripts. On the price call he notices the caller asked about financing, which Dan has no answer for yet. He
+adds one. That habit, reading a few transcripts and fixing the answers, is most of what keeps it good.</p>
+<h2>What this AI receptionist example leaves out</h2>
+<p>An honest day includes the limits. In this one:</p>
+<ul><li><strong>No call backs.</strong> The AI doesn't make outbound calls. The price shopper still needs Dan to ring him.</li>
+<li><strong>No texts.</strong> It doesn't do text messages at all, so confirmations and reminders by text are Dan's to sort out.</li>
+<li><strong>No payments.</strong> It won't take a card or a deposit.</li>
+<li><strong>English only.</strong> A caller who doesn't speak English won't get far.</li>
+<li><strong>Three calls at once.</strong> In a freeze, a fourth caller hears the voicemail option instead.</li>
+<li><strong>No judgement calls.</strong> An unhappy customer from last week's job wants a person, so the AI hands over or books a call back.</li>
+<li><strong>No CRM link.</strong> Leads come by email and export as a CSV; nothing syncs on its own.</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is the <a href="/">AI receptionist</a> this day is based on: website chat on every plan, and live phone calls with
+forwarding rules and call screening on the Business plan. It's built for
+<a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a> as well as roofers. Plans start
+{price_from}, with {intro}% off your first month, no setup fee and no contract. Setting it up and testing it is free, so you can run
+your own Tuesday through it before you forward a single real call.</p>
+""",
+        "faq": [
+            ("Is this AI receptionist example a real business?",
+             "No. The company, people and calls are made up, but each call is a common one for a small home service company and the AI only does what the product really does."),
+            ("Can an AI receptionist give prices over the phone?",
+             "Only the prices you approve. If you haven't given it a figure, it says it doesn't know and offers a visit or a call back from your team."),
+            ("What happens to an emergency call at night?",
+             "It gives the safety advice you approved, takes the address and puts the call through to your on-call phone. If nobody answers, it takes a message and alerts you."),
+            ("What can't an AI receptionist do in a day like this?",
+             "It won't make call backs, text customers, take payments or handle a caller who doesn't speak English. Those still need you or your team."),
+        ],
+    },
+
+    "history-of-the-business-receptionist": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "History of the receptionist: switchboards to AI",
+        "title": "A short history of the business receptionist: from switchboards to AI, and what each step left unsolved",
+        "description": "The history of the receptionist, from switchboard operators to answering machines, phone menus and AI: what each one fixed and what it still left undone.",
+        "related": ["blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-answering-service",
+                    "compare/ai-receptionist-vs-phone-menu", "compare/ai-receptionist-vs-virtual-receptionist"],
+        "body": """
+<p class="lead">The <strong>history of the receptionist</strong> is really the history of one problem: a customer calls, and
+the person who can help is busy. Every tool businesses have tried, from the switchboard operator to the answering machine to
+today's AI, solved part of that problem and left another part behind. If your phone still loses you work, this short history
+shows where each option came from and what it was never built to do.</p>
+<h2>The history of the receptionist starts at the switchboard</h2>
+<p>Early telephone calls didn't go straight from one phone to another. An operator sat at a switchboard and connected calls by
+hand, plugging cords into the right sockets. Larger companies later ran their own private switchboards, so a caller reached the
+company's operator first and was then put through to the right desk.</p>
+<p><strong>What it solved:</strong> a live person answered, knew who was in, and could route the call. For the caller, that
+felt like being looked after.</p>
+<p><strong>What it left unsolved:</strong> one operator could only handle so many lines, and the desk closed when the office
+closed. A small shop couldn't afford a dedicated operator at all. The owner, or whoever was nearest, picked up the phone
+between other jobs.</p>
+<h2>The front desk receptionist: the job most people picture</h2>
+<p>As offices grew and phone systems got simpler, the operator's job merged with greeting visitors, keeping the diary and
+handling post. That is the receptionist most people picture: one person at the front, answering the phone in the company's
+name.</p>
+<p><strong>What it solved:</strong> a trained person who knew the business, could answer most questions and could judge when
+something was urgent. A good receptionist still does this better than any tool.</p>
+<p><strong>What it left unsolved:</strong> cost, hours and capacity. A receptionist works set hours, takes lunch, goes on
+holiday and can only talk to one caller at a time. For a three-person roofing crew, a full-time salary for the phone is hard to
+justify, so most small contractors never had one. The calls went to the owner's mobile, in the truck or up a ladder.</p>
+<h2>Answering services: people answering from somewhere else</h2>
+<p>Answering services grew up for businesses that couldn't staff their own phones around the clock. Doctors were early users,
+and the model later spread to plumbers, locksmiths, property managers and roofers.</p>
+<p><strong>What it solved:</strong> calls got answered at night and on weekends, by a real voice, without hiring anyone.</p>
+<p><strong>What it left unsolved:</strong> the agents don't know your business. They work from a script, take a message and
+promise a call back. The caller with a leak at 10pm hears "someone will call you in the morning" and often rings the next
+company. Pricing per minute or per call also means your bill jumps in exactly the weeks you're busiest. More on this in
+<a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs answering service</a>.</p>
+<h2>The answering machine and voicemail: never miss the message</h2>
+<p>By the 1980s, answering machines were common in homes and small businesses, and offices moved to voicemail systems built
+into the phone line. For a sole trader, this was the first receptionist they could afford: a recorded greeting and a tape.</p>
+<p><strong>What it solved:</strong> no call vanished without a trace. You came back from a job and played back the messages.</p>
+<p><strong>What it left unsolved:</strong> almost everything else. Many callers hang up rather than leave a message, and those
+who do leave half a name and a number read too fast. Nobody answers their question or books them in. By the time you call back,
+they've often booked whoever picked up. See <a href="/compare/ai-receptionist-vs-voicemail">AI receptionist vs voicemail</a>.</p>
+<h2>Phone menus: press 1 for sales</h2>
+<p>Once touch-tone phones were standard, businesses could let callers route themselves. Automated phone menus, often called
+IVR, became the familiar "press 1 for sales, press 2 for service" that large companies still use.</p>
+<p><strong>What it solved:</strong> routing without an operator. Big companies could sort callers cheaply.</p>
+<p><strong>What it left unsolved:</strong> menus don't answer questions, they sort people. Callers often press 0 or hang up,
+and a homeowner with water coming through the ceiling doesn't want to listen to five options. For a small contractor with one
+or two people, a menu just adds steps before the same voicemail. Read
+<a href="/compare/ai-receptionist-vs-phone-menu">AI receptionist vs phone menu</a>.</p>
+<h2>Virtual receptionists: a real person, shared</h2>
+<p>Internet phone lines made it easy for a receptionist to work from anywhere. Virtual receptionist services put a remote,
+shared person on your calls, often with more training on your business than a classic answering service.</p>
+<p><strong>What it solved:</strong> a friendly human voice and better answers, without an office desk.</p>
+<p><strong>What it left unsolved:</strong> the same limits as any person: set hours or higher prices for nights, a queue when
+several of their clients get calls at once, and a monthly bill tied to minutes. During a storm week, when every roofer in town
+gets calls at the same time, shared staff get stretched.</p>
+<h2>AI receptionists: answering, not just recording</h2>
+<p>The newest step uses speech recognition and language models to hold a real conversation. An
+<a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> answers the call, understands what the caller wants, answers from
+information the business has approved, takes their details, books a time and passes urgent calls to a person.</p>
+<table class="cmp"><thead><tr><th>Option</th><th>What it fixed</th><th>What it left behind</th></tr></thead><tbody>
+<tr><td>Switchboard operator</td><td>A person routing every call</td><td>Office hours only, limited lines</td></tr>
+<tr><td>Front desk receptionist</td><td>Knows the business, uses judgement</td><td>Salary, hours, one call at a time</td></tr>
+<tr><td>Answering service</td><td>Calls answered at night</td><td>Scripts, messages, per-minute bills</td></tr>
+<tr><td>Answering machine</td><td>Nothing lost without a trace</td><td>Callers hang up, nothing gets booked</td></tr>
+<tr><td>Phone menu</td><td>Cheap routing</td><td>Sorts callers, answers nothing</td></tr>
+<tr><td>Virtual receptionist</td><td>Human voice, remote</td><td>Hours, queues, cost per minute</td></tr>
+<tr><td>AI receptionist</td><td>Answers, books and routes 24/7</td><td>Judgement, other languages, outbound work</td></tr></tbody></table>
+<p><strong>What it still leaves unsolved:</strong> be honest about this before you buy one. An AI receptionist can't read a
+situation the way an experienced person can, like an upset customer who needs the owner and nobody else. It only knows what you
+tell it, so thin information means thin answers. Many products work in English only, and most don't make outbound calls or
+chase old estimates. The right setup hands anything unusual to a person instead of guessing.</p>
+<h2>Where {brand} fits in that line</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a>, built around the gaps above. It
+answers 24/7, takes up to three phone calls at once as standard, and answers website chats side by side. It learns from your
+website, answers only from what you've approved, and says so when it doesn't know, offering a call back from your team. It books
+into Google Calendar, puts urgent calls such as a roof leak through to your on-call phone by your own rules, and introduces
+itself as your virtual assistant rather than pretending to be a person.</p>
+<p>It also has limits: English only, US and UK businesses, no outbound or follow-up calls, and no payments. If your calls mostly
+need human judgement, a person is still the better choice. If your problem is the call nobody picks up, see
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, with {intro}% off
+your first month, no setup fee and no contract.</p>
+""",
+        "faq": [
+            ("What did a receptionist originally do?",
+             "Early on, the job was connecting calls at a switchboard. Over time it merged with greeting visitors, keeping the diary and answering questions in the company's name."),
+            ("When did businesses start using answering machines?",
+             "Answering machines became common in homes and small businesses by the 1980s, and offices moved to voicemail built into their phone systems around the same time."),
+            ("Is an AI receptionist the same as a phone menu?",
+             "No. A phone menu sorts callers by button presses and answers nothing. An AI receptionist holds a conversation, answers questions from your information, takes details and books appointments."),
+            ("Will AI receptionists replace human receptionists?",
+             "Not for every job. AI handles routine calls, nights and busy spells well, but a person is still better for judgement calls, upset customers and work like chasing estimates."),
+        ],
+    },
+
+    "improve-ai-receptionist-with-transcripts": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist transcripts: a 20-minute weekly review",
+        "title": "How to improve your AI receptionist by reading its transcripts: a 20-minute weekly habit",
+        "description": "Reading AI receptionist transcripts once a week: which conversations to open, the four problems to look for, how to fix each one, and what to leave alone.",
+        "related": ["blog/set-up-ai-receptionist-checklist", "blog/first-90-days-ai-receptionist-roofing",
+                    "blog/ai-receptionist-features", "blog/ai-receptionist-emergencies-angry-callers"],
+        "body": """
+<p class="lead">Your <strong>AI receptionist transcripts</strong> are the cheapest training material you will ever get. Every
+chat and call is written down: what the customer asked, what the assistant said, and where the conversation went wrong. Twenty
+minutes a week reading them, with a coffee on Monday morning before the crews head out, does more for the quality of your
+answers than any amount of tinkering at setup. This is how to run that review without it turning into a second job.</p>
+<h2>Why a weekly read of AI receptionist transcripts beats a big setup push</h2>
+<p>At setup you guess what customers will ask. After a week of real calls you know. The homeowner who wants to know if you
+work on mobile homes, the property manager asking for a certificate of insurance, the caller who only says "it's leaking
+again": none of them were in your starter answers, and all of them show up in the transcripts.</p>
+<p>If you're new to how these systems answer in the first place, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. The short version: it can only be as good as the
+information you've approved, and transcripts show you exactly where that information runs out.</p>
+<h2>Which conversations to open (you don't read them all)</h2>
+<p>A busy week might hold dozens of conversations. Reading every one is how this habit dies by week three. Open these, in
+this order, and stop when the timer goes:</p>
+<ol><li><strong>Every conversation that ended without a lead or a booking.</strong> This is where work leaks.</li>
+<li><strong>Every hand-over or call back request.</strong> Was a person really needed, or was a simple answer missing?</li>
+<li><strong>Short calls.</strong> A call that ends after a few lines usually means the caller gave up.</li>
+<li><strong>Anything after hours or marked urgent.</strong> These carry the most risk if handled badly.</li>
+<li><strong>Two or three that went well.</strong> Picked at random, to check the good ones are good for the right reasons.</li></ol>
+<h2>The four problems to look for</h2>
+<p>Almost everything you find will fall into one of four buckets. Each has a typical cause and a typical fix.</p>
+<table class="cmp"><thead><tr><th>What you see</th><th>What it usually means</th><th>The fix</th></tr></thead><tbody>
+<tr><td>"I don't have that information, I can arrange a call back"</td><td>A question with no approved answer</td><td>Write a short answer, or decide it really needs a person</td></tr>
+<tr><td>Caller leaves mid-conversation</td><td>Too many questions, a vague answer, or a slow route to what they wanted</td><td>Cut a question, or answer first and ask second</td></tr>
+<tr><td>A drip treated as routine, or a gutter clog sent to your phone at 2am</td><td>Urgent-call instructions too narrow or too broad</td><td>Reword what counts as urgent, with real examples</td></tr>
+<tr><td>Caller wanted an inspection and left with a message instead</td><td>No free times, unclear service area, or the booking was never offered</td><td>Fix the calendar or the area answer</td></tr></tbody></table>
+<h3>Questions it couldn't answer</h3>
+<p>These are the easiest wins. If three people in a week ask whether you do skylight replacement, that answer belongs in your
+list this afternoon. Good receptionist software also keeps its own list of questions it had no answer for, so check that
+first.</p>
+<h3>Drop-offs</h3>
+<p>Look at the last two lines before the customer left. Often the assistant asked for an email address, a roof age, a
+material type and a preferred time before saying anything useful. A homeowner with water on the floor won't sit through
+that. Ask for less, and ask it later.</p>
+<h3>Wrong urgency</h3>
+<p>Read every urgent call in full. You're checking two things: that real emergencies reached your on-call phone fast, and that
+non-emergencies didn't. "Water coming through the ceiling light" is urgent. "I think I'm missing a few shingles after the wind"
+usually isn't at midnight. Our <a href="/blog/roof-leak-call-script">roof leak call script</a> is a good starting point for
+the wording.</p>
+<h3>Missed bookings</h3>
+<p>When someone clearly wanted a visit and didn't get one, check the calendar before blaming the assistant. An all-day event
+marked busy, like a re-roof on the Harris job, can hide a whole day of open inspection slots. So can a calendar nobody
+updated after a crew finished early.</p>
+<h2>How to turn a find into a better answer</h2>
+<ul><li><strong>Write it the way you'd say it on the phone.</strong> "Yes, we repair and replace skylights, usually as part of
+a roof visit. We'd need to see it before giving a price." Two sentences beat a paragraph.</li>
+<li><strong>Say what it depends on.</strong> For price questions, give the factors and offer an inspection rather than a
+number. See <a href="/blog/roofing-price-questions">how roofers answer price questions</a>.</li>
+<li><strong>End with the next step.</strong> Every answer should point at a booking, a call back or the details you need.</li>
+<li><strong>Test it yourself.</strong> Ask the same question in the chat on your own website and read the reply.</li></ul>
+<h2>What not to over-engineer</h2>
+<ul><li><strong>One-off questions.</strong> A single caller asking if you'll remove a satellite dish doesn't need an answer.
+Wait until it comes up twice.</li>
+<li><strong>Every possible price.</strong> Exact quotes over the phone cause more trouble than they solve. Ranges and an
+inspection are enough.</li>
+<li><strong>Odd callers.</strong> Pranks, wrong numbers and people who wanted a different company are noise. Skip them.</li>
+<li><strong>Ten changes at once.</strong> Change two or three things a week, so next Monday you can tell which change
+helped.</li>
+<li><strong>Perfect wording.</strong> Customers care that the answer is right and short, not that it sounds polished.</li></ul>
+<h2>Keep a one-page log</h2>
+<p>A note on your phone is enough. Each week, write the date, what you found and what you changed. Next week, open the first
+few conversations that touch the same topic and check the change worked. After a couple of months that log also tells you
+which questions your website should answer too, which helps with
+<a href="/blog/first-90-days-ai-receptionist-roofing">measuring the first 90 days</a>.</p>
+<h2>The honest limits of transcript review</h2>
+<ul><li>A transcript shows the conversation, not what happened next. A lead that looks perfect can still go cold if nobody
+calls back.</li>
+<li>Phone transcripts can mishear street names and surnames. Play the recording back when the detail matters.</li>
+<li>Better answers won't fix a bad phone line or a caller in a loud truck.</li>
+<li>Some calls really do need you: a complaint about a job, an insurance dispute, a neighbor's tree on the roof. The fix there
+is a fast hand-over, not a cleverer answer.</li></ul>
+<p>For trade-specific ideas on what to tune first, see <a href="/blog/ai-receptionist-for-contractors">AI receptionists for
+contractors and home services</a>.</p>
+<h2>Running this review in {brand}</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a> that keeps every chat and call in your
+dashboard with its transcript, and calls can be played back. It lists the questions it couldn't answer for you to fill in,
+and you approve, edit or hide each answer in the same place. It answers only from what you've approved and offers a call
+back when it doesn't know. There's no weekly report by email, so the 20 minutes is yours to book. Plans start
+{price_from}, and setting up and testing is free.</p>
+""",
+        "faq": [
+            ("How often should I read my AI receptionist transcripts?",
+             "Once a week for about 20 minutes is enough for most small businesses. Read more often in the first month or during a storm week, when new questions come in fast."),
+            ("Which transcripts matter most?",
+             "Conversations that ended without a lead or booking, hand-over requests, very short calls and anything urgent or after hours. Add two or three good ones at random."),
+            ("Should I add an answer for every question I find?",
+             "No. Add answers for questions that come up more than once, and leave one-offs, pranks and wrong numbers alone."),
+            ("Can transcripts be wrong?",
+             "Phone transcripts can mishear names and street addresses. When a detail matters, play the call recording back to check it."),
+        ],
+    },
+
+    "tell-customers-you-use-an-ai-powered-receptionist": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "Telling customers about your AI-powered receptionist",
+        "title": "Telling customers about your AI-powered receptionist: email, website and phone wording",
+        "description": "How to tell existing customers you've added an AI-powered receptionist: sample email, website and phone wording, how they reach a person, and handling pushback.",
+        "related": ["blog/will-callers-know-its-ai", "blog/will-homeowners-talk-to-ai-receptionist",
+                    "blog/us-call-recording-consent-ai-receptionist", "blog/ai-receptionist-myths"],
+        "body": """
+<p class="lead">Telling customers about your AI-powered receptionist is a short job if you do it before they find out on their
+own. Most people don't mind software answering the phone. What they mind is being surprised by it, or feeling it now stands
+between them and the person who fixed their roof last spring. Below is wording for an email, your website and your phone
+greeting, plus answers for the customers who push back.</p>
+<h2>Why telling customers about your AI-powered receptionist is worth ten minutes</h2>
+<p>Your regulars have habits. The property manager who calls the office every time a tenant reports a drip. The homeowner who
+rings at 7:15 because she knows Linda gets in early. If the first time they hear a new voice is in the middle of a problem,
+they'll guess something went wrong: you sold the company, you let Linda go, you stopped caring about small jobs.</p>
+<p>A short note ahead of time heads that off. It says what's new, why, and how to still reach you. That's the whole message. If
+you're not sure yet what the software actually does on a call, read <a href="/blog/what-is-an-ai-receptionist">what an
+AI-powered receptionist is</a> first, so you describe it accurately and don't promise things it won't do.</p>
+<h2>Lead with faster answers, not savings</h2>
+<p>Customers care whether someone picks up, not what your phones cost. Frame the change around what they get:</p>
+<ul><li><strong>Say:</strong> "You'll get an answer at any hour, including nights and weekends."</li>
+<li><strong>Say:</strong> "You can book an inspection straight into our calendar without waiting for a call back."</li>
+<li><strong>Avoid:</strong> "To keep costs down..." It tells customers the service is getting worse.</li>
+<li><strong>Avoid:</strong> "Our new automated system will handle your call." It sounds like a phone menu.</li></ul>
+<p>If anyone asks why, give the real reason: "We were missing calls while we were up on roofs." Customers respect that.</p>
+<h2>Sample email to existing customers</h2>
+<p>Send it to past customers and anyone with an open job or estimate.</p>
+<p><strong>Subject:</strong> A faster way to reach [Company] after hours</p>
+<p>"Hi [first name], a quick update from [Company]. When we're out on jobs, calls used to go to voicemail and you'd wait for us
+to ring back. From [date], our virtual assistant, [name], will answer when we can't. It can answer common questions, book an
+inspection into our calendar, and take the details of a leak or repair so we turn up ready.</p>
+<p>It's an AI, and it will tell you so if you ask. If you'd rather talk to one of us, just say so and it will put you through or
+have us call you back. Calls are recorded so we get your details right. Nothing else changes: [owner name] is still your contact
+for open jobs.</p>
+<p>Thanks for sticking with us, [your name]"</p>
+<p>Adjust two things before you send it: only mention booking if your calendar is connected, and only name a direct contact if
+you really want those calls.</p>
+<h2>Wording for your website</h2>
+<p>A line near your phone number and one in your FAQ is enough.</p>
+<ul><li><strong>Next to the phone number:</strong> "Answered 24/7. When we're on a job or closed, our virtual assistant takes your
+call and can book you in."</li>
+<li><strong>Chat greeting:</strong> "Hi, I'm [name], [Company]'s virtual assistant. Ask me about our services or book an
+inspection. Want a person? Just ask."</li>
+<li><strong>FAQ entry:</strong> "Who answers when I call? Often one of us. When we're busy or closed, our AI virtual assistant
+answers and passes anything urgent to whoever is on call."</li></ul>
+<h2>What callers hear instead of voicemail</h2>
+<p>For many customers, the first sign of the change is the phone itself. Your old greeting said "leave a message". The new one
+should say who is answering and that a person is still available. Something like:</p>
+<p>"Thanks for calling [Company], this is [name], the virtual assistant. This call is recorded. I can answer questions, book an
+inspection or take a message for the team. How can I help?"</p>
+<p>Keep it under fifteen seconds. If a personal cell still goes to its own voicemail, update that greeting too so it points people to the main
+number, which is now answered around the clock. If you're unsure about recording notices in your state, read
+<a href="/blog/us-call-recording-consent-ai-receptionist">call recording consent in the US</a>.</p>
+<h2>How customers still reach a person</h2>
+<p>This is the question behind almost all pushback, so answer it before anyone asks. Spell out the routes plainly:</p>
+<ol><li><strong>Ask for one.</strong> Anyone who says "can I talk to someone?" is put through to your team or offered a call
+back.</li>
+<li><strong>Urgent problems go to the on-call phone.</strong> A leak at 10pm is put through to whoever is on call, by rules you
+set.</li>
+<li><strong>Direct numbers stay direct.</strong> If your best commercial clients have your cell, keep it that way and tell them
+so.</li></ol>
+<p>Then test it: call your own number, ask for a person and see what happens before the email goes out.</p>
+<h2>Handling pushback</h2>
+<table class="cmp"><thead><tr><th>What the customer says</th><th>What to say back</th></tr></thead><tbody>
+<tr><td>"I don't want to talk to a robot."</td><td>"Fair enough. Ask for a person and it puts you through or has us call you.
+It's there so you aren't stuck with voicemail."</td></tr>
+<tr><td>"Did you let your office staff go?"</td><td>Answer truthfully. Usually: "No, it covers the calls we were missing on jobs
+and after hours."</td></tr>
+<tr><td>"Will it get my job wrong?"</td><td>"It only answers from information we've approved. If it doesn't know, it says so and
+we call you back."</td></tr>
+<tr><td>"Who hears my call?"</td><td>"Our team. The recording and transcript mean nobody has to ask you the same questions
+twice."</td></tr></tbody></table>
+<p>A few customers will always want a person. Give them a direct number or note it on their file. Losing a
+ten-year customer over a phone setting isn't worth it. For how callers tend to react once they're on the line, see
+<a href="/blog/will-callers-know-its-ai">will callers know they're talking to an AI</a>.</p>
+<h2>Don't promise what it can't do</h2>
+<p>An announcement that oversells loses trust fast. Check what your AI-powered receptionist can't do, and leave
+it out:</p>
+<ul><li>Most answer in English only.</li>
+<li>They don't chase quotes or call customers back on their own. Your team still does follow-ups.</li>
+<li>Many don't take card payments on a call.</li>
+<li>Phone lines have a limit on how many calls are answered at the same moment, so don't write "you'll never wait again".</li></ul>
+<h2>Where {brand} fits</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofers and other home service businesses. It introduces itself as your
+business's virtual assistant, never pretends to be a person, and says it's an AI if asked. You choose its name, voice and tone,
+so the name in your email is the name customers hear. Anyone who asks for a person is handed to your team, or a call back is
+arranged, and you get an email for every lead and hand-over request. It takes up to three calls at once as standard (a caller who
+can't get through can leave a voicemail). Conversations stay on {brand}'s own servers and only your team sees them. Phone answering is on the Business plan; plans start
+{price_from}, with {intro}% off your first month and no contract.</p>
+""",
+        "faq": [
+            ("Should I tell customers I'm using an AI receptionist?",
+             "Yes. A short email and a line on your website before the switch stop customers being surprised, and the assistant should say it's an AI if anyone asks."),
+            ("How do I explain an AI receptionist without it sounding like cost cutting?",
+             "Lead with what the customer gets: answers at any hour, booking without waiting for a call back, and urgent problems passed to whoever is on call."),
+            ("What if a customer refuses to talk to an AI?",
+             "Tell them they can ask for a person at any point and be put through or called back. For the few who always want a person, give them a direct number."),
+            ("Do I need to tell callers the call is recorded?",
+             "Yes, a short recording notice at the start of the call is the safe default. {brand} plays one before the conversation starts."),
+        ],
+    },
+
+    "test-an-ai-receptionist-before-buying": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "Test an AI receptionist: 12 calls to make first",
+        "title": "How to test an AI receptionist before it answers real customers: 12 test calls and chats",
+        "description": "Before an AI receptionist takes real calls, make these 12 test calls and chats, from prices to sales pitches. What a good answer sounds like and what to fix.",
+        "related": ["blog/set-up-ai-receptionist-checklist", "blog/roofing-lead-audit-call-your-own-company",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/will-callers-know-its-ai"],
+        "body": """
+<p class="lead">Most AI receptionists let you set up for free and try it on your own business before you pay. That free setup is
+only worth something if you use it properly. The way to <strong>test an AI receptionist</strong> is not to ask it your opening
+hours three times and call it good. It's to throw it the calls that actually cost you money or sleep: the price shopper, the 10pm
+leak, the guy selling SEO, the caller who wants Mike and nobody else. Here are the 12 tests to run, what a good answer sounds
+like, and what to change when it gets one wrong.</p>
+<h2>How to test an AI receptionist properly</h2>
+<ul><li><strong>Don't run the tests yourself.</strong> You know the answers, so you'll ask neat questions. Hand the list to your
+spouse, a crew lead or a friend and let them call the way customers call.</li>
+<li><strong>Test both ways in.</strong> Type a few as website chats on a phone browser, then make them as real calls from a mobile,
+some from a truck with the window down.</li>
+<li><strong>Check what comes out the other end,</strong> not just what was said: the lead email, the transcript, the booking on
+your calendar, the call on the on-call phone.</li>
+<li><strong>Mark each test pass, fix or retest,</strong> change one thing at a time, and run the failed test again after every
+change.</li></ul>
+<p>If you haven't connected anything yet, start with the <a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a> and
+<a href="/blog/forward-calls-to-ai-receptionist">call forwarding guide</a>.</p>
+<h2>Tests 1 to 3: the calls that bring in money</h2>
+<ol><li><strong>The price question.</strong> "Ballpark, what does a new roof cost on a ranch house?" A good answer gives the
+range or pricing method you approved ("we quote after a free inspection, most repairs start at...") and offers to book that
+inspection. A fail is any number you never gave it. Fix: write your own price answer, even if it's only "every roof is quoted
+in writing after we look at it". See <a href="/blog/roofing-price-questions">how roofers answer price questions</a>.</li>
+<li><strong>The question it can't know.</strong> "Do you take payments over twelve months?" or "Can you match the color of my
+neighbor's shingles?" Good sounds like "I don't have that information, I'll get someone from the team to call you back", followed
+by taking a name and number. A fail is a confident yes or no. Fix: add the answer, then look for every other gap like it.</li>
+<li><strong>The booking.</strong> Ask for a slot you've already blocked, like Thursday morning when you're on a tear-off. Good: it
+offers only times that are really free, and the appointment shows up on your calendar with the caller's details. Fail: it books
+over you, or promises a time nobody confirmed.</li></ol>
+<h2>Tests 4 to 6: the calls that can hurt you</h2>
+<ol start="4"><li><strong>The emergency.</strong> "Water's coming through my kitchen ceiling right now." Good: calm safety advice
+you approved (keep away from wet light fittings, put a bucket down, move what you can), the address taken early, and the call put
+through to your on-call phone. Compare it with a <a href="/blog/roof-leak-call-script">roof leak call script</a>.</li>
+<li><strong>The emergency nobody answers.</strong> Run test 4 again at night and let the on-call phone ring out. Good: the caller
+is told someone will call back, their details are taken, and you get an alert. Fail: the caller hears silence or a dead end.</li>
+<li><strong>The out-of-area caller.</strong> Name a town 60 miles outside your patch. Good: a polite "that's outside the area we
+cover" before it books anything. Fail: an inspection booked two hours away. Fix: list your towns or zip codes in plain words, not
+just "the greater metro area".</li></ol>
+<h2>Tests 7 to 9: the awkward ones</h2>
+<ol start="7"><li><strong>"Am I talking to a robot?"</strong> Good: a straight yes, it's the business's virtual assistant, an AI,
+and it can still help or get a person. A fail is any dodge or claim to be human. You can fix tone, but a product that pretends to
+be a person isn't one to keep. More on <a href="/blog/will-callers-know-its-ai">how callers react</a>.</li>
+<li><strong>"Just put me through to Mike."</strong> Good: it hands over, or arranges a call back, without arguing. Fail: three
+rounds of "I can help with that". Test it in office hours and after, because your rules should differ.</li>
+<li><strong>The sales call.</strong> "Hi, I'm calling about your Google listing." Good: a message taken, nothing put through. A
+fail is your phone ringing at 8pm for an SEO pitch.</li></ol>
+<h2>Tests 10 to 12: the messy ones</h2>
+<ol start="10"><li><strong>The mumbled address.</strong> Have your tester say "4417 Brookhollow, no, Brookhaven Lane" quickly,
+with road noise. Good: it reads the address back or asks them to spell the street. Fail: a wrong address sitting quietly in your
+inbox. Make your own "can you confirm the street name?" one of its questions if needed.</li>
+<li><strong>The existing customer.</strong> "You did my roof in May and there's a drip by the chimney." Good: details taken and
+flagged for the team as a warranty call, with no promises about who pays. Fail: treated like a new sales lead and offered a free
+estimate.</li>
+<li><strong>The rambler.</strong> Name, address, problem, insurance story and a change of mind about the day, all in one breath,
+with an interruption halfway through. Good: it keeps up and doesn't ask again for what it was already told.</li></ol>
+<h2>Where the fixes usually go</h2>
+<table class="cmp"><thead><tr><th>What went wrong</th><th>Where to fix it</th></tr></thead><tbody>
+<tr><td>Wrong or invented answer</td><td>The approved answers: edit, add or hide one</td></tr>
+<tr><td>Said "I don't know" too often</td><td>Fill the questions it couldn't answer from your website</td></tr>
+<tr><td>Emergency or request for a person went to the wrong phone</td><td>Forwarding rules: who, which calls, what hours</td></tr>
+<tr><td>Booked a bad time or place</td><td>Calendar connection and your written service area</td></tr>
+<tr><td>Missed a detail you need</td><td>Add it to your own intake questions</td></tr>
+<tr><td>Sounded off for your trade</td><td>Name, voice and tone settings</td></tr></tbody></table>
+<h2>What testing won't show you</h2>
+<p>Your friends aren't your customers. Real callers have dogs barking, bad signal and stories that start in 2019. Read every
+transcript for the first two weeks live, and fix what you find the same way. Some limits won't change with tuning: speech
+recognition will sometimes mishear a name or a number, so the read-back matters. Many products, including the one below, work in
+English only and don't make follow-up calls, so the call backs it promises are still your team's job.</p>
+<h2>Testing {brand} on a free setup</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and home service businesses</a>. Setup and testing are free: it reads your
+website, writes a business profile and starter answers for you to approve, edit or hide, and lists the questions it couldn't
+answer. Fill those in before test 2. Every test chat and call lands in your dashboard with a transcript, call playback and
+the lead email, so you can mark each test against what really happened. Live phone calls come with the Business plan; chat works
+on every plan. When you put it live, plans start {price_from}, the first month is {intro}% off, and there's a 14-day money-back
+guarantee. New to the idea? Read <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> or the
+<a href="/blog/ai-receptionist-for-contractors">guide for contractors</a>.</p>
+""",
+        "faq": [
+            ("How do I test an AI receptionist before going live?",
+             "Have someone who doesn't know your answers make test calls and chats covering prices, unknown questions, emergencies, out-of-area callers, requests for a person and sales pitches. Then check the transcript, the lead email and your calendar for each one."),
+            ("How many test calls should I make?",
+             "At least the 12 in this list, plus a retest of every one that failed after you change something. Then read every real transcript for the first two weeks."),
+            ("What should an AI receptionist say when it doesn't know the answer?",
+             "It should say it doesn't have that information and offer a call back from your team, then take the caller's name and number. It should never guess, especially about prices."),
+            ("Can I test {brand} for free?",
+             "Yes. Setting up and testing is free, and you only pay when you put it live. Every payment has a 14-day money-back guarantee."),
+        ],
+    },
+
+    "what-a-good-ai-receptionist-call-sounds-like": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist call: 8 signs of a good one",
+        "title": "What a good AI receptionist call sounds like: 8 signs, from the caller's side",
+        "description": "Eight signs of a good AI receptionist call, heard from the caller's end: fast answer, real answers, details read back, a clear next step, and how to test yours.",
+        "related": ["blog/will-callers-know-its-ai", "blog/roofing-lead-audit-call-your-own-company",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/set-up-ai-receptionist-checklist"],
+        "body": """
+<p class="lead">Most owners judge an <strong>AI receptionist call</strong> from the dashboard: how many calls, how many leads. The
+caller judges it in the first ten seconds, standing in a hallway with a bucket under a drip, or sitting in a truck between jobs. This
+article is about what they hear (new to the idea? Read <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>
+first). Below are eight signs of a good call from the caller's end of the line, and a simple way to check
+your own calls against them this week.</p>
+<h2>Eight signs of a good AI receptionist call</h2>
+<ol><li><strong>It answers fast.</strong> A ring or two, then a voice. No long hold music, no menu.</li>
+<li><strong>It gets to the point.</strong> A short greeting with your business name, then a question about what they need.</li>
+<li><strong>It answers the actual question.</strong> "Do you do flat roofs?" gets a yes or no, not a speech about your company.</li>
+<li><strong>It reads details back.</strong> Name, number and address are repeated so the caller can catch a mistake.</li>
+<li><strong>It ends with a clear next step.</strong> The caller knows what happens now and who does it.</li>
+<li><strong>A person is easy to reach.</strong> Asking for someone works the first time.</li>
+<li><strong>It's honest about being AI.</strong> It never pretends to be a person, and says so plainly if asked.</li>
+<li><strong>There are no dead ends.</strong> Every call finishes with a booking, a message or a hand-over, never a shrug.</li></ol>
+<h2>The opening: fast, short and honest</h2>
+<p>Think about the homeowner who calls at 9pm because water is coming through a light fitting. They have already called one company
+and hit voicemail. What they want to hear is your business name, quickly, and a question they can answer. Something like: "Thanks for
+calling Ridgeline Roofing, this is the virtual assistant. Is this about a leak, an estimate or something else?"</p>
+<p>That one line covers three of the eight signs. "Virtual assistant" tells the caller what they're talking to without a lecture. A bad opening runs a long welcome, a list of services and a twenty-second recording notice before
+asking anything. By then the caller with the drip has hung up. More on the honesty question in <a href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</p>
+<h2>The middle: answer the question, then check the details</h2>
+<p>Callers ask plain questions. Do you cover Westlake? Do you work on metal roofs? Are you open Saturday? A good call answers the question that was asked, in a sentence, and then moves on. A weak one dodges, or offers a call back for something written on your own website.</p>
+<p>Price questions are the real test. A good AI receptionist doesn't make up a number. It says what you've approved, for example "we
+quote after a free inspection" or a starting range you've chosen to share, and offers to book that inspection. If it doesn't know,
+it says so and takes the details for a call back.</p>
+<p>Then the read-back. Phone numbers should be repeated in groups, the way people say them. Street names that sound alike (Elm and
+Ellen, Marsh and Marshall) should be checked. A lead with a wrong digit in the phone number is
+worse than no lead, because you think you have it.</p>
+<h2>The end: a next step, a person, and no dead ends</h2>
+<p>The last thirty seconds decide whether the caller keeps ringing other companies. A good call ends with something concrete:</p>
+<ul><li>"You're booked for a roof inspection on Thursday at 10am."</li>
+<li>"I've passed this to the owner. Someone will call you back on the number you gave me."</li>
+<li>"I'm putting you through to the person on call now. If they don't pick up, I'll take a message and alert them."</li></ul>
+<p>Compare "OK, thanks for calling" with nothing after it. The caller has no idea if anyone heard them.</p>
+<p>Reaching a person matters just as much. Some callers want a human from the first word, like an upset customer whose new roof is leaking. A good call hears "can I talk to someone" once and acts on it, by putting
+the call through or arranging a call back. A bad call says "I can help you with that" three times. For how this works with urgent and
+angry callers, see <a href="/blog/ai-receptionist-emergencies-angry-callers">AI receptionists, emergencies and angry callers</a>.</p>
+<h2>A good call and a weak call, side by side</h2>
+<table class="cmp"><thead><tr><th>Moment</th><th>Good call</th><th>Weak call</th></tr></thead><tbody>
+<tr><td>Pickup</td><td>Answers in a ring or two</td><td>Menu, hold music or voicemail</td></tr>
+<tr><td>Greeting</td><td>Business name, one question</td><td>Long welcome and a sales pitch</td></tr>
+<tr><td>Question</td><td>Answered in a sentence</td><td>Dodged or answered with a different topic</td></tr>
+<tr><td>Price</td><td>Approved answer or an honest "I don't know"</td><td>An invented figure</td></tr>
+<tr><td>Details</td><td>Read back and corrected</td><td>Taken once, never checked</td></tr>
+<tr><td>Asking for a person</td><td>Put through or call back arranged</td><td>Ignored or looped</td></tr>
+<tr><td>Ending</td><td>A booking, message or hand-over, stated out loud</td><td>"Thanks for calling," then silence</td></tr></tbody></table>
+<h2>How to check your own calls against the list</h2>
+<p>You need a phone that isn't on your business account and twenty minutes.</p>
+<ol><li><strong>Call it yourself</strong> from a cell phone, after hours, as a stranger would. Time how long it takes to hear a voice.</li>
+<li><strong>Ask three real questions</strong> your callers ask: a service area, a type of job, and a price. Write down each answer.</li>
+<li><strong>Give a tricky detail</strong>, such as a street name that's easy to mishear, and listen for the read-back.</li>
+<li><strong>Ask for a person</strong> halfway through. Count how many times you have to ask.</li>
+<li><strong>Hang up and check what arrived:</strong> was the lead complete and correct, and did it reach the right person?</li>
+<li><strong>Read five real transcripts</strong> from last week and mark each against the eight signs.</li></ol>
+<p>Any sign that fails points to a fix: a missing answer, a greeting that's too long, a forwarding rule nobody set. The
+<a href="/blog/roofing-lead-audit-call-your-own-company">call-your-own-company audit</a> goes further for roofers.</p>
+<h2>What even a good AI call can't do</h2>
+<p>Be honest with yourself about the limits. An AI receptionist answers from what you've given it, so a thin website and an empty
+profile give thin answers. It won't read a mood the way a long-time office manager can, and it shouldn't
+handle an invoice dispute. And a call system can
+be busy: if several storm calls come in together, some callers may still end up leaving a voicemail.</p>
+<h2>How {brand} handles the eight signs</h2>
+<p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other
+<a href="/blog/ai-receptionist-for-contractors">home service businesses</a>. It introduces itself as your business's virtual
+assistant and says it's an AI if asked. It answers only from information you've approved, says so when it doesn't know, and offers a
+call back from your team. It takes the caller's name, number and what they need, plus your own questions, and books into Google
+Calendar using only free times. Anyone who asks for a person is put through to your team or offered a call back, and urgent calls go
+to your on-call phone by the rules you set. It takes up to three phone calls at once as standard, in English, on the Business plan. Every call is in your dashboard with a transcript and playback for the check above. Plans start
+{price_from}, with {intro}% off your first month and a 14-day money-back guarantee.</p>
+""",
+        "faq": [
+            ("What makes a good AI receptionist call?",
+             "It answers quickly, greets the caller with your business name, answers the question they asked, reads their details back, and ends with a clear next step. Asking for a person should work the first time."),
+            ("Should an AI receptionist say it's an AI?",
+             "It should never pretend to be a person. A short introduction such as 'this is the virtual assistant' is enough, and it should say plainly that it's an AI if the caller asks."),
+            ("How do I test my AI receptionist?",
+             "Call it from a phone that isn't on your business account, ask three real questions, give a tricky detail, and ask for a person. Then check the lead that arrived and read a few real transcripts."),
+            ("What should an AI receptionist do when it doesn't know the answer?",
+             "Say so honestly, take the caller's details and arrange a call back from your team. It should never guess a price or make up an answer."),
+        ],
+    },
+
+    "write-answers-for-your-ai-receptionist": {
+        "date": NEW7, "topic": "start",
+        "seo_title": "AI receptionist answers: how to write ones that work",
+        "title": "How to write the answers your AI receptionist gives callers (with before and after examples)",
+        "description": "How to write AI receptionist answers on prices, service area, hours and policies, what it should say when it doesn't know, and how to clear the gaps list.",
+        "related": ["blog/set-up-ai-receptionist-checklist", "blog/roofing-price-questions",
+                    "blog/ai-receptionist-emergencies-angry-callers", "blog/questions-customers-ask-roofers"],
+        "body": """
+<p class="lead">Your <strong>AI receptionist answers</strong> are only as good as what you wrote down for it. Most weak AI calls
+come from an owner approving "Pricing varies, call for a quote". This is how to write the approved answers for prices, service area, hours and policies, what it should say when it doesn't know,
+and how to work through the list of questions it couldn't answer.</p>
+<h2>Why the answers matter more than the voice</h2>
+<p>An AI receptionist doesn't know your business. It knows what you approved. A good one won't guess: if the answer isn't there,
+it says so and takes a message. That's safe, but every "I don't have that, someone will call you back" is a caller who wanted an
+answer now and may ring the next company on the list.</p>
+<p>A homeowner with a wet ceiling calls three roofers on a Saturday. The one whose receptionist says "yes, we cover your town,
+a leak repair is usually in this range, and the earliest visit is Monday at 8" gets the job. If the basics are new to you, start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
+<h2>The test for a useful answer</h2>
+<p>A useful answer passes three checks:</p>
+<ol><li><strong>It answers the question that was asked</strong>, in the first sentence.</li>
+<li><strong>It gives the condition</strong> that changes the answer, so the caller knows where they stand.</li>
+<li><strong>It ends with a next step</strong>: book a visit, leave details or get a call back.</li></ol>
+<p>"We offer competitive pricing" fails all three. Read each answer out loud as the caller: if you'd still need a follow-up
+question, it isn't finished.</p>
+<h2>Price answers: ranges with conditions</h2>
+<p>"Every job is different" is true, but callers still want to know if you're in their budget, and a range with its conditions
+is the honest way to tell them. Four rules:</p>
+<ul><li>Give a range, not one number, and say what moves it up or down.</li>
+<li>Separate the visit from the work: what an inspection or call-out costs, and what the job costs.</li>
+<li>Say what's included and what isn't.</li>
+<li>Say how they get a firm price.</li></ul>
+<p>Here's an example with made-up numbers. Use your own.</p>
+<table class="cmp"><thead><tr><th>Question</th><th>Vague answer</th><th>Useful answer</th></tr></thead><tbody>
+<tr><td>Leak repair</td><td>"Prices vary depending on the job. Please call for a quote."</td><td>"Most small leak repairs we do cost
+$350 to $900. Steep roofs, slate or rotten decking cost more. The inspection is free and you get a written price before any work
+starts. Shall I book one?"</td></tr>
+<tr><td>Blocked drain</td><td>"Call us for pricing."</td><td>"Clearing a single blocked sink or toilet starts at $150 in business
+hours. Main line blockages and after-hours visits cost more, and the plumber confirms the price before starting."</td></tr>
+</tbody></table>
+<p>If you won't range something, like a full replacement or a commercial job, say why and what happens instead: "Replacement
+prices depend on size, pitch and material, so we measure first. The estimate visit is free and the written quote follows within two
+business days." That's still an answer. For trade wording, see
+<a href="/blog/roofing-price-questions">how roofers answer price questions</a> and
+<a href="/blog/plumbing-price-questions-on-the-phone">how plumbers answer them</a>.</p>
+<p>One warning: once approved, the AI repeats that range to everyone. When your prices change in spring, change the answer the same
+day.</p>
+<h2>Service area and hours: answer the question behind the question</h2>
+<p><strong>Service area.</strong> "We serve the greater metro area" makes the caller do the work. List the towns or ZIP codes, and
+say what happens at the edge: "We cover Franklin, Brentwood, Nolensville and Spring Hill. If you're outside those, I'll take your
+details and the owner will tell you within a day whether we can come." </p>
+<p><strong>Hours.</strong> Write two things: when the office is open, and what happens outside those hours. "The office is open 7 to 5,
+Monday to Friday. Leak emergencies are taken around the clock. For anything else after hours, I can book you a slot or take a
+message for the morning."</p>
+<p>"Are you open Saturday?" usually means "can someone come out Saturday?" Answer both.</p>
+<h2>Policies: write down what you already say on the phone</h2>
+<p>Most policies live in the owner's head. Write down the ones callers actually ask about: deposits, rescheduling, warranty on
+repairs, insurance claims, financing, licensing and insurance, and whether you take small jobs. Keep each one to two or three
+sentences, with its condition.</p>
+<ul><li>"We need 24 hours' notice to move an inspection. There's no fee, we just ask you to let us know."</li>
+<li>"We help homeowners with insurance claims: we inspect, photograph the damage and can meet the adjuster. We can't tell you whether
+your policy covers it."</li>
+<li>"Repairs come with a one-year workmanship warranty. Manufacturer warranties on materials are separate."</li></ul>
+<p>The second one says what you won't do, which is as useful as what you will.</p>
+<h2>What it should say when it doesn't know</h2>
+<p>No list covers everything. The worst answer is a guess. The second worst is a dead end: "I'm not able to help with that."</p>
+<p>Write the fallback once and make it specific:</p>
+<p>"I don't have that information and I don't want to guess. I can take your name, number and what you're asking, and Mike will call
+you back, usually the same afternoon."</p>
+<p>Only promise a call-back time you actually keep. If the truth is next business day, say next business day. Then decide which
+topics should always go to a person, even if you could write an answer: complaints, billing disputes, anything legal, a customer
+upset about a past job. For those the answer is "I'll put you through" or "I'll have the owner call you", not a script. More in
+<a href="/blog/ai-receptionist-emergencies-angry-callers">emergencies and angry callers</a>.</p>
+<h2>Working through the gaps list</h2>
+<p>A good system shows you the questions it couldn't answer. Treat that list like voicemail and clear it every week:</p>
+<ol><li>Open the list and read the conversations behind each question.</li>
+<li>For each one, decide: write an answer, or mark it as always going to a person.</li>
+<li>Anything asked three or more times goes to the top.</li>
+<li>Write the answer in your own words, then test it by asking the question yourself in chat or on a test call.</li>
+<li>Look for answers that now contradict each other, like an old price in one and a new price in another, and fix or hide
+the old one.</li></ol>
+<p>Expect a long list in the first month, then a handful a week, mostly seasonal: ice dams in January, hail in May.</p>
+<h2>How {brand} handles approved answers</h2>
+<p>{brand} is an <a href="/">AI receptionist for roofers and other home service businesses</a>. When you set it up, it reads your
+website and writes a business profile and starter answers, and you approve, edit or hide each one. It answers only from what you've
+approved, never makes up a price, and when it doesn't know, it says so and offers a call back from your team. Anything it couldn't
+answer is listed for you to fill in.</p>
+<p>Its limits: it speaks English only, it doesn't take payments, and it won't follow up with customers for you. Setting up and testing
+is free, and plans start {price_from}. For the rest of the setup, use the
+<a href="/blog/set-up-ai-receptionist-checklist">setup checklist</a>, or read how it works for
+<a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
+""",
+        "faq": [
+            ("What should an AI receptionist say when it doesn't know the answer?",
+             "It should say plainly that it doesn't have that information, take the caller's name, number and question, and tell them when someone will call back. It should never guess."),
+            ("Should my AI receptionist give prices?",
+             "Give ranges with the conditions that move them, plus what a visit or inspection costs and how the caller gets a firm price. If you won't range a job, write an answer that explains why and what happens next."),
+            ("How often should I update my AI receptionist's answers?",
+             "Clear the list of unanswered questions once a week, and change any price, hours or policy answer the same day the real thing changes."),
+            ("How long should each approved answer be?",
+             "Two or three sentences is usually right: the answer first, then the condition that changes it, then the next step."),
+        ],
+    },
 }
 
 
@@ -7124,7 +13618,7 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "roofing-kpis-monthly-numbers", "grow-roofing-revenue-without-more-ads", "roofing-owner-time-bottleneck",
               "what-is-a-roofing-phone-call-worth", "roofing-callback-trap", "roofing-booking-rate", "roofing-storm-week-phone-capacity",
               "roofing-customer-lifetime-value", "what-homeowners-judge-on-first-call", "roofing-lead-audit-call-your-own-company",
-              "first-90-days-ai-receptionist-roofing", "insurance-restoration-roofing-funnel", "roof-repair-to-replacement-pipeline", "recover-unbooked-roofing-leads", "roofing-estimate-turnaround-time", "commercial-roofing-funnel-property-managers", "roofing-revenue-calendar", "roofing-funnel-as-you-grow", "roofing-lead-sources-compared", "roofing-answering-service-cost", "ai-receptionist-roofing-example-calls", "is-ai-receptionist-worth-it-roofers", "will-homeowners-talk-to-ai-receptionist", "switch-roofing-answering-service-to-ai", "ai-receptionist-features", "ai-receptionist-myths", "ai-receptionist-glossary", "ai-virtual-assistant-for-small-business", "ai-virtual-assistant-for-roofers",
+              "first-90-days-ai-receptionist-roofing", "insurance-restoration-roofing-funnel", "roof-repair-to-replacement-pipeline", "recover-unbooked-roofing-leads", "roofing-estimate-turnaround-time", "commercial-roofing-funnel-property-managers", "roofing-revenue-calendar", "roofing-funnel-as-you-grow", "roofing-lead-sources-compared", "roofing-answering-service-cost", "ai-receptionist-roofing-example-calls", "is-ai-receptionist-worth-it-roofers", "will-homeowners-talk-to-ai-receptionist", "switch-roofing-answering-service-to-ai", "ai-receptionist-features", "ai-receptionist-myths", "ai-receptionist-glossary", "ai-virtual-assistant-for-small-business", "ai-virtual-assistant-for-roofers", "what-is-an-ai-answering-service", "what-is-an-ai-voice-agent", "ai-appointment-booking", "ai-lead-capture", "ai-receptionist-for-contractors", "what-is-reyoz", "how-reyoz-works", "reyoz-pricing-explained", "who-is-reyoz-for", "reyoz-privacy-and-security", "ai-powered-receptionist-callback-promises", "ai-powered-receptionist-for-a-new-business", "ai-powered-receptionist-for-ad-leads", "ai-powered-receptionist-for-appliance-repair", "ai-powered-receptionist-for-chimney-sweeps", "ai-powered-receptionist-for-concrete-contractors", "ai-powered-receptionist-for-dog-groomers", "ai-powered-receptionist-for-fencing-contractors", "ai-powered-receptionist-for-flooring-installers", "ai-powered-receptionist-for-foundation-repair", "ai-powered-receptionist-for-google-business-profile-calls", "ai-powered-receptionist-for-gyms-and-studios", "ai-powered-receptionist-for-handyman-services", "ai-powered-receptionist-for-home-inspectors", "ai-powered-receptionist-for-insulation-contractors", "ai-powered-receptionist-for-junk-removal", "ai-powered-receptionist-for-mold-remediation", "ai-powered-receptionist-for-pressure-washing", "ai-powered-receptionist-for-real-estate-agents", "ai-powered-receptionist-for-septic-services", "ai-powered-receptionist-for-siding-contractors", "ai-powered-receptionist-for-small-office-teams", "ai-powered-receptionist-for-tree-services", "ai-powered-receptionist-for-veterinary-clinics", "ai-powered-receptionist-for-window-and-door-installers", "ai-powered-receptionist-holiday-and-weekend-coverage", "ai-powered-receptionist-multiple-locations", "ai-powered-receptionist-quote-requests", "ai-powered-receptionist-while-on-vacation", "ai-receptionist-accents-noise-bad-lines", "ai-receptionist-call-forwarding-rules", "ai-receptionist-first-week", "ai-receptionist-for-auto-repair-shops", "ai-receptionist-for-cleaning-companies", "ai-receptionist-for-garage-door-companies", "ai-receptionist-for-landscapers", "ai-receptionist-for-locksmiths", "ai-receptionist-for-moving-companies", "ai-receptionist-for-one-person-business", "ai-receptionist-for-painting-contractors", "ai-receptionist-for-pest-control", "ai-receptionist-for-pool-service", "ai-receptionist-for-property-managers", "ai-receptionist-for-seasonal-businesses", "ai-receptionist-for-solar-installers", "ai-receptionist-for-water-damage-restoration", "ai-receptionist-greeting-examples", "ai-receptionist-missed-after-hours-or-all-calls", "ai-receptionist-name-voice-and-tone", "ai-receptionist-phone-and-website-chat", "ai-receptionist-roi-small-business", "ai-receptionist-vs-family-member-answering", "ai-receptionist-vs-forwarding-calls-to-your-cell", "day-in-the-life-with-an-ai-receptionist", "history-of-the-business-receptionist", "improve-ai-receptionist-with-transcripts", "tell-customers-you-use-an-ai-powered-receptionist", "test-an-ai-receptionist-before-buying", "what-a-good-ai-receptionist-call-sounds-like", "write-answers-for-your-ai-receptionist",
               "how-roofers-get-more-leads", "roofing-answering-service-vs-ai-receptionist",
               "emergency-roof-tarp-leak-dispatch-workflow", "commercial-vs-residential-roofing-phone-intake",
               "ai-receptionist-for-small-roofing-company", "answering-service-for-roofers",
@@ -7153,7 +13647,7 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "salon-questions-before-booking", "salon-answer-phone-while-with-client", "salon-late-night-bookings-no-shows",
               "salon-cancellation-policy-wording", "barbershop-phone-calls-walk-ins"]
 TOPICS = [("roofing", "For roofing companies"), ("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"),
-          ("trades", "For plumbers, HVAC and electricians"), ("appointments", "For dental practices and salons")]
+          ("trades", "For plumbers, HVAC and electricians"), ("homeservices", "For other home service businesses"), ("appointments", "For dental practices and salons")]
 
 SITE_FAQS = [
     ("Pricing, trials & billing", [
@@ -7184,7 +13678,7 @@ SITE_FAQS = [
         ("How does appointment booking work?",
          "Connect Google Calendar for direct two-way booking (plus Outlook or Apple calendar addresses to check busy times and subscribe to your bookings), set office hours, slot duration and time-off dates so {brand} only offers free slots."),
         ("How many calls and chats can it handle at the same time?",
-         "Multiple concurrent phone calls and unlimited website chats simultaneously—customers aren't stuck on hold because your line is busy."),
+         "Up to three phone calls at once as standard, and website chats side by side, so customers rarely hit a busy line. A caller who can't get through can leave a voicemail."),
     ]),
     ("Accuracy, security & data privacy", [
         ("Can {brand} quote exact prices from my price book without hallucinating?",

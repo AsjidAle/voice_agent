@@ -492,6 +492,8 @@ to outside AI companies or used to train other models. Calls are recorded and ca
 <ul><li><a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a></li>
 <li><a href="/blog/roofing-answering-service-faq">40 questions roofing companies ask about {b}</a></li>
 <li><a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a></li>
+<li><a href="/blog/what-is-reyoz">What is {b}?</a> · <a href="/blog/how-reyoz-works">How {b} works</a> · <a href="/blog/reyoz-pricing-explained">{b} pricing explained</a></li>
+<li><a href="/blog/who-is-reyoz-for">Who {b} is for</a> · <a href="/blog/reyoz-privacy-and-security">Privacy and security</a></li>
 <li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li>
 <li><a href="/faq">Frequently asked questions</a></li>
 <li><a href="/llms.txt">Structured summary for AI crawlers (llms.txt)</a> · <a href="/llms-full.txt">Complete FAQ &amp; guide index (llms-full.txt)</a></li></ul>
