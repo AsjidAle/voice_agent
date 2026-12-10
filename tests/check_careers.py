@@ -64,8 +64,13 @@ ok("3 openings" in r.text, "roles with several openings say how many")
 # the QA post split in two: one open, one hired for
 ok(C.ROLES["software-qa"]["openings"] == 1 and C.filled_roles() == ["software-qa-nov-2026"]
    and "software-qa-nov-2026" not in C.open_roles(), "Software QA is two posts: one open, one filled")
-ok('id="filled"' in r.text and 'href="/careers/software-qa-nov-2026"' in r.text and "Posted Nov 27, 2026" in r.text
-   and r.text.index('id="filled"') > r.text.index('id="roles"'), "/careers lists the filled QA post under Recently filled, posted Nov 27, 2026")
+qsec = r.text[r.text.index('id="team-quality"'):]
+qsec = qsec[:qsec.index("</section>")]
+ok('id="filled"' not in r.text and 'class="jr filled" href="/careers/software-qa-nov-2026"' in qsec and "Posted Nov 27, 2026" in qsec
+   and qsec.index('href="/careers/software-qa"') < qsec.index("software-qa-nov-2026") and "2 roles, 1 filled" in qsec,
+   "/careers lists the filled QA post in the Quality team, after the open roles, marked Filled and posted Nov 27, 2026")
+ok(C.ROLES["software-qa-nov-2026"]["need"][0].startswith("8+ years") and C.ROLES["software-qa"]["need"][0].startswith("2+ years"),
+   "the filled QA post asked for 8+ years; the open one asks for 2+")
 f = client.get("/careers/software-qa-nov-2026")
 fjobs = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', f.text, re.S))
          for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]

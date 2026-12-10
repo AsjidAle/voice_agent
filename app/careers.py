@@ -245,7 +245,7 @@ ROLES = {
                "Write automated end-to-end tests (Playwright or similar) and API checks",
                "Report bugs with exact steps, screenshots or recordings, and what you expected",
                "Re-test fixes and run regression checks on every release"],
-        "need": ["2+ years in software QA for web applications",
+        "need": ["8+ years in software QA for web applications",
                  "Experience writing automated tests (Playwright, Cypress, Selenium or Python test scripts)",
                  "Comfortable testing APIs (Postman or similar) and reading logs",
                  "Careful and curious: you find the bug in the case nobody thought of",

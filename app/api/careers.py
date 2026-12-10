@@ -296,33 +296,35 @@ SCRIPT = '<script src="/site/careers.js" defer></script>'
 def careers_index():
     v = _v()
     slugs = C.open_roles()
-    teams = [(t, label, [s for s in slugs if C.ROLES[s]["team"] == t]) for t, label in C.TEAMS.items()]
-    teams = [x for x in teams if x[2]]
+    filled = C.filled_roles()     # roles we've hired for sit in their team's list, greyed out and marked Filled
+    teams = [(t, label, [s for s in slugs if C.ROLES[s]["team"] == t], [s for s in filled if C.ROLES[s]["team"] == t])
+             for t, label in C.TEAMS.items()]
+    teams = [x for x in teams if x[2] or x[3]]
     tnav = (f'<a href="#roles" aria-current="true">All roles<span>{len(slugs)}</span></a>'
-            + "".join(f'<a href="#team-{t}">{e(label)}<span>{len(ss)}</span></a>' for t, label, ss in teams))
+            + "".join(f'<a href="#team-{t}">{e(label)}<span>{len(ss)}</span></a>' for t, label, ss, _ in teams))
 
     def row(s):
         r = C.ROLES[s]
         meta = f'<span>{e(r["type"])}</span><span>{e(C.where(r))}</span>' + (f'<span class="hi">{e(_openings(r))}</span>' if _openings(r) else "")
         return (f'<a class="jr" href="/careers/{s}"><span class="jr-main"><b>{e(r["title"])}</b><span>{e(r["summary"])}</span></span>'
                 f'<span class="jr-meta">{meta}</span><span class="jr-go" aria-hidden="true">{_ic("arrow", 16)}</span></a>')
-    groups = "".join(
-        f'<section class="tsec" id="team-{t}" aria-labelledby="th-{t}"><div class="th"><h3 id="th-{t}">{e(label)}</h3>'
-        f'<span>{len(ss)} {"role" if len(ss) == 1 else "roles"}</span>{f"<p>{e(TEAM_LINE[t])}</p>" if t in TEAM_LINE else ""}</div>'
-        f'<div class="jlist">{"".join(row(x) for x in ss)}</div></section>' for t, label, ss in teams)
-    roles = groups or "<p>We don't have open roles right now. Check back soon.</p>"
 
     def filled_row(s):
         r = C.ROLES[s]
-        meta = (f'<span class="done">Filled</span><span>Posted {e(_day(C.posted(r)))}</span>'
-                f'<span>{e(C.TEAMS[r["team"]])}</span>')
+        meta = f'<span class="done">Filled</span><span>Posted {e(_day(C.posted(r)))}</span>'
         return (f'<a class="jr filled" href="/careers/{s}"><span class="jr-main"><b>{e(r["title"])}</b><span>{e(r["summary"])}</span></span>'
                 f'<span class="jr-meta">{meta}</span><span class="jr-go" aria-hidden="true">{_ic("arrow", 16)}</span></a>')
-    filled = C.filled_roles()
-    filled_html = (f'<section class="blk" id="filled"><div class="cw"><div class="sh"><div><h2>Recently filled</h2>'
-                   f'<p>Roles we\'ve hired for. They\'re no longer taking applications.</p></div></div>'
-                   f'<div class="jlist">{"".join(filled_row(x) for x in filled)}</div></div></section>') if filled else ""
-    stats = [(str(len(slugs)), "open roles"), (str(len(teams)), "teams hiring"), (C.OFFICE["city"], f"office in {C.OFFICE['area']}"), ("1 week", "to hear back")]
+
+    def count(ss, fs):
+        n = f'{len(ss)} {"role" if len(ss) == 1 else "roles"}' if ss else "No open roles"
+        return n + (f", {len(fs)} filled" if fs else "")
+    groups = "".join(
+        f'<section class="tsec" id="team-{t}" aria-labelledby="th-{t}"><div class="th"><h3 id="th-{t}">{e(label)}</h3>'
+        f'<span>{count(ss, fs)}</span>{f"<p>{e(TEAM_LINE[t])}</p>" if t in TEAM_LINE else ""}</div>'
+        f'<div class="jlist">{"".join(row(x) for x in ss)}{"".join(filled_row(x) for x in fs)}</div></section>'
+        for t, label, ss, fs in teams)
+    roles = groups or "<p>We don't have open roles right now. Check back soon.</p>"
+    stats = [(str(len(slugs)), "open roles"), (str(len([x for x in teams if x[2]])), "teams hiring"), (C.OFFICE["city"], f"office in {C.OFFICE['area']}"), ("1 week", "to hear back")]
     why = "".join(f'<div class="wc"><span class="ibox">{_ic(i, 19)}</span><b>{e(t)}</b><p>{e(d)}</p></div>' for i, t, d in WHY)
     body = f"""{CSS}
 <section class="cr-hero cr-top"><div class="cw">
@@ -339,7 +341,6 @@ hiring people who like to own their work.</p>
 <div class="sh"><div><h2>Open roles</h2><p>On-site at our office in Johar Town, Lahore; engineering roles are remote. Pick a role to see the details and apply.</p></div></div>
 <div class="roles-grid"><nav class="tnav" aria-label="Teams"><div class="in">{tnav}</div></nav><div class="tlist">{roles}</div></div>
 </div></section>
-{filled_html}
 <section class="blk"><div class="cw">
 <div class="sh"><div><h2>Why work here</h2></div></div>
 <div class="why">{why}</div>
