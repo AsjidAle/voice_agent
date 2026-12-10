@@ -4951,6 +4951,18 @@
     function ratio(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
     return ratio(hex, "#ffffff") >= ratio(hex, "#111111") ? "#ffffff" : "#111111";
   }
+  /** WCAG contrast ratio of two "#rrggbb" colours (1 to 21). */
+  function contrastRatio(a, b) {
+    function lum(c) {
+      var rgb = [1, 3, 5].map(function (i) {
+        var v = parseInt(c.slice(i, i + 2), 16) / 255;
+        return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+      });
+      return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    }
+    var x = lum(a), y = lum(b);
+    return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+  }
 
   /** Logo editor: the logo inside the round badge. Zoom (slider, wheel/pinch), drag to move, Fit / Fill,
    *  and a background (white, transparent or the brand colour). Exports a 512×512 image; outside the circle
@@ -5141,12 +5153,49 @@
     var theme = radios("br-theme", "Light or dark", [["site", "Match my website"], ["auto", "Follow visitor's device"],
       ["light", "Always light"], ["dark", "Always dark"]], "theme");
 
+    // --- attention: an animation around the chat button and a message above it (widget.js "attention") ---
+    var ATT = { animate: true, style: "ripple", message_on: true, message: "Have a question? Chat with us.", text_color: "#1b1f24", bg_color: "#ffffff" };
+    b.attention = Object.assign({}, ATT, b.attention || {});
+    function A() { return b.attention; }
+    function showClosed() { previewOpen(false); }
+    var animSw = switchEl("Animate the chat button", A().animate, function (e) { A().animate = e.target.checked; showClosed(); draw(); });
+    var styleIn = {};
+    var styleRow = h("div.radio-row", { role: "radiogroup", "aria-label": "Animation style" },
+      [["ripple", "Soft ripple"], ["pulse", "Gentle pulse"], ["float", "Floating"]].map(function (o) {
+        styleIn[o[0]] = h("input", { type: "radio", name: "br-att-style", value: o[0], checked: A().style === o[0],
+          onchange: function () { A().style = o[0]; showClosed(); draw(); } });
+        return h("label.inline", styleIn[o[0]], o[1]);
+      }));
+    ids.msg = uid(); ids.tc = uid(); ids.bg = uid();
+    var msgSw = switchEl("Show a message above the chat button", A().message_on, function (e) { A().message_on = e.target.checked; showClosed(); draw(); });
+    var msgIn = h("input", { type: "text", id: ids.msg, value: A().message, maxlength: 80, placeholder: "e.g. Need help? Chat with us!" });
+    msgIn.addEventListener("input", function () { A().message = msgIn.value; showClosed(); draw(); });
+    function colorField(id, label, key) {
+      var pick = h("input.color-swatch", { type: "color", id: id, value: A()[key] });
+      var code = h("input.mono", { type: "text", value: A()[key], maxlength: 7, spellcheck: "false", autocomplete: "off",
+        "aria-label": label + " as a hex code", style: "max-width:110px" });
+      pick.addEventListener("input", function () { A()[key] = pick.value; code.value = pick.value; showClosed(); draw(); });
+      code.addEventListener("input", function () {
+        var c = normHex(code.value);
+        code.setAttribute("aria-invalid", c ? "false" : "true");
+        if (c) { A()[key] = c; pick.value = c; showClosed(); draw(); }
+      });
+      code.addEventListener("blur", function () { code.value = A()[key]; code.setAttribute("aria-invalid", "false"); });
+      return h("div.att-color", h("label", { for: id }, label), h("div.row", pick, code));
+    }
+    var lowContrast = h("p.small.warn-text", { role: "status" });
+    var msgBox = h("div.stack.att-msg", msgIn,
+      h("div.row.att-colors", colorField(ids.tc, "Text colour", "text_color"), colorField(ids.bg, "Background colour", "bg_color")),
+      lowContrast);
+
     var save = h("button.btn.primary", { type: "submit" }, "Save branding");
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/branding", {
         color: b.color, logo_url: b.logo_url || null, assistant_name: (b.assistant_name || "").trim() || null,
-        launcher: b.launcher, position: b.position, theme: b.theme
+        launcher: b.launcher, position: b.position, theme: b.theme,
+        attention: { animate: !!A().animate, style: A().style, message_on: !!A().message_on, message: (A().message || "").trim(),
+          text_color: A().text_color, bg_color: A().bg_color }
       }).then(function (r) { saved = r; b = Object.assign({}, r); drawLogo(); draw(); toast("Branding saved. It shows on your site within a few minutes."); }));
     } },
       h("div.field", h("label", null, "Start from your website",
@@ -5160,6 +5209,12 @@
       h("div.field", h("label", null, "Button position"), position.row),
       h("div.field", h("label", null, "Light or dark", h("span.help",
         "“Match my website” picks light or dark from your page's background, so the chat always fits in.")), theme.row),
+      h("div.field", h("label", null, "Attention effect", h("span.help",
+        "A gentle animation around the chat button so visitors notice it. It stops while the chat is open, and visitors whose device asks for less motion don't see it.")),
+        animSw, styleRow),
+      h("div.field", h("label", { for: ids.msg }, "Message above the button", h("span.help",
+        "A short note in a bubble pointing at the chat button. Clicking it opens the chat; visitors can close it, and it stays closed for the rest of their visit.")),
+        msgSw, msgBox),
       h("div.row.end", save));
 
     // --- live preview (plain DOM, mirrors widget.js) ---
@@ -5167,7 +5222,9 @@
       stage: h("div.bp-stage", { "aria-hidden": "true" }),
       head: h("div.bp-head"), logo: h("img.bp-logo", { alt: "" }), title: h("b"),
       user: h("div.bp-m.bp-user", "Do you do free quotes?"),
-      launch: h("div.bp-launch")
+      launch: h("div.bp-launch"),
+      att: h("div.bp-att", h("i"), h("i")),
+      tip: h("div.bp-tip", h("span"), h("span.bp-tip-x", { html: CLOSE_ICON }))
     };
     var close = h("span.bp-x", { html: CLOSE_ICON });
     pv.sub = h("small");
@@ -5176,8 +5233,20 @@
       h("div.bp-log", h("div.bp-m.bp-agent", "Hi! How can I help with your roof or gutters today?"), pv.user,
         h("div.bp-m.bp-agent", "Yes, quotes are free and there's no obligation.")),
       h("div.bp-bar", h("span.bp-in", "Type your message…"), h("span.bp-send")));
-    pv.stage.appendChild(panel); pv.stage.appendChild(pv.launch);
+    pv.stage.appendChild(panel); pv.stage.appendChild(pv.att); pv.stage.appendChild(pv.launch); pv.stage.appendChild(pv.tip);
     var desc = h("p.small.muted", { "aria-live": "polite" });
+    // the preview shows the chat window open, or closed (just the button, its effect and the message)
+    var pvOpen = true, pvBtns = {};
+    var pvToggle = h("div.seg.bp-seg", { role: "group", "aria-label": "Preview" }, [["open", "Chat open"], ["closed", "Chat closed"]].map(function (o) {
+      pvBtns[o[0]] = h("button", { type: "button", "aria-pressed": String((o[0] === "open") === pvOpen),
+        onclick: function () { previewOpen(o[0] === "open"); } }, o[1]);
+      return pvBtns[o[0]];
+    }));
+    function previewOpen(open) {
+      pvOpen = open;
+      pvBtns.open.setAttribute("aria-pressed", String(open)); pvBtns.closed.setAttribute("aria-pressed", String(!open));
+      pv.stage.classList.toggle("closed", !open);
+    }
 
     function draw() {
       var c = b.color, tc = b.text_color || textColorFor(c);
@@ -5192,13 +5261,26 @@
       clear(pv.launch);
       if (b.launcher === "logo" && b.logo_url) pv.launch.appendChild(h("img", { src: b.logo_url, alt: "" }));
       else pv.launch.appendChild(h("span", { html: CHAT_ICON }));
+      var a = A(), msgOn = a.message_on && (a.message || "").trim();
+      pv.att.className = "bp-att" + (a.animate && a.style !== "float" ? " " + a.style : "");
+      pv.stage.classList.toggle("float", !!(a.animate && a.style === "float"));
+      pv.tip.hidden = !msgOn;
+      pv.tip.firstChild.textContent = (a.message || "").trim();
+      pv.tip.style.setProperty("--tb", a.bg_color); pv.tip.style.setProperty("--tt", a.text_color);
+      styleRow.hidden = !a.animate;
+      msgBox.hidden = !a.message_on;
+      var cr = contrastRatio(a.text_color, a.bg_color);
+      lowContrast.textContent = a.message_on && cr < 4.5 ? "The text and background colours are hard to tell apart (contrast "
+        + cr.toFixed(1) + ":1). Pick colours further apart so every visitor can read the message." : "";
       desc.textContent = "Preview: " + (b.launcher === "logo" && b.logo_url ? "logo" : "chat icon") + " button, bottom "
-        + b.position + ", colour " + c + " with " + (tc === "#ffffff" ? "white" : "dark") + " text.";
+        + b.position + ", colour " + c + " with " + (tc === "#ffffff" ? "white" : "dark") + " text"
+        + (a.animate ? ", " + { ripple: "soft ripple", pulse: "gentle pulse", float: "floating" }[a.style] + " effect" : "")
+        + (msgOn ? ", message “" + a.message.trim() + "”" : "") + ".";
     }
 
     var demo = "/demo/?key=" + encodeURIComponent(t.public_key || "") + "&open=1";
     var grid = h("div.brand-grid", form,
-      h("section.card.stack.bp-card", h("h2", { style: "margin-top:0" }, "Live preview"), pv.stage, desc,
+      h("section.card.stack.bp-card", h("div.row.between", h("h2", { style: "margin:0" }, "Live preview"), pvToggle), pv.stage, desc,
         h("p.small", h("a", { href: demo, target: "_blank", rel: "noopener" }, "Try it on the demo page"),
           h("span.muted", " (save first: the demo page shows your saved branding)"))));
     if (target) {

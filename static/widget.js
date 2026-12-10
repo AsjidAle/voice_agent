@@ -105,6 +105,27 @@
     // focus shows in the business's own colour (no browser/yellow outline); still clearly visible for keyboard users
     "button:focus-visible{outline:2px solid var(--c);outline-offset:2px}",
     "input:focus,input:focus-visible{outline:none}",
+    // attention (branding.attention): a layer behind the chat button for the ripple or pulse rings (it never takes clicks),
+    // or the button itself floating gently; and a message bubble above the button pointing at it. All off while the chat is open.
+    ".att{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:60px;height:60px;border-radius:50%;pointer-events:none}",
+    ".wrap.left .att{right:auto;left:20px}",
+    ".att i{position:absolute;inset:0;border-radius:50%;background:var(--c);opacity:0}",
+    ".att.ripple i{animation:va-rip 3.6s cubic-bezier(.2,.6,.35,1) infinite}.att.ripple i+i{animation-delay:1.8s}",
+    "@keyframes va-rip{0%{transform:scale(1);opacity:.32}100%{transform:scale(1.85);opacity:0}}",
+    ".att.pulse i{animation:va-pls 3s ease-in-out infinite}.att.pulse i+i{display:none}",
+    "@keyframes va-pls{0%,100%{transform:scale(1);opacity:0}50%{transform:scale(1.2);opacity:.2}}",
+    ".wrap.float .launch,.wrap.float .tip.show{animation:va-flt 3.6s ease-in-out infinite}",
+    "@keyframes va-flt{0%,100%{translate:0 0}50%{translate:0 -5px}}",
+    ".tip{position:fixed;right:20px;bottom:calc(94px + env(safe-area-inset-bottom,0px));max-width:min(260px,calc(100vw - 40px));display:flex;align-items:flex-start;" +
+      "background:var(--tb);color:var(--tt);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);" +
+      "opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease;pointer-events:none}",
+    ".tip.show{opacity:1;transform:none;pointer-events:auto}",
+    ".tip:after{content:'';position:absolute;right:24px;bottom:-5px;width:12px;height:12px;background:var(--tb);transform:rotate(45deg);border-radius:0 0 3px 0}",
+    ".wrap.left .tip{right:auto;left:20px}.wrap.left .tip:after{right:auto;left:24px}",
+    ".tip-m{flex:1;min-width:0;border:0;background:none;color:inherit;font-size:14px;font-weight:500;line-height:1.4;text-align:left;padding:11px 4px 11px 14px;cursor:pointer;border-radius:14px}",
+    ".tip-x{flex:none;width:28px;height:28px;margin:5px 5px 0 0;border:0;border-radius:50%;background:transparent;color:inherit;opacity:.55;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}",
+    ".tip-x:hover{opacity:1;background:color-mix(in srgb,currentColor 10%,transparent)}.tip-x svg{width:14px;height:14px}",
+    ".wrap.open .att,.wrap.open .tip{display:none}.wrap.open .launch{animation:none}",
     ".panel{position:fixed;right:20px;bottom:92px;width:370px;max-width:calc(100vw - 40px);height:560px;max-height:calc(100vh - 120px);background:var(--bg);border:1px solid var(--bd);border-radius:16px;box-shadow:0 12px 40px var(--sh);display:flex;flex-direction:column;overflow:hidden;transition:opacity .15s,transform .15s}",
     ".panel[hidden]{display:none}",
     ".head{background:var(--c);color:var(--ct);padding:14px 16px;display:flex;align-items:center;gap:10px}",
@@ -183,7 +204,8 @@
     ".launch{bottom:calc(20px + env(safe-area-inset-bottom,0px))}",
     "@media (max-width:480px){.panel,.wrap.left .panel{left:0;right:0;top:0;bottom:0;width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100dvh;border-radius:0;border:0;padding-top:env(safe-area-inset-top,0px)}",
     ".bar{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}.bar input{font-size:16px}.m{max-width:90%}",
-    ".wrap.open .launch{display:none}.launch{right:16px}.wrap.left .launch{left:16px}}",
+    ".wrap.open .launch{display:none}.launch,.att,.tip{right:16px}.wrap.left .launch,.wrap.left .att,.wrap.left .tip{left:16px}",
+    ".tip{max-width:calc(100vw - 32px)}.tip:after{right:24px}.wrap.left .tip:after{left:24px}.tip-m{font-size:13.5px}}",
     "@media (max-height:520px) and (min-width:481px){.panel{bottom:12px;max-height:calc(100vh - 24px)}.wrap.open .launch{display:none}}",
     "@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}"
   ].join("\n");
@@ -356,7 +378,10 @@
     var foot = poweredBy(cfg, "foot");
     if (foot) ui.panel.appendChild(foot);
     ui.panel.appendChild(ui.status);
-    wrap.appendChild(ui.panel); wrap.appendChild(ui.launch);
+    wrap.appendChild(ui.panel);
+    attention(wrap, brand.attention || {});
+    wrap.appendChild(ui.launch);
+    if (ui.tip) wrap.appendChild(ui.tip);
     root.appendChild(style); root.appendChild(wrap);
     ui.wrap = wrap;
 
@@ -371,6 +396,38 @@
     if (ui.call) ui.call.addEventListener("click", startCall);
     renderHistory();
     updateNewChat();
+  }
+
+  // The chat button's attention effect (branding.attention). The rings sit behind the button and never take clicks;
+  // the message bubble opens the chat, and its × hides it for the rest of the visit (so does opening the chat).
+  function attention(wrap, a) {
+    if (a.animate && (a.style === "ripple" || a.style === "pulse")) {
+      var att = el("div", "att " + a.style); att.setAttribute("aria-hidden", "true");
+      att.appendChild(el("i")); att.appendChild(el("i"));
+      wrap.appendChild(att);
+    } else if (a.animate && a.style === "float") {
+      wrap.classList.add("float");
+    }
+    if (!a.message_on || !a.message || tipGone()) return;
+    var tip = el("div", "tip");
+    tip.style.setProperty("--tb", a.bg_color || "#ffffff");
+    tip.style.setProperty("--tt", a.text_color || "#1b1f24");
+    var msg = el("button", "tip-m", a.message); msg.type = "button";
+    var x = el("button", "tip-x"); x.type = "button";
+    x.setAttribute("aria-label", "Dismiss message"); x.innerHTML = ICON.close;
+    tip.appendChild(msg); tip.appendChild(x);
+    msg.addEventListener("click", function () { toggle(true); });
+    x.addEventListener("click", function () { hideTip(); ui.launch.focus(); });
+    ui.tip = tip;
+    setTimeout(function () { if (ui.tip && !state.open) ui.tip.classList.add("show"); }, 1200);
+  }
+  function tipGone() { try { return sessionStorage.getItem(STORE + "tip") === "1"; } catch (e) { return false; } }
+  function hideTip() {
+    if (!ui.tip) return;
+    try { sessionStorage.setItem(STORE + "tip", "1"); } catch (e) { /* ignore */ }
+    var t = ui.tip; ui.tip = null;
+    t.classList.remove("show");
+    setTimeout(function () { t.remove(); }, 400);
   }
 
   function updateNewChat() { if (ui.newChat) ui.newChat.hidden = !hasUserMsg(); }
@@ -526,6 +583,7 @@
     ui.launch.setAttribute("aria-expanded", String(open));
     ui.launch.innerHTML = open ? ICON.close : launcherIcon();
     ui.launch.setAttribute("aria-label", open ? "Close chat" : "Open chat");
+    if (open) hideTip();
     if (quiet) scroll();                 // restored after a reload: don't grab focus from the page
     else if (open) { ui.input.focus(); scroll(); } else { ui.launch.focus(); }
     if (state.ho) schedulePoll(open ? 0 : null);  // poll faster while the chat is open

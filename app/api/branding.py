@@ -28,7 +28,13 @@ MAX_LOGO_BYTES = 1024 * 1024
 # theme: "site" = match the page's own background, "auto" = the visitor's device setting, or fixed
 DEFAULTS = {"color": "#1f6feb", "logo_url": None, "assistant_name": None,
             "launcher": "icon", "position": "right", "theme": "site"}
-_KEYS = ("color", "text_color", "logo_url", "assistant_name", "launcher", "position", "theme")
+_KEYS = ("color", "text_color", "logo_url", "assistant_name", "launcher", "position", "theme", "attention")
+# The chat button's attention effect: an animation around it (ripple rings, a soft pulse, or the button floating) and a
+# short message in a bubble above it, in the business's own colours. Visitors who ask for less motion see no animation.
+ATTENTION_DEFAULTS = {"animate": True, "style": "ripple", "message_on": True, "message": "Have a question? Chat with us.",
+                      "text_color": "#1b1f24", "bg_color": "#ffffff"}
+ATTENTION_STYLES = ("ripple", "pulse", "float")
+MESSAGE_MAX = 80
 HEX_RE = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
 # WordPress prints its default palette (pale pink, vivid red, ...) on every site: not brand colours
 WP_PRESET_RE = re.compile(r"--wp--preset--[\w-]+\s*:[^;]*;?")
@@ -96,7 +102,25 @@ def branding_of(tenant):
     b["text_color"] = text_color_for(b["color"])
     from .. import identity                       # one name for Branding and Your assistant › Identity
     b["assistant_name"] = identity.assistant_name(tenant) or None
+    b["attention"] = attention_of(b.get("attention"))
     return {k: b.get(k) for k in _KEYS}
+
+
+def attention_of(saved):
+    """The attention settings with defaults filled in; anything unusable falls back to its default."""
+    a = {**ATTENTION_DEFAULTS, **(saved if isinstance(saved, dict) else {})}
+    out = dict(ATTENTION_DEFAULTS)
+    out["animate"] = bool(a["animate"])
+    out["message_on"] = bool(a["message_on"])
+    if a["style"] in ATTENTION_STYLES:
+        out["style"] = a["style"]
+    if isinstance(a["message"], str):
+        out["message"] = " ".join(a["message"].split())[:MESSAGE_MAX]
+    for k in ("text_color", "bg_color"):
+        out[k] = normalise_color(a[k] if isinstance(a[k], str) else "") or ATTENTION_DEFAULTS[k]
+    if not out["message"]:
+        out["message_on"] = False
+    return out
 
 
 def _save_branding(tenant_id, branding):
@@ -210,6 +234,28 @@ def restore_media():
 
 # ---------- request models ----------
 
+class AttentionIn(BaseModel):
+    animate: bool = ATTENTION_DEFAULTS["animate"]
+    style: Literal["ripple", "pulse", "float"] = ATTENTION_DEFAULTS["style"]
+    message_on: bool = ATTENTION_DEFAULTS["message_on"]
+    message: str = PField(default=ATTENTION_DEFAULTS["message"], max_length=MESSAGE_MAX)
+    text_color: str = ATTENTION_DEFAULTS["text_color"]
+    bg_color: str = ATTENTION_DEFAULTS["bg_color"]
+
+    @field_validator("message")
+    @classmethod
+    def _message(cls, v):
+        return " ".join(v.split())
+
+    @field_validator("text_color", "bg_color")
+    @classmethod
+    def _colors(cls, v):
+        c = normalise_color(v)
+        if not c:
+            raise ValueError("Colour must look like #1f6feb")
+        return c
+
+
 class BrandingIn(BaseModel):
     color: str = DEFAULTS["color"]
     logo_url: str | None = None
@@ -218,6 +264,7 @@ class BrandingIn(BaseModel):
     position: Literal["right", "left"] = "right"
     theme: Literal["site", "auto", "light", "dark"] = "site"
     text_color: str | None = None   # ignored: always computed from color
+    attention: AttentionIn | None = None   # left out: the saved settings stay as they are
 
     @field_validator("color")
     @classmethod
@@ -246,13 +293,16 @@ def put_branding(body: BrandingIn, tenant=Depends(tenant_for_admin)):
             path = logo_path(tid, logo)
             if not path or not path.is_file():
                 raise HTTPException(422, "That logo isn't available any more. Please upload it again.")
+    if body.attention and body.attention.message_on and not body.attention.message:
+        raise HTTPException(422, "Write the message to show above the chat button, or turn the message off.")
     launcher = body.launcher if logo else "icon"
     from .. import identity
     with invalid_input():
         identity.set_assistant_name(tid, body.assistant_name)
     branding = {"color": body.color, "text_color": text_color_for(body.color), "logo_url": logo,
                 "assistant_name": (body.assistant_name or "").strip() or None,
-                "launcher": launcher, "position": body.position, "theme": body.theme}
+                "launcher": launcher, "position": body.position, "theme": body.theme,
+                "attention": attention_of(body.attention.model_dump()) if body.attention else current["attention"]}
     _save_branding(tid, branding)
     prune_logos(tid, logo)
     return branding
