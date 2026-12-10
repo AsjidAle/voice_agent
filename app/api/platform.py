@@ -542,10 +542,16 @@ class TelephonyProviderIn(BaseModel):
     provider: Literal["twilio", "signalwire"]
 
 
+class TelephonyProvidersIn(BaseModel):
+    enabled: list[Literal["twilio", "signalwire"]] = Field(..., min_length=1, max_length=2)   # one of them, or both
+    default: Literal["twilio", "signalwire"]                                                 # new numbers and calls
+
+
 class AssignIn(BaseModel):
     number: str = Field(..., max_length=20)
     tenant_id: str | None = Field(None, max_length=64)   # None: free the number
     keep: bool = False                                    # with no tenant_id: keep it for the platform's own use
+    provider: Literal["", "twilio", "signalwire"] = ""    # the account the number is in (blank: looked up)
 
 
 class OutboundCallIn(BaseModel):
@@ -556,6 +562,7 @@ class OutboundCallIn(BaseModel):
     contact_email: str = Field("", max_length=160)
     contact_name: str = Field("", max_length=120)
     business: str = Field("", max_length=160)
+    provider: Literal["", "twilio", "signalwire"] = ""    # blank: the provider whose account has the From number
 
 
 # ---------- phone calls (Twilio & SignalWire) ----------
@@ -580,15 +587,21 @@ def put_signalwire(body: SignalWireIn, user=Depends(platform_admin)):
 
 @router.put("/api/platform/telephony/provider")
 def put_telephony_provider(body: TelephonyProviderIn, user=Depends(platform_admin)):
-    """Switch the active telephony provider ('twilio' | 'signalwire')."""
+    """Make this provider the default ('twilio' | 'signalwire'), putting it in use if it isn't already."""
     return phone_admin.switch_provider(body.provider, user)
+
+
+@router.put("/api/platform/telephony/providers")
+def put_telephony_providers(body: TelephonyProvidersIn, user=Depends(platform_admin)):
+    """Use Twilio, SignalWire or both at once, and which one new numbers and the admin's calls use by default."""
+    return phone_admin.set_providers(body.enabled, body.default, user)
 
 
 @router.post("/api/platform/twilio/assign")
 @router.post("/api/platform/telephony/assign")
 def assign_twilio_number(body: AssignIn, user=Depends(platform_admin)):
     """Give a number to a business and point it at this server, free it, or keep it for the platform."""
-    return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep)
+    return phone_admin.assign_number(body.number, body.tenant_id, user, keep=body.keep, provider=body.provider or None)
 
 
 @router.get("/api/platform/telephony/inbox")
@@ -611,6 +624,7 @@ def start_admin_call(body: OutboundCallIn, user=Depends(platform_admin)):
     return admin_dialer.start_call(
         body.from_number, body.to_number, body.mode, body.my_number, user,
         contact_email=body.contact_email, contact_name=body.contact_name, business=body.business,
+        provider=body.provider,
     )
 
 

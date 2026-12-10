@@ -109,14 +109,15 @@ def system_checks():
         f"Latest backup: {latest[:16].replace('T', ' ')} UTC." if latest else "No backup has been made on this server yet.",
         "Platform admin → Backups → Make a backup, then download it and keep it somewhere else.", "warn")
     from ..voice import twilio
-    tel_prov = twilio.active_provider()
-    tel_label = "SignalWire" if tel_prov == "signalwire" else "Twilio"
-    tel_ok = twilio.configured(tel_prov)
+    in_use = twilio.enabled_providers()
+    ready_ = [p for p in in_use if twilio.configured(p)]
+    names = {"twilio": "Twilio", "signalwire": "SignalWire"}
+    tel_ok = bool(ready_)
     add("phone", "Phone calls", tel_ok, "Phone numbers can be connected",
-        f"{tel_label} is set up." if tel_ok
+        (" and ".join(names[p] for p in ready_) + (" are" if len(ready_) > 1 else " is") + " set up.") if tel_ok
         else "Optional. Without Twilio or SignalWire, businesses can't get a phone number; website calls still work.",
         "Add a Twilio or SignalWire account under Phone calls (or set TWILIO_* / SIGNALWIRE_* in .env).", "warn")
-    if tel_prov == "signalwire" and tel_ok and not twilio.signalwire_creds().get("signing_key"):
+    if "signalwire" in ready_ and not twilio.signalwire_creds().get("signing_key"):
         add("phone_signing", "Phone calls", False, "SignalWire webhook signing key is set",
             "Without the Signing Key, incoming SignalWire webhooks will fail signature verification.",
             "Add your SignalWire Signing Key under Phone calls (or SIGNALWIRE_SIGNING_KEY in .env).", "warn")

@@ -603,7 +603,7 @@ async def on_provider_status(call_sid, status):
 
 # ---------- Outbound & shared call controls ----------
 
-def start_call(from_number, to_number, mode, my_number, admin, contact_email="", contact_name="", business=""):
+def start_call(from_number, to_number, mode, my_number, admin, contact_email="", contact_name="", business="", provider=""):
     if not twilio.configured():
         raise ApiError("Connect Twilio or SignalWire first before making calls", 409)
     if mode not in ("browser", "phone"):
@@ -614,7 +614,8 @@ def start_call(from_number, to_number, mode, my_number, admin, contact_email="",
     if mode == "phone" and my_e164 == to_e164:
         raise ApiError("Your phone number and destination number cannot be the same", 422)
 
-    prov = twilio.active_provider()
+    from ..services import phone_admin
+    prov = phone_admin.provider_for_number(from_e164, provider)   # the account the From number is in
     cid = db.new_id("ac")
     call = AdminCall(cid, prov, from_e164, to_e164, mode, my_e164, admin, direction="outbound",
                      contact_email=contact_email, contact_name=contact_name, business=business)

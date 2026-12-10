@@ -38,7 +38,7 @@ class TelephonyIn(BaseModel):
 def view(tenant):
     s = twilio.settings(tenant)
     f = twilio.flow(tenant)
-    prov = twilio.active_provider()
+    prov = s["provider"]          # the provider that owns its number (the platform's default before it has one)
     return {"configured": twilio.configured(), "enabled": s["enabled"], "phone_number": s["phone_number"],
             "provider": prov, "webhook_url": twilio.webhook_url(prov),
             "status_callback_url": twilio.status_callback_url(prov),
@@ -86,7 +86,7 @@ def get_telephony(tenant=Depends(tenant_for_admin)):
 
 @router.put("/api/admin/telephony")
 def put_telephony(body: TelephonyIn, tenant=Depends(tenant_for_admin)):
-    update = {"telephony.provider": twilio.active_provider()}
+    update = {}      # the number's provider is set when the number is given (app/services/phone_admin.py)
     region = tenant.get("region") or "uk"
     number = (tenant.get("telephony") or {}).get("phone_number")
     if body.enabled is not None:
@@ -112,5 +112,6 @@ def put_telephony(body: TelephonyIn, tenant=Depends(tenant_for_admin)):
         if not phone_admin.give_number(tenant):
             update["telephony.enabled"] = False
             notice = "No phone numbers are free for your country right now. Contact support and we'll add one."
-    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": update})
+    if update:
+        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": update})
     return {**view(db.tenants.find_one({"_id": tenant["_id"]})), "notice": notice}

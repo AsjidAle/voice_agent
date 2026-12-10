@@ -21,7 +21,7 @@ NUMS = [
   {"sid": "4", "number": "+15550000003", "name": "", "voice_url": HOOK, "routed": False},                                           # ours, freed
   {"sid": "5", "number": "+441130000001", "name": "", "voice_url": "", "routed": False},                                            # UK free
 ]
-twilio.list_numbers = lambda account=None: [dict(n) for n in NUMS]
+twilio.list_numbers = lambda account=None, provider=None: [dict(n) for n in NUMS]
 admin = {"_id": "u1", "email": "a@x"}
 def mk(i, region): db.tenants.insert_one({"_id": i, "name": i, "region": region, "public_key": i}); return db.tenants.find_one({"_id": i})
 def num(i): return (db.tenants.find_one({"_id": i}).get("telephony") or {}).get("phone_number")

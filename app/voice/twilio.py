@@ -72,7 +72,7 @@ VOICEMAIL_THANKS = "Thanks, we've got your message and will call you back. Goodb
 
 _creds = {"at": 0.0, "v": None}
 _sw_creds = {"at": 0.0, "v": None}
-_active = {"at": 0.0, "v": None}
+_active = {"at": 0.0, "v": None}   # the platform's telephony choice: {"enabled": [...], "default": ...}
 
 
 def normalize_space_url(raw):
@@ -134,20 +134,57 @@ def signalwire_creds():
     return _sw_creds["v"]
 
 
-def active_provider():
-    """'twilio' or 'signalwire'. Explicit platform setting wins; otherwise inferred from configured creds."""
+def _choice():
+    """The platform admin's saved choice: {"enabled": [providers in use] or None (not chosen), "default": provider or
+    None}. Older settings saved one "active" provider: that one is in use and the default."""
     if _active["v"] is None or time.time() - _active["at"] > 30:
         doc = db.platform_settings.find_one({"_id": "telephony"}) or {}
-        _active.update(at=time.time(), v=doc.get("active") if doc.get("active") in PROVIDERS else "")
-    if _active["v"] in PROVIDERS:
-        return _active["v"]
-    sid, token = creds()
-    if sid and token:
+        enabled = [p for p in PROVIDERS if p in (doc.get("enabled") or [])] if doc.get("enabled") is not None else None
+        default = doc.get("default") if doc.get("default") in PROVIDERS else doc.get("active") if doc.get("active") in PROVIDERS else None
+        if enabled is None and default:
+            enabled = [default]
+        _active.update(at=time.time(), v={"enabled": enabled, "default": default})
+    return _active["v"]
+
+
+def _inferred():
+    """No choice saved: Twilio when its keys are there, else SignalWire when its keys are, else Twilio."""
+    if configured("twilio"):
         return "twilio"
-    sw = signalwire_creds()
-    if sw["space_url"] and sw["project_id"] and sw["api_token"]:
+    return "signalwire" if configured("signalwire") else "twilio"
+
+
+def enabled_providers():
+    """The providers in use: one of them or both, as the platform admin chose (with nothing chosen: the connected
+    one, Twilio first)."""
+    c = _choice()
+    return list(c["enabled"]) if c["enabled"] else [_inferred()]
+
+
+def active_provider():
+    """The default provider: where new numbers come from and what the admin's calls use unless a number says
+    otherwise. 'twilio' or 'signalwire'."""
+    c, on = _choice(), enabled_providers()
+    if c["default"] in on:
+        return c["default"]
+    return next((p for p in on if configured(p)), on[0])
+
+
+def provider_for(tenant):
+    """The provider that owns this business's number: its calls, transfers, voicemail and call backs all go through it,
+    whichever provider is the default."""
+    p = ((tenant or {}).get("telephony") or {}).get("provider")
+    return p if p in PROVIDERS and (tenant.get("telephony") or {}).get("phone_number") else active_provider()
+
+
+def path_provider(path):
+    """Which provider a webhook came from, by its URL. /api/twilio/ is Twilio while Twilio is in use; with only
+    SignalWire in use, /api/twilio/ URLs set up earlier are SignalWire's (older numbers kept the twilio path)."""
+    if (path or "").startswith("/api/signalwire/"):
         return "signalwire"
-    return "twilio"
+    if "twilio" in enabled_providers() and configured("twilio"):
+        return "twilio"
+    return active_provider()
 
 
 def forget_creds():
@@ -157,7 +194,10 @@ def forget_creds():
 
 
 def configured(provider=None):
-    p = provider or active_provider()
+    """Are this provider's keys there? With no provider: is any provider in use connected?"""
+    if provider is None:
+        return any(configured(p) for p in enabled_providers())
+    p = provider
     if p == "signalwire":
         sw = signalwire_creds()
         return bool(sw["space_url"] and sw["project_id"] and sw["api_token"])
@@ -167,7 +207,7 @@ def configured(provider=None):
 
 def settings(tenant):
     t = tenant.get("telephony") or {}
-    return {"provider": t.get("provider") or active_provider(), "phone_number": t.get("phone_number"), "enabled": bool(t.get("enabled"))}
+    return {"provider": provider_for(tenant), "phone_number": t.get("phone_number"), "enabled": bool(t.get("enabled"))}
 
 
 def flow(tenant):
@@ -182,7 +222,8 @@ def flow(tenant):
 def ready(tenant):
     """Telephony keys on the server, an enabled number on this business, and a plan that includes it."""
     s = settings(tenant)
-    return configured() and s["enabled"] and bool(s["phone_number"]) and handover.has_feature(tenant, "phone_number")
+    return s["provider"] in enabled_providers() and configured(s["provider"]) and s["enabled"] and bool(s["phone_number"]) \
+        and handover.has_feature(tenant, "phone_number")
 
 
 def public_url(path, **query):
@@ -255,7 +296,7 @@ def _valid_signalwire_sig(request, urls, raw_body, params, secret):
 async def verified_form(request: Request):
     """POST params of a genuine Twilio or SignalWire webhook, else 403. The URL signed is our public one
     (behind a proxy request.url may say http://), so both are tried."""
-    prov = "signalwire" if request.url.path.startswith("/api/signalwire/") else active_provider()
+    prov = path_provider(request.url.path)
     if not configured(prov):
         raise HTTPException(404, "Not found")
     raw_body = await request.body()
@@ -347,10 +388,10 @@ def _api(path, data=None, method="POST", account=None, provider=None):
     return res
 
 
-def list_numbers(account=None):
-    """The phone numbers in the active account: [{sid, number, name, voice_url, routed}], or None if refused.
-    routed: the number's calls go to a TwiML/LaML App or SIP trunk instead of a voice URL."""
-    res = _api("/IncomingPhoneNumbers.json", {"PageSize": 200}, method="GET", account=account)
+def list_numbers(account=None, provider=None):
+    """The phone numbers in the provider's account (default: the default provider): [{sid, number, name, voice_url,
+    routed}], or None if refused. routed: the number's calls go to a TwiML/LaML App or SIP trunk instead of a voice URL."""
+    res = _api("/IncomingPhoneNumbers.json", {"PageSize": 200}, method="GET", account=account, provider=provider)
     if res is None:
         return None
     return [{"sid": n.get("sid"), "number": n.get("phone_number"), "name": n.get("friendly_name"),
@@ -401,9 +442,9 @@ def check_signalwire_account(space_url, project_id, api_token):
 
 
 def connect_raw_number(number, provider=None):
-    """Point a phone number in the active provider at this server's voice webhook and status callback."""
+    """Point a phone number in the provider's account at this server's voice webhook and status callback."""
     prov = provider or active_provider()
-    match = next((n for n in (list_numbers() or []) if n["number"] == number), None)
+    match = next((n for n in (list_numbers(provider=prov) or []) if n["number"] == number), None)
     if not match:
         return False
     res = _api(f"/IncomingPhoneNumbers/{match['sid']}.json", {
@@ -414,7 +455,7 @@ def connect_raw_number(number, provider=None):
 
 def connect_number(tenant):
     """Point the business's phone number at this server (voice webhook and status callback). -> True if done."""
-    return connect_raw_number(settings(tenant).get("phone_number"))
+    return connect_raw_number(settings(tenant).get("phone_number"), provider=provider_for(tenant))
 
 
 def twiml(*verbs):
@@ -444,8 +485,9 @@ def _with_notice(xml, tenant):
 
 
 def voicemail(tenant, conv_id, text):
-    action = public_url(f"{webhook_prefix()}/recording", tenant=tenant["_id"], conv=conv_id,
-                        sig=link_token(tenant["_id"], conv_id))
+    prov = provider_for(tenant)
+    action = public_url(f"{webhook_prefix(prov)}/recording", tenant=tenant["_id"], conv=conv_id,
+                        sig=link_token(tenant["_id"], conv_id, provider=prov))
     return twiml(say(text, tenant), f'<Record maxLength="{VOICEMAIL_S}" playBeep="true" action={quoteattr(action)} '
                                     f'method="POST"/>', say(VOICEMAIL_THANKS, tenant), "<Hangup/>")
 
@@ -478,13 +520,15 @@ def attempts(tenant, plan):
 def dial_twiml(tenant, conv_id, call_sid, plan, attempt, lead_in):
     """Attempt `attempt` of the plan: <Say> then <Dial> (one number, or all of them at once), with call screening."""
     f, s, tid = flow(tenant), settings(tenant), tenant["_id"]
-    prefix = webhook_prefix()
+    prov = s["provider"]
+    prefix = webhook_prefix(prov)
     numbers = plan if f["ring_mode"] == "all_at_once" else [plan[attempt % len(plan)]]
-    action = public_url(f"{prefix}/dial-status", tenant=tid, conv=conv_id, n=attempt, sig=link_token(tid, conv_id, attempt))
+    action = public_url(f"{prefix}/dial-status", tenant=tid, conv=conv_id, n=attempt,
+                        sig=link_token(tid, conv_id, attempt, provider=prov))
     screen = ""
     if f["screening"]:
         url = public_url(f"{prefix}/whisper", tenant=tid, conv=conv_id, parent=call_sid, n=attempt,
-                         sig=link_token(tid, conv_id, call_sid, attempt))
+                         sig=link_token(tid, conv_id, call_sid, attempt, provider=prov))
         screen = f" url={quoteattr(url)} method=\"POST\""
     secs = max(5, min(60, int(f["ring_seconds"] or 20)))
     return twiml(say(lead_in, tenant) if lead_in else "",
@@ -500,13 +544,16 @@ def transfer(tenant, conv, call_sid, to, no_answer_s=None, text="Please hold."):
         return False
     db.calls.update_one({"call_sid": call_sid, "tenant_id": tenant["_id"]},
                         {"$set": {"ring_plan": plan, "dial_accepted": None}})
-    return _api(f"/Calls/{call_sid}.json", {"Twiml": dial_twiml(tenant, conv["_id"], call_sid, plan, 0, text)}) is not None
+    return _api(f"/Calls/{call_sid}.json", {"Twiml": dial_twiml(tenant, conv["_id"], call_sid, plan, 0, text)},
+                provider=provider_for(tenant)) is not None
 
 
 def resume_twiml(tenant, conv_id, call_sid, caller):
     """Nobody on the team could take it: reconnect the caller to the assistant, on the same conversation."""
-    stream = public_url(f"{webhook_prefix()}/stream/{tenant['_id']}").replace("https://", "wss://").replace("http://", "ws://")
-    params = {"token": stream_token(tenant["_id"], call_sid), "from": caller or "", "conv": conv_id, "resume": "no_answer"}
+    prov = provider_for(tenant)
+    stream = public_url(f"{webhook_prefix(prov)}/stream/{tenant['_id']}").replace("https://", "wss://").replace("http://", "ws://")
+    params = {"token": stream_token(tenant["_id"], call_sid, provider=prov), "from": caller or "", "conv": conv_id,
+              "resume": "no_answer"}
     return twiml("<Connect><Stream url=" + quoteattr(stream) + ">"
                  + "".join(f"<Parameter name={quoteattr(k)} value={quoteattr(v)}/>" for k, v in params.items())
                  + "</Stream></Connect>", "<Hangup/>")
@@ -522,7 +569,7 @@ def bridge(tenant, conv, team_number, customer_number):
     body = twiml(say(f"Website call back for {who}. Connecting you now.", tenant),
                  f'<Dial timeout="30" callerId={quoteattr(s["phone_number"])}><Number>{escape(customer_number)}</Number></Dial>')
     res = _api("/Calls.json", {"To": team_number, "From": s["phone_number"], "Twiml": body,
-                               "StatusCallback": status_callback_url()})
+                               "StatusCallback": status_callback_url(s["provider"])}, provider=s["provider"])
     if not res:
         return False
     db.calls.insert_one({"_id": db.new_id("call"), "tenant_id": tenant["_id"], "conversation_id": conv["_id"],
@@ -699,7 +746,7 @@ class PhoneCall(live.Call):
 
 
 def _mark_forward(tenant, conv, to):
-    via = "signalwire_dial" if active_provider() == "signalwire" else "twilio_dial"
+    via = "signalwire_dial" if provider_for(tenant) == "signalwire" else "twilio_dial"
     latest = db.forward_events.find_one({"tenant_id": tenant["_id"], "conversation_id": conv["_id"]},
                                         sort=[("at", -1)])
     result = {"executed_at": db.now(), "via": via, "to": to}
@@ -752,7 +799,7 @@ def _phone_conversation(tenant, caller):
 # ---------- webhooks ----------
 
 def _req_provider(request):
-    return "signalwire" if request.url.path.startswith("/api/signalwire/") else active_provider()
+    return path_provider(request.url.path)
 
 
 @router.post("/api/twilio/voice")
@@ -921,7 +968,7 @@ async def _start_event(ws):
 
 def _ws_provider(ws):
     path = getattr(getattr(ws, "url", None), "path", "") or ""
-    return "signalwire" if path.startswith("/api/signalwire/") else active_provider()
+    return path_provider(path)
 
 
 @router.websocket("/api/twilio/stream/{tenant_id}")

@@ -41,7 +41,7 @@ twilio.creds = lambda: ("ACx", "tok")
 twilio.public_url = lambda p, **q: "https://x.test" + p + ("?" + "&".join(f"{k}={v}" for k, v in q.items()) if q else "")
 
 
-def fake_api(path, data=None, method="POST", account=None):
+def fake_api(path, data=None, method="POST", account=None, provider=None):
     if path == "/Calls.json":
         dialled.append(data)
         return {"sid": f"CA{len(dialled)}"}

@@ -79,18 +79,20 @@ def _hang_up(bridge, sid):
     if bridge.legs.get(sid) == "ended":
         return
     bridge.legs[sid] = "ended"
-    twilio._api(f"/Calls/{sid}.json", {"Status": "completed"})
+    twilio._api(f"/Calls/{sid}.json", {"Status": "completed"}, provider=twilio.provider_for(bridge.tenant))
 
 
 def _dial(bridge, number, attempt, seconds):
     tid = bridge.tenant["_id"]
-    prefix = twilio.webhook_prefix()
+    prov = twilio.provider_for(bridge.tenant)     # the provider that owns the business's number rings the team
+    prefix = twilio.webhook_prefix(prov)
     answer = twilio.public_url(f"{prefix}/web-answer", tenant=tid, b=bridge.id, n=attempt,
-                               sig=twilio.link_token(tid, bridge.id, attempt))
-    status = twilio.public_url(f"{prefix}/web-leg", tenant=tid, b=bridge.id, sig=twilio.link_token(tid, bridge.id))
+                               sig=twilio.link_token(tid, bridge.id, attempt, provider=prov))
+    status = twilio.public_url(f"{prefix}/web-leg", tenant=tid, b=bridge.id,
+                               sig=twilio.link_token(tid, bridge.id, provider=prov))
     res = twilio._api("/Calls.json", {"To": number, "From": twilio.settings(bridge.tenant)["phone_number"], "Url": answer,
                                       "Method": "POST", "Timeout": seconds, "StatusCallback": status,
-                                      "StatusCallbackEvent": "completed", "TimeLimit": 3600})
+                                      "StatusCallbackEvent": "completed", "TimeLimit": 3600}, provider=prov)
     return (res or {}).get("sid")
 
 

@@ -2633,10 +2633,12 @@
     transfersInto(boxes.transfers);
 
     function providerLabel(p) { return p === "signalwire" ? "SignalWire" : "Twilio"; }
+    function inUse(d) { return (d.enabled && d.enabled.length ? d.enabled : [d.provider || "twilio"]); }
+    function inUseLabel(d) { return inUse(d).map(providerLabel).join(" and "); }
 
     function draw(d) {
       data = d;
-      var nums = d.numbers || [], active = d.provider || "twilio", label = providerLabel(active);
+      var nums = d.numbers || [], label = inUseLabel(d);
       var count = function (f) { return nums.filter(f).length; };
       var withBiz = count(function (n) { return n.business; }), kept = count(function (n) { return !n.business && n.kept; });
       var broken = count(function (n) { return n.business && !n.connected; });
@@ -2657,49 +2659,56 @@
       var tw = (d.providers && d.providers.twilio) || d;
       var sw = (d.providers && d.providers.signalwire) || {};
 
-      // 1. Active provider switcher (both providers' credentials stay saved independently)
-      var switchCard = h("section.card.stack");
-      var switchOpts = [
-        ["twilio", "Twilio", tw],
-        ["signalwire", "SignalWire", sw]
-      ];
-      switchCard.appendChild(h("div.spread",
-        h("h2", "Active provider"),
-        h("span.status-pill." + (d.configured ? "ok" : "muted"),
-          d.configured ? activeName + " active" : activeName + " (not connected)")));
-      switchCard.appendChild(h("p.muted.small",
-        "Choose which telephony provider powers phone numbers and call transfers. Both providers' saved credentials are kept when you switch."));
-      switchCard.appendChild(h("div.pf-switch", { role: "radiogroup", "aria-label": "Telephony provider" }, switchOpts.map(function (o) {
-        var key = o[0], label = o[1], info = o[2], isActive = active === key;
-        var desc = isActive ? (info.configured ? "Active" : "Selected (not connected)") : (info.configured ? "Connected · click to switch" : "Not connected yet");
-        var radio = h("input", { type: "radio", name: "pf-telephony-provider", value: key, checked: isActive, onchange: function () {
-          if (isActive) return;
-          if (!info.configured) {
-            radio.checked = false;
-            var cur = switchCard.querySelector('input[value="' + active + '"]');
-            if (cur) cur.checked = true;
-            toast("Connect " + label + " below first before switching to it", true);
-            return;
-          }
-          busy(switchCard, api("PUT", "/api/platform/telephony/provider", { provider: key }).then(function (d2) {
-            toast("Switched active provider to " + label); draw(d2);
-          }).catch(function (err) {
-            var cur = switchCard.querySelector('input[value="' + active + '"]');
-            if (cur) cur.checked = true;
-            fail(err);
-          }));
-        } });
-        return h("label.pf-opt" + (isActive ? ".on" : ""), radio, h("span", h("b", label), h("small.muted", desc)));
-      })));
-      box.appendChild(switchCard);
+      // 1. Providers in use: Twilio, SignalWire or both at once (both providers' credentials stay saved independently)
+      var enabledNow = inUse(d), boxesOn = {};
+      var useCard = h("section.card.stack");
+      useCard.appendChild(h("div.spread",
+        h("h2", "Providers in use"),
+        h("span.status-pill." + (d.configured ? "ok" : "muted"), d.configured ? inUseLabel(d) : activeName + " (not connected)")));
+      useCard.appendChild(h("p.muted.small",
+        "Use one provider or both at the same time. Each number stays with the provider whose account it's in: that business's calls, " +
+        "transfers, voicemail and call backs go through it. New numbers come from the default provider first, then from the other one."));
+      var defSel = select([], active, { "aria-label": "Default provider" });
+      var defWrap = field("Default provider", defSel, "New numbers come from here first. Your calls under Make a call go through the account the From number is in.");
+      var optsRow = h("div.pf-switch", { role: "group", "aria-label": "Providers in use" }, [["twilio", "Twilio", tw], ["signalwire", "SignalWire", sw]].map(function (o) {
+        var key = o[0], info = o[2], on = enabledNow.indexOf(key) >= 0;
+        var cb = h("input", { type: "checkbox", value: key, checked: on, disabled: !info.configured && !on, onchange: sync });
+        boxesOn[key] = cb;
+        var n = info.businesses || 0;
+        var desc = !info.configured ? "Not connected yet: connect it below"
+          : (n ? n + (n === 1 ? " business has" : " businesses have") + " its numbers" : "Connected") + (on && key === active && enabledNow.length > 1 ? " · default" : "");
+        return h("label.pf-opt" + (on ? ".on" : ""), cb, h("span", h("b", o[1]), h("small.muted", desc)));
+      }));
+      function chosen() { return ["twilio", "signalwire"].filter(function (k) { return boxesOn[k].checked; }); }
+      function sync() {
+        optsRow.querySelectorAll(".pf-opt").forEach(function (el) { el.classList.toggle("on", el.querySelector("input").checked); });
+        var on = chosen(), keep = defSel.value;
+        clear(defSel);
+        on.forEach(function (k) { defSel.appendChild(h("option", { value: k }, providerLabel(k))); });
+        defSel.value = on.indexOf(keep) >= 0 ? keep : on.indexOf(active) >= 0 ? active : (on[0] || "");
+        defWrap.hidden = on.length < 2;
+      }
+      var saveUse = h("button.btn.primary", { type: "button", onclick: function () {
+        var on = chosen();
+        if (!on.length) return toast("Choose at least one provider", true);
+        busy(saveUse, api("PUT", "/api/platform/telephony/providers", { enabled: on, default: defSel.value || on[0] }).then(function (d2) {
+          if (d2) { toast(on.length > 1 ? "Using Twilio and SignalWire" : "Using " + providerLabel(on[0]) + " only"); draw(d2); }
+        }));
+      } }, "Save");
+      useCard.appendChild(optsRow);
+      useCard.appendChild(defWrap);
+      useCard.appendChild(h("div.row.end", saveUse));
+      sync();
+      box.appendChild(useCard);
 
       // 2. Twilio account card
       var sid = input("text", tw.source === "saved" ? tw.account_sid : "", { placeholder: "AC…", autocomplete: "off", spellcheck: false });
       var tok = input("password", "", { placeholder: tw.source === "saved" ? "Saved (" + tw.token_hint + "). Leave empty to keep it" : "Auth Token", autocomplete: "new-password" });
       var twSave = h("button.btn.primary", { type: "submit" }, tw.source === "saved" ? "Check and save" : "Connect Twilio");
       var twStatus = tw.configured
-        ? h("span.status-pill." + (active === "twilio" ? "ok" : "muted"),
-          (tw.source === "saved" ? (active === "twilio" ? "Active" : "Connected") + (tw.account_name ? ": " + tw.account_name : "") : "Using the server's .env keys"))
+        ? h("span.status-pill." + (enabledNow.indexOf("twilio") >= 0 ? "ok" : "muted"),
+          (tw.source === "saved" ? (enabledNow.indexOf("twilio") < 0 ? "Connected" : enabledNow.length > 1 && active === "twilio" ? "In use (default)" : "In use")
+            + (tw.account_name ? ": " + tw.account_name : "") : "Using the server's .env keys"))
         : h("span.status-pill.muted", "Not connected");
       box.appendChild(h("form.card.stack", { onsubmit: function (e) {
         e.preventDefault();
@@ -2725,8 +2734,9 @@
       var swKey = input("password", "", { placeholder: sw.source === "saved" && sw.has_signing_key ? "Saved (" + sw.signing_key_hint + "). Leave empty to keep it" : "Webhook Signing Key", autocomplete: "new-password" });
       var swSave = h("button.btn.primary", { type: "submit" }, sw.source === "saved" ? "Check and save" : "Connect SignalWire");
       var swStatus = sw.configured
-        ? h("span.status-pill." + (active === "signalwire" ? "ok" : "muted"),
-          (sw.source === "saved" ? (active === "signalwire" ? "Active" : "Connected") + (sw.account_name ? ": " + sw.account_name : "") : "Using the server's .env keys"))
+        ? h("span.status-pill." + (enabledNow.indexOf("signalwire") >= 0 ? "ok" : "muted"),
+          (sw.source === "saved" ? (enabledNow.indexOf("signalwire") < 0 ? "Connected" : enabledNow.length > 1 && active === "signalwire" ? "In use (default)" : "In use")
+            + (sw.account_name ? ": " + sw.account_name : "") : "Using the server's .env keys"))
         : h("span.status-pill.muted", "Not connected");
       box.appendChild(h("form.card.stack", { onsubmit: function (e) {
         e.preventDefault();
@@ -2759,17 +2769,21 @@
         return h("div.pf-hook", h("div", h("b", label), h("div.small.muted", help)),
           h("div.row", { style: "flex-wrap:nowrap" }, input("text", url, { readonly: true, "aria-label": label, style: "flex:1;min-width:0" }), copyBtn(function () { return url; })));
       };
-      box.appendChild(h("section.card.stack",
-        h("h2", "Webhooks (" + activeName + ")"),
-        h("p.muted.small", "Set automatically when a number is given to a business. Only needed for a number you set up by hand: paste these into its Voice settings in " + activeName + "."),
-        hook("A call comes in", d.webhook_url, "HTTP POST"),
-        hook("Call status changes", d.status_callback_url, "HTTP POST")));
+      enabledNow.forEach(function (p) {
+        var v = (d.providers && d.providers[p]) || d, name = providerLabel(p);
+        if (!v.configured) return;
+        box.appendChild(h("section.card.stack",
+          h("h2", "Webhooks (" + name + ")"),
+          h("p.muted.small", "Set automatically when a number is given to a business. Only needed for a number you set up by hand: paste these into its Voice settings in " + name + "."),
+          hook("A call comes in", v.webhook_url, "HTTP POST"),
+          hook("Call status changes", v.status_callback_url, "HTTP POST")));
+      });
     }
 
     function drawNumbers(d, broken) {
       var box = boxes.numbers;
       clear(box);
-      var active = d.provider || "twilio", label = providerLabel(active);
+      var active = d.provider || "twilio", label = inUseLabel(d), both = inUse(d).length > 1;
       if (!d.configured) {
         return box.appendChild(h("section.card", emptyState("phone", "No " + label + " account yet", "Connect an account and its numbers show here.",
           h("button.btn.primary", { type: "button", onclick: function () { show("account"); } }, "Connect " + label))));
@@ -2779,6 +2793,8 @@
       if (broken) card.appendChild(h("div.notice.pf-pad-notice", icon("alert", 16), h("span", broken + (broken === 1 ? " number is" : " numbers are") +
         " assigned to a business but calls don't reach this server yet. Press Connect on " + (broken === 1 ? "it" : "each") + ".")));
       if (nums === null) card.appendChild(h("p.bad-text.small.pf-pad", label + " didn't return the numbers. Check the account on the Accounts tab."));
+      else if ((d.unreachable || []).length) card.appendChild(h("p.bad-text.small.pf-pad", d.unreachable.map(providerLabel).join(" and ") +
+        " didn't return its numbers, so only the other account's are shown. Check it on the Accounts tab."));
       else if (!nums.length) card.appendChild(emptyState("phone", "No numbers yet", "Buy one in " + label + " and it shows here."));
       else {
         // the ones that need attention first, then those with a business, free ones, and those kept for us
@@ -2791,12 +2807,12 @@
           var go = h("button.btn.sm", { type: "button", onclick: function (e) {
             var btn = e.currentTarget, v = pick.value, tid = v && v !== KEEP ? v : null;
             var send = function () {
-              busy(btn, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: tid, keep: v === KEEP }).then(function (d2) {
+              busy(btn, api("POST", "/api/platform/twilio/assign", { number: n.number, tenant_id: tid, keep: v === KEEP, provider: n.provider || "" }).then(function (d2) {
                 toast(tid ? n.number + " now answers for " + pick.options[pick.selectedIndex].text : v === KEEP ? n.number + " kept for your own use" : n.number + " freed");
                 draw(d2); }));
             };
             if (!(tid && n.elsewhere && !n.business)) return send();
-            confirmBox("Take " + n.number + " over?", "Its calls go somewhere else in " + label + " right now (" + (n.voice_url || "a LaML/TwiML App or SIP trunk") +
+            confirmBox("Take " + n.number + " over?", "Its calls go somewhere else in " + providerLabel(n.provider || active) + " right now (" + (n.voice_url || "a LaML/TwiML App or SIP trunk") +
               "). Giving it to a business points it at this server instead, and that setup stops getting its calls.", "Give it to the business", true)
               .then(function (ok) { if (ok) send(); });
           } }, n.business && !n.connected ? "Connect" : "Save");
@@ -2804,11 +2820,12 @@
           // [pill colour, pill, the line under it]
           var state = n.business ? (n.connected ? ["ok", "Connected", "Calls reach this server"]
               : ["warn", "Not connected", "Its calls don't come here yet"])
-            : n.kept ? ["muted", "Kept for us", n.elsewhere ? "Its calls go elsewhere in " + label : "Never given out"]
+            : n.kept ? ["muted", "Kept for us", n.elsewhere ? "Its calls go elsewhere in " + providerLabel(n.provider || active) : "Never given out"]
             : n.elsewhere ? ["muted", "In use elsewhere", "Not given out automatically"]
             : ["info", "Free", "Next business in its country gets it"];
           return { cells: [
-            h("div", h("b.mono", n.number), n.name && n.name !== n.number ? h("div.small.muted", n.name) : null),
+            h("div", h("b.mono", n.number), n.name && n.name !== n.number ? h("div.small.muted", n.name) : null,
+              both && n.provider ? h("span.status-pill.muted", providerLabel(n.provider)) : null),
             h("div", h("span.status-pill." + state[0], state[1]), h("div.small.muted", state[2])),
             h("div.row.pf-assign", pick, go)] };
         })));
@@ -2817,7 +2834,8 @@
       box.appendChild(h("details.card.pf-help", h("summary", "How numbers are given out"),
         h("ul.small.muted",
           h("li", "Buy numbers in " + label + " and they show here straight away."),
-          h("li", "A business gets a free number automatically when it turns on phone calls: +44 for UK businesses, +1 for US."),
+          h("li", "A business gets a free number automatically when it turns on phone calls: +44 for UK businesses, +1 for US." +
+            (both ? " It comes from " + providerLabel(active) + " (the default) first, then from the other account." : "")),
           h("li", "Here you can move a number to another business, free it, or keep it for your own use."),
           h("li", "A number whose calls already go somewhere else in " + label + " (a TwiML/LaML Bin, a SIP phone) is never given out automatically."))));
     }
@@ -2825,7 +2843,7 @@
     function drawDialer(d) {
       var box = boxes.dialer;
       clear(box);
-      var label = providerLabel(d.provider || "twilio");
+      var label = inUseLabel(d), bothOn = inUse(d).length > 1;
       if (!d.configured) {
         return box.appendChild(h("section.card", emptyState("phone", "No " + label + " account yet", "Connect a telephony provider first before making outbound calls.",
           h("button.btn.primary", { type: "button", onclick: function () { show("account"); } }, "Open Accounts"))));
@@ -2836,7 +2854,7 @@
       var CUSTOM = "__custom";
       var fromOpts = nums.map(function (n) {
         var note = n.business ? " (" + (n.business.name || n.business.id) + ")" : n.kept ? " (Kept for us)" : "";
-        return [n.number, n.number + note];
+        return [n.number, n.number + note + (bothOn && n.provider ? " · " + providerLabel(n.provider) : "")];
       }).concat([[CUSTOM, "Enter another verified number\u2026"]]);
       var fromPick = select(fromOpts, nums.length ? nums[0].number : CUSTOM);
       var customFrom = input("tel", "", { placeholder: "+14409043909", autocomplete: "off" });
@@ -2972,8 +2990,10 @@
         clearInterval(timer); timer = null;
         session.cleanup();
         callBtn.disabled = true;
+        var fromRow = nums.filter(function (n) { return n.number === fromNum; })[0];
         api("POST", "/api/platform/telephony/call", {
           from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum,
+          provider: fromRow && fromRow.provider ? fromRow.provider : "",
           contact_email: lead && lead.email ? lead.email : "",
           contact_name: lead && lead.name ? lead.name : "",
           business: lead && lead.company ? lead.company : ""
@@ -4459,8 +4479,10 @@
         }
         dialBtn.disabled = true;
         callSession.cleanup();
+        var fromRow = nums.filter(function (n) { return n.number === fromNum; })[0];
         api("POST", "/api/platform/telephony/call", {
           from_number: fromNum,
+          provider: fromRow && fromRow.provider ? fromRow.provider : "",
           to_number: dest,
           mode: modeSel.value,
           my_number: myNumIn.value.trim(),

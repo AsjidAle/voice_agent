@@ -1,5 +1,9 @@
 """The platform's telephony provider accounts (Twilio and SignalWire, saved encrypted; .env is the fallback) and numbers.
 
+The platform admin uses one provider or both at once (set_providers). With both, each number stays with the provider
+whose account it's in: a business's calls, transfers and call backs go through its number's provider, new numbers
+come from the default provider first, and the admin's own calls go out through the From number's provider.
+
 Numbers go to businesses automatically: when a business turns on phone calls, it gets the first free number for its
 country (give_number). The platform admin can move a number to another business, free it, or keep it for the
 platform's own use (assign_number). A number is never given out automatically when it's kept, or when its calls
@@ -69,29 +73,64 @@ def _signalwire_view(doc):
     }
 
 
+def _numbers(prov, owners, hook):
+    """The provider's numbers with who has each, or None when the provider refused."""
+    numbers = twilio.list_numbers(provider=prov)
+    if numbers is None:
+        return None
+    reserved = _reserved(prov)
+    return [{**n, "provider": prov, "connected": n["voice_url"] == hook, "business": owners.get(n["number"]),
+             "kept": n["number"] in reserved, "elsewhere": _elsewhere(n, hook)} for n in numbers]
+
+
+def businesses_on(prov):
+    """How many businesses have a number from this provider (a number saved without its provider is the default's)."""
+    q = {"telephony.phone_number": {"$gt": ""}}
+    if prov == twilio.active_provider():
+        q["$or"] = [{"telephony.provider": prov}, {"telephony.provider": {"$exists": False}}, {"telephony.provider": None}]
+    else:
+        q["telephony.provider"] = prov
+    return db.tenants.count_documents(q)
+
+
 def view():
     active = twilio.active_provider()
+    enabled = twilio.enabled_providers()
     tw_doc = db.platform_settings.find_one({"_id": "twilio"}) or {}
     sw_doc = db.platform_settings.find_one({"_id": "signalwire"}) or {}
     tw_v = _twilio_view(tw_doc)
     sw_v = _signalwire_view(sw_doc)
-    act_v = sw_v if active == "signalwire" else tw_v
-    numbers = twilio.list_numbers() if act_v["configured"] else None
-    owners, reserved = _owners(), _reserved(active)
-    hook = act_v["webhook_url"]
+    views = {"twilio": tw_v, "signalwire": sw_v}
+    act_v = views[active]
+    owners = _owners()
+    numbers, unreachable = [], []
+    for prov in enabled:                      # every number of every provider in use, the default's first
+        if not views[prov]["configured"]:
+            continue
+        got = _numbers(prov, owners, views[prov]["webhook_url"])
+        if got is None:
+            unreachable.append(prov)
+        else:
+            numbers += got
+    numbers.sort(key=lambda n: n["provider"] != active)
+    for prov, v in views.items():
+        v["enabled"] = prov in enabled
+        v["businesses"] = businesses_on(prov)
+    any_on = any(views[p]["configured"] for p in enabled)
     return {
-        "provider": active,
-        "providers": {"twilio": tw_v, "signalwire": sw_v},
-        "configured": act_v["configured"],
+        "provider": active,                   # the default: new numbers and the admin's calls
+        "default": active,
+        "enabled": enabled,
+        "providers": views,
+        "configured": any_on,
         "source": act_v["source"],
         "account_sid": tw_v["account_sid"] if active == "twilio" else sw_v["project_id"],
         "token_hint": act_v["token_hint"],
         "account_name": act_v["account_name"],
-        "webhook_url": hook,
+        "webhook_url": act_v["webhook_url"],
         "status_callback_url": act_v["status_callback_url"],
-        "numbers": None if numbers is None else [
-            {**n, "connected": n["voice_url"] == hook, "business": owners.get(n["number"]),
-             "kept": n["number"] in reserved, "elsewhere": _elsewhere(n, hook)} for n in numbers],
+        "unreachable": unreachable,
+        "numbers": None if any_on and unreachable and not numbers else numbers if any_on else None,
         "businesses": [{"id": t["_id"], "name": t.get("name"), "region": t.get("region") or "uk"} for t in db.tenants.find(
             {"deletion": {"$exists": False}}, {"name": 1, "region": 1}).sort("name", 1).limit(500)],
     }
@@ -162,19 +201,61 @@ def save_signalwire(space_url, project_id, api_token, signing_key, admin):
     return view()
 
 
+def set_providers(enabled, default, admin):
+    """Use Twilio, SignalWire or both at once; `default` is where new numbers come from and what the admin's calls use.
+    A provider can't be turned off while businesses still have its numbers: their calls would stop."""
+    on = [p for p in twilio.PROVIDERS if p in (enabled or [])]
+    if not on:
+        raise ApiError("Choose at least one provider", 422)
+    if default not in on:
+        raise ApiError("The default provider has to be one you use", 422)
+    for p in on:
+        if not twilio.configured(p):
+            raise ApiError(f"Connect {PROVIDER_NAMES[p]} first before using it.", 409)
+    before = {"enabled": twilio.enabled_providers(), "default": twilio.active_provider()}
+    for p in before["enabled"]:
+        n = businesses_on(p) if p not in on else 0
+        if n:
+            raise ApiError(f"{n} {'business has' if n == 1 else 'businesses have'} a {PROVIDER_NAMES[p]} number. "
+                           f"Move {'it' if n == 1 else 'them'} to a {PROVIDER_NAMES[[x for x in on][0]]} number first, "
+                           f"or keep {PROVIDER_NAMES[p]} in use.", 409)
+    # numbers saved without their provider belonged to the old default: pin them before the default changes
+    db.tenants.update_many({"telephony.phone_number": {"$gt": ""}, "$or": [
+        {"telephony.provider": {"$exists": False}}, {"telephony.provider": None}]},
+        {"$set": {"telephony.provider": before["default"]}})
+    db.platform_settings.update_one({"_id": "telephony"}, {"$set": {
+        "enabled": on, "default": default, "active": default, "updated_at": db.now(), "updated_by": admin["_id"]}},
+        upsert=True)
+    twilio.forget_creds()
+    audit(admin, "telephony.providers", ",".join(on), {"default": default, "from": before})
+    return view()
+
+
 def switch_provider(provider, admin):
-    """Switch the active telephony provider ('twilio' | 'signalwire'). Saved credentials for both are preserved."""
+    """Use only this provider ('twilio' | 'signalwire'), as before both could be used at once. Saved credentials for
+    both are kept."""
     p = (provider or "").strip().lower()
     if p not in twilio.PROVIDERS:
         raise ApiError("Unknown telephony provider", 422)
     if not twilio.configured(p):
         raise ApiError(f"Connect {PROVIDER_NAMES[p]} first before switching to it.", 409)
-    before = twilio.active_provider()
-    db.platform_settings.update_one({"_id": "telephony"}, {"$set": {
-        "active": p, "updated_at": db.now(), "updated_by": admin["_id"]}}, upsert=True)
-    twilio.forget_creds()
-    audit(admin, "telephony.provider", p, {"from": before})
-    return view()
+    return set_providers([p], p, admin)
+
+
+def provider_for_number(number, wanted=""):
+    """The provider to place a call from `number` with: the one asked for (when it's in use and connected), else the
+    one whose account has the number, else the default."""
+    on = [p for p in twilio.enabled_providers() if twilio.configured(p)]
+    if wanted in on:
+        return wanted
+    if len(on) > 1:
+        owner = next((t for t in db.tenants.find({"telephony.phone_number": number}, {"telephony": 1}).limit(1)), None)
+        if owner and twilio.provider_for(owner) in on:
+            return twilio.provider_for(owner)
+        for p in on:
+            if any(n["number"] == number for n in (twilio.list_numbers(provider=p) or [])):
+                return p
+    return twilio.active_provider()
 
 
 def _connect(tenant_id):
@@ -183,18 +264,24 @@ def _connect(tenant_id):
     return ok
 
 
-def assign_number(number, tenant_id, admin, keep=False):
+def assign_number(number, tenant_id, admin, keep=False, provider=None):
     """The admin's override: give a number to a business, free it (tenant_id None: the next business to turn on
-    calls may get it), or keep it for the platform's own use (keep: never given to a business, never repointed)."""
+    calls may get it), or keep it for the platform's own use (keep: never given to a business, never repointed).
+    provider: the account the number is in (blank: looked up in every provider in use)."""
     number = number.strip()
-    prov = twilio.active_provider()
-    label = PROVIDER_NAMES.get(prov, "Twilio")
     if not re.fullmatch(r"\+[1-9]\d{7,14}", number):
         raise ApiError("Not a phone number", 422)
-    nums = twilio.list_numbers() or []
-    match = next((n for n in nums if n["number"] == number), None)
+    on = [p for p in twilio.enabled_providers() if twilio.configured(p)]
+    match, prov = None, None
+    for p in ([provider] if provider in on else on):
+        match = next((n for n in (twilio.list_numbers(provider=p) or []) if n["number"] == number), None)
+        if match:
+            prov = p
+            break
     if not match:
-        raise NotFound(f"That number isn't in the {label} account")
+        names = " or ".join(PROVIDER_NAMES[p] for p in ([provider] if provider in on else on)) or "telephony"
+        raise NotFound(f"That number isn't in the {names} account")
+    label = PROVIDER_NAMES.get(prov, "Twilio")
     if tenant_id:
         t = find_or_404(db.tenants, tenant_id, "No such business")
     db.tenants.update_many({"telephony.phone_number": number},
@@ -213,14 +300,31 @@ def assign_number(number, tenant_id, admin, keep=False):
 
 
 def give_number(tenant):
-    """Give the business the first free number for its country and point it at this server.
-    -> the number, or None when none is free. Free: not another business's, not kept by the platform, and not set
-    up in the provider to go somewhere else. Two businesses can't get the same number (unique index on the number)."""
-    prov = twilio.active_provider()
-    label = PROVIDER_NAMES.get(prov, "Twilio")
-    numbers = twilio.list_numbers()
+    """Give the business the first free number for its country and point it at this server: from the default
+    provider, then from the other one when both are in use. -> the number, or None when none is free. Free: not another
+    business's, not kept by the platform, and not set up in the provider to go somewhere else. Two businesses can't get
+    the same number (unique index on the number)."""
+    default = twilio.active_provider()
+    order = [default] + [p for p in twilio.enabled_providers() if p != default]
+    order = [p for p in order if twilio.configured(p)]
+    reached = False
+    for prov in order:
+        got = _give_from(tenant, prov)
+        if got is not False:
+            reached = True
+        if got:
+            return got
+    if order and not reached:
+        names = " or ".join(PROVIDER_NAMES[p] for p in order)
+        raise ApiError(f"Couldn't reach {names} to get you a number. Try again in a moment.", 502)
+    return None
+
+
+def _give_from(tenant, prov):
+    """-> the number given from this provider, None when it has none free, False when it couldn't be reached."""
+    numbers = twilio.list_numbers(provider=prov)
     if numbers is None:
-        raise ApiError(f"Couldn't reach {label} to get you a number. Try again in a moment.", 502)
+        return False
     hook, taken, kept = twilio.webhook_url(prov), _owners(), _reserved(prov)
     code = COUNTRY_CODE.get(tenant.get("region") or "uk", "+44")
     for n in numbers:
