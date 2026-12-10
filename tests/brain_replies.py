@@ -95,6 +95,19 @@ BOOKING_FLOWS = {   # with the calendar switched on: a visit offered, picked, co
     "no visit time suits": ["Can someone come and quote for new gutters?", "Raj", "07700 900321", "LS7 3AB", "9 Oak Road",
                             "New gutters all round", "No", "Detached", "Two", "No", "None of those work",
                             "The next one then", "Yes", "Bye"],
+    # their own day or time, not one we offered: that exact time is booked when it's free
+    "their own time at the offer": ["I'd like someone to look at my roof", "Emma Stone", "07700 900999", "LS1 4AB",
+                                    "3 Mill Lane", "A few slipped tiles", "No", "Terraced", "Two", "No",
+                                    "Can you do Friday at eleven a.m.?", "Facebook", "Yes", "Bye"],
+    "a day they want": ["I'd like someone to look at my roof", "Emma Stone", "07700 900999", "LS1 4AB", "3 Mill Lane",
+                        "A few slipped tiles", "No", "Terraced", "Two", "No", "Anything on Friday afternoon?", "The 2pm",
+                        "Google", "Yes", "Bye"],
+    "a time that isn't free": ["I'd like someone to look at my roof", "Emma Stone", "07700 900999", "LS1 4AB",
+                               "3 Mill Lane", "A few slipped tiles", "No", "Terraced", "Two", "No",
+                               "Can you do Saturday at 10?", "The first one", "Google", "Yes", "Bye"],
+    "asked for a time first": ["Can you book me in for Thursday at 2pm?", "Sam Lee", "07700 900333", "LS2 7AB",
+                               "1 Kirk Lane", "Overflowing gutters", "No", "Semi", "Two", "No", "Yes please", "Google",
+                               "Yes", "Bye"],
 }
 
 

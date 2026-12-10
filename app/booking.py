@@ -112,10 +112,11 @@ def time_off_blocks(tenant, start=None, end=None, entries=None):
     return out
 
 
-def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
+def free_slots(tenant, fields=None, after=None, n=OFFER, now=None, on=None, part=None):
     """-> next n free slot starts (aware datetimes in the tenant's timezone), at most 2 per day so
     the caller gets a real choice of days. With several calendars filled in order, a time is free when any one of
-    them is free (and hasn't reached its bookings for the day)."""
+    them is free (and hasn't reached its bookings for the day). on: only that date (the caller asked for that day),
+    part: "am" / "pm" (they asked for a morning or an afternoon)."""
     s, tz = settings(tenant), tenant_tz(tenant)
     now = (now or datetime.now(timezone.utc)).astimezone(tz)
     earliest = max(now + timedelta(hours=s["notice_hours"]), (after or now).astimezone(tz))
@@ -125,15 +126,20 @@ def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
     except CalendarUnavailable:
         return []          # availability unknown: offer nothing; the team arranges a time with the customer
     hours, out = _hours(tenant, fields), []
+    per_day_offers = n if on else 2
     for d in range(s["days_ahead"] + 1):
         day = (now + timedelta(days=d)).date()
+        if on and day != on:
+            continue
         per_day = _day_count(shared, day, tz)
         picked = 0
         for start_min, end_min in hours.get(day.weekday(), []):
             t = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=start_min)
             end = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=end_min)
-            while t + length <= end and picked < 2 and (lanes is not None or per_day + picked < s["max_per_day"]):
+            while t + length <= end and picked < per_day_offers and \
+                    (lanes is not None or per_day + picked < s["max_per_day"]):
                 if t >= earliest and not _clash(shared, t, t + length, gap) and \
+                        (part is None or (t.hour < 12) == (part == "am")) and \
                         (lanes is None or _free_lane(lanes, t, t + length, gap, s["max_per_day"], tz) is not None):
                     out.append(t)
                     picked += 1
@@ -143,6 +149,29 @@ def free_slots(tenant, fields=None, after=None, n=OFFER, now=None):
                 if len(out) >= n:
                     return out
     return out
+
+
+def is_free(tenant, start, fields=None, now=None):
+    """Can this exact time be booked? Within the bookable hours, after the notice period, inside the days ahead, and
+    free in the calendars (a calendar that can't be read means no: a time we can't check is never confirmed)."""
+    s, tz = settings(tenant), tenant_tz(tenant)
+    start = start.astimezone(tz)
+    now = (now or datetime.now(timezone.utc)).astimezone(tz)
+    length, gap = timedelta(minutes=s["slot_minutes"]), timedelta(minutes=s["buffer_minutes"])
+    if start < now + timedelta(hours=s["notice_hours"]) or start.date() > (now + timedelta(days=s["days_ahead"])).date():
+        return False
+    begin = start.hour * 60 + start.minute
+    if not any(a <= begin and begin + s["slot_minutes"] <= b for a, b in _hours(tenant, fields).get(start.weekday(), [])):
+        return False
+    try:
+        shared, lanes = _plan(tenant, start - timedelta(days=1), start + length + timedelta(days=1))
+    except CalendarUnavailable:
+        return False
+    if _clash(shared, start, start + length, gap):
+        return False
+    if lanes is None:
+        return _day_count(shared, start.date(), tz) < s["max_per_day"]
+    return _free_lane(lanes, start, start + length, gap, s["max_per_day"], tz) is not None
 
 
 def _clash(items, start, end, gap):
@@ -578,3 +607,101 @@ def pick(tenant, text, slots):
     if re.search(r"\b(yes|yeah|yep|sure|ok(ay)?|that one|sounds good|perfect)\b", t) and len(slots) == 1:
         return 0
     return None
+
+
+# ---------- understanding a day or time the caller asks for themselves ----------
+
+_NUMWORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+             "ten": 10, "eleven": 11, "twelve": 12}
+_NUMW = "|".join(_NUMWORDS)
+_WEEKDAYS = {"monday": 0, "tuesday": 1, "tues": 1, "wednesday": 2, "weds": 2, "thursday": 3, "thurs": 3,
+             "friday": 4, "saturday": 5, "sunday": 6}
+_MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+_MON = r"(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?"
+
+
+def _spoken_clock(t):
+    """What a call's transcript says -> digits: 'eleven a.m.' -> '11 am', 'half past two' / 'half two' -> '2:30',
+    'quarter to three' -> '2:45', 'ten thirty' -> '10:30', 'noon' -> '12pm'."""
+    n = lambda w: _NUMWORDS.get(w) or (int(w) if w.isdigit() else None)
+    t = re.sub(r"\b([ap])\.\s?m\b\.?", r"\1m", t)
+    t = re.sub(r"\b(noon|midday|lunchtime)\b", "12pm", t)
+    t = re.sub(rf"\bhalf (?:past )?(\d{{1,2}}|{_NUMW})\b", lambda m: f"{n(m.group(1))}:30", t)
+    t = re.sub(rf"\bquarter past (\d{{1,2}}|{_NUMW})\b", lambda m: f"{n(m.group(1))}:15", t)
+    t = re.sub(rf"\bquarter to (\d{{1,2}}|{_NUMW})\b", lambda m: f"{(n(m.group(1)) - 2) % 12 + 1}:45", t)
+    t = re.sub(rf"\b(\d{{1,2}}|{_NUMW})[\s-]+(fifteen|thirty|forty[\s-]?five)\b",
+               lambda m: f"{n(m.group(1))}:{ {'fifteen': '15', 'thirty': '30'}.get(m.group(2), '45') }", t)
+    t = re.sub(rf"\b({_NUMW})(?=\s*(?:am|pm|o'?clock)\b)", lambda m: str(n(m.group(1))), t)
+    t = re.sub(rf"\b(at|around|about|after|by|for)\s+({_NUMW})\b(?!\s+(?:people|of|days?|weeks?|storeys|floors))",
+               lambda m: f"{m.group(1)} {n(m.group(2))}", t)
+    return t
+
+
+def requested(tenant, text, now=None):
+    """A day and/or time the caller asked for in their own words ("can you do Friday at 11?", "tomorrow afternoon",
+    "the 27th at half two"). -> {"day": date | None, "minute": minutes after midnight | None, "part": "am" / "pm" /
+    None, "start": aware datetime when both a day and a time were given}, or None when they named neither."""
+    tz = tenant_tz(tenant)
+    today = (now or datetime.now(timezone.utc)).astimezone(tz).date()
+    t = _spoken_clock(text.lower().replace("’", "'"))
+    day = None
+    if re.search(r"\bday after tomorrow\b", t):
+        day = today + timedelta(days=2)
+    elif re.search(r"\b(tomorrow|tmrw|tmw)\b", t):
+        day = today + timedelta(days=1)
+    elif re.search(r"\btoday\b|\bthis (morning|afternoon|evening)\b", t):
+        day = today
+    else:
+        wd = re.search(r"\b(" + "|".join(_WEEKDAYS) + r")\b", t)
+        date_m = re.search(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(?:of\s+)?" + _MON + r"(?![a-z])", t) or \
+            re.search(r"\b" + _MON + r"\s+(\d{1,2})(?:st|nd|rd|th)?\b", t)
+        if date_m:
+            groups = date_m.groups()
+            num, mon = (groups[0], groups[1]) if groups[0].isdigit() else (groups[1], groups[0])
+            try:
+                day = today.replace(month=_MONTHS.index(mon[:3]) + 1, day=int(num))
+                if day < today:
+                    day = day.replace(year=today.year + 1)
+            except ValueError:
+                day = None
+        elif re.search(r"\bthe\s+(\d{1,2})(st|nd|rd|th)\b", t):
+            num = int(re.search(r"\bthe\s+(\d{1,2})(?:st|nd|rd|th)\b", t).group(1))
+            for months in range(3):          # the next date with that number: this month or the next one
+                y, mo = today.year + (today.month - 1 + months) // 12, (today.month - 1 + months) % 12 + 1
+                try:
+                    cand = today.replace(year=y, month=mo, day=num)
+                except ValueError:
+                    continue
+                if cand >= today:
+                    day = cand
+                    break
+        if day is None and wd:
+            ahead = (_WEEKDAYS[wd.group(1)] - today.weekday()) % 7 or 7
+            if re.search(r"\bnext week\b", t) and ahead < 7 - today.weekday():
+                ahead += 7                    # "Tuesday next week": not the one later this week
+            day = today + timedelta(days=ahead)
+    minute = None
+    m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b", t)
+    if m:
+        hour = int(m.group(1)) % 12 + (12 if m.group(3) == "pm" else 0)
+        minute = hour * 60 + int(m.group(2) or 0) if int(m.group(1)) <= 12 else None
+    else:
+        m = re.search(r"\b(\d{1,2})[:.](\d{2})\b", t) or re.search(r"\b(\d{1,2})\s*o'?clock\b", t) or \
+            re.search(r"\b(?:at|around|about|after|by)\s+(\d{1,2})\b(?!\s*(?:st|nd|rd|th|/|people|of|days?|weeks?))", t)
+        if m:
+            hour, mins = int(m.group(1)), int(m.group(2)) if m.lastindex and m.lastindex >= 2 and m.group(2) else 0
+            if hour <= 23 and mins <= 59:
+                if 1 <= hour < 7:            # "at 2": in working hours that's the afternoon
+                    hour += 12
+                minute = hour * 60 + mins
+    part = None
+    if minute is None:
+        if re.search(r"\bmorning\b", t):
+            part = "am"
+        elif re.search(r"\b(afternoon|evening)\b", t):
+            part = "pm"
+    if day is None and minute is None and part is None:
+        return None
+    start = datetime.combine(day, datetime.min.time(), tz) + timedelta(minutes=minute) \
+        if day is not None and minute is not None else None
+    return {"day": day, "minute": minute, "part": part, "start": start}

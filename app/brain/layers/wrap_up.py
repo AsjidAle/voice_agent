@@ -66,6 +66,10 @@ _TIME_WORD = re.compile(r"\b(today|tonight|tomorrow|mornings?|afternoons?|evenin
                         r"(any|what ?ever|when ?ever|some) ?time|whenever|now|next week|this week|noon|midday|after (work|school)|"
                         r"(office|working|school) hours|day ?time|any day|all day)\b", re.I)
 _ABOUT_US = re.compile(r"\b(open|opening|closed|close|hours|cost|costs|price|prices|charge|much|cover|insured|guarantee)\b", re.I)
+# asking to be booked or visited (with a day or time in the same words, it's the time they want: wrap_up.earlier_time)
+_WANTS_VISIT = re.compile(r"\b(book|booking|appointment|appt|slot|schedule|reserve|visit|inspection|survey|consultation|"
+                          r"come (out|round|over|and|to|by)|pop (round|over|by)|see (me|us|it)|available|free|"
+                          r"can you do|could you do|how about|what about|does .{0,20} work|is .{0,20} (ok|okay|good|free))\b", re.I)
 _WHENEVER = re.compile(r"^\W*(when ?ever|when|how ?ever|what ?ever|which ?ever)\s+(you|they|he|she|someone|anyone|the team|it|is|"
                        r"suits|works|possible|convenient)\b", re.I)
 # asking the assistant for something, not answering it: "tell me a joke", "give me your number"
@@ -837,18 +841,25 @@ class WrapUpLayer:
                     st["asked"].append(key)
                 if key == "preferred_time" and st.get("kind") == "lead" and booking.enabled(self.tenant) \
                         and not st.get("no_slots"):
-                    r = self.offer_slots(prefix, path, answer_id)
+                    asked = None if st.get("asked_time_done") else self.earlier_time()
+                    st["asked_time_done"] = True   # what they asked for earlier is tried once, then the usual offer
+                    r = (self.asked_time(asked, prefix, path, answer_id, confirm=True) if asked else None) or \
+                        self.offer_slots(prefix, path, answer_id)
                     if r:
                         return r
                 return _reply(f"{prefix} {self.question(key)}".strip(), path, answer_id=answer_id)
         return self.finish_lead(prefix, path, answer_id)
 
     # -- appointment booking (app/booking.py) --
-    def offer_slots(self, prefix="", path="flow", answer_id=None, after=None):
-        slots = booking.free_slots(self.tenant, self.fields, after=after)
+    def offer_slots(self, prefix="", path="flow", answer_id=None, after=None, on=None, part=None, keep=False):
+        """Offer the next free times (only on the day `on` / in the `part` of the day the caller asked for, when
+        given). -> reply, or None when nothing is free (with keep=True a caller's narrower ask that finds nothing
+        leaves the booking open, so the usual offer can follow)."""
+        slots = booking.free_slots(self.tenant, self.fields, after=after, on=on, part=part)
         if not slots:
-            self.state["no_slots"] = True
-            self.state.pop("slots", None)
+            if not keep:
+                self.state["no_slots"] = True
+                self.state.pop("slots", None)
             return None
         self.state["slots"] = [s.isoformat() for s in slots]
         labels = [booking.label(self.tenant, s) for s in slots]
@@ -857,11 +868,93 @@ class WrapUpLayer:
         return _reply(f"{prefix} I can book a {title} for you on {choice}. Which suits you best?".strip(),
                       path, answer_id=answer_id)
 
+    def earlier_time(self):
+        """A day or time the caller asked to be booked for before we got to booking ("can you book me in for Thursday
+        at 2pm?" as their first words). Only a message that asks for a visit counts, so "it started leaking on
+        Tuesday" is never taken as a time they want. -> booking.requested(...) or None."""
+        said = [m.get("text") or "" for m in self.conv.get("messages") or [] if m.get("role") == "user"] + [self.text]
+        for text in reversed(said):
+            if _WANTS_VISIT.search(text):
+                asked = booking.requested(self.tenant, text)
+                if asked:
+                    return asked
+        return None
+
+    def asked_time(self, asked, prefix="", path="flow", answer_id=None, confirm=False):
+        """The caller named their own day or time: book that exact time when it's free, or offer the free times on
+        that day (or in that part of the day), or the nearest ones after it. confirm: they asked a while ago (before
+        the details), so a free time is checked with them before it's booked. -> reply, or None (nothing fits)."""
+        title = booking.settings(self.tenant)["title"].lower()
+        lead_in = f"{prefix} " if prefix else ""
+        if asked.get("start"):
+            start = asked["start"]
+            when = booking.label(self.tenant, start)
+            if booking.is_free(self.tenant, start, self.fields):
+                if confirm:
+                    self.state["slots"] = [start.isoformat()]
+                    return _reply(f"{lead_in}You asked for {when}, and that's free. Shall I book it for you?",
+                                  path, answer_id=answer_id)
+                return self.book_slot(start, prefix)
+            sorry = f"{lead_in}Sorry, {when} isn't available."
+            return self.offer_slots(sorry, path, answer_id, on=asked["day"], keep=True) or \
+                self.offer_slots(sorry, path, answer_id, after=start, keep=True)
+        if asked.get("day"):
+            day = asked["day"]
+            r = self.offer_slots(prefix, path, answer_id, on=day, part=asked.get("part"), keep=True)
+            if r:
+                return r
+            name = booking.label(self.tenant, datetime.combine(day, datetime.min.time(), booking.tenant_tz(self.tenant)))
+            sorry = f"{lead_in}Sorry, I've nothing free for a {title} on {name.split(' at ')[0]}."
+            return self.offer_slots(sorry, path, answer_id, after=datetime.combine(
+                day + timedelta(days=1), datetime.min.time(), booking.tenant_tz(self.tenant)), keep=True)
+        if asked.get("minute") is not None:   # a time on no particular day: the first day it's free
+            tz = booking.tenant_tz(self.tenant)
+            today = datetime.now(tz).date()
+            for d in range(booking.settings(self.tenant)["days_ahead"] + 1):
+                start = datetime.combine(today + timedelta(days=d), datetime.min.time(), tz) + \
+                    timedelta(minutes=asked["minute"])
+                if booking.is_free(self.tenant, start, self.fields):
+                    self.state["slots"] = [start.isoformat()]
+                    return _reply(f"{lead_in}I can book a {title} for you on {booking.label(self.tenant, start)}. "
+                                  "Does that suit you?", path, answer_id=answer_id)
+            return None
+        if asked.get("part"):
+            return self.offer_slots(prefix, path, answer_id, part=asked["part"], keep=True)
+        return None
+
+    def book_slot(self, start, prefix=""):
+        """Book this time (the booking also goes into the connected Google calendars: booking.book) and carry on."""
+        st, lead = self.state, self.state["lead"]
+        when = booking.label(self.tenant, start)
+        lead_in = f"{prefix} " if prefix else ""
+        if not self.dry:
+            b = booking.book(self.tenant, start, lead, conversation_id=self.conv["_id"], channel=self.channel)
+            if not b:     # taken meanwhile, or the calendar can't be checked: never say it's booked
+                r = self.offer_slots(f"{lead_in}Sorry, I can't book that time after all.", after=start)
+                if r:
+                    return r
+                st.pop("slots", None)
+                st["no_slots"] = True
+                lead["preferred_time"] = f"{when} (asked for; not booked)"
+                return self.next_question(f"{lead_in}Sorry, I can't confirm a time right now, so the team will call "
+                                          "you to arrange it.")
+            st["booking_id"] = b["_id"]
+        st.pop("slots", None)
+        st["retries"] = 0
+        lead["preferred_time"] = lead["appointment"] = when
+        return self.next_question(f"{lead_in}Great, I've booked you in for {when}.")
+
     def slot_turn(self):
         """The visitor answered the slot offer: book it, offer other times, or move on."""
         st, lead = self.state, self.state["lead"]
         slots = [datetime.fromisoformat(s) for s in st["slots"]]
         choice = booking.pick(self.tenant, self.text, slots)
+        if not isinstance(choice, int):
+            asked = booking.requested(self.tenant, self.text)   # "can you do Friday at 11?": their own time
+            if asked:
+                r = self.asked_time(asked)
+                if r:
+                    return r
         if choice == "none" or _NO.search(self.text):
             st["slot_rounds"] = st.get("slot_rounds", 0) + 1
             if st["slot_rounds"] < 3:
@@ -882,19 +975,4 @@ class WrapUpLayer:
             st["no_slots"], st["retries"] = True, 0
             lead["preferred_time"] = self.text[:120]
             return self.next_question("Thanks, I'll pass that on.")
-        start, when = slots[choice], booking.label(self.tenant, slots[choice])
-        if not self.dry:
-            b = booking.book(self.tenant, start, lead, conversation_id=self.conv["_id"], channel=self.channel)
-            if not b:     # taken meanwhile, or the calendar can't be checked: never say it's booked
-                r = self.offer_slots("Sorry, I can't book that time after all.", after=start)
-                if r:
-                    return r
-                st.pop("slots", None)
-                st["no_slots"] = True
-                lead["preferred_time"] = f"{when} (asked for; not booked)"
-                return self.next_question("Sorry, I can't confirm a time right now, so the team will call you to arrange it.")
-            st["booking_id"] = b["_id"]
-        st.pop("slots", None)
-        st["retries"] = 0
-        lead["preferred_time"] = lead["appointment"] = when
-        return self.next_question(f"Great, I've booked you in for {when}.")
+        return self.book_slot(slots[choice])
