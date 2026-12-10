@@ -252,14 +252,16 @@ def _faq_section(items, v, heading="Frequently asked questions"):
     return f"<h2>{e(heading)}</h2>{rows}", _faq_ld(items, v)
 
 
-def _cta(v, roofing=False):
+def _cta(v, roofing=False, here=""):
     if roofing:     # roofing articles all point at the one page meant to rank for roofing searches
         return (f'<section class="ctab"><div><h2>An AI receptionist for roofers</h2><p>{e(v["brand"])} answers your calls and '
                 'website chats 24/7, quotes your prices, books inspections and puts active leaks through to you. '
                 '<a href="/ai-receptionist-for-roofers">See how the AI receptionist and answering service for roofers works</a>.</p></div>'
                 '<a class="btn primary" href="/signup">Get started</a></section>')
+    guide = "/blog/what-is-an-ai-receptionist"     # every other page points new readers at the one guide meant to rank for it
+    intro = (f' New to this? Read <a href="{guide}">what an AI receptionist is and how it works</a>.' if here != guide else "")
     return (f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(v["brand"])} up and test it free. '
-            'Go live with 30% off your first month. Cancel any time.</p></div>'
+            f'Go live with 30% off your first month. Cancel any time.{intro}</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>')
 
 
@@ -388,6 +390,7 @@ def industry(slug: str):
 <h2>What {e(v['brand'])} handles for {e(plural)}</h2><ul class="ticks">{handles}</ul>
 <h2>What it sounds like</h2><div class="convo" aria-label="Example conversation">{convo}</div>
 <h2>Urgent jobs reach you right away</h2><p>{e(_t(p['urgent'], v))}</p>
+{_body(p.get("extra") or "", v)}
 <h2>Live in about ten minutes</h2><ol class="steps">{steps}</ol>
 <h2>Questions {e(plural)} ask us</h2>{faq}
 {_guides_for(v, p.get("guides"))}"""
@@ -571,7 +574,7 @@ def post(slug: str):
         faq_html = "".join(_faq_section(items, v, heading)[0] for heading, items in p["faq_groups"]) + faq_html
         faq_ld = _faq_ld(sc.post_faqs(p), v)
     inner = _body(p['body'], v) + faq_html
-    body = _reading(inner, v) + _cta(v, roofing=p["topic"] == "roofing") + _related(v, refs=p.get('related'))
+    body = _reading(inner, v) + _cta(v, roofing=p["topic"] == "roofing", here=f"/blog/{slug}") + _related(v, refs=p.get('related'))
     ld = [{"@context": "https://schema.org", "@type": "BlogPosting", "headline": p["title"], "description": _t(p["description"], v),
            "datePublished": p["date"].isoformat(), "dateModified": _post_updated(p).isoformat(),
            "author": {"@type": "Organization", "@id": f"{v['site']}/#organization", "name": v["brand"], "url": v["site"]},
