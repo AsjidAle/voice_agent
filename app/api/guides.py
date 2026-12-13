@@ -528,7 +528,7 @@ def faq_page():
             blocks.append(f"<h2>{e(heading)}</h2>{rows}")
     inner = (f'<p class="lead">Direct answers about how {e(v["brand"])} answers phone calls and website chats, quotes from '
              f'your approved prices, forwards urgent jobs, and protects customer privacy.</p>{"".join(blocks)}')
-    body = _reading(inner, v) + _cta(v) + _related(v, refs=[f"blog/{s}" for s in sc.POST_ORDER[:4]])
+    body = _reading(inner, v) + _cta(v) + _related(v, refs=["blog/what-is-an-ai-receptionist", "industry/roofers", "blog/roofing-answering-service-faq", "blog/how-roofers-get-more-leads"])
     ld = [_faq_ld(all_faqs, v)]
     return layout("/faq", f"Frequently asked questions | {v['brand']}",
                   f"Answers to common questions about {v['brand']}'s AI receptionist: pricing, accuracy, call forwarding, emergencies, calendar bookings, setup and data privacy.",
@@ -549,11 +549,11 @@ def blog():
             sections.append(f"<h2>{e(heading)}</h2>{_cards(items)}")
     cmp = [(f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v)) for s in sc.COMPARE_ORDER]
     sections.append(f"<h2>Comparisons &amp; FAQ</h2>{_cards(cmp + [('/faq', 'Frequently asked questions', 'Direct answers on pricing, accuracy, call forwarding, setup and GDPR privacy.')])}")
-    body = (f'<article><p class="lead">Practical guides for busy local businesses: answering every inquiry, winning more jobs '
-            f'and getting time back.</p>{"".join(sections)}</article>{_cta(v)}')
-    return layout("/blog", f"Blog: guides for busy local businesses | {v['brand']}",
-                  "Practical guides on AI receptionists, missed calls, after-hours inquiries, website chat, what it costs and "
-                  "winning more jobs, for roofers, plumbers, HVAC, dental practices and salons.",
+    body = (f'<article><p class="lead">Practical guides for roofing companies first: answering every inquiry, booking more '
+            f'inspections and winning more jobs while the crew is on the roof. The wider home-service guides follow.</p>{"".join(sections)}</article>{_cta(v)}')
+    return layout("/blog", f"Roofing AI receptionist guides | {v['brand']}",
+                  "AI receptionist and roofing answering service guides: missed calls, storm-season leads, inspections, pricing, "
+                  "website chat and customer questions for roofing companies.",
                   "Blog", "Guides for busy local businesses", None, body, [("Home", "/"), ("Blog", "/blog")], updated=_blog_updated())
 
 
@@ -593,8 +593,9 @@ def post(slug: str):
 def not_found_page():
     """The 404 for a page address (not the API): a real page with a way on, instead of a line of JSON."""
     v = _v()
-    items = [_card(f"blog/{s}", v) for s in sc.POST_ORDER[:3]]
-    items.append(("/industries", "AI receptionist by industry", "See what it handles for your trade"))
+    featured = ["what-is-an-ai-receptionist", "roofing-answering-service-faq"]
+    items = [_card(f"blog/{s}", v) for s in featured]
+    items.append(("/ai-receptionist-for-roofers", sc.INDUSTRIES["roofers"]["title"], sc.INDUSTRIES["roofers"]["kicker"]))
     body = (f'<article><p class="lead">That page doesn\'t exist, or it has moved. Try the <a href="/">home page</a>, the '
             f'<a href="/blog">blog</a> or one of these.</p>{_cards(items)}</article>')
     return layout("/404", f"Page not found | {v['brand']}", "This page doesn't exist.", "404", "Page not found", None, body,
@@ -606,8 +607,8 @@ def all_urls():
     out = [("/about", sc.HOME_UPDATED, "monthly", "0.8"),
            ("/industries", sc.HOME_UPDATED, "monthly", "0.8"),
            ("/faq", sc.HOME_UPDATED, "weekly", "0.8")]
-    out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "0.9") for s in sc.INDUSTRY_ORDER]
+    out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "1.0" if s == "roofers" else "0.9") for s in sc.INDUSTRY_ORDER]
     out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.7") for s in sc.COMPARE_ORDER]
     out += [("/blog", _blog_updated(), "weekly", "0.7")]
-    out += [(f"/blog/{s}", _post_updated(sc.POSTS[s]), "monthly", "0.6") for s in sc.POST_ORDER]
+    out += [(f"/blog/{s}", _post_updated(sc.POSTS[s]), "monthly", "0.8" if sc.POSTS[s].get("topic") == "roofing" else "0.6") for s in sc.POST_ORDER]
     return out
