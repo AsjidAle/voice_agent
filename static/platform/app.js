@@ -1808,8 +1808,7 @@
             h("div.spread", h("span.small.muted", p.in_use + " organisation" + (p.in_use === 1 ? "" : "s") + (p.custom ? " · id " + p.id : "")),
               h("button.btn.sm", { type: "button", onclick: function () { editPlan(p); } }, icon("edit", 14), "Edit"))));
         });
-        grid.appendChild(h("p.muted.small", "New businesses don't get a free trial: they set up and test for free, and pay to go live. "
-          + (d.intro_offer ? "At checkout they get " + d.intro_offer.charAt(0).toLowerCase() + d.intro_offer.slice(1) + " (monthly plans)." : "")));
+        grid.appendChild(h("p.muted.small", "New businesses don't get a free trial: they set up and test for free, and pay to go live."));
       }).catch(fail);
     }
     function editPlan(p) {

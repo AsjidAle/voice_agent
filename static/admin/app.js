@@ -1328,7 +1328,7 @@
       box.appendChild(h("a.card.banner.link.trial-banner", { href: "#/billing/start" },
         h("div.banner-ic", icon("card", 20)),
         h("div.grow", h("b", "Your assistant isn't live on your website yet"),
-          h("p.muted.small", "Set it up and test it here for free. Choose a plan when you're ready to put it live: your first month is 30% off.")),
+          h("p.muted.small", "Set it up and test it here for free. Choose a plan when you're ready to put it live.")),
         icon("arrow")));
     }
     var pb = publishBanner(function () { route(); });
@@ -5994,12 +5994,11 @@
       if (b.test_mode) box.appendChild(h("div.notice", icon("alert", 16), h("span", "Test mode: plans switch on straight away and nothing is charged.")));
       if (b.needs_card) {
         box.appendChild(h("section.card.trial-start",
-          h("span.trial-ic", icon(b.intro_offer ? "gift" : "card", 22)),
-          h("div.grow", h("h2", b.intro_offer ? "Go live with 30% off your first month" : "Put your assistant live"),
+          h("span.trial-ic", icon("card", 22)),
+          h("div.grow", h("h2", "Put your assistant live"),
             h("p", "Choose a plan below. Your assistant starts answering on your website as soon as your payment goes through. "
               + "Until then you can keep testing it for free in the Test playground."),
             h("ul.trial-points",
-              b.intro_offer ? h("li", icon("check", 15), "30% off your first monthly payment, then the normal price") : null,
               h("li", icon("check", 15), "Card details are handled securely by our payment provider"),
               h("li", icon("check", 15), "Change, pause or cancel your plan from this page")))));
       }
@@ -6171,8 +6170,7 @@
           h("div.plan-price", isEnterprise ? h("b", "Custom") : [
             interval === "year" && p.price && p.price.month * 12 > price ? h("s.plan-was", { "aria-label": "was " + money(p.price.month * 12, p.currency) }, money(p.price.month * 12, p.currency)) : null,
             h("b", money(price, p.currency)), h("span.muted", interval === "year" ? " / year" : " / month"),
-            interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null,
-            b.intro_offer && interval === "month" && price && !coupon ? h("span.plan-save", "First month " + money(Math.round(price * 0.7), p.currency)) : null]),
+            interval === "year" && p.price && p.price.month * 12 > price ? h("span.plan-save", "You save " + money(p.price.month * 12 - price, p.currency)) : null]),
           btn,
           h("ul.plan-feats", (p.features || []).map(function (f) { return h("li", icon("check", 14), labels[f] || humanise(f)); }),
             limitLine("messages a month", p.limits.messages_per_month), limitLine("call minutes a month", p.limits.call_minutes_per_month),

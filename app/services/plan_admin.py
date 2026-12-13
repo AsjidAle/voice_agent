@@ -25,7 +25,7 @@ def list_plans():
     rows = list(store.plans.find().sort([("custom", 1), ("sort", 1), ("price.month", 1)]))
     return out({"plans": [_row(p) for p in rows], "feature_labels": plans.FEATURE_LABELS,
                 "limit_labels": plans.LIMIT_LABELS, "trial": {"plan_id": plans.TRIAL_PLAN, "days": plans.TRIAL_DAYS},
-                "intro_offer": plans.INTRO_OFFER["description"]})
+                "intro_offer": None})
 
 
 def create(body, admin):

@@ -154,15 +154,12 @@ def _price_from():
 
 
 def _body(text, v):
-    """An article's words with {brand} and, only where used, the live prices and the first-month offer."""
+    """An article's words with {brand} and, only where used, the live prices."""
     out = _t(text, v)
     if "{plans_table}" in out:
         out = out.replace("{plans_table}", _plans_table())
     if "{price_from}" in out:
         out = out.replace("{price_from}", _price_from())
-    if "{intro}" in out:
-        from ..billing import plans as P
-        out = out.replace("{intro}", str(P.INTRO_OFFER.get("value") or 30))
     return out
 
 
@@ -261,7 +258,7 @@ def _cta(v, roofing=False, here=""):
     guide = "/blog/what-is-an-ai-receptionist"     # every other page points new readers at the one guide meant to rank for it
     intro = (f' New to this? Read <a href="{guide}">what an AI receptionist is and how it works</a>.' if here != guide else "")
     return (f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(v["brand"])} up and test it free. '
-            f'Go live with 30% off your first month. Cancel any time.{intro}</p></div>'
+            f'Choose a plan when you\'re ready to go live, and cancel any time.{intro}</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>')
 
 
