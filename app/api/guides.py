@@ -602,13 +602,24 @@ def not_found_page():
                   [("Home", "/"), ("Page not found", "/404")], status=404)
 
 
+CORE_PILLAR_SLUGS = {
+    "what-is-an-ai-receptionist", "best-ai-receptionist-small-business", "ai-receptionist-cost",
+    "ai-receptionist-comparison-2026", "cheapest-vs-best-value-ai-receptionist",
+    "ai-powered-receptionist-guide", "ai-receptionist-software-for-small-business",
+    "ai-receptionist-roi-calculator-guide", "keep-your-business-number-ai-receptionist",
+    "ai-receptionist-features", "ai-receptionist-glossary",
+}
+
+
 def all_urls():
     """[(path, lastmod date, changefreq, priority)] for the sitemap and IndexNow."""
     out = [("/about", sc.HOME_UPDATED, "monthly", "0.8"),
            ("/industries", sc.HOME_UPDATED, "monthly", "0.8"),
            ("/faq", sc.HOME_UPDATED, "weekly", "0.8")]
     out += [(f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["updated"], "monthly", "1.0" if s == "roofers" else "0.9") for s in sc.INDUSTRY_ORDER]
-    out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.7") for s in sc.COMPARE_ORDER]
-    out += [("/blog", _blog_updated(), "weekly", "0.7")]
-    out += [(f"/blog/{s}", _post_updated(sc.POSTS[s]), "monthly", "0.8" if sc.POSTS[s].get("topic") == "roofing" else "0.6") for s in sc.POST_ORDER]
+    out += [(f"/compare/{s}", sc.COMPARE[s]["updated"], "monthly", "0.8") for s in sc.COMPARE_ORDER]
+    out += [("/blog", _blog_updated(), "weekly", "0.8")]
+    out += [(f"/blog/{s}", _post_updated(sc.POSTS[s]), "monthly",
+             "0.9" if s in CORE_PILLAR_SLUGS else ("0.8" if sc.POSTS[s].get("topic") == "roofing" else "0.6"))
+            for s in sc.POST_ORDER]
     return out

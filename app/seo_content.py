@@ -19,9 +19,11 @@ NEW4 = date(2026, 12, 9)    # search-console keyword targeting: electricians, pl
 NEW5 = date(2026, 12, 10)   # roofing buyer questions that support the roofer page: cost, example calls, worth it, switching
 NEW6 = date(2026, 12, 11)   # about Reyoz itself: what it is, how it works, pricing, who it's for, privacy
 NEW7 = date(2026, 12, 11)   # 30 supporting articles for "AI receptionist": setup, buying, trades and home services
+NEW8 = date(2026, 12, 12)   # new roofing-first AI receptionist articles requested for the launch cluster
+NEW9 = date(2026, 12, 13)   # head-term "AI receptionist" commercial cluster, competitor comparisons & pillar depth refresh
 
 # when the home page and index pages last changed (sitemap lastmod)
-HOME_UPDATED = NEW4
+HOME_UPDATED = NEW9
 
 # ---------- industries: /ai-receptionist-for-<slug> ----------
 
@@ -291,6 +293,356 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                 ("Can I set my own tone?", "Yes. Choose friendly, professional or formal, and give the assistant its own name.")],
     },
 }
+
+# ---------- new roofing-first launch cluster (kept additive; existing posts stay unchanged) ----------
+POSTS = {}
+POSTS.update({
+    "ai-receptionist-roofing-companies-guide": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Companies: Complete Guide | Reyoz",
+        "title": "AI receptionist for roofing companies: a complete guide for owners",
+        "description": "How an AI receptionist helps roofing companies answer calls, qualify homeowners, book inspections and handle storm-season demand without a full-time office hire.",
+        "related": ["industry/roofers", "blog/what-is-an-ai-receptionist", "blog/roofing-answering-service-faq", "blog/ai-receptionist-roofing-call-flow"],
+        "body": """
+<p class="lead">An AI receptionist for a roofing company answers the calls your crew cannot: while you are on a roof, driving between inspections, working after a storm or closed for the evening. It gives homeowners a useful answer, collects the details you need and books the next step instead of sending them to voicemail.</p>
+<h2>Why roofing companies miss valuable calls</h2>
+<p>Roofing work rarely happens beside a desk. The owner may be climbing, measuring, speaking with a homeowner or dealing with an active leak. The caller does not know that. They see a number in Google, call, and often move to the next roofer when nobody answers.</p>
+<p>An AI receptionist gives the caller an immediate response while leaving your team in control of prices, service areas, booking rules and emergencies.</p>
+<h2>What a roofing AI receptionist can handle</h2>
+<ul><li>Roof inspections and estimate requests</li><li>Active leaks and storm-damage calls</li><li>Gutter, fascia, soffit and roof-repair questions</li><li>Service-area and ZIP-code checks</li><li>Price-range questions that do not require an inspection</li><li>Appointment booking and callback requests</li><li>After-hours and weekend inquiries</li></ul>
+<h2>What happens during a roofing call?</h2>
+<ol><li>The caller reaches your existing business number and the unanswered or after-hours call forwards to the assistant.</li><li>The assistant introduces itself as your business's AI receptionist and asks what the homeowner needs.</li><li>It checks the service area and collects the name, number, address and job details.</li><li>It identifies whether the situation is urgent, such as an active leak or water near electrical wiring.</li><li>It books an inspection, sends the lead to your team or transfers the urgent call according to your rules.</li></ol>
+<h2>Can it quote roofing prices?</h2>
+<p>It should quote only the ranges you approve. A gutter-cleaning range or a standard minor-repair range may be suitable for a phone answer. A full roof replacement normally needs an inspection, so the assistant should explain what affects the price and book the inspection rather than inventing a number.</p>
+<h2>How to set one up correctly</h2>
+<ul><li>List every service you do and do not do.</li><li>Add towns, ZIP codes and excluded areas.</li><li>Write guide prices and explain when an inspection is required.</li><li>Define the words and situations that mean urgent.</li><li>Connect your calendar and set appointment lengths.</li><li>Test ordinary, difficult and emergency calls before going live.</li></ul>
+<h2>Is it a replacement for a roofing office manager?</h2>
+<p>It is better viewed as coverage for the calls your team cannot answer. It can handle repeat questions and collect structured leads. Your people still handle judgment, negotiations, complaints, estimates and complex customer relationships.</p>
+<h2>Where Reyoz fits</h2>
+<p>Reyoz is built for roofing companies first. It answers phone calls and website chats from your approved business information, books inspections into your calendar, emails new leads and puts urgent calls through to your team. See the <a href="/ai-receptionist-for-roofers">AI receptionist and roofing answering service for roofers</a>.</p>
+""",
+        "faq": [
+            ("What is an AI receptionist for a roofing company?", "It is software that answers roofing calls, answers approved questions, takes homeowner details, books inspections and routes urgent calls when the roofing team cannot answer."),
+            ("Can an AI receptionist book roof inspections?", "Yes. When connected to your calendar and configured with your appointment rules, it can offer available inspection times and book the selected slot."),
+            ("Can it handle emergency roof-leak calls?", "Yes. You define the urgent situations and the assistant can collect the address, give the safety wording you approve and transfer or alert your on-call team."),
+        ],
+    },
+    "ai-receptionist-roofing-call-flow": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "How an AI Receptionist Handles a Roofing Call Step by Step",
+        "title": "How an AI receptionist handles a roofing call step by step",
+        "description": "A realistic roofing call flow showing how an AI receptionist handles a leak, a price question, a service-area check and an inspection booking.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/roof-leak-call-script", "blog/qualify-roofing-leads-on-the-phone", "industry/roofers"],
+        "body": """
+<p class="lead">A roofing AI receptionist should not treat every caller the same. A homeowner with water entering the house needs a different path from someone comparing roof-replacement prices for next spring. Here is what a useful call flow looks like.</p>
+<h2>Step 1: greet the homeowner</h2>
+<p>The assistant answers with your company name, states that it is an AI assistant and asks an open question: “How can I help today?” This lets the caller explain the problem instead of forcing them through a long phone menu.</p>
+<h2>Step 2: identify the job</h2>
+<p>It should determine whether the caller needs a repair, inspection, replacement estimate, gutter service, storm-damage assessment or an update on an existing job.</p>
+<h2>Step 3: check the location</h2>
+<p>The assistant asks for the property address or ZIP code early. This prevents wasted time on calls outside your service area and helps your team prepare for the right type of property.</p>
+<h2>Step 4: separate emergencies from routine work</h2>
+<p>For an active leak, the assistant can ask whether water is near lights or outlets, provide the safety instructions you approved and alert or transfer the call to your on-call person. It should not pretend to perform an inspection or give unsafe technical advice.</p>
+<h2>Step 5: answer price questions honestly</h2>
+<p>For services with approved guide ranges, it can explain the range and what changes the final price. For work that requires seeing the roof, it should say so clearly and offer an inspection.</p>
+<h2>Step 6: book the inspection</h2>
+<p>After collecting the homeowner's name, number and address, it can offer open calendar slots. The confirmation should repeat the date, time, address and what the homeowner should expect next.</p>
+<h2>Step 7: send the lead to the roofing team</h2>
+<p>Your team should receive a concise summary rather than a vague voicemail: caller name, contact details, location, problem, urgency, requested service and appointment status.</p>
+<h2>Example: routine inspection request</h2>
+<div class="convo"><p class="c">I need someone to look at my roof. Do you cover 80211?</p><p class="a">Yes, that ZIP code is in our service area. Is this an active leak or a planned inspection?</p><p class="c">No active leak. I want an estimate for a replacement.</p><p class="a">I can book an inspection. May I take your name, address and preferred day?</p></div>
+<h2>Example: active leak</h2>
+<div class="convo"><p class="c">Water is coming through the ceiling near a light.</p><p class="a">Please keep away from wet electrical fixtures and follow your normal safety procedure if it is safe to do so. What is the property address and best number? I am marking this urgent for the on-call roofing team.</p></div>
+<h2>What to test before going live</h2>
+<ul><li>An address inside and outside your service area</li><li>A normal inspection request</li><li>A price question for a service you do</li><li>A service you do not offer</li><li>An active leak</li><li>A request to speak with a person</li></ul>
+""",
+        "faq": [
+            ("What questions should an AI receptionist ask a roofing lead?", "It should ask for the caller's name, phone number, property address or ZIP code, the roofing problem, urgency, requested service and preferred appointment time."),
+            ("Should a roofing AI receptionist give exact replacement prices?", "Usually not without an inspection. It should give approved guide ranges where appropriate, explain what affects the final price and book the inspection."),
+        ],
+    },
+    "ai-receptionist-roofing-after-hours-leads": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Leads After Hours | Reyoz",
+        "title": "How an AI receptionist captures roofing leads after hours",
+        "description": "A practical after-hours system for roofing companies: answer calls, separate active leaks, capture homeowner details and book inspections while the office is closed.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/storm-season-playbook-roofers", "blog/after-hours-roofing-leads-revenue", "blog/roofing-lead-response-first-five-minutes"],
+        "body": """
+<p class="lead">A homeowner does not stop searching because your office has closed. After a storm, the first roofing company to answer clearly may be the one that earns the inspection. An AI receptionist gives your after-hours callers a real next step without requiring you to sit beside the phone.</p>
+<h2>The three types of after-hours roofing calls</h2>
+<h3>Active leaks and immediate damage</h3><p>These calls need urgency rules, a short safety response, the property address and a fast alert or transfer to the on-call person.</p>
+<h3>Routine repair and inspection requests</h3><p>These callers need service-area confirmation, basic information, lead capture and an inspection appointment or reliable callback promise.</p>
+<h3>Price shoppers and general questions</h3><p>These callers may still become customers. Give an approved range when possible, explain what the inspection determines and make the next step easy.</p>
+<h2>What the after-hours workflow should collect</h2>
+<ul><li>Homeowner name and callback number</li><li>Property address or ZIP code</li><li>Whether water is entering now</li><li>Roof type and visible damage, if known</li><li>Preferred appointment time</li><li>Whether the caller has already spoken with another roofer</li></ul>
+<h2>Why voicemail loses after-hours roofing work</h2>
+<p>Voicemail asks an anxious or impatient homeowner to wait. The homeowner may leave a message, but they may also call the next company. An AI receptionist can answer the basic question, take the details and give the caller a clear path while your team is unavailable.</p>
+<h2>Storm-season rules to configure</h2>
+<ol><li>Define the words that indicate active damage.</li><li>Set the on-call transfer or alert destination.</li><li>State the realistic inspection wait time.</li><li>Give the assistant your approved storm-damage and insurance wording.</li><li>Set a maximum number of emergency transfers so the on-call person is not overwhelmed.</li><li>Review conversations every morning and update missing answers.</li></ol>
+<h2>Where Reyoz helps</h2>
+<p>Reyoz can answer roofing calls and website chats after hours, use your approved service and price information, book inspections and send every lead to your dashboard and email. It does not replace your judgment on dangerous conditions, disputed claims or complex estimates; those should go to your team.</p>
+""",
+        "faq": [
+            ("Can an AI receptionist answer roofing calls at night?", "Yes. It can answer after-hours calls, collect the homeowner's details, answer approved questions, book inspections and route urgent situations according to your rules."),
+            ("How should a roofing company handle an emergency call after hours?", "Identify the active danger, provide only approved safety guidance, collect the address and callback number, and alert or transfer the call to the on-call roofing person."),
+        ],
+    },
+    "ai-receptionist-roofing-company-buyers-guide": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "Best AI Receptionist for Roofing Companies: Buyer Guide",
+        "title": "How to choose the best AI receptionist for a roofing company",
+        "description": "A roofing-company buyer guide for comparing AI receptionists: call answering, emergency routing, pricing guardrails, calendar booking, lead delivery and setup.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/questions-to-ask-before-buying-ai-receptionist", "blog/ai-receptionist-system-comparison-scorecard", "industry/roofers"],
+        "body": """
+<p class="lead">The best AI receptionist for a roofing company is not the one with the longest feature list. It is the one that answers the calls you miss, gives homeowners accurate information, handles active leaks safely, books inspections and sends your team usable leads.</p>
+<h2>1. Can it answer roofing calls live?</h2><p>Test it with a normal repair question, a storm-damage call and a request for a replacement estimate. Listen for short answers, sensible follow-up questions and an easy path to a person.</p>
+<h2>2. Can you control its roofing knowledge?</h2><p>Your assistant should use your services, prices, warranty wording, service area and opening hours. You should be able to correct an answer without rewriting a technical prompt.</p>
+<h2>3. Does it avoid invented prices?</h2><p>A roofing company needs price guardrails. The assistant should give only the ranges you approve and explain when an inspection is required.</p>
+<h2>4. Can it recognize an active leak?</h2><p>Ask how the system distinguishes an active emergency from a future replacement. Confirm that urgent calls can reach your on-call phone or trigger an immediate alert.</p>
+<h2>5. Can it book inspections?</h2><p>Look for calendar booking with working hours, appointment duration, buffer time and blocked dates. A booking system that offers unavailable times creates more work instead of less.</p>
+<h2>6. What does your team receive?</h2><p>Every lead should arrive with the information needed for action: name, number, address, job type, urgency and appointment status. A transcript or summary helps the estimator prepare before calling.</p>
+<h2>7. What does it not do?</h2><p>Ask about limitations before signing up. A trustworthy provider should explain whether the system handles payments, outbound calls, text messaging, languages, medical information, CRM integrations and human escalation.</p>
+<h2>8. Test it on your own business</h2><p>Use your own phone and five real customer questions. Include one question the assistant cannot answer. The correct response is an honest callback request, not a confident guess.</p>
+<h2>Roofing AI receptionist checklist</h2>
+<ul><li>Existing-number forwarding</li><li>Approved roofing prices and policies</li><li>Service-area checks</li><li>Emergency routing</li><li>Inspection booking</li><li>Lead summaries and transcripts</li><li>Human handoff</li><li>Clear monthly pricing and cancellation terms</li></ul>
+<h2>Our roofing-first approach</h2><p>Reyoz is built around the calls roofing companies actually receive: inspections, leaks, storm damage, repair questions, service-area checks and price questions. You approve the answers, connect your calendar and decide which situations reach your team.</p>
+""",
+        "faq": [
+            ("What is the best AI receptionist for a roofing company?", "The best fit is the system that answers your real roofing calls accurately, respects your price and service-area rules, books inspections, routes urgent calls and gives your team complete lead details."),
+            ("What should I test before buying a roofing AI receptionist?", "Test an active leak, a routine inspection request, a price question, an out-of-area address, an unsupported question and a request to speak with a person."),
+        ],
+    },
+})
+
+# ---------- second additive roofing expansion (existing posts stay unchanged) ----------
+POSTS.update({
+    "ai-receptionist-roofing-call-answering": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Call Answering | Reyoz",
+        "title": "AI receptionist for roofing call answering: what callers should experience",
+        "description": "A practical guide to AI receptionist call answering for roofers, including greetings, qualification, emergency routing, booking and human handoff.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/ai-receptionist-roofing-call-flow", "industry/roofers"],
+        "body": """
+<p class="lead">An AI receptionist for roofing call answering should feel like a helpful first conversation with your company, not a maze of menus. It should understand why the homeowner called, collect the details your estimator needs and make the next step obvious.</p>
+<h2>The right opening question</h2><p>A short greeting followed by “How can we help with your roof today?” lets the caller explain the situation. The assistant can then identify a repair, replacement, inspection, storm-damage assessment, gutter request or existing-job question.</p>
+<h2>The details that matter</h2><ul><li>Name and callback number</li><li>Property address or ZIP code</li><li>Type of roofing problem</li><li>Whether water is entering now</li><li>Preferred inspection time</li></ul>
+<h2>Answering without overpromising</h2><p>The assistant should use your approved service area, hours, policies and guide prices. It should never invent a replacement quote. When the roof must be seen first, it should explain that clearly and offer an inspection.</p>
+<h2>When a person needs to join</h2><p>Set clear handoff rules for active leaks, water near electrical fixtures, upset customers, insurance disputes and callers who ask for a manager. Reyoz can route urgent calls according to the rules you provide while your team retains responsibility for judgment and field work.</p>
+<h2>How to measure the result</h2><p>Track answered calls, completed lead records, booked inspections, urgent transfers and calls that still need a callback. These numbers show whether the assistant is creating useful roofing opportunities, not merely producing longer conversations.</p>
+""",
+        "faq": [("What should an AI receptionist say when answering a roofing call?", "It should identify the roofing company, state that it is an AI assistant, ask how it can help and then collect the information needed for the correct next step."), ("Can it transfer a roofing caller to a person?", "Yes. You can define situations such as active leaks, urgent damage or a request for a human that should be transferred or alerted to your team.")],
+    },
+    "ai-receptionist-roofing-storm-damage": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Storm Damage Roofing Leads | Reyoz",
+        "title": "AI receptionist for storm-damage roofing calls",
+        "description": "How roofing companies can use an AI receptionist to triage storm-damage calls, capture addresses, book inspections and route urgent situations.",
+        "related": ["blog/ai-receptionist-roofing-after-hours-leads", "blog/storm-season-playbook-roofers", "industry/roofers"],
+        "body": """
+<p class="lead">Storms create a sudden wave of roofing calls. An AI receptionist helps your team respond consistently while roofers are in the field, but it must separate urgent safety situations from ordinary inspection requests.</p>
+<h2>What the first conversation should establish</h2><p>Ask where the property is, what damage the homeowner can see, whether water is entering, whether anyone is in danger and how to reach the caller. Do not ask the caller to climb onto a roof or perform an unsafe inspection.</p>
+<h2>Emergency routing rules</h2><p>Use your own definition of urgent. For example, an active leak, a fallen tree, exposed electrical equipment or serious interior damage may require an on-call transfer. The assistant can provide the safety wording you approve and send the address to your team.</p>
+<h2>Handling insurance questions</h2><p>The assistant can explain your general process and what information you ask homeowners to have ready. It should not promise that an insurer will approve a claim, interpret a policy or guarantee coverage.</p>
+<h2>Turn the rush into organized leads</h2><p>Each conversation should produce a concise summary with the service area, damage type, urgency, contact information and appointment status. That makes it easier to prioritize inspections instead of sorting through disconnected voicemails.</p>
+""",
+        "faq": [("Can an AI receptionist handle storm-damage roofing calls?", "Yes. It can collect the property and damage details, identify the urgency defined by your business, book inspections and transfer or alert your team for urgent situations."), ("Can it guarantee insurance coverage for roof damage?", "No. It should explain only your approved process and avoid making promises about an insurer's decision or a policy's coverage.")],
+    },
+    "ai-receptionist-roof-inspection-booking": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roof Inspection Booking | Reyoz",
+        "title": "How an AI receptionist books roof inspections",
+        "description": "A step-by-step guide to booking roofing inspections with an AI receptionist, from service-area checks to calendar confirmation and lead handoff.",
+        "related": ["blog/ai-receptionist-roofing-call-flow", "blog/ai-receptionist-roofing-companies-guide", "industry/roofers"],
+        "body": """
+<p class="lead">A roof inspection is often the best next step after a homeowner asks for an estimate. An AI receptionist can make that step simple by checking the location, collecting the job context and offering real availability from your calendar.</p>
+<h2>Before booking</h2><p>Configure your service area, appointment duration, travel buffer, working hours and blackout dates. The assistant should confirm that the request is something your team handles before offering a slot.</p>
+<h2>During the booking conversation</h2><ol><li>Ask what prompted the inspection.</li><li>Confirm the property address and contact number.</li><li>Ask whether there is an active leak or visible storm damage.</li><li>Offer available times from the connected calendar.</li><li>Repeat the appointment details and next steps.</li></ol>
+<h2>After the booking</h2><p>Your team should receive the homeowner's information, job type, urgency and appointment time. A clear confirmation reduces missed appointments and gives the estimator useful context before arriving.</p>
+<h2>What the assistant should not do</h2><p>It should not diagnose a roof from a phone call, promise a final price or book a time that is not actually available. Those guardrails matter more than a polished greeting.</p>
+""",
+        "faq": [("Can an AI receptionist schedule roof inspections?", "Yes. When connected to your calendar and configured with your appointment rules, it can offer available times and confirm the selected inspection."), ("What information is needed to book a roof inspection?", "Usually the homeowner's name, phone number, property address, reason for the inspection, urgency and preferred appointment time.")],
+    },
+    "ai-receptionist-roofing-price-questions": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist Answers Roofing Price Questions | Reyoz",
+        "title": "How an AI receptionist should answer roofing price questions",
+        "description": "A practical pricing guide for roofing AI receptionists: approved ranges, inspection-first answers, price guardrails and honest homeowner conversations.",
+        "related": ["blog/ai-receptionist-roofing-company-buyers-guide", "blog/roofing-answering-service-cost", "industry/roofers"],
+        "body": """
+<p class="lead">Roofing callers want to know what a job may cost, but a phone conversation rarely provides enough information for an exact quote. A useful AI receptionist answers honestly, uses approved ranges and moves the caller toward an inspection.</p>
+<h2>Use price guardrails</h2><p>Give the assistant ranges only for services where your business is comfortable providing them. Explain what changes the price, such as roof size, materials, access, layers, damage and required repairs.</p>
+<h2>When an inspection is required</h2><p>For a replacement or complex leak, the assistant should say that the final price requires seeing the property. It can offer an inspection rather than guessing or hiding behind a vague “someone will call you.”</p>
+<h2>Answering comparison shoppers</h2><p>A caller asking for the cheapest roof may still be a good lead. Explain your process, warranty or workmanship information only as approved, and collect the details needed for a useful follow-up.</p>
+<h2>Why accuracy builds trust</h2><p>Overly confident estimates create disappointment when the estimator arrives. A transparent range and a booked next step give the homeowner a realistic expectation and protect your team's time.</p>
+""",
+        "faq": [("Should an AI receptionist give a roofing quote?", "It should give only the price ranges your roofing company approves. Jobs that require an inspection should be explained as inspection-first rather than quoted exactly."), ("How can roofers stop an AI assistant from inventing prices?", "Provide explicit ranges, exclusions and escalation rules, and test the assistant with unusual job details before going live.")],
+    },
+    "ai-receptionist-roofing-service-area-checks": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist Service-Area Checks for Roofers | Reyoz",
+        "title": "Use an AI receptionist to check a roofing service area",
+        "description": "How an AI receptionist can qualify roofing callers by ZIP code, town and property address while keeping out-of-area conversations helpful.",
+        "related": ["blog/ai-receptionist-roofing-call-answering", "blog/ai-receptionist-roofing-companies-guide", "industry/roofers"],
+        "body": """
+<p class="lead">A service-area check saves time for both the homeowner and the roofing team. An AI receptionist can ask for a ZIP code or address early, confirm whether it is in your coverage area and handle the next step without making callers repeat themselves.</p>
+<h2>Why location belongs near the start</h2><p>Roofers lose time when an out-of-area lead reaches the estimator queue. A quick location check lets the assistant offer an appointment only when the job fits your routes and rules.</p>
+<h2>Configure locations precisely</h2><p>Include towns, ZIP codes, county boundaries, neighborhoods and exclusions. If coverage depends on job size or travel distance, explain that rule instead of treating every location as simply yes or no.</p>
+<h2>Be helpful outside the area</h2><p>An out-of-area response can politely explain the limitation and collect the caller's details for a manual review if you sometimes make exceptions. Never claim coverage that your team cannot provide.</p>
+<h2>Connect the check to booking</h2><p>For an in-area caller, the assistant can continue with the roof problem, urgency, contact details and inspection availability. That turns a qualification question into a complete lead rather than a dead end.</p>
+""",
+        "faq": [("Can an AI receptionist check whether a roofing lead is in the service area?", "Yes. It can use your approved towns, ZIP codes and coverage rules to qualify the caller before booking or sending the lead to your team."), ("What should happen when a roofing caller is outside the service area?", "The assistant should explain the limitation honestly and, if your business allows exceptions, collect the details for a manual review.")],
+    },
+    "ai-receptionist-roofing-lead-qualification": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Lead Qualification | Reyoz",
+        "title": "A better roofing lead qualification process with an AI receptionist",
+        "description": "The roofing lead questions an AI receptionist should ask to identify job type, urgency, location, readiness and the right next step.",
+        "related": ["blog/qualify-roofing-leads-on-the-phone", "blog/ai-receptionist-roofing-call-flow", "industry/roofers"],
+        "body": """
+<p class="lead">Lead qualification should help a roofing team prioritize work without making homeowners feel interrogated. An AI receptionist can ask the same essential questions on every call and send your team a consistent summary.</p>
+<h2>The qualification questions</h2><ul><li>What roofing service do you need?</li><li>Where is the property?</li><li>Is there active water entry or storm damage?</li><li>When did the problem begin?</li><li>Are you looking for a repair, inspection or replacement?</li><li>What is the best way to follow up?</li></ul>
+<h2>Match the next step to the lead</h2><p>An urgent leak may need an on-call transfer. A planned replacement may need an inspection. A price question may need an approved range and a booking offer. A caller outside the area may need a polite decline or manual review.</p>
+<h2>Keep the homeowner experience natural</h2><p>Ask one question at a time, explain why a detail matters and allow the caller to request a person. Qualification should remove friction, not sound like a form.</p>
+<h2>Give the estimator a useful summary</h2><p>Include the job type, address, urgency, visible symptoms, preferred timing and conversation notes. The summary should make the first human follow-up more informed.</p>
+""",
+        "faq": [("What should a roofing AI receptionist ask a new lead?", "It should ask for the service needed, property location, urgency, visible problem, contact details and preferred next step."), ("Does qualification replace a roofing inspection?", "No. Qualification organizes the first conversation; an inspection is still needed for diagnosis and a reliable project price.")],
+    },
+    "ai-receptionist-roofing-website-chat": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Website Chat | Reyoz",
+        "title": "AI receptionist for roofing website chat and call conversion",
+        "description": "How roofing companies can use an AI receptionist on website chat to answer questions, qualify visitors and book inspections.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/ai-receptionist-roofing-call-answering", "industry/roofers"],
+        "body": """
+<p class="lead">Many homeowners visit a roofing website after business hours or while comparing several contractors. Website chat gives them a way to ask a question, check coverage and request an inspection without waiting for a phone call.</p>
+<h2>What roofing website chat should answer</h2><p>Use it for services, areas served, opening hours, inspection expectations, approved guide prices and the difference between routine work and urgent damage. Keep answers short and link visitors to useful service pages when appropriate.</p>
+<h2>Capture the same details as a phone call</h2><p>Ask for the visitor's name, email or phone number, property location, service needed, urgency and preferred time. If the visitor does not want to share a phone number, offer a clear email or callback alternative.</p>
+<h2>Move from chat to booking</h2><p>When the visitor is in your area and wants an inspection, the assistant can offer available calendar times. For emergencies, it should display your approved safety wording and route the request according to your on-call process.</p>
+<h2>Keep chat aligned with the phone assistant</h2><p>Using one approved source for services, prices, policies and areas prevents the website from saying something different from the person who calls. Review both channels after storms and seasonal changes.</p>
+""",
+        "faq": [("Can an AI receptionist answer roofing questions on a website?", "Yes. It can answer approved questions about services, areas, hours and next steps, capture lead details and help visitors book an inspection."), ("Can website chat book roofing inspections?", "Yes, when connected to your calendar and configured with your appointment rules.")],
+    },
+    "ai-receptionist-roofing-missed-calls": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Missed Roofing Calls | Reyoz",
+        "title": "What missed roofing calls really cost—and how an AI receptionist helps",
+        "description": "A practical roofing guide to missed-call recovery, after-hours answering, lead capture, inspection booking and faster follow-up.",
+        "related": ["blog/ai-receptionist-roofing-after-hours-leads", "blog/roofing-lead-response-first-five-minutes", "industry/roofers"],
+        "body": """
+<p class="lead">A missed roofing call is often a homeowner testing whether your company is available. If the caller reaches voicemail and a competitor answers, the opportunity may disappear before you return the call.</p>
+<h2>Why roofers miss calls</h2><p>Crews are on roofs, owners are driving, storms create volume and small offices cannot staff every evening. The problem is operational, not a lack of demand.</p>
+<h2>What an AI receptionist changes</h2><p>It gives the caller an immediate answer, checks the service area, collects job details, books a next step and sends your team a lead summary. Calls that still need a person can be marked for follow-up or transferred using your rules.</p>
+<h2>Measure recovery instead of guessing</h2><p>Compare missed-call volume with answered conversations, complete lead records, booked inspections and returned calls. Review recordings or summaries for questions the assistant cannot answer so you can improve its knowledge.</p>
+<h2>Do not hide the human option</h2><p>Some homeowners have complex situations or simply prefer a person. Make the handoff easy and tell callers what will happen next.</p>
+""",
+        "faq": [("Can an AI receptionist answer calls when roofers are busy?", "Yes. It can cover calls while the team is on roofs, driving, after hours or handling a storm rush, then send complete lead details to the business."), ("Will every missed roofing call become a booked inspection?", "No system can guarantee that. The goal is to respond quickly, provide accurate answers and make booking or human follow-up easy.")],
+    },
+    "ai-receptionist-roofing-estimate-follow-up": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Estimate Follow-Up | Reyoz",
+        "title": "Can an AI receptionist help with roofing estimate follow-up?",
+        "description": "How to use an AI receptionist to organize roofing estimate questions, callbacks, inspection status and human follow-up without overpromising automation.",
+        "related": ["blog/ai-receptionist-roofing-lead-qualification", "blog/ai-receptionist-roofing-companies-guide", "industry/roofers"],
+        "body": """
+<p class="lead">Roofing leads often need several conversations before a project starts. An AI receptionist can organize incoming follow-up questions and capture messages, while your estimator remains responsible for the estimate and customer relationship.</p>
+<h2>Useful follow-up tasks</h2><ul><li>Confirm whether the inspection was completed</li><li>Capture a request for an estimate update</li><li>Answer approved process questions</li><li>Record a preferred callback time</li><li>Route an urgent change in the roof condition</li></ul>
+<h2>Protect the boundary</h2><p>The assistant should not negotiate a contract, alter an estimate, promise an installation date or make a coverage decision. It can record the question and send it to the right person.</p>
+<h2>Make every message actionable</h2><p>Ask for the project address, caller identity, estimate or inspection reference and the exact question. A structured message helps the estimator respond without starting from zero.</p>
+<h2>Keep expectations clear</h2><p>Tell the caller when a person will follow up only if that timing is realistic. Honest expectations create more trust than a vague promise of an immediate response.</p>
+""",
+        "faq": [("Can an AI receptionist follow up on a roofing estimate?", "It can capture status questions, callback requests and approved process information, then route the message to your estimator. It should not change or negotiate the estimate."), ("Can it promise an installation date?", "Only if that date is supplied and approved by your business. Otherwise it should record the request for a human follow-up.")],
+    },
+    "ai-receptionist-roofing-emergency-transfer": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist Emergency Call Transfer for Roofers | Reyoz",
+        "title": "Emergency call transfer rules for a roofing AI receptionist",
+        "description": "How roofers can configure an AI receptionist to identify urgent roof calls, provide approved safety guidance and reach the on-call team.",
+        "related": ["blog/ai-receptionist-roofing-storm-damage", "blog/ai-receptionist-roofing-call-flow", "industry/roofers"],
+        "body": """
+<p class="lead">An AI receptionist should know when a roofing conversation needs a human immediately. The safest setup uses explicit transfer rules, concise questions and approved wording rather than asking the assistant to diagnose danger.</p>
+<h2>Define urgent situations</h2><p>Examples may include active water entry, structural damage, a fallen tree, exposed wiring or a safety concern at the property. Your roofing company should decide which situations trigger an on-call transfer or alert.</p>
+<h2>Collect only essential details</h2><p>Ask for the address, caller name, callback number and a short description. If the caller reports danger, provide the safety instructions your business has approved and avoid asking them to inspect the roof.</p>
+<h2>Plan for a failed transfer</h2><p>If nobody answers, the assistant should explain what happens next, record the lead and send the alert through your configured channel. Never imply that a transfer succeeded if it did not.</p>
+<h2>Test the edge cases</h2><p>Test a true emergency, a routine repair, an ambiguous description and a caller who asks for a person. Review whether the assistant escalates quickly without turning every ordinary question into an emergency.</p>
+""",
+        "faq": [("Can an AI receptionist transfer an emergency roofing call?", "Yes. You define the urgent situations and destination, and the assistant can transfer or alert the on-call team while collecting the essential details."), ("Can it diagnose a dangerous roof condition?", "No. It should use approved safety guidance and escalate to a qualified human rather than pretending to inspect or diagnose the property.")],
+    },
+    "ai-receptionist-roofing-warranty-questions": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Warranty Questions | Reyoz",
+        "title": "How an AI receptionist should handle roofing warranty questions",
+        "description": "A safe framework for roofing AI receptionist warranty conversations: approved wording, information capture, escalation and avoiding coverage promises.",
+        "related": ["blog/ai-receptionist-roofing-company-buyers-guide", "blog/ai-receptionist-roofing-call-answering", "industry/roofers"],
+        "body": """
+<p class="lead">Warranty calls require careful wording. An AI receptionist can explain your published process and collect a request, but a person should review coverage, exclusions and disputed claims.</p>
+<h2>What the assistant can answer</h2><p>Give it the warranty period, the documents customers should provide, the usual review process and the right contact path. Keep the language aligned with your actual written policy.</p>
+<h2>What needs human review</h2><p>Escalate questions about exclusions, workmanship disputes, weather damage, expired coverage, denied claims or requests for a final decision. Do not let the assistant promise that a repair is covered.</p>
+<h2>Capture a complete request</h2><p>Ask for the property address, customer name, installation date if known, description of the issue, photos or documents the customer has and the best callback number.</p>
+<h2>Why this improves service</h2><p>Customers receive a clear next step instead of repeating the story to voicemail. Your team receives an organized request and can focus on the decision that actually requires expertise.</p>
+""",
+        "faq": [("Can an AI receptionist answer roofing warranty calls?", "It can explain your approved warranty process and collect the customer's details, while routing coverage decisions and disputes to a human."), ("Can it promise that a roof repair is covered?", "No. Coverage depends on the written warranty and facts of the case, so the assistant should avoid promises and arrange a review.")],
+    },
+    "ai-receptionist-roofing-insurance-calls": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Insurance Calls | Reyoz",
+        "title": "AI receptionist guidance for roofing insurance calls",
+        "description": "How an AI receptionist can organize insurance-related roofing inquiries while avoiding coverage promises and unsupported claim advice.",
+        "related": ["blog/ai-receptionist-roofing-storm-damage", "blog/ai-receptionist-roofing-call-answering", "industry/roofers"],
+        "body": """
+<p class="lead">After hail or wind damage, homeowners often ask roofers what insurance will pay. An AI receptionist can explain your inspection process and collect the facts, but it should not act as an insurer or claims adjuster.</p>
+<h2>Safe information to collect</h2><p>Capture the property address, date of the storm if known, visible damage, whether water is entering, contact details and whether the homeowner has already contacted an insurer.</p>
+<h2>Safe information to provide</h2><p>Use your approved explanation of inspections, documentation, estimates and the next step. Tell the caller that insurance decisions depend on their policy and insurer.</p>
+<h2>When to involve your team</h2><p>Route disputes, policy interpretation, requests to speak with a claims specialist and complex damage descriptions to a qualified person. The assistant can preserve the details so the homeowner does not repeat everything.</p>
+<h2>Keep storm leads organized</h2><p>Label the conversation by urgency and job type, then send a concise summary to your dashboard and email. This helps the team prioritize active leaks without losing routine inspections.</p>
+""",
+        "faq": [("Can an AI receptionist answer insurance questions for a roofer?", "It can explain the roofing company's approved process and collect the damage details, but it should not interpret a policy or promise claim coverage."), ("What should an insurance-related roofing lead include?", "Include the property address, visible damage, storm timing if known, urgency, contact details and the homeowner's requested next step.")],
+    },
+    "ai-receptionist-roofing-reviews-referrals": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roofing Reviews and Referrals | Reyoz",
+        "title": "Can an AI receptionist help roofing companies with reviews and referrals?",
+        "description": "A guide to using an AI receptionist for roofing review requests, referral inquiries and customer follow-up without disrupting service.",
+        "related": ["blog/ai-receptionist-roofing-estimate-follow-up", "blog/ai-receptionist-roofing-companies-guide", "industry/roofers"],
+        "body": """
+<p class="lead">A roofing company can use an AI receptionist to organize review and referral conversations, especially when the owner is on a job. The system should make it easy for satisfied customers to find the right link and easy for unhappy customers to reach a person.</p>
+<h2>Review requests</h2><p>Provide the assistant with your approved review link and wording. It can answer where to leave feedback or record a request for a follow-up message, subject to the tools and channels your business has configured.</p>
+<h2>Referral calls</h2><p>Ask for the referrer's name, the new homeowner's contact details if they have permission to share them, the property location and the reason for the referral. Never pressure people to provide personal information.</p>
+<h2>Handle complaints carefully</h2><p>Do not debate the customer or offer an unapproved remedy. Capture the issue, acknowledge the request and route it to the person who can resolve it.</p>
+<h2>Make the experience human</h2><p>Reviews follow good service. An AI receptionist can reduce friction around the request, but accurate work, clear communication and a real response to problems remain the foundation.</p>
+""",
+        "faq": [("Can an AI receptionist ask roofing customers for reviews?", "It can provide your approved review link and wording or record a request for follow-up, depending on the tools your business has configured."), ("Can it resolve a roofing complaint?", "It can capture the details and route the complaint, but a human should decide the remedy and communicate the resolution.")],
+    },
+    "ai-receptionist-roof-replacement-calls": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Roof Replacement Calls | Reyoz",
+        "title": "How an AI receptionist handles roof replacement inquiries",
+        "description": "A roof-replacement call flow for AI receptionists: homeowner goals, property details, inspection booking, price guardrails and estimator handoff.",
+        "related": ["blog/ai-receptionist-roofing-price-questions", "blog/ai-receptionist-roof-inspection-booking", "industry/roofers"],
+        "body": """
+<p class="lead">A roof-replacement caller usually wants to understand options, timing and cost before agreeing to an inspection. An AI receptionist can answer approved questions and make the inspection request easy without pretending to quote a project.</p>
+<h2>Start with the homeowner's goal</h2><p>Ask whether the roof is near the end of its life, has storm damage, is leaking or is being considered as part of a renovation. This gives the estimator context and helps identify urgent situations.</p>
+<h2>Collect property information</h2><p>Ask for the address, approximate roof age if known, visible symptoms, preferred timing and contact details. Confirm that the property is in your service area before booking.</p>
+<h2>Explain the estimate process</h2><p>Use your approved explanation of inspection, material choices, written estimates and scheduling. If you publish guide ranges, label them as ranges and explain what changes the final price.</p>
+<h2>Book the next step</h2><p>Offer an inspection time from the calendar and send the complete summary to the estimator. A clear handoff turns a broad inquiry into an actionable opportunity.</p>
+""",
+        "faq": [("Can an AI receptionist qualify roof-replacement callers?", "Yes. It can ask about the goal, property, visible problem, location, urgency and preferred timing, then book an inspection or route the lead."), ("Can it provide an exact roof-replacement price?", "No. It should use only approved guide ranges and explain that an inspection is normally required for a reliable price.")],
+    },
+    "ai-receptionist-roofing-small-team": {
+        "date": NEW8, "updated": NEW8, "topic": "roofing",
+        "seo_title": "AI Receptionist for Small Roofing Companies | Reyoz",
+        "title": "Why a small roofing company may need an AI receptionist",
+        "description": "How a small roofing company can use an AI receptionist to cover calls, book inspections, capture leads and protect the owner's time.",
+        "related": ["blog/ai-receptionist-roofing-companies-guide", "blog/ai-receptionist-roofing-after-hours-leads", "industry/roofers"],
+        "body": """
+<p class="lead">Small roofing companies often have the strongest local reputation and the least time to answer every call. An AI receptionist can provide coverage without requiring the owner to become a full-time dispatcher.</p>
+<h2>Where it helps most</h2><ul><li>Calls while crews are working</li><li>Evenings and weekends</li><li>Storm-driven call spikes</li><li>Inspection scheduling</li><li>Routine questions about services and areas</li></ul>
+<h2>Keep the setup simple</h2><p>Start with your services, service area, hours, approved price guidance, emergency rules and calendar. Test the assistant on real questions before forwarding the business number.</p>
+<h2>Keep control with the owner</h2><p>You decide what the assistant can say, which calls reach a person and what information is sent to your team. The assistant handles repeatable intake; you handle estimates, workmanship and customer relationships.</p>
+<h2>Judge it by useful outcomes</h2><p>Look for fewer unanswered calls, better lead details, more completed inspection bookings and less time spent repeating basic information. If a conversation does not create a useful next step, refine the instructions.</p>
+""",
+        "faq": [("Is an AI receptionist useful for a one-person roofing company?", "It can cover calls while the roofer is on a job, capture homeowner details, answer approved questions and book inspections without requiring a full-time office hire."), ("Does a small roofing company lose control of its customer conversations?", "No. The owner sets the business information, booking rules, escalation paths and approved answers, and can define when a person must take over.")],
+    },
+})
 INDUSTRY_ORDER = ["roofers", "plumbers", "electricians", "hvac", "dentists", "salons"]
 
 STEPS = [("Paste your website", "It reads your pages and learns your services, prices, area and hours."),
@@ -622,14 +974,118 @@ page and add the assistant to every page.</p>
         "related": ["blog/add-chat-to-your-website", "blog/does-my-website-need-a-chatbot",
                     "compare/ai-chatbot-vs-live-chat", "blog/roofing-website-chat"],
     },
+    "ai-receptionist-vs-live-answering-and-smith-ai": {
+        "updated": NEW9,
+        "seo_title": "AI Receptionist vs Hybrid & Human Answering Services (Smith.ai, Ruby)",
+        "title": "AI receptionist vs hybrid and human answering services: pricing, speed and when each wins",
+        "short": "AI vs hybrid answering services",
+        "description": "Compare turnkey AI receptionists with per-call hybrid and live receptionist services such as Smith.ai and Ruby: pricing models, response speed, price quoting and escalation.",
+        "lead": "Services like Smith.ai, Ruby and AnswerConnect keep live operators in the loop and typically bill per call or per minute. "
+                "Turnkey AI receptionists like {brand} answer on the first ring for a fixed monthly plan and transfer urgent calls directly to you.",
+        "related": ["blog/ai-receptionist-comparison-2026", "compare/ai-receptionist-vs-answering-service",
+                    "compare/ai-receptionist-vs-virtual-receptionist", "blog/ai-receptionist-cost"],
+        "rows": [("Billing model", "Fixed monthly plan ({price_from}) with clear monthly allowances", "Typically per-call or per-minute tiers (often higher at peak volume)"),
+                 ("Who answers first", "AI answers every call & website chat on the first ring", "Human agent, or AI-first with paid human backup depending on tier"),
+                 ("Quoting your prices", "Answers strictly from your approved price book & coverage ZIPs", "Depends on script notes; detailed pricing often left for a callback"),
+                 ("Escalation to a person", "Transfers urgent calls straight to your on-call mobile with whisper", "Handed to shared operators or escalated per account rules"),
+                 ("Concurrent calls", "Up to three calls at once as standard, plus website chats side by side", "Depends on shift staffing and queue load"),
+                 ("Setup & maintenance", "Reads your site in minutes; update one answer and phone + web sync", "Account onboarding and script change requests")],
+        "body": """
+<h2>Two ways to stop missing calls without hiring office staff</h2>
+<p>Business owners comparing call-answering options usually weigh two models: dedicated human or hybrid receptionist services
+(such as <strong>Smith.ai</strong>, <strong>Ruby</strong>, <strong>Moneypenny</strong> or <strong>AnswerConnect</strong>) versus turnkey AI
+receptionist software built for fixed-budget 24/7 coverage (such as <strong>{brand}</strong>).</p>
+<p>Both approaches keep callers out of voicemail. The right fit comes down to unit economics, how predictable your questions are,
+and whether you want callers speaking to an outside agent desk or straight to an assistant trained strictly on your price book.</p>
+<h2>How hybrid per-call pricing behaves as volume grows</h2>
+<p>Traditional virtual receptionist and hybrid services price each call or minute because live human labor scales linearly with
+every caller. At low volumes—say 25 to 35 calls a month—a starter plan can feel manageable. During a storm week, seasonal peak, or
+busy ad campaign, however, per-call and overage billing climbs sharply, and spam or quick hours-of-operation calls still count toward
+your monthly quota.</p>
+<p>Turnkey AI receptionist software runs on software margins ({price_from}). Nights, weekends, holidays and extra phone questions
+from high-intent buyers don't trigger after-hours surcharges. See <a href="/blog/ai-receptionist-cost">our full AI receptionist pricing breakdown</a>
+for the math across 100, 350 and 1,000 call minutes.</p>
+<h2>Where hybrid or human-staffed desks still win</h2>
+<ul><li><strong>Strict compliance or medical intake:</strong> Regulated healthcare clinics needing HIPAA BAAs or legal practices
+requiring bespoke human screening on every inquiry should pick a specialized human or medical desk. ({brand} is not HIPAA compliant.)</li>
+<li><strong>Frequent nuanced negotiation:</strong> If half your incoming calls involve emotionally charged disputes or bespoke case
+counseling that can't be handled inside approved answers and transfers, a staffed desk handles ambiguity better.</li></ul>
+<h2>Where a turnkey AI receptionist wins</h2>
+<ul><li><strong>Trade, home service and local appointment businesses:</strong> Roofers, plumbers, electricians, HVAC teams and clinics
+mostly need the same five jobs done fast: confirm service area, quote approved price ranges, triage urgent leaks/faults, book
+a Google Calendar slot and alert the owner.</li>
+<li><strong>Unified phone + website chat + browser calls:</strong> Updating one price range or holiday hour updates both your phone
+line and your website widget simultaneously.</li>
+<li><strong>Immediate on-call whisper transfers:</strong> Instead of waiting for a remote call center operator to email a note 20 minutes
+later, {brand} spots active emergencies and puts the caller through to your mobile while whispering who it is and why they called.</li></ul>
+<p>Verify exact current tier pricing on each provider's site before buying, or run our <a href="/blog/best-ai-receptionist-small-business">8-step buyer evaluation test</a>.</p>
+""",
+        "faq": [
+            ("How does an AI receptionist like {brand} compare to Smith.ai or Ruby?",
+             "Smith.ai and Ruby offer live human and hybrid receptionist services typically billed per call or per minute, ideal if you specifically want outside human agents handling every call. {brand} is a fixed-monthly-plan AI receptionist that answers calls and website chat 24/7 from your approved facts, books into Google Calendar and transfers urgent calls directly to your phone."),
+            ("Can callers still reach a human if I use an AI receptionist?",
+             "Yes. Whenever a caller asks for a person or triggers an emergency rule (like an active roof leak or no heating), {brand} transfers the call to your team or on-call mobile with whisper screening."),
+            ("Why do contractors often prefer flat-rate AI over per-call billing?",
+             "Storm surges, Google Ads campaigns and wrong-number calls quickly multiply per-call bills on hybrid services. A flat monthly AI plan keeps peak weeks predictable."),
+        ],
+    },
+    "ai-receptionist-vs-diy-voice-agents": {
+        "updated": NEW9,
+        "seo_title": "Turnkey AI Receptionist vs DIY Voice AI Builders (Phonely, Vapi, n8n)",
+        "title": "Turnkey AI receptionist vs DIY voice AI builders: hidden engineering costs and setup",
+        "short": "Turnkey AI vs DIY voice builders",
+        "description": "Should you buy a finished AI receptionist or build your own with voice AI APIs, workflow builders or n8n? Compare maintenance, guardrails, latency and true cost.",
+        "lead": "Developer toolkits and workflow builders let you wire up your own voice bot from raw LLMs and telephony APIs. A finished "
+                "AI receptionist gives you tested call handling, price-book guardrails and dashboard visibility in ten minutes without maintaining code.",
+        "related": ["blog/ai-receptionist-comparison-2026", "blog/set-up-ai-receptionist-checklist",
+                    "blog/ai-receptionist-features", "blog/what-is-an-ai-receptionist"],
+        "rows": [("Time to go live", "About 10 minutes (paste website, review drafted answers, connect phone)", "Days to weeks designing prompts, webhooks, edge cases and retries"),
+                 ("Price & fact guardrails", "Built-in approved facts & price-book boundaries", "You must prompt-engineer and QA every discount & out-of-area rule"),
+                 ("Phone + website chat", "Unified in one knowledge base and inbox", "Usually built as separate pipelines you maintain twice"),
+                 ("Failure & edge handling", "Logs unanswered questions automatically; falls back cleanly to callbacks", "Silent prompt drift, webhook timeouts or awkward pauses unless monitored"),
+                 ("Who fixes it when it breaks", "Managed product updates included", "You or your agency/developer debug telephony, STT and LLM changes"),
+                 ("Best fit", "Business owners who want calls answered reliably without managing tech", "Developers building proprietary in-house software or agency custom stacks")],
+        "body": """
+<h2>The appeal and the trap of building your own AI phone agent</h2>
+<p>Developer voice platforms and no-code automation tools make it look easy to drag three boxes together—a phone number, a
+speech-to-text API, an LLM prompt and a calendar webhook—and call it a receptionist. For a five-minute demo call, that prototype
+often works.</p>
+<p>Running that system on a live business line with paying customers is a completely different job.</p>
+<h2>Five places DIY voice bots break in production</h2>
+<ol><li><strong>Spoken interruption handling (barge-in):</strong> Real callers interrupt, spell street names slowly, pause to check
+a spouse's calendar, or have background truck noise. Tuning endpointing and turn-taking across phone audio takes months of testing.</li>
+<li><strong>Made-up prices and unauthorized promises:</strong> A raw prompt told to "be helpful" will happily agree to a 20% discount
+or quote a town 40 miles away if a caller pushes back. Business-ready software separates <em>approved facts</em> from free-form chat.</li>
+<li><strong>Calendar race conditions and timezones:</strong> Without real-time slot locking, buffer hours, daylight-saving safety and
+time-off blocks, homemade webhooks double-book estimators.</li>
+<li><strong>Emergency whisper and fallback routing:</strong> When nobody picks up a transfer at 11pm, a fragile script often drops the
+call or loops forever instead of taking a complete message and emailing an urgent lead summary.</li>
+<li><strong>Split brains across phone and website:</strong> If your phone workflow lives in one tool and your website chat lives in
+another, every seasonal price or hours update has to be repeated in two places.</li></ol>
+<h2>Turnkey SaaS vs DIY builders: which should you pick?</h2>
+<p>Build with raw developer APIs if you employ engineers building custom software around proprietary internal databases. Choose a
+finished <a href="/blog/what-is-an-ai-receptionist">AI receptionist</a> like {brand} if you run a service business, clinic or local
+company and want predictable pricing ({price_from}), fast setup from your own website, Google Calendar booking and zero code maintenance.</p>
+<p>See every capability included out of the box in <a href="/blog/ai-receptionist-features">AI receptionist features explained</a>.</p>
+""",
+        "faq": [
+            ("Is it cheaper to build an AI receptionist yourself with APIs or n8n?",
+             "Token and minute fees look cheap on paper, but once you add engineering hours, telephony debugging, prompt guardrails, recording disclosures and ongoing maintenance when upstream APIs change, a flat monthly SaaS receptionist is almost always cheaper for small businesses."),
+            ("What does {brand} give me out of the box that DIY builders don't?",
+             "{brand} scrapes your website to draft your profile and Q&As, enforces strict approved-fact pricing guardrails, runs phone + browser voice + website chat from one brain, syncs Google Calendar and logs unanswered questions for one-click training."),
+            ("Can I customize my receptionist's answers and questions without coding?",
+             "Yes. Every business detail, price range, qualifying question, voice choice and forwarding rule is edited in plain English from the dashboard."),
+        ],
+    },
 }
-COMPARE_ORDER = ["ai-receptionist-vs-answering-service", "ai-receptionist-vs-voicemail", "ai-receptionist-vs-hiring-a-receptionist",
-                 "ai-receptionist-vs-virtual-receptionist", "ai-chatbot-vs-live-chat", "ai-receptionist-vs-phone-menu",
-                 "ai-receptionist-vs-contact-form"]
+COMPARE_ORDER = ["ai-receptionist-vs-answering-service", "ai-receptionist-vs-live-answering-and-smith-ai",
+                 "ai-receptionist-vs-diy-voice-agents", "ai-receptionist-vs-voicemail",
+                 "ai-receptionist-vs-hiring-a-receptionist", "ai-receptionist-vs-virtual-receptionist",
+                 "ai-chatbot-vs-live-chat", "ai-receptionist-vs-phone-menu", "ai-receptionist-vs-contact-form"]
 
 # ---------- blog: /blog/<slug> ----------
 
-POSTS = {
+POSTS.update({
     "stop-missing-calls-on-the-job": {
         "date": date(2026, 11, 19), "updated": NEW, "topic": "leads",
         "title": "How to stop missing calls when you're on a job",
@@ -814,146 +1270,167 @@ and emails you each lead, so the visitor who would have left becomes a job on yo
 
     # ---------- AI receptionists explained ----------
     "what-is-an-ai-receptionist": {
-        "date": NEW, "updated": NEW4, "topic": "start",
-        "seo_title": "What is an AI receptionist? How AI phone receptionists work",
-        "title": "What is an AI receptionist, and how does it work?",
-        "description": "What an AI receptionist (AI phone receptionist or artificial intelligence receptionist) does on live calls and website chat, how it learns your business, and when businesses use one.",
-        "related": ["blog/ai-receptionist-cost", "blog/will-callers-know-its-ai", "compare/ai-receptionist-vs-virtual-receptionist",
-                    "compare/ai-receptionist-vs-answering-service"],
+        "date": NEW, "updated": NEW9, "topic": "start",
+        "seo_title": "What Is an AI Receptionist? How It Answers Calls & Books Jobs | Reyoz",
+        "title": "What Is an AI Receptionist? How It Answers Calls, Quotes Prices and Books Jobs",
+        "description": "What an AI receptionist (AI phone receptionist, AI-powered receptionist or AI virtual receptionist) is, how it answers calls and website chats 24/7, real call workflow, pricing and when businesses use one.",
+        "related": ["blog/best-ai-receptionist-small-business", "blog/ai-receptionist-cost",
+                    "blog/ai-receptionist-comparison-2026", "compare/ai-receptionist-vs-answering-service"],
         "body": """
-<p class="lead">An <strong>AI receptionist</strong> (also called an <strong>artificial intelligence receptionist</strong>,
-<strong>AI phone receptionist</strong>, <strong>AI call receptionist</strong>, <strong>AI-powered receptionist</strong>, or <strong>AI virtual receptionist</strong>) is
-software that answers your business's phone calls and website chats for you. It talks to callers in plain English, answers
-questions from your approved prices and policies, takes their details and books appointments—24 hours a day, with no hold music.</p>
-<h2>What an AI receptionist does</h2>
-<ul><li><strong>Answers every call and chat right away</strong>, including nights, weekends and the moments you're busy.</li>
-<li><strong>Answers questions</strong> about your prices, services, opening hours and the areas you cover.</li>
-<li><strong>Takes the details</strong> you need from every inquiry: name, number, address and what the job is.</li>
-<li><strong>Books appointments</strong> into your calendar, or takes the request for your team to confirm.</li>
-<li><strong>Spots urgent calls</strong>, like a roof leak, burst pipe or no heating, and gets them to you right away.</li>
-<li><strong>Sends you everything</strong>: an email for each new lead and a dashboard with every conversation.</li></ul>
-<h2>How an AI phone and call receptionist works on a call</h2>
-<ol><li>A customer calls your normal business number. Calls you can't pick up—or all after-hours calls—forward automatically to the AI call receptionist.</li>
-<li>It greets them in your business's name and listens. Speech is turned into text in real time as they talk.</li>
-<li>It works out what they want (a price, a booking, an emergency) and replies strictly from the information you've approved.</li>
-<li>It asks for the details you need, reads important numbers back, and either books a calendar slot or transfers urgent callers to your mobile.</li>
-<li>You receive the structured lead by email, along with a full transcript and audio recording in your dashboard.</li></ol>
-<p>On your website it runs inside a chat window, and visitors can speak to it out loud in their browser too.</p>
-<h2>AI phone receptionists vs. simple website chatbots</h2>
-<p>Older website chatbots rely on rigid multiple-choice buttons and can't pick up a ringing phone. Modern AI receptionists handle
-natural two-way spoken phone conversations, understand messy caller descriptions, check ZIP codes live, handle interruptions, and
-run your website chat from the exact same knowledge base.</p>
-<h2>How it learns your business</h2>
-<p>You don't write a script. With {brand} you paste your website address; it reads your pages and drafts your business profile
-(services, prices, service area, hours) and answers to the questions customers usually ask. You check them, change anything that's
-wrong, and nothing goes live until you're happy. When a customer asks something it can't answer, the question is added to a list
-for you, so you can answer it once and it knows from then on.</p>
-<h2>Which businesses get the most value from AI receptionists?</h2>
-<p>Local businesses where the owner or staff can't sit by a desk all day see the fastest payback—especially when every missed call
-costs a full job:</p>
-<ul><li><a href="/ai-receptionist-for-roofers">AI receptionist &amp; roofing answering service for roofers</a> (inspections, hail damage and ceiling leaks)</li>
-<li><a href="/ai-receptionist-for-plumbers">AI receptionist for plumbers</a> (burst pipes, water heaters and service callouts)</li>
-<li><a href="/ai-receptionist-for-electricians">AI receptionist &amp; answering service for electricians</a> (power outages, EV chargers and panel upgrades)</li>
-<li><a href="/ai-receptionist-for-hvac">AI receptionist for HVAC companies</a> (no-heat emergencies and seasonal rushes)</li>
-<li><a href="/ai-receptionist-for-dentists">AI receptionist for dental practices</a> (new patient inquiries, fees and bookings)</li>
-<li><a href="/ai-receptionist-for-salons">AI receptionist for salons and beauty businesses</a> (appointments, patch tests and late-night bookings)</li></ul>
-<h2>AI receptionist vs. virtual receptionist vs. answering service</h2>
-<p>A human "virtual receptionist" or answering service uses remote operators billed per minute or per call. An artificial
-intelligence receptionist is automated software billed at a predictable monthly rate. Compare them side by side in
-<a href="/compare/ai-receptionist-vs-virtual-receptionist">AI receptionist vs virtual receptionist</a> and
-<a href="/compare/ai-receptionist-vs-answering-service">AI receptionist vs answering service</a>.</p>
-<h2>What it can't do</h2>
-<p>A good AI receptionist is honest about its limits. {brand}, for example:</p>
-<ul><li>Only quotes prices you've approved, and says when a price depends on seeing the job.</li>
-<li>Doesn't take card payments or deposits.</li><li>Doesn't make outbound sales calls or call leads back; you do that.</li>
-<li>Speaks English only for now.</li><li>Isn't for collecting US patients' health information (it isn't HIPAA compliant).</li>
-<li>Hands anything that needs judgment (a complaint, a negotiation) to your team.</li></ul>
-<h2>Can AI replace a receptionist?</h2>
-<p>For a business where nobody answers the phone while you're working, an AI receptionist <em>is</em> the receptionist. Where you
-already have one, it covers what they can't: after hours, lunch breaks, vacations, and the second and third call when the line is
-busy. People are still better at greeting walk-ins, calming an upset customer and doing office admin. See
-<a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
-<h2>Is it worth it?</h2>
-<p>It's worth it if you miss calls or chats that would have become paid work. Count your missed calls for a week and multiply by how
-often a caller books and what a typical job is worth. We walk through that sum in
-<a href="/blog/ai-receptionist-cost">how much an AI receptionist costs</a>.</p>
-<h2>Related terms, explained</h2>
-<ul><li><a href="/blog/what-is-an-ai-answering-service">What is an AI answering service?</a></li>
-<li><a href="/blog/what-is-an-ai-voice-agent">What is an AI voice agent?</a></li>
-<li><a href="/blog/ai-virtual-assistant-for-small-business">AI virtual assistants for small business</a></li>
-<li><a href="/blog/ai-appointment-booking">How AI appointment booking works</a></li>
-<li><a href="/blog/ai-lead-capture">AI lead capture</a></li>
-<li><a href="/blog/ai-receptionist-features">AI receptionist features explained</a></li>
-<li><a href="/blog/ai-receptionist-glossary">AI receptionist glossary</a></li></ul>
+<p class="lead">An <strong>AI receptionist</strong> (also called an <strong>AI-powered receptionist</strong>,
+<strong>AI phone receptionist</strong>, <strong>AI call receptionist</strong> or <strong>AI virtual receptionist</strong>) is
+software that answers your business's incoming phone calls, browser voice calls and website chats 24/7. It replies in natural
+plain English from facts and price ranges you approve, asks your qualifying questions, books appointments directly into your
+calendar, and forwards emergencies straight to your mobile.</p>
+<p>If you are comparing software options right now, jump straight to our
+<a href="/blog/best-ai-receptionist-small-business">2026 buyer's guide to the best AI receptionists</a>, our
+<a href="/blog/ai-receptionist-cost">AI receptionist pricing &amp; ROI breakdown</a>, or our
+<a href="/blog/ai-receptionist-comparison-2026">side-by-side platform comparison</a>.</p>
+<h2>What an AI receptionist actually does on a live call</h2>
+<ul><li><strong>Picks up on the first ring, 24/7:</strong> Answers missed, busy, lunchtime, evening and weekend calls instead of sending callers to voicemail. Handles multiple simultaneous inquiries (up to three concurrent phone calls as standard on {brand}, plus website chats alongside).</li>
+<li><strong>Answers strictly from your approved business profile:</strong> Shares guide prices only from your own price book, checks town/ZIP/postcode coverage live, states opening hours, warranties and guarantees, and refuses unauthorized discounts.</li>
+<li><strong>Books real appointments:</strong> Reads open availability from your connected Google Calendar (respecting Outlook or Apple busy feeds, buffer hours and time-off dates) and confirms a slot while the caller is still on the line.</li>
+<li><strong>Recognizes urgent jobs immediately:</strong> Spots active roof leaks, burst pipes, electrical hazards or no-heat emergencies, delivers calm safety instructions you approved, tags the lead urgent and transfers to your on-call phone with whisper screening.</li>
+<li><strong>Keeps phone and website chat in sync:</strong> One dashboard knowledge base powers incoming phone calls, in-browser voice calls and your website chat widget. Change a price or service area once and both channels update together.</li>
+<li><strong>Sends clean records after every call:</strong> Emails every new lead immediately with caller details, job summary and urgency, while logging the full transcript and audio recording in your dashboard.</li></ul>
+<h2>Voicemail vs human answering service vs AI receptionist vs in-house staff</h2>
+<table class="cmp"><thead><tr><th></th><th>Voicemail</th><th>Human answering service</th><th>In-house receptionist</th><th>{brand} AI receptionist</th></tr></thead><tbody>
+<tr><td>Pick-up speed</td><td>Ringing, then beep</td><td>Live operator or peak-hour queue</td><td>When at the desk during office hours</td><td>First ring, 24/7 (nights, weekends, storms)</td></tr>
+<tr><td>Quoting guide prices</td><td>None</td><td>Rarely—usually takes a callback note</td><td>Yes, once trained</td><td>Yes, strictly from your approved ranges</td></tr>
+<tr><td>Calendar booking</td><td>None</td><td>Message for you to book later</td><td>Full control</td><td>Direct open-slot booking into Google Calendar</td></tr>
+<tr><td>Parallel calls</td><td>One greeting at a time</td><td>Shared operators across clients</td><td>One call at a time</td><td>Up to three concurrent phone calls plus web chat</td></tr>
+<tr><td>Cost model</td><td>Free (costs missed jobs)</td><td>Base fee plus per-minute or per-call overage</td><td>Salary, payroll taxes, benefits &amp; PTO</td><td>Fixed monthly plan ({price_from})</td></tr>
+<tr><td>Best when</td><td>Low call value, repeat callers only</td><td>Non-routine calls needing live human discretion</td><td>Busy front desk with walk-ins &amp; admin</td><td>Service, trade &amp; appointment teams losing calls on jobs</td></tr></tbody></table>
+<h2>How call forwarding connects to an AI receptionist without changing your number</h2>
+<p>A common myth is that adopting an AI phone receptionist forces you to throw away the phone number printed on your trucks,
+Google Business Profile and yard signs. In practice you choose either setup:</p>
+<ol><li><strong>Conditional forwarding on your existing number (most popular):</strong> Forward calls only when your line is busy,
+unanswered after a few rings, or switched to after-hours. You answer when free; the AI catches everything you cannot reach.</li>
+<li><strong>Dedicated local business number:</strong> Assign a dedicated US or UK number directly inside {brand} for tracked ads,
+landing pages or a standalone front-desk line.</li></ol>
+<p>See step-by-step carrier tips in <a href="/blog/keep-your-business-number-ai-receptionist">how to connect your existing business number</a>.</p>
+<h2>Step by step: how an AI receptionist learns your business</h2>
+<p>Traditional call centers ask for multi-page scripts that go stale every time prices shift. Modern turnkey platforms like
+{brand} eliminate blank-page setup:</p>
+<ol><li><strong>Paste your website URL:</strong> {brand} reads your services, pricing hints, hours, service areas and FAQs to draft a structured profile and Answer Bank in minutes (no website? Enter your facts manually).</li>
+<li><strong>Inspect and approve every line:</strong> You choose voice, greeting name and tone, verify every service range and exclusion, and set your custom lead questions (such as roof age, job address or parking). Nothing goes live until you approve it.</li>
+<li><strong>Keep teaching via unanswered questions:</strong> Whenever a caller asks something outside your approved facts, {brand} refuses to guess, takes a callback note, and places the question in your dashboard queue so you answer it once and the AI learns permanently.</li></ol>
+<h2>AI phone receptionists vs older rule-based chatbots and IVR menus</h2>
+<p>"Press 1 for quotes, press 2 for service" phone menus (IVRs) and button-only website widgets frustrate customers with non-standard
+questions. Modern conversational AI receptionists combine real-time speech recognition, interruption handling, approved-fact
+grounding and structured form extraction—so a homeowner describing water dripping near a skylight or asking whether you cover
+Denver 80211 gets a direct, helpful conversation instead of a dead-end button.</p>
+<h2>Who gets the fastest payback from an AI receptionist?</h2>
+<p>Any owner or small team that earns revenue away from a desk sees immediate leverage—especially trades and local appointment
+businesses where a single missed call can equal a $400 repair or $12,000+ replacement:</p>
+<ul><li><a href="/ai-receptionist-for-roofers">AI receptionist &amp; 24/7 roofing answering service for roofers</a></li>
+<li><a href="/ai-receptionist-for-plumbers">AI receptionist for plumbers &amp; emergency dispatch</a></li>
+<li><a href="/ai-receptionist-for-electricians">AI receptionist for electricians &amp; contractors</a></li>
+<li><a href="/ai-receptionist-for-hvac">AI receptionist for HVAC heating &amp; cooling teams</a></li>
+<li><a href="/ai-receptionist-for-dentists">AI receptionist for dental practices (non-HIPAA front-desk inquiries)</a></li>
+<li><a href="/ai-receptionist-for-salons">AI receptionist for hair, beauty &amp; aesthetics salons</a></li></ul>
+<h2>Honest limitations: what an AI receptionist should not do</h2>
+<p>Knowing what the software will <em>not</em> do is just as important as its feature list. {brand}, for example:</p>
+<ul><li>Never invents prices or agrees to off-book discounts outside your approved price book.</li>
+<li>Introduces itself transparently as your business's virtual assistant and never pretends to be human.</li>
+<li>Does not place outbound cold sales calls or collect credit-card payments over the phone.</li>
+<li>Operates in English only today (supporting US and UK phone numbers and website chat worldwide).</li>
+<li>Is not HIPAA compliant and should not handle US protected patient health records.</li>
+<li>Transfers upset callers, complex complaints or price negotiations straight to your team—or takes a priority callback note.</li></ul>
+<h2>Next steps to evaluate or test one free</h2>
+<ul><li>Read <a href="/blog/best-ai-receptionist-small-business">how to choose the best AI receptionist for a small business</a> (8 stress-tests before you pay).</li>
+<li>Work out your break-even number with our <a href="/blog/ai-receptionist-roi-calculator-guide">missed-call ROI calculator guide</a>.</li>
+<li>Inspect <a href="/blog/ai-receptionist-features">every AI receptionist feature</a> or test {brand} free on your own website before selecting a plan.</li></ul>
 """,
         "faq": [
-            ("Is an AI phone receptionist the same as an artificial intelligence receptionist or AI virtual receptionist?",
-             "Yes. Terms like AI receptionist, AI phone receptionist, AI call receptionist, artificial intelligence receptionist and AI virtual receptionist all refer to conversational AI software that answers phone calls and website inquiries for a business 24/7."),
-            ("How does an AI receptionist learn my business without writing long scripts?",
-             "Paste your website URL into {brand}. It reads your services, prices, hours and service area, then builds a draft profile and Answer Bank for you to approve before anything goes live."),
-            ("Can callers tell whether an AI receptionist uses their own phone number?",
-             "No change is needed for customers: forward unanswered or after-hours calls from your existing business number, or connect a dedicated local number in {brand}."),
+            ("Is an AI phone receptionist the same as an AI-powered receptionist or AI virtual receptionist?",
+             "Yes. AI receptionist, AI-powered receptionist, AI phone receptionist, AI call receptionist and artificial intelligence receptionist all describe conversational software that answers calls and website inquiries 24/7, qualifies callers and books appointments."),
+            ("How fast can a small business set up an AI receptionist?",
+             "With {brand}, most businesses go live in about ten minutes: paste your website URL to generate a draft business profile and Answer Bank, approve your prices and rules, paste one chat snippet and forward missed calls."),
+            ("Can callers keep using our existing phone number?",
+             "Yes. Use conditional call forwarding (when busy, unanswered or after hours) from your current mobile or landline so customers dial the exact same number, or use a dedicated US/UK number from your dashboard."),
             ("What does an AI receptionist do when someone asks a question it doesn't know?",
-             "Instead of guessing, {brand} says it doesn't have that figure, offers a team callback, takes the caller's details and logs the question in your dashboard so you can answer it once."),
-            ("Does an AI receptionist work outside of office hours?",
-             "Yes—24 hours a day, 7 days a week, including holidays, nights and weekends, with no extra charge for after-hours calls."),
-            ("How much do AI receptionists cost?",
-             "{brand} starts {price_from}, with {intro}% off your first month, no setup fees and no long-term contract."),
+             "Instead of hallucinating, {brand} explains it does not have that detail, captures the caller's contact info for a team callback and surfaces the question in your dashboard so you can approve an answer once."),
+            ("Will an AI receptionist handle emergencies differently from quote requests?",
+             "Yes. You define urgent conditions such as active roof leaks or burst pipes; {brand} shares approved safety advice, flags the lead urgent and transfers the call to your on-call mobile with whisper screening."),
+            ("How much does an AI receptionist cost per month?",
+             "{brand} offers fixed monthly plans starting {price_from}, with {intro}% off the first month, lower annual billing, zero setup fees and a 14-day money-back guarantee."),
         ],
     },
     "ai-receptionist-cost": {
-        "date": NEW, "topic": "start",
-        "seo_title": "How much does an AI receptionist cost?",
-        "title": "How much does an AI receptionist cost? Prices, hidden fees and what a missed call costs you",
-        "description": "What AI receptionists cost, how pricing works (per minute, per call or monthly), fees to check, and how to tell whether it pays for itself.",
-        "related": ["compare/ai-receptionist-vs-hiring-a-receptionist", "compare/ai-receptionist-vs-answering-service",
-                    "blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-virtual-receptionist"],
+        "date": NEW, "updated": NEW9, "topic": "start",
+        "seo_title": "How Much Does an AI Receptionist Cost? 2026 Pricing & ROI Guide | Reyoz",
+        "title": "How much does an AI receptionist cost? 2026 pricing models, hidden fees and ROI",
+        "description": "2026 AI receptionist pricing guide: flat monthly plans vs per-minute call centers vs in-house staff, 100/350/1,000-minute comparisons, hidden fees to check and missed-call ROI math.",
+        "related": ["blog/best-ai-receptionist-small-business", "blog/cheapest-vs-best-value-ai-receptionist",
+                    "blog/ai-receptionist-roi-calculator-guide", "compare/ai-receptionist-vs-live-answering-and-smith-ai"],
         "body": """
-<p class="lead">Most AI receptionists cost a fixed monthly amount, usually far less than a member of staff and often less than a
-human answering service. The better question is what you get for it, what the extras are, and whether it earns its keep in your
-business.</p>
-<h2>The three ways answering is priced</h2>
-<ul><li><strong>Per minute.</strong> Common with human answering services. Cheap in a quiet month, expensive in a busy one,
-which is exactly when you need it.</li>
-<li><strong>Per call.</strong> Predictable for each call, but spam and wrong numbers often count too.</li>
-<li><strong>A flat monthly plan</strong> with an allowance of messages and call minutes. The easiest to budget for, and the
-usual model for AI receptionists, including ours.</li></ul>
-<h2>What {brand} costs</h2>
+<p class="lead">Entry-level AI receptionist software typically starts under $50 a month for light chat or low-minute tiers, while
+full business phone-and-chat plans usually sit between <strong>$79 and $250+ a month</strong> depending on call volume,
+calendar booking and included channels. By contrast, human answering desks normally start around $250–$300+/month for low
+call quotas, and a full-time in-house receptionist routinely costs $40,000–$55,000+ a year once wages, payroll taxes and
+benefits are counted.</p>
+<h2>Side-by-side: four ways businesses cover the phone</h2>
+<table class="cmp"><thead><tr><th>Approach</th><th>Typical pricing structure</th><th>After-hours / weekend rates</th><th>Parallel calls</th><th>Biggest watch-out</th></tr></thead><tbody>
+<tr><td><strong>In-house receptionist</strong></td><td>Full-time salary plus employer taxes, benefits &amp; PTO</td><td>Only works scheduled shift hours unless paid overtime</td><td>1 call at a time</td><td>Paying full-time overhead even during quiet weeks; still misses nights &amp; lunch breaks</td></tr>
+<tr><td><strong>Human / hybrid answering service</strong></td><td>Monthly base fee plus $1.25–$2.50+/min or $8–$11+/extra call</td><td>Often higher nights, weekends or dispatch surcharges</td><td>Depends on call-center queue</td><td>Bills spike dramatically during storm rushes, busy seasons or spam calls</td></tr>
+<tr><td><strong>Budget DIY / ultra-low tiers</strong></td><td>$14–$49/month entry tiers</td><td>Usually included with tight minute caps</td><td>Often limited to 1 or low caps on entry tier</td><td>Per-minute overages, separate add-ons for transfers/chat, or strict caps before useful features unlock</td></tr>
+<tr><td><strong>Turnkey AI receptionist ({brand})</strong></td><td>Fixed monthly or annual SaaS plans ({price_from})</td><td>$0 extra surcharge for nights, weekends or holidays</td><td>Up to 3 phone calls at once plus website chats</td><td>English only today; not HIPAA compliant for medical PHI</td></tr></tbody></table>
+<h2>How the three billing models behave at 100, 350 and 1,000 minutes</h2>
+<p>Most buyers look only at the advertised starting price and forget how real phone volume behaves across a busy month. Assuming
+an average business inquiry lasts around 3 minutes (greeting, service-area check, pricing question, contact details and booking):</p>
+<ul><li><strong>Light office / overflow (~100 minutes, ~33 calls/month):</strong> On a per-call human desk at $8–$10/call you often
+spend $265–$330/month. On a flat AI software plan you stay within predictable fixed SaaS pricing while covering nights and
+missed calls automatically.</li>
+<li><strong>Steady local contractor (~350 minutes, ~115 calls/month):</strong> Per-minute call centers charging $1.50/min average
+cost ~$525/month—and telemarketers, wrong numbers and hold transfers eat into those minutes.</li>
+<li><strong>Peak storm or seasonal rush (~1,000 minutes, ~330 calls/month):</strong> Traditional per-minute or per-call answering
+regularly runs $1,200–$2,500+ in a heavy month, whereas flat-tier AI software absorbs rush surges without holiday or after-hours
+penalties.</li></ul>
+<h2>What {brand} costs (live USD &amp; GBP plans)</h2>
 {plans_table}
-<p>There's no setup fee and no contract. You can set up your assistant and test it on your own business free, and only pay when
-you put it live. Your first month is {intro}% off on a monthly plan, every payment has a 14-day money-back guarantee, and you can
-cancel or pause from your dashboard at any time. Yearly plans cost less than paying monthly.</p>
-<h2>Fees to check with any provider</h2>
-<ul><li>Setup or onboarding fees.</li><li>A charge for the phone number.</li>
-<li>What happens when you go over your minutes: a higher rate, or calls stop being answered?</li>
-<li>Extra charges for nights, weekends or holidays.</li><li>Minimum contract length and cancellation fees.</li>
-<li>Whether website chat is included or sold separately.</li></ul>
-<h2>Is it cheaper than hiring a receptionist?</h2>
-<p>Almost always, once you count everything a hire costs: wages, employer taxes, paid time off, benefits, recruiting, training and
-cover for sick days. A person also covers only their working hours. A person brings things software can't, though, so we've
-written an honest comparison: <a href="/compare/ai-receptionist-vs-hiring-a-receptionist">AI receptionist vs hiring a receptionist</a>.</p>
-<h2>What does a missed call cost you?</h2>
-<p>No one can give you a true figure for your business except you, but it's quick to estimate:</p>
-<ol><li>Count the calls you miss in a normal week (your phone's call log shows them).</li>
-<li>Estimate how many of those callers would have booked if someone had answered. Be conservative.</li>
-<li>Multiply by the value of a typical job.</li></ol>
-<p>For example, with made-up numbers: 6 missed calls a week, 1 in 4 would have booked, and a typical job worth $400 is
-about $600 a week of work going elsewhere. Even a fraction of that covers a monthly plan. Website visitors who leave without asking
-anything are on top of this, and they're harder to count.</p>
-<h2>Is there a free AI receptionist?</h2>
-<p>Some tools have free tiers, usually a basic chat widget with limits on what it knows or how many conversations it takes. Check
-whether a free plan answers phone calls, learns your prices and books appointments, or just collects messages. With {brand} the
-setup and testing are free, so you can see exactly how it answers your customers before you pay anything.</p>
+<p>Every paid plan has zero setup fee, zero long-term contract and {intro}% off your first month on monthly billing (with lower
+effective rates on annual billing) plus a 14-day money-back guarantee. Crucially, you can create an account, import your website,
+verify your Answer Bank and test real conversations free in the playground <em>before</em> paying to go live.</p>
+<h2>7 hidden fees to check on any AI receptionist quote</h2>
+<ol><li><strong>Onboarding or script-setup fees:</strong> Managed setups frequently add $100–$500 upfront just to read your
+website into prompts.</li>
+<li><strong>Separate pricing for website chat vs phone:</strong> Many phone-only vendors sell web chat as another subscription,
+creating two bots that give conflicting prices.</li>
+<li><strong>Extra monthly rental for local phone numbers or call forwarding minutes:</strong> Check whether transfer legs double-bill
+your minute bucket.</li>
+<li><strong>High overage cliffs or hard cutoffs:</strong> Ask whether going over your plan stops calls from being answered or charges
+penal per-minute overage rates.</li>
+<li><strong>Feature gating on starter plans:</strong> On ultra-cheap tiers, website knowledge-base scraping, calendar booking or
+live human transfers are often locked behind higher tiers. See <a href="/blog/cheapest-vs-best-value-ai-receptionist">affordable vs cheap AI receptionists</a>.</li>
+<li><strong>Spam and sales calls eating quota:</strong> Ask how robocalls and telemarketers are detected and closed quickly.</li>
+<li><strong>Long lock-in contracts or cancellation penalties:</strong> Avoid annual-only commitments until you have tested call
+transcripts on your real callers for a month.</li></ol>
+<h2>How to work out whether an AI receptionist pays for itself</h2>
+<p>Ignore inflated marketing statistics and run conservative numbers from your own phone log:</p>
+<ol><li>Open recent missed calls from the last 7 days and strip out spam and repeat callers. Suppose <strong>5 genuine callers</strong> hung up unanswered.</li>
+<li>Apply a cautious booking rate: suppose only <strong>1 in 4</strong> would have booked an estimate or visit (that is ~5 recovered jobs a month).</li>
+<li>Multiply by your average profit per job (for example, $250 on a small repair, $600 on a plumbing visit, or $2,500+ on a larger installation).</li></ol>
+<p>Even winning <strong>one single modest job per month</strong> usually pays for an annual subscription several times over. Walk
+through your exact margins in <a href="/blog/ai-receptionist-roi-calculator-guide">our missed-call ROI calculator guide</a>.</p>
+<h2>Starter plan (web chat) vs Business plan (phone + web + calendar)</h2>
+<p>If your phone already gets answered reliably during office hours and you mainly lose evening website visitors, start with
+website chat on Starter. If callers hang up while you are on the tools, driving or with another client, choose Business so one
+approved price list covers incoming calls, browser voice and website chat together.</p>
 """,
         "faq": [
-            ("How much does {brand} cost per month?",
-             "{brand} plans start {price_from}, with {intro}% off your first month on monthly billing and lower annual rates. Every paid plan has a 14-day money-back guarantee."),
-            ("Is there a setup fee or long-term contract?",
-             "No setup fee and no lock-in contract. You can build and test your assistant free before picking a plan, and cancel or pause any time from your dashboard."),
-            ("Does website chat cost extra on top of the AI phone receptionist?",
-             "No. Website chat, browser voice calls, lead capture and appointment booking are included on {brand} plans rather than billed as separate add-ons."),
-            ("Can I test {brand} on my business before paying?",
-             "Yes. Paste your website, review the drafted profile, prices and answers, and test conversations in the dashboard playground free before choosing a plan to go live."),
+            ("How much does an AI receptionist cost per month?",
+             "Across the market, software-only entry plans start around $14–$49/month with tight limits, full small-business phone+booking AI receptionists typically run $79–$250+/month, and {brand} plans start {price_from} with {intro}% off your first month."),
+            ("Is an AI receptionist cheaper than a human answering service?",
+             "Almost always—especially once you cross 40+ calls a month or experience seasonal spikes. Answering services bill per call or per minute with peak/holiday surcharges, while {brand} uses fixed monthly pricing with zero setup fees."),
+            ("Is there a setup fee, phone-number surcharge or long-term contract?",
+             "No setup fee and no lock-in contract on {brand}. Annual billing lowers the monthly equivalent, and every paid subscription includes a 14-day money-back guarantee."),
+            ("Does website chat cost extra on top of the phone receptionist?",
+             "No. On {brand}'s Business plan, incoming phone answering, in-browser voice calls, website chat, Google Calendar booking and lead email alerts all run from one shared setup."),
+            ("Can I test {brand} on my business before paying anything?",
+             "Yes. Paste your website URL, inspect your drafted business facts and Answer Bank, and run test conversations free in the playground before picking a paid plan to go live."),
+            ("Does cold-caller spam burn through my call limits?",
+             "{brand} spots telemarketers and sales pitches quickly, closes them politely without forwarding them to your mobile, and logs them separately from customer inquiries."),
         ],
     },
     "will-callers-know-its-ai": {
@@ -1986,43 +2463,80 @@ quotes from your own ranges, checks the address is in your area, books the inspe
         ],
     },
     "best-ai-receptionist-small-business": {
-        "date": NEW, "topic": "start",
-        "seo_title": "How to choose the best AI receptionist for a small business",
-        "title": "How to choose an AI receptionist for a small business (without risking made-up prices)",
-        "description": "What actually separates a useful small-business AI receptionist from a generic chatbot: approved pricing guardrails, emergency routing, calendar sync and transparent plans.",
-        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-cost", "compare/ai-receptionist-vs-answering-service", "compare/ai-receptionist-vs-virtual-receptionist"],
+        "date": NEW, "updated": NEW9, "topic": "start",
+        "seo_title": "Best AI Receptionist for Small Business (2026 Buyer Guide) | Reyoz",
+        "title": "Best AI receptionist for a small business in 2026: how to choose without getting burned",
+        "description": "2026 buyer guide comparing the main types of AI receptionists for small business: turnkey AI, hybrid human+AI desks, VoIP add-ons and DIY builders, plus 8 stress-tests before paying.",
+        "related": ["blog/ai-receptionist-comparison-2026", "blog/ai-receptionist-cost",
+                    "blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-live-answering-and-smith-ai"],
         "body": """
-<p class="lead">Almost every AI receptionist sounds convincing in a three-sentence marketing video. What matters is what happens when
-a real customer calls at 9pm asking what a repair costs, whether you cover their ZIP code, or demanding to speak to the owner.</p>
-<h2>1. Check whether it invents answers or sticks to your facts</h2>
-<p>The biggest risk with generic AI bots on a business line is guessing: quoting a discount you never agreed, promising a warranty
-you don't offer, or accepting work 50 miles outside your area. Look for an assistant built around strict approved facts—where guide
-prices come only from your own price book, unsupported discounts are refused, and unknown questions turn into a callback request
-instead of guesswork.</p>
-<h2>2. Look at what happens in an emergency</h2>
-<p>If someone calls about water coming onto electrical fittings, a burst pipe or zero heating in winter, taking a generic message
-is the wrong answer. A trade-ready AI receptionist spots urgent keywords immediately, gives sensible short-term safety advice, marks
-the lead urgent and forwards the call straight to your on-call phone.</p>
-<h2>3. Make sure calls and website chat share one brain</h2>
-<p>Running one tool for missed phone calls and a different widget for website chat doubles the work every time your hours or prices
-change. Update a price or service area once in {brand} and both phone callers and web visitors hear the exact same answer.</p>
-<h2>4. Test booking into your real calendar</h2>
-<p>Check that it books directly into Google Calendar (or checks busy times from your Outlook or Apple calendar address),
-respects buffer notice hours and time-off blocks, and only offers open slots rather than emailing back and forth.</p>
-<h2>5. Check data privacy and cancellation terms</h2>
-<ul><li>Can you test your real website and price book free before paying?</li>
-<li>Are customer conversations kept isolated and excluded from training outside AI models?</li>
-<li>Is pricing a clear monthly plan ({price_from}) with no lock-in contract or per-minute surprises?</li></ul>
+<p class="lead">Almost every AI receptionist sounds convincing in a three-sentence promo clip. The difference between software
+that genuinely books jobs and a bot that annoys callers shows up at 9:15pm—when a homeowner asks what a job costs, names a nearby
+town, interrupts mid-sentence, or calls about an active leak. This 2026 guide explains the five categories of AI receptionist on
+the market and the eight stress-tests to run before you give any provider your main phone number.</p>
+<h2>The 5 types of AI receptionist competing for small-business budgets</h2>
+<table class="cmp"><thead><tr><th>Category</th><th>Example tools</th><th>How it works</th><th>Best fit</th><th>Main trade-off</th></tr></thead><tbody>
+<tr><td><strong>Turnkey small-business AI (phone + web)</strong></td><td>{brand}</td><td>Reads your website, enforces approved prices &amp; areas, answers phone + browser voice + web chat, books Google Calendar, transfers emergencies</td><td>Roofers, trades, local services &amp; clinics wanting fast 10-minute setup and flat monthly budgeting</td><td>English only today; not HIPAA compliant for US patient medical records</td></tr>
+<tr><td><strong>Human + AI hybrid desks</strong></td><td>Smith.ai, Ruby, Moneypenny</td><td>AI or remote North America/UK operators handle calls per call or per minute, with staffed escalation desks</td><td>Law firms, wealth advisors or high-overhead offices specifically wanting outside human agents on the line</td><td>Per-call and peak-volume pricing climbs rapidly during busy months</td></tr>
+<tr><td><strong>Multi-tier AI phone SaaS</strong></td><td>Goodcall, Rosie, Dialzara, My AI Front Desk</td><td>Dedicated AI phone platforms priced by tier, agent or minute bucket</td><td>Solo operators comparing per-minute vs per-agent voice software across light call volumes</td><td>Lower tiers often gate transfers, chat, website sync or multi-call capacity</td></tr>
+<tr><td><strong>VoIP phone system add-ons</strong></td><td>Quo (OpenPhone) Sona, RingCentral</td><td>Basic AI answering bundled inside a multi-seat team VoIP phone app</td><td>Established desk teams already paying per user seat for VoIP handsets</td><td>Less tailored around custom price-book guardrails and unified website chat</td></tr>
+<tr><td><strong>DIY voice AI &amp; workflow builders</strong></td><td>Phonely, Vapi, Retell, custom n8n stacks</td><td>Developer APIs and drag-and-drop node canvases you build and maintain yourself</td><td>Engineering teams or agencies building bespoke software around custom APIs</td><td>You own prompt edge cases, calendar race conditions, barge-in bugs and telephony maintenance</td></tr></tbody></table>
+<p>For a full side-by-side platform breakdown, see our <a href="/blog/ai-receptionist-comparison-2026">2026 AI receptionist platform comparison</a>.</p>
+<h2>8 real-world tests to run before paying any provider</h2>
+<ol><li><strong>The made-up discount test:</strong> Ask the assistant during a trial call: <em>"If I book today, can you knock 20% off?"</em>
+Generic LLM prompts often say yes to please the caller. A production business receptionist like {brand} strictly refuses
+unauthorized discounts and sticks to approved price ranges.</li>
+<li><strong>The out-of-area ZIP/postcode check:</strong> Give an address ten miles past your service radius. Make sure the AI knows your
+boundary towns or ZIP codes <em>before</em> offering an inspection slot on your calendar.</li>
+<li><strong>The "I don't know" honesty check:</strong> Ask an unusual technical question that is nowhere on your website. A safe
+assistant admits it doesn't have that figure, offers a team callback, takes details and adds the question to your dashboard queue
+instead of inventing a warranty.</li>
+<li><strong>The active emergency interruption:</strong> Call saying water is dripping onto electrical sockets or pipes burst overnight.
+Verify it recognizes urgency immediately, gives calm approved safety instructions and transfers to your on-call mobile with whisper
+screening—rather than putting the caller in tomorrow's callback queue.</li>
+<li><strong>Unified phone + website chat pricing:</strong> Change one repair price or holiday hour. Check whether your phone line,
+browser voice button and website chat widget all give the identical new answer without maintaining two separate tools.</li>
+<li><strong>Calendar conflict &amp; buffer-hour safety:</strong> Put a busy block on your Google, Outlook or Apple calendar and try booking an
+overlapping appointment in the trial playground. Real two-way calendar sync plus buffer hours prevents double-booked estimators.</li>
+<li><strong>Number continuity &amp; telemarketer filtering:</strong> Confirm you can keep your existing business number via conditional
+forwarding (missed, busy or after-hours) and that cold-caller spam won't forward to your mobile.</li>
+<li><strong>Free real-business sandbox + clear exit terms:</strong> Never trust a generic pre-recorded demo. Insist on testing your
+own website and price book free, on transparent monthly terms with a clear refund policy (on {brand}, every paid plan carries a
+14-day money-back guarantee and zero long-term lock-in).</li></ol>
+<h2>Who should NOT buy an AI receptionist yet</h2>
+<ul><li><strong>Clinics storing US patient medical records (PHI):</strong> Unless you specifically contract a HIPAA-compliant BAA setup,
+do not route protected health details through general small-business AI tools.</li>
+<li><strong>Teams demanding live non-English phone support today:</strong> If most callers only speak Spanish, French or Arabic, verify
+live language coverage first ({brand} currently supports English only).</li>
+<li><strong>Ultra-low-value transactional lines:</strong> If an average customer profit is $15 and you rarely miss calls, forwarding to a
+partner or clean voicemail usually makes more sense than dedicated call-answering software.</li></ul>
+<h2>Choosing the best option by business size</h2>
+<ul><li><strong>1–10 van contractors &amp; local trades:</strong> Look for approved price-range answering, ZIP-code screening, active-leak
+transfers with whisper, Google Calendar inspection booking and unified web chat on a flat monthly tier ({brand} Business starts {price_from}).</li>
+<li><strong>Website-heavy service companies that already staff the phone 9–5:</strong> Start by turning evening and weekend web visitors
+into booked leads with unified website chat (Starter), then add after-hours conditional phone forwarding when call volume justifies it.</li>
+<li><strong>Multi-department enterprises with internal developers:</strong> Evaluate custom SIP/API platforms alongside turnkey tools.</li></ul>
+<h2>Read next</h2>
+<ul><li><a href="/blog/ai-receptionist-comparison-2026">AI receptionist platform comparison (2026)</a></li>
+<li><a href="/blog/ai-receptionist-cost">How much does an AI receptionist cost? Full pricing &amp; ROI analysis</a></li>
+<li><a href="/compare/ai-receptionist-vs-diy-voice-agents">Turnkey AI receptionist vs DIY voice builders</a></li>
+<li><a href="/ai-receptionist-for-roofers">See how {brand} works for roofing companies</a></li></ul>
 """,
         "faq": [
-            ("What makes {brand} different from a generic AI phone bot?",
-             "{brand} answers strictly from your approved business profile, price book and Answer Bank, never agrees unauthorized discounts, detects trade emergencies for immediate forwarding, and runs on dedicated servers without sending customer conversations to third-party AI training."),
-            ("Can a small business use both website chat and phone answering in one tool?",
-             "Yes. Every {brand} setup shares one knowledge base, calendar and lead inbox across phone calls, browser voice calls and your website chat widget."),
-            ("How do I know it won't take a booking when we're away?",
-             "Connect Google Calendar (or link your Outlook or Apple calendar address to avoid clashes) and set office hours, notice time and time-off dates in the dashboard; slots that overlap existing events or blocked days are never offered."),
-            ("Do I need technical skills to set it up?",
-             "No. Paste your website URL to draft your profile and answers, edit anything in plain English, and copy one script tag onto WordPress, Wix, Squarespace, Shopify or any custom site."),
+            ("What is the best AI receptionist for a small business in 2026?",
+             "The best choice depends on whether you want turnkey fixed-price software or billed human operators. For small local service businesses, trades and clinics wanting fixed monthly pricing, price-book guardrails, Google Calendar booking and unified phone + web chat in ~10 minutes, {brand} is built specifically for that job."),
+            ("What makes {brand} safer than a generic ChatGPT voice wrapper?",
+             "{brand} answers strictly from your approved business profile, price book and Answer Bank, refuses unauthorized discounts, detects trade emergencies for whisper transfer, and keeps customer calls on dedicated infrastructure isolated from third-party model training."),
+            ("Can I use both website chat and phone answering in one tool?",
+             "Yes. On {brand}, phone calls, in-browser voice calls and website chat read the exact same prices, service areas, hours and calendar."),
+            ("How do I stop an AI receptionist from double-booking my team?",
+             "Connect Google Calendar (plus Outlook or Apple calendar busy feeds), set notice buffers and blackout dates, and {brand} only offers genuinely open slots."),
+            ("Do I have to port or change my existing business phone number?",
+             "No. Keep your existing number printed on your trucks and Google Business Profile by setting conditional forwarding for unanswered, busy or after-hours calls—or choose a dedicated UK/US number in the dashboard."),
+            ("Can I test it on my own website before paying?",
+             "Yes. Create a {brand} account, paste your website URL, edit your drafted Answer Bank and test real voice/chat conversations free in the playground before paying to go live."),
+            ("Are there lock-in contracts or setup fees?",
+             "No setup fees and no long-term lock-in contracts on {brand}. Every paid plan has a 14-day money-back guarantee and can be paused or canceled from your dashboard."),
         ],
     },
     "ai-voice-agent-vs-missed-call-text-back": {
@@ -6857,53 +7371,55 @@ business number throughout: customers notice nothing except that someone always 
 
     # ---------- AI receptionist and AI virtual assistant: supporting guides (December 2026) ----------
     "ai-receptionist-features": {
-        "date": NEW5, "topic": "start",
-        "seo_title": "AI receptionist features: what each one does",
-        "title": "AI receptionist features explained: what each one does and which ones matter",
-        "description": "AI receptionist features in plain English: 24/7 answering, booking, lead capture, urgent routing, transcripts and more, and which ones matter most.",
-        "related": ["blog/what-is-an-ai-receptionist", "blog/questions-to-ask-before-buying-ai-receptionist",
-                    "blog/ai-receptionist-glossary", "compare/ai-receptionist-vs-answering-service"],
+        "date": NEW5, "updated": NEW9, "topic": "start",
+        "seo_title": "AI Receptionist Features Explained: Voice, Booking, Transfers & Guardrails | Reyoz",
+        "title": "AI receptionist features explained: what actually books jobs vs shiny gimmicks",
+        "description": "Every core AI receptionist feature explained in plain English: 24/7 concurrent call answering, website chat, browser voice, approved price books, Google Calendar booking, call whisper and transcripts.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/best-ai-receptionist-small-business",
+                    "blog/ai-receptionist-glossary", "blog/keep-your-business-number-ai-receptionist"],
         "body": """
-<p class="lead">Every AI receptionist lists features. Not every feature matters to a small business that mostly needs its phone
-answered and its leads captured. Here's what each common feature does, and what to ask about it. If you're new to the idea, start
-with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
-<h2>The core features</h2>
-<table class="cmp"><thead><tr><th>Feature</th><th>What it does</th><th>What to ask</th></tr></thead><tbody>
-<tr><td>24/7 answering</td><td>Picks up every call and chat, day and night</td><td>Does it answer several callers at once?</td></tr>
-<tr><td>Answers from your information</td><td>Replies to questions about prices, area and services from what you've approved</td><td>What happens when it doesn't know?</td></tr>
-<tr><td>Lead capture</td><td>Takes the name, number and what the caller needs</td><td>Can I add my own questions?</td></tr>
-<tr><td>Booking</td><td>Offers free times and books the appointment</td><td>Which calendars does it work with?</td></tr>
-<tr><td>Urgent routing</td><td>Puts emergencies through to a person</td><td>Who decides what's urgent: me or the software?</td></tr>
-<tr><td>Hand-over to a person</td><td>Passes the caller to your team when they ask</td><td>What happens if nobody picks up?</td></tr>
-<tr><td>Transcripts and recordings</td><td>Keeps every conversation for you to read or play back</td><td>Do callers hear a recording notice?</td></tr>
-<tr><td>Website chat</td><td>The same assistant answers on your website</td><td>Is it a separate product and price?</td></tr>
-<tr><td>Lead alerts</td><td>Tells you about each new lead</td><td>By email, text or app?</td></tr></tbody></table>
-<h2>The features that matter most for a small business</h2>
-<ol><li><strong>It answers several people at once.</strong> The busiest hour is when calls get missed, so ask how many calls it takes together.</li>
-<li><strong>It doesn't guess.</strong> Prices and promises should come only from answers you've approved.</li>
-<li><strong>It books, not just takes messages.</strong> A booked appointment is worth more than a callback request.</li>
-<li><strong>Emergencies reach a person.</strong> Fast, by your rules.</li>
-<li><strong>You can check its work.</strong> Every transcript, every call.</li></ol>
-<h2>Features to look at closely</h2>
-<ul><li><strong>"Unlimited" anything.</strong> Read what happens at the limit.</li>
-<li><strong>Integrations.</strong> Useful if they connect to tools you already use; irrelevant if not.</li>
-<li><strong>Languages.</strong> Check the ones your callers actually speak.</li>
-<li><strong>Outbound calling.</strong> A different product: answering and calling out are separate jobs.</li></ul>
-<h2>What {brand} includes, and what it doesn't</h2>
-<p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other local businesses. It answers calls and website chats
-24/7, answers from your approved information, asks your own questions, books into Google Calendar, puts urgent calls through by your
-forwarding rules, emails you every lead and keeps every transcript and recording in your dashboard. It doesn't send text messages,
-make outbound calls or connect to CRMs yet, and it answers in English only. You can test it free on your own business.</p>
+<p class="lead">Competitor marketing pages list dozens of buzzwords—workflow nodes, omnichannel widgets, sentiment meters and AI
+dialers. In practice, only a handful of capabilities separate software that reliably books local jobs from a bot callers hang up on.
+Here is every core feature explained in plain English, and how to judge whether it matters for your business.</p>
+<h2>1. Phone answering &amp; call routing features</h2>
+<table class="cmp"><thead><tr><th>Feature</th><th>What it does on a real call</th><th>What to verify before buying</th></tr></thead><tbody>
+<tr><td><strong>24/7 conditional answering</strong></td><td>Picks up missed, busy or after-hours calls forwarded from your existing business number (or a dedicated US/UK number).</td><td>Can you keep the number already printed on your trucks and Google Business Profile?</td></tr>
+<tr><td><strong>Concurrent call handling</strong></td><td>Answers multiple callers at the exact same moment during storm spikes or Monday morning rushes ({brand} handles up to 3 calls at once as standard, with voicemail overflow).</td><td>Do low-tier plans limit you to 1 call at a time?</td></tr>
+<tr><td><strong>Warm transfer &amp; call whisper</strong></td><td>Forwards urgent or requested callers to your on-call mobile and whispers who is calling and why so you press 1 to accept or 2 to return them for a callback note.</td><td>Does it blindly dump spam onto your personal cell, or screen first?</td></tr>
+<tr><td><strong>In-browser voice calls &amp; website chat</strong></td><td>Lets website visitors type, dictate voice messages, or hold a live spoken call directly inside the browser widget.</td><td>Do phone and website chat share one Answer Bank, or are they billed separately?</td></tr>
+<tr><td><strong>Recording &amp; AI disclosure</strong></td><td>Plays a short recording notice and answers honestly as your business's virtual assistant whenever callers ask.</td><td>Is the recording disclosure built in cleanly for US/UK compliance?</td></tr></tbody></table>
+<h2>2. Accuracy, pricing &amp; knowledge control features</h2>
+<table class="cmp"><thead><tr><th>Feature</th><th>How it works</th><th>Why it protects your reputation</th></tr></thead><tbody>
+<tr><td><strong>Website ingestion &amp; draft setup</strong></td><td>Reads your website URL in minutes and extracts your services, guide pricing, hours and coverage areas for approval.</td><td>Nothing goes live before you inspect and approve every answer.</td></tr>
+<tr><td><strong>Approved price-book guardrails</strong></td><td>Restricts every estimate to the exact price ranges you approved, always noting final pricing depends on inspection, and refuses unauthorized discounts.</td><td>Prevents generic AI from inventing discounts or off-book promises.</td></tr>
+<tr><td><strong>Town / ZIP / postcode screening</strong></td><td>Checks whether the caller's location sits inside your service area before spending time booking an appointment.</td><td>Stops out-of-area inquiries cluttering your estimator schedule.</td></tr>
+<tr><td><strong>Unanswered-questions loop</strong></td><td>Never guesses when stumped: captures a team callback request and places the new question in your dashboard queue so you answer it once for good.</td><td>Turns real customer calls into cleaner answers week after week.</td></tr>
+<tr><td><strong>Custom qualifying questions</strong></td><td>Collects name, phone, address and job-specific intake fields you define (such as roof age, system type or urgency).</td><td>Every email lead arrives ready for an estimator or dispatch.</td></tr></tbody></table>
+<h2>3. Scheduling, dashboard &amp; privacy features</h2>
+<ul><li><strong>Live calendar booking:</strong> Connects directly to <strong>Google Calendar</strong> for two-way slot booking and reads busy times from <strong>Outlook or Apple calendar</strong> links (plus buffer notice hours and time-off dates) so only genuine open slots are offered.</li>
+<li><strong>Emergency keyword triage:</strong> Flags leaks, burst pipes, electrical hazards or no-heat calls as urgent, delivers short approved safety steps and initiates an immediate on-call transfer.</li>
+<li><strong>Transcripts, recordings &amp; CSV export:</strong> Stores every conversation transcript, audio recording and structured lead summary in your dashboard with CSV export and instant email alerts.</li>
+<li><strong>Spam &amp; sales-pitch filtering:</strong> Recognizes telemarketers and ends them politely without interrupting your mobile phone.</li>
+<li><strong>Isolated models &amp; team access control:</strong> {brand} runs its AI on its own infrastructure—conversations are never sent to outside AI vendors for model training—and secures team logins (Owner, Manager, Rep) with 2FA and lockouts.</li></ul>
+<h2>Features {brand} intentionally omits (so you don't pay for bloat)</h2>
+<ul><li><strong>Outbound cold telemarketing dialers:</strong> Inbound customer service and outbound sales dialing are separate jobs and separate regulatory regimes (TCPA/robocall rules).</li>
+<li><strong>SMS or WhatsApp reply automation &amp; over-the-phone card payments:</strong> Keeps focus cleanly on high-conversion live phone answering, browser voice, website chat and Google Calendar booking.</li>
+<li><strong>HIPAA medical record processing:</strong> {brand} is built for service, trades and local businesses, not regulated US patient health data (PHI).</li></ul>
+<p>Compare plans cleanly on <a href="/blog/ai-receptionist-cost">AI receptionist pricing</a> or see <a href="/blog/how-reyoz-works">how {brand} works step by step</a>.</p>
 """,
         "faq": [
-            ("What features should an AI receptionist have?",
-             "At minimum: 24/7 answering of several callers at once, answers from information you approve, lead capture with your own questions, booking, urgent routing to a person, and transcripts you can check."),
-            ("Can an AI receptionist book appointments?",
-             "Many can. {brand} books straight into Google Calendar and only offers times you're free."),
-            ("Does an AI receptionist record calls?",
-             "Many do. {brand} records calls after a short notice to the caller, and keeps every transcript and recording in your dashboard."),
-            ("Does {brand} connect to my CRM?",
-             "Not directly yet. Leads arrive by email and in your dashboard, where you can export them as a CSV file."),
+            ("What features matter most in an AI receptionist for a small business?",
+             "Reliable 24/7 concurrent answering, strict price-book and service-area guardrails, live Google Calendar booking, emergency transfer with call whisper, unified website chat and searchable call transcripts."),
+            ("Can an AI receptionist transfer calls to me with an introduction first?",
+             "Yes. {brand} supports call whisper on forwarded urgent calls: you hear a brief summary of who is calling and why, then press 1 to connect or 2 to send them back for a callback note."),
+            ("What happens when an AI receptionist gets asked something not in its knowledge base?",
+             "{brand} admits it does not have that figure, asks for contact details for a team callback, and logs the question under unanswered questions in your dashboard so you can answer it once."),
+            ("Does website chat require a separate subscription or knowledge base?",
+             "No. Website chat, browser voice calls and incoming phone answering share the same approved facts, prices and Google Calendar."),
+            ("Does {brand} train outside AI models on my customers' calls?",
+             "No. Models run on dedicated infrastructure and customer conversations are never shared or used to train external AI models."),
+            ("Does {brand} integrate with CRMs?",
+             "Not via native CRM webhooks yet. Every new lead is emailed immediately and logged in your dashboard with CSV export."),
         ],
     },
     "ai-receptionist-myths": {
@@ -6955,66 +7471,82 @@ what needs a person. Read <a href="/blog/what-is-an-ai-receptionist">what an AI 
         ],
     },
     "ai-receptionist-glossary": {
-        "date": NEW5, "topic": "start",
-        "seo_title": "AI receptionist glossary: terms explained",
-        "title": "AI receptionist glossary: the terms explained in plain English",
-        "description": "Plain-English definitions of AI receptionist terms: virtual receptionist, AI virtual assistant, answering service, IVR, call forwarding and more.",
-        "related": ["blog/what-is-an-ai-receptionist", "compare/ai-receptionist-vs-virtual-receptionist",
-                    "compare/ai-receptionist-vs-answering-service", "blog/ai-receptionist-features"],
+        "date": NEW5, "updated": NEW9, "topic": "start",
+        "seo_title": "AI Receptionist Glossary: Telephony, Voice AI & Answering Terms | Reyoz",
+        "title": "AI receptionist glossary: every phone, voice AI and booking term explained",
+        "description": "Plain-English glossary of AI receptionist, voice agent and business telephony terms: conditional call forwarding, call whisper, barge-in, grounding, latency, concurrency and recording consent.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/ai-receptionist-features",
+                    "blog/keep-your-business-number-ai-receptionist", "compare/ai-receptionist-vs-answering-service"],
         "body": """
-<p class="lead">Shopping for call answering means wading through jargon. Here's what the terms mean, in plain English, grouped by
-where you'll meet them.</p>
-<h2>Kinds of service</h2>
-<p><strong>AI receptionist.</strong> Software that answers a business's phone calls and website chats, answers questions from the
-business's own information, takes details, books appointments and passes urgent calls to a person. See
-<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>.</p>
-<p><strong>AI virtual receptionist, AI-powered receptionist, AI phone receptionist.</strong> Other names for an AI receptionist.</p>
-<p><strong>AI virtual assistant.</strong> A broad term. It can mean an AI receptionist that talks to customers, or a general AI tool
-that helps you with your own work. See <a href="/blog/ai-virtual-assistant-for-small-business">AI virtual assistants for small
-business</a>.</p>
-<p><strong>Virtual receptionist.</strong> Usually a real person, working remotely, who answers calls for several businesses.</p>
-<p><strong>Answering service.</strong> A team of people answering calls for many businesses from a script, usually taking messages.</p>
-<p><strong>Call center.</strong> A larger operation handling high call volumes, often for one company's customer service or sales.</p>
-<p><strong>IVR (phone menu) or auto attendant.</strong> "Press 1 for sales, 2 for support." It routes calls by button presses but
-doesn't hold a conversation.</p>
-<h2>How calls reach it</h2>
-<p><strong>Call forwarding.</strong> Sending calls from your number to another number, such as your AI receptionist's.</p>
-<p><strong>No-answer forwarding.</strong> Forwarding only the calls you don't pick up after a few rings.</p>
-<p><strong>After-hours forwarding.</strong> Forwarding calls outside your office hours.</p>
-<p><strong>Porting.</strong> Moving your phone number to a different provider. Not needed if you forward calls instead.</p>
-<h2>During the call</h2>
-<p><strong>Greeting.</strong> The first words callers hear, usually with your business name.</p>
-<p><strong>Recording notice.</strong> A short message telling callers the call is recorded.</p>
-<p><strong>Qualifying questions.</strong> The questions that tell you whether a lead is a fit, such as location, budget or urgency.</p>
-<p><strong>Triage.</strong> Sorting calls by urgency, such as an active leak versus a quote request.</p>
-<p><strong>Warm transfer.</strong> Passing a caller to a person with an introduction. <strong>Cold transfer</strong> passes them
-without one.</p>
-<p><strong>Escalation or hand-over.</strong> Passing a conversation to a person, because it's urgent or the caller asked.</p>
-<p><strong>Concurrent calls.</strong> How many calls can be answered at the same time.</p>
-<h2>After the call</h2>
-<p><strong>Lead.</strong> A potential customer's details and what they need.</p>
-<p><strong>Transcript.</strong> A written record of the conversation.</p>
-<p><strong>Call summary.</strong> A short version of what the caller wanted and what happens next.</p>
-<p><strong>Booking rate.</strong> The share of calls that end in a booked appointment.</p>
-<h2>Under the hood</h2>
-<p><strong>Speech recognition.</strong> Turning the caller's spoken words into text.</p>
-<p><strong>Large language model (LLM).</strong> The kind of AI that understands and writes language, used to understand callers and
-phrase replies.</p>
-<p><strong>Knowledge base or answer bank.</strong> The approved information an AI receptionist answers from.</p>
-<p><strong>Hallucination.</strong> When an AI states something untrue with confidence. A business AI receptionist should answer only
-from approved information to avoid it.</p>
-<p><strong>Text-to-speech.</strong> Turning the reply into a spoken voice.</p>
-<p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other local businesses.</p>
+<p class="lead">Comparing call-answering software means decoding telephony jargon, voice-AI acronyms and pricing metrics. Here is every
+term you are likely to run into, grouped by where you meet it during buying and setup. Start with
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> if you want the big picture first.</p>
+<h2>1. Categories of answering service</h2>
+<p><strong>AI receptionist (AI phone receptionist / AI-powered receptionist).</strong> Software that answers business phone calls,
+browser voice calls and website chats 24/7 from your approved facts, captures leads, books calendar slots and forwards urgent calls.</p>
+<p><strong>AI virtual assistant.</strong> Either a customer-facing AI receptionist or an internal productivity tool for back-office drafts.
+See <a href="/blog/ai-virtual-assistant-for-small-business">customer-facing vs back-office AI assistants</a>.</p>
+<p><strong>Virtual receptionist.</strong> Typically a remote human operator answering calls across multiple small companies on a
+per-call or per-minute contract, or a hybrid desk pairing humans with AI.</p>
+<p><strong>Answering service / call center.</strong> Remote agents working from greeting scripts who log callback messages and pass
+dispatch alerts, usually priced per minute with peak/holiday surcharges.</p>
+<p><strong>IVR (Interactive Voice Response) / auto attendant.</strong> Classic keypad or menu routing ("Press 1 for sales") that sorts
+callers into extensions without holding a natural conversation.</p>
+<h2>2. Phone numbers, forwarding &amp; call overflow</h2>
+<p><strong>Call forwarding &amp; conditional forwarding.</strong> Routing calls from your published business number to your AI
+receptionist number only when busy, unanswered after several rings, unreachable, or after hours—so you keep your existing number.</p>
+<p><strong>Call overflow.</strong> Automatically catching second and third callers when your team is already on the line so customers do
+not hear a busy tone or voicemail beep.</p>
+<p><strong>Concurrency (simultaneous calls).</strong> How many callers the system can answer at the exact same moment ({brand} supports up
+to three phone calls simultaneously as standard, plus website chats alongside).</p>
+<p><strong>Number porting vs dedicated number.</strong> Moving an existing number between carriers (porting) vs forwarding your current
+number or assigning a new local US/UK number inside your dashboard.</p>
+<p><strong>PSTN, VoIP &amp; SIP.</strong> Traditional carrier phone networks (PSTN) and internet calling protocols (VoIP/SIP) that carry
+voice calls between customers and software.</p>
+<p><strong>Browser voice (WebRTC).</strong> Spoken voice calling directly inside a website chat widget so visitors can talk without
+picking up their phone or installing an app.</p>
+<h2>3. Live call handling &amp; escalation</h2>
+<p><strong>Call whisper (whisper screening).</strong> A short audio briefing played only to you when an urgent call transfers—stating
+who is calling and why—before you press 1 to accept or 2 to return them for a callback message.</p>
+<p><strong>Warm transfer vs cold transfer.</strong> Passing a caller to your team with context and notes (warm) vs transferring blind (cold).</p>
+<p><strong>Emergency triage.</strong> Identifying urgent conditions (active roof leak, burst pipe, electrical spark, zero heating) from
+caller descriptions, delivering short safety instructions and routing to your on-call mobile immediately.</p>
+<p><strong>Qualifying questions &amp; service-area checks.</strong> Confirming town/ZIP/postcode coverage and key project facts before
+offering a limited calendar slot.</p>
+<p><strong>Barge-in / interruption handling.</strong> Allowing a caller to interrupt naturally mid-sentence while the assistant listens
+and pivots instead of talking over them.</p>
+<h2>4. Voice AI &amp; accuracy architecture</h2>
+<p><strong>Speech-to-Text (STT) &amp; Text-to-Speech (TTS).</strong> Real-time transcription turning the caller's voice into text, and
+natural voice synthesis speaking the assistant's reply aloud.</p>
+<p><strong>Endpointing &amp; latency.</strong> Detecting when a caller finishes speaking and responding rapidly enough that the phone
+conversation feels natural rather than stilted.</p>
+<p><strong>Grounding &amp; approved-fact guardrails.</strong> Restricting answers strictly to your verified profile, price book and Answer
+Bank rather than letting a raw language model guess or grant unauthorized discounts.</p>
+<p><strong>Hallucination.</strong> When an ungrounded AI invents a confident but false claim (such as an imaginary discount or wrong service
+radius). Answer-bank grounding eliminates pricing guesswork.</p>
+<p><strong>Unanswered-questions queue.</strong> A dashboard feedback loop showing real customer questions the assistant declined to guess,
+letting you write one permanent answer in seconds.</p>
+<h2>5. Booking, metrics &amp; compliance</h2>
+<p><strong>Speed to lead / first-call resolution.</strong> How quickly an incoming buyer gets a direct answer and a booked slot instead of
+waiting hours for a callback.</p>
+<p><strong>Abandonment rate &amp; missed-call cost.</strong> The share of callers who hang up before speaking to anyone—and the lost job
+margin they take to the next listing on Google.</p>
+<p><strong>AI disclosure &amp; recording notice.</strong> Informing callers transparently that they are speaking with a virtual assistant
+and notifying them before recording starts (key for US state consent rules, UK GDPR and EU AI rules).</p>
+<p><strong>HIPAA / PHI vs general business compliance.</strong> US healthcare patient-privacy regulations requiring specialized signed
+Business Associate Agreements (BAAs); {brand} is not HIPAA compliant and is built for service, trades and general appointment teams.</p>
+<p>Ready to apply this? Read <a href="/blog/ai-receptionist-features">AI receptionist features explained</a> or
+<a href="/blog/best-ai-receptionist-small-business">our 2026 small-business buyer guide</a>.</p>
 """,
         "faq": [
             ("What is the difference between a virtual receptionist and an AI receptionist?",
-             "A virtual receptionist is usually a real person answering remotely. An AI receptionist is software that answers calls and chats, answers questions and books appointments."),
-            ("What is a warm transfer?",
-             "Passing a caller to a person with an introduction, so they don't have to repeat themselves. A cold transfer passes them without one."),
-            ("What is no-answer call forwarding?",
-             "A phone setting that forwards only the calls you don't pick up after a few rings, for example to an AI receptionist."),
-            ("What is an AI hallucination?",
-             "When an AI states something untrue with confidence. Business AI receptionists avoid it by answering only from information the business has approved."),
+             "A virtual receptionist is usually a remote human answering desk billed per call or minute. An AI receptionist is software that answers calls and chats 24/7, quotes approved ranges and books slots directly."),
+            ("What is call whisper screening?",
+             "Call whisper plays a quick spoken summary to you when an urgent call transfers—telling you who is calling and what happened—so you press 1 to connect or 2 to send them back for a callback note."),
+            ("What is conditional call forwarding?",
+             "A setting on your current business phone carrier that forwards calls only when your line is busy, unanswered after several rings, or after hours—keeping your existing phone number."),
+            ("What is AI grounding vs hallucination?",
+             "Hallucination is when AI invents false answers; grounding constrains an assistant to reply strictly from approved business facts, price ranges and Answer Bank entries."),
         ],
     },
     "ai-virtual-assistant-for-small-business": {
@@ -22635,7 +23167,290 @@ start {price_from}, with {intro}% off your first month and no setup fee.</p>
              "Each call message arrives by email with what the call was about, and the full transcript is in your dashboard, so you can see at a glance that it was a supplier or an applicant."),
         ],
     },
-}
+    "ai-receptionist-comparison-2026": {
+        "date": NEW9, "updated": NEW9, "topic": "start",
+        "seo_title": "AI Receptionist Software Comparison (2026): 9 Options Compared | Reyoz",
+        "title": "AI receptionist software comparison (2026): turnkey AI vs hybrid desks vs DIY builders",
+        "description": "Compare 9 AI receptionist and answering models side by side—Smith.ai, Ruby, Moneypenny, Goodcall, Rosie, Phonely, Dialzara, Quo Sona and Reyoz—on billing, website chat, escalation and fit.",
+        "related": ["blog/best-ai-receptionist-small-business", "blog/ai-receptionist-cost",
+                    "compare/ai-receptionist-vs-live-answering-and-smith-ai", "compare/ai-receptionist-vs-diy-voice-agents"],
+        "body": """
+<p class="lead">When you search for an <strong>AI receptionist</strong>, the search results mix three completely different products
+together: human-staffed answering services with AI add-ons, raw developer voice APIs, and finished turnkey AI receptionists.
+Comparing sticker prices without comparing what each category actually builds—and how peak call weeks are billed—causes most
+buying mistakes.</p>
+<h2>Side-by-side comparison of 9 AI receptionist &amp; answering models</h2>
+<p>Always verify current tier limits and promotions on each company's pricing page before subscribing, as SaaS allowances change
+frequently. Below is how the nine best-known options differ structurally:</p>
+<table class="cmp"><thead><tr><th>Provider / approach</th><th>Core category</th><th>How pricing behaves</th><th>Website chat included?</th><th>Human handoff / backup</th><th>Best suited for</th></tr></thead><tbody>
+<tr><td><strong>{brand}</strong></td><td>Turnkey AI receptionist (phone + web)</td><td>Fixed monthly or annual plan ({price_from}); no setup fee</td><td>Yes—shared Answer Bank &amp; browser voice</td><td>Urgent &amp; requested calls transfer to your team with whisper screening</td><td>Roofers, trades, clinics &amp; local businesses wanting approved price guardrails &amp; 10-min setup</td></tr>
+<tr><td><strong>Smith.ai</strong></td><td>Hybrid (AI + North America agents)</td><td>Per-call plans plus overages per extra call</td><td>Sold separately</td><td>Paid in-house live human agent backup on tiers</td><td>Law &amp; professional firms specifically wanting outside human receptionists</td></tr>
+<tr><td><strong>Ruby</strong></td><td>Human virtual receptionist (+ partner ecosystem)</td><td>Tiered monthly minute packs</td><td>Separate chat add-on</td><td>US-based human receptionists answering first</td><td>Higher-margin offices prioritizing live human hospitality on every ring</td></tr>
+<tr><td><strong>Moneypenny</strong></td><td>Hybrid answering + AI line</td><td>Custom / tiered packages</td><td>Live chat products available</td><td>Escalation to your team or Moneypenny operators</td><td>UK/US firms wanting a traditional answering brand with an AI option</td></tr>
+<tr><td><strong>Goodcall</strong></td><td>Self-serve AI phone agent</td><td>Priced per agent + unique customer cap tiers</td><td>Phone-focused</td><td>Configurable routing/transfer rules</td><td>Businesses comparing flat agent fees against unique caller counts</td></tr>
+<tr><td><strong>Rosie</strong></td><td>Small-business AI phone answering</td><td>Monthly minute tiers with features unlocking by plan</td><td>Focused on phone &amp; SMS follow-up</td><td>Tiered transfer rules</td><td>Simple phone message capture on entry budgets</td></tr>
+<tr><td><strong>Dialzara</strong></td><td>Low-tier / SMB AI answering SaaS</td><td>Low base tiers with strict minute allowances</td><td>Varies by tier</td><td>Configured by workflow</td><td>Very light after-hours message volume</td></tr>
+<tr><td><strong>Quo (OpenPhone) Sona</strong></td><td>VoIP phone system add-on</td><td>Per-user VoIP seat pricing plus AI credits/usage</td><td>VoIP phone &amp; SMS app</td><td>Rings team seats inside the VoIP workspace</td><td>Offices already running all team phones on Quo/OpenPhone</td></tr>
+<tr><td><strong>Phonely / DIY builders</strong></td><td>Workflow / developer voice AI</td><td>Free/low starter or metered minutes</td><td>Separate integration required</td><td>Must build webhook/SIP transfers &amp; fallbacks yourself</td><td>Developers or agencies wiring custom API stacks</td></tr></tbody></table>
+<h2>Why website chat + phone sharing one brain changes conversion</h2>
+<p>Many phone-only answering platforms ignore your website entirely, forcing you to bolt on a generic web widget that knows
+nothing about your updated prices or open Google Calendar slots. Running phone calls, in-browser voice calls and website chat
+from a single approved business profile means updating a seasonal rate or holiday closure takes thirty seconds across all channels.</p>
+<h2>The three questions that settle any tie</h2>
+<ol><li><strong>Can it quote my real price ranges without hallucinating discounts?</strong> Test pushing it for a discount or custom
+term before you buy.</li>
+<li><strong>What happens during a busy surge week?</strong> Check whether seasonal spikes double your bill via overage minutes or hit
+single-call concurrency walls.</li>
+<li><strong>Does it book straight into my live calendar or just email "please call them back"?</strong> A confirmed inspection slot
+saves an entire round of phone tag.</li></ol>
+<p>Next step: run the numbers on <a href="/blog/ai-receptionist-roi-calculator-guide">missed-call ROI</a> or walk through
+<a href="/blog/what-is-an-ai-receptionist">how an AI receptionist works call by call</a>.</p>
+""",
+        "faq": [
+            ("How is {brand} different from Smith.ai or Ruby?",
+             "Smith.ai and Ruby center around human or hybrid remote operators typically billed per call or minute pack. {brand} is fixed-monthly-rate AI receptionist software that answers phone calls, browser voice and website chat 24/7 from your approved prices, books into Google Calendar and transfers urgent calls to your team with whisper screening."),
+            ("Why compare turnkey AI receptionists against Phonely or DIY tools?",
+             "DIY builders offer flexibility for engineers writing custom webhooks, but small business owners rarely want to debug speech latency, calendar timezones and discount guardrails themselves."),
+            ("What if a caller wants a real person right away?",
+             "{brand} never traps callers: anyone who asks for a person—or describes an active emergency—can be transferred straight to your mobile with whisper screening or queued for a team callback email."),
+            ("Can I try {brand} with my real website before picking a plan?",
+             "Yes. Paste your website URL, review the generated Answer Bank and price book, and test conversations free in the playground before going live."),
+        ],
+    },
+    "cheapest-vs-best-value-ai-receptionist": {
+        "date": NEW9, "updated": NEW9, "topic": "start",
+        "seo_title": "Cheap vs Affordable AI Receptionist: Hidden Limits & Real Monthly Cost | Reyoz",
+        "title": "Cheap vs affordable AI receptionist: why $15–$29 starter plans often cost more",
+        "description": "Comparing cheap AI receptionists in 2026: see where ultra-low starter tiers cap concurrent calls, charge extra for transfers or chat, lock knowledge bases, or trigger overage spikes.",
+        "related": ["blog/ai-receptionist-cost", "blog/best-ai-receptionist-small-business",
+                    "blog/ai-receptionist-comparison-2026", "blog/questions-to-ask-before-buying-ai-receptionist"],
+        "body": """
+<p class="lead">Searching for the cheapest AI receptionist turns up dozens of $14 to $29 starter plans. On paper, every box looks
+ticked. Once you forward a real business number, though, ultra-low entry tiers frequently hide the exact features you bought
+an AI receptionist for—turning a "bargain" subscription into dropped calls or a $200+ surprise invoice.</p>
+<h2>6 traps hidden inside ultra-cheap AI receptionist plans</h2>
+<ol><li><strong>Minute buckets sized for 10 calls a month:</strong> A 50-to-75 minute starter bucket covers roughly 15 to 25 short
+calls—before telemarketers, wrong numbers and chatty quote inquiries burn through half of it.</li>
+<li><strong>No website scraping or file knowledge base on entry tiers:</strong> Several low-priced tiers limit you to a tiny manual
+text box instead of reading your service pages and price lists automatically, forcing tedious manual maintenance.</li>
+<li><strong>Single-call concurrency bottlenecks:</strong> If your cheap tier only takes one call at a time, caller #2 during a busy
+noon hour still hits voicemail or drops.</li>
+<li><strong>Live transfers and call whisper gated behind Pro tiers:</strong> An answering bot that cannot warm-transfer an active leak
+or angry customer to your phone forces emergency buyers onto competitors.</li>
+<li><strong>Steep overage rates or silent shutoffs:</strong> Some budget apps charge steep per-minute fees past the cap—or stop
+answering entirely until next month's billing cycle!</li>
+<li><strong>Phone only—no website chat or browser voice included:</strong> Buying website chat from a second SaaS vendor wipes out any
+apparent savings immediately.</li></ol>
+<h2>Compare price against recovered job value, not lunch money</h2>
+<table class="cmp"><thead><tr><th>What matters for ROI</th><th>Bare-bones $15–$29 tier</th><th>Production business plan ({brand})</th></tr></thead><tbody>
+<tr><td>Concurrent calls handled</td><td>Often 1 call at a time</td><td>Up to 3 phone calls simultaneously + web chat alongside</td></tr>
+<tr><td>Approved price ranges &amp; area checks</td><td>Basic FAQ prompt; easy to drift or discount</td><td>Dedicated approved business profile, ZIP/postcode rules &amp; discount refusal</td></tr>
+<tr><td>Calendar booking</td><td>Often webhook / add-on or higher plan</td><td>Native Google Calendar 2-way booking + Outlook/Apple busy feeds</td></tr>
+<tr><td>Emergency transfer with whisper</td><td>Often gated behind higher plans</td><td>Built in: spots urgency, whispers summary, press 1 to connect</td></tr>
+<tr><td>Website chat + phone sync</td><td>Separate paid tools</td><td>Shared Answer Bank across web, browser voice and phone</td></tr></tbody></table>
+<h2>How to keep your monthly cost low without sacrificing real callers</h2>
+<ul><li><strong>Use conditional forwarding first:</strong> Forward only missed, busy and after-hours calls so routine calls you answer in
+person don't waste software allowances.</li>
+<li><strong>Start with website chat if your daytime phone is staffed:</strong> {brand}'s Starter plan handles evening and weekend web
+inquiries cleanly before you upgrade to Business for full 24/7 phone coverage ({price_from}, with {intro}% off month one).</li>
+<li><strong>Filter sales pitches automatically:</strong> Choose a system that turns away telemarketers fast instead of transferring or
+charging full multi-minute consultations on cold calls.</li></ul>
+<p>Check the live <a href="/blog/ai-receptionist-cost">AI receptionist pricing &amp; minute breakdown</a> or test {brand} free on your
+own business before spending a dollar.</p>
+""",
+        "faq": [
+            ("Are $14 to $25 AI receptionists good enough for a busy service business?",
+             "They can work for light personal overflow if a basic message note is all you need. For businesses losing real repair or installation bookings, strict minute caps, missing website chat, limited transfers and weak pricing guardrails usually cost far more in lost jobs than they save."),
+            ("How can I keep AI receptionist costs predictable on a small budget?",
+             "Pick a flat monthly plan with clear allowances, test your exact call scenarios free before paying, use conditional forwarding so you still answer easy calls when free, and verify there are no setup fees or lock-in contracts."),
+            ("Does {brand} have setup fees or surprise weekend rates?",
+             "No. {brand} charges fixed monthly or discounted annual rates ({price_from}) with zero setup fees, zero night/weekend surcharges, and a 14-day money-back guarantee."),
+        ],
+    },
+    "ai-receptionist-roi-calculator-guide": {
+        "date": NEW9, "updated": NEW9, "topic": "leads",
+        "seo_title": "AI Receptionist ROI Calculator: How Much Do Missed Calls Cost? | Reyoz",
+        "title": "AI receptionist ROI calculator: how to measure what missed calls cost your business",
+        "description": "Step-by-step ROI worksheet to calculate what unanswered calls and after-hours web visitors cost each month—and how many extra booked jobs an AI receptionist needs to pay for itself.",
+        "related": ["blog/ai-receptionist-cost", "blog/how-much-does-a-missed-call-cost-trades",
+                    "blog/stop-missing-calls-on-the-job", "blog/roofing-missed-call-revenue-worksheet"],
+        "body": """
+<p class="lead">Every service business misses calls while driving, meeting a client or standing on a ladder—yet missed revenue never
+shows up as an invoice expense. Here is a simple four-line ROI formula using your own phone log instead of made-up marketing
+averages.</p>
+<h2>The 4-step missed-call ROI formula</h2>
+<ol><li><strong>Weekly unanswered inquiries (M):</strong> Check the last 7 days of missed incoming calls from unfamiliar local numbers
+(plus late-night web visitors who leave your site without calling).</li>
+<li><strong>Conservative booking rate (B):</strong> Ask yourself honestly—if someone answered on the first ring with your prices and
+booked an open calendar slot, what fraction would book? Use a conservative 20% to 30% (1 in 5 to 1 in 3).</li>
+<li><strong>Average gross profit per won job (P):</strong> Multiply typical ticket value by close rate if quoting first, or use gross
+profit directly on standard callouts.</li>
+<li><strong>Monthly recovered revenue = M × 4.33 × B × P.</strong> Compare that figure against a fixed monthly plan ({price_from}).</li></ol>
+<h2>Worked ROI examples (conservative numbers)</h2>
+<table class="cmp"><thead><tr><th>Business profile</th><th>Missed calls / week</th><th>Booked if answered (B)</th><th>Net value per job (P)</th><th>Monthly leak avoided</th></tr></thead><tbody>
+<tr><td><strong>Solo handyman / salon / local repair</strong></td><td>4 calls/wk</td><td>25% (~4 jobs/mo)</td><td>$220 avg job</td><td>~$880 / month</td></tr>
+<tr><td><strong>Plumbing, HVAC or electrical crew</strong></td><td>6 calls/wk</td><td>25% (~6.5 jobs/mo)</td><td>$480 avg job</td><td>~$3,120 / month</td></tr>
+<tr><td><strong>Roofing or major home remodeling</strong></td><td>5 calls/wk</td><td>20% (~4 inspections/mo, 1 closed job)</td><td>$2,500+ margin on closed job</td><td>~$2,500+ / month</td></tr></tbody></table>
+<h2>Three hidden gains the basic phone formula still misses</h2>
+<ul><li><strong>Wasted ad spend saved:</strong> Paying Google Ads or Local Services Ads $40–$120 per phone lead and sending those clicks
+to voicemail burns budget without results. Answering on ring one protects ad ROI immediately.</li>
+<li><strong>Owner hours reclaimed from evening callbacks:</strong> Instead of dialing five cold voicemails at 7pm after dinner, you open
+an inbox with structured leads, caller addresses and inspections already sitting on Google Calendar.</li>
+<li><strong>Emergency capture rate:</strong> Callers with an active ceiling leak or burst pipe dial down search results until someone
+picks up live. Whoever answers first with safety advice and an on-call transfer wins the job.</li></ul>
+<h2>How to test your real numbers risk-free</h2>
+<p>Don't guess on spreadsheets forever: audit one week of recent missed calls, test {brand} free in the playground using your own
+website, then run one month on live conditional call forwarding (with {intro}% off month one and a 14-day money-back guarantee) to
+measure actual booked inspections against subscription cost.</p>
+""",
+        "faq": [
+            ("How many extra bookings does an AI receptionist need to pay for itself?",
+             "On flat monthly plans ({price_from}), recovering even a single small repair callout or one modest inspection per month usually pays for the subscription several times over."),
+            ("Do website visitors who never call count in missed-call ROI?",
+             "Yes—especially after hours when homeowners compare three websites in bed. Adding a chat & voice assistant reading your real prices and calendar converts silent browsers into booked leads."),
+            ("What if half my calls are spam or wrong numbers?",
+             "Exclude obvious spam when estimating your ROI, and choose an AI receptionist like {brand} that detects telemarketers cleanly rather than transferring junk to your mobile."),
+        ],
+    },
+    "ai-powered-receptionist-guide": {
+        "date": NEW9, "updated": NEW9, "topic": "start",
+        "seo_title": "AI-Powered Receptionist: How It Works & Setup Guide (2026) | Reyoz",
+        "title": "AI-powered receptionist: what it does on every call and how small teams set it up",
+        "description": "How an AI-powered receptionist (AI phone receptionist) answers business calls, qualifies callers by ZIP code, quotes approved price ranges, books calendars and hands off emergencies.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/best-ai-receptionist-small-business",
+                    "blog/ai-receptionist-features", "blog/keep-your-business-number-ai-receptionist"],
+        "body": """
+<p class="lead">An <strong>AI-powered receptionist</strong> combines natural spoken conversation with strict business guardrails so
+customers feel helped right away while owners stay in full control of pricing, service boundaries and urgent handoffs. Whether you
+run one van or a busy front office, here is how an AI phone receptionist operates from the moment the phone rings to the finished
+lead email.</p>
+<h2>The 5 stages inside one AI-powered receptionist call</h2>
+<ol><li><strong>First-ring greeting &amp; disclosure:</strong> Answers in your business name with the voice, persona name and tone you
+selected, plays a short recording notice and transparently identifies as your virtual assistant when asked.</li>
+<li><strong>Intent &amp; location qualification:</strong> Listens naturally—even if the caller rambles or interrupts—identifies what
+work they need, checks town/ZIP/postcode coverage against your approved service map and asks your custom questions.</li>
+<li><strong>Approved price-range &amp; policy replies:</strong> Quotes strictly from guide prices you entered (stating clearly when a
+final price requires a site visit) and refuses off-book discounts.</li>
+<li><strong>Calendar booking or emergency whisper transfer:</strong> Offers genuine free slots from your connected Google Calendar (or
+recognizes an urgent crisis such as an active leak, burst pipe or zero heating and forwards straight to your on-call cell with call
+whisper).</li>
+<li><strong>Structured email summary + dashboard log:</strong> Emails your team the moment the call ends with caller details, urgency
+level and booking status, while storing the complete transcript and audio recording in your dashboard.</li></ol>
+<h2>How AI-powered phone answering beats static scripts</h2>
+<ul><li><strong>Simultaneous storm &amp; rush capacity:</strong> {brand} takes up to three calls simultaneously as standard alongside
+live website chats—eliminating busy signals when storms or peak ads hit.</li>
+<li><strong>Browser voice + web chat included:</strong> Visitors reading your pricing page on desktop or mobile can type or speak live
+in the browser widget using the exact same approved answers.</li>
+<li><strong>Continuous learning without coding:</strong> Any question outside your approved knowledge bank triggers an honest team
+callback capture and pops onto your dashboard queue so you add the answer once permanently.</li></ul>
+<h2>Setup time: what owning an AI-powered receptionist actually takes</h2>
+<p>Most {brand} accounts go from signup to live test calls in about ten minutes: paste your website URL, review the drafted Answer
+Bank and price book, connect Google Calendar (plus Outlook or Apple calendar busy feeds), drop one script tag onto your site and set
+conditional forwarding on your business phone. Ready for details? See
+<a href="/blog/ai-receptionist-software-for-small-business">our small-business rollout guide</a> or
+<a href="/blog/ai-receptionist-cost">compare plans ({price_from})</a>.</p>
+""",
+        "faq": [
+            ("Is an AI-powered receptionist the same as an AI phone receptionist?",
+             "Yes—both terms refer to automated voice and chat software that answers incoming customer inquiries 24/7, shares approved business details, books calendar slots and routes urgent calls to your team."),
+            ("Can callers tell it is AI, and is that a problem?",
+             "{brand} uses natural voices and concise answers while staying honest that it is a virtual assistant. Callers appreciate getting fast pricing ranges, area checks and a booked slot over reaching voicemail."),
+            ("How do I stop it from booking jobs outside my service area?",
+             "Enter your towns, ZIP codes, postcodes or radius in the dashboard profile. Every caller's location is checked before calendar availability is offered."),
+        ],
+    },
+    "ai-receptionist-software-for-small-business": {
+        "date": NEW9, "updated": NEW9, "topic": "start",
+        "seo_title": "AI Receptionist Software: Buyer & 10-Minute Rollout Guide | Reyoz",
+        "title": "AI receptionist software for small business: architecture, privacy and 10-minute rollout",
+        "description": "Evaluating and deploying AI receptionist software in US and UK small businesses: US/UK phone numbers, GDPR & state recording consent, Google Calendar booking, team security and launch steps.",
+        "related": ["blog/what-is-an-ai-receptionist", "blog/best-ai-receptionist-small-business",
+                    "blog/uk-ai-call-recording-gdpr-small-business", "blog/us-call-recording-consent-ai-receptionist"],
+        "body": """
+<p class="lead">Small business owners evaluating <strong>AI receptionist software</strong> usually want proof of two things before
+switching anything on their live phone line: <em>Will it protect our reputation on accuracy and privacy?</em> and <em>How quickly
+can my team actually roll it out?</em> Here is the technical and operational checklist that matters before launch.</p>
+<h2>Core software architecture to expect in 2026</h2>
+<ul><li><strong>Verified source-of-truth layer:</strong> Reliable receptionist software separates conversational fluency from facts. On
+{brand}, services, guide prices, hours, exclusions and custom Q&amp;As live in an owner-approved database so the AI never guesses
+rates or terms.</li>
+<li><strong>Single-brain phone + browser voice + chat:</strong> Customers contact local businesses across phones, mobile browsers and
+desktop chat windows. Running all three through one Answer Bank stops contradictory quotes.</li>
+<li><strong>Two-way calendar sync + busy-time protection:</strong> Connect Google Calendar to book real slots directly, and optionally
+add Outlook or Apple calendar busy feeds alongside notice buffers and vacation blocks.</li>
+<li><strong>Dedicated AI execution &amp; access security:</strong> Ensure customer call logs aren't exported to train public third-party
+models, and verify team logins enforce strong passwords, brute-force lockouts and TOTP 2FA.</li></ul>
+<h2>Compliance &amp; customer trust basics (US &amp; UK)</h2>
+<ul><li><strong>Recording announcements:</strong> One-party and two-party US states as well as UK GDPR transparency norms expect
+clear call-recording disclosure. Ensure your receptionist plays a concise notice automatically at call start.</li>
+<li><strong>Honest AI identity:</strong> EU AI disclosure norms and customer trust both favor an assistant that openly states it is your
+virtual assistant and routes anyone preferring a human straight to your team or callback inbox.</li>
+<li><strong>Know regulated boundaries:</strong> Avoid routing regulated US patient medical records (PHI) unless you hold a signed
+HIPAA BAA ({brand} is designed for home services, trades and general appointment businesses, not HIPAA medical files).</li></ul>
+<h2>Your 10-minute small-business rollout checklist</h2>
+<ol><li><strong>Minute 1–3:</strong> Sign up free, choose US ($) or UK (£) region and paste your website URL so {brand} drafts your
+profile and Q&amp;As (or type them directly if you don't have a site yet).</li>
+<li><strong>Minute 4–6:</strong> Approve or edit guide prices, exclusions, qualifying questions and emergency transfer keywords.</li>
+<li><strong>Minute 7–8:</strong> Connect Google Calendar, set inspection/visit lengths and run three tough test queries in the playground.</li>
+<li><strong>Minute 9–10:</strong> Add the single script tag to your website (or send it to your web person) and forward missed/after-hours
+calls to your assigned assistant number.</li></ol>
+<p>Continue with <a href="/blog/keep-your-business-number-ai-receptionist">how to connect your existing phone number</a> or inspect
+live plans on <a href="/blog/ai-receptionist-cost">AI receptionist pricing</a>.</p>
+""",
+        "faq": [
+            ("Do I need a developer or IT consultant to deploy AI receptionist software?",
+             "No. {brand} imports your website into a plain-English profile automatically, and installing website chat is a single copy-paste script tag on WordPress, Wix, Squarespace, Shopify or custom HTML."),
+            ("Does AI receptionist software work in both the US and the UK?",
+             "Yes. {brand} supports US ($ pricing, US phone numbers) and UK (£ pricing, UK phone numbers) in English, with clear call-recording notices and data privacy controls."),
+            ("Can team members share one dashboard safely?",
+             "Yes. {brand} supports Owner, Manager and Rep roles, TOTP two-factor authentication (2FA), breached-password checks and login lockouts."),
+        ],
+    },
+    "keep-your-business-number-ai-receptionist": {
+        "date": NEW9, "updated": NEW9, "topic": "leads",
+        "seo_title": "Keep Your Existing Business Number with an AI Receptionist | Reyoz",
+        "title": "How to connect your existing business phone number to an AI receptionist",
+        "description": "Step-by-step guide to forwarding missed, busy and after-hours calls from your mobile, landline, Google Voice or VoIP line to an AI receptionist without changing your published number.",
+        "related": ["blog/forward-calls-to-ai-receptionist", "blog/what-is-an-ai-receptionist",
+                    "blog/ai-receptionist-call-forwarding-rules", "blog/ai-receptionist-features"],
+        "body": """
+<p class="lead">You never have to repaint trucks, reprint yard signs or edit your Google Business Profile to use an AI receptionist.
+Almost every business connects an AI phone receptionist in under three minutes using conditional call forwarding—keeping full control
+over when the AI picks up versus when your own phone rings.</p>
+<h2>Three ways to connect a phone number</h2>
+<ol><li><strong>Conditional forwarding on unanswered or busy calls (most popular):</strong> Your phone rings first for 3–4 rings. If you
+pick up, you speak to the customer as normal. Only when you are busy, on another call or don't answer does the carrier pass the call
+to your {brand} assistant number instead of voicemail.</li>
+<li><strong>Scheduled or manual after-hours forwarding:</strong> Answer calls yourself during office hours, then toggle forwarding
+on evenings, weekends or vacation weeks.</li>
+<li><strong>Dedicated local number for ads or main intake:</strong> Assign a dedicated US or UK number directly inside {brand} for
+paid Google Ads, Local Services Ads or standalone intake lines.</li></ol>
+<h2>How call whisper protects your personal mobile on transfers</h2>
+<p>When a caller needs a human urgently—such as an active roof leak or a customer explicitly requesting the owner—{brand} dials your
+transfer mobile with <strong>call whisper</strong> enabled. Only you hear the quick spoken summary (caller name and issue) before
+pressing <strong>1</strong> to join the call or <strong>2</strong> to send the caller smoothly back to the assistant for a detailed
+callback note. No blind spam interruptions.</p>
+<h2>Works across mobile carriers, Google Voice, landlines and VoIP</h2>
+<p>Every major US and UK carrier supports conditional call forwarding via phone settings or carrier star codes (checking busy,
+no-answer and unreachable separately from unconditional all-call forwarding), and VoIP providers such as Google Voice or desk-phone
+apps let you route ring-no-answer destinations straight to your {brand} number. See specific ring-time tips in
+<a href="/blog/forward-calls-to-ai-receptionist">how to forward business calls to an AI receptionist</a> and
+<a href="/blog/ai-receptionist-call-forwarding-rules">recommended call-forwarding rules</a>.</p>
+<h2>Disable old carrier voicemail first</h2>
+<p>One crucial detail during setup: make sure your wireless carrier's built-in voicemail does not grab the call at 4 rings while
+conditional forwarding waits for 5 rings. Set conditional forwarding timeout shorter than voicemail, then place a quick test call
+from a second phone to confirm the call reaches {brand} cleanly on the first try.</p>
+""",
+        "faq": [
+            ("Do I have to port or give up my current phone number to use {brand}?",
+             "No. You can keep your existing business mobile, landline or VoIP number and use conditional call forwarding so only busy, missed or after-hours calls reach {brand}."),
+            ("What happens when I am busy on one call and a second customer rings?",
+             "With busy-line forwarding turned on, the second caller passes cleanly to {brand} instead of hearing a busy tone or voicemail. {brand} can handle up to three phone calls at once as standard."),
+            ("Will I know why someone is being transferred before picking up?",
+             "Yes. Call whisper briefs you on who is calling and why, letting you press 1 to connect or 2 to have the assistant take a callback note."),
+        ],
+    },
+})
 
 
 def post_faqs(p):
@@ -22644,7 +23459,10 @@ def post_faqs(p):
 
 
 # the order on /blog within each topic heading (TOPICS); the 404 page suggests the first three
-POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-receptionist-small-business",
+POST_ORDER = ["what-is-an-ai-receptionist", "best-ai-receptionist-small-business", "ai-receptionist-cost",
+              "ai-receptionist-comparison-2026", "cheapest-vs-best-value-ai-receptionist",
+              "ai-powered-receptionist-guide", "ai-receptionist-software-for-small-business",
+              "ai-receptionist-roi-calculator-guide", "keep-your-business-number-ai-receptionist",
               "ai-receptionist-pros-and-cons", "questions-to-ask-before-buying-ai-receptionist", "set-up-ai-receptionist-checklist",
               "will-callers-know-its-ai", "forward-calls-to-ai-receptionist",
               "ai-receptionist-emergencies-angry-callers", "uk-ai-call-recording-gdpr-small-business", "us-call-recording-consent-ai-receptionist",
@@ -22685,6 +23503,30 @@ POST_ORDER = ["what-is-an-ai-receptionist", "ai-receptionist-cost", "best-ai-rec
               "dental-cancellations-no-shows", "dental-membership-plan-questions",
               "salon-questions-before-booking", "salon-answer-phone-while-with-client", "salon-late-night-bookings-no-shows",
               "salon-cancellation-policy-wording", "barbershop-phone-calls-walk-ins"]
+# Additive launch posts. Existing post order and content remain unchanged.
+POST_ORDER += [
+    "ai-receptionist-roofing-companies-guide",
+    "ai-receptionist-roofing-call-flow",
+    "ai-receptionist-roofing-after-hours-leads",
+    "ai-receptionist-roofing-company-buyers-guide",
+]
+POST_ORDER += [
+    "ai-receptionist-roofing-call-answering",
+    "ai-receptionist-roofing-storm-damage",
+    "ai-receptionist-roof-inspection-booking",
+    "ai-receptionist-roofing-price-questions",
+    "ai-receptionist-roofing-service-area-checks",
+    "ai-receptionist-roofing-lead-qualification",
+    "ai-receptionist-roofing-website-chat",
+    "ai-receptionist-roofing-missed-calls",
+    "ai-receptionist-roofing-estimate-follow-up",
+    "ai-receptionist-roofing-emergency-transfer",
+    "ai-receptionist-roofing-warranty-questions",
+    "ai-receptionist-roofing-insurance-calls",
+    "ai-receptionist-roofing-reviews-referrals",
+    "ai-receptionist-roof-replacement-calls",
+    "ai-receptionist-roofing-small-team",
+]
 TOPICS = [("roofing", "For roofing companies"), ("start", "AI receptionists explained"), ("leads", "Never miss an inquiry"),
           ("trades", "For plumbers, HVAC and electricians"), ("homeservices", "For other home service businesses"), ("appointments", "For dental practices and salons")]
 

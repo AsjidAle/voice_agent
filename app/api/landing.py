@@ -1830,9 +1830,9 @@ def organization_ld():
 def _render_home(currency, snap):
     brand, app, site = config.BRAND_NAME, config.PUBLIC_URL.rstrip("/"), config.BRAND_URL
     plans, labels = _plans(currency)
-    title = f"{brand} · AI receptionist & 24/7 answering service for roofers"
-    desc = (f"{brand} is an AI receptionist for roofing companies and home service businesses: it answers your calls and "
-            "website chats 24/7, quotes your prices, books inspections and puts leaks through to you. 30% off your first month.")
+    title = f"{brand} · AI Receptionist & 24/7 Answering Service for Roofers & Trades"
+    desc = (f"{brand} is an AI receptionist for roofing companies and local service businesses: it answers calls and "
+            "website chats 24/7, quotes approved prices, books into Google Calendar and puts emergencies through to you. 30% off your first month.")
     offers = [{"@type": "Offer", "name": p["name"], "price": f'{p["price"]["month"] / 100:.2f}',
                "priceCurrency": p["currency"].upper(), "category": "subscription"}
               for p in plans if not p["contact_sales"] and p["price"].get("month")]
@@ -1938,9 +1938,9 @@ def _render_home(currency, snap):
 <main id="main">
 <section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">
   <div>
-    <p class="kicker">The AI receptionist for roofing companies</p>
-    <h1>You're with a customer. <span>We'll answer the phone.</span></h1>
-    <p class="lede">{e(brand)} is an AI receptionist that picks up your calls and website chats while you're on a roof or with a customer, so you never miss a job. It quotes from your own prices, books appointments into your calendar and gets emergencies to you right away.</p>
+    <p class="kicker">24/7 AI receptionist · Built for roofing companies &amp; local trades</p>
+    <h1>Your <span>AI receptionist</span> that answers every call and books the job.</h1>
+    <p class="lede">{e(brand)} is an AI phone &amp; website receptionist that picks up while you're on a roof or with a customer, so you never lose a lead. It quotes strictly from your prices, books into Google Calendar and puts emergencies right through to you.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {_icon('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{_icon('check', 17)}30% off your first month</li><li>{_icon('check', 17)}Live in about 10 minutes</li>
       <li>{_icon('check', 17)}Cancel any time</li></ul>
@@ -2246,6 +2246,7 @@ def _render_home(currency, snap):
       <span>© {date.today().year} {e(config.LEGAL_ENTITY)}. All rights reserved.</span><span>{e(brand)} is operated by {e(config.LEGAL_OPERATOR)}.</span></div>
     <nav aria-label="Footer"><a href="/about">About</a><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a>{'<a href="#pricing">Pricing</a>' if plans else ''}<a href="/careers">Careers</a><a href="mailto:{e(config.SUPPORT_EMAIL)}">Contact</a></nav>
   </div>
+  <div class="wrap legal"><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a><a href="/blog/best-ai-receptionist-small-business">Best AI receptionist (2026)</a><a href="/blog/ai-receptionist-cost">AI receptionist cost</a><a href="/blog/ai-receptionist-comparison-2026">Compare AI receptionists</a><a href="/compare/ai-receptionist-vs-live-answering-and-smith-ai">AI vs hybrid desks</a><a href="/blog/ai-receptionist-roi-calculator-guide">Missed-call ROI</a><a href="/blog/ai-receptionist-features">Features</a><a href="/blog/ai-receptionist-glossary">Glossary</a></div>
   <div class="wrap legal">{"".join(f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(seo_content.INDUSTRIES[s]["name"].lower())}</a>' for s in seo_content.INDUSTRY_ORDER)}<a href="/llms.txt">llms.txt</a></div>
   <div class="wrap legal"><a href="/legal/terms">Terms of Service</a><a href="/legal/privacy">Privacy Policy</a><a href="/legal/cookies">Cookie Policy</a>
     <a href="/legal/data-deletion">Data Deletion</a><a href="/legal/cancellation-refunds">Cancellation</a><a href="/legal/refunds">Refund Policy</a><a href="/legal/acceptable-use">Acceptable Use</a></div>
