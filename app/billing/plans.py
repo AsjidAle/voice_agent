@@ -28,14 +28,8 @@ LIMIT_LABELS = {"messages_per_month": "Messages a month", "call_minutes_per_mont
 # Suggested number of Google calendars per plan; added to plans that don't have the limit yet (_migrate_calendars)
 CALENDARS_DEFAULT = {"starter": 1, "pro": 2, "business": 5, "enterprise": 20}
 
-TRIAL_PLAN = "pro"      # the plan suggested to a new business (no free trial any more: see INTRO_OFFER)
+TRIAL_PLAN = "pro"      # the plan suggested to a new business (no free trial; businesses set up and test for free)
 TRIAL_DAYS = 14         # only for coupons of kind trial_days and businesses that started a trial before
-
-# New businesses don't get a free trial: they set up and test for free, pay to go live, and their first
-# monthly payment is 30% off. Applied automatically at checkout (monthly plans, never paid before) unless a
-# coupon or referral discount is used instead. An ephemeral coupon: nothing to create at the provider first.
-INTRO_OFFER = {"code": "FIRSTMONTH30", "kind": "percent", "value": 30, "duration": "once", "ephemeral": True,
-               "description": "30% off your first month"}
 
 # Used when there's no paid plan (trial over, cancelled): the chat keeps working, nothing else.
 # Prices are in US dollars by default; a plan can also have prices in other currencies (prices: {"gbp": {...}}),

@@ -67,8 +67,6 @@ responsible for who they invite and what they allow them to do.</li>
 <ul>
 <li><strong>Before you pay.</strong> You can set up your assistant and test it in your dashboard without paying. It answers on
 your own website, and by phone, once you choose a paid plan.</li>
-<li><strong>First-month discount.</strong> Your first monthly payment is 30% off, once per business. It doesn't apply to yearly
-plans, and it isn't combined with other discount or referral codes (the code you use replaces it).</li>
 <li><strong>Plans.</strong> Each plan includes the features and monthly limits shown on the Plan &amp; billing page at the
 time you subscribe. Enterprise plans are agreed in writing.</li>
 <li><strong>Billing.</strong> Paid plans are billed in advance, monthly or yearly, and renew automatically until cancelled.
@@ -336,8 +334,7 @@ own retention rules. When an account closes we release its phone number and dele
     },
     "cancellation-refunds": {
         "title": "Cancellation Policy",
-        "description": "Cancel or pause your {brand} plan any time from the dashboard: when your card is first charged, the "
-                       "first-month discount, and what happens when you cancel.",
+        "description": "Cancel or pause your {brand} plan any time from the dashboard: when your card is first charged and what happens when you cancel.",
         "body": """
 <p class="lead">No contracts and no cancellation fees. You can cancel whenever you like from your dashboard.</p>
 
@@ -345,7 +342,6 @@ own retention rules. When an account closes we release its phone number and dele
 <ul>
 <li>Setting up and testing your assistant in the dashboard is free. Nothing is charged until you choose a plan.</li>
 <li>When you choose a plan, your card is charged for the first month or year straight away, and your assistant goes live.</li>
-<li>Your first monthly payment is 30% off (once per business, not on yearly plans, and not combined with other codes).</li>
 <li>Businesses that started a free trial before we stopped offering them keep it until it ends.</li>
 </ul>
 
@@ -389,7 +385,7 @@ payment and we'll refund it in full, no questions asked.</p>
 <ul>
 <li>You can ask for a <strong>full refund within 14 days of any payment</strong>: your first payment, a monthly or yearly renewal,
 or the extra charge when you move up to a higher plan.</li>
-<li>It applies to monthly and yearly plans alike, including the discounted first month.</li>
+<li>It applies to monthly and yearly plans alike.</li>
 <li>You don't need to give a reason, and there's no fee.</li>
 <li>The 14 days are counted from the date on your receipt.</li>
 </ul>
@@ -805,7 +801,7 @@ def llms_full_txt():
 APP_PAGES = {   # path -> (title, description, indexable)
     "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", False),
     "/signup": ("Get started", "Create your {brand} account and set up an AI receptionist for your business. "
-                "Test it free, then go live with 30% off your first month.", True),
+                "Test it free, then choose a plan to go live.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
     "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),
 }

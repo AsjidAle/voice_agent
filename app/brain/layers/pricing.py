@@ -254,10 +254,6 @@ class PricingLayer:
         parts = [f"{p['name']} is {price(p)}" + (f" ({p['tagline'][:1].lower() + p['tagline'][1:]})" if p.get("tagline") else "")
                  for p in show]
         text = pack.join_list(parts) + "."
-        if not yearly and len(asked) <= 1:
-            offer = billing_plans.INTRO_OFFER
-            if offer.get("kind") == "percent" and offer.get("value"):
-                text += f" Your first month is {offer['value']}% off."
         return self.fact_reply(text, ["plans"])
 
     def price_job(self, line):

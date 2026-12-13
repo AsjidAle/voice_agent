@@ -6,7 +6,7 @@ invented statistics or customer quotes. `{brand}` is filled in with config.BRAND
 
 Product facts in the articles match what the site's own assistant says (app/own_site.py: channels, languages,
 calendars, data, HIPAA, what it can't do). Prices are never typed in: an article writes {plans_table} (every plan, in
-dollars and pounds) or {price_from} ("from $99 a month ...") and {intro} (the first-month discount), filled from the
+dollars and pounds) or {price_from} ("from $99 a month ...") filled from the
 live plans when the page is shown. A post's `topic` puts it under a heading on /blog; `related` (and an industry's
 `guides`) are 'blog/<slug>', 'compare/<slug>' or 'industry/<slug>' links shown as cards.
 """
@@ -87,7 +87,7 @@ INDUSTRIES = {
 <h2>What the roofing answering service costs</h2>
 {plans_table}
 <p>Phone answering is on the Business plan: you keep your number and forward the calls you want covered to your assistant's
-number. There's no setup fee and no contract, and your first month is {intro}% off. See
+number. There's no setup fee and no contract. See
 <a href="/blog/roofing-answering-service-cost">how roofing answering services are priced</a>.</p>
 """,
         "faq": [("How is {brand} different from a traditional roofing answering service?", "Generic call centers charge per minute, put storm callers on hold and just say someone will call back. {brand} is an AI roofing answering service built around your own price ranges, service-area ZIP codes, Google Calendar inspection slots and active-leak transfers for a fixed monthly plan."),
@@ -107,8 +107,8 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                  "ones you miss, when you're busy or after hours."),
                 ("Does it work with my roofing CRM?", "Not directly yet. Leads reach you by email and in your dashboard, where you can "
                  "export them as a CSV file; bookings sync with Google Calendar."),
-                ("How much does it cost for a roofing company?", "A fixed monthly price, {price_from}, with {intro}% off your first "
-                 "month, no setup fee and no contract. You can set it up and test it free before you pay."),
+                ("How much does it cost for a roofing company?", "A fixed monthly price, {price_from}, with "
+                 "no setup fee and no contract. You can set it up and test it free before you pay."),
                 ("Does it speak Spanish?", "Not yet. {brand} answers in English only, on calls and in chat.")],
     },
     "plumbers": {
@@ -147,7 +147,7 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                 ("Do I have to change my business phone number?", "No. Keep your existing number and forward calls you miss, after-hours calls, or busy-line calls straight to {brand}."),
                 ("Does it work on my website and my phone line?", "Yes. It answers your website chat, can speak with callers in "
                  "the browser, and with a phone number connected it answers real calls."),
-                ("How much does an AI receptionist for plumbers cost?", "Plans start {price_from} with {intro}% off your first month, no setup fees and no lock-in contract."),
+                ("How much does an AI receptionist for plumbers cost?", "Plans start {price_from}, with no setup fees and no lock-in contract."),
                 ("How long does it take to set up?", "About ten minutes. It reads your website to learn your services and prices, "
                  "then you check its answers before it goes live.")],
     },
@@ -186,7 +186,7 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                 ("Do I have to change my business phone number?", "No. Forward unanswered, busy or after-hours calls from your existing line to {brand} so you pick up when you're free and never bleed calls on a job."),
                 ("Can my team see every inquiry?", "Yes. Every chat, call and lead is in your dashboard, and you get an email for each "
                  "new lead."),
-                ("How much does an AI receptionist for electricians cost?", "Plans start {price_from} with {intro}% off your first month, no per-minute surprise fees and no contract."),
+                ("How much does an AI receptionist for electricians cost?", "Plans start {price_from}, no per-minute surprise fees and no contract."),
                 ("What if it doesn't know an answer?", "It says it will check with the team, takes the customer's details and adds "
                  "the question to your list so you can teach it the answer once.")],
     },
@@ -287,7 +287,7 @@ number. There's no setup fee and no contract, and your first month is {intro}% o
                 ("Can it replace a salon answering service or front desk?", "If you're a solo stylist or small salon without a full-time receptionist, {brand} answers calls while you're with clients and takes bookings 24/7. Larger salons use it to cover evening inquiries and busy periods."),
                 ("Does it work with Instagram?", "It runs on your website. Put your website link in your Instagram bio and it "
                  "answers people who click through."),
-                ("How much does an AI receptionist for salons cost?", "Plans start {price_from} with {intro}% off your first month, no setup fees and no contract."),
+                ("How much does an AI receptionist for salons cost?", "Plans start {price_from}, with no setup fees and no contract."),
                 ("Can I set my own tone?", "Yes. Choose friendly, professional or formal, and give the assistant its own name.")],
     },
 }
@@ -898,7 +898,7 @@ often a caller books and what a typical job is worth. We walk through that sum i
             ("Does an AI receptionist work outside of office hours?",
              "Yes—24 hours a day, 7 days a week, including holidays, nights and weekends, with no extra charge for after-hours calls."),
             ("How much do AI receptionists cost?",
-             "{brand} starts {price_from}, with {intro}% off your first month, no setup fees and no long-term contract."),
+             "{brand} starts {price_from}, with no setup fees and no long-term contract."),
         ],
     },
     "ai-receptionist-cost": {
@@ -921,7 +921,7 @@ usual model for AI receptionists, including ours.</li></ul>
 <h2>What {brand} costs</h2>
 {plans_table}
 <p>There's no setup fee and no contract. You can set up your assistant and test it on your own business free, and only pay when
-you put it live. Your first month is {intro}% off on a monthly plan, every payment has a 14-day money-back guarantee, and you can
+you put it live. every payment has a 14-day money-back guarantee, and you can
 cancel or pause from your dashboard at any time. Yearly plans cost less than paying monthly.</p>
 <h2>Fees to check with any provider</h2>
 <ul><li>Setup or onboarding fees.</li><li>A charge for the phone number.</li>
@@ -947,7 +947,7 @@ setup and testing are free, so you can see exactly how it answers your customers
 """,
         "faq": [
             ("How much does {brand} cost per month?",
-             "{brand} plans start {price_from}, with {intro}% off your first month on monthly billing and lower annual rates. Every paid plan has a 14-day money-back guarantee."),
+             "{brand} plans start {price_from} on monthly billing and lower annual rates. Every paid plan has a 14-day money-back guarantee."),
             ("Is there a setup fee or long-term contract?",
              "No setup fee and no lock-in contract. You can build and test your assistant free before picking a plan, and cancel or pause any time from your dashboard."),
             ("Does website chat cost extra on top of the AI phone receptionist?",
@@ -3820,7 +3820,7 @@ such as {brand}.</p>
 <tr><td><strong>Roof inspection booking</strong></td><td>No</td><td>Usually takes a callback note</td><td>Books open slots into Google Calendar</td></tr>
 <tr><td><strong>Midnight ceiling leak</strong></td><td>Waits until morning</td><td>Reads a flat script, takes a ticket</td><td>Gives safety advice and forwards to on-call with whisper</td></tr>
 <tr><td><strong>Cold callers &amp; SEO spam</strong></td><td>Fills your inbox</td><td>You still pay per-minute</td><td>Taken as a message, not put through to you</td></tr>
-<tr><td><strong>Monthly cost</strong></td><td>"Free" (costs lost jobs)</td><td>Base fee plus per-minute overages</td><td>Fixed plan ({price_from}, {intro}% off first month)</td></tr>
+<tr><td><strong>Monthly cost</strong></td><td>"Free" (costs lost jobs)</td><td>Base fee plus per-minute overages</td><td>Fixed plan ({price_from})</td></tr>
 </tbody>
 </table>
 <h2>Where call centers lose roofing jobs</h2>
@@ -5466,7 +5466,7 @@ into your calendar and puts active leaks and storm damage straight through to yo
             ]),
             ("Cost, trial and contract", [
                 ("How much does an AI receptionist for roofers cost?",
-                 "{brand} plans are a fixed monthly price, {price_from}, with lower prices for yearly billing and {intro}% off your first month. Phone answering is on the Business plan."),
+                 "{brand} plans are a fixed monthly price, {price_from}, with lower prices for yearly billing. Phone answering is on the Business plan."),
                 ("Is {brand} cheaper than hiring a receptionist for my roofing company?",
                  "For most small roofing companies, yes. A receptionist costs a salary plus payroll taxes and only covers office hours; {brand} is a fixed monthly price and answers 24/7. Some companies use both: a person in the office, and {brand} for busy times and after hours."),
                 ("Can I try {brand} before paying?",
@@ -5586,7 +5586,7 @@ answering every call.</p>
 <h2>What it costs to stop the leak</h2>
 <p>Compare your number with the options: a receptionist's salary, an answering service's per-minute bill, or an AI receptionist.
 {brand} costs {price_from}, answers every call and website chat 24/7, books inspections and puts leaks through to you. You can set it
-up and test it free, and the first month is {intro}% off.</p>
+up and test it free.</p>
 <h2>Then measure it</h2>
 <p>After a month, check your dashboard: calls answered, leads captured and inspections booked. Compare them with the month before.</p>
 """,
@@ -6214,7 +6214,7 @@ Your call log and calendar are enough. Without a baseline, you won't know what c
 <p>If the extra signed jobs, or even one, cover the monthly price several times, keep it and widen it. If they don't, look at why:
 calls not forwarded, answers that need work, or a calendar that isn't connected. Fix those before deciding.</p>
 <h2>With {brand}</h2>
-<p>{brand} is free to set up and test, and you only pay when you put it live, with {intro}% off the first month and a 14-day
+<p>{brand} is free to set up and test, and you only pay when you put it live, with a 14-day
 money-back guarantee on every payment. Your dashboard shows conversations, leads captured and calls answered for any dates, and you
 can pause or cancel at any time. That's what makes a fair 90-day test possible.</p>
 """,
@@ -6620,7 +6620,7 @@ as long as the plan fits.</p>
 <h2>What {brand} costs</h2>
 {plans_table}
 <p>Phone answering is on the Business plan: you keep your number and forward calls to your assistant's number, for example the ones
-you miss or the ones after hours. There's no setup fee and no contract, your first month is {intro}% off, and you can set up and test
+you miss or the ones after hours. There's no setup fee and no contract, and you can set up and test
 it on your own business free before you pay. See <a href="/ai-receptionist-for-roofers">how the AI receptionist for roofers
 works</a>.</p>
 <h2>Questions to ask any provider</h2>
@@ -6636,7 +6636,7 @@ works</a>.</p>
             ("Do answering services charge for spam calls?",
              "Some do, because a spam call uses minutes or counts as a call. Ask before you sign up."),
             ("Is there a setup fee for {brand}?",
-             "No. There's no setup fee and no contract. You can set it up and test it free, and your first month is {intro}% off."),
+             "No. There's no setup fee and no contract. You can set it up and test it free."),
         ],
     },
     "ai-receptionist-roofing-example-calls": {
@@ -6744,7 +6744,7 @@ your own numbers with the <a href="/blog/roofing-missed-call-revenue-worksheet">
 <li><strong>You want outbound calling.</strong> It answers incoming calls and chats; it doesn't call leads back or make sales calls.</li>
 <li><strong>Your work is mostly a few commercial accounts</strong> with a staffed office in your working hours.</li></ul>
 <h2>Test it before you decide</h2>
-<p>You can set {brand} up and test it on your own business free, then put it live with {intro}% off your first month and cancel any
+<p>You can set {brand} up and test it on your own business free, then put it live and cancel any
 time. Run it for a month on the calls you miss, count the leads it caught, and decide on real numbers. See
 <a href="/ai-receptionist-for-roofers">what the AI receptionist for roofers handles</a>.</p>
 """,
@@ -6756,7 +6756,7 @@ time. Run it for a month on the calls you miss, count the leads it caught, and d
             ("When is an AI receptionist not worth it for roofers?",
              "When you already answer nearly every call, when most callers need another language, when you want outbound calling, or when your work is a few commercial accounts with a staffed office."),
             ("Can I try {brand} before paying?",
-             "Yes. You can set it up and test it on your own business free. When you put it live, your first month is {intro}% off and you can cancel any time."),
+             "Yes. You can set it up and test it on your own business free. When you put it live and you can cancel any time."),
         ],
     },
     "will-homeowners-talk-to-ai-receptionist": {
@@ -7158,7 +7158,7 @@ call it when they're replacing a front desk or voicemail. The better products do
 complaints.</li><li>You need someone to make outbound calls for you.</li></ul>
 <h2>What it costs</h2>
 <p>Most AI answering services charge a flat monthly price with an allowance, which doesn't jump in your busiest weeks the way a
-per-minute bill does. {brand} plans start {price_from}, with {intro}% off your first month and no setup fee. Read
+per-minute bill does. {brand} plans start {price_from}, with no setup fee. Read
 <a href="/blog/ai-receptionist-cost">how AI receptionists are priced</a>.</p>
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> and answering service built first for
@@ -7408,8 +7408,7 @@ edits or hides each one. Anything it couldn't answer is listed for the owner to 
 <li>It doesn't make sales or follow-up calls, send text messages or take payments.</li>
 <li>It isn't a call center: there are no agents reading scripts.</li></ul>
 <h2>What it costs</h2>
-<p>A flat monthly plan, {price_from}, with no setup fee and no contract. Setting up and testing is free; the first month on a monthly plan
-is {intro}% off. See <a href="/blog/reyoz-pricing-explained">{brand} pricing explained</a>.</p>
+<p>A flat monthly plan, {price_from}, with no setup fee and no contract. Setting up and testing is free;. See <a href="/blog/reyoz-pricing-explained">{brand} pricing explained</a>.</p>
 <h2>More about {brand}</h2>
 <ul><li><a href="/about">About {brand}</a></li><li><a href="/blog/who-is-reyoz-for">Who {brand} is for, and who it isn't for</a></li>
 <li><a href="/blog/reyoz-privacy-and-security">How {brand} handles privacy and security</a></li>
@@ -7423,7 +7422,7 @@ is {intro}% off. See <a href="/blog/reyoz-pricing-explained">{brand} pricing exp
             ("Who uses {brand}?",
              "Roofing companies first, plus plumbers, HVAC companies, electricians and other local service businesses in the US and the UK."),
             ("How much does {brand} cost?",
-             "A flat monthly plan, {price_from}, with no setup fee or contract. The first month on a monthly plan is {intro}% off."),
+             "A flat monthly plan, {price_from}, with no setup fee or contract."),
         ],
     },
     "how-reyoz-works": {
@@ -7498,7 +7497,8 @@ without the chat on your site. It also includes chat memory and covers several w
 <li><strong>Enterprise</strong> is for several branches or brands, priced around your branches and volume, and can be paid by invoice.</li></ul>
 <p>For a roofing company that wants its phone answered, that means the Business plan.</p>
 <h2>Discounts</h2>
-<ul><li>Your first month on a monthly plan is {intro}% off.</li><li>Yearly plans work out cheaper than paying monthly.</li>
+<ul><li>Yearly plans work out cheaper than paying monthly.</li>
+<li>Discount coupons can be applied at checkout when available.</li>
 <li>A business that signs up through another's referral link gets a discount too.</li></ul>
 <h2>How billing works</h2>
 <ul><li>Pay by credit or debit card, monthly or yearly. Enterprise can pay by invoice.</li>
@@ -7521,7 +7521,7 @@ kept.</li><li>Cancel any time from your dashboard. No contract, no cancellation 
             ("Which {brand} plan answers phone calls?",
              "The Business plan: it includes calls in the browser and its own US or UK phone number. Starter and Pro are website chat plans."),
             ("Is there a free trial?",
-             "Setting up and testing on your own business is free. When you put it live, the first month on a monthly plan is {intro}% off, and every payment has a 14-day money-back guarantee."),
+             "Setting up and testing on your own business is free. When you put it live, and every payment has a 14-day money-back guarantee."),
             ("Can I pause or cancel?",
              "Yes. You can pause a paid plan for up to three months, or cancel any time from your dashboard with no cancellation fee."),
         ],
@@ -7819,8 +7819,7 @@ that needs a person. For the trade-offs, compare
 <p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofing companies and other
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. If you're starting with a website
 and not much phone traffic, the Starter plan answers website chat and takes bookings. The Business plan adds live phone calls on
-its own US or UK number, which you forward your calls to. Plans start {price_from}, with {intro}% off your first month, no setup
-fee and no contract. Setting up and testing is free, there's a 14-day money-back guarantee, and you can pause for up to three
+its own US or UK number, which you forward your calls to. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, there's a 14-day money-back guarantee, and you can pause for up to three
 months if your season goes quiet. Starting a roofing company in particular? Read the
 <a href="/blog/starting-a-roofing-company">first-year checklist for roofers</a>.</p>
 """,
@@ -7918,7 +7917,7 @@ voicemail. Website chats run side by side with no queue.</li>
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, built first for roofers and used across the trades
 covered in <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Website chat and booking come with
-every plan; live phone calls come with the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up
+every plan; live phone calls come with the Business plan. Plans start {price_from}, with no setup fee and no contract. Setting up
 and testing is free, so you can call it with your own ad offers before a single paid click goes its way.</p>
 """,
         "faq": [
@@ -8019,8 +8018,7 @@ you approve, answers website chat around the clock and, on the Business plan, ph
 after hours, or all of them. It takes up to three calls at once as standard, and a caller who can't get through can leave a
 voicemail. Urgent calls go to your on-call phone by rules you set, or you're alerted if nobody picks up. You get an email for
 every new lead, and every conversation is in your dashboard with a transcript and call playback.</p>
-<p>It introduces itself as your business's virtual assistant and says it's an AI if asked. Plans start {price_from}, with
-{intro}% off your first month, no setup fee and no contract.</p>
+<p>It introduces itself as your business's virtual assistant and says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI-powered receptionist tell callers which appliance brands I repair?",
@@ -8113,8 +8111,7 @@ and a booking, never a yes.</li>
 set of answers, which you approve, edit or hide, and it shows you the questions it couldn't answer so you can fill them in. On the
 Business plan it answers calls on its own number while you keep yours and forward the calls you want covered; every plan answers
 your website chat. You get an email for every lead and message, and a dashboard with transcripts and call recordings. It
-introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from}, with {intro}% off the first
-month, no contract and no setup fee. For how it fits other trades, see
+introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from}, no contract and no setup fee. For how it fits other trades, see
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a>.</p>
 """,
         "faq": [
@@ -8211,7 +8208,7 @@ picture is in <a href="/blog/ai-receptionist-for-contractors">AI receptionist fo
 paving contractors. It learns from your website, answers website chats on every plan and, on the Business plan, phone calls on
 its own US or UK number while you keep yours. It books site visits into Google Calendar, emails you every lead and keeps every
 call recording and transcript in your dashboard. It introduces itself as your business's virtual assistant and says it's an AI if
-asked. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract, and setting it up and
+asked. Plans start {price_from}, with no setup fee and no contract, and setting it up and
 testing it costs nothing.</p>
 """,
         "faq": [
@@ -8308,7 +8305,7 @@ It reads your website, writes starter answers for you to approve, edit or hide, 
 can fill them in. Website chat is on every plan; live phone calls come with the Business plan, on its own US or UK number, while you
 keep your own number and forward the calls you want covered. It takes up to three calls at once, and a caller who can't get through
 can leave a voicemail. It introduces itself as your salon's virtual assistant and says it's an AI if asked. You get an email for
-every new lead and message. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+every new lead and message. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist quote grooming prices?",
@@ -8406,7 +8403,7 @@ and asks whether they're filing an insurance claim.</li></ul>
 reads your website, drafts starter answers for you to approve, edit or hide, and answers only from what you've approved. It introduces itself as your company's
 virtual assistant and says it's an AI if asked. Website chat is on every plan; live phone calls, with a US or UK number of its
 own, come with the Business plan. You keep your number and forward the calls you want covered: missed, after hours, or all of
-them. Plans start {price_from}, with {intro}% off the first month on a monthly plan, no setup fee and no contract. Setup and testing
+them. Plans start {price_from}, with no setup fee and no contract. Setup and testing
 are free, so call it and ask about 200 feet of vinyl with two gates before a customer does. Other trades: <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
 """,
         "faq": [
@@ -8507,8 +8504,7 @@ team.</li>
 <p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses, flooring installers and stores included. It
 reads your website, writes starter answers you approve, edit or hide, and lists the questions it couldn't answer so you can fill in
 your removal policy, lead times and showroom hours. Website chat comes with every plan; live phone calls on its own US or UK number
-come with the Business plan, and you keep your existing number and forward the calls you want covered. Plans start {price_from}, with {intro}% off your first month on a
-monthly plan, no setup fee and no contract, and setting up and testing is free. For other trades, see
+come with the Business plan, and you keep your existing number and forward the calls you want covered. Plans start {price_from}, with no setup fee and no contract, and setting up and testing is free. For other trades, see
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home services</a>.</p>
 """,
         "faq": [
@@ -8606,7 +8602,7 @@ view, the guide to an <a href="/blog/ai-receptionist-for-contractors">AI recepti
 <p>{brand} is an <a href="/">AI-powered receptionist</a> for home service businesses. It reads your website, drafts answers you
 approve or edit, and lists what it couldn't answer for you to fill in. It introduces itself as your company's virtual assistant,
 says it's an AI if asked, and hands anyone who wants a person to your team. Website chat is on every plan; live phone calls on your
-forwarded number are on the Business plan. Plans start {price_from}, with {intro}% off the first month, no setup fee and no
+forwarded number are on the Business plan. Plans start {price_from}, with no setup fee and no
 contract. If you want the background first, start with <a href="/blog/what-is-an-ai-receptionist">what an AI-powered receptionist
 is</a>.</p>
 """,
@@ -8707,7 +8703,7 @@ as how the caller heard about you, books into Google Calendar, and puts urgent c
 set. You get an email for every new lead, and the dashboard keeps every transcript and recording, with leads you can export as a
 CSV to count where they came from.</p>
 <p>The same assistant answers chat on your website, for the people who tap Website on your profile instead of Call. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Should I put the AI receptionist's number on my Google Business Profile?",
@@ -8801,8 +8797,7 @@ href="/blog/will-callers-know-its-ai">will callers know it's AI</a>.</p>
 plan, and live phone calls on its own number on the Business plan, with your own number forwarded to it. It introduces itself as
 your gym's virtual assistant, books into Google Calendar, emails you every new lead and call message, and keeps every
 conversation with its transcript in your dashboard. If you run a salon or studio as well, the <a
-href="/ai-receptionist-for-salons">salon page</a> covers similar bookings. Plans start {price_from}, with {intro}% off your first month
-on a monthly plan, no setup fee and no contract, and setting up and testing it costs nothing.</p>
+href="/ai-receptionist-for-salons">salon page</a> covers similar bookings. Plans start {price_from}, with no setup fee and no contract, and setting up and testing it costs nothing.</p>
 """,
         "faq": [
             ("Can an AI-powered receptionist book trial classes for my gym?",
@@ -8898,7 +8893,7 @@ email them to you.</li>
 answers for you to approve, edit or hide, and lists what it couldn't answer so you can fill in your yes and no lists and pricing.
 You keep your own number and forward the calls you want covered: the ones you miss on a job, after hours, or all of them. Website
 chat is on every plan; live phone calls come with the Business plan, which includes its own US or UK number.</p>
-<p>Plans start {price_from}, with {intro}% off your first month on a monthly plan, no setup fee and no contract. Setting up and testing
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing
 is free, so you can ring it with your own "can you hang a mirror?" call before a single customer does.</p>
 """,
         "faq": [
@@ -9000,7 +8995,7 @@ UK businesses.</li></ul>
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>, and the same setup suits an inspection
 company. It reads your website to draft your services and fee answers, which you approve, edit or hide, and it lists the questions
 it couldn't answer so you can fill them in. It introduces itself as your virtual assistant and says it's an AI if asked. Live phone
-calls are on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee, no contract and a
+calls are on the Business plan. Plans start {price_from}, with no setup fee, no contract and a
 14-day money-back guarantee.</p>
 """,
         "faq": [
@@ -9011,7 +9006,7 @@ calls are on the Business plan. Plans start {price_from}, with {intro}% off your
             ("Can it book inspections into my calendar?",
              "Yes. It books into Google Calendar and only offers free times, and Outlook or Apple calendars connect by calendar address so it sees when you're busy. Calendly isn't supported."),
             ("What does an AI-powered receptionist cost for a home inspector?",
-             "{brand} plans start {price_from}. Phone answering is on the Business plan, and the first month is {intro}% off with no setup fee."),
+             "{brand} plans start {price_from}. Phone answering is on the Business plan with no setup fee."),
         ],
     },
 
@@ -9107,7 +9102,7 @@ asked, and hands anyone who asks for a person to your team or arranges a call ba
 starter answers you approve, edit or hide, and lists what it couldn't answer, which for insulation companies is usually rebates
 and service area. Website chat is on every plan; live phone calls on its own number come with the Business plan, and you
 <a href="/blog/forward-calls-to-ai-receptionist">forward the calls you want covered</a> from your existing number. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI-powered receptionist answer rebate questions for an insulation company?",
@@ -9196,8 +9191,7 @@ contractors and home services</a>. If you're new to the idea, start with
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website, drafts answers for you to
 approve, and answers website chat on every plan. On the Business plan it also answers phone calls on its own number, up to three at
 once as standard, and you forward the calls you want covered: missed, after-hours or all of them. It books into Google Calendar,
-emails you every lead, and introduces itself as your business's virtual assistant, never as a person. Plans start {price_from}, with
-{intro}% off the first month, no setup fee and no contract.</p>
+emails you every lead, and introduces itself as your business's virtual assistant, never as a person. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist quote junk removal prices?",
@@ -9297,8 +9291,7 @@ the whole idea is new, start with <a href="/blog/what-is-an-ai-receptionist">wha
 service businesses</a>, mold remediation included. It reads your website, drafts answers you approve, edit or hide, and lists the
 questions it couldn't answer, which for a mold company is usually where your health and insurance wording goes. It answers website
 chat on every plan and phone calls on the Business plan, books inspections into Google Calendar, puts urgent calls through by your
-rules, and introduces itself as your virtual assistant, never as a person. Plans start {price_from}, with {intro}% off the first
-month, no setup fee and no contract.</p>
+rules, and introduces itself as your virtual assistant, never as a person. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist answer health questions about mold?",
@@ -9392,8 +9385,7 @@ answers about your services, which you approve, edit or hide, and it lists the q
 It answers website chat on every plan, and phone calls on its own US or UK number on the Business plan. You keep your number and forward
 the calls you want covered: the ones you miss, after hours, or all of them.</p>
 <p>It introduces itself as your business's virtual assistant and says it's an AI if asked. Estimates book straight into Google
-Calendar; see <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>. Plans start {price_from}, with {intro}% off
-the first month, no setup fee and no contract. Setting up and testing it on your own quote questions is free.</p>
+Calendar; see <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>. Plans start {price_from}, with no setup fee and no contract. Setting up and testing it on your own quote questions is free.</p>
 """,
         "faq": [
             ("Can an AI receptionist give pressure washing quotes?",
@@ -9488,8 +9480,7 @@ Most callers just want the answer; see <a href="/blog/will-callers-know-its-ai">
 <p>{brand} is an <a href="/">AI-powered receptionist</a> built for small businesses that can't answer every call themselves.
 It learns from your website, lists what it couldn't answer for you to fill in, and answers only from what you approve. It
 takes up to three phone calls at once as standard, and a caller who can't get through can leave a voicemail. Website chat is
-on every plan; live phone calls on your own US or UK number come with the Business plan. Plans start {price_from}, with
-{intro}% off your first month, no setup fee and no contract. Setting up and testing is free, so you can call your own sign
+on every plan; live phone calls on your own US or UK number come with the Business plan. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so you can call your own sign
 number and hear how it handles a buyer before you rely on it.</p>
 """,
         "faq": [
@@ -9594,7 +9585,7 @@ and home services</a> covers it in more detail.</p>
 you approve or edit, and lists what it couldn't answer so you can fill in tank sizes, service areas and inspection details. Phone
 calls are on the Business plan with a US or UK number; you keep your own number and forward the calls you want covered. It tells
 callers it's a virtual assistant and says it's an AI if asked. You get an email for every lead, and every call is in your dashboard
-with a transcript and playback. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+with a transcript and playback. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist handle a septic backup call at night?",
@@ -9691,7 +9682,7 @@ contractors</a>.</p>
 <p>{brand} is an <a href="/">AI-powered receptionist</a> built first for roofing companies and other home service businesses. It reads your website, writes
 starter answers for you to approve, and lists what it couldn't answer so you can fill in your materials, service area and
 insurance wording. You keep your number and forward the calls you want covered: missed, after-hours or all. Phone calls are
-on the Business plan. Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting up
+on the Business plan. Plans start {price_from}, with no setup fee and no contract. Setting up
 and testing is free, so you can call it yourself as a homeowner with hail damage and hear what it says.</p>
 """,
         "faq": [
@@ -9791,7 +9782,7 @@ handles a call from start to finish.</p>
 <p>{brand} is an <a href="/">AI receptionist</a> built for roofing companies and other home service businesses. On the Pro plan
 and above, the account owner can invite office staff as team members and choose what each person can do, and hand-overs to
 your team are included. The Business plan adds live phone calls on its own number, with the forwarding rules and call screening
-above. Plans start {price_from}, with {intro}% off the first month and no contract.</p>
+above. Plans start {price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Will an AI-powered receptionist replace our office staff?",
@@ -9882,7 +9873,7 @@ pines by the fence", and read the transcripts. Tighten any answer that sounds va
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses, built first for roofing and set up for other
 trades. It reads your website to write starter answers you approve, answers website chat on every plan, and answers phone calls
-on the Business plan on its own US or UK number. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+on the Business plan on its own US or UK number. Plans start {price_from}, with no setup fee and no
 contract. If you run a broader outfit, see our guide to an <a href="/blog/ai-receptionist-for-contractors">AI receptionist for
 contractors and home services</a>.</p>
 """,
@@ -9982,8 +9973,7 @@ exam-room problem without changing how regulars reach you. Setting up forwarding
 <p>{brand} is an <a href="/">AI receptionist</a> that reads your website, drafts answers for you to approve, and lists what it
 couldn't answer so you can fill in the gaps, like your emergency hospital's number. It introduces itself as your clinic's virtual
 assistant, says it's an AI if asked, and tells callers the call is recorded. You get an email for every new message and request,
-and a transcript and recording of each call in your dashboard. Phone answering is on the Business plan; plans start {price_from},
-with {intro}% off your first month, no setup fee and a 14-day money-back guarantee.</p>
+and a transcript and recording of each call in your dashboard. Phone answering is on the Business plan; plans start {price_from}, with no setup fee and a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("Can an AI receptionist give advice about a sick pet?",
@@ -10078,8 +10068,7 @@ receptionist</a>.</p>
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, window and door installers included. It answers your
 website chat on every plan, and live phone calls on its own US or UK number on the Business plan, while you keep your existing
-number. You get an email for every lead and a dashboard with transcripts and call recordings. Plans start {price_from}, with {intro}%
-off the first month, no setup fee and no contract. Setting up and testing is free, so you can try the broken-glass call before you
+number. You get an email for every lead and a dashboard with transcripts and call recordings. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so you can try the broken-glass call before you
 pay anything.</p>
 """,
         "faq": [
@@ -10181,8 +10170,7 @@ still your job.</li>
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It answers website chat around the
 clock, and on the Business plan it answers phone calls too, while you keep your own number and forward the calls you want
 covered. You set your office hours and forwarding rules in the dashboard, it answers only from information you've approved, and
-every conversation is there for you to read when you're back. Plans start {price_from}, with {intro}% off the first month on a
-monthly plan and no contract.</p>
+every conversation is there for you to read when you're back. Plans start {price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Does an AI-powered receptionist work on holidays and weekends?",
@@ -10278,7 +10266,7 @@ one company, one office.</li>
 is the conversation to have when each location needs its own answers, number and team.</li></ul>
 <p>It takes up to three phone calls at once as standard (a caller who can't get through can leave a voicemail), and website
 chats run side by side with no queue. It answers in English only, for US and UK businesses, and it has no text-message alerts and doesn't
-connect to a CRM. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Compare them in
+connect to a CRM. Plans start {price_from}, with no setup fee and no contract. Compare them in
 <a href="/blog/reyoz-pricing-explained">{brand} pricing explained</a>.</p>
 """,
         "faq": [
@@ -10378,7 +10366,7 @@ price and, when it doesn't know, says so and offers a call back from your team. 
 job is, plus your own questions from the list above, and books estimate visits into Google Calendar, offering only free times. You
 get an email for every new lead, with the transcript in your dashboard.</p>
 <p>Website chat comes on every plan; live phone calls come on the Business plan. It speaks English only and works for US and UK
-businesses. Plans start {price_from}, with {intro}% off your first month, no setup fee and free setup and testing. More for trades in
+businesses. Plans start {price_from}, with no setup fee and free setup and testing. More for trades in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
 """,
         "faq": [
@@ -10478,8 +10466,7 @@ else, and that's fine.</li>
 <p>{brand} is an <a href="/">AI-powered receptionist</a> for roofers and other
 <a href="/blog/ai-receptionist-for-contractors">home service businesses</a>. It answers calls on the Business plan and website
 chats on every plan, books into Google Calendar, puts emergencies through by your rules and emails you every lead. It
-introduces itself as your business's virtual assistant and never pretends to be you. Plans start {price_from}, with {intro}% off
-the first month, no contract and no setup fee, so you can set it up and run test calls a few weeks before the trip.</p>
+introduces itself as your business's virtual assistant and never pretends to be you. Plans start {price_from}, no contract and no setup fee, so you can set it up and run test calls a few weeks before the trip.</p>
 """,
         "faq": [
             ("Can an AI receptionist cover my phone while I'm on vacation?",
@@ -10684,8 +10671,7 @@ calls, and under Call forwarding you choose who gets which calls and when: emerg
 to the office in hours. Screening lets the person hear who's calling and press 1 to take it; if nobody picks up, it takes a
 message and emails you. Sales calls are taken as messages, and anyone who asks for a person is handed over or offered a call
 back. It never pretends to be a person. See
-<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, with {intro}% off
-the first month, and setting up and testing your rules costs nothing.</p>
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, and setting up and testing your rules costs nothing.</p>
 """,
         "faq": [
             ("Can an AI receptionist transfer calls to my cell phone?",
@@ -10786,7 +10772,7 @@ follow-up calls, and only knows what you've approved. If you're still deciding, 
 <h2>How {brand} handles the first week</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> for roofers and other local businesses. Every conversation is in your dashboard with
 its transcript and call playback, the questions it couldn't answer are listed for you to fill in, and you get an email for each new
-lead and hand-over request. Setting up and testing is free, plans start {price_from}, the first month is {intro}% off, and there's a
+lead and hand-over request. Setting up and testing is free, plans start {price_from}, and there's a
 14-day money-back guarantee if the first week shows it isn't for you.</p>
 """,
         "faq": [
@@ -10882,7 +10868,7 @@ an AI if asked. More on that in <a href="/blog/will-callers-know-its-ai">will ca
 keep your shop number and <a href="/blog/forward-calls-to-ai-receptionist">forward the calls you want covered</a>: only the missed
 ones, only after hours, or all of them. It reads your website to draft answers you approve, lists the questions it couldn't answer
 for you to fill in, and also answers the chat on your site, which is where people ask "do you do timing belts on a Honda?" at
-11pm. Phone calls are on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+11pm. Phone calls are on the Business plan. Plans start {price_from}, with no setup fee and no
 contract.</p>
 """,
         "faq": [
@@ -10984,7 +10970,7 @@ for contractors and home services</a>.</p>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>. It learns by reading your website, writes
 starter answers for you to approve or edit, and lists the questions it couldn't answer so you can fill them in. It answers
 website chat on every plan and live phone calls on the Business plan, books into Google Calendar, and emails you every lead
-and message. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting it up and
+and message. Plans start {price_from}, with no setup fee and no contract. Setting it up and
 testing it costs nothing, so you can call it with your own "how much for a three-bed?" before a client does.</p>
 """,
         "faq": [
@@ -11083,8 +11069,7 @@ message taken in case you make an exception.</p>
 <p>{brand} is an <a href="/">AI receptionist for home service companies</a>, including garage door repair. On the Business plan
 it answers calls on its own number, and you keep yours, forwarding the calls you miss or the ones after hours (see
 <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>). It takes up to three calls at once as standard,
-answers website chat too, introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from},
-with {intro}% off the first month, no setup fee and no contract.</p>
+answers website chat too, introduces itself as your virtual assistant and says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist handle a broken garage door spring call?",
@@ -11191,8 +11176,7 @@ answers website chat on every plan, and live phone calls on the Business plan, o
 and forward the calls you want covered. It takes up to three calls at once, and a caller who can't get through can leave a
 voicemail.</p>
 <p>It introduces itself as your virtual assistant and says it's an AI if asked. You get an email for every lead, and every
-conversation is in your dashboard with a transcript and call recording. Plans start {price_from}, with {intro}% off the first month,
-no setup fee and no contract.</p>
+conversation is in your dashboard with a transcript and call recording. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist give lawn care quotes?",
@@ -11292,7 +11276,7 @@ See also the guide for
 it's an AI if asked. You keep your
 number and forward the calls you want covered: missed, after-hours or all of them (here's
 <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>). Live phone calls are on the Business plan.
-Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting it up and testing it with
+Plans start {price_from}, with no setup fee and no contract. Setting it up and testing it with
 your own lockout calls is free.</p>
 """,
         "faq": [
@@ -11393,7 +11377,7 @@ approve, asks your intake questions, and books estimates into Google Calendar. O
 its own number, up to three at once as standard. You keep your number and forward the calls you want covered: missed, after
 hours or all. Anyone who asks for a person is put through to your team or offered a call back. It introduces itself as your
 virtual assistant and says it's an AI if asked.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. New to the idea? Start with
+<p>Plans start {price_from}, with no setup fee and no contract. New to the idea? Start with
 <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it works across the trades in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
 """,
@@ -11488,7 +11472,7 @@ yourself a few times, including one awkward call, before you forward anything. S
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist for small businesses</a>, built first for roofers and other home service trades, and it
 suits a one-person operation as well as a crew. See how it handles <a href="/blog/ai-receptionist-for-contractors">contractor and
-home service calls</a>. Plans start {price_from}, with {intro}% off the first month on a monthly plan. There's no setup fee and no
+home service calls</a>. Plans start {price_from}. There's no setup fee and no
 contract, a 14-day money-back guarantee, and you can pause for up to three months if your season goes quiet.</p>
 """,
         "faq": [
@@ -11583,7 +11567,7 @@ the calls you miss, the ones after hours, or all of them.</li>
 <li>Books estimate visits into Google Calendar, offering only free times.</li>
 <li>Introduces itself as your company's virtual assistant and says it's an AI if asked.</li>
 <li>Emails you each new lead, with the full conversation and call recording in your dashboard.</li></ul>
-<p>Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting up and testing is free, so
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so
 you can call it yourself and ask what a homeowner would ask before you forward a single call.</p>
 """,
         "faq": [
@@ -11681,7 +11665,7 @@ forward the calls you want covered: missed, after hours or all of them, as descr
 to approve or edit, and lists what it couldn't answer, which is where your safety wording and service area belong. It books into
 Google Calendar, takes up to three calls at once as standard, puts urgent calls through by your rules, says it's an AI if asked and
 emails you every lead with a transcript. Website chat starts on Starter; phone calls come with the Business plan. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist answer pest control safety questions?",
@@ -11780,7 +11764,7 @@ or edit, lists what it couldn't answer, and only uses information you've approve
 email for every lead and message, with transcripts and recordings in the dashboard. It says it's an AI if asked.
 If you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or read the wider
 guide for <a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
-<p>Plans start {price_from}, with {intro}% off the first month on a monthly plan, no setup fee and no contract. Setting it up and
+<p>Plans start {price_from}, with no setup fee and no contract. Setting it up and
 testing it on your own pool questions is free.</p>
 """,
         "faq": [
@@ -11886,8 +11870,7 @@ home services</a>.</p>
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist for small businesses</a> that answers your website chat and, on the Business plan,
 your phone calls 24/7 on a US or UK number. It introduces itself as your company's virtual assistant, answers only from
-information you approved, says when it doesn't know, and records calls after a short notice. Plans start {price_from}, with
-{intro}% off your first month, no setup fee and no contract, and setting up and testing is free.</p>
+information you approved, says when it doesn't know, and records calls after a short notice. Plans start {price_from}, with no setup fee and no contract, and setting up and testing is free.</p>
 """,
         "faq": [
             ("Can an AI receptionist handle tenant maintenance emergencies?",
@@ -11983,8 +11966,7 @@ will be answered or go to a voicemail that says when you reopen.</p>
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses, built first for roofers and used across the trades;
 see <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. You keep your own number and forward the
 calls you want covered: missed, after hours, or all of them in your peak weeks. Live phone calls are on the Business plan; the
-Starter plan covers website chat and bookings, which some owners start with in the off-season. Plans start {price_from}, with
-{intro}% off the first month, no setup fee and no contract. Setting up and testing is free, and there's a 14-day money-back
+Starter plan covers website chat and bookings, which some owners start with in the off-season. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, and there's a 14-day money-back
 guarantee.</p>
 """,
         "faq": [
@@ -12084,7 +12066,7 @@ message unless you give it a general timeline answer.</li>
 answers website chat 24/7, and on the Business plan answers phone calls on a US or UK number while you keep your own. It books into
 Google Calendar using only free times, takes up to three calls at once as standard, puts urgent calls through to your on-call
 phone by your rules, and emails you every lead with the transcript. It introduces itself as your virtual assistant and says it's
-an AI if asked. Plans start {price_from} with {intro}% off the first month, no setup fee and no contract. If you're new to the
+an AI if asked. Plans start {price_from}, with no setup fee and no contract. If you're new to the
 idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it works across trades in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a>.</p>
 """,
@@ -12187,8 +12169,7 @@ catches the call; it doesn't meet the commitment for you.</p>
 <p>{brand} is an <a href="/">AI receptionist for roofers and other home service businesses</a>, and a water damage call looks a lot
 like the roof leak calls it was built around. On the Business plan it answers the calls you forward to it (missed, after hours, or
 all of them), takes up to three at once as standard, gives the safety advice you approve, takes the address and your own questions,
-and puts urgent calls through to your on-call phone with screening. It says it's an AI if asked. Plans start {price_from}, with {intro}% off your first month, no setup
-fee and no contract. New to the idea? Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, read
+and puts urgent calls through to your on-call phone with screening. It says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract. New to the idea? Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, read
 the guide for <a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>, or see
 <a href="/blog/forward-calls-to-ai-receptionist">how call forwarding works</a>.</p>
 """,
@@ -12386,8 +12367,7 @@ services</a> covers the trade-specific calls in more detail.</p>
 UK number; you keep yours and forward whichever calls you choose: missed, after hours, or all. Under Call forwarding you set who
 gets which calls and when, for example emergencies to an on-call phone at night and everything else to the office in the day. If
 nobody picks up, it takes a message, and you get an email for every lead and call message. It takes up to three calls at once as
-standard; a caller who can't get through can leave a voicemail. Plans start {price_from}, with {intro}% off the first month and no
-contract. Setting up and testing is free.</p>
+standard; a caller who can't get through can leave a voicemail. Plans start {price_from}, with no setup fee. Setting up and testing is free.</p>
 """,
         "faq": [
             ("Should an AI receptionist answer all my calls or only the ones I miss?",
@@ -12590,7 +12570,7 @@ contact form</a> first.</p>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a> that answers website chat and, on the Business plan,
 live phone calls on its own US or UK number, from the same approved answers. It reads your website, drafts answers for you to
 approve, books into Google Calendar and emails you every lead. The Starter plan is chat on its own if you want to begin there.
-Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. For trade-specific examples, see
+Plans start {price_from}, with no setup fee and no contract. For trade-specific examples, see
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a>.</p>
 """,
         "faq": [
@@ -12692,7 +12672,7 @@ number and forward only the calls you'd miss or the ones after hours, so you can
 picks up. It takes up to three calls at once, books into Google Calendar using only free times, and emails you every new lead. The
 dashboard shows conversations, leads and calls answered, with transcripts and recordings, so you can mark which ones turned into
 jobs and redo the table above with real numbers.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free, and
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, and
 there's a 14-day money-back guarantee. Details are in <a href="/blog/ai-receptionist-cost">how AI receptionists are priced</a>.</p>
 """,
         "faq": [
@@ -12800,7 +12780,7 @@ That's a perfectly good answer.</p>
 <p>{brand} is an <a href="/">AI receptionist for small businesses</a>, built first for roofing companies and used by other
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It answers website chat on every
 plan and live phone calls on the Business plan, introduces itself as your business's virtual assistant, and hands anything that
-needs a person to your team. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.
+needs a person to your team. Plans start {price_from}, with no setup fee and no contract.
 Setting up and testing is free, so you and your family member can call it yourselves before a single customer does.</p>
 """,
         "faq": [
@@ -12896,7 +12876,7 @@ from the approved list of services, and he reads it in the morning.</p>
 on your own forwarded number, 24/7, and takes up to three calls at once. You set forwarding rules for who gets which calls and when,
 with call screening: you hear who's calling and press 1 to take it. If nobody picks up, it takes a message and you get an email for
 every lead and call. It introduces itself as your virtual assistant and says it's an AI if asked. English only, US and UK numbers.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free, so you
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so you
 can call your own number and hear it before a customer does.</p>
 """,
         "faq": [
@@ -12991,7 +12971,7 @@ adds one. That habit, reading a few transcripts and fixing the answers, is most 
 <p>{brand} is the <a href="/">AI receptionist</a> this day is based on: website chat on every plan, and live phone calls with
 forwarding rules and call screening on the Business plan. It's built for
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a> as well as roofers. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract. Setting it up and testing it is free, so you can run
+{price_from}, with no setup fee and no contract. Setting it up and testing it is free, so you can run
 your own Tuesday through it before you forward a single real call.</p>
 """,
         "faq": [
@@ -13090,8 +13070,7 @@ into Google Calendar, puts urgent calls such as a roof leak through to your on-c
 itself as your virtual assistant rather than pretending to be a person.</p>
 <p>It also has limits: English only, US and UK businesses, no outbound or follow-up calls, and no payments. If your calls mostly
 need human judgement, a person is still the better choice. If your problem is the call nobody picks up, see
-<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, with {intro}% off
-your first month, no setup fee and no contract.</p>
+<a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("What did a receptionist originally do?",
@@ -13294,7 +13273,7 @@ business's virtual assistant, never pretends to be a person, and says it's an AI
 so the name in your email is the name customers hear. Anyone who asks for a person is handed to your team, or a call back is
 arranged, and you get an email for every lead and hand-over request. It takes up to three calls at once as standard (a caller who
 can't get through can leave a voicemail). Conversations stay on {brand}'s own servers and only your team sees them. Phone answering is on the Business plan; plans start
-{price_from}, with {intro}% off your first month and no contract.</p>
+{price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Should I tell customers I'm using an AI receptionist?",
@@ -13387,7 +13366,7 @@ English only and don't make follow-up calls, so the call backs it promises are s
 website, writes a business profile and starter answers for you to approve, edit or hide, and lists the questions it couldn't
 answer. Fill those in before test 2. Every test chat and call lands in your dashboard with a transcript, call playback and
 the lead email, so you can mark each test against what really happened. Live phone calls come with the Business plan; chat works
-on every plan. When you put it live, plans start {price_from}, the first month is {intro}% off, and there's a 14-day money-back
+on every plan. When you put it live, plans start {price_from}, and there's a 14-day money-back
 guarantee. New to the idea? Read <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a> or the
 <a href="/blog/ai-receptionist-for-contractors">guide for contractors</a>.</p>
 """,
@@ -13479,7 +13458,7 @@ assistant and says it's an AI if asked. It answers only from information you've 
 call back from your team. It takes the caller's name, number and what they need, plus your own questions, and books into Google
 Calendar using only free times. Anyone who asks for a person is put through to your team or offered a call back, and urgent calls go
 to your on-call phone by the rules you set. It takes up to three phone calls at once as standard, in English, on the Business plan. Every call is in your dashboard with a transcript and playback for the check above. Plans start
-{price_from}, with {intro}% off your first month and a 14-day money-back guarantee.</p>
+{price_from}, with a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("What makes a good AI receptionist call?",
@@ -13683,7 +13662,7 @@ And any receptionist has a limit on calls at once, so check it before your busie
 plan it answers calls on its own US or UK number, and you forward the calls you want covered: missed, after hours or all of them.
 It takes up to three calls at once as standard; a caller who can't get through can leave a voicemail. You choose who gets urgent
 calls under <a href="/blog/ai-receptionist-call-forwarding-rules">call forwarding rules</a>, and if nobody picks up, it takes a
-message. Setting up and testing is free, plans start {price_from}, and the first month on a monthly plan is {intro}% off.</p>
+message. Setting up and testing is free, plans start {price_from}.</p>
 """,
         "faq": [
             ("Do I need a new phone system to use an AI virtual receptionist?",
@@ -13782,7 +13761,7 @@ the month.</p>
 <p>{brand} is an <a href="/">AI receptionist</a> for roofing companies and other home service businesses. Its dashboard overview shows
 conversations, leads captured, calls answered and how much the AI answered, for the dates you pick, with every transcript, call
 playback and a CSV export of your leads. You also get an email for each new lead. Phone calls are part of the Business plan; plans
-start {price_from}, with {intro}% off your first month on a monthly plan.</p>
+start {price_from}.</p>
 """,
         "faq": [
             ("What should I check in AI virtual receptionist reports?",
@@ -13892,8 +13871,7 @@ lead. Your team does that.</li>
 your website, drafts answers for you to approve, and answers only from those. When it doesn't know, it says so and offers a call back
 from your team. It books into Google Calendar, follows your forwarding rules for urgent calls, takes sales calls as a message, and
 emails you every lead. It answers website chat on every plan and phone calls on the Business plan, up to three calls at once. It
-doesn't do text messages, take payments, make outbound calls or offer HIPAA agreements. Plans start {price_from}, with {intro}% off your first month, and setting
-up and testing on your own example calls is free.</p>
+doesn't do text messages, take payments, make outbound calls or offer HIPAA agreements. Plans start {price_from}, and setting up and testing on your own example calls is free.</p>
 """,
         "faq": [
             ("What is an AI virtual receptionist?",
@@ -13995,8 +13973,7 @@ leads arrive by email and as a CSV export.</li>
 <p>{brand} is an <a href="/">AI receptionist</a> that answers website chat on every plan, and phone calls on the
 Business plan with its own US or UK number. It reads your website to write a first draft of your answers, which you
 approve, edit or hide, and it introduces itself as your firm's virtual assistant, never as a person. The AI runs
-on {brand}'s own servers, conversations aren't sent to outside AI companies, and only your team sees them. Plans start {price_from}, with {intro}% off the first
-month, no setup fee and no contract. If you're still deciding between software and a remote human, read
+on {brand}'s own servers, conversations aren't sent to outside AI companies, and only your team sees them. Plans start {price_from}, with no setup fee and no contract. If you're still deciding between software and a remote human, read
 <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI virtual receptionist vs a human virtual receptionist</a>.</p>
 """,
         "faq": [
@@ -14096,8 +14073,7 @@ reads your website, drafts answers for you to approve, edit or hide, and lists w
 insurance and calibration wording. It introduces itself as your shop's virtual assistant and says it's an AI if asked (see
 <a href="/blog/will-callers-know-its-ai">will callers know it's AI</a>). You get an email for every new lead and message. New to the
 idea? Start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see the
-<a href="/blog/ai-receptionist-for-auto-repair-shops">guide for auto repair shops</a>. Plans start {price_from}, with {intro}% off
-your first month, no setup fee and no contract.</p>
+<a href="/blog/ai-receptionist-for-auto-repair-shops">guide for auto repair shops</a>. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist tell a caller if a chip can be repaired?",
@@ -14194,8 +14170,7 @@ and home services</a>.</p>
 <h2>How {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It answers website chat on every plan, and live phone
 calls on its own US or UK number on the Business plan, up to three calls at once as standard. Every new lead and call message arrives by
-email, and every conversation is in your dashboard with a transcript. Plans start {price_from}, with {intro}% off your first month, no
-setup fee, no contract and a 14-day money-back guarantee.</p>
+email, and every conversation is in your dashboard with a transcript. Plans start {price_from}, with no setup fee, no contract and a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist book in-home consultations for a blinds company?",
@@ -14296,7 +14271,7 @@ services</a>.</p>
 <p>{brand} is an <a href="/">AI receptionist</a> that can sit behind your front desk on overflow. You keep your number and
 forward busy calls to its number. It answers in your business's name, books into Google Calendar where you allow it, and hands
 over to your team by your rules. It learns your business by reading your website, and you approve every answer. Phone answering
-is on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If you're
+is on the Business plan. Plans start {price_from}, with no setup fee and no contract. If you're
 weighing software against a remote human service, read
 <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI virtual receptionist vs a human virtual receptionist</a>.</p>
 """,
@@ -14403,7 +14378,7 @@ after-hours or all of them. It reads your website to draft a business profile an
 takes up to three calls at once as standard, and a caller who can't get through can leave a voicemail. It introduces itself as
 your virtual assistant, says it's an AI if asked, and anyone who asks for a person is handed over or offered a call back. You get
 an email for every new lead.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+<p>Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist book closet design consultations?",
@@ -14507,7 +14482,7 @@ commercial accounts. It learns from your website and asks your own questions, su
 main number and forward the calls you want covered. Urgent calls go to the on-call phone by your rules, with call screening so your
 tech hears who's calling and presses 1 to take it. It introduces itself as your company's virtual assistant and says it's an AI if
 asked.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free, so
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so
 call it yourself as a facility manager with a leak and see what reaches your inbox.</p>
 """,
         "faq": [
@@ -14601,7 +14576,7 @@ don't pick up, it takes a message.</li>
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> that reads your website, drafts answers for you to approve, and answers your
 website chat on every plan and phone calls on the Business plan. It handles up to three calls at once, emails you every lead
-and message, and says it's an AI if asked. Plans start {price_from}, with {intro}% off your first month, no setup fee, no
+and message, and says it's an AI if asked. Plans start {price_from}, with no setup fee, no
 contract and a 14-day money-back guarantee.</p>
 """,
         "faq": [
@@ -14701,8 +14676,7 @@ wider look at <a href="/blog/ai-receptionist-for-contractors">AI receptionists f
 <h2>Where {brand} fits</h2>
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses. It reads your website to draft answers you
 approve, answers website chat on every plan and live phone calls on the Business plan, books into Google Calendar, and emails
-you every lead with the transcript. You keep your number and forward the calls you want covered. Plans start {price_from},
-with {intro}% off your first month, no setup fee and no contract, and setting up and testing is free.</p>
+you every lead with the transcript. You keep your number and forward the calls you want covered. Plans start {price_from}, with no setup fee and no contract, and setting up and testing is free.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist book countertop template appointments?",
@@ -14799,7 +14773,7 @@ wider guide for <a href="/blog/ai-receptionist-for-contractors">contractors and 
 answers you approve, edit or hide, and lists the questions it couldn't answer, so your wood-versus-composite and permit
 answers are written once. Website chat and booking are on every plan; live phone calls, with your own US or UK number to
 forward missed or after-hours calls to, are on the Business plan. It says it's your company's virtual assistant and never
-pretends to be a person. Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. You can
+pretends to be a person. Plans start {price_from}, with no setup fee and no contract. You can
 pause for up to three months, which suits a company whose phone goes quiet after Thanksgiving. Setting up and testing is
 free, so try it before the spring rush rather than during it.</p>
 """,
@@ -14892,7 +14866,7 @@ person in <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI virtual 
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>. It reads your website, drafts your answers for you to
 approve, and lists what it couldn't find, like your per-vent price, for you to fill in. It answers website chat on every plan and
 live phone calls on the Business plan, on its own US or UK number; you keep your number and forward the calls you want covered.
-Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If you run other trades alongside
+Plans start {price_from}, with no setup fee and no contract. If you run other trades alongside
 duct work, like HVAC repair, see <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a> and
 <a href="/blog/hvac-seasonal-call-rush">how HVAC companies handle the seasonal rush</a>.</p>
 """,
@@ -14993,8 +14967,7 @@ know and offers a call back, and passes complaints and anyone asking for a perso
 message and hand-over request, with the full transcript in your dashboard.</p>
 <p>It doesn't connect to your job management software or CRM, so it can't look up a customer's job, booking or balance, and it
 doesn't keep a profile of each customer. It can't take payments, and it doesn't do text messages. If most of your existing customers' calls need
-someone who can see their file, keep a person on those calls. Plans start {price_from}, with {intro}% off your first month, and
-setting up and testing is free.</p>
+someone who can see their file, keep a person on those calls. Plans start {price_from}, and setting up and testing is free.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist tell a customer when their appointment is?",
@@ -15092,7 +15065,7 @@ forwarding is set where it still works when the office is dark.</li></ul>
 <p>{brand} is an <a href="/">AI receptionist</a> for home service businesses, and the setup in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a> fits a generator dealer too. It reads your website to write
 starter answers you approve, answers website chat on every plan, and answers phone calls on the Business plan on its own US or UK
-number while you keep yours. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If you
+number while you keep yours. Plans start {price_from}, with no setup fee and no contract. If you
 also do general electrical work, the <a href="/ai-receptionist-for-electricians">page for electricians</a> covers the rest of
 your calls.</p>
 """,
@@ -15190,8 +15163,7 @@ lead and message.</li>
 <p>{brand} is an <a href="/">AI virtual receptionist</a> built for roofing companies and other
 <a href="/blog/ai-receptionist-for-contractors">home service businesses</a>, and plenty of those run from a home office. The
 Business plan adds live phone calls and its own US or UK business number, so you can retire your personal cell from your
-listings. Every plan answers website chat. Plans start {price_from}, with {intro}% off your first month on a monthly plan, no
-setup fee and no contract. Setting it up and testing it is free, so you can call your new number from the kitchen and hear it
+listings. Every plan answers website chat. Plans start {price_from}, with no setup fee and no contract. Setting it up and testing it is free, so you can call your new number from the kitchen and hear it
 for yourself before any customer does.</p>
 """,
         "faq": [
@@ -15281,8 +15253,7 @@ deductible, ask it to add a car, ask it to take a card. Every one of those shoul
 works the same way for an agency. It answers your website chat and, on the Business plan, your phone calls 24/7, up to three calls at once. It learns from
 your website, answers only from information you approve, says so when it doesn't know, and never pretends to be a person. It books
 reviews into Google Calendar, puts calls through by your rules with call screening, and emails you every lead and message. It runs
-in English for US and UK businesses, doesn't offer SOC 2, and keeps conversations on its own servers. Plans start {price_from}, with
-{intro}% off your first month, no setup fee and a 14-day money-back guarantee.</p>
+in English for US and UK businesses, doesn't offer SOC 2, and keeps conversations on its own servers. Plans start {price_from}, with no setup fee and a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist give insurance quotes?",
@@ -15385,7 +15356,7 @@ contractors and home services</a>.</p>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, sprinkler companies included. It reads your
 website, writes starter answers for you to approve, and introduces itself as your company's virtual assistant, never as a
 person. Website chat comes on every plan; live phone calls and a phone number come on the Business plan, and you keep your own
-number and forward the calls you want covered. Plans start {price_from}, with {intro}% off the first month, no setup fee and no
+number and forward the calls you want covered. Plans start {price_from}, with no setup fee and no
 contract. You can set it up and test it free before the spring rush.</p>
 """,
         "faq": [
@@ -15489,8 +15460,7 @@ couldn't answer.</li>
 <p>{brand} is an <a href="/">AI receptionist for home service businesses</a>, built first for roofers and other home service businesses.
 It answers website chat on every plan and phone calls on the Business plan, on its own US or UK number, while you keep your own
 number and forward the calls you want covered. It introduces itself as your business's virtual assistant, says it's an AI if
-asked, and takes up to three phone calls at once as standard. Plans start {price_from}, with {intro}% off your first month, no
-setup fee and no contract. Setting it up and testing it costs nothing.</p>
+asked, and takes up to three phone calls at once as standard. Plans start {price_from}, with no setup fee and no contract. Setting it up and testing it costs nothing.</p>
 """,
         "faq": [
             ("Is an AI virtual receptionist the same as a virtual receptionist?",
@@ -15589,7 +15559,7 @@ every plan and phone calls on the Business plan, on its own US or UK number that
 business's virtual assistant, never pretends to be a person, and hands anyone who wants a person to your team or offers a call back. For how the work
 splits with your staff day to day, see <a href="/blog/ai-powered-receptionist-for-small-office-teams">AI-powered receptionist and
 office staff</a>.</p>
-<p>Plans start {price_from}, with {intro}% off your first month on a monthly plan, no setup fee and no contract. Setting up and testing
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing
 is free, so you can make a few test calls and read the transcripts before you trust it with a real lunch hour.</p>
 """,
         "faq": [
@@ -15683,7 +15653,7 @@ you better. The AI earns its keep on calls from homeowners you've never met.</p>
 <p>{brand} is an <a href="/">AI receptionist</a> for roofers and other home service businesses, including masonry. It reads your website
 to write a business profile and starter answers you approve, answers website chat, and on the Business plan answers phone calls
 while you keep your own number and forward the calls you want covered. It takes up to three calls at once; anyone who can't get
-through can leave a voicemail. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. More on
+through can leave a voicemail. Plans start {price_from}, with no setup fee and no contract. More on
 the trades in general: <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home services</a>.</p>
 """,
         "faq": [
@@ -15777,7 +15747,7 @@ you want covered, such as the ones you can't pick up while you're working. It ta
 can't get through can leave a voicemail. It introduces itself as your business's virtual assistant and says it's an AI if asked.
 Anyone who wants you personally is handed over or offered a call back. You get an email for every lead, with the transcript and
 call recording in your dashboard.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. To weigh your options, read
+<p>Plans start {price_from}, with no setup fee and no contract. To weigh your options, read
 <a href="/compare/ai-receptionist-vs-virtual-receptionist">AI virtual receptionist vs a human virtual receptionist</a> and
 <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. If you also run a fixed shop with bays, see the guide
 for <a href="/blog/ai-receptionist-for-auto-repair-shops">auto repair shops</a>.</p>
@@ -15873,8 +15843,7 @@ and lulls in seasonal businesses</a> covers how to plan for it. For the basics, 
 <p>{brand} is an <a href="/">AI virtual receptionist</a> for home service and local businesses, including rental companies that
 work like a <a href="/blog/ai-receptionist-for-contractors">service business</a>: crews, trucks, addresses and dates. It answers
 website chat on every plan and phone calls on the Business plan, books into Google Calendar, emails you every lead, and introduces
-itself as your business's virtual assistant rather than pretending to be a person. Plans start {price_from}, with {intro}% off the
-first month, no setup fee and no contract.</p>
+itself as your business's virtual assistant rather than pretending to be a person. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI virtual receptionist tell callers if a bounce house is available on their date?",
@@ -15975,7 +15944,7 @@ those still come to you.</li>
 the Starter plan; live phone calls, on a US or UK number of its own, come with the Business plan. You keep your number and forward
 the calls you want covered, such as the ones you miss on walks. It takes up to three calls at once, and a caller who can't get
 through can leave a voicemail. It introduces itself as your business's virtual assistant and says it's an AI if asked. Plans
-start {price_from}, with {intro}% off your first month, no setup fee and no contract. Grooming too? Read
+start {price_from}, with no setup fee and no contract. Grooming too? Read
 <a href="/blog/ai-powered-receptionist-for-dog-groomers">the guide for dog groomers</a>.</p>
 """,
         "faq": [
@@ -16071,7 +16040,7 @@ recording. Troubleshooting stops at the steps you've written.</li>
 <p>{brand} is an <a href="/">AI virtual receptionist</a> built for roofers and other home service businesses, including
 installers. It answers website chat on every plan and live phone calls on the Business plan, on its own number, while you keep
 yours and forward the calls you want covered. It introduces itself as your company's virtual assistant, says it's an AI if asked,
-and records calls after a short notice. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+and records calls after a short notice. Plans start {price_from}, with no setup fee and no
 contract. For other trades, see <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors</a>.</p>
 """,
         "faq": [
@@ -16173,7 +16142,7 @@ hours, or all of them during a storm (see <a href="/blog/ai-receptionist-missed-
 forward</a>). It takes up to three phone calls at once as standard; a caller who can't get through can leave a voicemail.</p>
 <p>It learns by reading your website, then you approve, edit or hide its answers. It books estimates into Google Calendar,
 puts urgent calls through to your on-call phone by rules you set, and emails you every lead and message, with the transcript and call
-recording in your dashboard. It says it's an AI if asked. Plans start {price_from}, with {intro}% off your first month, no setup fee and no
+recording in your dashboard. It says it's an AI if asked. Plans start {price_from}, with no setup fee and no
 contract. You can pause for up to three months in summer or cancel any time.</p>
 """,
         "faq": [
@@ -16274,7 +16243,7 @@ services</a>.</p>
 Business plan is the one that matters, because it answers live phone calls. You keep your number and forward the calls you want
 covered: missed calls, nights, or everything. It reads your website to learn your services and service area, and you approve
 every answer before it goes live. You get an email for every message and hand-over request, and every call is in your dashboard
-with a transcript and recording. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Set
+with a transcript and recording. Plans start {price_from}, with no setup fee and no contract. Set
 it up and call it from beside a loud road yourself.</p>
 """,
         "faq": [
@@ -16378,8 +16347,7 @@ contractors and home services</a>, and for overlapping well and plumbing work, t
 <p>{brand} is an <a href="/">AI virtual receptionist</a> for home service businesses. It reads your website to write a starting
 set of answers you approve, answers website chat, and on the Business plan answers phone calls on its own US or UK number while
 you keep yours and forward the calls you want covered. It introduces itself as your company's virtual assistant, says it's an AI
-if asked, and hands anyone who wants a person to your team. Plans start {price_from}, with {intro}% off your first month, no
-setup fee and no contract. Setting up and testing is free, so you can call it yourself with a no-water scenario before any
+if asked, and hands anyone who wants a person to your team. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free, so you can call it yourself with a no-water scenario before any
 customer does.</p>
 """,
         "faq": [
@@ -16467,8 +16435,7 @@ visit.</li>
 <p>Most AI receptionists charge a flat monthly price with an allowance, rather than per call. When comparing quotes, check
 whether the price includes VAT, whether there's a setup fee or a minimum term, and how many callers it can take at once during a
 storm week. {brand} plans are priced in pounds for UK businesses and exclude VAT, which is added at checkout where it applies. For
-a VAT invoice you ask the billing team. There's no setup fee and no contract, your first month on a monthly plan is {intro}% off,
-and there's a 14-day money-back guarantee.</p>
+a VAT invoice you ask the billing team. There's no setup fee and no contract, and there's a 14-day money-back guarantee.</p>
 {plans_table}
 <h2>Where {brand} fits for a UK business</h2>
 <p>{brand} is an <a href="/">AI receptionist for UK and US businesses</a>, built first for roofers and other
@@ -16581,7 +16548,7 @@ covered, and you write its answers in the dashboard. It introduces itself as you
 to be a person, and tells callers it's an AI if they ask. More for trades in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>.</p>
 {plans_table}
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free,
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free,
 so you can try it before a single customer calls.</p>
 """,
         "faq": [
@@ -16798,8 +16765,7 @@ the calls they miss, so the counter still answers when someone is free. Car repa
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It answers website chat on every plan and
 phone calls on the Business plan, on its own US or UK number; you keep your shop number and forward the calls you want covered.
 It introduces itself as your shop's virtual assistant, says it's an AI if asked, books into Google Calendar, takes lead details
-and your own questions, and emails you every lead, message and hand-over request. Plans start {price_from}, with {intro}% off
-your first month, no setup fee and no contract. Setting it up and testing it costs nothing, so you can try it on your own
+and your own questions, and emails you every lead, message and hand-over request. Plans start {price_from}, with no setup fee and no contract. Setting it up and testing it costs nothing, so you can try it on your own
 tune-up questions before the spring rush.</p>
 """,
         "faq": [
@@ -16903,7 +16869,7 @@ Website chats don't queue.</li>
 mechanics and marina service departments. It learns by reading your website, writes starter answers for you to approve, and lists what it couldn't answer so you can fill in brands, haul-out limits and winterization details. Website chat
 is on every plan; live phone calls and a phone number come with the Business plan. You keep your own number and forward the
 calls you want covered, whether that's missed calls, after-hours calls or all of them.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If your winter really is quiet,
+<p>Plans start {price_from}, with no setup fee and no contract. If your winter really is quiet,
 you can pause for up to three months. For the wider picture, read
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home service businesses</a> and
 <a href="/blog/ai-receptionist-for-seasonal-businesses">running one through a seasonal business year</a>.</p>
@@ -17007,8 +16973,7 @@ they're talking to a person, it says it's an AI, and anyone who asks for a perso
 business profile and starter answers for you to approve, edit or hide, and lists the questions it couldn't answer. For most
 carpet cleaners, that list is room definitions, stain policy and pet treatment. Website chat comes on every plan; phone calls
 are on the Business plan, on a US or UK number you forward your missed, after-hours or all calls to. It takes up to three calls
-at once as standard, and anyone who can't get through can leave a voicemail. Plans start {price_from}, with {intro}% off your
-first month, no setup fee and no contract, and setting up and testing is free. For other trades, see
+at once as standard, and anyone who can't get through can leave a voicemail. Plans start {price_from}, with no setup fee and no contract, and setting up and testing is free. For other trades, see
 <a href="/blog/ai-receptionist-for-contractors">AI receptionists for contractors and home service businesses</a>.</p>
 """,
         "faq": [
@@ -17100,7 +17065,7 @@ back. Sales calls from linen suppliers and directory listings are taken as a mes
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It reads your website to draft starter answers
 you approve, edit or hide, and lists what it couldn't answer so you can fill in your minimums and travel area. Website chat
 and tasting bookings work on every plan; answering phone calls on its own US or UK number is on the Business plan, and you keep
-your own number and forward the calls you want covered. Plans start {price_from}, with {intro}% off the first month, no setup fee
+your own number and forward the calls you want covered. Plans start {price_from}, with no setup fee
 and no contract. If you also rent out tables and tents, <a href="/blog/ai-virtual-receptionist-for-party-rental-companies">the party
 rental guide</a> covers those calls.</p>
 """,
@@ -17202,8 +17167,7 @@ emergency, the approved answer should be to call emergency services; an AI recep
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>, first for home services, and the same setup
 works for a childcare center. It reads your website and drafts starter answers for you to approve, edit or hide. Website chat comes with every plan; phone calls on its own US or UK number are on the Business
 plan, and you keep your own number and forward the calls you choose. Conversations run on {brand}'s own servers and only your
-team sees them: <a href="/blog/reyoz-privacy-and-security">privacy and security</a>. Plans start {price_from}, with {intro}% off
-the first month, no setup fee and no contract. Setup and testing are free: call it as a new parent, then as an enrolled
+team sees them: <a href="/blog/reyoz-privacy-and-security">privacy and security</a>. Plans start {price_from}, with no setup fee and no contract. Setup and testing are free: call it as a new parent, then as an enrolled
 parent asking about "my son", and check it puts you through.</p>
 """,
         "faq": [
@@ -17302,8 +17266,7 @@ receptionist gives</a>. For more on staying reachable while you work, see
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It reads your website, drafts starter answers
 for you to approve, and lists what it couldn't answer, which for a driving school is usually pick-up areas and the road test
 details. You keep your number and forward the calls you want covered: the ones you miss in the car, evenings, or all of them.
-It introduces itself as your school's virtual assistant and says it's an AI if asked. Plans start {price_from}, with {intro}% off
-your first month, no setup fee and no contract.</p>
+It introduces itself as your school's virtual assistant and says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist book driving lessons?",
@@ -17407,7 +17370,7 @@ similar to what's described in our guide on <a href="/blog/ai-receptionist-for-c
 contractors</a>. Website chat is on every plan; live phone calls and a phone number come with the Business plan. It learns by
 reading your website, shows you starter answers to approve, edit or hide, and lists what it couldn't answer so you can fill in
 your sizes and rules. If you also haul junk, our <a href="/blog/ai-powered-receptionist-for-junk-removal">junk removal
-article</a> covers those calls. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.
+article</a> covers those calls. Plans start {price_from}, with no setup fee and no contract.
 Setting up and testing is free, so you can call it yourself and ask about a 20-yard for shingles before any customer does.</p>
 """,
         "faq": [
@@ -17510,7 +17473,7 @@ let staff confirm specifics.</li>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>, first for home service companies, and the same
 setup suits an independent flower shop. Website chat is on every plan; phone answering, on its own US or UK number,
 is on the Business plan. It introduces itself as your shop's virtual assistant, never pretends to be a person, and calls are
-recorded after a short notice. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract, and you
+recorded after a short notice. Plans start {price_from}, with no setup fee and no contract, and you
 can pause for up to three months in a quiet stretch. Setting up and testing is free, so do it a few weeks before February.</p>
 """,
         "faq": [
@@ -17614,7 +17577,7 @@ after hours or all. It reads your website, writes starter answers you approve, b
 calls through with screening or arranges a call back, and emails you each lead. It takes up to three phone calls at once, and a
 caller who can't get through can leave a voicemail. Conversations run on {brand}'s own servers and only your team sees them; more in
 <a href="/blog/reyoz-privacy-and-security">how conversations are handled</a>.</p>
-<p>Plans start {price_from}, with {intro}% off your first month on a monthly plan, no setup fee and no contract. Setting up and
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and
 testing is free, so you can make the mock death call yourself before any family ever hears it.</p>
 """,
         "faq": [
@@ -17711,8 +17674,7 @@ introduces itself as your studio's virtual assistant and says it's an AI if aske
 phone calls on its own US or UK number on the Business plan; you keep your studio number and forward the calls you want
 covered. It answers from what you've approved, books into Google Calendar, takes lead details and your own questions, hands
 over or arranges a call back, and emails you each lead. It takes up to three calls at once as standard, and a caller who
-can't get through can leave a voicemail. Plans start {price_from}, with {intro}% off your first month on a monthly plan, no
-setup fee and no contract. As an AI receptionist system it won't replace your judgement about which clients to take on,
+can't get through can leave a voicemail. Plans start {price_from}, with no setup fee and no contract. As an AI receptionist system it won't replace your judgement about which clients to take on,
 but it will stop you returning ten voicemails to find the one that fits.</p>
 """,
         "faq": [
@@ -17805,8 +17767,7 @@ service companies</a> covers facility manager calls and site requests too.</p>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It answers phone calls on the Business plan
 and website chat on every plan, gives your approved answers, books discovery calls into Google Calendar, takes lead details,
 hands calls over or arranges a call back, and emails you each lead. It introduces itself as your company's virtual assistant
-and says it's an AI if asked. Plans start {price_from}, with {intro}% off your first month,
-no setup fee and no contract. Setting up and testing costs nothing, so you can try the outage call before any client does.</p>
+and says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract. Setting up and testing costs nothing, so you can try the outage call before any client does.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell an outage from a routine IT request?",
@@ -17907,8 +17868,7 @@ one-room practice that's rarely the limit. More on running solo: <a href="/blog/
 receptionist for solo business owners</a>.</p>
 <h2>Where {brand} fits</h2>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>, and it works the same way for a treatment room
-as it does for a <a href="/ai-receptionist-for-salons">salon</a>. Plans start {price_from}, with {intro}% off your first month,
-no setup fee, no contract and a 14-day money-back guarantee. Setting up and testing is free, so you can call it yourself with
+as it does for a <a href="/ai-receptionist-for-salons">salon</a>. Plans start {price_from}, with no setup fee, no contract and a 14-day money-back guarantee. Setting up and testing is free, so you can call it yourself with
 the first-timer's question before a single client hears it.</p>
 """,
         "faq": [
@@ -18009,8 +17969,7 @@ enter them yourself.</li>
 calls on the Business plan, gives only your approved answers, books into Google Calendar, takes lead details, hands over or arranges
 a call back, and emails you each lead. The AI runs on {brand}'s own servers, and only your team sees the conversations; details in
 <a href="/blog/reyoz-privacy-and-security">privacy and security</a>. For a nearby example from another licensed trade, see the
-<a href="/blog/ai-virtual-receptionist-for-insurance-agencies">insurance agency guide</a>. Plans start {price_from}, with
-{intro}% off the first month, no setup fee and no contract.</p>
+<a href="/blog/ai-virtual-receptionist-for-insurance-agencies">insurance agency guide</a>. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist quote mortgage rates?",
@@ -18108,8 +18067,7 @@ studios</a> covers the class side.</p>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It reads your website and drafts starter
 answers for you to approve, edit or hide, and lists what it couldn't answer so you can fill in the recital dates and makeup policy
 yourself. It answers website chat on every plan and live phone calls on the Business plan, books into Google Calendar, introduces
-itself as your studio's virtual assistant, and says it's an AI if a parent asks. Plans start {price_from}, with {intro}% off the
-first month, no setup fee and no contract.</p>
+itself as your studio's virtual assistant, and says it's an AI if a parent asks. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist book trial music lessons?",
@@ -18207,7 +18165,7 @@ a CSV. There's no CRM or Zapier connection.</li>
 <h2>Where {brand} fits</h2>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. The Starter plan covers website chat and
 bookings, which suits a photographer whose inquiries mostly come through the site. Phone calls, with a US or UK number, come
-on the Business plan. Plans start {price_from}, with {intro}% off your first month, no setup fee, no contract and a 14-day
+on the Business plan. Plans start {price_from}, with no setup fee, no contract and a 14-day
 money-back guarantee. You can pause for up to three months in your quiet season, and setting up and testing it before a real
 couple calls is free.</p>
 """,
@@ -18306,8 +18264,7 @@ well-run voicemail</a>, may be enough. If most are "what size, what hours, do yo
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It answers website chat on every plan, and
 phone calls on its own US or UK number on the Business plan. You keep your existing number and forward the calls you want
 covered: missed ones, after hours, or all of them. It reads your website, writes starter answers for you to approve, says
-it's an AI if asked, and never pretends to be a person. Plans start {price_from}, with {intro}% off your first month, no setup
-fee and no contract. For a business with a similar mix of tenant and prospect calls, see our guide for
+it's an AI if asked, and never pretends to be a person. Plans start {price_from}, with no setup fee and no contract. For a business with a similar mix of tenant and prospect calls, see our guide for
 <a href="/blog/ai-receptionist-for-property-managers">property managers</a>.</p>
 """,
         "faq": [
@@ -18414,8 +18371,7 @@ plan and, on the Business plan, phone calls on its own US or UK number; you keep
 covered. It reads your website to draft answers you approve, books into Google Calendar, takes lead details, hands over or
 arranges a call back, and emails you each lead. For B2B accounts, see
 <a href="/blog/ai-virtual-receptionist-for-commercial-clients">handling commercial client calls</a>; for the basics,
-<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from},
-with {intro}% off your first month, no setup fee and no contract.</p>
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist give sign and banner quotes?",
@@ -18521,7 +18477,7 @@ as a CSV file.</li>
 respected.</li></ul>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. Website chat and booking come on every plan;
 live phone calls on your own US or UK number come with the Business plan, and you keep your firm's number by forwarding the calls
-you want covered. Plans start {price_from}, with {intro}% off your first month, no setup fee, no contract and a 14-day money-back
+you want covered. Plans start {price_from}, with no setup fee, no contract and a 14-day money-back
 guarantee. For a similar professional
 office, see <a href="/blog/ai-virtual-receptionist-for-accountants-and-bookkeepers">how accountants use one</a>.</p>
 """,
@@ -18622,7 +18578,7 @@ infected".</li></ol>
 <a href="/ai-receptionist-for-salons">salons and beauty businesses</a> it already serves. It answers website chat on every plan
 and phone calls on the Business plan, takes up to three calls at once as standard, records calls after a short notice, and keeps
 every conversation in your dashboard with a transcript. It works in English for US and UK businesses. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist give tattoo price quotes?",
@@ -18721,7 +18677,7 @@ calls on the Business plan, on its own US or UK number, while you keep your exis
 covered. It gives only your approved answers, books into Google Calendar, takes lead details, hands over or arranges a call back,
 and emails you each lead. The dashboard keeps every transcript and call recording.</p>
 <p>For a tutoring center, the honest limits are the ones above: English only, no texts, no payments, and no access to student
-records. Plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. Setting up and testing is
+records. Plans start {price_from}, with no setup fee and no contract. Setting up and testing is
 free, so you can try it on a few practice calls before a single parent hears it.</p>
 """,
         "faq": [
@@ -18822,7 +18778,7 @@ words.</li>
 and phone calls on the Business plan, on its own US or UK number. It introduces itself as your virtual assistant, says
 it's an AI if asked, books into Google Calendar, takes lead details, hands over to your team or arranges a call back, and
 emails you each lead. Every conversation is in your dashboard with a transcript and call playback. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist take vacation rental bookings?",
@@ -18918,7 +18874,7 @@ plan or outside-caterer fee. It introduces itself as your venue's virtual assist
 email for every lead, message and hand-over request. If you're new to the idea, start with
 <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it works for
 <a href="/blog/ai-virtual-receptionist-for-party-rental-companies">party rental companies</a>, whose date questions look a lot
-like yours. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+like yours. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell a couple whether their wedding date is available?",
@@ -19013,8 +18969,7 @@ ask the questions your customers ask. Setting up and testing is free. If your wo
 <h2>Where {brand} fits</h2>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a> in the trades. It introduces itself as your
 business's virtual assistant, never pretends to be a person, and says it's an AI if asked. Calls are recorded after a short
-notice. Plans start {price_from}, with {intro}% off your first
-month, no setup fee, no contract and a 14-day money-back guarantee. You can pause for up to three months when the work slows.</p>
+notice. Plans start {price_from}, with no setup fee, no contract and a 14-day money-back guarantee. You can pause for up to three months when the work slows.</p>
 """,
         "faq": [
             ("Can an AI receptionist quote window cleaning prices?",
@@ -19117,7 +19072,7 @@ the Business plan, phone calls. It gives your approved answers, books into Googl
 arranges a call back, and emails you each lead and hand-over request. Under Call forwarding you choose who gets which calls
 and when; screening lets the person hear who's calling and press 1 to take it, and if nobody picks up it takes a message.
 Anyone who asks for a person is handed over or offered a call back, sales calls become messages, and it says it's an AI if
-asked. Plans start {price_from}, with {intro}% off the first month, and setting up and testing your rules is free.</p>
+asked. Plans start {price_from}, and setting up and testing your rules is free.</p>
 """,
         "faq": [
             ("When should an AI receptionist system transfer a call to a person?",
@@ -19218,7 +19173,7 @@ offering only free times, takes name, number and what the inquiry is about, hand
 and emails you every lead. It takes up to three calls at once as standard; a caller who can't get through can leave a
 voicemail. The AI runs on {brand}'s own servers, and conversations aren't sent to outside AI companies.</p>
 <p>Limits: English only, no outbound calls or text messages, no payments, and no CRM or Zapier connections. Plans start
-{price_from}, with {intro}% off the first month, no setup fee and no contract.</p>
+{price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("What is an AI receptionist system?",
@@ -19313,7 +19268,7 @@ takes up to three phone calls at once as standard; a fourth caller can leave a v
 <li>Decide which calls to forward: missed, after hours, or all.</li></ol>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>, roofers and home service companies first.
 Website chat and bookings start on Starter; live phone calls on its own US or UK number are on the Business plan. Plans start
-{price_from}, with {intro}% off your first month, no setup fee and no contract, and setting up and testing is free.</p>
+{price_from}, with no setup fee and no contract, and setting up and testing is free.</p>
 """,
         "faq": [
             ("What are the requirements for an AI receptionist system?",
@@ -19408,7 +19363,7 @@ your vans or Google listing.</li>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>. It answers website chat and, on the Business
 plan, phone calls, gives only the answers you've approved, books into Google Calendar, takes each caller's details, hands over to
 your team or arranges a call back, and emails you every lead. You keep your number and forward the calls you want covered. It
-starts {price_from}, with {intro}% off the first month, no setup fee, no contract, a 14-day money-back guarantee, and setting up
+starts {price_from}, with no setup fee, no contract, a 14-day money-back guarantee, and setting up
 and testing is free, so you can run the side-by-side before you pay.</p>
 <p>What it won't replace: it doesn't make outbound or follow-up calls, doesn't reply by text message, works in English only, takes
 no payments and has no CRM connection. Leads export as a CSV file, but your old provider's history won't load into it. If you're
@@ -19613,7 +19568,7 @@ needs a person to call them.</li>
 <h2>Keeping {brand} current</h2>
 <p>{brand} is <a href="/">an AI receptionist system built for small businesses</a>: website chat on every plan, phone calls on the
 Business plan, with your own number kept and forwarded. Upkeep happens in one dashboard: approve, edit or hide answers, set office
-hours, change call forwarding rules, invite or remove team members, and see what it couldn't answer. Plans start {price_from}, with {intro}% off the first month, no setup fee and no
+hours, change call forwarding rules, invite or remove team members, and see what it couldn't answer. Plans start {price_from}, with no setup fee and no
 contract.</p>
 """,
         "faq": [
@@ -19819,7 +19774,7 @@ day, no answering setup will fix it: the customer turns up on the old date, or n
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a> that answers calls and website chats 24/7. It books new
 visits into Google Calendar at free times, answers policy questions only from what you've approved, and passes cancel, move and
 confirm requests to your team by email, with the full conversation in your dashboard. Phone calls are on the Business plan; plans
-start {price_from}, with {intro}% off the first month and no setup fee. For how new bookings work, read
+start {price_from}, with no setup fee. For how new bookings work, read
 <a href="/blog/ai-appointment-booking">AI appointment booking</a>.</p>
 """,
         "faq": [
@@ -19922,8 +19877,7 @@ walkers</a> and <a href="/blog/ai-powered-receptionist-for-dog-groomers">dog gro
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a> that answers website chat on every plan and phone calls on the
 Business plan, on its own US or UK number. You keep your kennel number and forward the calls you want covered: missed ones, after
 hours, or all of them. It drafts answers from your website for you to approve, says when it doesn't know, and emails you every
-request and message. Plans start {price_from}, with {intro}% off your first month, no setup
-fee and no contract.</p>
+request and message. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist book boarding stays for my kennel?",
@@ -20029,7 +19983,7 @@ picture for trades in <a href="/blog/ai-receptionist-for-contractors">AI recepti
 service trades. It reads your website to draft its answers, which you approve, edit or hide before anything goes live.
 Website chat and bookings come on every plan; live phone calls on your own US or UK number come on Business, and you keep
 your own number and forward the calls you want covered. It introduces itself as your virtual assistant and says it's an
-AI if asked. Plans start {price_from}, with {intro}% off your first month, no setup fee and a 14-day money-back guarantee.</p>
+AI if asked. Plans start {price_from}, with no setup fee and a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("Can an AI receptionist quote a Christmas light install?",
@@ -20123,8 +20077,7 @@ on its listing. It pays off when custom orders and tastings are the business and
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a>. It reads your website and drafts starter answers for you to
 approve, edit or hide, and lists what it couldn't answer, like your allergen wording. Website chat and tasting bookings are on
 every plan; phone calls on their own US or UK number are on the Business plan, and you keep your own number. It takes up to three
-calls at once as standard, and a caller who can't get through can leave a voicemail. Plans start {price_from}, with {intro}% off the
-first month, no setup fee and no contract. For a neighboring trade, see
+calls at once as standard, and a caller who can't get through can leave a voicemail. Plans start {price_from}, with no setup fee and no contract. For a neighboring trade, see
 <a href="/blog/ai-receptionist-system-for-caterers">how caterers use it</a>.</p>
 """,
         "faq": [
@@ -20219,7 +20172,7 @@ need you. The point is to get you to those calls with the facts already in hand.
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service businesses</a>. It reads your website, writes starter
 answers you approve or edit, and lists what it couldn't answer for you to fill in. It introduces itself as your business's virtual
 assistant and says it's an AI if asked. Phone calls are on the Business plan; you keep your number and forward the calls you want
-covered. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+covered. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist qualify home building leads?",
@@ -20318,7 +20271,7 @@ emergencies and upset callers</a>.</p>
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a>. It reads your website, drafts answers about your programs
 for you to approve, and answers chat on your site and, on the Business plan, calls on its own number. You keep your number and
 forward the calls you miss during sessions, or all of them. It says it's your virtual assistant, never pretends to be a person,
-and hands anyone who asks for you to your team. Plans start {price_from}, with {intro}% off your first month and no contract. The
+and hands anyone who asks for you to your team. Plans start {price_from}, with no setup fee. The
 closest guides are for <a href="/blog/ai-powered-receptionist-for-dog-groomers">dog groomers</a> and
 <a href="/blog/ai-virtual-receptionist-for-pet-sitters-and-dog-walkers">pet sitters and dog walkers</a>.</p>
 """,
@@ -20416,7 +20369,7 @@ English only. It answers up to three phone calls at once as standard; a fourth c
 home service trades, and it works the same way for drywall: it reads your website, writes starter answers you approve, and
 lists what it couldn't answer so you can fill in your minimum charge, texture work and service area. Phone calls are on the
 Business plan; you keep your number and <a href="/blog/forward-calls-to-ai-receptionist">forward the calls you want
-covered</a>. Plans start {price_from}, with {intro}% off your first month and no setup fee. If you're new to the idea, start
+covered</a>. Plans start {price_from}, with no setup fee. If you're new to the idea, start
 with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or see how it handles the wider trades in
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>.</p>
 """,
@@ -20524,8 +20477,7 @@ install.</p>
 website, writes a business profile and starter answers you approve, edit or hide, and lists what it couldn't answer so you can
 fill in your TV mounting policy and consultation details. You keep your own number and forward the calls you want covered:
 missed ones, after hours, or all of them. Live phone calls and a phone number come with the Business plan; website chat works
-on every plan. It introduces itself as your company's virtual assistant and says it's an AI if asked. Plans start {price_from},
-with {intro}% off your first month, no setup fee and no contract. For how it fits other trades, see
+on every plan. It introduces itself as your company's virtual assistant and says it's an AI if asked. Plans start {price_from}, with no setup fee and no contract. For how it fits other trades, see
 <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors and home service businesses</a>.</p>
 """,
         "faq": [
@@ -20622,7 +20574,7 @@ answers you approve or edit, lists what it couldn't answer, and says it's an AI 
 email for every lead, message and hand-over request, with transcripts and recordings in the dashboard. New to the idea? Start
 with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>, or read the wider guide for
 <a href="/blog/ai-receptionist-for-contractors">contractors and home services</a>.</p>
-<p>Plans start {price_from}, with {intro}% off the first month on a monthly plan, no setup fee and no contract. Setting it up
+<p>Plans start {price_from}, with no setup fee and no contract. Setting it up
 and testing it on your own no-heat and error code questions is free.</p>
 """,
         "faq": [
@@ -20722,8 +20674,7 @@ the details and passes them to your team by lead email; it doesn't change or can
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a>, built first for
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service companies</a>, and the intake above is a close fit.
 You keep your office number and forward the calls you want covered: the ones you miss, after hours, or all of them. It reads your
-website to draft starter answers you approve, and introduces itself as your firm's virtual assistant, never as a person. Live phone calls are on the Business plan; plans start {price_from}, with {intro}% off your first
-month, no setup fee and no contract.</p>
+website to draft starter answers you approve, and introduces itself as your firm's virtual assistant, never as a person. Live phone calls are on the Business plan; plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell a caller where their property line is?",
@@ -20826,8 +20777,7 @@ hours.</li>
 same setup works for a limo or party bus company: it answers website chat on every plan and phone calls on the Business plan, on
 its own US or UK number, while you keep your existing number. It speaks English only, doesn't do text messages, doesn't take payments
 and doesn't connect to dispatch software or CRMs. Event businesses with similar calls include
-<a href="/blog/ai-receptionist-system-for-wedding-venues">wedding venues</a>. Plans start {price_from}, with {intro}% off the
-first month, no setup fee and no contract.</p>
+<a href="/blog/ai-receptionist-system-for-wedding-venues">wedding venues</a>. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist confirm a limo is available for my date?",
@@ -20922,7 +20872,7 @@ approve, and lists the questions it couldn't answer, which for a notary is usual
 Business plan it answers phone calls on its own US or UK number: you keep your number and forward the calls you want covered,
 such as missed calls while you're at a signing, or after hours. It introduces itself as your business's virtual assistant, says it's an AI if asked, and you get an email for every new
 booking and message.
-Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If you also run a one-person
+Plans start {price_from}, with no setup fee and no contract. If you also run a one-person
 practice with no office, read <a href="/blog/ai-receptionist-for-one-person-business">AI receptionist for solo business
 owners</a>.</p>
 """,
@@ -21024,7 +20974,7 @@ read the transcripts.</p>
 <h2>Where {brand} fits</h2>
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a>, built first for roofers and other
 <a href="/blog/ai-receptionist-for-contractors">contractors and home service companies</a>. Live phone calls and your own US or UK
-number come with the Business plan; plans start {price_from}, with {intro}% off the first month, no setup fee and no contract. It
+number come with the Business plan; plans start {price_from}, with no setup fee and no contract. It
 says it's your virtual assistant, never pretends to be a person, and hands anyone who asks for a person to your team. You can pause
 it for up to three months when the plant closes for winter.</p>
 """,
@@ -21128,7 +21078,7 @@ how often to tune.</li>
 See <a href="/blog/ai-receptionist-for-contractors">how it works for trades on the job</a>. It answers website chat on every
 plan, and phone calls on its own US or UK number on the Business plan. It introduces itself as your business's virtual assistant
 and says it's an AI if asked. If you work alone, <a href="/blog/ai-receptionist-for-one-person-business">this guide for solo
-owners</a> covers which plan fits. Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+owners</a> covers which plan fits. Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist book piano tunings into my calendar?",
@@ -21230,7 +21180,7 @@ businesses</a>.</p>
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a> in the home services trades, radon companies included. It reads
 your website, drafts answers you approve, edit or hide, and lists what it couldn't answer, which for radon is usually your test
 vs fix wording and your health line. It answers website chat on every plan and phone calls on the Business plan, books into Google
-Calendar, and says it's an AI if asked. Plans start {price_from}, with {intro}% off the first month, no setup fee and no
+Calendar, and says it's an AI if asked. Plans start {price_from}, with no setup fee and no
 contract.</p>
 """,
         "faq": [
@@ -21326,8 +21276,7 @@ it, it says so and offers a call back, so you decide whether the drive is worth 
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a>, built first for roofing and other trades; the setup is close to <a href="/blog/ai-receptionist-for-contractors">AI receptionist for contractors</a>. It reads your website, drafts starter answers
 for you to approve, edit or hide, and lists what it couldn't answer, such as the rig lengths you take or the campgrounds you cover.
 Live phone calls on a US or UK number come with the Business plan, and you keep your shop number
-and forward the calls you want covered. Plans start {price_from}, with {intro}% off your first month on a monthly plan, no setup
-fee and a 14-day money-back guarantee. You can pause for up to 3 months in the slow season.</p>
+and forward the calls you want covered. Plans start {price_from}, with no setup fee and a 14-day money-back guarantee. You can pause for up to 3 months in the slow season.</p>
 """,
         "faq": [
             ("Can an AI receptionist handle RV breakdown calls from travelers?",
@@ -21427,7 +21376,7 @@ and if you also do full window and door replacement, the
 on the Business plan, your phone calls, 24/7, while you keep your own number and forward the calls you want covered. It
 introduces itself as your virtual assistant, says it's an AI if asked, and sends you an email for every lead and message. If
 you're new to the idea, start with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start
-{price_from}, with {intro}% off your first month and no setup fee.</p>
+{price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Can an AI receptionist give shower door prices?",
@@ -21524,7 +21473,7 @@ seasonal businesses</a>.</p>
 answers you approve, edit or hide, and lists what it couldn't answer so you can fill in turnaround times, pickup areas and brands.
 Live phone calls on its own US or UK number come with the Business plan; you keep your shop number and forward the calls you
 want covered, such as missed calls or everything after closing. Website chat works on every plan.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. If you're new to the idea, start
+<p>Plans start {price_from}, with no setup fee and no contract. If you're new to the idea, start
 with <a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is and how it works</a>, then set it up in March, before
 the first warm weekend.</p>
 """,
@@ -21623,7 +21572,7 @@ you want covered. Many tailors start with <a href="/blog/ai-receptionist-missed-
 after-hours calls only</a>. You get an email for every new lead and message, and every conversation is in your dashboard with a
 transcript. For a closer look at booking, read <a href="/blog/ai-appointment-booking">how AI appointment booking works</a>, or
 see how it works for <a href="/ai-receptionist-for-salons">salons and beauty businesses</a>, which share a lot of your calls.
-Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract.</p>
+Plans start {price_from}, with no setup fee and no contract.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell a customer if their alterations are ready?",
@@ -21718,8 +21667,7 @@ your counter will still be busy. Repair-side calls work the same way as in
 <p>{brand} is <a href="/">an AI receptionist for small businesses</a> that answers your website chat and, on the Business plan,
 your phone calls on its own US or UK number. You keep your shop number and forward the calls you want covered, such as missed
 calls, lunch rush or after hours. It introduces itself as your shop's virtual assistant and says it's an AI if asked. If you're new to the idea, start with
-<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from}, with {intro}% off your first
-month, no setup fee and a 14-day money-back guarantee.</p>
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from}, with no setup fee and a 14-day money-back guarantee.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell callers which tire sizes we have in stock?",
@@ -21824,7 +21772,7 @@ in English only.</p>
 your website chat on every plan, and live phone calls on your own US or UK number on the Business plan. You keep your shop
 number and forward the calls you want covered: the ones you miss, after hours, or all of them. It takes up to three calls at
 once as standard, and a caller who can't get through can leave a voicemail.</p>
-<p>Plans start {price_from}, with {intro}% off your first month, no setup fee and no contract. Setting up and testing is free,
+<p>Plans start {price_from}, with no setup fee and no contract. Setting up and testing is free,
 so you can call it yourself with "how much to redo a loveseat?" before a customer does.</p>
 """,
         "faq": [
@@ -21922,8 +21870,7 @@ that matters.</li>
 <a href="/blog/ai-receptionist-for-contractors">home service contractors</a>. It reads your website to write starter answers you
 approve, edit or hide, and lists the questions it couldn't answer, such as your on-call hours or bat season policy. Phone calls need the
 Business plan; you keep your number and forward missed, after-hours or all calls. You get an email for every lead, message and
-hand-over request, and every call has a transcript and recording in your dashboard. Plans start {price_from}, the first month is
-{intro}% off, and there's no contract or setup fee.</p>
+hand-over request, and every call has a transcript and recording in your dashboard. Plans start {price_from}, and there's no contract or setup fee.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell a caller how to get a bat or raccoon out themselves?",
@@ -22031,8 +21978,7 @@ under supplier invoices.</p>
 <p>{brand} is <a href="/">an AI receptionist for home service businesses</a> that answers your website chat and, on the Business
 plan, your phone calls. It sends an email for every new lead, call message and hand-over request, and keeps every conversation,
 recording and lead status in one dashboard. If you're new to the idea, start with
-<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from}, with {intro}% off the first
-month and no contract.</p>
+<a href="/blog/what-is-an-ai-receptionist">what an AI receptionist is</a>. Plans start {price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("How quickly should I call back a lead from an AI receptionist?",
@@ -22232,7 +22178,7 @@ last year's range.</li></ul>
 answers you approve, edit or hide, gives only the prices and ranges you've approved, and otherwise takes the details so your team
 can quote. It books into Google Calendar, including a day or time the caller names if it's free, and emails you every lead.
 If a caller wants to move or cancel an existing visit, it takes the details and passes them to your team. Plans start
-{price_from}, with {intro}% off your first month and no setup fee.</p>
+{price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Will an AI receptionist give my prices to callers?",
@@ -22327,8 +22273,7 @@ a slot, and report an emergency. A list of calls worth making is in
 fourth caller can leave a voicemail. It doesn't take payments or reply by text, and it won't judge a tricky complaint the way
 you would, so it hands those to your team.</p>
 <p>{brand} is <a href="/">an AI receptionist for home service businesses</a> that answers your website chat and, on the Business
-plan, your phone calls. Setting up and testing is free, there's no setup fee or contract, and plans start {price_from}, with
-{intro}% off your first month.</p>
+plan, your phone calls. Setting up and testing is free, there's no setup fee or contract, and plans start {price_from}.</p>
 """,
         "faq": [
             ("What is the most common AI receptionist setup mistake?",
@@ -22622,7 +22567,7 @@ plan, your phone calls. It reads your website, drafts starter answers for you to
 answer, which is where you add the hiring, invoice and delivery answers above. Your forwarding rules decide which calls reach a
 person and when; if nobody picks up, it takes a message. You get an email for every call message and hand-over request, and
 every call is in your dashboard with a transcript and recording. Sales pitches are taken as a message, not put through. Plans
-start {price_from}, with {intro}% off your first month and no setup fee.</p>
+start {price_from}, with no setup fee.</p>
 """,
         "faq": [
             ("Can an AI receptionist tell job applicants whether we're hiring?",
@@ -22691,7 +22636,7 @@ TOPICS = [("roofing", "For roofing companies"), ("start", "AI receptionists expl
 SITE_FAQS = [
     ("Pricing, trials & billing", [
         ("How much does {brand} cost?",
-         "Monthly plans start {price_from}, with lower annual billing rates and {intro}% off your first month. There are no setup fees or long-term contracts."),
+         "Monthly plans start {price_from}, with lower annual billing rates. There are no setup fees or long-term contracts."),
         ("Can I try {brand} before paying?",
          "Yes. You can create your account, paste your website, inspect your drafted business profile and answers, and test conversations free in the playground before paying to go live."),
         ("Are there any setup fees, hidden call charges or cancellation penalties?",
