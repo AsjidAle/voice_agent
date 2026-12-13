@@ -253,11 +253,11 @@ TEAM_LINE = {"sales": "Find the owners who miss calls, and show them what Reyoz 
              "growth": "Partnerships that bring us customers.",
              "people": "Hire well, and look after the people who join."}
 
-HOW = [("Apply", "Send the form with your CV. It takes about five minutes."),
+HOW = [("Apply", "Send the form with your CV."),
        ("We read it", "If your experience fits, we contact you by email or phone within a week."),
-       ("A short call", "15 to 20 minutes about you and the role. Calling roles also make a short practice call."),
-       ("Interview", "A conversation with the team you'd join, and for some roles a small task."),
-       ("Offer", "The pay, the hours and the start date, in writing.")]
+       ("A short call", "15 to 20 minutes about you and the role."),
+       ("Interview", "Experience and skills valitidation, with a few practical questions."),
+       ("Offer", "The pay, the hours and the start date.")]
 
 
 def _day(d):
