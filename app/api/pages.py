@@ -698,6 +698,13 @@ def _llms_text(full=False):
     brand = v["brand"]
     strip_html = lambda txt: re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", txt)).strip()
     roof = sc.INDUSTRIES["roofers"]
+    core_slugs = [
+        "what-is-an-ai-receptionist", "best-ai-receptionist-small-business", "ai-receptionist-cost",
+        "ai-receptionist-comparison-2026", "cheapest-vs-best-value-ai-receptionist",
+        "ai-powered-receptionist-guide", "ai-receptionist-software-for-small-business",
+        "ai-receptionist-roi-calculator-guide", "keep-your-business-number-ai-receptionist",
+        "ai-receptionist-features", "ai-receptionist-glossary",
+    ]
     roofing_posts = [s for s in sc.POST_ORDER if sc.POSTS[s].get("topic") == "roofing"]
     lines = [
         f"# {brand}",
@@ -728,11 +735,16 @@ def _llms_text(full=False):
         f"- [Roofing FAQ]({base}/blog/roofing-answering-service-faq): 40 questions roofing companies ask about {brand}, answered.",
         f"- [Frequently asked questions]({base}/faq): pricing, accuracy, call forwarding, setup and privacy.",
         f"- [Industries]({base}/industries): industry pages with trade-specific examples and FAQs.",
-        f"- [Blog]({base}/blog): practical guides for roofing companies and other local service businesses.",
+        f"- [Blog]({base}/blog): practical guides for local service businesses and AI receptionist buyers.",
         f"- [Full Q&A Knowledge Base]({base}/llms-full.txt): single-file complete Markdown corpus of all FAQs and trade guides.",
         "",
-        "## For roofing companies",
+        "## Core AI Receptionist Guides & Buyer Comparisons",
     ]
+    for s in core_slugs:
+        if s in sc.POSTS:
+            cp = sc.POSTS[s]
+            lines.append(f"- [{cp['title']}]({base}/blog/{s}): {cp['description'].replace('{brand}', brand)}")
+    lines += ["", "## For roofing companies"]
     for s in roofing_posts:
         rp = sc.POSTS[s]
         lines.append(f"- [{rp['title']}]({base}/blog/{s}): {rp['description'].replace('{brand}', brand)}")
@@ -745,8 +757,9 @@ def _llms_text(full=False):
         cmp = sc.COMPARE[s]
         lines.append(f"- [{cmp['title']}]({base}/compare/{s}): {cmp['description'].replace('{brand}', brand)}")
     lines += ["", "## Other articles"]
+    skip_slugs = set(roofing_posts) | set(core_slugs)
     for s in sc.POST_ORDER:
-        if s in roofing_posts:
+        if s in skip_slugs:
             continue
         p = sc.POSTS[s]
         lines.append(f"- [{p['title']}]({base}/blog/{s}): {p['description'].replace('{brand}', brand)}")
