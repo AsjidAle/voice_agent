@@ -553,7 +553,7 @@ h2{font-size:clamp(32px,3.3vw,50px);line-height:1.08;letter-spacing:-.038em;font
 .studio .swoosh{opacity:.35}
 /* pricing: header row + full-width plans */
 .pricing{display:block}
-.plans{grid-template-columns:repeat(4,1fr);gap:18px}
+.plans{grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px}
 .plan{padding:30px 26px;border-radius:18px}
 .toggle{margin-top:4px}
 /* hero: portrait as the backdrop, calmer chrome */
