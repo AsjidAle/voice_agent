@@ -1,14 +1,14 @@
 """Reading the website (crawl jobs) and the Answer Bank: rebuilding it from the profile and dropping its caches."""
 import logging
 
-from .common import try_import
+from app.utils.common import try_import
 
 log = logging.getLogger(__name__)
 
 
 def start_job(tenant_id, fn_name, fresh=False):
     """Start a crawl/recrawl. -> (job_id, message)."""
-    pipeline = try_import("app.ingest.pipeline")
+    pipeline = try_import("app.services.ingest.pipeline")
     fn = getattr(pipeline, fn_name, None) if pipeline else None
     if not fn:
         return None, "Website reading isn't available yet. You can fill in the profile by hand."
@@ -19,7 +19,7 @@ def start_job(tenant_id, fn_name, fresh=False):
 
 def refresh_bank(tenant_id):
     """Rebuild pack answers from the profile and drop the live caches. -> rebuilt count or None."""
-    bank = try_import("app.brain.bank")
+    bank = try_import("app.services.brain.bank")
     if not bank:
         return None
     try:
@@ -32,13 +32,13 @@ def refresh_bank(tenant_id):
 
 
 def invalidate(tenant_id):
-    bank = try_import("app.brain.bank")
+    bank = try_import("app.services.brain.bank")
     if bank and hasattr(bank, "invalidate"):
         bank.invalidate(tenant_id)
 
 
 def embed_questions(questions):
-    from ..embed import embed
+    from app.utils.embed import embed
     return embed(questions).tolist()
 
 

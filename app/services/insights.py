@@ -2,11 +2,14 @@
 revenue and usage), computed in one pass over the organisations. Read only."""
 from datetime import timedelta
 
-from .. import accounts, config, db
-from ..billing import entitlements, providers, service, store
-from .common import out
-from .organisations import row as org_row
-from .system_checks import system_checks
+from app.services import accounts
+from app.utils import config
+from app.models import db
+from app.services.billing import entitlements, providers, service
+from app.models import billing_store as store
+from app.utils.common import out
+from app.services.organisations import row as org_row
+from app.services.system_checks import system_checks
 
 def overview():
     counts = {s: 0 for s in ("trialing", "active", "past_due", "canceled", "none")}
@@ -207,7 +210,7 @@ def insights():
     }
     customers.sort(key=lambda c: (c["health"]["rank"], -c["conversations"]))
 
-    from .. import llm
+    from app.utils import llm
     health = {"llm": llm.available(),
               "email_failed_7d": db.outbox.count_documents({"status": "error", "at": {"$gte": d7}}),
               "emails_logged_only": not (config.BREVO_API_KEY or config.SMTP_URL),

@@ -116,7 +116,7 @@ Open https://aws.reyoz.com and log in with the platform admin from `app.env`.
 - **Speech speed, go/no-go for calls.** Live answers that aren't pre-recorded are spoken by the TTS model on the CPU:
   ```bash
   ssh ubuntu@<ip> 'cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env exec -T app python -c "
-  import time; from app.voice import tts, stt
+  import time; from app.services.voice import tts, stt
   tts.synthesize(\"Warm up.\", \"bf_emma\")
   t=time.time(); w=tts.synthesize(\"Thanks for calling. We can repair your roof on Tuesday.\", \"bf_emma\"); a=time.time()-t
   t=time.time(); stt.transcribe(w, \"audio/wav\"); print(f\"TTS {a:.2f}s STT {time.time()-t:.2f}s\")"'
@@ -223,7 +223,7 @@ name) in Platform admin → File storage.
 - **Platform admin two-step login:** the platform admin needs a code from an authenticator app on every new login
   (set up on the first login after 29 Nov 2026: an emailed code plus the app's code). Lost phone, or a new
   `SESSION_SECRET`: on the server `cd /srv/reyoz/app/deploy/aws && docker compose --env-file /srv/reyoz/compose.env
-  exec app python -m app.twofa reset you@example.com`, then log in and set it up again. Emergency only:
+  exec app python -m app.utils.twofa reset you@example.com`, then log in and set it up again. Emergency only:
   `PLATFORM_ADMIN_2FA=0` in `/srv/reyoz/app.env` and a deploy switches the requirement off.
 - **Locked out by wrong passwords:** 10 wrong passwords lock an account for 15 minutes (30 from one address lock
   that address). "Forgot your password?" lifts an account's lock.

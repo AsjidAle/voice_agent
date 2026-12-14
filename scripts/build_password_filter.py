@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from app import password_filter  # noqa: E402
+from app.utils import password_filter  # noqa: E402
 
 
 def main(paths):

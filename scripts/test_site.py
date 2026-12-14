@@ -24,7 +24,8 @@ try:
     load_dotenv(ROOT / ".env")
 except ImportError:
     pass
-from app import config, db  # noqa: E402
+from app.utils import config
+from app.models import db  # noqa: E402
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">

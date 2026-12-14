@@ -2,8 +2,8 @@
 the latest website read and recent activity. Small aggregations only."""
 from datetime import timedelta
 
-from .. import db
-from .common import out
+from app.models import db
+from app.utils.common import out
 
 
 def _per_day(coll, tid, field, since, extra=None):

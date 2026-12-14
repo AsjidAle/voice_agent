@@ -9,8 +9,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app import db, demo  # noqa: E402
-from app.brain import coverage, layers  # noqa: E402
+from app.models import db
+from app.services import demo  # noqa: E402
+from app.services.brain import coverage, layers  # noqa: E402
 
 tid = sys.argv[1] if len(sys.argv) > 1 else demo.DEMO_ID
 tenant = db.tenants.find_one({"_id": tid})

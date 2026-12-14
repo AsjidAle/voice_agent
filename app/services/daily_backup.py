@@ -24,8 +24,9 @@ import httpx
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-from .. import config, db
-from . import backups
+from app.utils import config
+from app.models import db
+from app.services import backups
 
 MAGIC = b"REYOZBK1"                 # file layout: MAGIC, 16-byte salt, 12-byte nonce, AES-GCM ciphertext + tag
 KEEP = max(1, int(os.environ.get("BACKUP_KEEP", "7")))

@@ -13,10 +13,10 @@ import re
 
 from pymongo.errors import DuplicateKeyError
 
-from .. import db
-from ..api.base import ApiError, NotFound
-from ..voice import twilio
-from .common import audit, find_or_404
+from app.models import db
+from app.controllers.base import ApiError, NotFound
+from app.controllers import twilio
+from app.utils.common import audit, find_or_404
 
 TWILIO_DEMO = "https://demo.twilio.com/welcome/voice/"   # what a newly bought Twilio number answers with
 COUNTRY_CODE = {"uk": "+44", "us": "+1"}                   # business region -> the numbers it can get

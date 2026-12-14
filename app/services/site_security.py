@@ -1,8 +1,9 @@
 """Where the assistant may run (domains), its abuse limits, and the keys: what the Security screen shows and changes."""
-from .. import config, db, security
-from ..api.base import ApiError
-from .common import out
-from .tenants import domains_from, new_public_key
+from app.utils import config, security
+from app.models import db
+from app.controllers.base import ApiError
+from app.utils.common import out
+from app.services.tenants import domains_from, new_public_key
 
 
 def view(tenant):

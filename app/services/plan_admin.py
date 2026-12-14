@@ -1,8 +1,10 @@
 """The plans businesses can be on, as the platform admin edits them. A plan in use is archived, never deleted.
 Every change refreshes the landing page's prices (they're read from a snapshot) and goes in the audit log."""
-from .. import db, site_snapshot
-from ..billing import entitlements, plans, store
-from .common import audit, find_or_404, out
+from app.models import db
+from app.utils import site_snapshot
+from app.services.billing import entitlements
+from app.models import plans, billing_store as store
+from app.utils.common import audit, find_or_404, out
 
 
 def _plan(plan_id):
@@ -25,7 +27,7 @@ def list_plans():
     rows = list(store.plans.find().sort([("custom", 1), ("sort", 1), ("price.month", 1)]))
     return out({"plans": [_row(p) for p in rows], "feature_labels": plans.FEATURE_LABELS,
                 "limit_labels": plans.LIMIT_LABELS, "trial": {"plan_id": plans.TRIAL_PLAN, "days": plans.TRIAL_DAYS},
-                "intro_offer": None})
+                "intro_offer": plans.INTRO_OFFER["description"]})
 
 
 def create(body, admin):

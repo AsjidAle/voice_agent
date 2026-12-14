@@ -1,12 +1,13 @@
 """The system checklist: is this server ready for real customers? Read only."""
 from datetime import timedelta
 
-from .. import config, db
-from ..billing import providers
+from app.utils import config
+from app.models import db
+from app.services.billing import providers
 
 def system_checks():
     """[{key, group, status ok|warn|bad, title, detail, fix}]: everything is safe to show (booleans and counts, no secrets)."""
-    from .. import llm
+    from app.utils import llm
     now = db.now()
     d7 = now - timedelta(days=7)
     prov = providers.status()
@@ -39,7 +40,7 @@ def system_checks():
         add("mail_queue", "Email", stuck == 0, "Emails leave the queue",
             f"{stuck} emails have waited over 10 minutes (being retried, or no mail worker is running)." if stuck
             else "The mail worker is keeping up.",
-            "Check the server log for [mail] lines. With MAIL_WORKER=external, start the worker: python -m app.notify", "warn")
+            "Check the server log for [mail] lines. With MAIL_WORKER=external, start the worker: python -m app.services.notify", "warn")
     add("provider", "Payments", active != "manual", "A payment provider is switched on",
         f"New businesses pay through {active.title()}." if active != "manual" else "Manual mode: plans switch on without anyone paying.",
         "Add a provider's keys to .env (Paddle, Stripe, Polar or Kelviq), then choose it in Billing settings.", "warn")
@@ -101,14 +102,14 @@ def system_checks():
     add("legal", "Business details", bool(config.LEGAL_ADDRESS) and config.LEGAL_ENTITY != "Reyoz", "Company name and address are set",
         f"{config.LEGAL_ENTITY}, {config.LEGAL_ADDRESS}" if config.LEGAL_ADDRESS else "LEGAL_ADDRESS is empty, so the Terms don't show who you are.",
         "Set LEGAL_ENTITY, LEGAL_ADDRESS and LEGAL_JURISDICTION in .env (needed for Paddle's review).", "warn")
-    from . import backups
+    from app.services import backups
     ready = [b for b in backups.listing()["backups"] if b["status"] == "ready" and b["kind"] != "uploaded"]
     latest = max((str(b.get("made_at") or b.get("created_at") or "") for b in ready), default="")
     recent = bool(latest) and latest >= str(now - timedelta(days=7))
     add("backup", "Data", recent, "There's a recent backup",
         f"Latest backup: {latest[:16].replace('T', ' ')} UTC." if latest else "No backup has been made on this server yet.",
         "Platform admin → Backups → Make a backup, then download it and keep it somewhere else.", "warn")
-    from ..voice import twilio
+    from app.controllers import twilio
     in_use = twilio.enabled_providers()
     ready_ = [p for p in in_use if twilio.configured(p)]
     names = {"twilio": "Twilio", "signalwire": "SignalWire"}

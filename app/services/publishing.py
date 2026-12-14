@@ -3,9 +3,10 @@ the required facts must be filled in and a quality check (app/brain/evals.py) ru
 the owner publishes anyway. Then the approved answers are pre-recorded for calls."""
 import logging
 
-from .. import business_facts, db, identity, questions
-from .common import out, try_import
-from .knowledge import invalidate
+from app.services import business_facts, identity, questions
+from app.models import db
+from app.utils.common import out, try_import
+from app.services.knowledge import invalidate
 
 log = logging.getLogger(__name__)
 
@@ -17,7 +18,7 @@ def score(ev):
 
 def run_eval(tenant_id):
     """-> {"passed", "total", "failures"} | {"skipped": True} | {"error": str}."""
-    evals = try_import("app.brain.evals")
+    evals = try_import("app.services.brain.evals")
     if not evals or not hasattr(evals, "run_eval"):
         return {"skipped": True}
     try:
@@ -29,7 +30,7 @@ def run_eval(tenant_id):
 
 def record_audio(tenant_id):
     """Start pre-recording approved answers if the voice module is installed. -> job_id or None."""
-    audio = try_import("app.voice.audio_cache")
+    audio = try_import("app.services.voice.audio_cache")
     if not audio or not hasattr(audio, "record_bank"):
         return None
     try:

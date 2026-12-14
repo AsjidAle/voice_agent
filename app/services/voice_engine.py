@@ -1,11 +1,11 @@
 """Which voice-cloning engine runs and on what hardware (platform admin)."""
-from .. import db
-from ..api.base import ApiError
-from .common import audit, out
+from app.models import db
+from app.controllers.base import ApiError
+from app.utils.common import audit, out
 
 
 def view():
-    from ..voice import clone, f5_clone
+    from app.services.voice import clone, f5_clone
     cfg = clone.platform_settings()
     hw = f5_clone.hardware_info()
     return out({
@@ -35,7 +35,7 @@ def view():
 
 
 def update(body, admin):
-    from ..voice import clone
+    from app.services.voice import clone
     updates = {}
     if body.engine is not None:
         if body.engine not in ("f5-tts", "openvoice", "auto"):

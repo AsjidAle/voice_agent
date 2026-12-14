@@ -3,10 +3,12 @@ and deleting them for good (confirmed like a business deletion: app/org_deletion
 import re
 import secrets
 
-from .. import accounts, config, db
-from ..api.base import ApiError
-from ..api.base import NotFound
-from .common import audit, find_or_404, out
+from app.services import accounts
+from app.utils import config
+from app.models import db
+from app.controllers.base import ApiError
+from app.controllers.base import NotFound
+from app.utils.common import audit, find_or_404, out
 
 
 def _user(user_id):
@@ -75,7 +77,7 @@ def reset_password(user_id, admin):
 def deletion_preview(user_id):
     """What deleting this person touches. alone: businesses where they're the only member (deleted with them, if
     asked); needs_owner: businesses where they're the only owner but others remain (blocks the deletion)."""
-    from .. import org_deletion
+    from app.services import org_deletion
     u = _user(user_id)
     alone, needs_owner = [], []
     for m in accounts.memberships.find({"user_id": user_id}):
@@ -95,7 +97,7 @@ def delete(user_id, confirm_email, secret, delete_orgs, admin, ip):
     """Delete a person's account for good: their login, memberships, sessions and codes. Businesses where they're
     the only member are erased too when delete_orgs is set; where they're the only owner of a business that has
     other people, someone else must be made owner first. Never yourself."""
-    from .. import org_deletion
+    from app.services import org_deletion
     u = _user(user_id)
     if user_id == admin["_id"]:
         raise ApiError("You can't delete your own account", 409)

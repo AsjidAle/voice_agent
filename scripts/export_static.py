@@ -42,9 +42,9 @@ def main():
     import warnings
     warnings.filterwarnings("ignore")
     from fastapi.testclient import TestClient
-    from app import config
+    from app.utils import config
     from app.main import app
-    from app.api import pages
+    from app.controllers import pages
 
     email = config.SUPPORT_EMAIL
     mail = lambda subject: f"mailto:{email}?subject={quote(subject)}"
@@ -114,8 +114,8 @@ def main():
     save("legal/index.html", to_static(get("/legal")))
     for slug in pages.ORDER:
         save(f"legal/{slug}.html", to_static(get(f"/legal/{slug}")))
-    from app.api.guides import all_urls
-    from app.api.careers import urls as careers_urls
+    from app.controllers.guides import all_urls
+    from app.controllers.careers import urls as careers_urls
     for path, _, _, _ in all_urls():     # industry pages, comparisons, /about, /faq and the blog
         save(path.lstrip("/") + ".html", to_static(get(path)))
     for path, _, _, _ in careers_urls():

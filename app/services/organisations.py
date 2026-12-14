@@ -7,12 +7,15 @@ platform admin's screen always shows the result of what was just done.
 import re
 from urllib.parse import urlparse
 
-from .. import accounts, business_categories, config, db
-from ..api.base import ApiError, NotFound
-from ..billing import coupons, credits, entitlements, plans, referrals, service, store
-from .common import audit, find_or_404, out
-from .knowledge import start_job
-from .tenants import new_tenant, website_and_domains
+from app.services import accounts
+from app.models import business_categories, db
+from app.utils import config
+from app.controllers.base import ApiError, NotFound
+from app.services.billing import coupons, credits, entitlements, referrals, service
+from app.models import plans, billing_store as store
+from app.utils.common import audit, find_or_404, out
+from app.services.knowledge import start_job
+from app.services.tenants import new_tenant, website_and_domains
 
 
 def get(tenant_id):
@@ -62,7 +65,8 @@ def new_person(email, name, body, tenant):
     if body.access == "set":
         info["require_change"] = bool(body.require_change)
     if extra.get("link"):
-        from .. import email_template, notify
+        from app.utils import email_template
+        from app.services import notify
         first = (name or "").split(" ")[0]
         text = (f"Hi{' ' + first if first else ''},\n\nYour {config.BRAND_NAME} account for {tenant.get('name') or 'your business'} is ready. "
                 f"Choose your password here (the link works once, for {accounts.SETUP_LINK_DAYS} days):\n\nSet my password: {extra['link']}\n\n"
@@ -76,7 +80,7 @@ def new_person(email, name, body, tenant):
 def _location(tenant_id, t):
     """Where the business is and works, as its website said (the scraper). For the platform admin only: the
     owner isn't asked about it and the assistant doesn't use it (the team confirms each caller's address)."""
-    from ..industry.fields import AREA_FIELDS
+    from app.models.industry.fields import AREA_FIELDS
     fields = (db.profiles.find_one({"_id": tenant_id}, {"fields": 1}) or {}).get("fields") or {}
     zip_ = "ZIP codes" if t.get("region") == "us" else "postcodes"
     labels = {"address": "Address", "base_location": "Base", "service_area": f"Areas covered (towns, {zip_})",
@@ -145,7 +149,6 @@ def view(tenant_id):
                      "referred": [{**r, "referee_name": names.get(r["referee_tenant_id"])} for r in ref_out]},
         "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
         "widget_footer": t.get("widget_footer") or {"mode": "default", "text": "", "url": ""},
-        "assistant_name": __import__("app.identity", fromlist=["assistant_name"]).assistant_name(t) or None,
         "category": business_categories.for_tenant(t)["key"],
         "categories": [{"key": c["key"], "name": c["name"], "questions": c["questions"]}
                        for c in business_categories.all_categories()["items"]],
@@ -189,7 +192,7 @@ def create(body, admin):
         db.tenants.delete_one({"_id": tenant["_id"]})
         raise
     accounts.add_member(tenant["_id"], u["_id"], "owner", invited_by=admin["_id"])
-    from ..billing import hooks
+    from app.services.billing import hooks
     hooks.on_tenant_created(tenant)
     if body.plan_id:
         service.set_plan(tenant["_id"], body.plan_id, "active", user_id=admin["_id"])
@@ -202,7 +205,7 @@ def create(body, admin):
 
 def _deletion(fn, *args):
     """Run an org_deletion step; its refusals become API errors with the same words and status."""
-    from .. import org_deletion
+    from app.services import org_deletion
     try:
         return fn(*args)
     except org_deletion.DeletionError as e:
@@ -212,7 +215,7 @@ def _deletion(fn, *args):
 def delete(tenant_id, confirm_name, key, admin, ip, now=False):
     """Erase a business now (now=True, a hard delete) or schedule its deletion (a grace period to Restore in).
     Confirmed with the deletion key, or the admin's password when no key is set (app/org_deletion.py)."""
-    from .. import org_deletion
+    from app.services import org_deletion
     try:
         rec = _deletion(org_deletion.schedule, tenant_id, confirm_name, key, admin, ip, now)
     except ApiError as e:
@@ -225,7 +228,7 @@ def delete(tenant_id, confirm_name, key, admin, ip, now=False):
 
 def erase(tenant_id, confirm_name, key, admin, ip):
     """Erase a business that's scheduled for deletion now, without waiting for its grace period to end."""
-    from .. import org_deletion
+    from app.services import org_deletion
     try:
         n = _deletion(org_deletion.erase_now, tenant_id, confirm_name, key, admin, ip)
     except ApiError as e:
@@ -236,7 +239,7 @@ def erase(tenant_id, confirm_name, key, admin, ip):
 
 
 def restore(tenant_id, admin):
-    from .. import org_deletion
+    from app.services import org_deletion
     _deletion(org_deletion.restore, tenant_id)
     return _changed(admin, "org.restore", tenant_id)
 
@@ -362,17 +365,6 @@ def set_widget_footer(tenant_id, mode, text, url, admin):
     f = {"mode": mode, "text": text if mode == "custom" else "", "url": url if mode == "custom" else ""}
     db.tenants.update_one({"_id": tenant_id}, {"$set": {"widget_footer": f}})
     return _changed(admin, "org.widget_footer", tenant_id, f)
-
-
-def set_assistant_name(tenant_id, name, admin):
-    """The assistant's name for this business. Platform admin only: businesses can't change it from their dashboard."""
-    get(tenant_id)
-    from .. import identity
-    try:
-        saved = identity.set_assistant_name(tenant_id, name)
-    except ValueError as e:
-        raise ApiError(str(e), 422)
-    return _changed(admin, "org.assistant_name", tenant_id, {"assistant_name": saved or None})
 
 
 def add_credit(tenant_id, amount_cents, currency, reason, admin):

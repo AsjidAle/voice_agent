@@ -5,11 +5,12 @@ import re
 import secrets
 from urllib.parse import urlparse
 
-from .. import accounts, db, questions
+from app.services import accounts, questions
+from app.models import db
 
-from ..api.base import ApiError
-from ..security import new_admin_token
-from .common import out, try_import
+from app.controllers.base import ApiError
+from app.utils.security import new_admin_token
+from app.utils.common import out, try_import
 
 log = logging.getLogger(__name__)
 
@@ -46,7 +47,7 @@ def name_from_host(host):
 
 
 def default_forwarding():
-    pack = try_import("app.industry.roofing_guttering")
+    pack = try_import("app.models.industry.roofing_guttering")
     return copy.deepcopy(getattr(pack, "FORWARDING_DEFAULT", None)) if pack else None
 
 
@@ -109,7 +110,7 @@ def signup(body, background_tasks=None):
         session = accounts.new_session(owner["_id"], tenant["_id"])
         # Send verification email out of the request lifecycle
         accounts.send_email_code(owner, tenant["_id"], background_tasks=background_tasks)
-    billing = try_import("app.billing.hooks")
+    billing = try_import("app.services.billing.hooks")
     if billing and hasattr(billing, "on_tenant_created"):
         try:
             billing.on_tenant_created(tenant)   # trial plan, referral attribution
@@ -124,7 +125,7 @@ def signup(body, background_tasks=None):
 
 
 def _start_job(*args, **kwargs):
-    from .knowledge import start_job
+    from app.services.knowledge import start_job
     return start_job(*args, **kwargs)
 
 
@@ -156,7 +157,7 @@ def update_settings(tenant, changes):
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": changes})
     result = out(db.tenants.find_one({"_id": tenant["_id"]}))
     if new_site:
-        pipeline = try_import("app.ingest.pipeline")
+        pipeline = try_import("app.services.ingest.pipeline")
         if pipeline:
             pipeline.cancel_crawls(tenant["_id"])  # so a crawl of the old address can't write after the reset
         reset_crawled(tenant["_id"])
@@ -178,7 +179,7 @@ def reset_crawled(tenant_id):
 # ---------- what the dashboard opens with ----------
 
 def unpublished_changes(tenant):
-    from .publishing import unpublished_changes as changed
+    from app.services.publishing import unpublished_changes as changed
     return changed(tenant)
 
 
@@ -191,7 +192,7 @@ def _email_of(user_id):
 
 
 def _billing_status(tenant):
-    ent = try_import("app.billing.entitlements")
+    ent = try_import("app.services.billing.entitlements")
     try:
         return ent.status_of(tenant) if ent else None
     except Exception:
@@ -233,7 +234,7 @@ def jobs(tenant):
         "facts": len((db.profiles.find_one({"_id": tid}, {"fields": 1}) or {}).get("fields") or {}),
         "answers": db.answer_bank.count_documents({"tenant_id": tid, "status": {"$ne": "deleted"}}),
     }
-    pipeline = try_import("app.ingest.pipeline")
+    pipeline = try_import("app.services.ingest.pipeline")
     resume_stage, _ = pipeline.find_resume_target(tid) if pipeline and hasattr(pipeline, "find_resume_target") else (None, None)
     return {
         "jobs": out(items),

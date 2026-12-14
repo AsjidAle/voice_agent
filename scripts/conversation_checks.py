@@ -10,8 +10,9 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from app import db, llm  # noqa: E402
-from app.brain.respond import new_conversation, respond  # noqa: E402
+from app.models import db
+from app.utils import llm  # noqa: E402
+from app.services.brain.respond import new_conversation, respond  # noqa: E402
 
 
 def run(tenant, default_channel="chat"):

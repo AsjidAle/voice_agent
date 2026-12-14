@@ -4,11 +4,12 @@ The owner never sees or edits where the business works (AREA_FIELDS: the platfor
 automatically (DERIVED_FIELDS). Every edit is pinned as the owner's (a re-crawl won't overwrite it), settles any open
 review of that field, and rebuilds the Answer Bank answers that quote it.
 """
-from .. import db, pricing, questions
-from ..api.base import ApiError, NotFound
-from ..industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, SERVICES, field_text
-from .common import out
-from .knowledge import refresh_bank
+from app.models import db
+from app.services import pricing, questions
+from app.controllers.base import ApiError, NotFound
+from app.models.industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, SERVICES, field_text
+from app.utils.common import out
+from app.services.knowledge import refresh_bank
 
 NOT_OWNER = set(AREA_FIELDS) | set(DERIVED_FIELDS)   # never shown to or edited by the owner
 
@@ -21,7 +22,7 @@ def coerce(key, value):
     if kind == "text":
         return str(value).strip() or None
     if kind == "book":
-        from .. import pricing
+        from app.services import pricing
         try:
             return pricing.clean(value)
         except ValueError as e:

@@ -11,9 +11,10 @@ import re
 
 import httpx
 
-from .. import db, object_storage as st
-from ..api.base import ApiError
-from .common import audit
+from app.models import db
+from app.utils import object_storage as st
+from app.controllers.base import ApiError
+from app.utils.common import audit
 
 LIMITS = {"account_id": r"[0-9a-fA-F]{32}", "region": r"[a-z0-9-]{2,32}", "bucket": r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
           "access_key_id": r"[A-Za-z0-9+/=_-]{8,128}"}
@@ -102,7 +103,7 @@ def _patterns():
         base = st.public_base(p)
         if base:
             out.append((p, re.compile(re.escape(base) + r"/mail/(?P<name>" + FILE + ")")))
-    from .. import email_template
+    from app.utils import email_template
     site = re.escape(email_template.site().rstrip("/"))   # this server: relative, or on the site's own address
     out.append(("disk", re.compile(r"(?:" + site + r"|(?<![\w.:/-]))/media/mail/(?P<name>" + FILE + ")")))
     return out
@@ -155,7 +156,7 @@ def _read(place, name, address):
         doc = db.media_files.find_one({"_id": f"/media/mail/{name}"})
         if doc:
             return bytes(doc["data"])
-        from ..api.branding import MEDIA_DIR
+        from app.controllers.branding import MEDIA_DIR
         return (MEDIA_DIR / "mail" / name).read_bytes()
     try:
         return st.get(f"mail/{name}", place)
@@ -167,7 +168,7 @@ def _read(place, name, address):
 
 
 def _write(target, name, data):
-    from .. import mailer
+    from app.services import mailer
     if target == "disk":
         return mailer.keep_on_server(name, data)
     return st.put(f"mail/{name}", data, mailer.IMAGE_TYPES[name.rsplit(".", 1)[1]], provider=target)

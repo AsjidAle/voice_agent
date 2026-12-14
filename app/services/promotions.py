@@ -2,9 +2,10 @@
 A coupon that has been used (or synced to a payment provider) keeps what it gives; only its admin fields change."""
 import re
 
-from .. import db
-from ..billing import coupons, referrals, store
-from .common import audit, find_or_404, out
+from app.models import db
+from app.services.billing import coupons, referrals
+from app.models import billing_store as store
+from app.utils.common import audit, find_or_404, out
 
 
 def _coupon_row(c):

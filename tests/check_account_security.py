@@ -14,7 +14,9 @@ for k in ("ADMIN_BOOTSTRAP_TOKEN", "PLATFORM_ADMIN_2FA", "BREVO_API_KEY", "SMTP_
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import accounts, billing, db, notify, twofa  # noqa: E402
+from app.services import accounts, billing, notify
+from app.models import db
+from app.utils import twofa  # noqa: E402
 from app.main import app  # noqa: E402
 
 db._client.drop_database("va_test_acctsec")
@@ -69,7 +71,7 @@ ob = body(c.get("/api/admin/outbox", headers=auth(key)))["outbox"]
 ok(not any(m.get("_id") == "ob_old" or m.get("id") == "ob_old" for m in ob), "an old account email filed under the business is hidden")
 notify.detach_account_mail()
 ok(db.outbox.find_one({"_id": "ob_old"})["tenant_id"] is None, "start-up detaches old account emails from businesses")
-from app.api import mail as mail_api  # noqa: E402
+from app.controllers import mail as mail_api  # noqa: E402
 rows = mail_api.system_emails(0, user={"_id": admin["_id"]})["emails"]
 ok(all("reset#" not in (x.get("body") or "") for x in rows) and rows, "the platform's email log never shows a reset link")
 
@@ -120,7 +122,7 @@ ok(r.status_code == 200 and login("friend@example.com", PW + "x").status_code ==
 
 # ---------- 3b. reset emails: limited per email (in the database), registered or not ----------
 from datetime import timedelta  # noqa: E402
-from app import security  # noqa: E402
+from app.utils import security  # noqa: E402
 
 
 def forgot(email):
@@ -174,7 +176,7 @@ ok(r.status_code == 429 and "from here" in msg(r), "20 reset requests an hour fr
 accounts.reset_requests.delete_many({})
 accounts.password_resets.delete_many({})
 
-from app import login_guard  # noqa: E402
+from app.utils import login_guard  # noqa: E402
 login_guard.failures.delete_many({})
 for i in range(30):
     login(f"spray{i}@example.com", "x")

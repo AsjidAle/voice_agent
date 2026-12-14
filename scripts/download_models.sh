@@ -48,7 +48,7 @@ fi
 # F5-TTS zero-shot studio voice cloning model pre-cache
 if [[ " $* " == *" --with-f5 "* ]]; then
   echo "Pre-caching F5-TTS zero-shot voice cloning weights..."
-  "$PY" -c "from app.voice import f5_clone; f5_clone.warm()"
+  "$PY" -c "from app.services.voice import f5_clone; f5_clone.warm()"
   echo "ok    F5-TTS model cached"
 fi
 
@@ -58,8 +58,8 @@ fi
 VOICE_WARM=0 "$PY" - <<'EOF'
 import onnx_asr
 from fastembed import TextEmbedding
-from app import config
-from app.voice import stt
+from app.utils import config
+from app.services.voice import stt
 onnx_asr.load_model(config.STT_MODEL, quantization=stt.QUANT)
 onnx_asr.load_vad("silero")
 TextEmbedding(config.EMBED_MODEL)
