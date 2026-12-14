@@ -286,6 +286,10 @@ def get_branding(tenant=Depends(tenant_for_admin)):
 def put_branding(body: BrandingIn, tenant=Depends(tenant_for_admin)):
     tid = tenant["_id"]
     current = branding_of(tenant)
+    if "assistant_name" in body.model_fields_set:
+        requested = (body.assistant_name or "").strip() or None
+        if requested != current["assistant_name"]:
+            raise HTTPException(403, "Only platform admins can change the assistant's name.")
     logo = current["logo_url"]
     if "logo_url" in body.model_fields_set:
         logo = body.logo_url or None
@@ -296,11 +300,8 @@ def put_branding(body: BrandingIn, tenant=Depends(tenant_for_admin)):
     if body.attention and body.attention.message_on and not body.attention.message:
         raise HTTPException(422, "Write the message to show above the chat button, or turn the message off.")
     launcher = body.launcher if logo else "icon"
-    from .. import identity
-    with invalid_input():
-        identity.set_assistant_name(tid, body.assistant_name)
     branding = {"color": body.color, "text_color": text_color_for(body.color), "logo_url": logo,
-                "assistant_name": (body.assistant_name or "").strip() or None,
+                "assistant_name": current["assistant_name"],
                 "launcher": launcher, "position": body.position, "theme": body.theme,
                 "attention": attention_of(body.attention.model_dump()) if body.attention else current["attention"]}
     _save_branding(tid, branding)

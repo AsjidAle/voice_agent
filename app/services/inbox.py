@@ -1,13 +1,52 @@
 """What came in: leads (and their pipeline), conversations, calls and the notifications sent about them."""
+from datetime import datetime, timedelta, timezone
 import logging
+import math
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from fastapi import HTTPException
 
 from .. import db
+from ..industry import roofing_guttering as pack
 from ..voice import recording
 from ..api.base import Forbidden
 from .common import out, owned
 
 log = logging.getLogger(__name__)
+
+
+def _resolve_tz(tenant, tz: str | None = None):
+    name = (tz or "").strip() or tenant.get("timezone") or pack.DEFAULT_TZ.get(tenant.get("region") or "uk", "Europe/London")
+    try:
+        return ZoneInfo(name), name
+    except (ZoneInfoNotFoundError, KeyError, ValueError):
+        return timezone.utc, "UTC"
+
+
+def _parse_iso_date(raw: str, label: str):
+    s = (raw or "").strip()
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").date()
+    except ValueError:
+        raise HTTPException(400, f"Invalid {label}: expected YYYY-MM-DD.")
+
+
+def _date_bounds(tenant, date_from: str | None = None, date_to: str | None = None, tz: str | None = None):
+    if not date_from and not date_to:
+        return None
+    d_from = _parse_iso_date(date_from, "start date") if date_from else None
+    d_to = _parse_iso_date(date_to, "end date") if date_to else None
+    if d_from and d_to and d_from > d_to:
+        raise HTTPException(400, "Start date must be on or before end date.")
+    zone, _ = _resolve_tz(tenant, tz)
+    bounds = {}
+    if d_from:
+        bounds["$gte"] = datetime(d_from.year, d_from.month, d_from.day, 0, 0, 0, tzinfo=zone).astimezone(timezone.utc)
+    if d_to:
+        next_day = d_to + timedelta(days=1)
+        bounds["$lt"] = datetime(next_day.year, next_day.month, next_day.day, 0, 0, 0, tzinfo=zone).astimezone(timezone.utc)
+    return bounds
 
 
 def _with_status(lead):
@@ -18,9 +57,47 @@ def _with_status(lead):
 LEAD_STATUSES = ("new", "retry", "contacted", "quoted", "won", "lost")   # retry: tried, couldn't reach them
 
 
-def list_leads(tenant):
-    items = [_with_status(lead) for lead in db.leads.find({"tenant_id": tenant["_id"]}).sort("created_at", -1).limit(500)]
-    return {"leads": out(items), "statuses": list(LEAD_STATUSES)}
+def list_leads(tenant, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = 500, offset: int = 0):
+    q = {"tenant_id": tenant["_id"]}
+    bounds = _date_bounds(tenant, date_from, date_to, tz)
+    if bounds:
+        q["created_at"] = bounds
+    total = db.leads.count_documents(q)
+    items = [_with_status(lead) for lead in db.leads.find(q).sort([("created_at", -1), ("_id", -1)]).skip(offset).limit(limit)]
+
+    by_status = {s: 0 for s in LEAD_STATUSES}
+    for row in db.leads.aggregate([{"$match": q}, {"$group": {"_id": {"$ifNull": ["$status", "new"]}, "n": {"$sum": 1}}}]):
+        st = row["_id"] if row["_id"] in by_status else "new"
+        by_status[st] = by_status.get(st, 0) + row["n"]
+    emergencies = db.leads.count_documents({**q, "urgency": "emergency", "status": {"$in": ["new", "retry", None]}})
+    week_ago = db.now() - timedelta(days=7)
+    week_q = dict(q)
+    if bounds:
+        g = bounds.get("$gte")
+        week_bounds = dict(bounds)
+        week_bounds["$gte"] = max(g, week_ago) if g else week_ago
+        week_q["created_at"] = week_bounds
+    else:
+        week_q["created_at"] = {"$gte": week_ago}
+    this_week = db.leads.count_documents(week_q)
+
+    return {
+        "leads": out(items),
+        "statuses": list(LEAD_STATUSES),
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(items) < total,
+        "counts": {
+            "total": total,
+            "by_status": by_status,
+            "new": by_status["new"],
+            "won": by_status["won"],
+            "emergencies": emergencies,
+            "this_week": this_week,
+        },
+    }
 
 
 def update_lead(tenant, lead_id, status, note, role, user_id):
@@ -122,9 +199,15 @@ def delete_conversation(tenant, conversation_id, user_id):
     return {"ok": True, "deleted": conversation_id, "removed": removed}
 
 
-def list_calls(tenant):
+def list_calls(tenant, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = 200, offset: int = 0):
     """Call log: live browser calls (calls collection) plus their caller, outcome and transcript."""
-    calls = list(db.db.calls.find({"tenant_id": tenant["_id"]}).sort("started_at", -1).limit(200))
+    q = {"tenant_id": tenant["_id"]}
+    bounds = _date_bounds(tenant, date_from, date_to, tz)
+    if bounds:
+        q["started_at"] = bounds
+    total = db.db.calls.count_documents(q)
+    calls = list(db.db.calls.find(q).sort([("started_at", -1), ("_id", -1)]).skip(offset).limit(limit))
     convs = {c["_id"]: c for c in db.conversations.find(
         {"_id": {"$in": [c["conversation_id"] for c in calls]}}, {"messages": 1, "lead_id": 1, "outcome": 1, "state": 1})}
     lead_ids = [c.get("lead_id") or (convs.get(c["conversation_id"]) or {}).get("lead_id") for c in calls]
@@ -150,10 +233,64 @@ def list_calls(tenant):
             "recordings": [{"url": recording.link(r["file"]), "seconds": r.get("seconds")} for r in c.get("recordings") or []],
             "transcript": [{"role": m.get("role"), "text": m.get("text"), "path": m.get("path"), "at": m.get("at")}
                            for m in msgs[:200]]})
-    return {"calls": out(result)}
+
+    # Full-dataset summary counts for the selected date range (not capped by `limit`)
+    all_meta = list(db.db.calls.find(q, {"conversation_id": 1, "started_at": 1, "ended_at": 1, "duration_s": 1,
+                                         "booking_id": 1, "forwarded": 1, "lead_id": 1}))
+    conv_ids = [c["conversation_id"] for c in all_meta if not c.get("booking_id") and not c.get("forwarded") and not c.get("lead_id")]
+    meta_convs = {c["_id"]: c for c in db.conversations.find({"_id": {"$in": conv_ids}}, {"lead_id": 1, "outcome": 1})} if conv_ids else {}
+    by_outcome = {"booked": 0, "lead": 0, "forwarded": 0, "other": 0}
+    live_count = 0
+    ended_count = 0
+    talk_seconds = 0
+    for c in all_meta:
+        ended = c.get("ended_at")
+        if ended is None:
+            live_count += 1
+        else:
+            ended_count += 1
+        dur = c.get("duration_s")
+        if dur is None and c.get("started_at"):
+            dur = int(((ended or db.now()) - c["started_at"]).total_seconds())
+        talk_seconds += max(0, dur or 0)
+        mc = meta_convs.get(c["conversation_id"]) or {}
+        oc = "booked" if c.get("booking_id") else "forwarded" if c.get("forwarded") else "lead" if (c.get("lead_id") or mc.get("lead_id")) else mc.get("outcome")
+        if oc in ("booked", "lead", "forwarded"):
+            by_outcome[oc] += 1
+        else:
+            by_outcome["other"] += 1
+
+    return {
+        "calls": out(result),
+        "total": total,
+        "limit": limit,
+        "offset": offset,
+        "has_more": offset + len(result) < total,
+        "counts": {
+            "total": total,
+            "live": live_count,
+            "ended": ended_count,
+            "talk_seconds": talk_seconds,
+            "by_outcome": by_outcome,
+            "leads_from_calls": by_outcome["lead"] + by_outcome["booked"],
+            "booked": by_outcome["booked"],
+        },
+    }
 
 
-def list_outbox(tenant):
+def list_outbox(tenant, page: int = 1, page_size: int = 10):
     # never account mail (sign-up codes, password resets): it can hold a sign-in link (app/notify.py send)
-    items = db.outbox.find({"tenant_id": tenant["_id"], "kind": {"$ne": "account"}}).sort("at", -1).limit(100)
-    return {"outbox": out(list(items))}
+    q = {"tenant_id": tenant["_id"], "kind": {"$ne": "account"}}
+    total = db.outbox.count_documents(q)
+    total_pages = max(1, math.ceil(total / page_size)) if total else 0
+    skip = (page - 1) * page_size
+    items = list(db.outbox.find(q).sort([("at", -1), ("_id", -1)]).skip(skip).limit(page_size))
+    return {
+        "outbox": out(items),
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": total_pages,
+        "has_prev": page > 1,
+        "has_next": page < total_pages,
+    }

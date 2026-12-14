@@ -996,44 +996,73 @@
 
   function renderProgress(box, data, again, opts) {
     opts = opts || {};
+    var prevDetails = box.querySelector("details.web-details");
+    if (prevDetails) box._webDetailsOpen = prevDetails.open;
     clear(box);
     var job = (data.jobs || []).filter(function (j) { return j.kind === "crawl"; })[0];
     var site = me && me.website;
-    var head = opts.title ? h("div.spread.web-head",
-      h("div", h("h2", { style: "margin:0" }, "Your website"),
-        site ? h("a.small.muted", { href: site, target: "_blank", rel: "noopener" }, site.replace(/^https?:\/\//, "")) : null),
-      job && (job.status === "done" || job.status === "error") ? again : null) : null;
-    if (!site) {
-      box.appendChild(h("div.card.stack", head,
-        h("p", "Add your website and we'll read it to fill in your services, area, hours and prices for you."),
-        h("div.row", h("a.btn.primary", { href: "#/profile" }, "Add my website"), h("a.btn", { href: "#/profile" }, "Fill in my profile by hand"))));
-      return;
-    }
-    var c = data.counts || {};
-    var stats = h("div.stats",
-      [["pages", "Pages read"], ["chunks", "Passages"], ["facts", "Facts found"], ["answers", "Answers ready"]].map(function (s) {
-        return h("div.stat", h("b", String(c[s[0]] || 0)), h("span.muted.small", s[1]));
-      }));
-    if (!job) {
-      box.appendChild(h("div.card.stack", head, h("p", "We haven't read your website yet. It takes a few minutes and fills in your profile and starter answers."), stats,
-        h("div.row", h("button.btn.primary", { type: "button", onclick: function (e) {
-          busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); if (opts.onStart) opts.onStart(); }));
-        } }, "Read my website"), h("a.btn", { href: "#/profile" }, "Fill in my profile by hand"))));
-      return;
-    }
-    var p = job.progress || {};
+    var p = (job && job.progress) || {};
     var idx = STAGES.findIndex(function (s) { return s[0] === p.stage; });
-    var finished = job.status === "done", failed = job.status === "error";
+    var finished = Boolean(job && job.status === "done");
+    var failed = Boolean(job && job.status === "error");
+    var running = Boolean(job && (job.status === "running" || job.status === "queued"));
     var canResume = Boolean(failed && data && data.can_resume);
-    if (again) again.textContent = canResume ? "Resume reading website" : "Read my website again";
 
     function stageLabel(st) {
       var match = STAGES.filter(function (x) { return x[0] === st; })[0];
       return match ? match[1] : st;
     }
 
+    var badge = null;
+    if (!site) badge = h("span.badge", "Not added");
+    else if (!job) badge = h("span.badge.warn", "Not read yet");
+    else if (finished) badge = h("span.badge.ok", icon("check", 12), "Up to date");
+    else if (failed) badge = h("span.badge.bad", icon("alert", 12), "Needs attention");
+    else badge = h("span.badge.info", job.status === "queued" ? "Queued" : "Reading website");
+
+    if (again) {
+      again.textContent = canResume ? "Resume reading website" : "Read my website again";
+      again.disabled = running;
+    }
+
+    var domainText = site ? site.replace(/^https?:\/\//, "") : "";
+    var head = opts.title ? h("div.web-head",
+      h("div.web-id",
+        h("span.web-ic", icon("globe", 18)),
+        h("div.web-title-wrap",
+          h("h2", "Your website"),
+          site ? h("a.web-domain", { href: site, target: "_blank", rel: "noopener noreferrer", title: site }, domainText)
+            : h("span.small.muted", "No website added yet"))),
+      h("div.web-actions",
+        badge,
+        job && (finished || failed) ? again : null)) : null;
+
+    if (!site) {
+      box.appendChild(h("section.card.web-card.stack", head,
+        h("p.muted.small", { style: "margin:0" }, "Add your website and we'll read it to fill in your services, area, hours and prices for you."),
+        h("div.row", h("a.btn.primary.sm", { href: "#/profile" }, "Add my website"), h("a.btn.sm", { href: "#/profile" }, "Fill in my profile by hand"))));
+      return;
+    }
+
+    var c = data.counts || {};
+    var stats = h("div.stats",
+      [["pages", "Pages read"], ["chunks", "Passages"], ["facts", "Facts found"], ["answers", "Answers ready"]].map(function (s) {
+        return h("div.stat", h("b", String(c[s[0]] || 0)), h("span.muted.small", s[1]));
+      }));
+
+    if (!job) {
+      var startBtn = h("button.btn.primary.sm", { type: "button", onclick: function (e) {
+        if (startBtn.disabled) return;
+        busy(e.currentTarget, api("POST", "/api/admin/crawl").then(function (r) { toast(r.message || "Started"); if (opts.onStart) opts.onStart(); }));
+      } }, "Read my website");
+      box.appendChild(h("section.card.web-card.stack", head,
+        h("p.muted.small", { style: "margin:0" }, "We haven't read your website yet. Reading it takes a few minutes and fills in your profile and starter answers."),
+        h("div.row", startBtn, h("a.btn.sm", { href: "#/profile" }, "Fill in my profile by hand"))));
+      return;
+    }
+
     var restartBtn = canResume ? h("button.btn.sm.ghost", { type: "button", onclick: function (e) {
-      busy(e.currentTarget, api("POST", "/api/admin/recrawl?fresh=true").then(function (r) {
+      busy(e.currentTarget, api("POST", "/api/admin/recrawl?fresh=true").then(function () {
         toast("Restarting from first step");
         if (opts.onStart) opts.onStart();
       }).catch(fail));
@@ -1046,19 +1075,43 @@
       return h("li", { class: cls }, h("span.ic", { "aria-hidden": "true" }, cls === "done" ? "✓" : cls === "err" ? "!" : ""), label);
     }));
     var pct = finished ? 100 : Math.round(((Math.max(idx, 0) + (p.total ? p.done / p.total : 0)) / STAGES.length) * 100);
-    box.appendChild(h("div.card.stack", head,
-      failed ? h("div.alert.bad", { role: "alert" },
-        h("b", "We couldn't read your website."), " ", job.message || "",
-        canResume
-          ? h("p.small", { style: "margin:6px 0 0" }, "Click \"Resume reading website\" to continue from the failed step (" + stageLabel(data.resume_stage) + "), or restart from the beginning.")
-          : h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. You can also fill in your profile by hand.")) : null,
-      failed ? null : h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" })),
-      steps, stats,
-      job.message && !failed ? h("p.muted", job.message) : null,
-      job.resumed_from && !failed ? h("p.muted.small", { style: "margin-top:-4px" }, "Resumed from: " + stageLabel(job.resumed_from)) : null,
-      finished ? h("div.row", h("a.btn.primary", { href: "#/profile" }, "Check your business profile"),
-        h("a.btn", { href: "#/answers" }, "Review answers"), opts.title ? null : again) : null,
-      failed ? h("div.row", opts.title ? null : again, restartBtn, h("a.btn", { href: "#/profile" }, "Fill in my profile by hand")) : null));
+
+    if (finished && opts.compact) {
+      var readAt = job.finished_at ? h("span.muted.small", { title: when(job.finished_at) }, "Last read " + ago(job.finished_at)) : null;
+      var details = h("details.web-details", { open: Boolean(box._webDetailsOpen), ontoggle: function () { box._webDetailsOpen = details.open; } },
+        h("summary", "View reading details"),
+        h("div.web-details-body", steps, stats));
+      box.appendChild(h("section.card.web-card.stack", head,
+        h("div.web-meta",
+          readAt,
+          h("span.muted.small", "Your website was read and used to prefill your profile and starter answers.")),
+        h("div.row",
+          h("a.btn.primary.sm", { href: "#/profile" }, "Check your business profile"),
+          h("a.btn.sm", { href: "#/answers" }, "Review answers")),
+        details));
+    } else if (failed) {
+      box.appendChild(h("section.card.web-card.stack", head,
+        h("div.alert.bad", { role: "alert" },
+          h("b", "We couldn't read your website."), " ", job.message || "",
+          canResume
+            ? h("p.small", { style: "margin:6px 0 0" }, "Click \"Resume reading website\" to continue from the failed step (" + stageLabel(data.resume_stage) + "), or restart from the beginning.")
+            : h("p.small", { style: "margin:6px 0 0" }, "Check the address opens in your browser, then try again. You can also fill in your profile by hand.")),
+        steps,
+        h("div.row", opts.title ? null : again, restartBtn, h("a.btn.sm", { href: "#/profile" }, "Fill in my profile by hand"))));
+    } else {
+      var stageDesc = idx >= 0 ? (STAGES[idx][1] + progressCount(p)) : (job.status === "queued" ? "Waiting in queue…" : "Starting…");
+      box.appendChild(h("section.card.web-card.stack", head,
+        h("div.web-progress-head",
+          h("span.small", h("b", stageDesc)),
+          job.resumed_from ? h("span.muted.small", "Resumed from " + stageLabel(job.resumed_from)) : null),
+        h("div.bar", { role: "progressbar", "aria-valuenow": pct, "aria-valuemin": 0, "aria-valuemax": 100 }, h("i", { style: "width:" + pct + "%" })),
+        job.message ? h("p.muted.small", { style: "margin:0" }, job.message) : null,
+        steps,
+        !opts.compact ? stats : null,
+        finished ? h("div.row", h("a.btn.primary", { href: "#/profile" }, "Check your business profile"),
+          h("a.btn", { href: "#/answers" }, "Review answers"), opts.title ? null : again) : null));
+    }
+
     if (finished || failed) {
       if (opts.onEnd) opts.onEnd(); else { timers.forEach(clearInterval); timers = []; }
       refreshMe().catch(function () {});
@@ -1264,29 +1317,34 @@
       body));
 
     // "Your website": what used to be the Website reading page. Refreshes every 2 s only while a read is running.
-    var web = h("div.ov-web"), webTimer = null;
+    var web = h("div.ov-web"), webTimer = null, webInflight = false;
     var webAgain = h("button.btn.sm", { type: "button", onclick: function (e) {
+      if (webAgain.disabled) return;
       busy(e.currentTarget, api("POST", "/api/admin/recrawl").then(function (r) { toast(r.message || "Reading your website again"); webWatch(); }));
     } }, "Read my website again");
     function webStop() { if (webTimer) { clearInterval(webTimer); timers = timers.filter(function (t) { return t !== webTimer; }); webTimer = null; } }
     function webPoll() {
+      if (webInflight || !main.contains(body)) return Promise.resolve();
+      webInflight = true;
       return (me ? Promise.resolve(me) : refreshMe()).then(function () { return api("GET", "/api/admin/jobs"); }).then(function (data) {
-        renderProgress(web, data, webAgain, { title: true, onEnd: webStop, onStart: webWatch });
+        if (!main.contains(body)) return;
+        renderProgress(web, data, webAgain, { title: true, compact: true, onEnd: webStop, onStart: webWatch });
         var j = (data.jobs || []).filter(function (x) { return x.kind === "crawl"; })[0];
         if (j && (j.status === "running" || j.status === "queued")) webWatch();
-      }).catch(function () {});
+      }).catch(function () {}).then(function () { webInflight = false; });
     }
     function webWatch() { if (!webTimer) { webTimer = setInterval(webPoll, 2000); timers.push(webTimer); } webPoll(); }
     webPoll();
 
     var inflight = false;
     function load() {
-      if (inflight) return; inflight = true;
-      api("GET", "/api/admin/overview?days=" + days + "&tz=" + encodeURIComponent(localZone())).then(function (d) { renderOverview(body, d, web); })
-        .catch(fail).then(function () { inflight = false; });
+      if (inflight || !main.contains(body)) return; inflight = true;
+      api("GET", "/api/admin/overview?days=" + days + "&tz=" + encodeURIComponent(localZone())).then(function (d) {
+        if (main.contains(body)) renderOverview(body, d, web);
+      }).catch(fail).then(function () { inflight = false; });
     }
     load();
-    timers.push(setInterval(function () { if (!document.hidden) load(); }, 15000));
+    timers.push(setInterval(function () { if (!document.hidden && main.contains(body)) load(); }, 15000));
   }
 
   function fmtDelta(k) {
@@ -1403,19 +1461,6 @@
             h("span.muted.small.nowrap", a.live ? h("span.badge.ok", "Live") : ago(a.at))));
         }))) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
 
-    // what it knows
-    var kn = d.knowledge;
-    box.appendChild(
-      h("section.card", { "aria-labelledby": "kn-h" },
-        h("div.card-head", h("h2", { id: "kn-h" }, "What your assistant knows"),
-          h("span.kb " + (kn.kb_version ? "live" : "draft"), kn.kb_version ? "Live" : "Draft")),
-        h("div.mini-stats",
-          [["Pages read", kn.pages], ["Passages", kn.chunks], ["Approved answers", kn.answers]].map(function (s) {
-            return h("div", h("b", String(s[1] || 0)), h("span.muted.small", s[0]));
-          })),
-        h("p.muted.small", { style: "margin:12px 0 0" },
-          crawl && crawl.finished_at ? "Website last read " + ago(crawl.finished_at) + ". " : "",
-          h("a", { href: "#/overview" }, "Read it again"))));
     if (web && !webFirst) box.appendChild(web);
   }
 
@@ -2620,8 +2665,7 @@
       skKpis(6),
       h("div.ov-grid",
         card("Conversations per day", "55%", h("div.sk-chart", bars)),
-        card("Recent activity", null, h("ul.feed", feed))),
-      card("What your assistant knows", null, h("div.mini-stats", [0, 1, 2].map(function () { return h("div", sk("36px", 20), h("div.sk-sub", sk("70%", 10))); })))));
+        card("Recent activity", null, h("ul.feed", feed)))));
   }
   function skProfile() {
     function card(titleW, nFields) {
@@ -2894,8 +2938,191 @@
     property_type: "Property", storeys: "Storeys", insurance: "Insurance claim", preferred_time: "Preferred time", appointment: "Appointment",
     heard_from: "Heard about you", urgency: "Urgency" };
 
+  function effectiveZone() {
+    var tz = (me && me.timezone) || localZone() || "UTC";
+    try { new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(new Date()); return tz; }
+    catch (e) { return "UTC"; }
+  }
+
+  function isoDayInZone(tz) {
+    try { return new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date()); }
+    catch (e) { return new Date().toISOString().slice(0, 10); }
+  }
+
+  function shiftIsoDay(iso, deltaDays) {
+    var p = (iso || "").split("-");
+    if (p.length !== 3) return iso;
+    var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    dt.setUTCDate(dt.getUTCDate() + deltaDays);
+    return dt.toISOString().slice(0, 10);
+  }
+
+  function fmtShortDay(iso) {
+    var p = (iso || "").split("-");
+    if (p.length !== 3) return iso;
+    var dt = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]));
+    return dt.toLocaleDateString(undefined, { day: "numeric", month: "short", timeZone: "UTC" });
+  }
+
+  /** Reusable date-range filter control for Leads and Calls. */
+  function dateRangeControl(opts) {
+    opts = opts || {};
+    var onChange = opts.onChange || function () {};
+    var state = { preset: "all", from: "", to: "" };
+    var open = false;
+    var wrap = h("div.drp");
+    var triggerLabel = h("span.drp-lbl", "All time");
+    var trigger = h("button.btn.drp-btn", {
+      type: "button",
+      "aria-haspopup": "dialog",
+      "aria-expanded": "false",
+      onclick: function (e) { e.stopPropagation(); if (open) close(); else openPop(); }
+    }, icon("cal", 15), triggerLabel, icon("down", 13));
+
+    var pop = h("div.drp-pop", { role: "dialog", "aria-label": "Filter by date", hidden: true, onclick: function (e) { e.stopPropagation(); } });
+    var ids = { from: uid(), to: uid(), err: uid() };
+    var fromIn = h("input", { id: ids.from, type: "date" });
+    var toIn = h("input", { id: ids.to, type: "date" });
+    var errEl = h("p.drp-err.small.bad-text", { id: ids.err, role: "alert", hidden: true });
+    var customBox = h("div.drp-custom",
+      h("div.drp-fields",
+        h("div.field", h("label", { for: ids.from }, "Start date"), fromIn),
+        h("div.field", h("label", { for: ids.to }, "End date"), toIn)),
+      errEl,
+      h("div.drp-actions",
+        h("button.btn.sm.ghost", { type: "button", onclick: function () { close(true); } }, "Cancel"),
+        h("button.btn.sm.primary", { type: "button", onclick: applyCustom }, "Apply")));
+
+    var PRESETS = [["all", "All time"], ["today", "Today"], ["7d", "Last 7 days"], ["30d", "Last 30 days"], ["custom", "Custom range"]];
+    var presetBtns = {};
+    var presetList = h("div.drp-presets", { role: "group", "aria-label": "Date presets" }, PRESETS.map(function (p) {
+      var b = h("button.drp-opt", { type: "button", "aria-pressed": String(p[0] === "all"), onclick: function () {
+        if (p[0] === "custom") {
+          var today = isoDayInZone(effectiveZone());
+          fromIn.value = state.from || shiftIsoDay(today, -6);
+          toIn.value = state.to || today;
+          errEl.hidden = true;
+          customBox.hidden = false;
+          syncPresetBtns("custom");
+          fromIn.focus();
+          return;
+        }
+        state = { preset: p[0], from: "", to: "" };
+        syncLabel();
+        close(true);
+        onChange();
+      } }, p[1]);
+      presetBtns[p[0]] = b;
+      return b;
+    }));
+    var tzNote = h("div.drp-tz.small.muted", "Timezone: " + effectiveZone().replace(/_/g, " "));
+    pop.appendChild(presetList);
+    pop.appendChild(customBox);
+    pop.appendChild(tzNote);
+    wrap.appendChild(trigger);
+    wrap.appendChild(pop);
+
+    function syncPresetBtns(activeKey) {
+      Object.keys(presetBtns).forEach(function (k) {
+        presetBtns[k].setAttribute("aria-pressed", String(k === activeKey));
+      });
+    }
+
+    function resolvedBounds() {
+      var tz = effectiveZone(), today = isoDayInZone(tz);
+      if (state.preset === "today") return { from: today, to: today, tz: tz };
+      if (state.preset === "7d") return { from: shiftIsoDay(today, -6), to: today, tz: tz };
+      if (state.preset === "30d") return { from: shiftIsoDay(today, -29), to: today, tz: tz };
+      if (state.preset === "custom" && state.from && state.to) return { from: state.from, to: state.to, tz: tz };
+      return null;
+    }
+
+    function syncLabel() {
+      var map = { all: "All time", today: "Today", "7d": "Last 7 days", "30d": "Last 30 days" };
+      triggerLabel.textContent = state.preset === "custom" && state.from && state.to
+        ? fmtShortDay(state.from) + " – " + fmtShortDay(state.to)
+        : (map[state.preset] || "All time");
+      trigger.classList.toggle("active", state.preset !== "all");
+      syncPresetBtns(state.preset);
+    }
+
+    function applyCustom() {
+      var f = (fromIn.value || "").trim(), t = (toIn.value || "").trim();
+      if (!f || !t) {
+        errEl.textContent = "Please choose both a start and end date.";
+        errEl.hidden = false;
+        return;
+      }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || isNaN(Date.parse(f + "T00:00:00Z")) || isNaN(Date.parse(t + "T00:00:00Z"))) {
+        errEl.textContent = "Please enter valid dates.";
+        errEl.hidden = false;
+        return;
+      }
+      if (f > t) {
+        errEl.textContent = "Start date must be on or before end date.";
+        errEl.hidden = false;
+        return;
+      }
+      errEl.hidden = true;
+      state = { preset: "custom", from: f, to: t };
+      syncLabel();
+      close(true);
+      onChange();
+    }
+
+    function onDocClick(e) {
+      if (!wrap.contains(e.target)) close(false);
+    }
+    function onDocKey(e) {
+      if (e.key === "Escape" && open) { e.preventDefault(); close(true); }
+    }
+
+    function openPop() {
+      open = true;
+      pop.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      tzNote.textContent = "Timezone: " + effectiveZone().replace(/_/g, " ");
+      customBox.hidden = state.preset !== "custom";
+      errEl.hidden = true;
+      if (state.preset === "custom") { fromIn.value = state.from; toIn.value = state.to; }
+      syncPresetBtns(state.preset);
+      setTimeout(function () {
+        document.addEventListener("click", onDocClick);
+        document.addEventListener("keydown", onDocKey);
+      }, 0);
+    }
+
+    function close(refocus) {
+      open = false;
+      pop.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      document.removeEventListener("click", onDocClick);
+      document.removeEventListener("keydown", onDocKey);
+      if (refocus) trigger.focus();
+    }
+
+    syncLabel();
+    return {
+      el: wrap,
+      isActive: function () { return state.preset !== "all"; },
+      label: function () { return triggerLabel.textContent; },
+      queryParams: function () {
+        var b = resolvedBounds();
+        if (!b) return "";
+        return "date_from=" + encodeURIComponent(b.from) + "&date_to=" + encodeURIComponent(b.to) + "&tz=" + encodeURIComponent(b.tz);
+      },
+      reset: function () {
+        if (state.preset === "all") return;
+        state = { preset: "all", from: "", to: "" };
+        syncLabel();
+        onChange();
+      }
+    };
+  }
+
   function viewLeads() {
-    var leads = [], tab = "all", query = "", urgency = "", channel = "", sortKey = "created_at", sortDir = -1;
+    var leads = [], serverCounts = null, hasMore = false, loadErr = null;
+    var tab = "all", query = "", urgency = "", channel = "", sortKey = "created_at", sortDir = -1, reqSeq = 0;
     var mode = read("leads-view") === "list" ? "list" : "board";
     var canMove = !me || !me.role || me.role !== "rep";
     var modeSeg = h("div.seg", { role: "group", "aria-label": "Show leads as" }, [["board", "Board"], ["list", "List"]].map(function (o) {
@@ -2906,26 +3133,15 @@
       } }, o[1]);
     }));
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
+    var dateCtrl = dateRangeControl({ onChange: function () { load(); } });
     var urgSel = h("select", { "aria-label": "Urgency", "data-placeholder": "Any urgency", "data-clearable": "", onchange: function () { urgency = urgSel.value; draw(); } },
       h("option", { value: "" }, "Any urgency"), Object.keys(URGENCY).map(function (k) { return h("option", { value: k, "data-tone": URGENCY[k][1] }, URGENCY[k][0]); }));
     var chSel = h("select", { "aria-label": "Source", "data-placeholder": "Any source", "data-clearable": "", onchange: function () { channel = chSel.value; draw(); } },
       h("option", { value: "" }, "Any source"), h("option", { value: "chat", "data-icon": "chat" }, "Chat"), h("option", { value: "voice", "data-icon": "wave" }, "Voice"),
       h("option", { value: "web_call", "data-icon": "phone" }, "Call"));
-    var exportBtn = h("button.btn", { type: "button", onclick: function () {
-      var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
-      filtered().forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
-      downloadCsv("leads.csv", rows);
-    } }, icon("download", 15), "Export CSV");
-    main.appendChild(h("div",
-      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
-      skFill(kpiBox, skKpis(4, true)),
-      h("div.card.table-card",
-        h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox, h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
-          h("div.tb-select", urgSel), h("div.tb-select", chSel))),
-        skFill(tableBox, mode === "board" ? skBoard() : skTable(6)))));
 
-    function filtered() {
-      return leads.filter(function (l) {
+    function filterAndSort(list) {
+      return list.filter(function (l) {
         var f = l.fields || {};
         var hay = [f.name, f.phone, f.email, f.postcode, f.job, l.summary].join(" ").toLowerCase();
         return (mode === "board" || tab === "all" || l.status === tab) && (!urgency || l.urgency === urgency) && (!channel || l.channel === channel) && (!query || hay.indexOf(query) !== -1);
@@ -2934,6 +3150,42 @@
         return (va > vb ? 1 : va < vb ? -1 : 0) * sortDir;
       });
     }
+
+    function fetchAllForExport() {
+      if (!hasMore) return Promise.resolve(leads);
+      var all = [], pageLimit = 2000, offset = 0, qp = dateCtrl.queryParams();
+      function next() {
+        var url = "/api/admin/leads?limit=" + pageLimit + "&offset=" + offset + (qp ? "&" + qp : "");
+        return api("GET", url).then(function (d) {
+          all = all.concat(d.leads || []);
+          if (d.has_more && (d.leads || []).length) {
+            offset += d.leads.length;
+            return next();
+          }
+          return all;
+        });
+      }
+      return next();
+    }
+
+    var exportBtn = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, fetchAllForExport().then(function (allLeads) {
+        var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
+        filterAndSort(allLeads).forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
+        downloadCsv("leads.csv", rows);
+      }).catch(fail));
+    } }, icon("download", 15), "Export CSV");
+
+    main.appendChild(h("div",
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
+      skFill(kpiBox, skKpis(4, true)),
+      h("div.card.table-card",
+        h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox,
+          h("div.tb-row", searchBox("Search name, phone, postcode or job", function (q) { query = q; draw(); }),
+            dateCtrl.el, h("div.tb-select", urgSel), h("div.tb-select", chSel))),
+        skFill(tableBox, mode === "board" ? skBoard() : skTable(6)))));
+
+    function filtered() { return filterAndSort(leads); }
     function sortVal(l) {
       if (sortKey === "name") return ((l.fields || {}).name || "").toLowerCase();
       if (sortKey === "urgency") return { emergency: 0, soon: 1, planning: 2 }[l.urgency] != null ? { emergency: 0, soon: 1, planning: 2 }[l.urgency] : 3;
@@ -2941,31 +3193,77 @@
       return l.created_at || "";
     }
     function load(openId) {
-      api("GET", "/api/admin/leads").then(function (d) {
-        leads = d.leads; draw();
+      var seq = ++reqSeq;
+      loadErr = null;
+      var qp = dateCtrl.queryParams();
+      function fetchMore(offset) {
+        var url = "/api/admin/leads?limit=2000&offset=" + offset + (qp ? "&" + qp : "");
+        api("GET", url).then(function (d2) {
+          if (seq !== reqSeq || !main.contains(tableBox)) return;
+          var batch = d2.leads || [];
+          leads = leads.concat(batch);
+          hasMore = Boolean(d2.has_more && batch.length);
+          draw();
+          if (openId) {
+            var found = batch.filter(function (x) { return x._id === openId; })[0];
+            if (found) openLead(found);
+          }
+          if (hasMore) fetchMore(leads.length);
+        }).catch(function () {});
+      }
+      api("GET", "/api/admin/leads" + (qp ? "?" + qp : "")).then(function (d) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        leads = d.leads || [];
+        serverCounts = d.counts || null;
+        hasMore = Boolean(d.has_more);
+        draw();
         if (openId) { var l = leads.filter(function (x) { return x._id === openId; })[0]; if (l) openLead(l); }
-      }).catch(fail);
+        if (hasMore && leads.length) fetchMore(leads.length);
+      }).catch(function (e) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        loadErr = e;
+        draw();
+      });
     }
     function draw() {
       var week = Date.now() - 7 * 864e5;
       var count = function (fn) { return leads.filter(fn).length; };
+      var sc = (!hasMore || !serverCounts) ? null : serverCounts;
+      var totalCount = sc ? sc.total : leads.length;
+      var newCount = sc ? sc.new : count(function (l) { return l.status === "new"; });
+      var weekCount = sc ? sc.this_week : count(function (l) { return new Date(l.created_at) > week; });
+      var emergCount = sc ? sc.emergencies : count(function (l) { return l.urgency === "emergency" && (l.status === "new" || l.status === "retry"); });
+      var wonCount = sc ? sc.won : count(function (l) { return l.status === "won"; });
+      var weekSub = dateCtrl.isActive() ? "last 7 days in range" : "received in 7 days";
       clear(kpiBox).appendChild(kpiRow([
-        ["New leads", count(function (l) { return l.status === "new"; }), "lead", "waiting for you"],
-        ["This week", count(function (l) { return new Date(l.created_at) > week; }), "cal", "received in 7 days"],
-        ["Emergencies", count(function (l) { return l.urgency === "emergency" && (l.status === "new" || l.status === "retry"); }), "alert", "not reached yet"],
-        ["Won", count(function (l) { return l.status === "won"; }), "check", leads.length ? Math.round(count(function (l) { return l.status === "won"; }) / leads.length * 100) + "% of all leads" : "—"]
+        ["New leads", newCount, "lead", "waiting for you"],
+        ["This week", weekCount, "cal", weekSub],
+        ["Emergencies", emergCount, "alert", "not reached yet"],
+        ["Won", wonCount, "check", totalCount ? Math.round(wonCount / totalCount * 100) + "% of " + (dateCtrl.isActive() ? "range" : "all leads") : "—"]
       ]));
       clear(tabsBox);
-      if (mode === "list") tabsBox.appendChild(filterTabs([["all", "All", leads.length]].concat(Object.keys(LEAD_STATUS).map(function (k) {
-        return [k, LEAD_STATUS[k][0], count(function (l) { return l.status === k; })];
+      if (mode === "list") tabsBox.appendChild(filterTabs([["all", "All", totalCount]].concat(Object.keys(LEAD_STATUS).map(function (k) {
+        var c = sc && sc.by_status ? (sc.by_status[k] || 0) : count(function (l) { return l.status === k; });
+        return [k, LEAD_STATUS[k][0], c];
       })), tab, function (t) { tab = t; draw(); }));
       var rows = filtered();
       clear(tableBox);
+      if (loadErr) {
+        tableBox.appendChild(emptyState("alert", "Couldn't load leads", (loadErr && loadErr.message) || "Please try again.",
+          h("button.btn.sm.primary", { type: "button", onclick: function () { load(); } }, "Try again")));
+        return;
+      }
       if (rows.length && mode === "board") return tableBox.appendChild(board(rows));
       if (!rows.length) {
-        tableBox.appendChild(leads.length ? emptyState("search", "No leads match", "Try another filter or search.")
-          : emptyState("lead", "No leads yet", "When a customer leaves their details in chat or on a call, they show up here.",
-            h("a.btn.sm", { href: "#/test" }, "Try it in the playground")));
+        if (!leads.length && dateCtrl.isActive()) {
+          tableBox.appendChild(emptyState("cal", "No leads in this date range",
+            "No leads were received for " + dateCtrl.label() + ".",
+            h("button.btn.sm", { type: "button", onclick: function () { dateCtrl.reset(); } }, "Show all time")));
+        } else {
+          tableBox.appendChild(leads.length ? emptyState("search", "No leads match", "Try another filter or search.")
+            : emptyState("lead", "No leads yet", "When a customer leaves their details in chat or on a call, they show up here.",
+              h("a.btn.sm", { href: "#/test" }, "Try it in the playground")));
+        }
         return;
       }
       function th(label, key) {
@@ -4394,23 +4692,6 @@
         return h("li.sec-row", h("div", h("b", EVENT_KINDS[ev.kind] || humanise(ev.kind)),
           h("div.small.muted", (ev.detail || "") + " · " + ev.count + (ev.count === 1 ? " time" : " times") + " · last " + when(ev.last_at))), allow);
       })) : h("p.sec-ok", icon("check", 16), "Nothing blocked. All good.")));
-
-    box.appendChild(h("section.card.sec-card",
-      h("div.card-head", h("div", h("h2", "Sessions and website key"),
-        h("p.muted.small", "Use these if you think someone is misusing your assistant."))),
-      h("ul.sec-list",
-        h("li.sec-row", h("div", h("b", "Visitor sessions"), h("p.muted.small", "Each website visit gets a secure session made with your business's own secret. Reset it if a bot is replaying sessions. Real visitors won't notice: their chat window renews itself.")),
-          h("button.btn", { type: "button", onclick: function (e) {
-            busy(e.currentTarget, api("POST", "/api/admin/keys/rotate-session").then(function () { toast("All visitor sessions reset"); }));
-          } }, "Reset all sessions")),
-        h("li.sec-row", h("div", h("b", "Website key (in your install code)"), h("p.muted.small", "Change it if your install code is being used somewhere it shouldn't. You must then update the code on your website.")),
-          h("button.btn.danger", { type: "button", onclick: function (e) {
-            ask({ title: "Make a new website key?", tone: "danger", icon: "key", ok: "Make new key",
-              text: "The old key stops working straight away, so the chat disappears from your website until you paste the new install code.",
-              note: "You'll be taken to Install to copy the new code.",
-              action: function () { return api("POST", "/api/admin/keys/rotate-public"); }
-            }).then(function (ok) { if (ok) { toast("New website key made. Copy the new code from Install."); go("widget/install"); } });
-          } }, "New website key")))));
   }
 
   // ---------- Calls ----------
@@ -4420,43 +4701,92 @@
   function mmss(s) { s = Math.max(0, s || 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
 
   function viewCalls() {
-    var calls = [], tab = "all", query = "", openId = null;
+    var calls = [], serverCounts = null, hasMore = false, loadErr = null;
+    var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false;
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
+    var dateCtrl = dateRangeControl({ onChange: function () { load(true); } });
     main.appendChild(h("div",
       header("Calls", "Every live call made with the Call button on your website, newest first."),
       skFill(kpiBox, skKpis(4, true)),
-      h("div.card.table-card", h("div.toolbar", skFill(tabsBox, skTabs(5)), h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }))),
-        skFill(tableBox, skTable(6))))); 
+      h("div.card.table-card", h("div.toolbar", skFill(tabsBox, skTabs(5)),
+        h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }), dateCtrl.el)),
+        skFill(tableBox, skTable(6)))));
     function outcomeOf(c) { return CALL_OUTCOME[c.outcome] ? c.outcome : "other"; }
-    function load() {
-      api("GET", "/api/admin/calls").then(function (d) {
-        calls = d.calls; draw();
-        if (calls.some(function (c) { return c.live; })) { if (!timers.length) timers.push(setInterval(load, 5000)); }
-        else { timers.forEach(clearInterval); timers = []; }
-      }).catch(fail);
+    function load(reset) {
+      if (!main.contains(tableBox)) return;
+      if (!reset && inflight) return;
+      var seq = ++reqSeq;
+      inflight = true;
+      loadErr = null;
+      var qp = dateCtrl.queryParams();
+      api("GET", "/api/admin/calls" + (qp ? "?" + qp : "")).then(function (d) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        calls = d.calls || [];
+        serverCounts = d.counts || null;
+        hasMore = Boolean(d.has_more);
+        draw();
+        if (calls.some(function (c) { return c.live; })) {
+          if (!timers.length) timers.push(setInterval(function () { if (!document.hidden) load(false); }, 5000));
+        } else {
+          timers.forEach(clearInterval); timers = [];
+        }
+      }).catch(function (e) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        loadErr = e;
+        draw();
+      }).then(function () { inflight = false; });
+    }
+    function loadMore(btn) {
+      var seq = reqSeq, qp = dateCtrl.queryParams();
+      var url = "/api/admin/calls?limit=200&offset=" + calls.length + (qp ? "&" + qp : "");
+      busy(btn, api("GET", url).then(function (d) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        calls = calls.concat(d.calls || []);
+        serverCounts = d.counts || serverCounts;
+        hasMore = Boolean(d.has_more);
+        draw();
+      }).catch(fail));
     }
     function draw() {
-      var talk = calls.reduce(function (n, c) { return n + (c.duration_s || 0); }, 0);
-      var ended = calls.filter(function (c) { return !c.live; });
+      var sc = (!hasMore || !serverCounts) ? null : serverCounts;
+      var totalCalls = sc ? sc.total : calls.length;
+      var liveCalls = sc ? sc.live : calls.filter(function (c) { return c.live; }).length;
+      var leadsFromCalls = sc ? sc.leads_from_calls : calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length;
+      var bookedCalls = sc ? sc.booked : calls.filter(function (c) { return c.outcome === "booked"; }).length;
+      var talk = sc ? sc.talk_seconds : calls.reduce(function (n, c) { return n + (c.duration_s || 0); }, 0);
+      var endedCount = sc ? sc.ended : calls.filter(function (c) { return !c.live; }).length;
       clear(kpiBox).appendChild(kpiRow([
-        ["Calls", calls.length, "phone", calls.filter(function (c) { return c.live; }).length ? calls.filter(function (c) { return c.live; }).length + " live now" : "answered by your assistant"],
-        ["Leads from calls", calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length, "lead",
-          calls.length ? Math.round(calls.filter(function (c) { return c.outcome === "lead" || c.outcome === "booked"; }).length / calls.length * 100) + "% of calls" : "—"],
-        ["Booked", calls.filter(function (c) { return c.outcome === "booked"; }).length, "cal", "appointments"],
-        ["Talk time", mmss(talk), "clock", ended.length ? "avg " + mmss(Math.round(talk / ended.length)) + " per call" : "—"]
+        ["Calls", totalCalls, "phone", liveCalls ? liveCalls + " live now" : "answered by your assistant"],
+        ["Leads from calls", leadsFromCalls, "lead",
+          totalCalls ? Math.round(leadsFromCalls / totalCalls * 100) + "% of calls" : "—"],
+        ["Booked", bookedCalls, "cal", "appointments"],
+        ["Talk time", mmss(talk), "clock", endedCount ? "avg " + mmss(Math.round(talk / endedCount)) + " per call" : "—"]
       ]));
-      var n = function (k) { return calls.filter(function (c) { return outcomeOf(c) === k; }).length; };
-      clear(tabsBox).appendChild(filterTabs([["all", "All", calls.length], ["lead", "Leads", n("lead")], ["booked", "Booked", n("booked")],
+      var n = function (k) {
+        return sc && sc.by_outcome ? (sc.by_outcome[k] || 0) : calls.filter(function (c) { return outcomeOf(c) === k; }).length;
+      };
+      clear(tabsBox).appendChild(filterTabs([["all", "All", totalCalls], ["lead", "Leads", n("lead")], ["booked", "Booked", n("booked")],
         ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { tab = t; draw(); }));
       var rows = calls.filter(function (c) {
         var hay = [c.caller, c.phone, c.first_question, c.summary].join(" ").toLowerCase();
         return (tab === "all" || outcomeOf(c) === tab) && (!query || hay.indexOf(query) !== -1);
       });
       clear(tableBox);
+      if (loadErr) {
+        tableBox.appendChild(emptyState("alert", "Couldn't load calls", (loadErr && loadErr.message) || "Please try again.",
+          h("button.btn.sm.primary", { type: "button", onclick: function () { load(true); } }, "Try again")));
+        return;
+      }
       if (!rows.length) {
-        tableBox.appendChild(calls.length ? emptyState("search", "No calls match", "Try another filter or search.")
-          : emptyState("phone", "No calls yet", "When a visitor presses Call on your website, the call and its transcript show up here.",
-            h("a.btn.sm", { href: "#/test" }, "Try a call in the playground")));
+        if (!calls.length && dateCtrl.isActive()) {
+          tableBox.appendChild(emptyState("cal", "No calls in this date range",
+            "No calls were recorded for " + dateCtrl.label() + ".",
+            h("button.btn.sm", { type: "button", onclick: function () { dateCtrl.reset(); } }, "Show all time")));
+        } else {
+          tableBox.appendChild(calls.length ? emptyState("search", "No calls match", "Try another filter or search.")
+            : emptyState("phone", "No calls yet", "When a visitor presses Call on your website, the call and its transcript show up here.",
+              h("a.btn.sm", { href: "#/test" }, "Try a call in the playground")));
+        }
         return;
       }
       tableBox.appendChild(h("div.table-wrap", h("table.dt",
@@ -4472,6 +4802,11 @@
             h("td.small.muted", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")),
             h("td.nowrap", h("span", { title: when(c.started_at) }, ago(c.started_at))));
         })))));
+      if (hasMore) {
+        tableBox.appendChild(h("div.table-more",
+          h("span.small.muted", "Showing " + calls.length + " of " + totalCalls + " calls"),
+          h("button.btn.sm", { type: "button", onclick: function (e) { loadMore(e.currentTarget); } }, "Load more")));
+      }
     }
     function openCall(c) {
       openId = c._id;
@@ -4501,27 +4836,23 @@
 
   // ---------- Conversations ----------
   function viewConversations(args) {
-    var convs = [], query = "", channel = "all", filter = "", currentId = args[0] || null;
+    var convs = [], query = "", filter = "", currentId = args[0] || null;
     var listBox = h("div.ib-list", { role: "list" }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
     var fSel = h("select", { "aria-label": "Show", "data-placeholder": "All conversations", "data-clearable": "", onchange: function () { filter = fSel.value; drawList(); } },
       h("option", { value: "" }, "All conversations"), h("option", { value: "lead" }, "Became a lead"),
       h("option", { value: "fallback" }, "Handed to the team"), h("option", { value: "llm" }, "Has AI-written replies"));
-    var chTabs = h("div");
     var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
-      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), skFill(chTabs, skTabs(3)), h("div.tb-select", fSel)),
+      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), h("div.tb-select", fSel)),
         skFill(listBox, skInboxList(7))),
       currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
     main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call, with how each reply was made."), shell));
 
     function matches(c) {
       var hay = [c.preview, c.last && c.last.text, c.name].join(" ").toLowerCase();
-      var ch = c.channel === "web_call" ? "voice" : c.channel || "chat";
-      return (!query || hay.indexOf(query) !== -1) && (channel === "all" || ch === channel)
+      return (!query || hay.indexOf(query) !== -1)
         && (!filter || (filter === "lead" ? c.lead_id : (c.paths || {})[filter]));
     }
     function drawList() {
-      var n = function (ch) { return convs.filter(function (c) { return ch === "all" || (c.channel === "web_call" ? "voice" : c.channel || "chat") === ch; }).length; };
-      clear(chTabs).appendChild(filterTabs([["all", "All", n("all")], ["chat", "Chat", n("chat")], ["voice", "Voice", n("voice")]], channel, function (t) { channel = t; drawList(); }));
       clear(listBox);
       var rows = convs.filter(matches);
       var live = rows.filter(function (c) { return handovers[c._id]; });
@@ -5073,9 +5404,6 @@
       draw();
     }
 
-    var name = h("input", { type: "text", id: ids.name, value: b.assistant_name || "", maxlength: 40, placeholder: "e.g. Ava" });
-    name.addEventListener("input", function () { b.assistant_name = name.value; draw(); });
-
     var found = h("ul.small.found", { "aria-live": "polite" });
     var detectBtn = h("button.btn", { type: "button", onclick: function (e) {
       clear(found);
@@ -5192,7 +5520,7 @@
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/branding", {
-        color: b.color, logo_url: b.logo_url || null, assistant_name: (b.assistant_name || "").trim() || null,
+        color: b.color, logo_url: b.logo_url || null,
         launcher: b.launcher, position: b.position, theme: b.theme,
         attention: { animate: !!A().animate, style: A().style, message_on: !!A().message_on, message: (A().message || "").trim(),
           text_color: A().text_color, bg_color: A().bg_color }
@@ -5204,7 +5532,6 @@
       h("div.field", h("label", { for: ids.color }, "Brand colour", hexHelp), h("div.row", picker, hex)),
       h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 10 MB. After choosing it you can zoom, move and trim it to fit the round badge.")),
         h("div.lp-row", logoBox, h("div.lp-actions", file, adjustBtn, uploadBtn, removeBtn))),
-      h("div.field", h("label", { for: ids.name }, "Assistant name", h("span.help", "Shown in the chat header and used when customers ask its name. It's the same name as on ", h("a", { href: "#/assistant/identity" }, "Your assistant"), ".")), name),
       h("div.field", h("label", null, "Chat button"), launcher.row),
       h("div.field", h("label", null, "Button position"), position.row),
       h("div.field", h("label", null, "Light or dark", h("span.help",
@@ -5978,7 +6305,7 @@
   }
 
   function viewBilling(args) {
-    var pick = planPick(), box = h("div"), interval = pick && pick.interval === "year" ? "year" : "month", coupon = null, back = (args || [])[0];
+    var pick = planPick(), box = h("div"), interval = pick && pick.interval === "year" ? "year" : "month", coupon = null, couponDesc = "", couponDraft = "", back = (args || [])[0];
     main.appendChild(h("div", header("Plan & billing", "Your plan, what's included, and how much you've used."), box));
     if (back === "done") {   // back from checkout; the payment provider's webhook can land a few seconds later
       toast("Thanks! Your plan is being switched on.");
@@ -6056,16 +6383,82 @@
           usageBar("Team members", b.usage.seats, b.plan && b.plan.limits.seats),
           b.credits && b.credits.balance_cents ? h("div.credit", h("span.muted.small", "Account credit"), h("b", money(b.credits.balance_cents, b.credits.currency))) : null)));
       // plans
-      var codeIn = h("input", { type: "text", placeholder: "Discount code", "aria-label": "Discount code", value: coupon || "" });
-      var codeMsg = h("span.small");
-      var codeBtn = h("button.btn.sm", { type: "button", onclick: function (e) {
-        if (!codeIn.value.trim()) return codeIn.focus();
-        busy(e.currentTarget, api("POST", "/api/admin/billing/coupon", { code: codeIn.value.trim() }).then(function (r) {
-          coupon = r.valid ? codeIn.value.trim().toUpperCase() : null;
-          codeMsg.textContent = r.valid ? "✓ " + r.description : (r.error || "That code isn't valid");
-          codeMsg.className = "small " + (r.valid ? "ok-text" : "bad-text");
-        }));
-      } }, "Apply");
+      var codeIds = { input: uid(), msg: uid() };
+      var couponSubmitting = false, couponReqSeq = 0;
+      var codeIn = h("input.coupon-input", {
+        id: codeIds.input,
+        type: "text",
+        placeholder: "Enter code",
+        autocomplete: "off",
+        spellcheck: "false",
+        "aria-describedby": codeIds.msg,
+        value: coupon || couponDraft || "",
+        oninput: function () {
+          couponReqSeq++;
+          couponSubmitting = false;
+          couponDraft = codeIn.value;
+          if (coupon && codeIn.value.trim().toUpperCase() !== coupon) {
+            coupon = null;
+            couponDesc = "";
+            setCodeFeedback("", "");
+          } else if (!coupon) {
+            setCodeFeedback("", "");
+          }
+          syncApplyState();
+        }
+      });
+      var codeMsg = h("div.coupon-msg.small", { id: codeIds.msg, role: "status", "aria-live": "polite" });
+      var codeBtn = h("button.coupon-apply", { type: "submit" }, "Apply");
+      function setCodeFeedback(kind, text) {
+        codeMsg.textContent = text || "";
+        codeMsg.className = "coupon-msg small" + (kind === "ok" ? " ok-text" : kind === "bad" ? " bad-text" : "");
+        if (kind === "bad") codeIn.setAttribute("aria-invalid", "true");
+        else codeIn.removeAttribute("aria-invalid");
+      }
+      function syncApplyState() {
+        codeBtn.disabled = couponSubmitting || !codeIn.value.trim();
+        codeBtn.textContent = couponSubmitting ? "Applying…" : "Apply";
+      }
+      if (coupon && couponDesc) setCodeFeedback("ok", "✓ " + coupon + " · " + couponDesc);
+      syncApplyState();
+
+      var couponForm = h("form.coupon-form", {
+        onsubmit: function (e) {
+          e.preventDefault();
+          if (couponSubmitting) return;
+          var raw = codeIn.value.trim();
+          if (!raw) { syncApplyState(); codeIn.focus(); return; }
+          var normalized = raw.toUpperCase(), seq = ++couponReqSeq;
+          couponSubmitting = true;
+          syncApplyState();
+          api("POST", "/api/admin/billing/coupon", { code: raw }).then(function (r) {
+            if (seq !== couponReqSeq || !main.contains(box)) return;
+            if (r && r.valid) {
+              coupon = normalized;
+              couponDesc = r.description || "Discount applied";
+              couponDraft = normalized;
+              codeIn.value = normalized;
+              setCodeFeedback("ok", "✓ " + coupon + " · " + couponDesc);
+            } else {
+              coupon = null;
+              couponDesc = "";
+              setCodeFeedback("bad", (r && r.error) || "That code isn't valid.");
+            }
+          }).catch(function () {
+            if (seq !== couponReqSeq || !main.contains(box)) return;
+            coupon = null;
+            couponDesc = "";
+            setCodeFeedback("bad", "Couldn't check that code right now. Please try again.");
+          }).then(function () {
+            if (seq !== couponReqSeq || !main.contains(box)) return;
+            couponSubmitting = false;
+            syncApplyState();
+          });
+        }
+      },
+        h("label.coupon-label", { for: codeIds.input }, "Discount code"),
+        h("div.coupon-row", codeIn, codeBtn),
+        codeMsg);
       var seg = h("div.seg", { role: "group", "aria-label": "Billing period" }, [["month", "Monthly"], ["year", "Yearly"]].map(function (o) {
         return h("button", { type: "button", "aria-pressed": String(interval === o[0]), onclick: function (e) {
           if (interval === o[0]) return;
@@ -6104,7 +6497,7 @@
       var nextUpgradePlan = nextUpgrades.length ? nextUpgrades[0] : null;
       var showUpgradeBadge = hasActivePlan && nextUpgradePlan && (daysSinceBought === null || daysSinceBought <= 7);
 
-      box.appendChild(h("div.plans-head", h("h2", "Plans"), h("div.row", seg, h("div.code-box", codeIn, codeBtn), codeMsg)));
+      box.appendChild(h("div.plans-head", h("h2", "Plans"), h("div.plans-controls", seg, couponForm)));
       box.appendChild(h("div.plans", b.plans.map(function (p) {
         var current = hasActivePlan && currentPlanId === p.id;
         var pTier = planTier(p);
@@ -6327,21 +6720,79 @@
   }
 
   function outboxList() {
-    var box = h("div");
-    skFill(box, skWrap(h("div.stack", [0, 1, 2].map(function () {
+    var box = h("div.outbox-wrap"), page = 1, pageSize = 10, reqSeq = 0, loading = false;
+    var listEl = h("div.outbox-list"), footEl = h("div.outbox-foot");
+    var liveEl = h("span.sr-only", { "aria-live": "polite" });
+    skFill(listEl, skWrap(h("div.stack", [0, 1, 2].map(function () {
       return h("div.spread", { style: "padding:10px 0;border-top:1px solid var(--line)" },
         skLines("180px", "140px"),
         sk("60px", 20, "bubble"));
     }))));
-    api("GET", "/api/admin/outbox").then(function (d) {
-      clear(box);
-      if (!d.outbox.length) box.appendChild(h("p.muted.small", "Nothing sent yet. Lead cards and emergency alerts appear here."));
-      d.outbox.slice(0, 20).forEach(function (o) {
-        box.appendChild(h("div", { style: "padding:8px 0;border-top:1px solid var(--line)" },
-          h("div.spread", h("b", o.subject || "(no subject)"), h("span.badges", h("span.badge", o.channel), h("span", { class: "badge " + (o.status === "error" ? "bad" : o.status === "sent" ? "ok" : "") }, o.status))),
-          h("div.small.muted", "To " + (o.to || "(not set)") + " · " + when(o.at))));
+    box.appendChild(listEl);
+    box.appendChild(footEl);
+    box.appendChild(liveEl);
+
+    function load(targetPage) {
+      page = Math.max(1, targetPage || 1);
+      var seq = ++reqSeq;
+      loading = true;
+      var btns = footEl.querySelectorAll("button");
+      btns.forEach(function (b) { b.disabled = true; });
+
+      api("GET", "/api/admin/outbox?page=" + page + "&page_size=" + pageSize).then(function (d) {
+        if (seq !== reqSeq) return;
+        loading = false;
+        var total = d.total || 0;
+        var totalPages = d.total_pages || 0;
+        if (total > 0 && !(d.outbox || []).length && totalPages > 0 && page > totalPages) {
+          return load(totalPages);
+        }
+        clear(listEl);
+        clear(footEl);
+        if (!total || !(d.outbox || []).length) {
+          listEl.appendChild(h("p.muted.small", "Nothing sent yet. Lead cards and emergency alerts appear here."));
+          liveEl.textContent = "";
+          return;
+        }
+        (d.outbox || []).forEach(function (o) {
+          var stClass = o.status === "error" ? "bad" : o.status === "sent" ? "ok" : "";
+          listEl.appendChild(h("div.outbox-row",
+            h("div.outbox-head",
+              h("b.outbox-subj", o.subject || "(no subject)"),
+              h("span.badges",
+                h("span.badge", o.channel || "email"),
+                h("span", { class: "badge " + stClass }, o.status || "pending"))),
+            h("div.small.muted.outbox-meta", "To " + (o.to || "(not set)") + " · " + when(o.at))));
+        });
+        var start = (page - 1) * pageSize + 1;
+        var end = start + (d.outbox || []).length - 1;
+        var rangeText = "Showing " + start + "–" + end + " of " + total;
+        var pageText = "Page " + page + " of " + totalPages;
+        liveEl.textContent = rangeText + ", " + pageText;
+        footEl.appendChild(h("div.outbox-range.small.muted", rangeText + " · " + pageText));
+        footEl.appendChild(h("div.outbox-nav",
+          h("button.btn.sm", {
+            type: "button",
+            disabled: !d.has_prev,
+            onclick: function () { if (!loading && d.has_prev) load(page - 1); }
+          }, "Previous"),
+          h("button.btn.sm", {
+            type: "button",
+            disabled: !d.has_next,
+            onclick: function () { if (!loading && d.has_next) load(page + 1); }
+          }, "Next")));
+      }).catch(function (e) {
+        if (seq !== reqSeq) return;
+        loading = false;
+        clear(listEl);
+        clear(footEl);
+        listEl.appendChild(h("div.outbox-err",
+          h("p.small.bad-text", { style: "margin:0" }, (e && e.message) || "Couldn't load notification history."),
+          h("button.btn.sm", { type: "button", onclick: function () { load(page); } }, "Retry")));
       });
-    }).catch(fail);
+    }
+
+    load(1);
     return box;
   }
 
@@ -6373,8 +6824,7 @@
             var lab = h("label", { for: "idn-" + it.key }, it.label,
               it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null,
               it.hint ? h("span.help", it.hint) : null);
-            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"),
-              it.key === "assistant_name" ? h("p.small.muted", { style: "margin:4px 0 0" }, "Shared with ", h("a", { href: "#/widget/branding" }, "Branding"), ": changing it here changes it there too.") : null);
+            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"));
           })));
       }
       box.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "How it answers about itself"),

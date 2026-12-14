@@ -7,7 +7,7 @@ import logging
 import secrets
 from typing import Any, Literal
 
-from fastapi import BackgroundTasks, Body, Depends, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Body, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, Field as PField
 
 from .base import ApiRouter, invalid_input
@@ -262,8 +262,10 @@ class SecurityIn(BaseModel):
 
 
 @router.get("/api/admin/leads")
-def list_leads(tenant=Depends(tenant_for_admin)):
-    return inbox.list_leads(tenant)
+def list_leads(date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = Query(500, ge=1, le=5000), offset: int = Query(0, ge=0),
+               tenant=Depends(tenant_for_admin)):
+    return inbox.list_leads(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset)
 
 
 @router.patch("/api/admin/leads/{lead_id}")
@@ -290,13 +292,16 @@ def delete_conversation(conversation_id: str, request: Request, tenant=Depends(t
 
 
 @router.get("/api/admin/calls")
-def list_calls(tenant=Depends(tenant_for_admin)):
-    return inbox.list_calls(tenant)
+def list_calls(date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
+               tenant=Depends(tenant_for_admin)):
+    return inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset)
 
 
 @router.get("/api/admin/outbox")
-def list_outbox(tenant=Depends(tenant_for_admin)):
-    return inbox.list_outbox(tenant)
+def list_outbox(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
+                tenant=Depends(tenant_for_admin)):
+    return inbox.list_outbox(tenant, page=page, page_size=page_size)
 
 
 # ---------- security ----------

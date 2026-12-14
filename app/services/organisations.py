@@ -145,6 +145,7 @@ def view(tenant_id):
                      "referred": [{**r, "referee_name": names.get(r["referee_tenant_id"])} for r in ref_out]},
         "events": list(store.billing_events.find({"tenant_id": tenant_id}).sort("at", -1).limit(30)),
         "widget_footer": t.get("widget_footer") or {"mode": "default", "text": "", "url": ""},
+        "assistant_name": __import__("app.identity", fromlist=["assistant_name"]).assistant_name(t) or None,
         "category": business_categories.for_tenant(t)["key"],
         "categories": [{"key": c["key"], "name": c["name"], "questions": c["questions"]}
                        for c in business_categories.all_categories()["items"]],
@@ -361,6 +362,17 @@ def set_widget_footer(tenant_id, mode, text, url, admin):
     f = {"mode": mode, "text": text if mode == "custom" else "", "url": url if mode == "custom" else ""}
     db.tenants.update_one({"_id": tenant_id}, {"$set": {"widget_footer": f}})
     return _changed(admin, "org.widget_footer", tenant_id, f)
+
+
+def set_assistant_name(tenant_id, name, admin):
+    """The assistant's name for this business. Platform admin only: businesses can't change it from their dashboard."""
+    get(tenant_id)
+    from .. import identity
+    try:
+        saved = identity.set_assistant_name(tenant_id, name)
+    except ValueError as e:
+        raise ApiError(str(e), 422)
+    return _changed(admin, "org.assistant_name", tenant_id, {"assistant_name": saved or None})
 
 
 def add_credit(tenant_id, amount_cents, currency, reason, admin):

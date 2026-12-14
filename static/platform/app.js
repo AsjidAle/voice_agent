@@ -1435,8 +1435,14 @@
       catQs.textContent = c ? "The widget suggests: " + c.questions.join(" \u00b7 ") : "";
     }
     cat.onchange = drawCat; drawCat();
+    var aName = input("text", x.assistant_name || "", { maxlength: 40, placeholder: "e.g. Ava" });
     return h("div.stack",
       h("p.muted.small", "Only you can change these. The business sees the result on its website but can't edit it."),
+      field("Assistant name", aName, "Shown in the chat header and used when customers ask its name. Up to 40 characters (leave blank for none)."),
+      h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/assistant-name", { assistant_name: aName.value },
+          function () { toast("Assistant name saved."); });
+      } }, "Save assistant name")),
       field("Business category", cat), catQs,
       h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
         act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/category", { category: cat.value },
