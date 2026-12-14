@@ -17,7 +17,9 @@ for k in ("ADMIN_BOOTSTRAP_TOKEN", "BREVO_API_KEY", "SMTP_URL", "RESEND_API_KEY"
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import auth, db, demo, embed, notify, pricing  # noqa: E402
+from app.utils import auth, embed
+from app.models import db
+from app.services import demo, notify, pricing  # noqa: E402
 from app.main import app  # noqa: E402
 
 db._client.drop_database("va_test_qa_audit")
@@ -45,7 +47,7 @@ ok(need("POST", "/api/admin/team/invite") == "owner" and need("DELETE", "/api/ad
    "the other roles are as they were (owner: team, delete; manager: changes; rep: reading)")
 
 # through the real route: a rep's session is refused time off, a manager's is taken
-from app import accounts  # noqa: E402
+from app.services import accounts  # noqa: E402
 accounts.ensure_indexes()
 r = c.post("/api/tenants", json={"name": "Audit Roofing"})
 key = body(r).get("admin_token")
@@ -89,7 +91,7 @@ r = c.patch("/api/admin/profile", headers={"Authorization": "Bearer " + key},
 ok(r.status_code in (400, 422), f"the dashboard refuses a negative price ({r.status_code})")
 
 # ---------- DEF-07: the flat roof line, and a note that repeats the unit ----------
-from app.brain.layers.common import _service_in  # noqa: E402
+from app.services.brain.layers.common import _service_in  # noqa: E402
 book = pricing.clean([{"service": "flat_roofing", "job": "Flat roof EPDM", "unit": "m2", "min": 85, "max": 120,
                        "note": "Per square metre"}])
 q = "How much does a flat roof replacement cost?"
@@ -102,7 +104,7 @@ ok(pricing.note_of({"unit": "m2", "note": "Includes insulation"}) == "Includes i
 ok(pricing.note_of({"unit": "job", "note": "per square metre"}) == "per square metre", "a note naming another unit is kept")
 
 # ---------- DEF-08: cancelling and not being called ----------
-from app.brain.respond import new_conversation, respond  # noqa: E402
+from app.services.brain.respond import new_conversation, respond  # noqa: E402
 demo.ensure()
 shop = db.tenants.find_one({"_id": "t_reyoz_demo"}) or db.tenants.find_one({"demo": True}) or tenant
 
@@ -160,7 +162,7 @@ r = c.post(f"/api/widget/{pk}/voice", data={"visitor_id": "  "}, files={"audio":
 ok(r.status_code == 422, f"a voice message with no visitor is refused (422), was {r.status_code}")
 
 # ---------- DEF-06: a caller who speaks in the call's first half second ----------
-from app.voice import call as voice_call  # noqa: E402
+from app.controllers import call as voice_call  # noqa: E402
 g = voice_call.LevelGate()
 heard = [g.check(0.05, 0.95, i > 6, False) for i in range(12)]          # clear, loud speech from the first window
 ok(all(p == 0.95 for p in heard), "speech from the very first moment of a call is heard, not dropped as warm-up")
@@ -172,7 +174,7 @@ ok(all(g.check(0.05, 0.95, False, True) == 0.0 for _ in range(12)),
 
 # ---------- DEF-02: deleting a conversation removes everything kept from it ----------
 from app.services import inbox  # noqa: E402
-from app.voice import recording  # noqa: E402
+from app.services.voice import recording  # noqa: E402
 cid, other = "c_audit_1", "c_audit_2"
 now = db.now()
 for x in (cid, other):

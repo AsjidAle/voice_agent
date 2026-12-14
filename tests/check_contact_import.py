@@ -11,7 +11,8 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-contact-import-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1")
 sys.path.insert(0, os.getcwd())
 
-from app import db, mailer  # noqa: E402
+from app.models import db
+from app.services import mailer  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db._client.drop_database("va_test_contact_import")

@@ -10,7 +10,8 @@ sys.path.insert(0, str(ROOT))
 os.environ.update(MONGO_DB="va_test_mail_services", BREVO_API_KEY="xkeysib-test", SMTP_URL="", RESEND_API_KEY="re_test",
                   SMTP_FROM="noreply@reyoz.com", RESEND_FROM="notify@reyoz.com", PLATFORM_ADMIN_2FA="0")
 from fastapi.testclient import TestClient  # noqa: E402
-from app import accounts, db, mailer, notify  # noqa: E402
+from app.services import accounts, mailer, notify
+from app.models import db  # noqa: E402
 from app.main import app  # noqa: E402
 
 db._client.drop_database("va_test_mail_services")

@@ -11,15 +11,17 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-lead-emails-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1")
 sys.path.insert(0, os.getcwd())
 
-from app import db, llm, questions  # noqa: E402
+from app.models import db
+from app.utils import llm
+from app.services import questions  # noqa: E402
 
 llm.available = lambda: True
 llm.chat = lambda messages, *a, **k: "unknown"
 llm.chat_json = lambda *a, **k: {}
 
-from app.api.base import ApiError  # noqa: E402
-from app.brain import bank  # noqa: E402
-from app.brain.respond import new_conversation, respond  # noqa: E402
+from app.controllers.base import ApiError  # noqa: E402
+from app.services.brain import bank  # noqa: E402
+from app.services.brain.respond import new_conversation, respond  # noqa: E402
 from app.services import tenants  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 

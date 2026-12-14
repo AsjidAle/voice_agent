@@ -13,7 +13,9 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-own-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1", PUBLIC_URL="https://reyoz.example")
 sys.path.insert(0, os.getcwd())
 
-from app import config, db, own_site  # noqa: E402
+from app.utils import config
+from app.models import db
+from app.services import own_site  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 
@@ -222,7 +224,7 @@ ok("own_company" not in left and "own_trust" not in left and "own_countries" in 
    "with no operator set, the answers that name who runs the brand are left out, the rest stay")
 
 # in the Answer Bank: ours has them, approved from the start; nobody else's does
-from app.brain import bank  # noqa: E402
+from app.services.brain import bank  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 
 db._client.drop_database(os.environ["MONGO_DB"])
@@ -251,16 +253,16 @@ ok(own_site.ensure() != 0 and db.answer_bank.find_one({"tenant_id": ours["_id"],
    == next(e["answer"] for e in entries if e["template_key"] == "own_tax"), "an answer we reworded in the code is updated at start-up")
 
 # ---- in conversation: the product step answers first, and stays out of the way of an enquiry under way
-from app import llm, site_snapshot  # noqa: E402
+from app.utils import llm, site_snapshot  # noqa: E402
 
 asked_ai = []
 llm.available = lambda: True
 llm.chat = lambda messages, *a, **k: asked_ai.append(messages) or "unknown"
 llm.chat_json = lambda *a, **k: {}
 
-from app.brain.respond import _Turn, new_conversation, respond  # noqa: E402
+from app.services.brain.respond import _Turn, new_conversation, respond  # noqa: E402
 
-from app.billing import plans as billing_plans  # noqa: E402
+from app.models import plans as billing_plans  # noqa: E402
 
 own_site.ensure()
 bank.rebuild_bank(ours["_id"])
@@ -383,8 +385,8 @@ for text, start in (("is this British Gas", "No, this is Brightside Dental"), ("
     ok(r["text"].startswith(start), f"{text!r} -> {r['text'][:45]!r}")
 
 # ---- our own business filed as a roofer (as it was in production): still our own receptionist, never a roofer's
-from app import business_categories  # noqa: E402
-from app.api.widget import quick_replies  # noqa: E402
+from app.models import business_categories  # noqa: E402
+from app.controllers.widget import quick_replies  # noqa: E402
 
 db.tenants.update_one({"_id": ours["_id"]}, {"$set": {"category": "roofing"}})
 filed = db.tenants.find_one({"_id": ours["_id"]})
@@ -420,7 +422,7 @@ r2, conv = say("zebra umbrella saxophone lantern", conv, tenant=filed, channel="
 both = (r["text"] + " " + r2["text"]).lower()
 ok("guess" not in both and "don't have that information" not in both and "afraid" not in both and r["text"] != r2["text"],
    f"an answer it doesn't have is passed to the team in plain words ({r['text'][:50]!r} / {r2['text'][:40]!r})")
-from app.industry import roofing_guttering as rg  # noqa: E402
+from app.models.industry import roofing_guttering as rg  # noqa: E402
 lines = [rg.FALLBACK, rg.FALLBACK_REPEAT] + rg.FILLER + [v for t in rg.TONES.values() for k in ("fallback",) if (v := t.get(k))] \
     + [f for t in rg.TONES.values() for f in t.get("filler") or []]
 ok(not any(re.search(r"guess|\bsure\b|^okay", x, re.I) for x in lines), "no tone says 'I'd rather not guess', or 'Sure.' while it looks for an answer")
@@ -457,8 +459,8 @@ out, conv = call(["call me back please", "Sam Carter", "nine two three", "one, t
 ok("9 2 3 1 2 2 2 1" in out[3]["text"] and "postcode" not in conv["state"]["lead"] and "email" in out[4]["text"].lower()
    and conv["state"]["pending"] == "email" and conv["state"]["lead"].get("phone_as_given") == "92312221",
    "digits while the number is being taken are never a ZIP code; a number that doesn't check out is kept as given and an email asked for")
-from app.brain.layers.common import _spoken_email  # noqa: E402
-from app.brain import understand as _u  # noqa: E402
+from app.services.brain.layers.common import _spoken_email  # noqa: E402
+from app.services.brain import understand as _u  # noqa: E402
 ok(_spoken_email("sri at the rate gmail dot com") == "sri@gmail.com" and not own_site.price_asked("my email is sri at the rate gmail dot com")
    and own_site.price_asked("what are your rates"), "'at the rate' in an email address is the @, not a question about rates")
 ok(_u.heard_digits("three or four") == "304" and _u.heard_digits("How that do you") is None and _u.heard_digits("one or two people") is None
@@ -494,8 +496,8 @@ out, conv = call(["call me back please", "Sam Carter", "nine two three", "one, t
 ok("9 2 3 1 2 2 2 1" in out[3]["text"] and "postcode" not in conv["state"]["lead"] and "email" in out[4]["text"].lower()
    and conv["state"]["pending"] == "email" and conv["state"]["lead"].get("phone_as_given") == "92312221",
    "digits while the number is being taken are never a ZIP code; a number that doesn't check out is kept as given and an email asked for")
-from app.brain.layers.common import _spoken_email  # noqa: E402
-from app.brain import understand as _u  # noqa: E402
+from app.services.brain.layers.common import _spoken_email  # noqa: E402
+from app.services.brain import understand as _u  # noqa: E402
 ok(_spoken_email("sri at the rate gmail dot com") == "sri@gmail.com" and not own_site.price_asked("my email is sri at the rate gmail dot com")
    and own_site.price_asked("what are your rates"), "'at the rate' in an email address is the @, not a question about rates")
 ok(_u.heard_digits("three or four") == "304" and _u.heard_digits("How that do you") is None and _u.heard_digits("one or two people") is None

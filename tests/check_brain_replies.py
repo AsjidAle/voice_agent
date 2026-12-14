@@ -23,9 +23,9 @@ GOLDEN = os.path.join(ROOT, "tests", "brain_replies.jsonl")
 out = os.path.join(tempfile.mkdtemp(prefix="va-brain-check-"), "now.jsonl")
 rows, _called = brain_replies.record(out, trace=False)        # sets the app up (throwaway database) and runs the corpus
 
-from app.brain import layers  # noqa: E402
-from app.brain.respond import _Turn  # noqa: E402
-from app.industry import roofing_guttering as pack  # noqa: E402
+from app.services.brain import layers  # noqa: E402
+from app.services.brain.respond import _Turn  # noqa: E402
+from app.models.industry import roofing_guttering as pack  # noqa: E402
 
 owner = layers.step_layers()
 ok(all(s in owner for s in _Turn.STEPS) and len(set(_Turn.STEPS)) == len(_Turn.STEPS),
@@ -35,7 +35,7 @@ ok(mixed == set(layers.BY_KEY), f"every layer is a file whose steps are part of 
 
 wrong = []
 for key in layers.BY_KEY:
-    doc = importlib.import_module(f"app.brain.layers.{key}").__doc__ or ""
+    doc = importlib.import_module(f"app.services.brain.layers.{key}").__doc__ or ""
     m = re.search(r"Steps, in run\(\) order: ([^.]*)", doc)
     said = [s.strip() for s in re.split(r",|\bthen\b|\(", m.group(1)) if re.fullmatch(r"\s*[a-z_]+\s*", s)] if m else []
     said = [s for s in said if s in owner]

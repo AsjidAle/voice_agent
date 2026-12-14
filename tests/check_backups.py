@@ -2,15 +2,15 @@ import asyncio, io, json, os, shutil, sys, tarfile, tempfile, time
 from pathlib import Path
 os.environ["MONGO_DB"] = "va_test_backups"
 sys.path.insert(0, os.getcwd())
-from app import config
+from app.utils import config
 TMPDATA = Path(tempfile.mkdtemp(prefix="va-bk-data-"))
 config.DATA_DIR = TMPDATA
-from app import db
+from app.models import db
 assert db.db.name == "va_test_backups"
 db._client.drop_database("va_test_backups")
 from app.services import backups as B
 B.DIR, B.VOICES = TMPDATA / "backups", TMPDATA / "voices"
-from app.api.base import ApiError, NotFound
+from app.controllers.base import ApiError, NotFound
 from bson import Binary
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
 admin = {"_id": "u_admin", "email": "admin@x"}

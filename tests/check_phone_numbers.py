@@ -1,14 +1,14 @@
 import os, sys, threading
 os.environ["MONGO_DB"] = "va_test_phone_pool"
 sys.path.insert(0, os.getcwd())
-from app import db
+from app.models import db
 assert db.db.name == "va_test_phone_pool", db.db.name
 db._client.drop_database("va_test_phone_pool")
 db.ensure_indexes()
-from app.voice import twilio
+from app.controllers import twilio
 from app.services import phone_admin as pa
-from app.api.base import ApiError
-from app.api import telephony
+from app.controllers.base import ApiError
+from app.controllers import telephony
 HOOK = "https://x.test/api/twilio/voice"
 twilio.public_url = lambda p, **q: "https://x.test" + p
 connected = []
@@ -64,7 +64,7 @@ ts = [threading.Thread(target=lambda t=t: out.__setitem__(t["_id"], pa.give_numb
 ok(sorted(map(str, out.values())) == ["+15550000001", "None"], f"race: exactly one gets it {out}")
 
 # owner API: no number field, enabling auto-gives, none free -> notice + switch off
-from app import handover; handover.has_feature = lambda t, f: True
+from app.services import handover; handover.has_feature = lambda t, f: True
 d = telephony.put_telephony(telephony.TelephonyIn(enabled=True), tenant=mk("api1", "us"))
 ok(d["notice"] and not d["enabled"] and not d["phone_number"], "owner turns on with none free: switch off + notice")
 NUMS.append({"sid": "9", "number": "+15550000009", "name": "", "voice_url": "", "routed": False})

@@ -15,9 +15,11 @@ os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import config, db, demo, seo_content as sc, site_snapshot  # noqa: E402
-from app.api.pages import ORDER as LEGAL  # noqa: E402
-from app.ingest import verify  # noqa: E402
+from app.utils import config, site_snapshot
+from app.models import db, seo_content as sc
+from app.services import demo  # noqa: E402
+from app.controllers.pages import ORDER as LEGAL  # noqa: E402
+from app.services.ingest import verify  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 

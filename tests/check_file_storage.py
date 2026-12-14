@@ -8,9 +8,10 @@ from botocore.auth import S3SigV4Auth
 from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
 import botocore.auth
-from app import db, object_storage as st
+from app.models import db
+from app.utils import object_storage as st
 from app.services import storage_admin as sa
-from app.api.base import ApiError
+from app.controllers.base import ApiError
 db._client.drop_database("va_test_storage")
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
 AK, SK = "AKIAEXAMPLEKEY123456", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"
@@ -76,7 +77,7 @@ ok(v["active"] == "s3" and not store, "switch to S3: checked end to end (test fi
 doc = db.platform_settings.find_one({"_id": "storage"})
 ok(SK not in str(doc) and doc["s3"]["secret_sealed"], "secret stored encrypted, never in clear")
 ok(SK not in str(v) and v["providers"]["s3"]["secret_hint"].endswith(SK[-4:]), "admin view shows only the last 4 characters")
-from app import mailer
+from app.services import mailer
 url = mailer.store_image(b"\x89PNG\r\n\x1a\n" + b"x" * 50)
 ok(url.startswith("https://reyoz-media.s3.eu-west-2.amazonaws.com/mail/") and any(k.endswith(url.split(".com", 1)[1]) for k in store), f"email image goes to S3: {url[:60]}…")
 ok("reyoz-media.s3.eu-west-2.amazonaws.com" in st.public_hosts(), "S3 address allowed for thumbnails")

@@ -12,7 +12,7 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-hearing-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1")
 sys.path.insert(0, os.getcwd())
 
-from app.brain import hearing  # noqa: E402
+from app.services.brain import hearing  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 
@@ -51,10 +51,11 @@ ok(hearing.fix_name("What services does Rails offer?", "Reyoz Ltd", "us") == "Wh
 
 # wired where speech becomes text: the voice message endpoints (speech recognition faked)
 from fastapi.testclient import TestClient  # noqa: E402
-from app import config, db  # noqa: E402
+from app.utils import config
+from app.models import db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
-from app.voice import stt  # noqa: E402
+from app.services.voice import stt  # noqa: E402
 
 t, _ = new_tenant("Reyoz", "https://reyoz.example", ["reyoz.example"], "us")
 db.tenants.insert_one(t)

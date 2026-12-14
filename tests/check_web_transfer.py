@@ -18,12 +18,13 @@ sys.path.insert(0, os.getcwd())
 
 import httpx  # noqa: E402
 import numpy as np  # noqa: E402
-from app import db, handover  # noqa: E402
-from app.brain.respond import new_conversation, respond  # noqa: E402
+from app.models import db
+from app.services import handover  # noqa: E402
+from app.services.brain.respond import new_conversation, respond  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
-from app.voice import call as webcall  # noqa: E402
-from app.voice import twilio, web_transfer  # noqa: E402
+from app.controllers import call as webcall  # noqa: E402
+from app.controllers import twilio, web_transfer  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db._client.drop_database("va_test_web_transfer")
@@ -75,7 +76,7 @@ types2 = [a["type"] for a in r2.get("actions") or []]
 ok("handover" in types2 and "call_offer" not in types2, f'"I\'m available to chat" on: the chat is handed to the team as before ({types2})')
 once = {**t, "forwarding": {"numbers": {"office": OWNER}, "rules": [{"intents": ["human"], "when": "any", "action": "forward", "to": "office",
                                                                      "min_human_requests": 2, "reason": "Asked twice"}]}}
-import app.brain.forwarding as fwd  # noqa: E402
+import app.services.brain.forwarding as fwd  # noqa: E402
 hours = fwd.in_office_hours
 fwd.in_office_hours = lambda *a, **k: True
 r5, c5 = ask(once)
@@ -118,9 +119,9 @@ ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "put you through no
 # ---------- an AI-only receptionist (app/transfers.py): the plan without "Transfer calls to the team", or transfers
 # switched off for everyone in the platform admin (e.g. while Twilio won't let calls out). Never offers, promises or
 # tries a transfer: asked for a person, it says the team will call back and takes the details ----------
-from app import transfers  # noqa: E402
-from app.api import platform as platform_api  # noqa: E402
-from app.billing import plans as plans_mod  # noqa: E402
+from app.services import transfers  # noqa: E402
+from app.controllers import platform as platform_api  # noqa: E402
+from app.models import plans as plans_mod  # noqa: E402
 
 NO_TRANSFER = ("put you through", "putting you through", "tap", "Call the team", "can't put you through")
 
@@ -409,8 +410,8 @@ async def offer_checks():
 asyncio.run(offer_checks())
 
 # ---------- the owner's email when a caller couldn't be put through: short, with a link, never the transcript ----------
-from app import notify  # noqa: E402
-from app.voice import phone  # noqa: E402
+from app.services import notify  # noqa: E402
+from app.services.voice import phone  # noqa: E402
 mails, real_send = [], notify.send
 notify.send = lambda tenant, channel, to, subject, body, **k: mails.append((subject, body, k.get("html") or ""))
 long = new_conversation(t, "voice", "v-mail")

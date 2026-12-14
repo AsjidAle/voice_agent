@@ -12,8 +12,8 @@ import brain_replies  # noqa: E402
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db, tenant = brain_replies.setup()
 
-from app.brain import decide, layers  # noqa: E402
-from app.brain.respond import _Turn, new_conversation, respond  # noqa: E402
+from app.services.brain import decide, layers  # noqa: E402
+from app.services.brain.respond import _Turn, new_conversation, respond  # noqa: E402
 
 
 def call(lines, channel="voice"):

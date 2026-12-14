@@ -13,8 +13,8 @@ sys.path.insert(0, os.getcwd())
 
 import httpx  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from app import db  # noqa: E402
-from app.ingest import verify  # noqa: E402
+from app.models import db  # noqa: E402
+from app.services.ingest import verify  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 

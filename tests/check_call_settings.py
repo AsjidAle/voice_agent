@@ -13,9 +13,10 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-callsettings-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1", SESSION_SECRET="test-secret")
 sys.path.insert(0, os.getcwd())
 
-from app.voice import call as live  # noqa: E402
-from app.voice import call_settings as cs  # noqa: E402
-from app.voice import tts, twilio  # noqa: E402
+from app.controllers import call as live  # noqa: E402
+from app.services.voice import call_settings as cs  # noqa: E402
+from app.services.voice import tts
+from app.controllers import twilio  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 store = {}

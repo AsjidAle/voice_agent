@@ -8,9 +8,11 @@ from botocore.auth import S3SigV4Auth
 from botocore.awsrequest import AWSRequest
 from botocore.credentials import Credentials
 import botocore.auth
-from app import db, mailer, object_storage as st
+from app.models import db
+from app.services import mailer
+from app.utils import object_storage as st
 from app.services import storage_admin as sa
-from app.api.branding import MEDIA_DIR
+from app.controllers.branding import MEDIA_DIR
 db._client.drop_database("va_test_move")
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
 AK, SK = "AKIAEXAMPLEKEY123456", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"

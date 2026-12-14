@@ -19,8 +19,9 @@ os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import careers as C, db  # noqa: E402
-from app.auth import platform_admin  # noqa: E402
+from app.services import careers as C
+from app.models import db  # noqa: E402
+from app.utils.auth import platform_admin  # noqa: E402
 from app.main import app  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
@@ -232,7 +233,7 @@ finally:
 
 
 # ---------- CVs in the R2 bucket (a fake R2 here: requests are recorded, not sent) ----------
-from app import object_storage as OS  # noqa: E402
+from app.utils import object_storage as OS  # noqa: E402
 
 bucket, sent = {}, []
 

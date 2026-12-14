@@ -11,14 +11,15 @@ os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-visitors-")
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1")
 sys.path.insert(0, os.getcwd())
 
-from app import db, llm  # noqa: E402
+from app.models import db
+from app.utils import llm  # noqa: E402
 
 llm.available = lambda: True
 llm.chat = lambda messages, *a, **k: "unknown"
 llm.chat_json = lambda *a, **k: {}
 
-from app.brain import bank, understand  # noqa: E402
-from app.brain.respond import _hear_fix, new_conversation, respond  # noqa: E402
+from app.services.brain import bank, understand  # noqa: E402
+from app.services.brain.respond import _hear_fix, new_conversation, respond  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
@@ -158,7 +159,7 @@ for text in ("yo", "good day", "heya"):
     ok(r["path"] == "greeting" and r["text"].startswith("Hi"), f"{text!r} is a hello")
 
 # ---------- a caller's number, heard on a call (from a real call) ----------
-from app.brain.layers.common import valid_phone  # noqa: E402
+from app.services.brain.layers.common import valid_phone  # noqa: E402
 
 ok(not valid_phone("+9230492313", "us") and valid_phone("+923141223331", "us") and valid_phone("+61 412 345 678", "uk"),
    "a number with a country code has to be a real number of that country ('+92 304 92313' is short)")

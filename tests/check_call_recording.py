@@ -13,8 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 os.environ.setdefault("SESSION_SECRET", "test-secret")
 import numpy as np  # noqa: E402
-from app.voice import recording as rec  # noqa: E402
-from app.voice import twilio  # noqa: E402  (before the stand-in database below)
+from app.services.voice import recording as rec  # noqa: E402
+from app.controllers import twilio  # noqa: E402  (before the stand-in database below)
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 
@@ -95,7 +95,7 @@ rec.delete_tenant("t1")
 ok(not (tmp / "t1").exists(), "erased with the business")
 
 # ---------- the copy in a private R2 bucket ----------
-from app import object_storage  # noqa: E402
+from app.utils import object_storage  # noqa: E402
 
 os.environ.update(RECORDINGS_R2_BUCKET="reyoz-recordings", RECORDINGS_R2_ACCESS_KEY_ID="k", RECORDINGS_R2_SECRET_ACCESS_KEY="s",
                   RECORDINGS_R2_ACCOUNT_ID="acct")

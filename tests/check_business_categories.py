@@ -7,8 +7,8 @@ import sys
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1", SESSION_SECRET="test-secret")
 sys.path.insert(0, os.getcwd())
 
-from app import business_categories as bc  # noqa: E402
-from app.api import widget  # noqa: E402
+from app.models import business_categories as bc  # noqa: E402
+from app.controllers import widget  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 store = {}

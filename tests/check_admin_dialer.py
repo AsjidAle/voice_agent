@@ -17,10 +17,10 @@ sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
 
-from app import db  # noqa: E402
-from app.api import platform as platform_api  # noqa: E402
+from app.models import db  # noqa: E402
+from app.controllers import platform as platform_api  # noqa: E402
 from app.main import app  # noqa: E402
-from app.voice import admin_dialer, twilio  # noqa: E402
+from app.controllers import admin_dialer, twilio  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m) or (None if c else sys.exit(1))  # noqa: E731
 
@@ -272,8 +272,9 @@ with TestClient(app) as tc:
        "502 surfaces exact SignalWire error message and international Geographic Permissions hint")
 
     # 7. Contact-linked calls, stereo recording, signed audio playback, and AI strategy/notes extraction
-    from app import llm, mailer
-    from app.voice import stt
+    from app.utils import llm
+    from app.services import mailer
+    from app.services.voice import stt
     mailer.upsert_contact({"email": "julie@auniva.co", "name": "Julie Anderson", "business": "Auniva Roofing", "phone": "+12145550199"})
     r_cc = tc.post("/api/platform/telephony/call", json={
         "from_number": "+14409043909", "to_number": "+12145550199", "mode": "browser",

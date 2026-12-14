@@ -12,9 +12,9 @@ ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db, tenant = brain_replies.setup()                         # the demo business in a throwaway database
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app.brain import bank, coverage, layers  # noqa: E402
-from app.brain.respond import new_conversation, respond  # noqa: E402
-from app.ingest import site_answers  # noqa: E402
+from app.services.brain import bank, coverage, layers  # noqa: E402
+from app.services.brain.respond import new_conversation, respond  # noqa: E402
+from app.services.ingest import site_answers  # noqa: E402
 from app.main import app  # noqa: E402
 
 PAGE = """<html><head><script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
@@ -43,7 +43,7 @@ ok(qs["Do you offer a payment plan?"]["layer"] == "pricing" and qs["What colours
    "each filed under the layer it's about")
 
 home = site_answers.extract([{"url": "https://reyoz.com/", "html": TestClient(app).get("/").text}])
-from app.api.landing import FAQ as HOME_FAQ
+from app.controllers.landing import FAQ as HOME_FAQ
 ok(len(home) == len(HOME_FAQ) and all(f["how"] == "schema" for f in home),
    f"Reyoz's own home page: its {len(HOME_FAQ)} FAQ answers, once each ({len(home)})")
 

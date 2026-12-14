@@ -13,7 +13,8 @@ for k in ("PLATFORM_ADMIN_2FA", "PLATFORM_ADMIN_PASSWORD"):
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import accounts, db  # noqa: E402
+from app.services import accounts
+from app.models import db  # noqa: E402
 from app.main import app  # noqa: E402
 
 db._client.drop_database("va_test_owner")

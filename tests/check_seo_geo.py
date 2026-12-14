@@ -14,7 +14,7 @@ os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import db, seo_content as sc  # noqa: E402
+from app.models import db, seo_content as sc  # noqa: E402
 from app.main import app  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731

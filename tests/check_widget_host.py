@@ -9,8 +9,9 @@ import sys
 
 os.environ.update(PUBLIC_URL="https://reyoz.com", WIDGET_URL="https://agent.reyoz.com", BRAND_URL="https://reyoz.com")
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from app import config, middleware  # noqa: E402
-from app.api import landing  # noqa: E402
+from app.utils import config
+from app import middlewares as middleware  # noqa: E402
+from app.controllers import landing  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 

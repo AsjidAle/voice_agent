@@ -8,7 +8,7 @@ import sys
 os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1", SESSION_SECRET="test-secret")
 sys.path.insert(0, os.getcwd())
 
-from app.brain.lead_quality import clean  # noqa: E402
+from app.services.brain.lead_quality import clean  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 

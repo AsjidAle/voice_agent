@@ -14,8 +14,9 @@ os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/
 sys.path.insert(0, os.getcwd())
 
 from fastapi.testclient import TestClient  # noqa: E402
-from app import config, db  # noqa: E402
-from app.api.branding import ATTENTION_DEFAULTS, attention_of  # noqa: E402
+from app.utils import config
+from app.models import db  # noqa: E402
+from app.controllers.branding import ATTENTION_DEFAULTS, attention_of  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 

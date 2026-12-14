@@ -24,9 +24,12 @@ sys.path.insert(0, os.getcwd())
 
 from fastapi import HTTPException  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
-from app import accounts, billing, config, db, email_template, login_guard  # noqa: E402
-from app.billing import coupons, credits, plans, referrals, service, store  # noqa: E402
-from app.billing.providers import paddle, polar, stripe  # noqa: E402
+from app.services import accounts, billing
+from app.utils import config, email_template, login_guard
+from app.models import db  # noqa: E402
+from app.services.billing import coupons, credits, referrals, service
+from app.models import plans, billing_store as store  # noqa: E402
+from app.services.billing.providers import paddle, polar, stripe  # noqa: E402
 from app.main import app  # noqa: E402
 
 db._client.drop_database("va_test_billsec")
@@ -205,7 +208,7 @@ ok(deliver(fresh) == "retry" and deliver(old) == "ok", "an unknown subscription'
 
 # discounts can't be typed in at Paddle's checkout
 d1 = paddle.Paddle()._discount_body({"kind": "percent", "value": 20, "code": "SAVE20", "duration": "once"})
-d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 25, "code": "PROMO25", "ephemeral": True, "duration": "once"})
+d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 30, "code": "FIRSTMONTH30", "ephemeral": True, "duration": "once"})
 ok(d1["enabled_for_checkout"] is False and "code" not in d1 and d2["enabled_for_checkout"] is False and "code" not in d2,
    "Paddle discounts: not enabled for checkout, no code to type (only our server attaches them)")
 
@@ -319,7 +322,7 @@ ok(raises(lambda: plans.clean({"name": "X", "price": {"month": 100, "year": 1000
    and raises(lambda: plans.clean({"name": "X", "price": {"month": 10 ** 12, "year": 0}}), 422)
    and raises(lambda: plans.clean({"name": "X", "price": {"month": nan, "year": 0}}), 422), "plans: no negative, NaN or absurd prices, in any currency")
 from pydantic import ValidationError  # noqa: E402
-from app.api.platform import CreditIn  # noqa: E402
+from app.controllers.platform import CreditIn  # noqa: E402
 from app.services import organisations  # noqa: E402
 try:
     CreditIn(amount_cents=10 ** 9, reason="x")
@@ -388,8 +391,8 @@ ok(button("https://calendar.google.com/calendar/render?action=TEMPLATE") and but
    "our own links (and Google Calendar's) are still buttons")
 
 # ---- sandbox or live comes from the keys, not a setting ----
-from app.billing import providers as prov_mod  # noqa: E402
-from app.billing.providers import kelviq  # noqa: E402
+from app.services.billing import providers as prov_mod  # noqa: E402
+from app.services.billing.providers import kelviq  # noqa: E402
 e, m = paddle.env_of, paddle.keys_match
 ok(e("pdl_live_apikey_x", "live_y") == "live" and e("pdl_sdbx_apikey_x", "test_y") == "sandbox"
    and e("old_unprefixed_key", "live_y") == "live" and e("old_unprefixed_key", "test_y") == "sandbox" and e(None, None) == "sandbox",
