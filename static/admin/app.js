@@ -5073,9 +5073,6 @@
       draw();
     }
 
-    var name = h("input", { type: "text", id: ids.name, value: b.assistant_name || "", maxlength: 40, placeholder: "e.g. Ava" });
-    name.addEventListener("input", function () { b.assistant_name = name.value; draw(); });
-
     var found = h("ul.small.found", { "aria-live": "polite" });
     var detectBtn = h("button.btn", { type: "button", onclick: function (e) {
       clear(found);
@@ -5192,7 +5189,7 @@
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/branding", {
-        color: b.color, logo_url: b.logo_url || null, assistant_name: (b.assistant_name || "").trim() || null,
+        color: b.color, logo_url: b.logo_url || null,
         launcher: b.launcher, position: b.position, theme: b.theme,
         attention: { animate: !!A().animate, style: A().style, message_on: !!A().message_on, message: (A().message || "").trim(),
           text_color: A().text_color, bg_color: A().bg_color }
@@ -5204,7 +5201,6 @@
       h("div.field", h("label", { for: ids.color }, "Brand colour", hexHelp), h("div.row", picker, hex)),
       h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 10 MB. After choosing it you can zoom, move and trim it to fit the round badge.")),
         h("div.lp-row", logoBox, h("div.lp-actions", file, adjustBtn, uploadBtn, removeBtn))),
-      h("div.field", h("label", { for: ids.name }, "Assistant name", h("span.help", "Shown in the chat header and used when customers ask its name. It's the same name as on ", h("a", { href: "#/assistant/identity" }, "Your assistant"), ".")), name),
       h("div.field", h("label", null, "Chat button"), launcher.row),
       h("div.field", h("label", null, "Button position"), position.row),
       h("div.field", h("label", null, "Light or dark", h("span.help",
@@ -6373,8 +6369,7 @@
             var lab = h("label", { for: "idn-" + it.key }, it.label,
               it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null,
               it.hint ? h("span.help", it.hint) : null);
-            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"),
-              it.key === "assistant_name" ? h("p.small.muted", { style: "margin:4px 0 0" }, "Shared with ", h("a", { href: "#/widget/branding" }, "Branding"), ": changing it here changes it there too.") : null);
+            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"));
           })));
       }
       box.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "How it answers about itself"),

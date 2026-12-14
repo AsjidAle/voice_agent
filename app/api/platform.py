@@ -266,6 +266,15 @@ def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platfor
     return orgs.set_widget_footer(tenant_id, body.mode, body.text, body.url, user)
 
 
+class AssistantNameIn(BaseModel):
+    assistant_name: str | None = Field(default=None, max_length=40)
+
+
+@router.put("/api/platform/orgs/{tenant_id}/assistant-name")
+def set_assistant_name(tenant_id: str, body: AssistantNameIn, user=Depends(platform_admin)):
+    return orgs.set_assistant_name(tenant_id, body.assistant_name, user)
+
+
 @router.post("/api/platform/orgs/{tenant_id}/credits")
 def add_credit(tenant_id: str, body: CreditIn, user=Depends(platform_admin)):
     return orgs.add_credit(tenant_id, body.amount_cents, body.currency, body.reason, user)
