@@ -6,10 +6,11 @@ always approved (the route decides draft_only from the role and passes it in).
 Deleting an answer keeps its record with status "deleted" (when, by whom, and the status it had): the business never
 sees it again, the assistant never uses it, and rebuilding the starter or website answers never brings it back.
 """
-from .. import db, pricing
-from ..api.base import ApiError
-from .common import out, owned, try_import
-from .knowledge import clean_questions, embed_questions, invalidate
+from app.models import db
+from app.services import pricing
+from app.controllers.base import ApiError
+from app.utils.common import out, owned, try_import
+from app.services.knowledge import clean_questions, embed_questions, invalidate
 
 _BY_COUNT = [("count", -1), ("last_at", -1)]
 VISIBLE = ("suggested", "approved", "hidden")    # every status but "deleted"
@@ -138,7 +139,7 @@ def answer_unanswered(tenant, item_id, answer, extra_questions, draft_only):
     """The owner answers a question the assistant couldn't: it becomes an Answer Bank entry."""
     item = owned(db.unanswered, item_id, tenant)
     questions = clean_questions([item["question"], *(extra_questions or [])])
-    bank = try_import("app.brain.bank")
+    bank = try_import("app.services.brain.bank")
     if draft_only:          # a rep's answer waits for a manager's approval before customers hear it
         answer_id = insert_answer(tenant["_id"], questions, answer, status="suggested")["_id"]
         db.unanswered.update_one({"_id": item_id}, {"$set": {"status": "answered", "answer_id": answer_id}})
@@ -154,7 +155,7 @@ def answer_unanswered(tenant, item_id, answer, extra_questions, draft_only):
 
 def price_gaps(tenant):
     """Price questions the price book had no line for, most asked first, each with a starting description."""
-    from ..brain.respond import _service_in
+    from app.services.brain.respond import _service_in
     items = list(db.unanswered.find({"tenant_id": tenant["_id"], "status": "open", "fact_topic": "price"},
                                     {"question": 1, "count": 1, "last_at": 1}).sort(_BY_COUNT).limit(12))
     return {"gaps": out([{**i, "job": pricing.gap_job(i["question"]), "service": _service_in(i["question"])} for i in items])}

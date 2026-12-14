@@ -38,9 +38,10 @@ from bson.codec_options import CodecOptions
 from bson.raw_bson import RawBSONDocument
 from starlette.concurrency import run_in_threadpool
 
-from .. import config, db, security
-from ..api.base import ApiError, NotFound
-from .common import audit
+from app.utils import config, security
+from app.models import db
+from app.controllers.base import ApiError, NotFound
+from app.utils.common import audit
 
 DIR = config.DATA_DIR / "backups"
 VOICES = config.DATA_DIR / "voices"
@@ -485,8 +486,9 @@ def _swap_voices(stage):
 
 def _after_restore(warnings):
     """The app's own indexes (also made on start-up), and settings cached in this worker's memory."""
-    from .. import accounts, billing, mailer, object_storage
-    from ..voice import twilio
+    from app.services import accounts, billing, mailer
+    from app.utils import object_storage
+    from app.controllers import twilio
     for ensure in (db.ensure_indexes, accounts.ensure_indexes, mailer.ensure_indexes, billing.ensure_indexes):
         try:
             ensure()
