@@ -355,7 +355,7 @@ hiring people who like to own their work.</p>
 {SCRIPT}"""
     return layout("/careers", f"Careers at {v['brand']}: open roles",
                   f"Open roles at {v['brand']}, the AI receptionist for home-service businesses: sales, calling, a sales "
-                  "internship, full stack, frontend, DevOps and telephony engineering, software QA, call quality and HR. "
+                  "internship, full stack, frontend, and DevOps engineering, software QA, call quality and HR. "
                   "On-site in Lahore, Pakistan; engineering roles remote.",
                   "Careers", f"Work at {v['brand']}", None, body, [("Home", "/"), ("Careers", "/careers")], updated=C.UPDATED,
                   plain=True, home_nav=True)

@@ -27,7 +27,7 @@ log = logging.getLogger(__name__)
 applications = db.db.applications
 application_files = db.db.application_files
 
-UPDATED = date(2026, 12, 11)
+UPDATED = date(2026, 12, 15)
 POSTED = date(2026, 12, 7)        # a role's posted date when it doesn't give its own
 MAX_CV = 5 * 1024 * 1024
 STATUSES = ("new", "shortlisted", "interview", "offer", "hired", "rejected")
@@ -139,7 +139,7 @@ ROLES = {
     "telephony-engineer": {
         # Kept general on purpose: the page is public, so it names no part of how our calls work, nor the tools and
         # providers behind them. The details come up in the interview.
-        "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "title": "Software Engineer, Telephony & Voice", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False, "filled": True,
         "summary": "Join the engineering team behind the phone side of Reyoz.",
         "about": "Reyoz's AI receptionist answers real phone calls for businesses, every day and night. We're looking for an "
                  "experienced engineer with a background in telephony and voice to join our engineering team. We'll go "
