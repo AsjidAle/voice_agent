@@ -1,35 +1,12 @@
 """Owner billing, referrals, provider webhooks, and inline Paddle checkout routes."""
-from typing import Literal
-
 from fastapi import Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
-from pydantic import BaseModel, Field
 
+from app.http.requests.billing import CancelIn, CheckoutIn, CouponIn, PauseIn
 from app.services.billing import checkout_page as checkout_page_service, service
 from app.utils import security
 from app.utils.auth import tenant_for_admin
 from app.utils.common import out
-
-
-# ---------- request models ----------
-
-class CheckoutIn(BaseModel):
-    plan_id: str = Field(max_length=60)
-    interval: Literal["month", "year"] = "month"
-    coupon: str | None = Field(None, max_length=60)
-
-
-class CancelIn(BaseModel):
-    reason: str | None = Field(None, max_length=40)
-    details: str | None = Field(None, max_length=1000)
-
-
-class PauseIn(BaseModel):
-    months: int = 1
-
-
-class CouponIn(BaseModel):
-    code: str = Field(max_length=60)
 
 
 # ---------- owner billing & referrals ----------

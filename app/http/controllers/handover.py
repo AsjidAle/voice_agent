@@ -1,19 +1,9 @@
 """Handover to a person: owner live queue and widget polling/callback routes."""
 from fastapi import Depends, Request
-from pydantic import BaseModel, Field
 
+from app.http.requests.handover import TextIn, VisitorIn
 from app.services import handover
 from app.utils.auth import tenant_for_admin, tenant_for_widget
-
-
-# ---------- request models ----------
-
-class TextIn(BaseModel):
-    text: str = Field(min_length=1, max_length=handover.MAX_TEXT)
-
-
-class VisitorIn(BaseModel):
-    visitor_id: str = Field(min_length=1, max_length=100)
 
 
 # ---------- owner ----------

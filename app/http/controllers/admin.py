@@ -1,10 +1,23 @@
 """Owner dashboard API. Every route except tenant creation needs `Authorization: Bearer <admin_token>`."""
-from typing import Any, Literal
+from typing import Any
 
 from fastapi import BackgroundTasks, Body, Depends, Header, Request
-from pydantic import BaseModel, Field as PField
 
 from app.http.controllers.base import invalid_input
+from app.http.requests.admin import (
+    AnswerIn,
+    AnswerPatch,
+    IdsIn,
+    LeadAlerts,
+    LeadPatch,
+    OwnerAnswerIn,
+    PublishIn,
+    ReviewIn,
+    SecurityIn,
+    SettingsIn,
+    StrictMode,
+    TenantIn,
+)
 from app.services import (
     answers,
     business_facts,
@@ -20,87 +33,6 @@ from app.services import (
 )
 from app.utils import security
 from app.utils.auth import tenant_for_admin
-
-
-# ---------- request models ----------
-
-class TenantIn(BaseModel):
-    website: str | None = None
-    name: str | None = None
-    region: Literal["uk", "us"] = "uk"
-    email: str | None = PField(None, max_length=200)
-    password: str | None = PField(None, max_length=200)
-    owner_name: str | None = PField(None, max_length=80)
-    accept_terms: bool = False
-    ref: str | None = PField(None, max_length=40)
-
-
-class StrictMode(BaseModel):
-    chat: bool
-    voice: bool
-
-
-class LeadAlerts(BaseModel):
-    email_on: bool = True
-    email: str = PField("", max_length=254)
-
-
-class SettingsIn(BaseModel):
-    website: str | None = None
-    name: str | None = None
-    voice: str | None = None
-    strict_mode: StrictMode | None = None
-    lead_alerts: LeadAlerts | None = None
-    domains: list[str] | None = None
-
-
-class ReviewIn(BaseModel):
-    keep: Literal["current", "crawled"]
-
-
-class AnswerIn(BaseModel):
-    questions: list[str] = PField(min_length=1)
-    answer: str = PField(min_length=1)
-    status: Literal["suggested", "approved", "hidden"] = "approved"
-    intent: str | None = None
-
-
-class AnswerPatch(BaseModel):
-    questions: list[str] | None = None
-    answer: str | None = None
-    status: Literal["suggested", "approved", "hidden"] | None = None
-    intent: str | None = None
-
-
-class IdsIn(BaseModel):
-    ids: list[str] = PField(min_length=1, max_length=200)
-
-
-class OwnerAnswerIn(BaseModel):
-    answer: str = PField(min_length=1)
-    questions: list[str] | None = None
-
-
-class PublishIn(BaseModel):
-    force: bool = False
-
-
-class LeadPatch(BaseModel):
-    status: Literal["new", "retry", "contacted", "quoted", "won", "lost"] | None = None
-    note: str | None = PField(None, max_length=1000)
-
-
-class SecurityIn(BaseModel):
-    domains: list[str] | None = None
-    allow_subdomains: bool | None = None
-    allow_localhost: bool | None = None
-    daily_messages: int | None = PField(None, ge=10, le=200_000)
-    daily_call_minutes: int | None = PField(None, ge=0, le=20_000)
-    calls_at_once: int | None = PField(None, ge=1, le=50)
-    ip_daily_messages: int | None = PField(None, ge=5, le=5000)
-    ip_hourly_messages: int | None = PField(None, ge=2, le=1000)
-    ip_daily_call_minutes: int | None = PField(None, ge=1, le=1000)
-    ip_daily_calls: int | None = PField(None, ge=1, le=100)
 
 
 # ---------- helpers ----------
