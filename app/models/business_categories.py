@@ -110,3 +110,24 @@ def in_use():
         key = t.get("category") if t.get("category") in counts else d["default"]
         counts[key] += 1
     return counts
+
+
+def admin_view():
+    return {
+        **all_categories(),
+        "in_use": in_use(),
+        "max_questions": MAX_QUESTIONS,
+        "question_chars": QUESTION_CHARS,
+        "name_chars": NAME_CHARS,
+    }
+
+
+def save_admin(body, user):
+    from fastapi import HTTPException
+
+    body = body if isinstance(body, dict) else {}
+    try:
+        save(body.get("items"), body.get("default"), by=(user or {}).get("email"))
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    return admin_view()
