@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Checkout · {{BRAND}}</title><link rel="icon" href="/site/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app/checkout.css?v=1"></head>
+<body {{DATA_ATTRS}}><div class="backdrop">
+<main class="sheet" role="dialog" aria-modal="true" aria-labelledby="pay-h">
+  <a class="close" href="/dashboard#/billing" aria-label="Back to Plan &amp; billing">&times;</a>
+  <section class="summary">
+    <div class="brand"><img src="/site/favicon.svg" alt="" width="26" height="26"> {{BRAND}}</div>
+    {{SUMMARY}}
+    <dl class="totals" id="totals" hidden>
+      <div><dt>Subtotal</dt><dd id="t-sub"></dd></div>
+      <div id="r-disc" hidden><dt id="t-disc-l">Discount</dt><dd id="t-disc"></dd></div>
+      <div><dt>Tax</dt><dd id="t-tax"></dd></div>
+      <div class="due"><dt>Due today</dt><dd id="t-total"></dd></div>
+    </dl>
+    <p class="then" id="then"></p>
+    <p class="fine">Cancel any time from Plan &amp; billing. <a href="/legal/refunds" target="_blank" rel="noopener">14-day money-back guarantee</a></p>
+  </section>
+  <section class="pay">
+    <h2 id="pay-h">Payment</h2>{{TEST_BANNER}}
+    <div class="frame" id="frame"><div class="checkout-frame"></div><p class="loading" id="msg">Loading secure payment form…</p></div>
+    <p class="secure"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      Card details go straight to Paddle, our payment provider. We never see or store them.</p>
+  </section>
+  <div class="done" id="done" hidden><div class="tick">✓</div><h2>You're all set</h2><p>Payment received. Taking you back to your dashboard…</p></div>
+</main></div>
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script><script src="/app/pay.js?v=2"></script></body></html>
