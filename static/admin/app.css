@@ -2827,6 +2827,7 @@ button.qa-chip.more:hover { background: var(--soft); }
 .asst-idn-sec { display: flex; flex-direction: column; gap: 16px; }
 @media (max-width: 640px) {
   .asst-name-row { flex-direction: column; align-items: stretch; }
+  .asst-name-row input { flex: none; width: 100%; }
 }
 
 

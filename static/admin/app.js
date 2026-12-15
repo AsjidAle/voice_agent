@@ -4811,8 +4811,8 @@
   function mmss(s) { s = Math.max(0, s || 0); return Math.floor(s / 60) + ":" + ("0" + (s % 60)).slice(-2); }
 
   function viewCalls() {
-    var calls = [], serverCounts = null, hasMore = false, loadErr = null;
-    var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false;
+    var calls = [], serverCounts = null, hasMore = false, loadErr = null, moreErr = null;
+    var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false, moreInflight = false;
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
     var dateCtrl = dateRangeControl({ onChange: function () { load(true); } });
     main.appendChild(h("div",
@@ -4828,8 +4828,11 @@
       var seq = ++reqSeq;
       inflight = true;
       loadErr = null;
+      if (reset) { moreInflight = false; moreErr = null; }
       var qp = dateCtrl.queryParams();
-      api("GET", "/api/admin/calls" + (qp ? "?" + qp : "")).then(function (d) {
+      var lim = !reset && calls.length > 200 ? Math.min(2000, calls.length) : 200;
+      var url = "/api/admin/calls?limit=" + lim + (qp ? "&" + qp : "");
+      api("GET", url).then(function (d) {
         if (seq !== reqSeq || !main.contains(tableBox)) return;
         calls = d.calls || [];
         serverCounts = d.counts || null;
@@ -4847,15 +4850,28 @@
       }).then(function () { inflight = false; });
     }
     function loadMore(btn) {
+      if (moreInflight || !main.contains(tableBox)) return;
       var seq = reqSeq, qp = dateCtrl.queryParams();
       var url = "/api/admin/calls?limit=200&offset=" + calls.length + (qp ? "&" + qp : "");
+      moreInflight = true;
+      moreErr = null;
+      if (btn) btn.disabled = true;
       busy(btn, api("GET", url).then(function (d) {
         if (seq !== reqSeq || !main.contains(tableBox)) return;
-        calls = calls.concat(d.calls || []);
+        var seen = {};
+        calls.forEach(function (x) { seen[x._id] = true; });
+        var added = (d.calls || []).filter(function (x) { return !seen[x._id]; });
+        calls = calls.concat(added);
         serverCounts = d.counts || serverCounts;
-        hasMore = Boolean(d.has_more);
+        hasMore = Boolean(d.has_more && (d.calls || []).length);
+        moreInflight = false;
         draw();
-      }).catch(fail));
+      }).catch(function (e) {
+        if (seq !== reqSeq || !main.contains(tableBox)) return;
+        moreInflight = false;
+        moreErr = e || new Error("Couldn't load older calls.");
+        draw();
+      }));
     }
     function draw() {
       var sc = (!hasMore || !serverCounts) ? null : serverCounts;
@@ -4888,7 +4904,17 @@
         return;
       }
       if (!rows.length) {
-        if (!calls.length && dateCtrl.isActive()) {
+        if (calls.length && hasMore) {
+          if (moreErr) {
+            tableBox.appendChild(emptyState("alert", "Couldn't load older calls",
+              (moreErr && moreErr.message) || "Please try again.",
+              h("button.btn.sm.primary", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } }, "Retry")));
+          } else {
+            tableBox.appendChild(emptyState("search", "No matches in " + calls.length + " loaded calls",
+              "Older calls haven't been loaded yet (" + totalCalls + " total in this range).",
+              h("button.btn.sm.primary", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } }, moreInflight ? "Loading…" : "Load more")));
+          }
+        } else if (!calls.length && dateCtrl.isActive()) {
           tableBox.appendChild(emptyState("cal", "No calls in this date range",
             "No calls were recorded for " + dateCtrl.label() + ".",
             h("button.btn.sm", { type: "button", onclick: function () { dateCtrl.reset(); } }, "Show all time")));
@@ -4914,8 +4940,11 @@
         })))));
       if (hasMore) {
         tableBox.appendChild(h("div.table-more",
-          h("span.small.muted", "Showing " + calls.length + " of " + totalCalls + " calls"),
-          h("button.btn.sm", { type: "button", onclick: function (e) { loadMore(e.currentTarget); } }, "Load more")));
+          moreErr
+            ? h("span.small.bad-text", (moreErr && moreErr.message) || "Couldn't load older calls.")
+            : h("span.small.muted", "Showing " + calls.length + " of " + totalCalls + " calls"),
+          h("button.btn.sm", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } },
+            moreErr ? "Retry" : moreInflight ? "Loading…" : "Load more")));
       }
     }
     function openCall(c) {
