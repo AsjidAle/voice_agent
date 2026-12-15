@@ -58,3 +58,34 @@ def why_not(tenant):
     if not handover.has_feature(tenant or {}, FEATURE):
         return "transfers aren't part of this plan"
     return None
+
+
+def admin_view():
+    from app.models import billing_store as store, plans
+
+    rows = list(store.plans.find({"active": True}, {"name": 1, "features": 1, "custom": 1}).sort("sort", 1))
+    plan_items = []
+    for p in rows:
+        plan_items.append({
+            "id": p["_id"],
+            "name": p.get("name"),
+            "custom": bool(p.get("custom")),
+            "on": FEATURE in (p.get("features") or []),
+        })
+
+    return {
+        "settings": settings(),
+        "feature": FEATURE,
+        "label": plans.FEATURE_LABELS[FEATURE],
+        "plans": plan_items,
+    }
+
+
+def update_platform(body, user):
+    from app.utils.common import audit
+
+    on = bool((body or {}).get("enabled"))
+    set_platform(on, by=user.get("email"))
+    audit(user, "transfers.platform", "on" if on else "off")
+    return admin_view()
+

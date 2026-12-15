@@ -449,3 +449,441 @@ def bootstrap_platform_admin():
             create_user(email, password, name="Platform admin", platform_admin=True)
         except HTTPException as e:   # e.g. a leaked or short PLATFORM_ADMIN_PASSWORD: don't stop the app
             print(f"[accounts] platform admin not created: {e.detail} Set a different PLATFORM_ADMIN_PASSWORD and restart.")
+
+
+# ---------- authentication & session workflows ----------
+
+RESET_MINUTES = 60
+
+
+def _reset_hash(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _wait_words(seconds):
+    mins = max(1, -(-int(seconds) // 60))
+    if mins < 120:
+        return f"{mins} minute{'s' if mins != 1 else ''}"
+    return f"{round(mins / 60)} hours"
+
+
+def _ensure_not_impersonating(session, message="Not while viewing as a business"):
+    if (session or {}).get("impersonated_by"):
+        raise HTTPException(403, message)
+
+
+def session_view(user, tenant_id):
+    orgs = orgs_for(user["_id"])
+    role = next((o["role"] for o in orgs if o["tenant_id"] == tenant_id), None)
+
+    return {
+        "user": public_user(user),
+        "orgs": orgs,
+        "tenant_id": tenant_id,
+        "invites": invites_for(user["_id"]),
+        "role": role,
+    }
+
+
+def login(email_raw, password, client_ip):
+    from app.utils import login_guard
+
+    email = (email_raw or "").strip().lower()
+    keys = (login_guard.account_key(email), login_guard.address_key(client_ip))
+    login_guard.check(*keys)  # check before password so a locked account stays locked
+
+    user = users.find_one({"email": email})
+    stored_hash = (user or {}).get("password_hash") or dummy_hash()
+    password_ok = check_password(password, stored_hash)
+
+    if not user or user.get("disabled") or not password_ok:
+        login_guard.failed(*keys)
+        raise HTTPException(401, "Wrong email or password")
+
+    login_guard.cleared(keys[0])
+    user = flag_if_leaked(user, password)
+
+    orgs = orgs_for(user["_id"])
+    tenant_id = orgs[0]["tenant_id"] if orgs else None
+    users.update_one({"_id": user["_id"]}, {"$set": {"last_login_at": db.now()}})
+
+    return {
+        "token": new_session(user["_id"], tenant_id),
+        **session_view(user, tenant_id),
+    }
+
+
+def logout(authorization):
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    end_session(token)
+    return {"ok": True}
+
+
+def accept_invite_session(invite_id, user, session):
+    _ensure_not_impersonating(session)
+    tenant_id = accept_invite(invite_id, user["_id"])
+    sessions.update_one({"_id": session["_id"]}, {"$set": {"tenant_id": tenant_id}})
+    return session_view(user, tenant_id)
+
+
+def decline_invite_session(invite_id, user, session):
+    _ensure_not_impersonating(session)
+    decline_invite(invite_id, user["_id"])
+    return {"invites": invites_for(user["_id"])}
+
+
+def start_two_factor_setup(user, session):
+    from app.utils import twofa
+
+    _ensure_not_impersonating(session)
+    return twofa.start_setup(user)
+
+
+def finish_two_factor_setup(user, session, email_code, totp_code):
+    from app.utils import twofa
+
+    _ensure_not_impersonating(session)
+    twofa.finish_setup(user, session, email_code, totp_code)
+    return {"ok": True}
+
+
+def verify_two_factor(user, session, totp_code):
+    from app.utils import twofa
+
+    _ensure_not_impersonating(session)
+    twofa.verify(user, session, totp_code)
+    return {"ok": True}
+
+
+def switch_tenant(user, session, tenant_id):
+    _ensure_not_impersonating(
+        session,
+        "Stop viewing as this business first, then open another one from the platform admin.",
+    )
+    if not memberships.find_one({"tenant_id": tenant_id, "user_id": user["_id"]}):
+        raise HTTPException(403, "You're not part of that business")
+
+    sessions.update_one({"_id": session["_id"]}, {"$set": {"tenant_id": tenant_id}})
+    return session_view(user, tenant_id)
+
+
+def change_password(user, session, current_password, new_password):
+    _ensure_not_impersonating(session, "You're viewing as this person: you can't change their password.")
+
+    if not user.get("must_change_password") and not check_password(current_password, user.get("password_hash")):
+        raise HTTPException(403, "Your current password isn't right")
+
+    check_new_password(new_password)
+    if check_password(new_password, user.get("password_hash")):
+        raise HTTPException(422, "Choose a password you haven't used here before")
+
+    users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {"password_hash": hash_password(new_password), "must_change_password": False},
+            "$unset": {"password_reason": ""},
+        },
+    )
+    # log out every other device so stolen sessions are invalidated
+    ended = sessions.delete_many({"user_id": user["_id"], "_id": {"$ne": session["_id"]}}).deleted_count
+    return {"ok": True, "other_sessions_ended": ended}
+
+
+def verify_email_code(user, code):
+    from app.utils import security
+
+    if not security.limiter.allow(f"verify:{user['_id']}", 10):
+        raise HTTPException(429, "Too many attempts. Try again in a minute.")
+
+    check_email_code(user, code)
+    return {"ok": True}
+
+
+def resend_email_code(user, session, client_ip, background_tasks=None):
+    from app.utils import security
+
+    if email_verified(user):
+        return {"ok": True, "already": True}
+
+    allowed_user = security.limiter.allow(f"verify-send:{user['_id']}", 1)
+    allowed_ip = security.limiter.allow(f"verify-send-ip:{client_ip}", 5)
+    if not allowed_user or not allowed_ip:
+        raise HTTPException(429, "Wait a minute before asking for another code.")
+
+    send_email_code(user, session.get("tenant_id"), background_tasks=background_tasks)
+    return {"ok": True}
+
+
+def _send_reset_link(email):
+    """If the email has an active account, replace any pending reset link and email the new one."""
+    from app.services import notify
+    from app.utils import email_template
+
+    user = users.find_one({"email": email})
+    if not user or user.get("disabled"):
+        return
+
+    token = secrets.token_urlsafe(32)
+    password_resets.delete_many({"user_id": user["_id"]})
+    password_resets.insert_one({
+        "_id": _reset_hash(token),
+        "user_id": user["_id"],
+        "expires_at": db.now() + timedelta(minutes=RESET_MINUTES),
+    })
+
+    link = f"{config.PUBLIC_URL.rstrip('/')}/reset#{token}"
+    orgs = orgs_for(user["_id"])
+    tenant_id = orgs[0]["tenant_id"] if orgs else None
+    first_name = (user.get("name") or "").split(" ")[0]
+    greeting = f"Hi {first_name}," if first_name else "Hi,"
+    body_text = (
+        f"{greeting}\n\n"
+        f"Someone (hopefully you) asked to reset the password for {user['email']}.\n"
+        f"Choose a new password here (the link works once, for {RESET_MINUTES} minutes):\n\n"
+        f"{link}\n\n"
+        "If you didn't ask for this, you can ignore this email: your password stays the same.\n\n"
+        f"{config.BRAND_NAME}"
+    )
+    html = email_template.password_reset(
+        first_name,
+        user["email"],
+        link,
+        RESET_MINUTES,
+        number=customer_number(user),
+    )
+
+    notify.send(
+        {"_id": tenant_id},
+        "email",
+        user["email"],
+        f"Reset your {config.BRAND_NAME} password",
+        body_text,
+        html=html,
+        kind="account",
+    )
+
+
+def request_password_reset(email_raw, client_ip, background_tasks):
+    from app.utils import security
+
+    email = normal_email(email_raw or "")
+    if not security.unlimited(client_ip):
+        if not security.limiter.allow(f"forgot:{client_ip}", 5):
+            raise HTTPException(429, "Too many requests. Try again in a minute.")
+
+        ip_wait = reset_slot(f"ip:{client_ip}", RESET_IP_LIMITS)
+        if ip_wait:
+            raise HTTPException(429, f"Too many reset requests from here. Try again in {_wait_words(ip_wait)}.")
+
+        email_wait = reset_slot(reset_email_key(email), RESET_EMAIL_LIMITS)
+        if email_wait:
+            raise HTTPException(
+                429,
+                "A reset link was asked for this email a moment ago. If there's an account, check "
+                f"its inbox and spam folder, or ask again in {_wait_words(email_wait)}.",
+            )
+
+    background_tasks.add_task(_send_reset_link, email)
+    return {"ok": True}
+
+
+def complete_password_reset(token, new_password, client_ip):
+    from app.utils import login_guard, security
+
+    if not security.limiter.allow(f"reset:{client_ip}", 10):
+        raise HTTPException(429, "Too many attempts. Try again in a minute.")
+
+    doc = password_resets.find_one_and_delete({"_id": _reset_hash(token)})
+    if not doc or doc["expires_at"] < db.now():
+        raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+
+    user = users.find_one({"_id": doc["user_id"]})
+    if not user or user.get("disabled"):
+        raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
+
+    check_new_password(new_password)
+    users.update_one(
+        {"_id": user["_id"]},
+        {
+            "$set": {
+                "password_hash": hash_password(new_password),
+                "must_change_password": False,
+                "last_login_at": db.now(),
+                "email_verified": True,
+            },
+            "$unset": {"password_reason": ""},
+        },
+    )
+
+    end_all_sessions(user["_id"])
+    login_guard.cleared(login_guard.account_key(user["email"]))
+
+    orgs = orgs_for(user["_id"])
+    tenant_id = orgs[0]["tenant_id"] if orgs else None
+    return {
+        "token": new_session(user["_id"], tenant_id),
+        **session_view(user, tenant_id),
+    }
+
+
+def set_owner_login(tenant, actor_role, email_raw, password, name=""):
+    if actor_role != "owner":
+        raise HTTPException(403, "Only the business owner can do this.")
+
+    email = normal_email(email_raw)
+    user = users.find_one({"email": email})
+    if user:
+        if not check_password(password, user.get("password_hash")):
+            raise HTTPException(409, "That email already has an account. Enter its password to link it.")
+    else:
+        user = create_user(email, password, name=name)
+
+    if not memberships.find_one({"tenant_id": tenant["_id"], "user_id": user["_id"]}):
+        add_member(tenant["_id"], user["_id"], "owner")
+
+    return {"ok": True, "email": email}
+
+
+# ---------- team management ----------
+
+_ROLE_ORDER = {"owner": 0, "manager": 1, "rep": 2}
+_ROLE_DESCRIPTIONS = {
+    "owner": "Everything, including deleting things, billing and the team",
+    "manager": "Create and change things; can't delete",
+    "rep": "Can add answers, try the assistant and work their leads; can't change settings or delete",
+}
+
+
+def team_view(tenant):
+    from app.utils.common import out
+
+    ms = list(memberships.find({"tenant_id": tenant["_id"]}))
+    user_map = {
+        u["_id"]: u
+        for u in users.find({"_id": {"$in": [m["user_id"] for m in ms]}})
+    }
+
+    members = []
+    for m in ms:
+        u = user_map.get(m["user_id"])
+        if not u:
+            continue
+        pending = bool(u.get("must_change_password")) and u.get("password_reason") != "leaked"
+        members.append({
+            "id": m["_id"],
+            "user_id": m["user_id"],
+            "email": u["email"],
+            "name": u.get("name") or "",
+            "role": m["role"],
+            "joined_at": m["created_at"],
+            "last_login_at": u.get("last_login_at"),
+            "pending": pending,
+        })
+    members.sort(key=lambda x: (_ROLE_ORDER[x["role"]], x["email"]))
+
+    inv_rows = list(invites.find({"tenant_id": tenant["_id"], "expires_at": {"$gt": db.now()}}))
+    inv_users = {
+        u["_id"]: u
+        for u in users.find({"_id": {"$in": [i["user_id"] for i in inv_rows]}}, {"email": 1, "name": 1})
+    }
+    pending_invites = []
+    for inv in inv_rows:
+        u = inv_users.get(inv["user_id"])
+        if not u:
+            continue
+        pending_invites.append({
+            "id": inv["_id"],
+            "email": u["email"],
+            "name": u.get("name") or "",
+            "role": inv["role"],
+            "sent_at": inv["created_at"],
+        })
+
+    team = tenant.get("team") or {}
+    return out({
+        "multi_user": bool(team.get("multi_user")),
+        "members": members,
+        "invites": pending_invites,
+        "limit": team.get("seat_limit"),
+        "roles": _ROLE_DESCRIPTIONS,
+    })
+
+
+def update_team_settings(tenant, multi_user):
+    db.tenants.update_one(
+        {"_id": tenant["_id"]},
+        {"$set": {"team.multi_user": bool(multi_user), "team.changed_at": db.now()}},
+    )
+    return team_view(db.tenants.find_one({"_id": tenant["_id"]}))
+
+
+def invite_team_member(tenant, email_raw, name, role, invited_by):
+    team = team_view(tenant)
+    if not team["multi_user"]:
+        raise HTTPException(409, "Turn on team members first")
+
+    if team["limit"] and len(team["members"]) + len(team["invites"]) >= team["limit"]:
+        raise HTTPException(402, f"Your plan includes {team['limit']} users. Upgrade to add more.")
+
+    email = normal_email(email_raw)
+    existing = users.find_one({"email": email})
+    if existing:
+        invite_existing(tenant["_id"], existing["_id"], role, invited_by=invited_by)
+        return {
+            **team_view(tenant),
+            "temp_password": None,
+            "email": email,
+            "message": "They already have an account: they'll see your invitation when they log in, and join once they accept.",
+        }
+
+    created = create_user(email, None, name=name)
+    temp_password = created.pop("temp_password", None)
+    add_member(tenant["_id"], created["_id"], role, invited_by=invited_by)
+    return {
+        **team_view(tenant),
+        "temp_password": temp_password,
+        "email": email,
+        "message": "Share the email and this one-time password with them. They'll choose their own when they log in.",
+    }
+
+
+def cancel_team_invite(tenant, invite_id):
+    invites.delete_one({"_id": invite_id, "tenant_id": tenant["_id"]})
+    return team_view(tenant)
+
+
+def _membership_for_change(tenant, member_id, impersonated_by=None):
+    member = memberships.find_one({"_id": member_id, "tenant_id": tenant["_id"]})
+    if not member:
+        raise HTTPException(404, "Not found")
+
+    if impersonated_by and is_platform_owner(member["user_id"]) and not is_platform_owner(impersonated_by):
+        raise HTTPException(403, "This is the main platform admin's account: only they can change it.")
+
+    return member
+
+
+def _ensure_not_last_owner(tenant_id, member):
+    if member["role"] != "owner":
+        return
+    if memberships.count_documents({"tenant_id": tenant_id, "role": "owner"}) <= 1:
+        raise HTTPException(409, "A business needs at least one owner")
+
+
+def change_member_role(tenant, member_id, role, impersonated_by=None):
+    member = _membership_for_change(tenant, member_id, impersonated_by)
+    if role != "owner":
+        _ensure_not_last_owner(tenant["_id"], member)
+
+    memberships.update_one({"_id": member_id}, {"$set": {"role": role}})
+    return team_view(tenant)
+
+
+def remove_team_member(tenant, member_id, impersonated_by=None):
+    member = _membership_for_change(tenant, member_id, impersonated_by)
+    _ensure_not_last_owner(tenant["_id"], member)
+
+    memberships.delete_one({"_id": member_id})
+    sessions.delete_many({"user_id": member["user_id"], "tenant_id": tenant["_id"]})
+    return team_view(tenant)
+

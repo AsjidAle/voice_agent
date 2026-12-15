@@ -252,3 +252,230 @@ def dial_number(raw, region="uk"):
     if s.startswith("44") and len(s) in (11, 12):
         return "+" + s
     return "+44" + s[1:] if s.startswith("0") and len(s) in (10, 11) else None
+
+
+# ---------- controller workflows ----------
+
+def _owned_handover(ho_id, tenant):
+    from app.controllers.base import NotFound
+
+    ho = db.handovers.find_one({"_id": ho_id, "tenant_id": tenant["_id"]})
+    if not ho:
+        raise NotFound("Not found")
+    return ho
+
+
+def _ensure_open_handover(ho):
+    from app.controllers.base import ApiError
+
+    if ho["status"] == "closed":
+        raise ApiError("This chat has already been handed back.", 409)
+
+
+def _prepare_owner_takeover(ho_id, tenant, user_id, role):
+    from app.controllers.base import ApiError
+
+    ho = _owned_handover(ho_id, tenant)
+    _ensure_open_handover(ho)
+
+    mine = ho.get("claimed_by") == user_id
+    if ho["status"] == "active" and not mine:
+        if role != "owner":
+            who = ho.get("claimed_by_name") or "Someone else"
+            raise ApiError(f"{who} is already handling this chat.", 409)
+
+        db.handovers.update_one({"_id": ho_id}, {"$set": {"status": "waiting"}})
+        ho = {**ho, "status": "waiting"}
+
+    return ho
+
+
+def list_owner_handovers(tenant, status=None):
+    from app.controllers.base import ApiError
+
+    if status and status not in ("waiting", "active", "closed"):
+        raise ApiError("status must be waiting, active or closed", 422)
+
+    tid = tenant["_id"]
+    query = {"tenant_id": tid, "status": status or {"$in": list(OPEN)}}
+    sort_dir = -1 if status == "closed" else 1
+    items_list = list(db.handovers.find(query).sort("created_at", sort_dir).limit(200))
+
+    conv_ids = [h["conversation_id"] for h in items_list]
+    convs = {
+        c["_id"]: c
+        for c in db.conversations.find({"_id": {"$in": conv_ids}}, {"messages": {"$slice": -1}})
+    }
+
+    return {
+        "items": [item(h, convs.get(h["conversation_id"]) or {"messages": []}) for h in items_list],
+        "counts": counts(tid),
+    }
+
+
+def claim_handover(tenant, ho_id, user_id, role):
+    from app.controllers.base import ApiError
+
+    ho = _prepare_owner_takeover(ho_id, tenant, user_id, role)
+    done = claim(tenant, ho, user_id)
+    if not done:
+        raise ApiError("Someone else has just taken this chat.", 409)
+    return item(done)
+
+
+def post_human_message(tenant, ho_id, user_id, role, text):
+    from app.controllers.base import ApiError
+
+    ho = _prepare_owner_takeover(ho_id, tenant, user_id, role)
+    if not (text or "").strip():
+        raise ApiError("Please type a message", 422)
+
+    msg, _ = human_message(tenant, ho, user_id, text)
+    if not msg:
+        raise ApiError("This chat has already been handed back.", 409)
+    return {"message": message_view(msg)}
+
+
+def end_owner_handover(tenant, ho_id, reason):
+    ho = _owned_handover(ho_id, tenant)
+    done = end(ho, reason) or db.handovers.find_one({"_id": ho_id})
+    return item(done)
+
+
+def owner_messages(tenant, ho_id, after=None):
+    ho = _owned_handover(ho_id, tenant)
+    conv = db.conversations.find_one(
+        {"_id": ho["conversation_id"], "tenant_id": tenant["_id"]},
+        {"messages": 1},
+    ) or {}
+    return {
+        "messages": [message_view(m) for m in messages_after(conv, after)],
+        "status": ho["status"],
+    }
+
+
+def _visitor_conversation(tenant, conversation_id, visitor_id):
+    from app.controllers.base import NotFound
+
+    conv = db.conversations.find_one(
+        {"_id": conversation_id, "tenant_id": tenant["_id"], "visitor_id": visitor_id},
+        {"messages": 1, "state": 1},
+    )
+    if not conv:
+        raise NotFound("Conversation not found")
+    return conv
+
+
+def _latest_handover(conversation_id):
+    return open_for(conversation_id) or db.handovers.find_one(
+        {"conversation_id": conversation_id},
+        sort=[("created_at", -1)],
+    )
+
+
+def _callback_possible(tenant, ho):
+    from app.controllers import twilio
+    from app.services import transfers
+
+    return (
+        ho["status"] in OPEN
+        and not ho.get("callback_at")
+        and bool(ho.get("to_number"))
+        and bool((ho.get("customer") or {}).get("phone"))
+        and twilio.ready(tenant)
+        and transfers.allowed(tenant)
+    )
+
+
+def _widget_handover_view(tenant, ho):
+    from app.services.brain.bank import profile_fields
+
+    if not ho:
+        return None
+
+    business = profile_fields(tenant["_id"]).get("business_name") or tenant.get("name")
+    agent = ho.get("claimed_by_name")
+    if agent and business:
+        display_agent = f"{agent} from {business}"
+    elif agent:
+        display_agent = agent
+    elif business:
+        display_agent = f"{business} team"
+    else:
+        display_agent = "The team"
+
+    return {
+        "id": ho["_id"],
+        "status": ho["status"],
+        "number": ho.get("to_number"),
+        "agent": display_agent,
+        "callback": _callback_possible(tenant, ho),
+    }
+
+
+def widget_updates(tenant, conversation_id, visitor_id="", after=None):
+    conv = _visitor_conversation(tenant, conversation_id, (visitor_id or "")[:100])
+    ho = _latest_handover(conversation_id)
+
+    msgs = []
+    for m in messages_after(conv, after):
+        is_human = m.get("role") == "human"
+        is_release = m.get("role") == "agent" and m.get("path") == "released"
+        if is_human or is_release:
+            msgs.append(message_view(m))
+
+    return {
+        "status": ho["status"] if ho else None,
+        "handover": _widget_handover_view(tenant, ho),
+        "messages": msgs,
+        "now": db.now().isoformat(),
+    }
+
+
+def widget_release(tenant, conversation_id, visitor_id):
+    _visitor_conversation(tenant, conversation_id, visitor_id)
+    ho = open_for(conversation_id)
+    msg = None
+
+    if ho and end(ho, "visitor"):
+        msg = {
+            "role": "agent",
+            "text": "No problem, I'm still here. What can I help with?",
+            "path": "released",
+            "at": db.now(),
+        }
+        db.conversations.update_one(
+            {"_id": conversation_id},
+            {"$push": {"messages": msg}, "$set": {"updated_at": msg["at"]}},
+        )
+
+    return {
+        "status": "closed",
+        "message": message_view(msg) if msg else None,
+    }
+
+
+def widget_callback(tenant, conversation_id, visitor_id):
+    from app.controllers import twilio
+    from app.controllers.base import ApiError
+
+    conv = _visitor_conversation(tenant, conversation_id, visitor_id)
+    ho = open_for(conversation_id)
+    if not ho or not _callback_possible(tenant, ho):
+        raise ApiError("A callback isn't available for this chat.", 409)
+
+    locked = db.handovers.find_one_and_update(
+        {"_id": ho["_id"], "callback_at": None},
+        {"$set": {"callback_at": db.now()}},
+    )
+    if not locked:
+        raise ApiError("We're already calling you.", 409)
+
+    region = tenant.get("region") or "uk"
+    customer_number = dial_number(ho["customer"]["phone"], region)
+    if not customer_number or not twilio.bridge(tenant, conv, ho["to_number"], customer_number):
+        db.handovers.update_one({"_id": ho["_id"]}, {"$set": {"callback_at": None}})
+        raise ApiError("We couldn't start the call. Please tap Call instead.", 502)
+
+    return {"ok": True, "text": "We're calling the team now and will ring you straight after."}
+

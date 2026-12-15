@@ -259,3 +259,38 @@ def status():
             },
         },
     }
+
+
+def switch_active_provider(active, user):
+    """Switch the provider new checkouts use; existing subscriptions stay on theirs."""
+    from app.controllers.base import ApiError
+    from app.utils.common import audit
+
+    if active not in registry():
+        raise ApiError("Unknown payment provider", 422)
+    if active != "manual" and not get(active).configured():
+        raise ApiError("Add this provider's keys on the server first (see the card below).", 409)
+
+    before = active_name()
+    set_active(active)
+    if active in retired():
+        set_retired(active, False)
+
+    audit(user, "billing.provider", active, {"from": before})
+    return status()
+
+
+def retire_provider(provider, is_retired, user):
+    """Retire or restore a billing provider."""
+    from app.controllers.base import ApiError
+    from app.utils.common import audit
+
+    if provider not in registry() or provider == "manual":
+        raise ApiError("Unknown payment provider", 422)
+    if is_retired and provider == active_name():
+        raise ApiError("Switch new sign-ups to another provider first, then retire this one.", 409)
+
+    set_retired(provider, is_retired)
+    action = "billing.provider.retired" if is_retired else "billing.provider.restored"
+    audit(user, action, provider, {"subscribers": subscribers().get(provider, 0)})
+    return status()

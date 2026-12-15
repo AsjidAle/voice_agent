@@ -342,3 +342,126 @@ def _give_from(tenant, prov):
         _connect(tenant["_id"])
         return num
     return None
+
+
+# ---------- tenant phone settings ----------
+
+def tenant_team_numbers(tenant):
+    """The numbers on the Call forwarding page (on-call, office, sales), for the ring plan."""
+    nums = (tenant.get("forwarding") or {}).get("numbers") or {}
+    return {k: v for k, v in nums.items() if v}
+
+
+def tenant_telephony_view(tenant):
+    from app.services.brain import forwarding
+    from app.services import handover
+
+    s = twilio.settings(tenant)
+    f = twilio.flow(tenant)
+    prov = s["provider"]
+
+    return {
+        "configured": twilio.configured(),
+        "enabled": s["enabled"],
+        "phone_number": s["phone_number"],
+        "provider": prov,
+        "webhook_url": twilio.webhook_url(prov),
+        "status_callback_url": twilio.status_callback_url(prov),
+        "feature": handover.has_feature(tenant, "phone_number"),
+        "flow": f,
+        "connected": bool((tenant.get("telephony") or {}).get("webhooks_set")),
+        "callback_example": forwarding.callback_promise(tenant, None, f),
+        "team_numbers": tenant_team_numbers(tenant),
+    }
+
+
+def _clean_tenant_number(raw, region, label):
+    from app.services import handover
+
+    cleaned = re.sub(r"[\s()-]", "", raw or "")
+    if not cleaned:
+        return ""
+
+    dialled = handover.dial_number(cleaned, region)
+    if not dialled:
+        raise ApiError(f"{label}: enter a full phone number, e.g. +441234567890", 422)
+    return dialled
+
+
+def check_forwarding_loop(tenant, flow, phone_number):
+    """Prevent ringing any number that routes straight back to the assistant."""
+    from app.services import handover
+
+    region = tenant.get("region") or "uk"
+    targets = {handover.dial_number(n, region) for n in flow["ring_numbers"]}
+    targets |= {handover.dial_number(n, region) for n in tenant_team_numbers(tenant).values()}
+    targets.discard(None)
+
+    if phone_number and phone_number in targets:
+        raise ApiError(
+            "Your team numbers can't include the assistant's own number: the call would ring the assistant again.",
+            422,
+        )
+
+    if flow["missed_calls"] and flow["business_number"] and flow["business_number"] in targets:
+        raise ApiError(
+            "Your main number forwards missed calls to the assistant, so the assistant can't ring "
+            "it when someone asks for a person: the call would come straight back. Use a direct "
+            "mobile or extension for your team instead.",
+            422,
+        )
+
+
+def _clean_flow_payload(tenant, flow_data, phone_number):
+    region = tenant.get("region") or "uk"
+
+    if flow_data["ring_mode"] not in ("in_turn", "all_at_once"):
+        raise ApiError("Choose to ring your team one at a time or all together", 422)
+
+    if flow_data["fallback"] not in ("ai_callback", "voicemail"):
+        raise ApiError("Choose what happens when nobody answers", 422)
+
+    ring_numbers = []
+    for raw_number in flow_data["ring_numbers"]:
+        cleaned = _clean_tenant_number(raw_number, region, "Team number")
+        if cleaned:
+            ring_numbers.append(cleaned)
+    flow_data["ring_numbers"] = ring_numbers
+
+    flow_data["business_number"] = _clean_tenant_number(flow_data["business_number"], region, "Your main number")
+    if flow_data["missed_calls"] and not flow_data["business_number"]:
+        raise ApiError("Add the main number your customers call, so we know which calls are missed calls", 422)
+
+    flow_data["callback_promise"] = re.sub(r"\s+", " ", flow_data["callback_promise"]).strip().rstrip(".")
+    flow_data["missed_greeting"] = re.sub(r"\s+", " ", flow_data["missed_greeting"]).strip()
+
+    check_forwarding_loop(tenant, flow_data, phone_number)
+    return flow_data
+
+
+def update_tenant_telephony(tenant, enabled=None, flow_data=None):
+    from app.services import handover
+
+    update = {}
+    phone_number = (tenant.get("telephony") or {}).get("phone_number")
+
+    if enabled is not None:
+        if enabled and not handover.has_feature(tenant, "phone_number"):
+            raise ApiError("Phone numbers aren't included in your plan.", 402)
+        update["telephony.enabled"] = enabled
+
+    if flow_data is not None:
+        update["telephony.flow"] = _clean_flow_payload(tenant, flow_data, phone_number)
+
+    notice = None
+    if enabled and not phone_number and twilio.configured():
+        if not give_number(tenant):
+            update["telephony.enabled"] = False
+            notice = "No phone numbers are free for your country right now. Contact support and we'll add one."
+
+    if update:
+        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": update})
+
+    fresh = db.tenants.find_one({"_id": tenant["_id"]})
+    return {**tenant_telephony_view(fresh), "notice": notice}
+

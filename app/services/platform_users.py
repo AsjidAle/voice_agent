@@ -136,3 +136,11 @@ def delete(user_id, confirm_email, secret, delete_orgs, admin, ip):
                         f"{admin.get('email')} ({ip}) deleted the account {u['email']}"
                         + (f" and the business{'es' if len(erased) > 1 else ''} {', '.join(erased)}" if erased else "") + ".")
     return out({"deleted": True, "orgs_erased": erased})
+
+
+def me_view(user):
+    return {
+        **accounts.public_user(user),
+        "voice_clone_enabled": config.VOICE_CLONE_ENABLED,
+    }
+

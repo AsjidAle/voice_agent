@@ -415,3 +415,26 @@ def sweep(s=None):
     if n:
         db.db.calls.update_many({}, {"$pull": {"recordings": {"made_at": {"$lt": db.now() - timedelta(days=days)}}}})
     return n
+
+
+def admin_view():
+    recorded_calls = db.db.calls.count_documents({"recordings.0": {"$exists": True}})
+    waiting = db.db.calls.count_documents({"recordings": {"$elemMatch": {"r2": {"$exists": False}}}})
+    bucket = (r2() or {}).get("bucket")
+
+    return {
+        "settings": settings(),
+        "recorded_calls": recorded_calls,
+        "default_notice": NOTICE,
+        "r2_bucket": bucket,
+        "r2_waiting": waiting,
+    }
+
+
+def update_admin_settings(body, user):
+    from app.utils.common import audit
+
+    saved = save_settings(body, by=user.get("email"))
+    audit(user, "recording.settings", "phone notice on" if saved["phone_notice"] else "phone notice off")
+    return admin_view()
+

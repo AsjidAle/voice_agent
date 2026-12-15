@@ -50,3 +50,29 @@ def clean_questions(questions):
             seen.add(q.lower())
             result.append(q)
     return result
+
+
+def start_job_response(tenant_id, fn_name, fresh=False):
+    job_id, message = start_job(tenant_id, fn_name, fresh=fresh)
+    return {"job_id": job_id, "message": message}
+
+
+def latest_coverage(tenant):
+    from app.services.brain import coverage
+    from app.utils.common import out
+
+    return out(coverage.latest(tenant["_id"]))
+
+
+def run_coverage(tenant):
+    from app.controllers.base import ApiError
+    from app.services.brain import coverage
+    from app.utils import security
+    from app.utils.common import out
+
+    if not security.limiter.allow(f"coverage:{tenant['_id']}", 1, burst=2):
+        raise ApiError("That was checked a moment ago. Try again in a minute.", 429)
+
+    coverage.run(tenant)
+    return out(coverage.latest(tenant["_id"]))
+

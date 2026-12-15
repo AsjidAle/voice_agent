@@ -650,3 +650,95 @@ def mrr():
         cur = p.get("currency") or plans.DEFAULT_CURRENCY
         out[cur] = out.get(cur, 0) + round(amount)
     return out
+
+
+# ---------- owner controller workflows ----------
+
+def _fresh_owner_view(tenant):
+    from app.utils.common import out
+
+    fresh = db.tenants.find_one({"_id": tenant["_id"]})
+    return out(owner_view(fresh))
+
+
+def checkout_for_request(tenant, client_ip, plan_id, interval, coupon=None):
+    cleaned_coupon = (coupon or "").strip() or None
+    return checkout({**tenant, "_client_ip": client_ip}, plan_id, interval, cleaned_coupon)
+
+
+def cancel_and_view(tenant, reason=None, details=None):
+    cancel(tenant)
+    if reason:
+        cancel_feedback(tenant, reason, details)
+    return _fresh_owner_view(tenant)
+
+
+def pause_and_view(tenant, months):
+    pause(tenant, months)
+    return _fresh_owner_view(tenant)
+
+
+def unpause_and_view(tenant):
+    unpause(tenant)
+    return _fresh_owner_view(tenant)
+
+
+def resume_and_view(tenant):
+    resume(tenant)
+    return _fresh_owner_view(tenant)
+
+
+def referrals_view(tenant):
+    from app.utils.common import out
+
+    code = referrals.code_for(tenant)
+    cur = plans.currency_for(tenant)
+    rows = list(
+        store.referrals.find({"referrer_tenant_id": tenant["_id"], "status": {"$ne": "void"}})
+        .sort("created_at", -1)
+        .limit(200)
+    )
+    referee_ids = [r["referee_tenant_id"] for r in rows]
+    names = {
+        t["_id"]: t.get("name")
+        for t in db.tenants.find({"_id": {"$in": referee_ids}}, {"name": 1})
+    }
+
+    referral_items = []
+    for row in rows:
+        referral_items.append({
+            "name": names.get(row["referee_tenant_id"]) or "A business",
+            "status": row["status"],
+            "signed_up_at": row["created_at"],
+            "reward": referrals.reward_text(row),
+        })
+
+    return out({
+        "code": code,
+        "link": f"{config.PUBLIC_URL}/signup?ref={code}",
+        "terms": referrals.describe(referrals.effective_terms(tenant), cur),
+        "stats": referrals.stats(tenant["_id"]),
+        "referrals": referral_items,
+        "credits_balance_cents": credits.balance(tenant["_id"]).get(cur, 0),
+        "currency": cur,
+    })
+
+
+async def process_webhook_payload(provider_name, headers, raw_body):
+    from fastapi.concurrency import run_in_threadpool
+    from app.controllers.base import ApiError
+
+    if len(raw_body) > 1_000_000:
+        raise ApiError("Too large", 413)
+
+    try:
+        applied = await run_in_threadpool(handle_webhook, provider_name, headers, raw_body)
+    except providers.WebhookError as exc:
+        raise ApiError(str(exc), 400) from exc
+    except RetryLater as exc:
+        raise ApiError(str(exc), 503) from exc
+    except ValueError as exc:
+        raise ApiError("Invalid JSON", 400) from exc
+
+    return {"ok": True, "applied": applied}
+

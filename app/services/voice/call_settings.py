@@ -108,3 +108,30 @@ def say_words(text):
     for pat, rep in _cache["rules"]:
         text = pat.sub(lambda m, r=rep: r, text)     # as written: a backslash in it is just a backslash
     return text
+
+
+def admin_view():
+    return {
+        "settings": settings(fresh=True),
+        "defaults": DEFAULTS,
+        "limits": LIMITS,
+        "max_pronunciations": MAX_PRONUNCIATIONS,
+    }
+
+
+def update_admin(body, user):
+    from app.utils.common import audit
+
+    saved = save_settings(body, by=user.get("email"))
+    audit(
+        user,
+        "voice_calls.settings",
+        f"{saved['silence_checks']} check-ins, {len(saved['pronunciations'])} pronunciations",
+    )
+    return admin_view()
+
+
+def preview_spoken(body):
+    cleaned = " ".join(str((body or {}).get("text") or "").split())[:500]
+    return {"spoken": say_words(cleaned)}
+

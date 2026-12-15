@@ -226,3 +226,27 @@ def insights():
                             "churned_30d": churned},
                 "totals_30d": {"conversations": sum(conv_d.values()), "leads": sum(lead_d.values()), "calls": sum(call_d.values())},
                 "health": health})
+
+
+def audit_log(limit=100, page=1):
+    """Newest first, a page at a time."""
+    limit = max(1, min(limit, 1000))
+    total = store.platform_audit.count_documents({})
+    pages = max(1, -(-total // limit))
+    page = max(1, min(page, pages))
+    rows = store.platform_audit.find().sort([("at", -1), ("_id", -1)]).skip((page - 1) * limit).limit(limit)
+
+    return out({
+        "entries": list(rows),
+        "total": total,
+        "page": page,
+        "pages": pages,
+        "limit": limit,
+    })
+
+
+def billing_events(limit=100):
+    capped = max(1, min(limit, 1000))
+    rows = store.billing_events.find().sort("at", -1).limit(capped)
+    return out({"events": list(rows)})
+

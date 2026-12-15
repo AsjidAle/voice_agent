@@ -234,3 +234,20 @@ def start():
 
 def stop():
     _stop.set()
+
+
+def deletion_settings():
+    from app.utils.common import out
+
+    attempts = db.platform_settings.find_one({"_id": "delete_key_attempts"}) or {}
+    locked_until = attempts.get("locked_until")
+    if not (locked_until and locked_until > db.now()):
+        locked_until = None
+
+    return out({
+        "enabled": True,
+        "confirm_with": confirm_with(),
+        "grace_days": grace_days(),
+        "locked_until": locked_until,
+    })
+

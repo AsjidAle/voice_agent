@@ -94,3 +94,19 @@ def apply(lead_ids, by=None):
                                                                 "cleaned_at": db.now(), "cleaned_by": by}})
             n += 1
     return n
+
+
+def cleanup_view():
+    from app.utils.common import out
+
+    return {"leads": out(review())}
+
+
+def apply_cleanup(body, user):
+    from app.utils.common import audit
+
+    ids = [str(x) for x in ((body or {}).get("lead_ids") or [])][:1000]
+    cleaned = apply(ids, by=user.get("email"))
+    audit(user, "leads.cleaned", f"{cleaned} leads")
+    return {"cleaned": cleaned, **cleanup_view()}
+

@@ -496,3 +496,17 @@ def _after_restore(warnings):
             warnings.append(f"{ensure.__module__}: {e}"[:200])
     object_storage.forget()
     twilio.forget_creds()
+
+
+def get_backup_file_or_404(name, exp, sig):
+    path = file_for(name, exp, sig)
+    if not path:
+        raise NotFound("This download link has expired. Start the download again from Backups.")
+    return path
+
+
+def confirm_restore(name, confirm_text, user):
+    if (confirm_text or "").strip().upper() != "RESTORE":
+        raise ApiError("Type RESTORE to confirm", 422)
+    return start_restore(name, user)
+

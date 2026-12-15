@@ -157,8 +157,9 @@ async def _http_error(request: Request, exc: StarletteHTTPException):
         return await http_exception_handler(request, exc)
     detail = exc.detail
     errors = getattr(exc, "errors", None)
-    if not isinstance(detail, str):                    # a structured detail: keep it as errors, say something readable
-        errors, detail = detail, "Request failed"
+    if not isinstance(detail, str):
+        errors = detail
+        detail = "Request failed"
     return error_response(detail, exc.status_code, errors, headers=getattr(exc, "headers", None))
 
 
