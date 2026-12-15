@@ -579,20 +579,14 @@
       h("div", inTab ? null : h("h1", title), sub ? h("p.muted", sub) : null), actions ? h("div.row", actions) : null);
   }
 
-  /** Your assistant: who it is (Identity) and how it sounds (Voice & tone), as two tabs of one screen. */
-  function viewAssistant(args) {
-    var tab = (args || [])[0] === "voice" ? "voice" : "identity";
+  /** Your assistant: Name, Voice & tone, and Identity on one continuous screen. */
+  function viewAssistant() {
     main.appendChild(h("div.asst-head",
       h("h1", "Your assistant"), h("p.muted", "Who your assistant is, and how it sounds and words things.")));
-    main.appendChild(h("div.ftabs.asst-tabs", { role: "tablist", "aria-label": "Your assistant" },
-      [["identity", "Identity"], ["voice", "Voice & tone"]].map(function (t) {
-        return h("button", { type: "button", role: "tab", "aria-selected": String(t[0] === tab),
-          onclick: function () { if (t[0] !== tab) location.hash = "#/assistant/" + t[0]; } }, t[1]);
-      })));
     main.classList.add("asst-page");
     cleanups.push(function () { main.classList.remove("asst-page"); });
     inTab = true;
-    try { (tab === "voice" ? viewVoice : viewIdentity)(); } finally { inTab = false; }
+    try { viewAssistantCombined(); } finally { inTab = false; }
   }
 
   /** Website widget: putting it on the website (Install), how it looks (Branding) and where and how much it can be
@@ -4050,6 +4044,122 @@
       return el;
     }
     return { play: play, stop: stop, button: button, wave: wave };
+  }
+
+  function viewAssistantCombined() {
+    var root = h("div.asst-stack");
+    var nameBox = h("div");
+    var voiceBox = h("div.vp");
+    var idnBox = h("div.asst-idn-sec");
+    skFill(voiceBox, skVoice());
+    skFill(idnBox, skIdentity());
+    root.appendChild(nameBox);
+    root.appendChild(voiceBox);
+    root.appendChild(idnBox);
+    main.appendChild(root);
+
+    var clone = api("GET", "/api/admin/voice/clone").catch(function (e) {
+      return { status: unavailable(e) ? "unavailable" : "error", message: e.message };
+    });
+    var who = me ? null : refreshMe().catch(function () { return null; });
+    var idnReq = api("GET", "/api/admin/identity");
+    var voiceReq = api("GET", "/api/admin/voice");
+
+    function renderIdentityParts(d) {
+      clear(nameBox);
+      clear(idnBox);
+      var yours = d.yours || [];
+      var nameItem = yours.filter(function (it) { return it.key === "assistant_name"; })[0] || {
+        key: "assistant_name", label: "Assistant's name",
+        hint: "Leave blank to be just “the virtual assistant”.",
+        default: "", value: "", example: "What's your name?", answer: ""
+      };
+      var savedName = nameItem.value || "";
+      var nameId = "idn-assistant_name";
+      var nameIn = h("input", {
+        type: "text",
+        id: nameId,
+        maxlength: 40,
+        value: savedName,
+        placeholder: nameItem.default ? "Default: " + nameItem.default : "Leave blank for “the virtual assistant”"
+      });
+      var saveNameBtn = h("button.btn.primary", { type: "submit", disabled: true }, "Save");
+      var nameErr = h("p.small.bad-text", { role: "alert", hidden: true, style: "margin:6px 0 0" });
+      nameIn.addEventListener("input", function () {
+        nameErr.hidden = true;
+        saveNameBtn.disabled = nameIn.value.trim() === savedName.trim();
+      });
+      nameBox.appendChild(h("form.card.stack.asst-name-card", {
+        onsubmit: function (e) {
+          e.preventDefault();
+          if (saveNameBtn.disabled) return;
+          nameErr.hidden = true;
+          busy(saveNameBtn, api("PUT", "/api/admin/identity", { values: { assistant_name: nameIn.value } }).then(function (nd) {
+            toast("Assistant name saved.");
+            renderIdentityParts(nd);
+            refreshMe().catch(function () {});
+          }).catch(function (err) {
+            nameErr.textContent = (err && err.message) || "Couldn't save assistant name.";
+            nameErr.hidden = false;
+          }));
+        }
+      },
+        h("div.field",
+          h("label", { for: nameId }, "Name",
+            nameItem.hint ? h("span.help", nameItem.hint) : null),
+          h("div.asst-name-row", nameIn, saveNameBtn),
+          nameErr,
+          nameItem.answer ? h("p.small.muted", { style: "margin:8px 0 0" },
+            "Asked “" + nameItem.example + "”, it says: “" + nameItem.answer + "”") : null)));
+
+      // Identity section at the bottom: hide "languages" (preserve saved value), exclude "assistant_name" (shown at top)
+      var otherYours = yours.filter(function (it) { return it.key !== "assistant_name" && it.key !== "languages"; });
+      if (otherYours.length) {
+        var vals = {};
+        var saveOther = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
+        var note = h("span.small.muted", "No changes");
+        idnBox.appendChild(h("section.card.stack", h("h2", { style: "margin-top:0" }, "Identity details"),
+          otherYours.map(function (it) {
+            var inp;
+            if (it.choices && it.choices.length) {
+              inp = h("select", { id: "idn-" + it.key }, it.choices.map(function (c) { return h("option", { value: c }, c); }));
+              inp.value = it.value || it.default || it.choices[0];
+              if (!it.value) vals[it.key] = inp.value;
+            } else {
+              inp = h("input", { type: "text", id: "idn-" + it.key, value: it.value || "", placeholder: it.default ? "Default: " + it.default : "", maxlength: 200 });
+            }
+            inp.addEventListener(it.choices && it.choices.length ? "change" : "input", function () {
+              vals[it.key] = inp.value; saveOther.disabled = false; note.textContent = "Unsaved changes";
+            });
+            var lab = h("label", { for: "idn-" + it.key }, it.label,
+              it.required ? h("span.req-badge" + (!it.value ? ".missing" : ""), !it.value ? "Required · missing" : "Required") : null,
+              it.hint ? h("span.help", it.hint) : null);
+            return h("div.field", lab, inp, h("p.small.muted", { style: "margin:6px 0 0" }, "Asked “" + it.example + "”, it says: “" + it.answer + "”"));
+          }),
+          h("div.row.end", note, saveOther)));
+        saveOther.addEventListener("click", function () {
+          var all = {}; otherYours.forEach(function (it) { all[it.key] = it.key in vals ? vals[it.key] : (it.value || ""); });
+          busy(saveOther, api("PUT", "/api/admin/identity", { values: all }).then(function (nd) {
+            toast("Saved. Your assistant will introduce itself this way.");
+            renderIdentityParts(nd);
+            refreshMe().catch(function () {});
+          }));
+        });
+      }
+
+      idnBox.appendChild(h("section.card.stack",
+        h("h2", { style: "margin-top:0" }, "Identity"),
+        h("p.small.muted", "How your assistant talks about itself. These are set for every business so assistants are always honest about being an AI."),
+        h("div.idn-fixed", (d.platform || []).map(function (it) {
+          return h("div.idn-row", h("b", "“" + it.example + "”"), h("span", it.answer));
+        }))));
+    }
+
+    idnReq.then(renderIdentityParts).catch(function (e) { clear(nameBox); clear(idnBox); fail(e); });
+    Promise.all([voiceReq, clone, who]).then(function (r) {
+      if (!main.contains(voiceBox)) return;
+      renderVoice(voiceBox, r[0], r[1]);
+    }).catch(function (e) { clear(voiceBox); fail(e); });
   }
 
   function viewVoice() {

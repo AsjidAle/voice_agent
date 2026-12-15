@@ -319,15 +319,13 @@ def update_branding(tenant, body):
         raise ApiError("Write the message to show above the chat button, or turn the message off.", 422)
 
     launcher = body.launcher if logo else "icon"
-    with invalid_input():
-        identity.set_assistant_name(tid, body.assistant_name)
 
     attention_payload = body.attention.model_dump() if body.attention else current["attention"]
     branding = {
         "color": body.color,
         "text_color": text_color_for(body.color),
         "logo_url": logo,
-        "assistant_name": (body.assistant_name or "").strip() or None,
+        "assistant_name": current.get("assistant_name"),
         "launcher": launcher,
         "position": body.position,
         "theme": body.theme,

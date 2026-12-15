@@ -284,7 +284,7 @@ def business_view(tenant):
 
 def save_values(tenant, values):
     allowed = {i["key"]: i for i in policy()["items"] if i["source"] == "business"}
-    clean = {}
+    clean = dict(tenant_values(tenant))
     for k, v in (values or {}).items():
         if k not in allowed:
             raise ValueError(f"Unknown item: {k}")
@@ -297,8 +297,8 @@ def save_values(tenant, values):
             raise ValueError("The assistant's name can only use letters, spaces, apostrophes and hyphens (up to 40)")
         clean[k] = v
     sets = {"identity.values": clean, "identity.updated_at": db.now()}
-    if "assistant_name" in clean:
-        sets["branding.assistant_name"] = clean["assistant_name"] or None     # Branding shows the same name
+    if "assistant_name" in (values or {}):
+        sets["branding.assistant_name"] = clean.get("assistant_name") or None     # Branding shows the same name
     db.tenants.update_one({"_id": tenant["_id"]}, {"$set": sets})
     return business_view({**tenant, "identity": {"values": clean}})
 
