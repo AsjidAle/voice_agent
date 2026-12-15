@@ -318,6 +318,12 @@ def update_branding(tenant, body):
     if body.attention and body.attention.message_on and not body.attention.message:
         raise ApiError("Write the message to show above the chat button, or turn the message off.", 422)
 
+    if "assistant_name" in body.model_fields_set:
+        incoming_name = (body.assistant_name or "").strip() or None
+        existing_name = (current.get("assistant_name") or "").strip() or None
+        if incoming_name != existing_name:
+            raise ApiError("Only platform admins can change the assistant's name.", 403)
+
     launcher = body.launcher if logo else "icon"
 
     attention_payload = body.attention.model_dump() if body.attention else current["attention"]

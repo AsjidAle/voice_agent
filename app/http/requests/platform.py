@@ -65,6 +65,10 @@ class WidgetFooterIn(BaseModel):
     url: str = ""
 
 
+class AssistantNameIn(BaseModel):
+    assistant_name: str | None = None
+
+
 class OverridesIn(BaseModel):
     features_add: list[str] = []
     features_remove: list[str] = []

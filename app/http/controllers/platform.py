@@ -38,6 +38,7 @@ from app.http.requests.platform import (
     UserPatch,
     VoiceEngineIn,
     WidgetFooterIn,
+    AssistantNameIn,
 )
 from app.models import business_categories
 from app.services import (
@@ -151,6 +152,10 @@ def set_org_region(tenant_id: str, body: RegionIn, user=Depends(platform_admin))
 
 def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platform_admin)):
     return orgs.set_widget_footer(tenant_id, body.mode, body.text, body.url, user)
+
+
+def set_assistant_name(tenant_id: str, body: AssistantNameIn, user=Depends(platform_admin)):
+    return orgs.set_assistant_name(tenant_id, body.assistant_name, user)
 
 
 def add_credit(tenant_id: str, body: CreditIn, user=Depends(platform_admin)):

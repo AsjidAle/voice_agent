@@ -65,6 +65,7 @@ def ensure_indexes():
     handovers.create_index("conversation_id", unique=True, partialFilterExpression={"open": True})  # one open each
     calls.create_index("call_sid", sparse=True)
     outbox.create_index([("status", ASCENDING), ("next_at", ASCENDING)])   # the mail worker's queue
+    outbox.create_index([("tenant_id", ASCENDING), ("at", DESCENDING), ("_id", DESCENDING)])
     # one confirmed booking per start time and calendar: two visitors can't grab the same slot. resource is the
     # Google calendar the booking went into when calendars are filled in order (empty = the business's one diary)
     for ix in bookings.list_indexes():
