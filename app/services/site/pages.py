@@ -1,14 +1,18 @@
-"""Public legal pages, SEO metadata files (robots/sitemap/llms), and dashboard shell rendering."""
+"""Public legal pages, SEO metadata files (robots/sitemap/llms), and dashboard SPA resolution."""
 import html
-import json
 import re
 
 from fastapi import HTTPException
 
 from app.models import seo_content as sc
+from app.resources.css import pages_css
+from app.resources.views import landing as landing_view
+from app.resources.views import pages as pages_view
 from app.services.site import careers_pages, guides, landing
-from app.services.site.pages_assets import APP_PAGES, CSS, LEGAL_ALIASES, ORDER, PAGES, UPDATED
+from app.services.site.pages_assets import APP_PAGES, LEGAL_ALIASES, ORDER, PAGES, UPDATED
 from app.utils import config, llm
+
+CSS = pages_css()
 
 _CORE_GUIDE_SLUGS = (
     "what-is-an-ai-receptionist",
@@ -69,122 +73,28 @@ def _values():
     return v
 
 
-def _layout(slug, title, description, body_html, v, crumbs):
-    canonical = f"{v['app']}/legal" + (f"/{slug}" if slug else "")
-    full_title = f"{title} | {v['brand']}"
-    ld = [
-        {
-            "@context": "https://schema.org",
-            "@type": "WebPage",
-            "name": title,
-            "description": description,
-            "url": canonical,
-            "dateModified": UPDATED.isoformat(),
-            "inLanguage": "en-GB",
-            "publisher": {
-                "@type": "Organization",
-                "name": v["entity"],
-                "url": v["site"],
-                "contactPoint": {
-                    "@type": "ContactPoint",
-                    "email": v["support"],
-                    "contactType": "customer support",
-                },
-            },
-        },
-        {
-            "@context": "https://schema.org",
-            "@type": "BreadcrumbList",
-            "itemListElement": [
-                {"@type": "ListItem", "position": i + 1, "name": n, "item": u}
-                for i, (n, u) in enumerate(crumbs)
-            ],
-        },
-    ]
-
-    nav = "".join(
-        f'<li><a href="/legal/{s}"{" aria-current=page" if s == slug else ""}>{html.escape(PAGES[s]["title"])}</a></li>'
-        for s in ORDER
-    )
-    crumbs_html = (
-        " › ".join(f'<a href="{u}">{html.escape(n)}</a>' for n, u in crumbs[:-1])
-        + f" › {html.escape(crumbs[-1][0])}"
-    )
-    e = html.escape
-    footer_legal = "".join(f'<a href="/legal/{s}">{e(PAGES[s]["title"])}</a>' for s in ORDER)
-
-    return f"""<!doctype html>
-<html lang="en-GB">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(full_title)}</title>
-<meta name="description" content="{e(description)}">
-<link rel="canonical" href="{e(canonical)}">
-<link rel="alternate" type="text/markdown" title="{e(v['brand'])} AI crawler guide (llms.txt)" href="/llms.txt">
-<link rel="alternate" type="text/markdown" title="{e(v['brand'])} full FAQ and guides (llms-full.txt)" href="/llms-full.txt">
-<meta name="robots" content="index, follow">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="{e(v['brand'])}">
-<meta property="og:title" content="{e(full_title)}">
-<meta property="og:description" content="{e(description)}">
-<meta property="og:url" content="{e(canonical)}">
-<meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="{e(full_title)}">
-<meta name="twitter:description" content="{e(description)}">
-<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
-<style>{CSS}</style>
-<script type="application/ld+json">{json.dumps(ld)}</script>
-</head>
-<body>
-<header class="top"><div class="wrap">
-<a class="brand" href="/" aria-label="{e(v['brand'])} home"><span class="logo" aria-hidden="true">{landing.LOGO_SVG}</span>{e(v['brand'])}</a>
-<nav class="links" aria-label="Main"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/#pricing">Pricing</a></nav>
-<div class="cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started</a></div>
-</div></header>
-<main>
-<section class="phead"><div class="wrap">
-<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>
-<p class="kicker">Legal</p>
-<h1>{e(title)}</h1>
-<p class="updated">Last updated {e(v['updated_text'])}</p>
-</div></section>
-<div class="wrap grid">
-<aside aria-label="Legal pages"><div class="side"><h2>Policies</h2><ul>{nav}</ul>
-<div class="help"><b>Questions?</b>Email <a href="mailto:{e(v['support'])}">{e(v['support'])}</a> and a person will reply.</div></div></aside>
-<article>
-{body_html}
-</article>
-</div>
-</main>
-<footer>
-<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{landing.LOGO_SVG}</span>{e(v['brand'])}</a>
-<span>© {UPDATED.year} {e(v['entity'])}. All rights reserved.</span><span>{e(v['brand'])} is operated by {e(v['operator'])}.</span></div>
-<nav aria-label="Footer"><a href="/#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/faq">FAQ</a><a href="/#pricing">Pricing</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
-<div class="wrap legal">{footer_legal}<a href="/llms.txt">llms.txt</a></div>
-</footer>
-{landing.site_widget()}
-</body>
-</html>"""
-
-
 def legal_index():
     v = _values()
-    cards = "".join(
-        f'<a href="/legal/{s}"><b>{html.escape(PAGES[s]["title"])}</b>'
-        f'<span>{html.escape(_fill(PAGES[s]["description"], v))}</span></a>'
-        for s in ORDER
-    )
-    body = (
-        f'<p class="lead">The terms and policies for using {html.escape(v["brand"])}, the AI receptionist for businesses. '
-        f'Questions? Email <a href="mailto:{html.escape(v["support"])}">{html.escape(v["support"])}</a>.</p>'
-        f'<div class="cards">{cards}</div>'
-    )
+    cards_data = [(s, PAGES[s]["title"], _fill(PAGES[s]["description"], v)) for s in ORDER]
+    body = pages_view.render_legal_index_body(v, cards_data)
     desc = (
         f"{v['brand']} legal centre: terms of service, privacy policy, cookies, "
         "data deletion, cancellation and refunds, and acceptable use."
     )
-    return _layout("", "Legal", desc, body, v, [("Home", v["site"]), ("Legal", f"{v['app']}/legal")])
+    return pages_view.render_legal_layout(
+        slug="",
+        title="Legal",
+        description=desc,
+        body_html=body,
+        values=v,
+        crumbs=[("Home", v["site"]), ("Legal", f"{v['app']}/legal")],
+        order=ORDER,
+        pages_map=PAGES,
+        updated_iso=UPDATED.isoformat(),
+        updated_year=UPDATED.year,
+        logo_svg=landing_view.LOGO_SVG,
+        widget_html=landing.site_widget(),
+    )
 
 
 def legal_page(slug: str):
@@ -194,7 +104,20 @@ def legal_page(slug: str):
 
     v = _values()
     crumbs = [("Home", v["site"]), ("Legal", f"{v['app']}/legal"), (page["title"], f"{v['app']}/legal/{slug}")]
-    return _layout(slug, page["title"], _fill(page["description"], v), _fill(page["body"], v), v, crumbs)
+    return pages_view.render_legal_layout(
+        slug=slug,
+        title=page["title"],
+        description=_fill(page["description"], v),
+        body_html=_fill(page["body"], v),
+        values=v,
+        crumbs=crumbs,
+        order=ORDER,
+        pages_map=PAGES,
+        updated_iso=UPDATED.isoformat(),
+        updated_year=UPDATED.year,
+        logo_svg=landing_view.LOGO_SVG,
+        widget_html=landing.site_widget(),
+    )
 
 
 def favicon_path():
@@ -375,16 +298,16 @@ def llms_text(full=False):
 def app_page_html(path):
     """Render dashboard SPA shell with canonical, title, and Open Graph metadata for the route."""
     title, desc, index = APP_PAGES[path]
-    brand = config.BRAND_NAME
     app_url = config.PUBLIC_URL.rstrip("/")
-    text = (config.STATIC_DIR / "admin" / "index.html").read_text()
-    return (
-        text.replace("{{TITLE}}", html.escape(f"{title} · {brand}"))
-        .replace("{{DESC}}", html.escape(desc.format(brand=brand)))
-        .replace("{{CANONICAL}}", app_url + path)
-        .replace("{{ROBOTS}}", "index, follow" if index else "noindex, nofollow")
-        .replace("{{APP_URL}}", app_url)
-        .replace("{{BRAND}}", html.escape(brand))
+    template_text = (config.STATIC_DIR / "admin" / "index.html").read_text()
+    return pages_view.render_spa_shell(
+        template_text,
+        title=title,
+        desc=desc,
+        canonical=app_url + path,
+        index=index,
+        app_url=app_url,
+        brand=config.BRAND_NAME,
     )
 
 
