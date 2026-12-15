@@ -3,7 +3,7 @@ app/identity.py), the business-fact topics callers ask about (app/business_facts
 profile facts are required (app/questions.py). Each change is checked by its module, audited, and answered with the
 rules as they now are."""
 from app.services import business_facts, identity, questions
-from app.controllers.base import invalid_input
+from app.http.controllers.base import invalid_input
 from app.models.industry.fields import field_text
 from app.utils.common import audit, out
 

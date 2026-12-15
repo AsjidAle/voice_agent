@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT))
 os.environ.setdefault("SESSION_SECRET", "test-secret")
 import numpy as np  # noqa: E402
 from app.services.voice import recording as rec  # noqa: E402
-from app.controllers import twilio  # noqa: E402  (before the stand-in database below)
+from app.http.controllers import twilio  # noqa: E402  (before the stand-in database below)
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 

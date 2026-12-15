@@ -1,6 +1,6 @@
 """Which voice-cloning engine runs and on what hardware (platform admin)."""
 from app.models import db
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.utils.common import audit, out
 
 

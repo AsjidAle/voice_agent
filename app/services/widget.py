@@ -1,5 +1,5 @@
 """Widget service: greeting, quick replies, config payload, install ping, and chat turns."""
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.models import business_categories, db
 from app.models.industry import roofing_guttering as pack
 from app.services import branding as branding_service

@@ -152,7 +152,7 @@ def _wants_page(request: Request, exc) -> bool:
 async def _http_error(request: Request, exc: StarletteHTTPException):
     if not enveloped(request.url.path):
         if _wants_page(request, exc):
-            from app.controllers.guides import not_found_page
+            from app.http.controllers.guides import not_found_page
             return not_found_page()
         return await http_exception_handler(request, exc)
     detail = exc.detail

@@ -5,7 +5,7 @@ import json
 import os
 import re
 
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers.base import ApiError, NotFound
 from app.models import db
 from app.services import mailer
 from app.utils import config, email_template

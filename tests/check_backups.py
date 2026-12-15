@@ -10,7 +10,7 @@ assert db.db.name == "va_test_backups"
 db._client.drop_database("va_test_backups")
 from app.services import backups as B
 B.DIR, B.VOICES = TMPDATA / "backups", TMPDATA / "voices"
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers.base import ApiError, NotFound
 from bson import Binary
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
 admin = {"_id": "u_admin", "email": "admin@x"}

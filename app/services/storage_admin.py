@@ -13,7 +13,7 @@ import httpx
 
 from app.models import db
 from app.utils import object_storage as st
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.utils.common import audit
 
 LIMITS = {"account_id": r"[0-9a-fA-F]{32}", "region": r"[a-z0-9-]{2,32}", "bucket": r"[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]",
@@ -156,7 +156,7 @@ def _read(place, name, address):
         doc = db.media_files.find_one({"_id": f"/media/mail/{name}"})
         if doc:
             return bytes(doc["data"])
-        from app.controllers.branding import MEDIA_DIR
+        from app.http.controllers.branding import MEDIA_DIR
         return (MEDIA_DIR / "mail" / name).read_bytes()
     try:
         return st.get(f"mail/{name}", place)

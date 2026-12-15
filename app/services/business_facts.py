@@ -239,7 +239,7 @@ def answer(item, tenant):
 
 
 def save_from_payload(tenant, body):
-    from app.controllers.base import ApiError, invalid_input
+    from app.http.controllers.base import ApiError, invalid_input
 
     vals = (body or {}).get("values")
     if not isinstance(vals, dict) or len(vals) > 100:

@@ -6,7 +6,7 @@ import io
 
 from fastapi import HTTPException
 
-from app.controllers.base import NotFound
+from app.http.controllers.base import NotFound
 from app.services import careers as C
 from app.services.site import guides
 from app.services.site.careers_assets import CSS, HOW, SCRIPT, TEAM_LINE, WHY, _P

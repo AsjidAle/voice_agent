@@ -102,8 +102,8 @@ _tts_pool = None
 
 
 def _ctrl_attr(name, default):
-    """Allow tests that patch attributes on app.controllers.call (time, CONNECT_MIN_S) to take effect."""
-    mod = sys.modules.get("app.controllers.call")
+    """Allow tests that patch attributes on app.http.controllers.call (time, CONNECT_MIN_S) to take effect."""
+    mod = sys.modules.get("app.http.controllers.call")
     return getattr(mod, name, default) if mod is not None else default
 
 
@@ -397,7 +397,7 @@ def _wav16k(pcm):
 def _tenant_for_ws(ws: WebSocket, key, session):
     """WebSocket twin of tenant_for_widget + live call feature check."""
     from fastapi import HTTPException
-    from app.controllers.widget import call_enabled
+    from app.http.controllers.widget import call_enabled
     from app.services.billing import entitlements
 
     tenant = db.tenants.find_one({"public_key": key})
@@ -1039,7 +1039,7 @@ class Call:
     # -- transfers --
 
     async def forward(self, action, turn):
-        from app.controllers import twilio
+        from app.http.controllers import twilio
 
         if self.channel == "voice" and await self.ring_team(action, turn):
             return
@@ -1068,7 +1068,7 @@ class Call:
             await self.end("forwarded")
 
     async def back_for_details(self):
-        from app.controllers import twilio
+        from app.http.controllers import twilio
         from app.services.brain import forwarding
         from app.services.brain.respond import resume_after_no_answer
 
@@ -1087,7 +1087,7 @@ class Call:
             await self.play(await self.audio_url(sentence), None, last=idx == len(parts) - 1)
 
     async def ring_team(self, action, turn):
-        from app.controllers import twilio, web_transfer
+        from app.http.controllers import twilio, web_transfer
 
         to = handover.dial_number(action.get("to"), self.tenant.get("region") or "uk")
         already_rang = (self.conv.get("state") or {}).get("rang_team")
@@ -1124,7 +1124,7 @@ class Call:
         return True
 
     async def start_transfer(self):
-        from app.controllers import twilio
+        from app.http.controllers import twilio
 
         state = self.conv.get("state") or {}
         if not state.get("call_offer") or state.get("rang_team"):

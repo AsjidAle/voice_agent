@@ -2,7 +2,7 @@
 from fastapi import APIRouter
 from fastapi.responses import HTMLResponse, PlainTextResponse
 
-from app.controllers import (billing, careers, guides, indexnow, landing, mail, pages)
+from app.http.controllers import (billing, careers, guides, indexnow, landing, mail, pages)
 
 router = APIRouter()
 

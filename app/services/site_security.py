@@ -1,7 +1,7 @@
 """Where the assistant may run (domains), its abuse limits, and the keys: what the Security screen shows and changes."""
 from app.utils import config, security
 from app.models import db
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.utils.common import out
 from app.services.tenants import domains_from, new_public_key
 

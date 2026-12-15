@@ -162,7 +162,7 @@ r = c.post(f"/api/widget/{pk}/voice", data={"visitor_id": "  "}, files={"audio":
 ok(r.status_code == 422, f"a voice message with no visitor is refused (422), was {r.status_code}")
 
 # ---------- DEF-06: a caller who speaks in the call's first half second ----------
-from app.controllers import call as voice_call  # noqa: E402
+from app.http.controllers import call as voice_call  # noqa: E402
 g = voice_call.LevelGate()
 heard = [g.check(0.05, 0.95, i > 6, False) for i in range(12)]          # clear, loud speech from the first window
 ok(all(p == 0.95 for p in heard), "speech from the very first moment of a call is heard, not dropped as warm-up")

@@ -64,8 +64,8 @@ _active = {"at": 0.0, "v": None}
 
 
 def _ctrl(name, default):
-    """Honor test overrides patched onto app.controllers.twilio."""
-    mod = sys.modules.get("app.controllers.twilio")
+    """Honor test overrides patched onto app.http.controllers.twilio."""
+    mod = sys.modules.get("app.http.controllers.twilio")
     return getattr(mod, name, default) if mod is not None else default
 
 
@@ -1025,7 +1025,7 @@ async def handle_voice_webhook(request: Request):
     tenant = await run_in_threadpool(_tenant_for_number, params.get("To", ""))
 
     if not tenant:
-        from app.controllers import admin_dialer
+        from app.http.controllers import admin_dialer
         from app.services import phone_admin
 
         if to_num and to_num in await run_in_threadpool(phone_admin._reserved, prov):
@@ -1216,7 +1216,7 @@ async def handle_call_status(request: Request):
     params = await _ctrl("verified_form", verified_form)(request)
     status = params.get("CallStatus", "")
     if status in ("completed", "busy", "no-answer", "failed", "canceled"):
-        from app.controllers import admin_dialer
+        from app.http.controllers import admin_dialer
 
         await admin_dialer.on_provider_status(params.get("CallSid", ""), status)
         doc = db.calls.find_one({"call_sid": params.get("CallSid")}, {"started_at": 1, "ended_at": 1})

@@ -18,9 +18,9 @@ sys.path.insert(0, os.getcwd())
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app.models import db  # noqa: E402
-from app.controllers import platform as platform_api  # noqa: E402
+from app.http.controllers import platform as platform_api  # noqa: E402
 from app.main import app  # noqa: E402
-from app.controllers import admin_dialer, twilio  # noqa: E402
+from app.http.controllers import admin_dialer, twilio  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m) or (None if c else sys.exit(1))  # noqa: E731
 

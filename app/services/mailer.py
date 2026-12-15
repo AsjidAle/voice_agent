@@ -1523,7 +1523,7 @@ IMAGE_TYPES = {"png": "image/png", "jpg": "image/jpeg", "gif": "image/gif", "web
 def keep_on_server(name, data: bytes):
     """Save an image for emails on this server as media/mail/<name>, with a copy in the database. -> its address."""
     from bson import Binary
-    from app.controllers.branding import MEDIA_DIR
+    from app.http.controllers.branding import MEDIA_DIR
     folder = MEDIA_DIR / "mail"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / name).write_bytes(data)

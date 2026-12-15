@@ -6,8 +6,8 @@ import secrets
 from app.services import accounts
 from app.utils import config
 from app.models import db
-from app.controllers.base import ApiError
-from app.controllers.base import NotFound
+from app.http.controllers.base import ApiError
+from app.http.controllers.base import NotFound
 from app.utils.common import audit, find_or_404, out
 
 

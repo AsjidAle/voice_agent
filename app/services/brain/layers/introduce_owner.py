@@ -252,7 +252,7 @@ class IntroduceOwnerLayer:
         if self.channel != "voice":
             return True
         try:
-            from app.controllers import twilio
+            from app.http.controllers import twilio
             if twilio.ready(self.tenant):       # the website call rings the team itself (app/voice/web_transfer.py)
                 to = handover.dial_number(fw.get("to"), self.region)
                 return bool(to) and not self.state.get("rang_team") and bool(twilio.ring_plan(self.tenant, to))
@@ -334,8 +334,8 @@ class IntroduceOwnerLayer:
         if rules.get("live_chat") or self.state.get("rang_team") or not transfers.allowed(self.tenant):
             return None
         try:
-            from app.controllers.widget import call_enabled
-            from app.controllers import twilio
+            from app.http.controllers.widget import call_enabled
+            from app.http.controllers import twilio
             if not (call_enabled(self.tenant) and twilio.ready(self.tenant)):
                 return None
             to = fw.get("to") if fw.get("decision") == "forward" else None

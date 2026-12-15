@@ -1,7 +1,7 @@
 """API (/api/*) HTTP and WebSocket routes."""
 
-from app.controllers import (accounts, admin, admin_dialer, billing, branding, calendar, call, careers, handover, mail, platform, playground, telephony, twilio, voice, voice_clone, voice_settings, web_transfer, widget)
-from app.controllers.base import ApiRouter
+from app.http.controllers import (accounts, admin, admin_dialer, billing, branding, calendar, call, careers, handover, mail, platform, playground, telephony, twilio, voice, voice_clone, voice_settings, web_transfer, widget)
+from app.http.controllers.base import ApiRouter
 
 router = ApiRouter()
 

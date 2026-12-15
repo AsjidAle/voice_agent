@@ -8,7 +8,7 @@ sees it again, the assistant never uses it, and rebuilding the starter or websit
 """
 from app.models import db
 from app.services import pricing
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.utils.common import out, owned, try_import
 from app.services.knowledge import clean_questions, embed_questions, invalidate
 

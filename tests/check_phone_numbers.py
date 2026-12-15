@@ -5,10 +5,10 @@ from app.models import db
 assert db.db.name == "va_test_phone_pool", db.db.name
 db._client.drop_database("va_test_phone_pool")
 db.ensure_indexes()
-from app.controllers import twilio
+from app.http.controllers import twilio
 from app.services import phone_admin as pa
-from app.controllers.base import ApiError
-from app.controllers import telephony
+from app.http.controllers.base import ApiError
+from app.http.controllers import telephony
 HOOK = "https://x.test/api/twilio/voice"
 twilio.public_url = lambda p, **q: "https://x.test" + p
 connected = []

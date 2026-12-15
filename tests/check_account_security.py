@@ -71,7 +71,7 @@ ob = body(c.get("/api/admin/outbox", headers=auth(key)))["outbox"]
 ok(not any(m.get("_id") == "ob_old" or m.get("id") == "ob_old" for m in ob), "an old account email filed under the business is hidden")
 notify.detach_account_mail()
 ok(db.outbox.find_one({"_id": "ob_old"})["tenant_id"] is None, "start-up detaches old account emails from businesses")
-from app.controllers import mail as mail_api  # noqa: E402
+from app.http.controllers import mail as mail_api  # noqa: E402
 rows = mail_api.system_emails(0, user={"_id": admin["_id"]})["emails"]
 ok(all("reset#" not in (x.get("body") or "") for x in rows) and rows, "the platform's email log never shows a reset link")
 

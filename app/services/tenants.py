@@ -8,7 +8,7 @@ from urllib.parse import urlparse
 from app.services import accounts, questions
 from app.models import db
 
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.utils.security import new_admin_token
 from app.utils.common import out, try_import
 
@@ -266,7 +266,7 @@ def create_tenant(body, client_ip, bootstrap_token, background_tasks=None):
 
     result = signup(body, background_tasks)
     if body.accept_terms and result.get("tenant_id"):
-        from app.controllers.pages import _date
+        from app.http.controllers.pages import _date
 
         db.tenants.update_one(
             {"_id": result["tenant_id"]},

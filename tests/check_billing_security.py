@@ -322,7 +322,7 @@ ok(raises(lambda: plans.clean({"name": "X", "price": {"month": 100, "year": 1000
    and raises(lambda: plans.clean({"name": "X", "price": {"month": 10 ** 12, "year": 0}}), 422)
    and raises(lambda: plans.clean({"name": "X", "price": {"month": nan, "year": 0}}), 422), "plans: no negative, NaN or absurd prices, in any currency")
 from pydantic import ValidationError  # noqa: E402
-from app.controllers.platform import CreditIn  # noqa: E402
+from app.http.controllers.platform import CreditIn  # noqa: E402
 from app.services import organisations  # noqa: E402
 try:
     CreditIn(amount_cents=10 ** 9, reason="x")

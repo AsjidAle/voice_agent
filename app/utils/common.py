@@ -4,7 +4,7 @@ import importlib
 from datetime import datetime
 
 from app.models import db
-from app.controllers.base import NotFound
+from app.http.controllers.base import NotFound
 from app.models import billing_store as store
 
 

@@ -11,7 +11,7 @@ import botocore.auth
 from app.models import db
 from app.utils import object_storage as st
 from app.services import storage_admin as sa
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 db._client.drop_database("va_test_storage")
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)
 AK, SK = "AKIAEXAMPLEKEY123456", "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY"

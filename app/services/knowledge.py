@@ -65,7 +65,7 @@ def latest_coverage(tenant):
 
 
 def run_coverage(tenant):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
     from app.services.brain import coverage
     from app.utils import security
     from app.utils.common import out

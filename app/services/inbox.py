@@ -4,7 +4,7 @@ import re
 
 from app.models import db
 from app.services.voice import recording
-from app.controllers.base import Forbidden
+from app.http.controllers.base import Forbidden
 from app.utils.common import out, owned
 
 log = logging.getLogger(__name__)

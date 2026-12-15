@@ -4,7 +4,7 @@ from typing import Any, Literal
 from fastapi import BackgroundTasks, Body, Depends, Header, Request
 from pydantic import BaseModel, Field as PField
 
-from app.controllers.base import invalid_input
+from app.http.controllers.base import invalid_input
 from app.services import (
     answers,
     business_facts,

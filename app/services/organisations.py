@@ -10,7 +10,7 @@ from urllib.parse import urlparse
 from app.services import accounts
 from app.models import business_categories, db
 from app.utils import config
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers.base import ApiError, NotFound
 from app.services.billing import coupons, credits, entitlements, referrals, service
 from app.models import plans, billing_store as store
 from app.utils.common import audit, find_or_404, out

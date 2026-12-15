@@ -16,7 +16,7 @@ sys.path.insert(0, os.getcwd())
 from fastapi.testclient import TestClient  # noqa: E402
 from app.utils import config
 from app.models import db  # noqa: E402
-from app.controllers.branding import ATTENTION_DEFAULTS, attention_of  # noqa: E402
+from app.http.controllers.branding import ATTENTION_DEFAULTS, attention_of  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
 

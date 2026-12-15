@@ -5,7 +5,7 @@ sys.path.insert(0, os.getcwd())
 from app.models import db
 from app.services import accounts, org_deletion
 from app.services import organisations as orgs, platform_users as pu
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 db._client.drop_database("va_test_delete")
 org_deletion._alert = lambda *a, **k: None        # no emails in the test
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)

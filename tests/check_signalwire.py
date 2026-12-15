@@ -22,11 +22,11 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.utils import config
 from app.models import db
 from app.services import handover  # noqa: E402
-from app.controllers import platform as platform_api, telephony  # noqa: E402
+from app.http.controllers import platform as platform_api, telephony  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services import phone_admin as pa, system_checks  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
-from app.controllers import twilio, web_transfer  # noqa: E402
+from app.http.controllers import twilio, web_transfer  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m) or (None if c else sys.exit(1))  # noqa: E731
 

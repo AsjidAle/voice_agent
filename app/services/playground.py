@@ -2,7 +2,7 @@
 import threading
 import time
 
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.models import db
 from app.models.industry.fields import PROFILE_FIELDS
 from app.services import widget as widget_service
@@ -129,7 +129,7 @@ async def speak_reply(tenant, text):
     if not config.KOKORO_MODEL.exists():
         raise ApiError("Voice isn't installed on this server", 501)
 
-    from app.controllers.voice import Busy, _audio
+    from app.http.controllers.voice import Busy, _audio
 
     try:
         return {"audio_url": await _audio(tenant, text)}

@@ -386,7 +386,7 @@ for text, start in (("is this British Gas", "No, this is Brightside Dental"), ("
 
 # ---- our own business filed as a roofer (as it was in production): still our own receptionist, never a roofer's
 from app.models import business_categories  # noqa: E402
-from app.controllers.widget import quick_replies  # noqa: E402
+from app.http.controllers.widget import quick_replies  # noqa: E402
 
 db.tenants.update_one({"_id": ours["_id"]}, {"$set": {"category": "roofing"}})
 filed = db.tenants.find_one({"_id": ours["_id"]})

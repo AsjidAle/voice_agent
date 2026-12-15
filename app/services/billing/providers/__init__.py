@@ -263,7 +263,7 @@ def status():
 
 def switch_active_provider(active, user):
     """Switch the provider new checkouts use; existing subscriptions stay on theirs."""
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
     if active not in registry():
@@ -282,7 +282,7 @@ def switch_active_provider(active, user):
 
 def retire_provider(provider, is_retired, user):
     """Retire or restore a billing provider."""
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
     if provider not in registry() or provider == "manual":

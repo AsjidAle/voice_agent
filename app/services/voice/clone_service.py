@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from starlette.concurrency import run_in_threadpool
 
-from app.controllers.base import ApiError, invalid_input
+from app.http.controllers.base import ApiError, invalid_input
 from app.models import db
 from app.services.brain.bank import profile_fields
 from app.services.voice import audio_cache, clone, settings as voice_settings_service, stt, tts

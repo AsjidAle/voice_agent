@@ -23,8 +23,8 @@ from app.services import handover  # noqa: E402
 from app.services.brain.respond import new_conversation, respond  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402
-from app.controllers import call as webcall  # noqa: E402
-from app.controllers import twilio, web_transfer  # noqa: E402
+from app.http.controllers import call as webcall  # noqa: E402
+from app.http.controllers import twilio, web_transfer  # noqa: E402
 
 ok = lambda c, m: print(("PASS " if c else "FAIL ") + m)   # noqa: E731
 db._client.drop_database("va_test_web_transfer")
@@ -120,7 +120,7 @@ ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "put you through no
 # switched off for everyone in the platform admin (e.g. while Twilio won't let calls out). Never offers, promises or
 # tries a transfer: asked for a person, it says the team will call back and takes the details ----------
 from app.services import transfers  # noqa: E402
-from app.controllers import platform as platform_api  # noqa: E402
+from app.http.controllers import platform as platform_api  # noqa: E402
 from app.models import plans as plans_mod  # noqa: E402
 
 NO_TRANSFER = ("put you through", "putting you through", "tap", "Call the team", "can't put you through")

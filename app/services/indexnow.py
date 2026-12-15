@@ -33,7 +33,7 @@ def submit(force=False):
     if not host or os.environ.get("INDEXNOW", "1") == "0":
         return None
 
-    from app.controllers.pages import sitemap_entries
+    from app.http.controllers.pages import sitemap_entries
 
     app_url = config.PUBLIC_URL.rstrip("/")
     entries = sitemap_entries()

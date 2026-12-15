@@ -20,8 +20,8 @@ import httpx
 import numpy as np
 from starlette.concurrency import run_in_threadpool
 
-from app.controllers import twilio
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers import twilio
+from app.http.controllers.base import ApiError, NotFound
 from app.models import db
 from app.services.voice import telephony
 from app.utils import config, llm, security

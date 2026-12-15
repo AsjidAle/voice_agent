@@ -726,7 +726,7 @@ def referrals_view(tenant):
 
 async def process_webhook_payload(provider_name, headers, raw_body):
     from fastapi.concurrency import run_in_threadpool
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     if len(raw_body) > 1_000_000:
         raise ApiError("Too large", 413)

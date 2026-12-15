@@ -9,7 +9,7 @@ from urllib.parse import unquote, urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from app.controllers.base import ApiError, invalid_input
+from app.http.controllers.base import ApiError, invalid_input
 from app.models import db
 from app.utils import config, security
 

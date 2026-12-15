@@ -9,7 +9,7 @@ from xml.sax.saxutils import quoteattr
 from fastapi import HTTPException, Request, WebSocket, WebSocketDisconnect
 from starlette.concurrency import run_in_threadpool
 
-from app.controllers import twilio
+from app.http.controllers import twilio
 from app.models import db
 from app.services.voice import phone, telephony
 

@@ -6,7 +6,7 @@ review of that field, and rebuilds the Answer Bank answers that quote it.
 """
 from app.models import db
 from app.services import pricing, questions
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers.base import ApiError, NotFound
 from app.models.industry.fields import AREA_FIELDS, DERIVED_FIELDS, PROFILE_FIELDS, SERVICES, field_text
 from app.utils.common import out
 from app.services.knowledge import refresh_bank

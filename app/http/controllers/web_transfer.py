@@ -1,7 +1,7 @@
 """Website-to-phone transfer webhook and WebSocket routes."""
 from fastapi import Request, WebSocket
 
-from app.controllers import twilio  # noqa: F401 - kept for test monkeypatching
+from app.http.controllers import twilio  # noqa: F401 - kept for test monkeypatching
 from app.services.voice import web_transfer as web_transfer_service
 from app.services.voice.web_transfer import (  # noqa: F401 - re-exported for callers/tests
     ANSWER_S,

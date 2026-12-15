@@ -109,7 +109,7 @@ def system_checks():
     add("backup", "Data", recent, "There's a recent backup",
         f"Latest backup: {latest[:16].replace('T', ' ')} UTC." if latest else "No backup has been made on this server yet.",
         "Platform admin → Backups → Make a backup, then download it and keep it somewhere else.", "warn")
-    from app.controllers import twilio
+    from app.http.controllers import twilio
     in_use = twilio.enabled_providers()
     ready_ = [p for p in in_use if twilio.configured(p)]
     names = {"twilio": "Twilio", "signalwire": "SignalWire"}

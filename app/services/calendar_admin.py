@@ -3,7 +3,7 @@ import re
 from datetime import datetime
 from urllib.parse import urlencode
 
-from app.controllers.base import ApiError, NotFound
+from app.http.controllers.base import ApiError, NotFound
 from app.models import db
 from app.services import booking
 from app.services.brain.bank import profile_fields

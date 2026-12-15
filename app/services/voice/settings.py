@@ -1,7 +1,7 @@
 """Voice & tone settings service: Kokoro voice catalog, cloned voice lookup, updates, and preview."""
 from starlette.concurrency import run_in_threadpool
 
-from app.controllers.base import ApiError
+from app.http.controllers.base import ApiError
 from app.models import db
 from app.models.industry import roofing_guttering as pack
 from app.services.brain.bank import profile_fields

@@ -19,7 +19,7 @@ llm.available = lambda: True
 llm.chat = lambda messages, *a, **k: "unknown"
 llm.chat_json = lambda *a, **k: {}
 
-from app.controllers.base import ApiError  # noqa: E402
+from app.http.controllers.base import ApiError  # noqa: E402
 from app.services.brain import bank  # noqa: E402
 from app.services.brain.respond import new_conversation, respond  # noqa: E402
 from app.services import tenants  # noqa: E402

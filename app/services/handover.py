@@ -257,7 +257,7 @@ def dial_number(raw, region="uk"):
 # ---------- controller workflows ----------
 
 def _owned_handover(ho_id, tenant):
-    from app.controllers.base import NotFound
+    from app.http.controllers.base import NotFound
 
     ho = db.handovers.find_one({"_id": ho_id, "tenant_id": tenant["_id"]})
     if not ho:
@@ -266,14 +266,14 @@ def _owned_handover(ho_id, tenant):
 
 
 def _ensure_open_handover(ho):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     if ho["status"] == "closed":
         raise ApiError("This chat has already been handed back.", 409)
 
 
 def _prepare_owner_takeover(ho_id, tenant, user_id, role):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     ho = _owned_handover(ho_id, tenant)
     _ensure_open_handover(ho)
@@ -291,7 +291,7 @@ def _prepare_owner_takeover(ho_id, tenant, user_id, role):
 
 
 def list_owner_handovers(tenant, status=None):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     if status and status not in ("waiting", "active", "closed"):
         raise ApiError("status must be waiting, active or closed", 422)
@@ -314,7 +314,7 @@ def list_owner_handovers(tenant, status=None):
 
 
 def claim_handover(tenant, ho_id, user_id, role):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     ho = _prepare_owner_takeover(ho_id, tenant, user_id, role)
     done = claim(tenant, ho, user_id)
@@ -324,7 +324,7 @@ def claim_handover(tenant, ho_id, user_id, role):
 
 
 def post_human_message(tenant, ho_id, user_id, role, text):
-    from app.controllers.base import ApiError
+    from app.http.controllers.base import ApiError
 
     ho = _prepare_owner_takeover(ho_id, tenant, user_id, role)
     if not (text or "").strip():
@@ -355,7 +355,7 @@ def owner_messages(tenant, ho_id, after=None):
 
 
 def _visitor_conversation(tenant, conversation_id, visitor_id):
-    from app.controllers.base import NotFound
+    from app.http.controllers.base import NotFound
 
     conv = db.conversations.find_one(
         {"_id": conversation_id, "tenant_id": tenant["_id"], "visitor_id": visitor_id},
@@ -374,7 +374,7 @@ def _latest_handover(conversation_id):
 
 
 def _callback_possible(tenant, ho):
-    from app.controllers import twilio
+    from app.http.controllers import twilio
     from app.services import transfers
 
     return (
@@ -456,8 +456,8 @@ def widget_release(tenant, conversation_id, visitor_id):
 
 
 def widget_callback(tenant, conversation_id, visitor_id):
-    from app.controllers import twilio
-    from app.controllers.base import ApiError
+    from app.http.controllers import twilio
+    from app.http.controllers.base import ApiError
 
     conv = _visitor_conversation(tenant, conversation_id, visitor_id)
     ho = open_for(conversation_id)

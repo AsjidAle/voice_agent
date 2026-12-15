@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app.utils import config, site_snapshot
 from app.models import db, seo_content as sc
 from app.services import demo  # noqa: E402
-from app.controllers.pages import ORDER as LEGAL  # noqa: E402
+from app.http.controllers.pages import ORDER as LEGAL  # noqa: E402
 from app.services.ingest import verify  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.tenants import new_tenant  # noqa: E402

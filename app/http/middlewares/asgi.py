@@ -79,7 +79,7 @@ class _TooLarge(Exception):
 
 
 async def _too_large(send, path=""):
-    from app.controllers.base import enveloped        # the dashboard APIs' error shape (app/api/base.py)
+    from app.http.controllers.base import enveloped        # the dashboard APIs' error shape (app/api/base.py)
     body = b'{"success":false,"message":"Too large"}' if enveloped(path) else b'{"detail":"Too large"}'
     await send({"type": "http.response.start", "status": 413, "headers": [(b"content-type", b"application/json")]})
     await send({"type": "http.response.body", "body": body})
