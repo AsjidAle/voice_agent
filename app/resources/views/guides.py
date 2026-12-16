@@ -181,7 +181,7 @@ def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
     )
     return (
         f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(brand)} up and test it free. '
-        f'Go live with 30% off your first month. Cancel any time.{intro}</p></div>'
+        f'Go live when you\'re ready. Cancel any time.{intro}</p></div>'
         '<a class="btn primary" href="/signup">Get started</a></section>'
     )
 

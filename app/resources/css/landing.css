@@ -1185,7 +1185,7 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .f-fine span::before{content:"";width:14px;height:1px;background:rgba(127,176,255,.5)}
 @media (prefers-reduced-motion:reduce){.rings i{animation:none;opacity:.5}.rings i:nth-child(1){transform:scale(.4)}.rings i:nth-child(2){transform:scale(.65)}.rings i:nth-child(3){transform:scale(.9)}}
 
-/* plan card call to action: name the plan, put the first-month offer in quiet small print */
+/* plan card call to action: name the plan, put the billing cadence note in quiet small print */
 .plan .btn{gap:8px}
 .pnote{margin:10px 0 0;text-align:center;font-size:12.5px;color:var(--mut)}
 .pnote .py{display:none}

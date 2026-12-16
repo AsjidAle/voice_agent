@@ -49,16 +49,6 @@ def await_card(tenant_id, plan_id=plans.TRIAL_PLAN):
         log_event(tenant_id, "billing.awaiting_payment", details={"plan_id": plan_id})
 
 
-def intro_offer(tenant, interval):
-    """The first-month discount, when this business can still have it: monthly, and never paid before."""
-    b = tenant.get("billing") or {}
-    if interval != "month" or b.get("last_payment_at") or b.get("subscription_id") or b.get("intro_used_at"):
-        return None
-    if b.get("status") not in (None, "none", "pending"):
-        return None
-    return dict(plans.INTRO_OFFER)
-
-
 def owner_email(tenant_id):
     m = accounts.memberships.find_one({"tenant_id": tenant_id, "role": "owner"}, sort=[("created_at", 1)])
     u = m and accounts.users.find_one({"_id": m["user_id"]}, {"email": 1})
@@ -178,10 +168,7 @@ def _apply_once(provider_name, ev, t, rec=None):
     if kind == "checkout.completed":
         code = rec.get("coupon_code") if rec else ev.get("coupon_code")
         end = ev.get("current_period_end") or b.get("current_period_end")
-        if code == plans.INTRO_OFFER["code"]:
-            sets["billing.discount"] = coupons.summary(plans.INTRO_OFFER, end)
-            sets["billing.intro_used_at"] = db.now()
-        elif code == "REFERRAL":
+        if code == "REFERRAL":
             d = referrals.pending_discount(tid)
             if d:
                 sets["billing.discount"] = coupons.summary(d, end)
@@ -338,14 +325,14 @@ def checkout(tenant, plan_id, interval, coupon_code=None):
             coupon = coupons.validate(coupon_code, tenant, plan)
         except coupons.CouponError as e:
             raise HTTPException(422, str(e))
-    else:   # a referral discount if they have one, otherwise the first-month offer
-        coupon = referrals.pending_discount(tenant["_id"]) or intro_offer(tenant, interval)
+    else:   # a referral discount if they have one
+        coupon = referrals.pending_discount(tenant["_id"])
     extra = {"_owner_email": owner_email(tenant["_id"])}
     if moving:   # their old provider is retired: no charge on the new one until the period they've paid for ends
         end = b.get("current_period_end")
         if end and _utc(end) > _utc(db.now()) and entitlements.status_of(tenant) in ("active", "trialing"):
             extra["_carry_days"] = max(1, math.ceil((_utc(end) - _utc(db.now())).total_seconds() / 86400))
-        coupon = None if not coupon_code else coupon     # no first-month offer when moving an existing subscriber
+        coupon = None if not coupon_code else coupon     # no automatic discount when moving an existing subscriber
     try:
         res = prov.create_checkout({**tenant, **extra}, plan, interval, coupon)
     except providers.ProviderError as e:
@@ -620,7 +607,6 @@ def owner_view(t):
             "test_mode": prov.name == "manual" and manual_checkout(),
             "trial_days": plans.TRIAL_DAYS, "needs_card": st == "pending",
             "live": entitlements.can_go_live(t),
-            "intro_offer": plans.INTRO_OFFER["description"] if intro_offer(t, "month") else None,
             "pause": current_pause(b), "can_pause": st in ("active", "past_due") and not current_pause(b) and not b.get("cancel_at_period_end"),
             "pause_months": list(PAUSE_MONTHS), "subscribed_at": sub_str,
             "contact": {"sales": config.HELLO_EMAIL, "billing": config.BILLING_EMAIL, "support": config.SUPPORT_EMAIL},

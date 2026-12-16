@@ -208,7 +208,7 @@ ok(deliver(fresh) == "retry" and deliver(old) == "ok", "an unknown subscription'
 
 # discounts can't be typed in at Paddle's checkout
 d1 = paddle.Paddle()._discount_body({"kind": "percent", "value": 20, "code": "SAVE20", "duration": "once"})
-d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 30, "code": "FIRSTMONTH30", "ephemeral": True, "duration": "once"})
+d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 20, "code": "EPHEMERAL20", "ephemeral": True, "duration": "once"})
 ok(d1["enabled_for_checkout"] is False and "code" not in d1 and d2["enabled_for_checkout"] is False and "code" not in d2,
    "Paddle discounts: not enabled for checkout, no code to type (only our server attaches them)")
 

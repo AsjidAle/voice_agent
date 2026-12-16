@@ -116,7 +116,7 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
         cta_html = (
             f'<a class="btn {kind} plink pm" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
             f'<a class="btn {kind} plink py" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote"><span class="pm">30% off your first month.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>'
+            '<p class="pnote"><span class="pm">Billed monthly.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>'
         )
 
     hl_cls = " hl" if plan["highlighted"] else ""
@@ -141,7 +141,7 @@ def _pricing_section(plans, labels, extras_fn, money_fn, hello_email):
     <input type="radio" name="bill" id="bill-m" checked aria-label="Monthly billing"><input type="radio" name="bill" id="bill-y" aria-label="Yearly billing">
     <div class="pricing">
       <div class="shead">
-        <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan. 30% off your first month.</h2></div>
+        <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan.</h2></div>
         <div><p class="sub">No setup fee. Change plan or cancel whenever you like.</p>
           <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div></div>
       </div>
@@ -241,7 +241,7 @@ def _hero_section(brand, talk, initial, sample):
     <h1>Your <span>AI receptionist</span> that answers every call and books the job.</h1>
     <p class="lede">{e(brand)} is an AI phone &amp; website receptionist that picks up while you're on a roof or with a customer, so you never lose a lead. It quotes strictly from your prices, books into Google Calendar and puts emergencies right through to you.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 18)}</a>{talk}</div>
-    <ul class="ticks"><li>{icon_svg('check', 17)}30% off your first month</li><li>{icon_svg('check', 17)}Live in about 10 minutes</li>
+    <ul class="ticks"><li>{icon_svg('check', 17)}Free setup &amp; testing</li><li>{icon_svg('check', 17)}Live in about 10 minutes</li>
       <li>{icon_svg('check', 17)}Cancel any time</li></ul>
   </div>
   <div class="h-art" aria-label="Example conversation">
@@ -587,10 +587,10 @@ def _faq_and_footer_sections(
   <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
   <p class="f-eyebrow">Tonight, a customer will call after you've closed.</p>
   <h2 id="final-h">Be the one who answers.</h2>
-  <p class="f-sub">Set {e(brand)} up and test it free. Put it live with 30% off your first month, and if it isn't earning its keep, cancel.</p>
+  <p class="f-sub">Set {e(brand)} up and test it free. Put it live when you're ready, and if it isn't earning its keep, cancel.</p>
   <div class="f-ctas"><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 18)}</a>
     <a class="btn ghost" href="#" data-open-demo>{icon_svg('chat', 17)} Try the assistant</a></div>
-  <p class="f-fine"><span>30% off your first month</span><span>No setup fee</span><span>Cancel any time</span></p>
+  <p class="f-fine"><span>Free setup &amp; testing</span><span>No setup fee</span><span>Cancel any time</span></p>
 </div></div></section>
 </main>
 

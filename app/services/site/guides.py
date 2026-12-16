@@ -1,7 +1,6 @@
 """SEO guide, industry, comparison, FAQ, about, and blog data preparation service."""
 import re
 
-from app.models import plans as plan_models
 from app.models import seo_content as sc
 from app.resources.css import guides_css
 from app.resources.views import guides as guides_view
@@ -69,14 +68,12 @@ def _price_from():
 
 
 def _body(text, v):
-    """Fill {brand} and dynamic pricing or intro-offer placeholders into article HTML."""
+    """Fill {brand} and dynamic pricing placeholders into article HTML."""
     out = _t(text, v)
     if "{plans_table}" in out:
         out = out.replace("{plans_table}", _plans_table())
     if "{price_from}" in out:
         out = out.replace("{price_from}", _price_from())
-    if "{intro}" in out:
-        out = out.replace("{intro}", str(plan_models.INTRO_OFFER.get("value") or 30))
     return out
 
 

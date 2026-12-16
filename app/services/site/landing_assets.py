@@ -57,7 +57,7 @@ FAQ = [
     (
         "Is there a contract?",
         "No. Set up your assistant and test it on your own business for free. When you're happy, choose a plan to put it live: "
-        "your first month is 30% off. After that you pay monthly or yearly and can cancel any time from your dashboard.",
+        "pay monthly or yearly and cancel any time from your dashboard.",
     ),
 ]
 
