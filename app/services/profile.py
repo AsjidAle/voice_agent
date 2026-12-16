@@ -23,10 +23,7 @@ def coerce(key, value):
         return str(value).strip() or None
     if kind == "book":
         from app.services import pricing
-        try:
-            return pricing.clean(value)
-        except ValueError as e:
-            raise ApiError(str(e), 422)
+        return pricing.clean(value)
     if kind == "bool":
         if isinstance(value, str):
             return {"yes": True, "true": True, "no": False, "false": False}.get(value.strip().lower())
@@ -46,8 +43,6 @@ def coerce(key, value):
             items = kept
         return items or None
     if kind == "map":
-        if not isinstance(value, dict):
-            raise ApiError(f"{key} must be an object", 422)
         items = {str(k): str(v).strip() for k, v in value.items() if v and str(v).strip()}
         return items or None
     return value
@@ -100,10 +95,7 @@ def _save(tenant, updates, settled):
 
 
 def update(tenant, body):
-    """The owner's edits, {key: value}. Unknown fields (and ones the owner can't edit) are refused."""
-    unknown = [k for k in body if k not in PROFILE_FIELDS or k in NOT_OWNER]
-    if unknown:
-        raise ApiError(f"Unknown fields: {', '.join(unknown)}", 422)
+    """The owner's edits, {key: value}."""
     fields = _doc(tenant["_id"]).get("fields") or {}
     updates = {f"fields.{key}": owner_field(coerce(key, value), (fields.get(key) or {}).get("source_url"))
                for key, value in body.items()}

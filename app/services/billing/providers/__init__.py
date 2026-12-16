@@ -266,8 +266,6 @@ def switch_active_provider(active, user):
     from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
-    if active not in registry():
-        raise ApiError("Unknown payment provider", 422)
     if active != "manual" and not get(active).configured():
         raise ApiError("Add this provider's keys on the server first (see the card below).", 409)
 
@@ -285,8 +283,6 @@ def retire_provider(provider, is_retired, user):
     from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
-    if provider not in registry() or provider == "manual":
-        raise ApiError("Unknown payment provider", 422)
     if is_retired and provider == active_name():
         raise ApiError("Switch new sign-ups to another provider first, then retire this one.", 409)
 

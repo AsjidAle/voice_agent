@@ -442,8 +442,6 @@ def pause(tenant, months):
     if st not in ("active", "past_due"):
         raise HTTPException(409, "Only a running paid plan can be paused" if st != "trialing"
                             else "You're on a free trial, so there's nothing to pause. You can cancel at no cost.")
-    if months not in PAUSE_MONTHS:
-        raise HTTPException(422, "Pause for 1, 2 or 3 months")
     if current_pause(b):
         raise HTTPException(409, "Your plan is already set to pause")
     if b.get("cancel_at_period_end"):
@@ -560,15 +558,9 @@ def _period_end(b, interval):
 
 def set_overrides(tenant_id, body, user_id=None):
     _tenant(tenant_id)
-    add = [f for f in body.get("features_add") or [] if f in plans.FEATURE_LABELS]
-    remove = [f for f in body.get("features_remove") or [] if f in plans.FEATURE_LABELS and f not in add]
-    lim = {}
-    for k, v in (body.get("limits") or {}).items():
-        if k not in plans.LIMIT_KEYS:
-            raise HTTPException(422, f"Unknown limit: {k}")
-        if v is not None and (not isinstance(v, int) or isinstance(v, bool) or v < 0):
-            raise HTTPException(422, f"{plans.LIMIT_LABELS[k]}: use a whole number, or null for unlimited")
-        lim[k] = v
+    add = list(body.get("features_add") or [])
+    remove = list(body.get("features_remove") or [])
+    lim = dict(body.get("limits") or {})
     o = {"features_add": add, "features_remove": remove, "limits": lim}
     db.tenants.update_one({"_id": tenant_id}, {"$set": {"billing.overrides": o}})
     entitlements.sync_seats(tenant_id)
@@ -662,8 +654,7 @@ def _fresh_owner_view(tenant):
 
 
 def checkout_for_request(tenant, client_ip, plan_id, interval, coupon=None):
-    cleaned_coupon = (coupon or "").strip() or None
-    return checkout({**tenant, "_client_ip": client_ip}, plan_id, interval, cleaned_coupon)
+    return checkout({**tenant, "_client_ip": client_ip}, plan_id, interval, coupon)
 
 
 def cancel_and_view(tenant, reason=None, details=None):

@@ -89,15 +89,11 @@ def signup(body, background_tasks=None):
     """A new business from the sign-up form, with its owner's login when an email is given (confirmed with an
     emailed code). Checks everything before creating anything. -> what the sign-up page needs next."""
     website, domains = website_and_domains(body.website)
-    if not website and not (body.name or "").strip():
-        raise ApiError("Add your business name, or your website so we can read it for you", 422)
     # name None lets the crawl fill in the real name; the key is shown once and never stored
     tenant, admin_token = new_tenant((body.name or "").strip() or None, website, domains, body.region)
     owner = None
-    if body.email or body.password:   # check before creating anything, so a bad email doesn't leave a half sign-up
-        email = accounts.normal_email(body.email)
-        accounts.check_new_password(body.password or "")
-        if accounts.users.find_one({"email": email}):
+    if body.email:
+        if accounts.users.find_one({"email": body.email}):
             raise ApiError("There's already an account with that email. Log in, then add a business.", 409)
     if body.ref:
         tenant["referred_by_code"] = body.ref.strip().upper()[:40]
@@ -135,17 +131,13 @@ def update_settings(tenant, changes):
     """Name, website, voice, domains... (not region: Platform admin -> the business). A new website clears what was read from the old one and reads the new."""
     if "name" in changes:
         changes["name"] = changes["name"].strip() or tenant.get("name")
-    if "domains" in changes:
-        changes["domains"] = domains_from(changes["domains"])
     if "lead_alerts" in changes:
         a = changes["lead_alerts"]
-        email = (a.get("email") or "").strip()
-        if email and not re.fullmatch(r"[^@\s,;<>]+@[^@\s,;<>]+\.[A-Za-z]{2,}", email):
-            raise ApiError("That doesn't look like an email address. Enter one address, like leads@yourbusiness.com", 422)
-        changes["lead_alerts"] = {"email_on": bool(a.get("email_on", True)), "email": email}
+        changes["lead_alerts"] = {"email_on": bool(a.get("email_on", True)), "email": (a.get("email") or "").strip()}
     new_site = None
     if "website" in changes:
-        website, host = normalise_website(changes["website"])
+        website = changes["website"]
+        host = (urlparse(website).hostname or "").lower().rstrip(".")
         if website != tenant.get("website"):
             new_site = website
             changes["website"] = website
@@ -260,9 +252,6 @@ def create_tenant(body, client_ip, bootstrap_token, background_tasks=None):
     )
     if need_code and not valid_code:
         raise ApiError("Invalid bootstrap token", 401)
-
-    if body.email and not body.accept_terms:
-        raise ApiError("Tick the box to agree to the Terms and Privacy Policy.", 422)
 
     result = signup(body, background_tasks)
     if body.accept_terms and result.get("tenant_id"):

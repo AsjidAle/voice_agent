@@ -237,14 +237,3 @@ def answer(item, tenant):
     text = text if re.search(r"[.!?]$", text) else text + "."
     return text[:1].upper() + text[1:], True
 
-
-def save_from_payload(tenant, body):
-    from app.http.controllers.base import ApiError, invalid_input
-
-    vals = (body or {}).get("values")
-    if not isinstance(vals, dict) or len(vals) > 100:
-        raise ApiError("Send your answers as a list of topics and values", 422)
-
-    with invalid_input():
-        return save_values(tenant, vals)
-

@@ -315,9 +315,6 @@ def update_branding(tenant, body):
             if not path or not path.is_file():
                 raise ApiError("That logo isn't available any more. Please upload it again.", 422)
 
-    if body.attention and body.attention.message_on and not body.attention.message:
-        raise ApiError("Write the message to show above the chat button, or turn the message off.", 422)
-
     launcher = body.launcher if logo else "icon"
     with invalid_input():
         identity.set_assistant_name(tid, body.assistant_name)

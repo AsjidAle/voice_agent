@@ -330,7 +330,12 @@ try:
 except ValidationError:
     huge = True
 ok(huge and CreditIn(amount_cents=-500, reason="correction").amount_cents == -500, "credit: at most 10,000 either way (negative takes it back)")
-ok(raises(lambda: organisations.add_credit("t_referrer", 0, "usd", "x", {"_id": "admin"}), 422), "credit: zero is refused")
+try:
+    CreditIn(amount_cents=0, reason="x")
+    zero = False
+except ValidationError:
+    zero = True
+ok(zero, "credit: zero is refused")
 
 # ---------- 7. emailed codes ----------
 u = accounts.create_user("guesser@example.com", PW)

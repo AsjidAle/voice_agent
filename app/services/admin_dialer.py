@@ -29,7 +29,6 @@ from app.utils.common import audit
 
 SR = 16000
 REC_DIR = config.DATA_DIR / "admin_recordings"
-_E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 _ENDED = ("completed", "busy", "no-answer", "failed", "canceled", "ended")
 _VALID_STAGES = ("lead", "contacted", "demo_sent", "replied", "booked", "won", "lost")
 _INBOX_TOKEN_S = 3600
@@ -170,13 +169,6 @@ class AdminCall:
             "duration_s": self.duration_s or int((saved or {}).get("duration_s") or 0),
         }
         return _serialize(merged)
-
-
-def _clean_e164(raw, label):
-    cleaned = re.sub(r"[\s().-]", "", (raw or "").strip())
-    if not _E164_RE.fullmatch(cleaned):
-        raise ApiError(f"{label}: enter a full E.164 phone number, e.g. +14409043909", 422)
-    return cleaned
 
 
 def _remember(call):
@@ -700,14 +692,10 @@ def start_call(
 
     if not twilio.configured():
         raise ApiError("Connect Twilio or SignalWire first before making calls", 409)
-    if mode not in ("browser", "phone"):
-        raise ApiError("Choose either browser or phone call mode", 422)
 
-    from_e164 = _clean_e164(from_number, "From number")
-    to_e164 = _clean_e164(to_number, "To number")
-    my_e164 = _clean_e164(my_number, "Your phone number") if mode == "phone" else ""
-    if mode == "phone" and my_e164 == to_e164:
-        raise ApiError("Your phone number and destination number cannot be the same", 422)
+    from_e164 = from_number
+    to_e164 = to_number
+    my_e164 = my_number if mode == "phone" else ""
 
     prov = phone_admin.provider_for_number(from_e164, provider)
     cid = db.new_id("ac")

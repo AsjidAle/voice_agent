@@ -89,10 +89,12 @@ ok(conv.get("lead_id") and not mails and db.leads.count_documents({"_id": conv["
 tenants.update_settings(fresh(), {"lead_alerts": {"email_on": True, "email": ""}})
 mails, conv, _r = enquiry()
 ok([m["to"] for m in mails] == ["office@tileford.example"], "switched back on with no address: the profile's email again")
+from pydantic import ValidationError  # noqa: E402
+from app.http.requests.admin import SettingsIn  # noqa: E402
 try:
-    tenants.update_settings(fresh(), {"lead_alerts": {"email_on": True, "email": "not an email"}})
+    SettingsIn(lead_alerts={"email_on": True, "email": "not an email"})
     ok(False, "an address that isn't one is refused")
-except ApiError:
+except ValidationError:
     ok(fresh()["lead_alerts"]["email"] == "", "an address that isn't one is refused, and nothing changes")
 
 db._client.drop_database(os.environ["MONGO_DB"])

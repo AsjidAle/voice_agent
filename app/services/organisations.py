@@ -179,12 +179,10 @@ def impersonate(tenant_id, user_id, admin, hours):
 
 def create(body, admin):
     """A new business with its owner. A blank website means no crawl (set it later in the dashboard)."""
-    email = accounts.normal_email(body.owner_email)
+    email = body.owner_email
     website, domains = website_and_domains(body.website)
     # the sk_ key isn't shown: the owner logs in with email
     tenant, _key = new_tenant(body.name.strip(), website, domains, body.region, created_by=admin["_id"])
-    if body.access == "set":     # check the password before anything is created
-        accounts.check_new_password(body.password or "")
     db.tenants.insert_one(tenant)
     try:
         u, owner = new_person(email, body.owner_name, body, tenant)
@@ -270,7 +268,7 @@ def _keep_an_owner(tenant_id, m):
 
 def add_member(tenant_id, body, admin):
     tenant = get(tenant_id)
-    email = accounts.normal_email(body.email)
+    email = body.email
     if body.access == "set" and not accounts.users.find_one({"email": email}):
         accounts.check_new_password(body.password or "")
     u, person = new_person(email, body.name, body, tenant)
@@ -316,8 +314,6 @@ def set_plan(tenant_id, body, admin):
         p = plans.create({"features": plans.FEATURES, "limits": {}, **body.custom}, tenant_id=tenant_id)
         plan_id = p["_id"]
         audit(admin, "plan.create_custom", plan_id, {"tenant_id": tenant_id, "price": p["price"]})
-    if not plan_id:
-        raise ApiError("Choose a plan", 422)
     pe = coupons.parse_date(body.current_period_end) if body.current_period_end else None
     service.set_plan(tenant_id, plan_id, body.status, body.interval, pe, body.trial_days, admin["_id"])
     return _changed(admin, "org.plan", tenant_id, {"plan_id": plan_id, "status": body.status, "interval": body.interval})
@@ -349,27 +345,12 @@ def set_widget_footer(tenant_id, mode, text, url, admin):
     """The line under this business's chat widget (an upsell): "Powered by Reyoz", their own text and link, or nothing.
     Platform admin only: businesses can't change it from their dashboard."""
     get(tenant_id)
-    text, url = " ".join(text.split())[:80], url.strip()
-    if len(url) > 300:
-        raise ApiError("That link is too long (300 characters at most)", 422)
-    if mode == "custom":
-        if not text:
-            raise ApiError("Enter the text to show under the chat", 422)
-        if url and not re.match(r"^https?://", url, re.I):
-            if re.match(r"^[a-z][a-z0-9+.-]*:", url, re.I) and not re.match(r"^[^:/]+:\d", url):
-                raise ApiError("Use a web address starting with https://", 422)   # javascript:, mailto: ...
-            url = "https://" + url
-        host = (urlparse(url).hostname or "") if url else ""
-        if url and (not re.match(r"^https?://[^\s<>\"']+$", url, re.I) or "." not in host):
-            raise ApiError("That link doesn't look like a web address", 422)
     f = {"mode": mode, "text": text if mode == "custom" else "", "url": url if mode == "custom" else ""}
     db.tenants.update_one({"_id": tenant_id}, {"$set": {"widget_footer": f}})
     return _changed(admin, "org.widget_footer", tenant_id, f)
 
 
 def add_credit(tenant_id, amount_cents, currency, reason, admin):
-    if not amount_cents:
-        raise ApiError("Enter an amount: more than 0 to give credit, less than 0 to take it back", 422)
     t = get(tenant_id)
     cur = currency or entitlements.plan_of(t).get("currency") or "gbp"
     credits.add(tenant_id, amount_cents, cur, reason)

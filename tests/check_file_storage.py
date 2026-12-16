@@ -98,9 +98,11 @@ ok(v["active"] == "r2" and v["providers"]["s3"]["complete"], "switch to R2: work
 ok({"media.reyoz.com", "reyoz-media.s3.eu-west-2.amazonaws.com"} <= st.public_hosts(), "both stores' addresses still allowed (old emails keep their images)")
 v = sa.save("disk", {}, {}, admin)
 ok(v["active"] == "disk" and v["providers"]["r2"]["complete"], "back to this server: details kept")
+from pydantic import ValidationError
+from app.http.requests.platform import StorageIn
 for bad, label in (({**S3, "region": "EU West"}, "region"), ({**S3, "public_url": "http://x.com"}, "http public address"), ({**S3, "bucket": "A_B"}, "bucket")):
-    try: sa.save("disk", {}, bad, admin); ok(False, label)
-    except ApiError as e: ok(e.status_code == 422, f"invalid {label} refused: {e.detail}")
+    try: StorageIn(active="disk", s3=bad); ok(False, label)
+    except ValidationError as e: ok(True, f"invalid {label} refused: {e.errors()[0]['msg']}")
 r = sa.test("s3")
 ok(r["ok"], "Test the saved details: " + r["message"])
 # .env fallback (no saved settings)

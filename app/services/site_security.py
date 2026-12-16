@@ -1,9 +1,8 @@
 """Where the assistant may run (domains), its abuse limits, and the keys: what the Security screen shows and changes."""
 from app.utils import config, security
 from app.models import db
-from app.http.controllers.base import ApiError
 from app.utils.common import out
-from app.services.tenants import domains_from, new_public_key
+from app.services.tenants import new_public_key
 
 
 def view(tenant):
@@ -25,9 +24,7 @@ def update(tenant, changes):
         changes.pop("allow_localhost", None)
     update = {f"security.{k}": v for k, v in changes.items() if k != "domains"}
     if "domains" in changes:
-        update["domains"] = domains_from(changes["domains"])
-        if not update["domains"]:
-            raise ApiError("Keep at least one website, or the chat won't load anywhere", 422)
+        update["domains"] = changes["domains"]
     if update:
         db.tenants.update_one({"_id": tenant["_id"]}, {"$set": update})
     return view(db.tenants.find_one({"_id": tenant["_id"]}))

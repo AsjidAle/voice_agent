@@ -144,8 +144,6 @@ def save_account(account_sid, auth_token, admin):
         twilio.forget_creds()
         audit(admin, "twilio.remove", "twilio")
         return view()
-    if not re.fullmatch(r"AC[0-9a-fA-F]{32}", sid):
-        raise ApiError("The Account SID starts with AC and is 34 characters long", 422)
     doc = db.platform_settings.find_one({"_id": "twilio"}) or {}
     token = auth_token.strip() or (twilio._unseal(doc.get("auth_token_sealed")) if doc.get("account_sid") == sid else None)
     if not token:
@@ -163,17 +161,12 @@ def save_account(account_sid, auth_token, admin):
 
 def save_signalwire(space_url, project_id, api_token, signing_key, admin):
     """Save the SignalWire account (checked via LaML API first). Secrets are stored encrypted and never sent back."""
-    raw_space, pid = (space_url or "").strip(), (project_id or "").strip()
-    if not raw_space and not pid:
+    space, pid = (space_url or "").strip(), (project_id or "").strip()
+    if not space and not pid:
         db.platform_settings.delete_one({"_id": "signalwire"})
         twilio.forget_creds()
         audit(admin, "signalwire.remove", "signalwire")
         return view()
-    space = twilio.normalize_space_url(raw_space)
-    if not space:
-        raise ApiError("Enter a valid SignalWire Space URL, e.g. your-space.signalwire.com", 422)
-    if not twilio.valid_project_id(pid):
-        raise ApiError("Enter a valid SignalWire Project ID (UUID)", 422)
     doc = db.platform_settings.find_one({"_id": "signalwire"}) or {}
     same = doc.get("project_id") == pid
     token = (api_token or "").strip() or (twilio._unseal(doc.get("api_token_sealed")) if same else None)
@@ -205,10 +198,6 @@ def set_providers(enabled, default, admin):
     """Use Twilio, SignalWire or both at once; `default` is where new numbers come from and what the admin's calls use.
     A provider can't be turned off while businesses still have its numbers: their calls would stop."""
     on = [p for p in twilio.PROVIDERS if p in (enabled or [])]
-    if not on:
-        raise ApiError("Choose at least one provider", 422)
-    if default not in on:
-        raise ApiError("The default provider has to be one you use", 422)
     for p in on:
         if not twilio.configured(p):
             raise ApiError(f"Connect {PROVIDER_NAMES[p]} first before using it.", 409)
@@ -235,8 +224,6 @@ def switch_provider(provider, admin):
     """Use only this provider ('twilio' | 'signalwire'), as before both could be used at once. Saved credentials for
     both are kept."""
     p = (provider or "").strip().lower()
-    if p not in twilio.PROVIDERS:
-        raise ApiError("Unknown telephony provider", 422)
     if not twilio.configured(p):
         raise ApiError(f"Connect {PROVIDER_NAMES[p]} first before switching to it.", 409)
     return set_providers([p], p, admin)
@@ -269,8 +256,6 @@ def assign_number(number, tenant_id, admin, keep=False, provider=None):
     calls may get it), or keep it for the platform's own use (keep: never given to a business, never repointed).
     provider: the account the number is in (blank: looked up in every provider in use)."""
     number = number.strip()
-    if not re.fullmatch(r"\+[1-9]\d{7,14}", number):
-        raise ApiError("Not a phone number", 422)
     on = [p for p in twilio.enabled_providers() if twilio.configured(p)]
     match, prov = None, None
     for p in ([provider] if provider in on else on):
@@ -415,12 +400,6 @@ def check_forwarding_loop(tenant, flow, phone_number):
 def _clean_flow_payload(tenant, flow_data, phone_number):
     region = tenant.get("region") or "uk"
 
-    if flow_data["ring_mode"] not in ("in_turn", "all_at_once"):
-        raise ApiError("Choose to ring your team one at a time or all together", 422)
-
-    if flow_data["fallback"] not in ("ai_callback", "voicemail"):
-        raise ApiError("Choose what happens when nobody answers", 422)
-
     ring_numbers = []
     for raw_number in flow_data["ring_numbers"]:
         cleaned = _clean_tenant_number(raw_number, region, "Team number")
@@ -429,12 +408,6 @@ def _clean_flow_payload(tenant, flow_data, phone_number):
     flow_data["ring_numbers"] = ring_numbers
 
     flow_data["business_number"] = _clean_tenant_number(flow_data["business_number"], region, "Your main number")
-    if flow_data["missed_calls"] and not flow_data["business_number"]:
-        raise ApiError("Add the main number your customers call, so we know which calls are missed calls", 422)
-
-    flow_data["callback_promise"] = re.sub(r"\s+", " ", flow_data["callback_promise"]).strip().rstrip(".")
-    flow_data["missed_greeting"] = re.sub(r"\s+", " ", flow_data["missed_greeting"]).strip()
-
     check_forwarding_loop(tenant, flow_data, phone_number)
     return flow_data
 
