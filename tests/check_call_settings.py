@@ -52,6 +52,11 @@ ok(tts.audio_key("af_heart", "We fix roofs.") == plain and tts.audio_key("af_hea
 ok(tts.audio_key("af_heart", "We're a SaaS company.") == before == tts.audio_key("af_heart", "We're a sass company."),
    "same sounds, same recording (and a changed pronunciation is recorded again)")
 ok("Call ray-oz" in twilio.say("Call Reyoz", {"region": "us"}), "what Twilio says on phone calls uses the list too")
+ok(say("Great, I've booked you in for Mon Dec 14 at 12am.") == "Great, I've booked you in for Monday December 14 at 12am."
+   and say("Mon 14 Dec at 12am") == "Monday 14 December at 12am"
+   and say("Our office hours are Mon-Fri 8am-5pm, Sat 9am-12pm.") == "Our office hours are Monday to Friday 8am to 5pm, Saturday 9am to 12pm."
+   and say("I sat 2 rows back in the sun 3 hours ago") == "I sat 2 rows back in the sun 3 hours ago",
+   "abbreviated dates, weekdays and time ranges expand when spoken without altering normal words")
 ok(store["doc"]["silence_checks"] == 2 and store["doc"]["updated_by"] == "admin@x", "the other settings keep their defaults")
 
 s = cs.save_settings({"silence_first_s": 1, "silence_between_s": 999, "silence_checks": 9, "silence_prompts": ["  ", ""],
