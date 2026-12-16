@@ -113,7 +113,7 @@ def http(method, url, auth_header=None, json=None, form=None, params=None, heade
         return {}
 
 
-def key_env(name, key, live_api, sandbox_api, path, rejected=(401,)):
+def key_env(name, key, live_api, sandbox_api, path, rejected=(401,), headers=None):
     """Detect whether an unprefixed API key belongs to live or sandbox, cached by SHA-256 hash."""
     key = (key or "").strip()
     if not key:
@@ -121,7 +121,7 @@ def key_env(name, key, live_api, sandbox_api, path, rejected=(401,)):
     ck = (name, hashlib.sha256(key.encode()).hexdigest())
     if ck in _key_envs:
         return _key_envs[ck]
-    hdrs = {"Authorization": f"Bearer {key}"}
+    hdrs = {**(headers or {}), "Authorization": f"Bearer {key}"}
     try:
         r = httpx.get(live_api + path, headers=hdrs, timeout=5)
     except httpx.HTTPError:

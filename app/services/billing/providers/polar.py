@@ -65,7 +65,8 @@ class Polar(Provider):
 
     @property
     def env(self):
-        return key_env("polar", config.POLAR_ACCESS_TOKEN, LIVE_API, SANDBOX_API, "/v1/products/?limit=1")
+        return key_env("polar", config.POLAR_ACCESS_TOKEN, LIVE_API, SANDBOX_API, "/v1/products/?limit=1",
+                       headers={"Polar-Version": API_VERSION})
 
     @property
     def live(self):

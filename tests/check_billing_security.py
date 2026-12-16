@@ -411,12 +411,13 @@ class _R:
         self.status_code = code
 
 
-asked, real_get = [], prov_mod.httpx.get
+asked, asked_headers, real_get = [], [], prov_mod.httpx.get
 
 
 def fake_get(answers):
     def get(url, headers=None, timeout=None):
         asked.append(url)
+        asked_headers.append(dict(headers or {}))
         for host, code in answers.items():
             if url.startswith(host):
                 return _R(code)
@@ -429,6 +430,8 @@ try:
     config.POLAR_ACCESS_TOKEN = "polar_oat_sandbox_one"
     p1 = polar.Polar()
     ok(p1.env == "sandbox" and p1.api == "https://sandbox-api.polar.sh" and p1.store_key == "polar", "Polar: a sandbox token is sent to the sandbox")
+    ok(asked_headers and all(h.get("Polar-Version") == polar.API_VERSION for h in asked_headers),
+       "Polar: key environment probe pins Polar-Version")
     n = len(asked)
     ok(p1.env == "sandbox" and len(asked) == n, "Polar: asked once, then remembered")
     prov_mod.httpx.get = fake_get({"https://api.polar.sh": 403})
