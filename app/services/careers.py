@@ -148,7 +148,7 @@ ROLES = {
         "question": "Tell us about the telephony or voice work you're proudest of: what it did and the hardest problem you solved.",
     },
     "full-stack-engineer": {
-        "title": "Full Stack Engineer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "title": "Full Stack Engineer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False, "filled": True,
         "posted": date(2026, 12, 11),
         "summary": "Build features end to end, from the database to the dashboard: leads, bookings, billing and the tools business owners rely on.",
         "about": "Reyoz turns phone calls and website chats into leads and bookings for business owners. You build features across "
@@ -192,7 +192,7 @@ ROLES = {
         "question": "Show us something you built on the front end (a link if you can): what was hard about it, and what would you change?",
     },
     "devops-engineer": {
-        "title": "DevOps Engineer (AWS, GCP, Azure)", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "title": "DevOps Engineer (AWS, GCP, Azure)", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False, "filled": True,
         "posted": date(2026, 12, 11),
         "summary": "Keep Reyoz fast, secure and always on: deploys, monitoring, backups and the cloud setup behind a product that answers calls day and night.",
         "about": "Our AI receptionist answers real calls at any hour, so downtime means a business misses a customer. You own how "
