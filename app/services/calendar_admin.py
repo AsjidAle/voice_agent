@@ -1,5 +1,4 @@
 """Calendar, time-off, bookings, Google Calendar connections, and office-hours admin service."""
-import re
 from datetime import datetime
 from urllib.parse import urlencode
 
@@ -11,10 +10,6 @@ from app.services.brain.forwarding import format_hours, parse_hours, tenant_tz
 from app.services.knowledge import refresh_bank
 from app.services.profile import owner_field
 from app.utils import google_calendar as gc
-
-_HM_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$|^24:00$")
-MAX_RANGES = 6
-DAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 
 
 def _today(tenant):
@@ -32,27 +27,8 @@ def _active_time_off(tenant):
     return sorted(kept, key=lambda t: (t["date"], t.get("start") or ""))
 
 
-def clean_weekly(weekly):
-    """Validate HH:MM ranges per weekday, sort them, and reject overlaps."""
-    cleaned = {}
-    for day_idx in range(7):
-        day_key = str(day_idx)
-        day_name = DAY_NAMES[day_idx]
-        ranges = sorted(weekly.get(day_key) or [])
-
-        if len(ranges) > MAX_RANGES:
-            raise ApiError(f"Up to {MAX_RANGES} time ranges per day", 422)
-
-        for start, end in ranges:
-            if not (_HM_RE.match(start) and _HM_RE.match(end)) or booking.hm(start) >= booking.hm(end):
-                raise ApiError(f"{day_name}: each range must end after it starts", 422)
-
-        for (_, prev_end), (next_start, _) in zip(ranges, ranges[1:]):
-            if booking.hm(next_start) < booking.hm(prev_end):
-                raise ApiError(f"{day_name}: two time ranges overlap", 422)
-
-        cleaned[day_key] = [[start, end] for start, end in ranges]
-    return cleaned
+def _weekly_lists(weekly):
+    return {str(i): [[start, end] for start, end in (weekly.get(str(i)) or [])] for i in range(7)}
 
 
 def calendar_view(tenant):
@@ -74,29 +50,17 @@ def calendar_view(tenant):
     }
 
 
-def _clean_busy_ics_url(raw_url):
-    url = raw_url.strip()
-    if url.startswith("webcal://"):
-        url = "https://" + url[len("webcal://"):]
-    if url and not url.startswith(("https://", "http://")):
-        raise ApiError("Paste the full calendar address, starting with https://", 422)
-    return url or None
-
-
 def update_calendar(tenant, changes):
     if changes.pop("use_office_hours", False):
         changes["weekly"] = None
     elif "weekly" in changes:
-        changes["weekly"] = clean_weekly(changes["weekly"])
+        changes["weekly"] = _weekly_lists(changes["weekly"])
 
     if "hours" in changes:
-        cleaned_hours = changes["hours"].strip() or None
-        if cleaned_hours and not parse_hours(cleaned_hours):
-            raise ApiError("Couldn't read those hours. Try a format like: Mon-Fri 8am-5pm, Sat 9am-12pm", 422)
-        changes["hours"] = cleaned_hours
+        changes["hours"] = (changes["hours"] or "").strip() or None
 
     if "busy_ics_url" in changes:
-        changes["busy_ics_url"] = _clean_busy_ics_url(changes["busy_ics_url"])
+        changes["busy_ics_url"] = (changes["busy_ics_url"] or "").strip() or None
 
     if changes:
         db.tenants.update_one(
@@ -110,10 +74,6 @@ def update_calendar(tenant, changes):
 def add_time_off(tenant, start_date, end_date, all_day, start_time, end_time, note):
     """Block a day, date range, or hours on those days."""
     effective_end = end_date or start_date
-    if effective_end < start_date:
-        raise ApiError("The last day can't be before the first day", 422)
-    if (effective_end - start_date).days > 366:
-        raise ApiError("Time off can be up to a year at a time", 422)
     if effective_end < _today(tenant):
         raise ApiError("That date has already passed", 422)
 
@@ -123,22 +83,9 @@ def add_time_off(tenant, start_date, end_date, all_day, start_time, end_time, no
         "end_date": effective_end.isoformat() if effective_end != start_date else None,
         "all_day": all_day,
         "note": (note or "").strip(),
-        "start": None,
-        "end": None,
+        "start": None if all_day else start_time,
+        "end": None if all_day else end_time,
     }
-
-    if not all_day:
-        valid_times = bool(
-            start_time
-            and end_time
-            and _HM_RE.match(start_time)
-            and _HM_RE.match(end_time)
-            and booking.hm(start_time) < booking.hm(end_time)
-        )
-        if not valid_times:
-            raise ApiError("Choose a start and end time, with the end after the start", 422)
-        entry["start"] = start_time
-        entry["end"] = end_time
 
     kept = _active_time_off(tenant)
     if len(kept) >= 200:
@@ -334,7 +281,7 @@ def hours_view(tenant):
 
 
 def update_hours(tenant, weekly, use_for_bookings=True):
-    cleaned = clean_weekly(weekly)
+    cleaned = _weekly_lists(weekly)
     text = format_hours(booking.weekly_minutes(cleaned))
 
     db.profiles.update_one(

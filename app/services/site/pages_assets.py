@@ -33,8 +33,6 @@ responsible for who they invite and what they allow them to do.</li>
 <ul>
 <li><strong>Before you pay.</strong> You can set up your assistant and test it in your dashboard without paying. It answers on
 your own website, and by phone, once you choose a paid plan.</li>
-<li><strong>First-month discount.</strong> Your first monthly payment is 30% off, once per business. It doesn't apply to yearly
-plans, and it isn't combined with other discount or referral codes (the code you use replaces it).</li>
 <li><strong>Plans.</strong> Each plan includes the features and monthly limits shown on the Plan &amp; billing page at the
 time you subscribe. Enterprise plans are agreed in writing.</li>
 <li><strong>Billing.</strong> Paid plans are billed in advance, monthly or yearly, and renew automatically until cancelled.
@@ -45,7 +43,7 @@ and its buyer terms also apply to the purchase.</li>
 charged pro rata. We may change prices for future billing periods with at least 30 days' notice by email.</li>
 <li><strong>Late payment.</strong> If a payment fails we'll tell you and try again. Your plan stays active for a short grace
 period; if payment still fails we may move the account to the free fallback.</li>
-<li><strong>Discounts and referrals.</strong> Coupon codes and referral rewards have the terms shown when they're offered,
+<li><strong>Coupon codes and referrals.</strong> Coupon codes and referral rewards have the terms shown when they're offered,
 can't be exchanged for cash and may be withdrawn if they're misused.</li>
 </ul>
 <p>Cancelling is covered in our <a href="/legal/cancellation-refunds">Cancellation Policy</a>, and refunds, including our 14-day money-back guarantee, in our <a href="/legal/refunds">Refund Policy</a>.</p>
@@ -302,8 +300,8 @@ own retention rules. When an account closes we release its phone number and dele
     },
     "cancellation-refunds": {
         "title": "Cancellation Policy",
-        "description": "Cancel or pause your {brand} plan any time from the dashboard: when your card is first charged, the "
-                       "first-month discount, and what happens when you cancel.",
+        "description": "Cancel or pause your {brand} plan any time from the dashboard: when your card is first charged, "
+                       "and what happens when you cancel.",
         "body": """
 <p class="lead">No contracts and no cancellation fees. You can cancel whenever you like from your dashboard.</p>
 
@@ -311,7 +309,6 @@ own retention rules. When an account closes we release its phone number and dele
 <ul>
 <li>Setting up and testing your assistant in the dashboard is free. Nothing is charged until you choose a plan.</li>
 <li>When you choose a plan, your card is charged for the first month or year straight away, and your assistant goes live.</li>
-<li>Your first monthly payment is 30% off (once per business, not on yearly plans, and not combined with other codes).</li>
 <li>Businesses that started a free trial before we stopped offering them keep it until it ends.</li>
 </ul>
 
@@ -355,7 +352,7 @@ payment and we'll refund it in full, no questions asked.</p>
 <ul>
 <li>You can ask for a <strong>full refund within 14 days of any payment</strong>: your first payment, a monthly or yearly renewal,
 or the extra charge when you move up to a higher plan.</li>
-<li>It applies to monthly and yearly plans alike, including the discounted first month.</li>
+<li>It applies to monthly and yearly plans alike.</li>
 <li>You don't need to give a reason, and there's no fee.</li>
 <li>The 14 days are counted from the date on your receipt.</li>
 </ul>
@@ -444,70 +441,6 @@ contact the emergency services when there's danger to life.</p>
 ORDER = ["terms", "privacy", "cookies", "data-deletion", "cancellation-refunds", "refunds", "acceptable-use"]
 
 
-CSS = """
-:root{--bg:#060b1d;--ink:#eef2fb;--ink2:#b9c3dc;--mut:#8792b0;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);--accent:#7fb0ff;--glow:rgba(59,130,246,.45);color-scheme:dark}
-*{box-sizing:border-box}html{background:var(--bg)}
-body{margin:0;font:16px/1.7 system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);-webkit-font-smoothing:antialiased}
-a{color:var(--accent)}a:hover{text-decoration-thickness:2px}
-.wrap{padding:0 clamp(16px,3.5vw,72px)}
-/* header: same as the landing page */
-.top{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);-webkit-backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
-.top .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:21px;color:#fff;text-decoration:none;letter-spacing:-.02em}
-.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px -6px var(--glow)}.logo svg{width:100%;height:100%;display:block}
-.links{display:flex;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
-.cta{display:flex;gap:10px}
-.btn{display:inline-flex;align-items:center;gap:8px;font-weight:650;font-size:13.5px;padding:8px 18px;border-radius:999px;text-decoration:none;border:1px solid transparent;white-space:nowrap}
-.btn.primary{background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;box-shadow:0 10px 30px -10px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}
-.btn.ghost{background:rgba(255,255,255,.03);color:#fff;border-color:var(--line2)}
-/* page head */
-.phead{padding:clamp(48px,6vw,80px) 0 clamp(28px,3vw,40px);border-bottom:1px solid var(--line);
- background:radial-gradient(700px 300px at 85% 0,rgba(59,130,246,.14),rgba(59,130,246,0) 70%)}
-.crumbs{font-size:13.5px;color:var(--mut);margin-bottom:16px}.crumbs a{color:var(--mut);text-decoration:none}.crumbs a:hover{color:#fff}
-.kicker{font-size:14px;font-weight:500;color:#7fb0ff;margin:0 0 12px}
-h1{font-size:clamp(34px,4vw,56px);line-height:1.06;letter-spacing:-.035em;font-weight:650;margin:0 0 14px;color:#fff}
-.updated{color:var(--mut);font-size:14.5px;margin:0}
-/* body: sticky contents + document */
-.grid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:clamp(28px,4vw,64px);padding-top:clamp(36px,4vw,56px);padding-bottom:clamp(64px,7vw,104px)}
-aside h2{font-size:12px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:var(--mut);margin:0 0 12px}
-aside .side{position:sticky;top:96px}
-aside ul{list-style:none;margin:0;padding:0;border-left:1px solid var(--line)}
-aside li a{display:block;padding:8px 14px;margin-left:-1px;border-left:2px solid transparent;color:var(--ink2);text-decoration:none;font-size:14.5px}
-aside li a:hover{color:#fff}
-aside li a[aria-current=page]{border-left-color:#3b82f6;color:#fff;font-weight:600}
-aside .help{margin-top:28px;padding:18px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.02);font-size:14px;color:var(--ink2)}
-aside .help b{display:block;color:#fff;margin-bottom:4px}
-article{min-width:0;padding:clamp(24px,3vw,48px);border-radius:20px;border:1px solid var(--line);background:linear-gradient(180deg,rgba(255,255,255,.03),rgba(255,255,255,.01));color:var(--ink2)}
-article>*{max-width:820px}
-.lead{font-size:18px;color:var(--ink)}
-article h2{font-size:22px;font-weight:600;letter-spacing:-.01em;color:#fff;margin:40px 0 12px;scroll-margin-top:96px}
-article h2:first-child{margin-top:0}
-article h3{font-size:17px;color:#fff;margin:24px 0 8px}
-article strong,article b{color:var(--ink)}
-ul,ol{padding-left:22px}li{margin:6px 0}
-table{width:100%;max-width:none;border-collapse:collapse;font-size:14.5px;margin:14px 0}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-th{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);font-weight:600}
-.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:24px;max-width:none}
-.cards a{display:flex;flex-direction:column;padding:24px;border:1px solid var(--line);border-radius:16px;text-decoration:none;color:var(--ink2);
- background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.008));transition:border-color .2s,background .2s}
-.cards a:hover{border-color:rgba(255,255,255,.18);background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.012))}
-.cards b{display:block;color:#fff;font-size:17px;font-weight:600;margin-bottom:6px}.cards span{font-size:14.5px;line-height:1.55}
-.cards a::after{content:"Read →";margin-top:16px;font-size:13.5px;font-weight:600;color:#7fb0ff}
-/* footer: same as the landing page */
-footer{border-top:1px solid var(--line);color:var(--mut);font-size:13.5px}
-footer .row{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-top:26px;padding-bottom:16px}
-footer .left{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
-footer nav{display:flex;gap:30px;flex-wrap:wrap}footer a{color:var(--ink2);text-decoration:none}footer a:hover{color:#fff}
-footer .legal{display:flex;gap:22px;flex-wrap:wrap;padding-bottom:26px;font-size:12.5px}footer .legal a{color:var(--mut)}
-:focus-visible{outline:3px solid #7fb0ff;outline-offset:2px}
-@media (max-width:960px){.links{display:none}.grid{grid-template-columns:1fr}aside .side{position:static}
- aside ul{display:flex;flex-wrap:wrap;gap:6px;border:0}aside li a{border:1px solid var(--line);border-radius:999px;padding:6px 12px;margin:0}
- aside li a[aria-current=page]{border-color:#3b82f6;background:rgba(59,130,246,.12)}aside .help{display:none}}
-@media (max-width:620px){.cta .ghost{display:none}article{padding:22px 18px;border-radius:16px}}
-"""
-
-
 LEGAL_ALIASES = {
     "terms": "terms",
     "privacy": "privacy",
@@ -521,7 +454,7 @@ LEGAL_ALIASES = {
 APP_PAGES = {   # path -> (title, description, indexable)
     "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", False),
     "/signup": ("Get started", "Create your {brand} account and set up an AI receptionist for your business. "
-                "Test it free, then go live with 30% off your first month.", True),
+                "Test it free, then choose a plan to go live.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
     "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),
 }

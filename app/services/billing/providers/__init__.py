@@ -113,7 +113,7 @@ def http(method, url, auth_header=None, json=None, form=None, params=None, heade
         return {}
 
 
-def key_env(name, key, live_api, sandbox_api, path, rejected=(401,)):
+def key_env(name, key, live_api, sandbox_api, path, rejected=(401,), headers=None):
     """Detect whether an unprefixed API key belongs to live or sandbox, cached by SHA-256 hash."""
     key = (key or "").strip()
     if not key:
@@ -121,7 +121,7 @@ def key_env(name, key, live_api, sandbox_api, path, rejected=(401,)):
     ck = (name, hashlib.sha256(key.encode()).hexdigest())
     if ck in _key_envs:
         return _key_envs[ck]
-    hdrs = {"Authorization": f"Bearer {key}"}
+    hdrs = {**(headers or {}), "Authorization": f"Bearer {key}"}
     try:
         r = httpx.get(live_api + path, headers=hdrs, timeout=5)
     except httpx.HTTPError:
@@ -266,8 +266,6 @@ def switch_active_provider(active, user):
     from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
-    if active not in registry():
-        raise ApiError("Unknown payment provider", 422)
     if active != "manual" and not get(active).configured():
         raise ApiError("Add this provider's keys on the server first (see the card below).", 409)
 
@@ -285,8 +283,6 @@ def retire_provider(provider, is_retired, user):
     from app.http.controllers.base import ApiError
     from app.utils.common import audit
 
-    if provider not in registry() or provider == "manual":
-        raise ApiError("Unknown payment provider", 422)
     if is_retired and provider == active_name():
         raise ApiError("Switch new sign-ups to another provider first, then retire this one.", 409)
 

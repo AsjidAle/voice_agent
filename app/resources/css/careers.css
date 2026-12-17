@@ -1,21 +1,4 @@
-"""Static copy, icons, and stylesheet for public careers pages."""
-_P = {   # small line icons (24x24, stroke)
-    "bolt": "M13 2 4 14h7l-1 8 9-12h-7z",
-    "heart": "M12 20s-7-4.4-9-9a5 5 0 0 1 9-3 5 5 0 0 1 9 3c-2 4.6-9 9-9 9z",
-    "home": "M3 10.5 12 3l9 7.5M5 9v11h5v-6h4v6h5V9",
-    "clock": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3 2",
-    "info": "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 11v5M12 8h.01",
-    "list": "M9 6h12M9 12h12M9 18h12M4 6h.01M4 12h.01M4 18h.01",
-    "check": "M9 12l2 2 4-4M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18",
-    "star": "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
-    "steps": "M4 19h4v-4h4v-4h4V7h4",
-    "upload": "M12 16V4M7 9l5-5 5 5M4 20h16",
-    "arrow": "M5 12h14M13 6l6 6-6 6",
-    "back": "M19 12H5M11 18l-6-6 6-6",
-}
 
-
-CSS = """<style>
 /* the home page's width: full width with the header's side padding, so the content's left edge lines up with the
    logo; from 1800px wide the header, the content and the footer are centered together at 1680px, as on the home page */
 .cw{margin:0 auto;padding:0 clamp(16px,3.5vw,72px)}
@@ -209,29 +192,3 @@ body{min-height:100vh;display:flex;flex-direction:column}body>main{flex:1 0 auto
 @media (max-width:720px){.grid2{grid-template-columns:1fr}.fg{grid-template-columns:1fr}.flow,.flow.next{grid-template-columns:1fr}
  .rc{padding:20px}.sh{align-items:flex-start}}
 @media (max-width:520px){.why{grid-template-columns:1fr}.stat b{font-size:25px}.acts .btn{flex:1;justify-content:center}}
-</style>"""
-
-
-WHY = [("bolt", "Real ownership", "A small team means your work ships and your ideas get used. No layers between you and the people who decide."),
-       ("heart", "A product owners need", "Every missed call is a lost job for a roofer. You'll help local businesses answer every one of them."),
-       ("home", "An office in Lahore", "Most roles work from our office in Johar Town, Lahore; engineering roles are remote, "
-        "from anywhere. Calling and sales roles work US business hours."),
-       ("clock", "Quick, clear hiring", "We read every application and reply within a week. You'll know the pay and hours before you say yes.")]
-
-
-TEAM_LINE = {"sales": "Find the owners who miss calls, and show them what Reyoz does.",
-             "engineering": "Build the product that answers the phone.",
-             "quality": "Make sure every release, and every call, is right.",
-             "growth": "Partnerships that bring us customers.",
-             "people": "Hire well, and look after the people who join."}
-
-
-HOW = [("Apply", "Send the form with your CV."),
-       ("We read it", "If your experience fits, we contact you by email or phone within a week."),
-       ("A short call", "15 to 20 minutes about you and the role."),
-       ("Interview", "Experience and skills valitidation, with a few practical questions."),
-       ("Offer", "The pay, the hours and the start date, in writing.")]
-
-
-SCRIPT = '<script src="/site/careers.js" defer></script>'
-

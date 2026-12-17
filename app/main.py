@@ -5,8 +5,8 @@ import os
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.controllers import base, branding, voice
-from app.middlewares.asgi import ( BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS, WidgetHostOnly )
+from app.http.controllers import base, branding, voice
+from app.http.middlewares.asgi import ( BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS, WidgetHostOnly )
 from app.models import db
 from app.routes import api, web
 from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion

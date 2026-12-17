@@ -449,135 +449,18 @@ def _video_poster(b):
 
 # ---------- rendering ----------
 
-def _abs(url):
-    u = (url or "").strip()
-    return email_template.site() + u if u.startswith("/media/") else u
-
-
-def _md(text, vars_, link_color):
-    """Text block formatting: **bold**, *italic*, [label](https://…), bare links, line breaks; values escaped."""
-    E = htmllib.escape
-    s = fill(text, vars_)
-    links = []
-
-    def keep(m):
-        url = m.group(2).strip()
-        if not _url_ok(url, allow_empty=False):
-            return m.group(0)
-        links.append(f'<a href="{E(url)}" style="color:{link_color};text-decoration:underline">{E(m.group(1))}</a>')
-        return f"\x00{len(links) - 1}\x00"
-    s = re.sub(r"\[([^\]\n]{1,200})\]\((\S{1,2000}?)\)", keep, s)
-    s = E(s)
-    s = re.sub(r"(?<![\"'=\w])(https?://[^\s<>\"\x00]+)",
-               lambda m: f'<a href="{m.group(1).rstrip(".,)")}" style="color:{link_color}">{m.group(1).rstrip(".,)")}</a>{m.group(1)[len(m.group(1).rstrip(".,)")):]}', s)
-    s = re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", s)
-    s = re.sub(r"(?<![\w*])\*(?!\s)(.+?)(?<!\s)\*(?![\w*])", r"<i>\1</i>", s)
-    s = re.sub(r"\x00(\d+)\x00", lambda m: links[int(m.group(1))], s)
-    return s
-
-
-_BULLET = re.compile(r"^\s*([-•*]|\d+[.)])\s+")
-
-
-def _paras(text, vars_, st, size, color, align):
-    F = FONTS[st["font"]]
-    px = {"small": 14, "normal": 16, "large": 18}[size]
-    out = []
-    for para in [p for p in re.split(r"\n\s*\n", text or "") if p.strip()]:
-        lines = para.strip().split("\n")
-        if all(_BULLET.match(ln) for ln in lines):
-            tag = "ol" if re.match(r"^\s*\d", lines[0]) else "ul"
-            items = "".join('<li style="margin:0 0 6px">' + _md(_BULLET.sub("", ln), vars_, st["link"]) + "</li>" for ln in lines)
-            out.append(f'<{tag} style="margin:0 0 18px;padding-left:22px;font:{px}px/1.6 {F};color:{color};text-align:left">{items}</{tag}>')
-        else:
-            html_ = "<br>".join(_md(ln, vars_, st["link"]) for ln in lines)
-            out.append(f'<p style="margin:0 0 18px;font:{px}px/1.65 {F};color:{color};text-align:{align}">{html_}</p>')
-    return "".join(out)
-
-
-def _button_html(it, st, vars_):
-    E, F = htmllib.escape, FONTS[st["font"]]
-    color = it.get("color") or st["accent"]
-    solid = it.get("style") != "outline"
-    bg, fg = (color, st["button_text"]) if solid else ("transparent", color)
-    r = min(st["radius"], 12)
-    return (f'<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="display:inline-table;margin:4px 6px">'
-            f'<tr><td style="border-radius:{r}px;background:{bg};border:2px solid {color}">'
-            f'<a href="{E(fill(it["url"], vars_))}" target="_blank" style="display:inline-block;padding:12px 24px;font:600 15px/1.2 {F};'
-            f'color:{fg};text-decoration:none;border-radius:{r}px">{E(fill(it["label"], vars_))}</a></td></tr></table>')
-
-
-def _media_html(b, st, vars_):
-    E = htmllib.escape
-    t = b["type"]
-    if t == "video":
-        src = b.get("poster") or b.get("thumbnail") or _youtube_thumb(b["url"])
-        link = b["url"]
-    else:
-        src, link = b["url"], b.get("link")
-    w = b.get("width", 100)
-    radius = st["radius"] if b.get("round", True) else 0
-    alt = E(fill(b.get("alt") or b.get("caption") or ("Play the video" if t == "video" else ""), vars_))
-    if src:
-        img = (f'<img src="{E(_abs(src))}" alt="{alt}" width="{int(528 * w / 100)}" style="display:block;width:{w}%;max-width:100%;'
-               f'height:auto;border:0;border-radius:{radius}px;margin:0 auto">')
-    else:
-        img = (f'<div style="background:{st["header_bg"]};border-radius:{radius}px;padding:60px 0;text-align:center;'
-               f'font:600 17px {FONTS[st["font"]]};color:#fff">&#9654;&nbsp; Play the video</div>')
-    if link:
-        img = f'<a href="{E(fill(link, vars_))}" target="_blank" style="text-decoration:none">{img}</a>'
-    cap = fill(b.get("caption") or ("Watch the video" if t == "video" else ""), vars_)
-    cap_html = ""
-    if cap:
-        inner = (f'<a href="{E(fill(link, vars_))}" style="color:{st["link"]};text-decoration:none;font-weight:600">&#9654;&nbsp;{E(cap)}</a>'
-                 if t == "video" else E(cap))
-        cap_html = f'<div style="font:13.5px/1.5 {FONTS[st["font"]]};color:{email_template.MUTED};margin-top:10px;text-align:center">{inner}</div>'
-    return f'<div style="margin:2px 0 22px;text-align:center">{img}{cap_html}</div>'
-
-
 def _render_block(b, vars_, st):
-    E, F = htmllib.escape, FONTS[st["font"]]
-    t = b["type"]
-    align = b.get("align") or "left"
-    if t == "heading":
-        size = {"large": 28, "medium": 22, "small": 18}[b.get("size", "large")]
-        html_ = (f'<h1 style="margin:0 0 16px;font:700 {size}px/1.25 {F};letter-spacing:-.3px;color:{b.get("color") or st["heading"]};'
-                 f'text-align:{align}">{E(fill(b.get("text"), vars_))}</h1>') if b.get("text") else ""
-    elif t == "text":
-        html_ = _paras(b.get("text"), vars_, st, b.get("size", "normal"), b.get("color") or st["text"], align)
-    elif t == "buttons":
-        html_ = f'<div style="margin:6px 0 22px;text-align:{b.get("align") or "center"}">' + "".join(_button_html(i, st, vars_) for i in b["items"]) + "</div>"
-    elif t in ("image", "video"):
-        html_ = _media_html(b, st, vars_)
-    elif t == "columns":
-        img = ""
-        if b.get("image"):
-            img = f'<img src="{E(_abs(b["image"]))}" alt="" width="240" style="display:block;width:100%;max-width:240px;height:auto;border:0;border-radius:{st["radius"]}px">'
-            if b.get("link"):
-                img = f'<a href="{E(fill(b["link"], vars_))}" target="_blank">{img}</a>'
-        txt = ""
-        if b.get("heading"):
-            txt += f'<h2 style="margin:0 0 10px;font:700 19px/1.3 {F};color:{st["heading"]}">{E(fill(b["heading"], vars_))}</h2>'
-        txt += _paras(b.get("text"), vars_, st, "normal", st["text"], "left")
-        if b.get("button_label"):
-            txt += _button_html({"label": b["button_label"], "url": b["button_url"]}, st, vars_)
-        cells = [f'<td class="col" width="46%" valign="top" style="padding:0 12px 12px 0">{img}</td>',
-                 f'<td class="col" width="54%" valign="top" style="padding:0 0 12px 12px">{txt}</td>']
-        if b.get("side") == "right":
-            cells.reverse()
-        html_ = f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 14px"><tr>{"".join(cells)}</tr></table>'
-    elif t == "divider":
-        html_ = f'<div style="height:{b.get("thickness", 1)}px;background:{b.get("color", "#e6eaf1")};margin:8px 0 26px;line-height:1px;font-size:1px">&nbsp;</div>'
-    elif t == "spacer":
-        html_ = f'<div style="height:{b.get("height", 24)}px;line-height:1px;font-size:1px">&nbsp;</div>'
-    elif t == "html":
-        html_ = fill(b.get("html"), vars_, escape=True)
-    else:
-        html_ = ""
-    if b.get("bg") or b.get("pad"):
-        pad = b.get("pad") or 18
-        html_ = f'<div style="background:{b.get("bg") or "transparent"};padding:{pad}px {pad}px {max(pad - 18, 0)}px;border-radius:{min(st["radius"], 12)}px;margin:0 0 18px">{html_}</div>'
-    return html_
+    from app.resources.views import email as email_view
+
+    return email_view.render_block(
+        b,
+        vars_,
+        st,
+        fonts=FONTS,
+        fill_fn=fill,
+        url_ok_fn=_url_ok,
+        youtube_thumb_fn=_youtube_thumb,
+    )
 
 
 def _text_block(b, vars_):
@@ -603,59 +486,10 @@ def _text_block(b, vars_):
     return ""
 
 
-def _layout(st, preheader, inner, footer_html):
-    E, F = htmllib.escape, FONTS[st["font"]]
-    site = email_template.site()
-    brand = E(config.BRAND_NAME or "Reyoz")
-    pre = (f'<div style="display:none;max-height:0;max-width:0;overflow:hidden;opacity:0;mso-hide:all">{E(preheader)}'
-           + "&#8199;&#65279;&#847;" * 12 + "</div>") if preheader else ""
-    head_css = ('<style>@media (max-width:520px){.card{padding:26px 20px 24px!important}.col{display:block!important;width:100%!important;'
-                'padding:0 0 14px!important}h1{font-size:24px!important}}</style>')
-    if st["layout"] == "personal":   # looks like a normal email from a person: no frame, no header, no colours
-        return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-                f'{head_css}</head><body style="margin:0;padding:0;background:#ffffff">{pre}'
-                f'<div style="max-width:600px;padding:16px;font:15px/1.6 {F};color:#222222">{inner}{footer_html}</div></body></html>')
-    r = st["radius"]
-    if st["header"] == "plain":      # the Reyoz mark and name, centred above the card
-        top, card_r = f'<tr><td align="center" style="padding:0 0 22px">{email_template.logo_row(F)}</td></tr>', f"{r}px"
-    elif st["header"] == "brand":
-        top = (f'<tr><td style="background:{st["header_bg"]};border-radius:{r}px {r}px 0 0;border-top:3px solid {st["accent"]};padding:20px 28px">'
-               f'<a href="{E(site)}" style="text-decoration:none"><img src="{E(site)}/site/favicon-192.png" width="30" height="30" alt="" '
-               f'style="display:inline-block;vertical-align:middle;border:0;border-radius:8px"><span style="display:inline-block;vertical-align:middle;'
-               f'margin-left:10px;font:700 19px/1 {F};letter-spacing:-.3px;color:#ffffff">{brand}</span></a></td></tr>')
-        card_r = f"0 0 {r}px {r}px"
-    elif st["header"] == "logo" and st.get("logo_url"):
-        top = (f'<tr><td align="center" style="padding:0 0 18px"><img src="{E(_abs(st["logo_url"]))}" width="{st["logo_width"]}" alt="{brand}" '
-               f'style="display:block;width:{st["logo_width"]}px;max-width:100%;height:auto;border:0"></td></tr>')
-        card_r = f"{r}px"
-    else:
-        top, card_r = "", f"{r}px"
-    return f"""<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><title>{brand}</title>{head_css}</head>
-<body style="margin:0;padding:0;background:{st['bg']};-webkit-text-size-adjust:100%">{pre}
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:{st['bg']}"><tr><td align="center" style="padding:28px 12px 36px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">{top}
-<tr><td class="card" style="background:{st['card']};border-radius:{card_r};padding:36px 36px 30px;text-align:left">{inner}</td></tr>
-<tr><td style="padding:22px 12px 0;font:12.5px/1.65 {F};color:{email_template.MUTED};text-align:center">{footer_html}</td></tr>
-</table></td></tr></table></body></html>"""
-
-
-def _footer(st, url, unsubscribe, personal):
-    E = htmllib.escape
-    s = settings()
-    if personal:
-        return (f'<p style="margin:26px 0 0;font-size:12px;color:#8a8f98">{E(s["footer"])} '
-                f'<a href="{E(url)}" style="color:#8a8f98">Unsubscribe</a></p>') if unsubscribe else ""
-    entity, address = E(config.LEGAL_ENTITY or config.BRAND_NAME or ""), E(config.LEGAL_ADDRESS or "")
-    parts = [E(s["footer"]) + (f' <a href="{E(url)}" style="color:{email_template.INK2}">Unsubscribe</a>' if unsubscribe else "")]
-    parts.append(f'<a href="{E(email_template.site())}" style="color:{email_template.INK2};text-decoration:none">{E(email_template.site().replace("https://", ""))}</a>')
-    parts.append(email_template.legal_lines())
-    return "<br>".join(parts)
-
-
 def render(snap, vars_, unsubscribe=True, unsub_link=None):
     """-> (subject, html, text) for one recipient."""
+    from app.resources.views import email as email_view
+
     st_ = settings()
     url = (unsub_link or unsub_url(vars_["email"])) if unsubscribe else ""
     vars_ = {**vars_, "unsubscribe_url": url}
@@ -667,15 +501,15 @@ def render(snap, vars_, unsubscribe=True, unsub_link=None):
         text = re.sub(r"\n{3,}", "\n\n", re.sub(r"<[^>]+>", "", re.sub(r"(?i)<br\s*/?>|</p>|</h\d>|</tr>", "\n", body)))
         text = htmllib.unescape(text).strip()
         if unsubscribe and "/u/" not in body:
-            foot = (f'<div style="font:12px/1.6 {email_template.FONT};color:{email_template.MUTED};text-align:center;padding:20px 12px">'
-                    f'{htmllib.escape(footer)} <a href="{htmllib.escape(url)}" style="color:{email_template.INK2}">Unsubscribe</a></div>')
+            foot = email_view.render_raw_html_footer(footer, url)
             body = re.sub(r"(?i)</body>", foot + "</body>", body, count=1) if re.search(r"(?i)</body>", body) else body + foot
         html = body
     else:
         blocks = snap.get("blocks") or []
         inner = "".join(_render_block(b, vars_, style) for b in blocks)
         preheader = fill(snap.get("preheader"), vars_)
-        html = _layout(style, preheader, inner, _footer(style, url, unsubscribe, style["layout"] == "personal"))
+        footer_html = email_view.render_footer(footer, url, unsubscribe, style["layout"] == "personal")
+        html = email_view.render_email_layout(style, preheader, inner, footer_html, fonts=FONTS)
         text = "\n\n".join(x for x in (_text_block(b, vars_) for b in blocks) if x)
     if unsubscribe:
         text += f"\n\n—\n{footer}\nUnsubscribe: {url}"

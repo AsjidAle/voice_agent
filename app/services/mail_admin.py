@@ -1,6 +1,5 @@
 """Platform admin email management service: templates, contacts, campaigns, logs, inbox, webhooks, and unsubscribe."""
 import hmac
-import html
 import json
 import os
 import re
@@ -677,43 +676,26 @@ def process_brevo_webhook(token, raw_body):
 
 # ---------- public unsubscribe & tracking ----------
 
-def _render_unsub_page(title, body_html):
-    esc = html.escape
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="robots" content="noindex"><title>{esc(title)}</title><link rel="icon" href="/site/favicon.svg">
-<style>body{{margin:0;background:#f2f4f8;font:16px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0b1220}}
-main{{max-width:460px;margin:12vh auto;padding:32px 28px;background:#fff;border:1px solid #e6eaf1;border-radius:14px}}
-h1{{font-size:22px;margin:0 0 10px}}p{{color:#3d4657}}button{{font:600 15px inherit;background:#2563eb;color:#fff;border:0;border-radius:10px;padding:12px 18px;cursor:pointer}}</style>
-</head><body><main><h1>{esc(title)}</h1>{body_html}</main></body></html>"""
-
-
 def render_unsubscribe_page(token, m=""):
+    from app.resources.views import unsubscribe as unsubscribe_view
+
     email = mailer.email_from_token(token)
     if not email:
-        return _render_unsub_page(
-            "Link not recognised",
-            "<p>This unsubscribe link isn't valid. Reply to any of our emails and we'll take you off the list.</p>",
-        )
+        return unsubscribe_view.render_invalid_link()
 
-    brand = html.escape(config.BRAND_NAME or "us")
-    action = f" action=?m={html.escape(m[:40])}" if _MID_RE.fullmatch(m) else ""
-    body = (
-        f"<p>Stop emails from {brand} to <b>{html.escape(email)}</b>?</p>"
-        f'<form method="post"{action}><button type="submit">Unsubscribe</button></form>'
-    )
-    return _render_unsub_page("Unsubscribe", body)
+    mid_param = m if _MID_RE.fullmatch(m) else ""
+    return unsubscribe_view.render_confirm_prompt(config.BRAND_NAME, email, mid_param)
 
 
 def confirm_unsubscribe(token, m=""):
+    from app.resources.views import unsubscribe as unsubscribe_view
+
     email = mailer.email_from_token(token)
     if not email:
         raise NotFound("Link not recognised")
 
     mailer.unsubscribe(email, mid=m or None)
-    return _render_unsub_page(
-        "You're unsubscribed",
-        f"<p>We won't send marketing emails to <b>{html.escape(email)}</b> again.</p>",
-    )
+    return unsubscribe_view.render_unsubscribed(email)
 
 
 def track_open(mid, user_agent):

@@ -47,12 +47,11 @@ def _values():
     business = next((p for p in plans.DEFAULTS if p["_id"] == "business"), {})
     return {"brand": config.BRAND_NAME, "site": _site(), "support": config.SUPPORT_EMAIL, "billing": config.BILLING_EMAIL,
             "hello": config.HELLO_EMAIL, "privacy": config.PRIVACY_EMAIL, "operator": (config.LEGAL_OPERATOR or "").strip(),
-            "intro": str(plans.INTRO_OFFER.get("value") or ""),
             "sites": str((business.get("limits") or {}).get("websites") or ""), "custom_max": str(lead_questions.MAX_CUSTOM)}
 
 
 # (topic, the ways it's asked, the answer). {brand}, {site}, {support}, {billing}, {hello}, {privacy}, {operator},
-# {intro} (the first-month discount), {sites} (websites on the Business plan) and {custom_max} (questions of their own)
+# {sites} (websites on the Business plan) and {custom_max} (questions of their own)
 # are filled from config, the plans and the lead questions; an entry whose answer needs one that's blank is left out.
 ENTRIES = [
     ("how_it_works",
@@ -114,8 +113,8 @@ ENTRIES = [
     ("discounts",
      ["Do you have any discounts?", "Is there a discount?", "Do you have a promo code?", "Do you offer a student discount?",
       "Are there any special offers?"],
-     "Your first month is {intro}% off on a monthly plan, and yearly plans work out cheaper than paying monthly. A "
-     "business that signs up through another's referral link gets a discount too."),
+     "We don't offer general or first-month discounts, though yearly plans work out cheaper than paying monthly. If you "
+     "have a coupon code, you can apply it when choosing a plan."),
     ("invoices",
      ["Do I get an invoice?", "Can I get a VAT invoice?", "Do you send receipts?", "Where do I find my invoices?"],
      "You get a receipt by email for every payment. For a VAT invoice or anything else about billing, email {billing}."),
@@ -123,7 +122,7 @@ ENTRIES = [
      ["Is there a free trial?", "Can I try it for free?", "Is it free to try?", "Can I test it before I pay?", "Do you have a free plan?",
       "Is there a free version?"],
      "You can set up your assistant and test it on your own business for free. When you're happy, choose a plan to put it "
-     "live: your first month is {intro}% off, and you can cancel any time."),
+     "live, and you can cancel any time."),
     ("refund",
      ["Do you offer refunds?", "Is there a money-back guarantee?", "Can I get my money back?", "What is your refund policy?",
       "What if I don't like it?", "How do I get a refund?"],

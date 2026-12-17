@@ -116,15 +116,11 @@ def save_tenant(tenant, caller, custom):
         if rules[key] != "optional":
             continue                         # mandatory: always on and required; off: not the business's call
         out[key] = {"on": bool((v or {}).get("on", True)), "required": bool((v or {}).get("required"))}
-    if len(custom or []) > MAX_CUSTOM:
-        raise ValueError(f"You can add up to {MAX_CUSTOM} of your own questions")
     clean, seen = [], set()
     for c in custom or []:
         text = re.sub(r"\s+", " ", str((c or {}).get("text") or "")).strip()
         if not text:
             continue
-        if len(text) > MAX_TEXT:
-            raise ValueError(f"Questions can be up to {MAX_TEXT} characters")
         if not text.endswith("?"):
             text += "?"
         cid = str(c.get("id") or "")

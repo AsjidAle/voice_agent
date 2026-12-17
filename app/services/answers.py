@@ -16,14 +16,6 @@ _BY_COUNT = [("count", -1), ("last_at", -1)]
 VISIBLE = ("suggested", "approved", "hidden")    # every status but "deleted"
 
 
-def _questions(questions):
-    """Cleaned, de-duplicated questions; at least one."""
-    questions = clean_questions(questions)
-    if not questions:
-        raise ApiError("Add at least one question", 422)
-    return questions
-
-
 # ---------- answers ----------
 
 def list_answers(tenant, status=None):
@@ -43,7 +35,7 @@ def _live(answer_id, tenant):
 
 def insert_answer(tenant_id, questions, answer, status="approved", intent=None):
     """Create an owner-written Answer Bank entry. -> doc."""
-    questions = _questions(questions)
+    questions = clean_questions(questions)
     doc = {"_id": db.new_id("ab"), "tenant_id": tenant_id, "questions": questions,
            "vectors": embed_questions(questions), "answer": answer.strip(), "template_key": None,
            "source": "owner", "source_ids": [], "status": status, "intent": intent,
@@ -67,8 +59,6 @@ def update_answer(tenant, answer_id, changes):
         changes["hidden_reason"] = None   # an owner decision overrides the bank's automatic hiding
     if changes.get("answer") is not None:
         text = changes["answer"].strip()
-        if not text:
-            raise ApiError("The answer can't be empty", 422)
         changes["answer"] = text
         if text != doc["answer"]:
             # owner wording wins over the pack template; old recordings no longer match
@@ -76,7 +66,7 @@ def update_answer(tenant, answer_id, changes):
     else:
         changes.pop("answer", None)
     if changes.get("questions") is not None:
-        changes["questions"] = _questions(changes["questions"])
+        changes["questions"] = clean_questions(changes["questions"])
         if changes["questions"] != doc["questions"]:
             changes["vectors"] = embed_questions(changes["questions"])
     else:

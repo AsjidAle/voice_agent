@@ -573,7 +573,6 @@ def change_password(user, session, current_password, new_password):
     if not user.get("must_change_password") and not check_password(current_password, user.get("password_hash")):
         raise HTTPException(403, "Your current password isn't right")
 
-    check_new_password(new_password)
     if check_password(new_password, user.get("password_hash")):
         raise HTTPException(422, "Choose a password you haven't used here before")
 
@@ -663,10 +662,9 @@ def _send_reset_link(email):
     )
 
 
-def request_password_reset(email_raw, client_ip, background_tasks):
+def request_password_reset(email, client_ip, background_tasks):
     from app.utils import security
 
-    email = normal_email(email_raw or "")
     if not security.unlimited(client_ip):
         if not security.limiter.allow(f"forgot:{client_ip}", 5):
             raise HTTPException(429, "Too many requests. Try again in a minute.")
@@ -701,7 +699,6 @@ def complete_password_reset(token, new_password, client_ip):
     if not user or user.get("disabled"):
         raise HTTPException(400, "This link has expired or was already used. Ask for a new one.")
 
-    check_new_password(new_password)
     users.update_one(
         {"_id": user["_id"]},
         {
@@ -726,11 +723,10 @@ def complete_password_reset(token, new_password, client_ip):
     }
 
 
-def set_owner_login(tenant, actor_role, email_raw, password, name=""):
+def set_owner_login(tenant, actor_role, email, password, name=""):
     if actor_role != "owner":
         raise HTTPException(403, "Only the business owner can do this.")
 
-    email = normal_email(email_raw)
     user = users.find_one({"email": email})
     if user:
         if not check_password(password, user.get("password_hash")):
@@ -817,7 +813,7 @@ def update_team_settings(tenant, multi_user):
     return team_view(db.tenants.find_one({"_id": tenant["_id"]}))
 
 
-def invite_team_member(tenant, email_raw, name, role, invited_by):
+def invite_team_member(tenant, email, name, role, invited_by):
     team = team_view(tenant)
     if not team["multi_user"]:
         raise HTTPException(409, "Turn on team members first")
@@ -825,7 +821,6 @@ def invite_team_member(tenant, email_raw, name, role, invited_by):
     if team["limit"] and len(team["members"]) + len(team["invites"]) >= team["limit"]:
         raise HTTPException(402, f"Your plan includes {team['limit']} users. Upgrade to add more.")
 
-    email = normal_email(email_raw)
     existing = users.find_one({"email": email})
     if existing:
         invite_existing(tenant["_id"], existing["_id"], role, invited_by=invited_by)

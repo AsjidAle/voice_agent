@@ -300,7 +300,19 @@ with TestClient(app) as tc:
 
     t_tone = np.linspace(0, 1.0, 16000, endpoint=False)
     loud = (np.sin(2 * np.pi * 440 * t_tone) * 12000).astype(np.int16).tobytes()
-    admin_dialer._save_browser_recording(cc_id, [(0.1, loud)], [(1.2, loud)])
+    # Simulate jittered 20 ms TCP bursts + small delays on remote track (must not sum/clip or drop out)
+    burst_chunks = []
+    for idx in range(50):
+        chunk = loud[idx * 640:(idx + 1) * 640]
+        # 3 packets arrive in a 1ms burst, then a 40ms gap before next burst
+        burst_at = 0.1 + (idx // 3) * 0.06 + (idx % 3) * 0.001
+        burst_chunks.append((burst_at, chunk))
+    placed, total_s = admin_dialer._place_chunks(burst_chunks)
+    mixed = admin_dialer._mix_chunks(burst_chunks, total_s, placements=placed)
+    active = mixed[int(0.1 * 16000):int(0.1 * 16000) + 16000]
+    ok(int(np.abs(active).max()) <= 12500 and all(np.abs(active[i:i + 160]).max() > 3000 for i in range(160, len(active) - 160, 160)),
+       "jittered 20 ms remote bursts play continuously without clipping or silent dropouts")
+    admin_dialer._save_browser_recording(cc_id, burst_chunks, [(1.2, loud)])
 
     contact_calls = tc.get("/api/platform/telephony/calls?contact_email=julie@auniva.co").json()["data"]["calls"]
     ok(len(contact_calls) == 1 and contact_calls[0]["has_recording"] and contact_calls[0]["analysis_status"] == "ready",

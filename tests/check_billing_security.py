@@ -208,7 +208,7 @@ ok(deliver(fresh) == "retry" and deliver(old) == "ok", "an unknown subscription'
 
 # discounts can't be typed in at Paddle's checkout
 d1 = paddle.Paddle()._discount_body({"kind": "percent", "value": 20, "code": "SAVE20", "duration": "once"})
-d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 30, "code": "FIRSTMONTH30", "ephemeral": True, "duration": "once"})
+d2 = paddle.Paddle()._discount_body({"kind": "percent", "value": 20, "code": "EPHEMERAL20", "ephemeral": True, "duration": "once"})
 ok(d1["enabled_for_checkout"] is False and "code" not in d1 and d2["enabled_for_checkout"] is False and "code" not in d2,
    "Paddle discounts: not enabled for checkout, no code to type (only our server attaches them)")
 
@@ -330,7 +330,12 @@ try:
 except ValidationError:
     huge = True
 ok(huge and CreditIn(amount_cents=-500, reason="correction").amount_cents == -500, "credit: at most 10,000 either way (negative takes it back)")
-ok(raises(lambda: organisations.add_credit("t_referrer", 0, "usd", "x", {"_id": "admin"}), 422), "credit: zero is refused")
+try:
+    CreditIn(amount_cents=0, reason="x")
+    zero = False
+except ValidationError:
+    zero = True
+ok(zero, "credit: zero is refused")
 
 # ---------- 7. emailed codes ----------
 u = accounts.create_user("guesser@example.com", PW)
@@ -406,12 +411,13 @@ class _R:
         self.status_code = code
 
 
-asked, real_get = [], prov_mod.httpx.get
+asked, asked_headers, real_get = [], [], prov_mod.httpx.get
 
 
 def fake_get(answers):
     def get(url, headers=None, timeout=None):
         asked.append(url)
+        asked_headers.append(dict(headers or {}))
         for host, code in answers.items():
             if url.startswith(host):
                 return _R(code)
@@ -424,6 +430,8 @@ try:
     config.POLAR_ACCESS_TOKEN = "polar_oat_sandbox_one"
     p1 = polar.Polar()
     ok(p1.env == "sandbox" and p1.api == "https://sandbox-api.polar.sh" and p1.store_key == "polar", "Polar: a sandbox token is sent to the sandbox")
+    ok(asked_headers and all(h.get("Polar-Version") == polar.API_VERSION for h in asked_headers),
+       "Polar: key environment probe pins Polar-Version")
     n = len(asked)
     ok(p1.env == "sandbox" and len(asked) == n, "Polar: asked once, then remembered")
     prov_mod.httpx.get = fake_get({"https://api.polar.sh": 403})

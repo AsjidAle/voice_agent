@@ -29,7 +29,6 @@ from app.utils.common import audit
 
 SR = 16000
 REC_DIR = config.DATA_DIR / "admin_recordings"
-_E164_RE = re.compile(r"^\+[1-9]\d{7,14}$")
 _ENDED = ("completed", "busy", "no-answer", "failed", "canceled", "ended")
 _VALID_STAGES = ("lead", "contacted", "demo_sent", "replied", "booked", "won", "lost")
 _INBOX_TOKEN_S = 3600
@@ -172,13 +171,6 @@ class AdminCall:
         return _serialize(merged)
 
 
-def _clean_e164(raw, label):
-    cleaned = re.sub(r"[\s().-]", "", (raw or "").strip())
-    if not _E164_RE.fullmatch(cleaned):
-        raise ApiError(f"{label}: enter a full E.164 phone number, e.g. +14409043909", 422)
-    return cleaned
-
-
 def _remember(call):
     if call.connected_at and call.ended_at and not call.duration_s:
         call.duration_s = max(1, int(round(call.ended_at - call.connected_at)))
@@ -292,33 +284,50 @@ def _queue_browser_recording(call):
         traceback.print_exc()
 
 
-def _mix_chunks(chunks, total):
-    buf = np.zeros(total, dtype=np.int32)
+_CHUNK_JITTER_SAMPLES = SR // 4   # absorb up to 250 ms of network/scheduler jitter without gaps
+
+
+def _place_chunks(chunks):
+    """Place sequential PCM16 chunks onto a continuous timeline without burst overlaps or jitter holes."""
+    placements, cursor = [], None
     for offset_s, raw in chunks:
         samples = np.frombuffer(raw[:len(raw) // 2 * 2], dtype="<i2")
         if not len(samples):
             continue
-        start = max(0, int(round(offset_s * SR)))
+        target = max(0, int(round(offset_s * SR)))
+        if cursor is None or (target - cursor) > _CHUNK_JITTER_SAMPLES:
+            start = target
+        else:
+            start = cursor
+        cursor = start + len(samples)
+        placements.append((start, samples))
+    return placements, (cursor or 0)
+
+
+def _mix_chunks(chunks, total, placements=None):
+    buf = np.zeros(total, dtype=np.int16)
+    if placements is None:
+        placements, _ = _place_chunks(chunks)
+    for start, samples in placements:
+        if start >= total:
+            continue
         end = min(total, start + len(samples))
         if end > start:
-            buf[start:end] += samples[:end - start]
-    return np.clip(buf, -32768, 32767).astype(np.int16)
+            buf[start:end] = samples[:end - start]
+    return buf
 
 
 def _save_browser_recording(call_id, remote_chunks, admin_chunks):
-    max_s = 0.0
-    for chunk_list in (remote_chunks, admin_chunks):
-        for off_s, raw in chunk_list:
-            max_s = max(max_s, off_s + (len(raw) // 2) / SR)
-
-    total = int(round(max_s * SR))
+    remote_placed, remote_total = _place_chunks(remote_chunks)
+    admin_placed, admin_total = _place_chunks(admin_chunks)
+    total = max(remote_total, admin_total)
     if total < SR // 2:
         _col().update_one({"_id": call_id}, {"$set": {"analysis_status": "none"}})
         return
 
     stereo = np.zeros((total, 2), dtype=np.int16)
-    stereo[:, 0] = _mix_chunks(remote_chunks, total)
-    stereo[:, 1] = _mix_chunks(admin_chunks, total)
+    stereo[:, 0] = _mix_chunks(remote_chunks, total, placements=remote_placed)
+    stereo[:, 1] = _mix_chunks(admin_chunks, total, placements=admin_placed)
 
     REC_DIR.mkdir(parents=True, exist_ok=True)
     ogg_path = REC_DIR / f"{call_id}.ogg"
@@ -334,7 +343,7 @@ def _save_browser_recording(call_id, remote_chunks, admin_chunks):
                 [
                     "nice", "-n", "19", "ffmpeg", "-nostdin", "-loglevel", "error", "-y",
                     "-f", "s16le", "-ar", str(SR), "-ac", "2", "-i", raw_pcm,
-                    "-c:a", "libopus", "-b:a", "32k", "-application", "voip", str(ogg_path),
+                    "-c:a", "libopus", "-b:a", "48k", "-application", "voip", str(ogg_path),
                 ],
                 check=True,
                 timeout=600,
@@ -425,7 +434,8 @@ def _voiced_segments(samples):
     if peak < 0.005:
         return []
 
-    voiced = rms > max(0.006, 0.07 * peak)
+    ref = float(np.percentile(rms, 98))
+    voiced = rms > max(0.006, min(0.025, 0.07 * ref))
     gap_limit = 30
     max_frames = 1200
     min_samples = int(0.25 * SR)
@@ -700,14 +710,10 @@ def start_call(
 
     if not twilio.configured():
         raise ApiError("Connect Twilio or SignalWire first before making calls", 409)
-    if mode not in ("browser", "phone"):
-        raise ApiError("Choose either browser or phone call mode", 422)
 
-    from_e164 = _clean_e164(from_number, "From number")
-    to_e164 = _clean_e164(to_number, "To number")
-    my_e164 = _clean_e164(my_number, "Your phone number") if mode == "phone" else ""
-    if mode == "phone" and my_e164 == to_e164:
-        raise ApiError("Your phone number and destination number cannot be the same", 422)
+    from_e164 = from_number
+    to_e164 = to_number
+    my_e164 = my_number if mode == "phone" else ""
 
     prov = phone_admin.provider_for_number(from_e164, provider)
     cid = db.new_id("ac")

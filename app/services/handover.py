@@ -327,9 +327,6 @@ def post_human_message(tenant, ho_id, user_id, role, text):
     from app.http.controllers.base import ApiError
 
     ho = _prepare_owner_takeover(ho_id, tenant, user_id, role)
-    if not (text or "").strip():
-        raise ApiError("Please type a message", 422)
-
     msg, _ = human_message(tenant, ho, user_id, text)
     if not msg:
         raise ApiError("This chat has already been handed back.", 409)

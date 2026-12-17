@@ -38,12 +38,8 @@ def update(body, admin):
     from app.services.voice import clone
     updates = {}
     if body.engine is not None:
-        if body.engine not in ("f5-tts", "openvoice", "auto"):
-            raise ApiError("Unknown voice engine", 422)
         updates["engine"] = body.engine
     if body.device is not None:
-        if body.device not in ("auto", "mps", "cuda", "cpu"):
-            raise ApiError("Unknown compute device", 422)
         updates["device"] = body.device
     if body.openvoice_tau is not None:
         updates["openvoice_tau"] = body.openvoice_tau

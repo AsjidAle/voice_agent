@@ -1,15 +1,27 @@
-"""SEO guide, industry, comparison, FAQ, about, and blog page rendering service."""
-import html
-import json
+"""SEO guide, industry, comparison, FAQ, about, and blog data preparation service."""
 import re
 
-from app.models import plans as plan_models
 from app.models import seo_content as sc
+from app.resources.css import guides_css
+from app.resources.views import guides as guides_view
 from app.services.site import landing
-from app.services.site.guides_assets import CORE_PILLAR_SLUGS, CSS
 from app.utils import config, site_snapshot
 
-e = html.escape
+CSS = guides_css()
+
+CORE_PILLAR_SLUGS = {
+    "what-is-an-ai-receptionist",
+    "best-ai-receptionist-small-business",
+    "ai-receptionist-cost",
+    "ai-receptionist-comparison-2026",
+    "cheapest-vs-best-value-ai-receptionist",
+    "ai-powered-receptionist-guide",
+    "ai-receptionist-software-for-small-business",
+    "ai-receptionist-roi-calculator-guide",
+    "keep-your-business-number-ai-receptionist",
+    "ai-receptionist-features",
+    "ai-receptionist-glossary",
+}
 
 
 def _v():
@@ -39,36 +51,8 @@ def _plans_table():
     ps = _plans()
     usd = _priced(ps["usd"])
     gbp = {p["id"]: p for p in _priced(ps["gbp"])}
-    if not usd:
-        return '<p>See the current prices in our <a href="/#pricing">pricing section</a>.</p>'
-
-    rows = []
-    for p in usd:
-        lim = p.get("limits") or {}
-        incl = [
-            f"{lim['messages_per_month']:,} messages a month" if lim.get("messages_per_month") else "",
-            f"{lim['call_minutes_per_month']:,} call minutes a month" if lim.get("call_minutes_per_month") else "",
-        ]
-        incl_text = (" (" + ", ".join(x for x in incl if x) + ")") if any(incl) else ""
-        uk = gbp.get(p["id"])
-        uk_price = landing._money(uk["price"]["month"], "gbp") + " a month" if uk else "–"
-        us_price = f"{landing._money(p['price']['month'], 'usd')} a month"
-        rows.append(
-            f"<tr><td>{e(p['name'])}</td><td>{us_price}</td><td>{uk_price}</td>"
-            f"<td>{e(p.get('tagline') or '')}{incl_text}</td></tr>"
-        )
-
-    if any(p.get("contact_sales") for p in ps["usd"]):
-        rows.append(
-            "<tr><td>Enterprise</td><td>Priced around your branches</td>"
-            "<td>Priced around your branches</td><td>Several locations, custom limits, invoicing</td></tr>"
-        )
-
-    return (
-        '<table class="cmp"><thead><tr><th>Plan</th><th>US</th><th>UK</th><th>What it\'s for</th></tr></thead>'
-        f'<tbody>{"".join(rows)}</tbody></table><p class="meta">Prices exclude sales tax and VAT. Current prices are '
-        'always on our <a href="/#pricing">pricing section</a>.</p>'
-    )
+    has_enterprise = any(p.get("contact_sales") for p in ps["usd"])
+    return guides_view.render_plans_table(usd, gbp, has_enterprise, landing._money)
 
 
 def _price_from():
@@ -84,47 +68,13 @@ def _price_from():
 
 
 def _body(text, v):
-    """Fill {brand} and dynamic pricing or intro-offer placeholders into article HTML."""
+    """Fill {brand} and dynamic pricing placeholders into article HTML."""
     out = _t(text, v)
     if "{plans_table}" in out:
         out = out.replace("{plans_table}", _plans_table())
     if "{price_from}" in out:
         out = out.replace("{price_from}", _price_from())
-    if "{intro}" in out:
-        out = out.replace("{intro}", str(plan_models.INTRO_OFFER.get("value") or 30))
     return out
-
-
-def _nav_links():
-    return (
-        '<a href="/#features">Product</a><a href="/industries">Industries</a>'
-        '<a href="/blog">Blog</a><a href="/#pricing">Pricing</a>'
-    )
-
-
-def _build_header(v, home_nav):
-    if home_nav:
-        return landing.site_nav(v["brand"], base="/")
-    return (
-        '<header class="top"><div class="wrap">\n'
-        f'<a class="brand" href="/" aria-label="{e(v["brand"])} home">'
-        f'<span class="logo" aria-hidden="true">{landing.LOGO_SVG}</span>{e(v["brand"])}</a>\n'
-        f'<nav class="links" aria-label="Main">{_nav_links()}</nav>\n'
-        '<div class="cta"><a class="btn ghost" href="/login">Sign in</a>'
-        '<a class="btn primary" href="/signup">Get started</a></div>\n'
-        '</div></header>'
-    )
-
-
-def _build_head_index(url, v, status, index):
-    if status != 200 or not index:
-        return '<meta name="robots" content="noindex">'
-    return (
-        f'<link rel="canonical" href="{e(url)}">\n'
-        f'<link rel="alternate" type="text/markdown" title="{e(v["brand"])} AI crawler guide (llms.txt)" href="/llms.txt">\n'
-        f'<link rel="alternate" type="text/markdown" title="{e(v["brand"])} full FAQ and guides (llms-full.txt)" href="/llms-full.txt">\n'
-        '<meta name="robots" content="index, follow, max-image-preview:large">'
-    )
 
 
 def render_layout(
@@ -148,10 +98,6 @@ def render_layout(
 ):
     """Render shared public page HTML with structured data, navigation, and widget."""
     v = _v()
-    url = f"{v['app']}{path}"
-    head_index = _build_head_index(url, v, status, index)
-    full = title if v["brand"] in title else f"{title} | {v['brand']}"
-
     ld = [{
         "@context": "https://schema.org",
         "@type": "BreadcrumbList",
@@ -161,76 +107,30 @@ def render_layout(
         ],
     }]
     ld += list(ld_extra)
-
-    crumbs_html = (
-        " › ".join(f'<a href="{u}">{e(n)}</a>' for n, u in crumbs[:-1])
-        + f" › {e(crumbs[-1][0])}"
+    return guides_view.render_layout(
+        v=v,
+        path=path,
+        title=title,
+        description=description,
+        kicker=kicker,
+        h1=h1,
+        sub=sub,
+        body=body,
+        crumbs=crumbs,
+        ld=ld,
+        updated=updated,
+        home_updated_year=sc.HOME_UPDATED.year,
+        industries=sc.INDUSTRIES,
+        industry_order=sc.INDUSTRY_ORDER,
+        widget_html=landing.site_widget(),
+        og_type=og_type,
+        reading=reading,
+        status=status,
+        minutes=minutes,
+        index=index,
+        plain=plain,
+        home_nav=home_nav,
     )
-    acts = (
-        '<div class="acts"><a class="btn primary" href="/signup">Get started</a>'
-        '<a class="btn ghost" href="/#pricing">See pricing</a></div>'
-    ) if sub is not None else ""
-    min_text = f" · {minutes} min read" if minutes else ""
-    meta = (
-        f'<p class="meta">Updated {updated.day} {updated.strftime("%B %Y")}{min_text}</p>'
-        if updated and sub is None
-        else ""
-    )
-    sub_html = f'<p class="sub">{e(sub)}</p>' if sub else ""
-    header = _build_header(v, home_nav)
-
-    main_html = body if plain else (
-        f'<section class="phead"><div class="wrap">\n'
-        f'<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>\n'
-        f'<p class="kicker">{e(kicker)}</p>\n<h1>{e(h1)}</h1>\n{sub_html}{acts}\n{meta}\n'
-        f'</div></section>\n<div class="wrap page">\n{body}\n</div>'
-    )
-
-    body_cls = ' class="rd"' if reading else ""
-    nav_css = landing.NAV_CSS if home_nav else ""
-    nav_js = '<script src="/site/nav.js" defer></script>' if home_nav else ""
-    footer_industries = "".join(
-        f'<a href="/ai-receptionist-for-{s}">AI receptionist for {e(sc.INDUSTRIES[s]["name"].lower())}</a>'
-        for s in sc.INDUSTRY_ORDER
-    )
-
-    html_doc = f"""<!doctype html>
-<html lang="en-US">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{e(full)}</title>
-<meta name="description" content="{e(description)}">
-{head_index}
-<meta property="og:type" content="{og_type}">
-<meta property="og:site_name" content="{e(v['brand'])}">
-<meta property="og:locale" content="en_US">
-<meta property="og:title" content="{e(full)}">
-<meta property="og:description" content="{e(description)}">
-<meta property="og:url" content="{e(url)}">
-<meta property="og:image" content="{e(v['app'])}/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{e(v['app'])}/site/og.png">
-<meta name="theme-color" content="#060b1d">
-<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
-<style>{CSS}{nav_css}</style>
-<script type="application/ld+json">{json.dumps(ld)}</script>
-</head>
-<body{body_cls}>
-{header}
-<main>
-{main_html}
-</main>
-<footer>
-<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{landing.LOGO_SVG}</span>{e(v['brand'])}</a>
-<span>© {(updated or sc.HOME_UPDATED).year} {e(v['entity'])}. All rights reserved.</span></div>
-<nav aria-label="Footer"><a href="/about">About</a>{_nav_links()}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{e(v['support'])}">Contact</a></nav></div>
-<div class="wrap legal">{footer_industries}<a href="/llms.txt">llms.txt</a><a href="/legal">Legal</a></div>
-</footer>
-{nav_js}
-{landing.site_widget()}
-</body>
-</html>"""
-    return html_doc, status
 
 
 def _faq_ld(items, v):
@@ -251,39 +151,8 @@ def _faq_ld(items, v):
 def _faq_section(items, v, heading="Frequently asked questions"):
     if not items:
         return "", None
-    rows = "".join(
-        f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>"
-        for q, a in items
-    )
-    return f"<h2>{e(heading)}</h2>{rows}", _faq_ld(items, v)
-
-
-def _cta(v, roofing=False, here=""):
-    if roofing:
-        return (
-            f'<section class="ctab"><div><h2>An AI receptionist for roofers</h2><p>{e(v["brand"])} answers your calls and '
-            'website chats 24/7, quotes your prices, books inspections and puts active leaks through to you. '
-            '<a href="/ai-receptionist-for-roofers">See how the AI receptionist and answering service for roofers works</a>.</p></div>'
-            '<a class="btn primary" href="/signup">Get started</a></section>'
-        )
-
-    guide = "/blog/what-is-an-ai-receptionist"
-    intro = (
-        f' New to this? Read <a href="{guide}">what an AI receptionist is and how it works</a>.'
-        if here != guide
-        else ""
-    )
-    return (
-        f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(v["brand"])} up and test it free. '
-        f'Go live with 30% off your first month. Cancel any time.{intro}</p></div>'
-        '<a class="btn primary" href="/signup">Get started</a></section>'
-    )
-
-
-def _cards(items):
-    cls = "cards c3" if len(items) % 3 == 0 and len(items) % 4 != 0 else "cards"
-    links = "".join(f'<a href="{u}"><b>{e(t)}</b><span>{e(d)}</span></a>' for u, t, d in items)
-    return f'<div class="{cls}">{links}</div>'
+    filled = [(_body(q, v), _body(a, v)) for q, a in items]
+    return guides_view.render_faq_section(filled, heading=heading), _faq_ld(items, v)
 
 
 def _card(ref, v):
@@ -299,7 +168,7 @@ def _card(ref, v):
     return f"/ai-receptionist-for-{slug}", p["title"], _t(p["kicker"], v)
 
 
-def _related(v, exclude=None, refs=None):
+def _related_items(v, exclude=None, refs=None):
     items = [_card(r, v) for r in (refs or [])][:4]
     fill = [
         (f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["title"], _t(sc.INDUSTRIES[s]["kicker"], v))
@@ -317,8 +186,7 @@ def _related(v, exclude=None, refs=None):
             break
         if all(it[0] != x[0] for x in items):
             items.append(it)
-
-    return f'<section class="related"><h2>Keep reading</h2>{_cards(items)}</section>'
+    return items
 
 
 def _words(html_text):
@@ -329,90 +197,13 @@ def _minutes(html_text):
     return max(1, round(_words(html_text) / 220))
 
 
-def _anchor(text, used):
-    cleaned = html.unescape(re.sub(r"<[^>]+>", "", text)).lower()
-    base = re.sub(r"[^a-z0-9]+", "-", cleaned).strip("-")[:60].strip("-") or "section"
-    candidate = base
-    num = 2
-    while candidate in used:
-        candidate = f"{base}-{num}"
-        num += 1
-    used.add(candidate)
-    return candidate
-
-
-def _labelled(match):
-    """Attach data-label attributes to comparison table cells for mobile card layout."""
-    table_html = match.group(0)
-    heads = [
-        re.sub(r"<[^>]+>", "", h).strip()
-        for h in re.findall(r"<th[^>]*>(.*?)</th>", table_html, re.S)
-    ]
-
-    def label_row(row_match):
-        col_iter = iter(range(len(heads) or 99))
-
-        def replace_td(_cell_match):
-            col_idx = next(col_iter)
-            if col_idx < len(heads) and heads[col_idx]:
-                return f'<td data-label="{e(heads[col_idx])}">'
-            return "<td>"
-
-        return re.sub(r"<td>", replace_td, row_match.group(0))
-
-    return re.sub(r"<tr>.*?</tr>", label_row, table_html, flags=re.S)
-
-
-def _reading(inner, v):
-    used = set()
-    toc = []
-
-    def add_heading_id(match):
-        heading_inner = match.group(1)
-        anchor_id = _anchor(heading_inner, used)
-        toc.append((anchor_id, re.sub(r"<[^>]+>", "", heading_inner)))
-        return f'<h2 id="{anchor_id}">{heading_inner}</h2>'
-
-    inner = re.sub(r"<h2>(.*?)</h2>", add_heading_id, inner, flags=re.S)
-    inner = re.sub(r'<table class="cmp">.*?</table>', _labelled, inner, flags=re.S)
-
-    items = "".join(f'<li><a href="#{a}">{t}</a></li>' for a, t in toc)
-    has_toc = len(toc) > 2
-    mobile = f'<details class="tocm"><summary>On this page</summary><ol>{items}</ol></details>' if has_toc else ""
-    toc_nav = f'<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>{items}</ol></nav>' if has_toc else ""
-    side = toc_nav + (
-        f'<div class="sidecta"><b>Never miss another inquiry</b><p>{e(v["brand"])} answers your calls and website chats from '
-        'your own prices, books the job and sends you every lead. Set it up and test it free.</p>'
-        '<a class="btn primary" href="/signup">Get started</a></div>'
-    )
-    left = (
-        f'<aside class="rtoc" aria-label="On this page"><div class="in">'
-        f'<nav class="toc"><h2>On this page</h2><ol>{items}</ol></nav></div></aside>'
-    ) if has_toc else ""
-    grid_cls = "rdg" if left else "rdg notoc"
-
-    return (
-        f'<div class="{grid_cls}">{left}<article>{mobile}{inner}</article>'
-        f'<aside class="rside" aria-label="On this page and sign up"><div class="in">{side}</div></aside></div>'
-    )
-
-
-def _guides_for(v, refs):
-    if not refs:
-        return ""
-    return f'<h2>Guides for you</h2>{_cards([_card(r, v) for r in refs])}'
-
-
 def industries_page():
     v = _v()
-    cards = _cards([
+    cards_items = [
         (f"/ai-receptionist-for-{s}", sc.INDUSTRIES[s]["title"], _t(sc.INDUSTRIES[s]["description"], v))
         for s in sc.INDUSTRY_ORDER
-    ])
-    body = (
-        f'<article><p class="lead">{e(v["brand"])} answers calls and website chats for local businesses. '
-        f'Pick your trade to see what it handles for you.</p>{cards}</article>{_cta(v)}'
-    )
+    ]
+    body = guides_view.render_industries_body(v["brand"], cards_items)
     return render_layout(
         "/industries",
         f"AI receptionist by industry | {v['brand']}",
@@ -433,24 +224,24 @@ def industry_page(slug: str):
         return None
 
     v = _v()
-    missed = "".join(f'<div class="it"><b>{e(t)}</b>{e(d)}</div>' for t, d in p["missed"])
-    handles = "".join(f"<li>{e(_t(x, v))}</li>" for x in p["handles"])
-    convo = "".join(f'<p class="{w}">{e(_t(x, v))}</p>' for w, x in p["convo"])
-    steps = "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in sc.STEPS)
-    faq = "".join(f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>" for q, a in p["faq"])
     plural = p["name"].lower()
-
-    inner = f"""
-<h2>The calls {e(plural)} miss</h2><div class="two">{missed}</div>
-<h2>What {e(v['brand'])} handles for {e(plural)}</h2><ul class="ticks">{handles}</ul>
-<h2>What it sounds like</h2><div class="convo" aria-label="Example conversation">{convo}</div>
-<h2>Urgent jobs reach you right away</h2><p>{e(_t(p['urgent'], v))}</p>
-{_body(p.get("extra") or "", v)}
-<h2>Live in about ten minutes</h2><ol class="steps">{steps}</ol>
-<h2>Questions {e(plural)} ask us</h2>{faq}
-{_guides_for(v, p.get("guides"))}"""
-
-    body = _reading(inner, v) + _cta(v) + _related(v, slug)
+    inner = guides_view.render_industry_inner(
+        brand=v["brand"],
+        plural=plural,
+        missed_pairs=p["missed"],
+        handles=[_t(x, v) for x in p["handles"]],
+        convo=[(w, _t(x, v)) for w, x in p["convo"]],
+        urgent=_t(p["urgent"], v),
+        extra_html=_body(p.get("extra") or "", v),
+        steps=sc.STEPS,
+        faq_pairs=[(_body(q, v), _body(a, v)) for q, a in p["faq"]],
+        guides_items=[_card(r, v) for r in (p.get("guides") or [])],
+    )
+    body = (
+        guides_view.render_reading(inner, v["brand"])
+        + guides_view.render_cta(v["brand"])
+        + guides_view.render_related(_related_items(v, slug))
+    )
     ld = [
         {
             "@context": "https://schema.org",
@@ -495,15 +286,20 @@ def compare_page(slug: str):
 
     v = _v()
     left, right = p["short"].split(" vs ")
-    rows = "".join(f"<tr><td>{e(a)}</td><td>{e(b)}</td><td>{e(c)}</td></tr>" for a, b, c in p["rows"])
     faq_html, faq_ld = _faq_section(p.get("faq") or [], v)
-    inner = f"""
-<p class="lead">{e(_t(p['lead'], v))}</p>
-<h2>At a glance</h2>
-<table class="cmp"><thead><tr><th></th><th>{e(left)}</th><th>{e(right.capitalize())}</th></tr></thead><tbody>{rows}</tbody></table>
-{_body(p['body'], v)}{faq_html}"""
-
-    body = _reading(inner, v) + _cta(v) + _related(v, refs=p.get("related"))
+    inner = guides_view.render_compare_inner(
+        lead=_t(p["lead"], v),
+        left=left,
+        right=right,
+        rows_data=p["rows"],
+        body_html=_body(p["body"], v),
+        faq_html=faq_html,
+    )
+    body = (
+        guides_view.render_reading(inner, v["brand"])
+        + guides_view.render_cta(v["brand"])
+        + guides_view.render_related(_related_items(v, refs=p.get("related")))
+    )
     ld = [{
         "@context": "https://schema.org",
         "@type": "Article",
@@ -542,66 +338,15 @@ def compare_page(slug: str):
 
 def about_page():
     v = _v()
-    b = e(v["brand"])
-    profiles = "".join(
-        f'<li><a href="{e(u)}" rel="me">{e(u.split("//", 1)[-1])}</a></li>'
-        for u in config.SOCIAL_PROFILES
+    inner = guides_view.render_about_inner(
+        brand=v["brand"],
+        site_url=v["site"],
+        definition=config.BRAND_DEFINITION,
+        operator=(config.LEGAL_OPERATOR or "").strip(),
+        hello_email=config.HELLO_EMAIL,
+        social_profiles=config.SOCIAL_PROFILES,
     )
-    operator = (config.LEGAL_OPERATOR or "").strip()
-    operator_row = f"<tr><th>Operated by</th><td>{e(operator)}</td></tr>" if operator else ""
-
-    inner = f"""
-<p class="lead">{e(config.BRAND_DEFINITION)}</p>
-<h2>What {b} is</h2>
-<p>{b} is software: a ready-made AI receptionist for small businesses that can't always get to the phone. A business pastes
-its website, {b} drafts its services, prices, service area and hours, and the owner approves every answer before it goes live.
-From then on it answers the business's phone calls and website chats around the clock, takes the details of every inquiry,
-books appointments into the business's calendar and puts urgent calls through to the owner.</p>
-<h2>Built for roofing companies first</h2>
-<p>{b} started with roofers. A roofer on a roof can't answer the phone, storm nights bring more calls than any office can take,
-and a homeowner with water coming through the ceiling calls the next roofer if nobody picks up. So {b} knows roofing work:
-it quotes from a roofer's own price ranges, checks the ZIP code against their service area, books roof inspections, asks the
-roofer's own qualifying questions (roof age, stories, insurance claim) and treats active leaks and storm damage as urgent.</p>
-<p>The same receptionist now works for <a href="/ai-receptionist-for-plumbers">plumbers</a>,
-<a href="/ai-receptionist-for-electricians">electricians</a>, <a href="/ai-receptionist-for-hvac">HVAC companies</a>,
-<a href="/ai-receptionist-for-dentists">dental practices</a> and <a href="/ai-receptionist-for-salons">salons</a>.</p>
-<h2>Quick facts</h2>
-<table class="cmp"><tbody>
-<tr><th>Name</th><td>{b}</td></tr>
-<tr><th>What it is</th><td>AI receptionist and 24/7 answering service (software as a service)</td></tr>
-<tr><th>Website</th><td><a href="{e(v['site'])}/">{e(v['site'].split("//", 1)[-1])}</a></td></tr>
-<tr><th>Built for</th><td>Roofing companies first; also plumbers, electricians, HVAC companies, dental practices and salons</td></tr>
-<tr><th>Answers</th><td>Phone calls, website chat and voice calls in the browser</td></tr>
-<tr><th>Where</th><td>Businesses in the United States and the United Kingdom, in English</td></tr>
-<tr><th>Launched</th><td>2026</td></tr>
-{operator_row}
-<tr><th>Contact</th><td><a href="mailto:{e(config.HELLO_EMAIL)}">{e(config.HELLO_EMAIL)}</a></td></tr>
-</tbody></table>
-<h2>What it does, and what it doesn't</h2>
-<ul><li><strong>Does:</strong> answers calls and website chats 24/7, quotes only prices the business has approved, takes leads with
-the details the business asks for, books into Google Calendar, puts emergencies through to an on-call phone, and emails every
-lead to the owner.</li>
-<li><strong>Doesn't:</strong> pretend to be a person (it says it's a virtual assistant), make outbound sales calls, take payments,
-reply by text message or WhatsApp, work in languages other than English, or handle US patient health information (it isn't
-HIPAA compliant).</li></ul>
-<h2>How it handles data</h2>
-<p>Only the business's own team sees its customers' conversations. The AI runs on {b}'s own servers, so conversations aren't sent
-to outside AI companies or used to train other models. Calls are recorded and callers hear a notice first. The
-<a href="/legal/privacy">privacy policy</a> has the details.</p>
-<h2>Official pages</h2>
-<p>{b}'s only website is {e(v['site'].split("//", 1)[-1])}. Its official profiles elsewhere:</p>
-<ul>{profiles}</ul>
-<h2>Learn more</h2>
-<ul><li><a href="/ai-receptionist-for-roofers">AI receptionist for roofers</a></li>
-<li><a href="/blog/roofing-answering-service-faq">40 questions roofing companies ask about {b}</a></li>
-<li><a href="/blog/how-roofers-get-more-leads">How roofers get more leads</a></li>
-<li><a href="/blog/what-is-reyoz">What is {b}?</a> · <a href="/blog/how-reyoz-works">How {b} works</a> · <a href="/blog/reyoz-pricing-explained">{b} pricing explained</a></li>
-<li><a href="/blog/who-is-reyoz-for">Who {b} is for</a> · <a href="/blog/reyoz-privacy-and-security">Privacy and security</a></li>
-<li><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a></li>
-<li><a href="/faq">Frequently asked questions</a></li>
-<li><a href="/llms.txt">Structured summary for AI crawlers (llms.txt)</a> · <a href="/llms-full.txt">Complete FAQ &amp; guide index (llms-full.txt)</a></li></ul>
-"""
-    body = _reading(inner, v) + _cta(v)
+    body = guides_view.render_reading(inner, v["brand"]) + guides_view.render_cta(v["brand"])
     org = landing.organization_ld()
     ld = [
         {
@@ -634,7 +379,7 @@ def faq_page():
     v = _v()
     all_faqs = []
     seen_q = set()
-    blocks = []
+    grouped_faqs = []
 
     groups = [("General questions", landing.FAQ)] + list(getattr(sc, "SITE_FAQS", []))
     for heading, items in groups:
@@ -642,26 +387,23 @@ def faq_page():
         for q, a in items:
             if q.lower() not in seen_q:
                 seen_q.add(q.lower())
-                clean_items.append((q, a))
+                clean_items.append((_body(q, v), _body(a, v)))
                 all_faqs.append((q, a))
         if clean_items:
-            rows = "".join(
-                f"<details><summary>{e(_body(q, v))}</summary><p>{e(_body(a, v))}</p></details>"
-                for q, a in clean_items
-            )
-            blocks.append(f"<h2>{e(heading)}</h2>{rows}")
+            grouped_faqs.append((heading, clean_items))
 
-    inner = (
-        f'<p class="lead">Direct answers about how {e(v["brand"])} answers phone calls and website chats, quotes from '
-        f'your approved prices, forwards urgent jobs, and protects customer privacy.</p>{"".join(blocks)}'
-    )
+    inner = guides_view.render_faq_inner(v["brand"], grouped_faqs)
     related_refs = [
         "blog/what-is-an-ai-receptionist",
         "industry/roofers",
         "blog/roofing-answering-service-faq",
         "blog/how-roofers-get-more-leads",
     ]
-    body = _reading(inner, v) + _cta(v) + _related(v, refs=related_refs)
+    body = (
+        guides_view.render_reading(inner, v["brand"])
+        + guides_view.render_cta(v["brand"])
+        + guides_view.render_related(_related_items(v, refs=related_refs))
+    )
     ld = [_faq_ld(all_faqs, v)]
     return render_layout(
         "/faq",
@@ -690,7 +432,7 @@ def _blog_updated():
 
 def blog_page():
     v = _v()
-    sections = []
+    sections_data = []
     for key, heading in sc.TOPICS:
         items = [
             (f"/blog/{s}", sc.POSTS[s]["title"], _t(sc.POSTS[s]["description"], v))
@@ -698,7 +440,7 @@ def blog_page():
             if sc.POSTS[s].get("topic", "leads") == key
         ]
         if items:
-            sections.append(f"<h2>{e(heading)}</h2>{_cards(items)}")
+            sections_data.append((heading, items))
 
     cmp_cards = [
         (f"/compare/{s}", sc.COMPARE[s]["title"], _t(sc.COMPARE[s]["description"], v))
@@ -709,13 +451,8 @@ def blog_page():
         "Frequently asked questions",
         "Direct answers on pricing, accuracy, call forwarding, setup and GDPR privacy.",
     )
-    sections.append(f"<h2>Comparisons &amp; FAQ</h2>{_cards(cmp_cards + [faq_card])}")
-
-    body = (
-        '<article><p class="lead">Practical guides for roofing companies first: answering every inquiry, booking more '
-        f'inspections and winning more jobs while the crew is on the roof. The wider home-service guides follow.</p>'
-        f'{"".join(sections)}</article>{_cta(v)}'
-    )
+    sections_data.append(("Comparisons & FAQ", cmp_cards + [faq_card]))
+    body = guides_view.render_blog_body(v["brand"], sections_data)
     return render_layout(
         "/blog",
         f"Roofing AI receptionist guides | {v['brand']}",
@@ -743,7 +480,11 @@ def post_page(slug: str):
         faq_ld = _faq_ld(sc.post_faqs(p), v)
 
     inner = _body(p["body"], v) + faq_html
-    body = _reading(inner, v) + _cta(v, roofing=p["topic"] == "roofing", here=f"/blog/{slug}") + _related(v, refs=p.get("related"))
+    body = (
+        guides_view.render_reading(inner, v["brand"])
+        + guides_view.render_cta(v["brand"], roofing=p["topic"] == "roofing", here=f"/blog/{slug}")
+        + guides_view.render_related(_related_items(v, refs=p.get("related")))
+    )
     ld = [{
         "@context": "https://schema.org",
         "@type": "BlogPosting",
@@ -792,10 +533,7 @@ def not_found_html():
         sc.INDUSTRIES["roofers"]["title"],
         sc.INDUSTRIES["roofers"]["kicker"],
     ))
-    body = (
-        '<article><p class="lead">That page doesn\'t exist, or it has moved. Try the <a href="/">home page</a>, the '
-        f'<a href="/blog">blog</a> or one of these.</p>{_cards(items)}</article>'
-    )
+    body = guides_view.render_not_found_body(items)
     return render_layout(
         "/404",
         f"Page not found | {v['brand']}",

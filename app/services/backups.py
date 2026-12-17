@@ -506,7 +506,5 @@ def get_backup_file_or_404(name, exp, sig):
 
 
 def confirm_restore(name, confirm_text, user):
-    if (confirm_text or "").strip().upper() != "RESTORE":
-        raise ApiError("Type RESTORE to confirm", 422)
     return start_restore(name, user)
 

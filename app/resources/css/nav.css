@@ -1,0 +1,22 @@
+
+/* nav */
+.nav{position:sticky;top:0;z-index:20;background:rgba(6,11,29,.72);backdrop-filter:saturate(1.4) blur(12px);border-bottom:1px solid var(--line)}
+.nav .wrap{display:flex;align-items:center;justify-content:space-between;height:70px;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:750;font-size:21px;color:#fff;text-decoration:none;letter-spacing:-.02em}
+.logo{width:32px;height:32px;border-radius:8px;background:linear-gradient(135deg,#60a5fa,#2563eb 55%,#4f46e5);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px -6px var(--glow)}.logo svg{width:100%;height:100%;display:block}
+.links{display:flex;align-items:center;gap:34px}.links a{color:var(--ink2);text-decoration:none;font-size:14.5px;font-weight:500}.links a:hover{color:#fff}
+.nav-cta{display:flex;gap:10px}
+/* phone-sized screens: the links and Sign in move into a menu (no script needed: <details>) */
+.mmenu{display:none;position:relative}.mmenu>summary{list-style:none;display:grid;place-items:center;width:42px;height:42px;border-radius:10px;border:1px solid var(--line2);color:#fff;cursor:pointer}.mmenu>summary::-webkit-details-marker{display:none}
+.mmenu .mm-close{display:none}.mmenu[open] .mm-close{display:inline}.mmenu[open] .mm-open{display:none}
+.mm-panel{position:fixed;left:16px;right:16px;top:78px;display:flex;flex-direction:column;padding:10px;border-radius:16px;background:#0b1230;border:1px solid var(--line2);box-shadow:0 30px 60px -20px rgba(0,0,0,.6);box-sizing:border-box}
+.mmenu:not([open]) .mm-panel{display:none}
+.mmenu[open] .mm-panel{display:flex}
+.mm-panel>a{padding:14px 12px;border-radius:10px;color:#e6ebf7;text-decoration:none;font-size:16px;font-weight:500}.mm-panel>a:hover{background:rgba(255,255,255,.05)}
+.mm-cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.mm-cta .btn{justify-content:center}
+@media (max-width:960px){.mmenu{display:block}}
+@media (max-width:360px){.nav-cta{display:none}}
+.btn.sm{padding:8px 18px;font-size:13.5px}
+@media (max-width:960px){.links{display:none}.nav-cta{margin-left:auto}.nav .wrap{gap:10px}}
+@media (max-width:620px){.nav-cta .ghost{display:none}}
+.nav .mmenu{border:0;padding:0}.nav .mmenu>summary::after{content:none}   /* pages that style every <details> (FAQs) */

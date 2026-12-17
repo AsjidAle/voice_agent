@@ -58,14 +58,15 @@ ok(not any(s in C.open_roles() or f'href="/careers/{s}"' in r.text or client.get
    and "Appointment Setter" not in r.text and "Business Development Executive" not in r.text,
    "Appointment Setter and Business Development Executive are hidden for now")
 ok("sales-intern" in C.open_roles() and 'href="/careers/sales-intern"' in r.text, "the Sales Intern role is open")
-ok(all(s in C.open_roles() and C.ROLES[s]["team"] == "engineering" for s in ("full-stack-engineer", "frontend-developer", "devops-engineer"))
-   and "DevOps Engineer (AWS, GCP, Azure)" in r.text, "Full Stack, Frontend and DevOps engineering roles are open")
+ok("frontend-developer" in C.open_roles() and C.ROLES["frontend-developer"]["team"] == "engineering"
+   and "Frontend Developer" in r.text, "Frontend engineering role is open")
 ok("People &amp; HR" in r.text, "HR has its own team on /careers")
 ok("3 openings" in r.text, "roles with several openings say how many")
 # the QA post split in two: one open, one hired for
-ok(C.ROLES["software-qa"]["openings"] == 1 and C.filled_roles() == ["sales-lead", "telephony-engineer", "software-qa-nov-2026"]
-   and "software-qa-nov-2026" not in C.open_roles() and "telephony-engineer" not in C.open_roles(),
-   "Software QA is two posts (one open, one filled), and Sales Lead and Telephony Engineer are filled")
+ok(C.ROLES["software-qa"]["openings"] == 1
+   and C.filled_roles() == ["sales-lead", "telephony-engineer", "full-stack-engineer", "devops-engineer", "software-qa-nov-2026"]
+   and not any(s in C.open_roles() for s in ("software-qa-nov-2026", "telephony-engineer", "full-stack-engineer", "devops-engineer")),
+   "Software QA is two posts (one open, one filled), and Sales Lead, Telephony Engineer, Full Stack Engineer, and DevOps Engineer are filled")
 qsec = r.text[r.text.index('id="team-quality"'):]
 qsec = qsec[:qsec.index("</section>")]
 ok('id="filled"' not in r.text and 'class="jr filled" href="/careers/software-qa-nov-2026"' in qsec and "Posted" not in qsec
@@ -74,10 +75,17 @@ ok('id="filled"' not in r.text and 'class="jr filled" href="/careers/software-qa
    "/careers lists the filled QA post in the Quality team, after the open roles, with its tags and Filled (no posted date)")
 esec = r.text[r.text.index('id="team-engineering"'):]
 esec = esec[:esec.index("</section>")]
-ok('class="jr filled" href="/careers/telephony-engineer"' in esec and esec.index('href="/careers/devops-engineer"') < esec.index("/careers/telephony-engineer")
+ok('class="jr filled" href="/careers/telephony-engineer"' in esec and 'class="jr filled" href="/careers/full-stack-engineer"' in esec
+   and 'class="jr filled" href="/careers/devops-engineer"' in esec
+   and esec.index('href="/careers/frontend-developer"') < esec.index("/careers/telephony-engineer")
+   and esec.index('href="/careers/frontend-developer"') < esec.index("/careers/full-stack-engineer")
+   and esec.index('href="/careers/frontend-developer"') < esec.index("/careers/devops-engineer")
    and '<span>Full-time</span><span>Remote</span><span class="done">Filled</span>' in esec
-   and "3 roles, 1 filled" in esec and send("telephony-engineer", form(email="telephony-late@example.com")).status_code == 404,
-   "the Telephony Engineer role is filled: listed after the open engineering roles, with its tags and Filled, and closed to applications")
+   and "1 role, 3 filled" in esec
+   and send("telephony-engineer", form(email="telephony-late@example.com")).status_code == 404
+   and send("full-stack-engineer", form(email="fullstack-late@example.com")).status_code == 404
+   and send("devops-engineer", form(email="devops-late@example.com")).status_code == 404,
+   "the Telephony, Full Stack, and DevOps Engineer roles are filled: listed after the open engineering role, with their tags and Filled, and closed to applications")
 ssec = r.text[r.text.index('id="team-sales"'):]
 ssec = ssec[:ssec.index("</section>")]
 ok('class="jr filled" href="/careers/sales-lead"' in ssec and ssec.index('href="/careers/closer"') < ssec.index("/careers/sales-lead")
@@ -97,7 +105,7 @@ ok(all("All open roles" not in client.get(f"/careers/{s}").text for s in ("softw
    "role pages have no All open roles button")
 ok(all(f'href="/careers/{s}"' in r.text for s in C.open_roles()), "each role links to its own page")
 remote = [s for s in C.open_roles() if C.ROLES[s].get("remote")]
-ok(remote == ["full-stack-engineer", "frontend-developer", "devops-engineer", "software-qa"]
+ok(remote == ["frontend-developer", "software-qa"]
    and "Johar Town, Lahore" in r.text and "in the US" not in r.text,
    "only the open engineering and software QA roles are remote; the rest are on-site in Lahore")
 q = client.get("/careers/call-qa").text
@@ -116,18 +124,32 @@ ok(tr.status_code == 200 and "Telephony" in tr.text and "This role is filled" in
 ok(not any(w in tr.text for w in ("Twilio", "SIP", "FastAPI", "MongoDB", "WebSocket", "What you'll do", "Nice to have")),
    "the telephony role names nothing about how our calls work")
 
-r = client.get("/careers/full-stack-engineer")
+fs = client.get("/careers/full-stack-engineer")
+fsjobs = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', fs.text, re.S))
+          for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]
+ok(fs.status_code == 200 and "Full Stack Engineer" in fs.text and "This role is filled" in fs.text
+   and 'enctype="multipart/form-data"' not in fs.text and not fsjobs and "noindex" in fs.text,
+   "the filled full-stack role page stays up as filled without a form or JobPosting")
+
+dv = client.get("/careers/devops-engineer")
+dvjobs = [x for x in (json.loads(y) for y in re.findall(r'<script type="application/ld\+json">(.*?)</script>', dv.text, re.S))
+          for x in (x if isinstance(x, list) else [x]) if x.get("@type") == "JobPosting"]
+ok(dv.status_code == 200 and "DevOps Engineer" in dv.text and "This role is filled" in dv.text
+   and 'enctype="multipart/form-data"' not in dv.text and not dvjobs and "noindex" in dv.text,
+   "the filled DevOps role page stays up as filled without a form or JobPosting")
+
+r = client.get("/careers/frontend-developer")
 ld = [json.loads(x) for x in re.findall(r'<script type="application/ld\+json">(.*?)</script>', r.text, re.S)]
 jobs = [x for block in ld for x in (block if isinstance(block, list) else [block]) if x.get("@type") == "JobPosting"]
-ok(r.status_code == 200 and "Full Stack Engineer" in r.text and 'enctype="multipart/form-data"' in r.text, "a role page has the role and the form")
+ok(r.status_code == 200 and "Frontend Developer" in r.text and 'enctype="multipart/form-data"' in r.text, "a role page has the role and the form")
 ok('<header class="nav">' in r.text and 'class="mmenu"' in r.text and "We&#x27;re hiring" not in r.text and "eyebrow" not in r.text,
    "careers pages have the home page's header and no badges")
-ok(jobs and jobs[0]["title"] == "Full Stack Engineer" and jobs[0]["hiringOrganization"]["name"]
+ok(jobs and jobs[0]["title"] == "Frontend Developer" and jobs[0]["hiringOrganization"]["name"]
    and jobs[0]["datePosted"] and jobs[0]["employmentType"] == "FULL_TIME", "a role page carries JobPosting data")
 ok(jobs and jobs[0].get("jobLocationType") == "TELECOMMUTE" and "applicantLocationRequirements" not in jobs[0]
    and jobs[0]["jobLocation"]["address"]["addressLocality"] == "Lahore" and "Remote, from anywhere" in r.text,
    "a remote role is a remote job from anywhere (with the office as its place, as Google needs one)")
-ok('<link rel="canonical" href="https://reyoz.example/careers/full-stack-engineer">' in r.text, "a role page has its canonical address")
+ok('<link rel="canonical" href="https://reyoz.example/careers/frontend-developer">' in r.text, "a role page has its canonical address")
 ok(client.get("/careers/astronaut").status_code == 404, "an unknown role is a 404")
 hr = [s for s in C.ROLE_ORDER if C.ROLES[s]["team"] == "people"]
 ok(hr == ["hr"] and C.ROLES["hr"]["openings"] == 1 and C.ROLES["hr"]["need"][0].startswith("4+ years")
@@ -260,7 +282,7 @@ OS._request = fake_request
 OS.settings = lambda provider, doc=None: dict(R2)
 OS.active = lambda: "r2"
 try:
-    r = send("full-stack-engineer", form(email="r2@example.com"), ip="192.0.2.50")
+    r = send("frontend-developer", form(email="r2@example.com"), ip="192.0.2.50")
     a = C.applications.find_one({"email": "r2@example.com"})
     f = C.application_files.find_one({"_id": a["_id"]}) if a else None
     put = [x for x in sent if x[0] == "PUT"]
@@ -274,7 +296,7 @@ try:
     got = client.get(f"/api/platform/careers/applications/{a['_id']}/cv")
     ok(got.status_code == 200 and got.content == PDF, "the admin's download is read from the bucket by the server")
     old_key = f["key"]
-    send("full-stack-engineer", form(email="r2@example.com"), cv=("cv.docx", DOCX, "application/octet-stream"), ip="192.0.2.50")
+    send("frontend-developer", form(email="r2@example.com"), cv=("cv.docx", DOCX, "application/octet-stream"), ip="192.0.2.50")
     f2 = C.application_files.find_one({"_id": a["_id"]})
     ok(f2["key"] != old_key and ("reyoz-public", old_key) not in bucket and bucket.get(("reyoz-public", f2["key"])) == DOCX,
        "a new CV replaces the old one in the bucket")

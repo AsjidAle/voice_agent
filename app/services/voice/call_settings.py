@@ -32,6 +32,31 @@ DEFAULTS = {"silence_first_s": 10, "silence_between_s": 10, "silence_checks": 2,
 LIMITS = {"silence_first_s": (5, 120), "silence_between_s": (5, 60), "silence_checks": (1, 5)}
 MAX_PRONUNCIATIONS = 300
 
+_MONTHS = {
+    "jan": "January", "feb": "February", "mar": "March", "apr": "April",
+    "jun": "June", "jul": "July", "aug": "August", "sep": "September",
+    "sept": "September", "oct": "October", "nov": "November", "dec": "December",
+}
+_DAYS = {
+    "mon": "Monday", "tue": "Tuesday", "tues": "Tuesday", "wed": "Wednesday",
+    "thu": "Thursday", "thur": "Thursday", "thurs": "Thursday",
+    "fri": "Friday", "sat": "Saturday", "sun": "Sunday",
+}
+_M_PAT = "Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sept|Sep|Oct|Nov|Dec"
+_M_FULL = "January|February|March|April|May|June|July|August|September|October|November|December"
+_D_PAT = "Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun"
+_DAY_NUM = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th)?"
+
+_MONTH_DAY = re.compile(rf"\b({_M_PAT})\.?(?=\s+{_DAY_NUM}\b)", re.I)
+_DAY_MONTH = re.compile(rf"\b({_DAY_NUM})\s+({_M_PAT})\.?\b", re.I)
+_MONTH_YEAR = re.compile(rf"\b({_M_PAT})\.?(?=\s*,?\s*(?:19|20)\d{{2}}\b)", re.I)
+_DAY_RANGE = re.compile(rf"\b({_D_PAT})\s*[-–]\s*({_D_PAT})\b", re.I)
+_DAY_BEFORE_MONTH_OR_TIME = re.compile(
+    rf"\b({_D_PAT})\.?(?=,?\s+(?:{_M_FULL}|\d{{1,2}}(?::\d{{2}})?\s*(?:am|pm))\b)", re.I
+)
+_DAY_TITLE_BEFORE_NUM = re.compile(rf"\b({_D_PAT})\.?(?=,?\s+{_DAY_NUM}\b)")
+_TIME_RANGE = re.compile(r"\b(\d{1,2}(?::\d{2})?\s*(?:am|pm))\s*[-–]\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm))\b", re.I)
+
 _cache = {"at": 0.0, "s": None, "rules": []}
 _lock = threading.Lock()
 
@@ -100,6 +125,17 @@ def silence():
             "prompts": s["silence_prompts"] or PROMPTS[:2], "goodbye": s["silence_goodbye"] or GOODBYE}
 
 
+def _expand_dates(text):
+    """Expand abbreviated dates, weekdays, and time ranges for speech ("Mon Dec 14" -> "Monday December 14")."""
+    text = _MONTH_DAY.sub(lambda m: _MONTHS[m.group(1).lower()], text)
+    text = _DAY_MONTH.sub(lambda m: f"{m.group(1)} {_MONTHS[m.group(2).lower()]}", text)
+    text = _MONTH_YEAR.sub(lambda m: _MONTHS[m.group(1).lower()], text)
+    text = _DAY_RANGE.sub(lambda m: f"{_DAYS[m.group(1).lower()]} to {_DAYS[m.group(2).lower()]}", text)
+    text = _DAY_BEFORE_MONTH_OR_TIME.sub(lambda m: _DAYS[m.group(1).lower()], text)
+    text = _DAY_TITLE_BEFORE_NUM.sub(lambda m: _DAYS[m.group(1).lower()], text)
+    return _TIME_RANGE.sub(lambda m: f"{m.group(1)} to {m.group(2)}", text)
+
+
 def say_words(text):
     """The text as the voice should say it: "We're a SaaS company" -> "We're a sass company"."""
     if not text:
@@ -107,7 +143,7 @@ def say_words(text):
     settings()
     for pat, rep in _cache["rules"]:
         text = pat.sub(lambda m, r=rep: r, text)     # as written: a backslash in it is just a backslash
-    return text
+    return _expand_dates(text)
 
 
 def admin_view():

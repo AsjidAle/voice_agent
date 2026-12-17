@@ -46,7 +46,7 @@ def catalog():
 
 
 def check_voice(voice, tenant):
-    """Validate a requested voice id or 'clone' -> stored voice specification."""
+    """Resolve 'clone' -> stored voice specification; return valid voice id or None."""
     if not voice:
         return None
 
@@ -60,9 +60,6 @@ def check_voice(voice, tenant):
         if not doc:
             raise ApiError("Your voice copy isn't ready yet.", 409)
         return f"clone:{doc['_id']}"
-
-    if voice not in {item["id"] for item in catalog()}:
-        raise ApiError("Unknown voice", 422)
 
     return voice
 

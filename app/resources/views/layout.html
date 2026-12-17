@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en-US">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{FULL_TITLE}}</title>
+<meta name="description" content="{{DESCRIPTION}}">
+{{HEAD_INDEX}}
+<meta property="og:type" content="{{OG_TYPE}}">
+<meta property="og:site_name" content="{{BRAND}}">
+<meta property="og:locale" content="en_US">
+<meta property="og:title" content="{{FULL_TITLE}}">
+<meta property="og:description" content="{{DESCRIPTION}}">
+<meta property="og:url" content="{{URL}}">
+<meta property="og:image" content="{{APP}}/site/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="{{APP}}/site/og.png">
+<meta name="theme-color" content="#060b1d">
+<link rel="icon" href="/site/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.ico" sizes="48x48"><link rel="icon" href="/site/favicon-96.png" sizes="96x96" type="image/png"><link rel="icon" href="/site/favicon-192.png" sizes="192x192" type="image/png"><link rel="apple-touch-icon" href="/site/apple-touch-icon.png">
+<style>{{CSS}}{{NAV_CSS}}</style>
+<script type="application/ld+json">{{LD_JSON}}</script>
+</head>
+<body{{BODY_CLASS}}>
+{{HEADER}}
+<main>
+{{MAIN_HTML}}
+</main>
+<footer>
+<div class="wrap row"><div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{{LOGO_SVG}}</span>{{BRAND}}</a>
+<span>© {{COPYRIGHT_YEAR}} {{ENTITY}}. All rights reserved.</span></div>
+<nav aria-label="Footer"><a href="/about">About</a>{{NAV_LINKS}}<a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a><a href="/careers">Careers</a><a href="mailto:{{SUPPORT}}">Contact</a></nav></div>
+<div class="wrap legal">{{FOOTER_INDUSTRIES}}<a href="/llms.txt">llms.txt</a><a href="/legal">Legal</a></div>
+</footer>
+{{NAV_JS}}
+{{WIDGET_HTML}}
+</body>
+</html>

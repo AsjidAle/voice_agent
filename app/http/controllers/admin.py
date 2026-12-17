@@ -7,11 +7,15 @@ from app.http.controllers.base import invalid_input
 from app.http.requests.admin import (
     AnswerIn,
     AnswerPatch,
+    BusinessFactsIn,
+    IdentityValuesIn,
     IdsIn,
     LeadAlerts,
     LeadPatch,
     OwnerAnswerIn,
+    ProfilePatch,
     PublishIn,
+    QuestionsIn,
     ReviewIn,
     SecurityIn,
     SettingsIn,
@@ -95,8 +99,8 @@ def get_profile(tenant=Depends(tenant_for_admin)):
     return profile.view(tenant)
 
 
-def patch_profile(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    return profile.update(tenant, body)
+def patch_profile(body: ProfilePatch, tenant=Depends(tenant_for_admin)):
+    return profile.update(tenant, body.root)
 
 
 def resolve_review(key: str, body: ReviewIn, tenant=Depends(tenant_for_admin)):
@@ -273,23 +277,24 @@ def get_identity(tenant=Depends(tenant_for_admin)):
     return identity.business_view(tenant)
 
 
-def put_identity(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+def put_identity(body: IdentityValuesIn, tenant=Depends(tenant_for_admin)):
     with invalid_input():
-        return identity.save_values(tenant, body.get("values"))
+        return identity.save_values(tenant, body.values)
 
 
 def get_business_facts(tenant=Depends(tenant_for_admin)):
     return business_facts.business_view(tenant)
 
 
-def put_business_facts(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
-    return business_facts.save_from_payload(tenant, body)
+def put_business_facts(body: BusinessFactsIn, tenant=Depends(tenant_for_admin)):
+    with invalid_input():
+        return business_facts.save_values(tenant, body.values)
 
 
 def get_questions(tenant=Depends(tenant_for_admin)):
     return questions.caller_view(tenant)
 
 
-def put_questions(body: dict[str, Any] = Body(...), tenant=Depends(tenant_for_admin)):
+def put_questions(body: QuestionsIn, tenant=Depends(tenant_for_admin)):
     with invalid_input():
-        return questions.save_tenant(tenant, body.get("caller"), body.get("custom"))
+        return questions.save_tenant(tenant, body.caller, body.custom)

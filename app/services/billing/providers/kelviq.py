@@ -169,7 +169,7 @@ class Kelviq(Provider):
     def _discount_code(self, coupon, currency):
         if not coupon or coupon.get("kind") == "trial_days":
             return None
-        if coupon.get("ephemeral"):   # a one-off (referral, first-month offer): its own single-use code
+        if coupon.get("ephemeral"):   # a one-off (e.g. referral): its own single-use code
             code = _code(coupon.get("code"))[:20] + secrets.token_hex(4).upper()
             self._call("POST", "/discount/", self._discount_body({**coupon, "currency": coupon.get("currency") or currency}, code))
             return code

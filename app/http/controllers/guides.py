@@ -3,8 +3,7 @@ from fastapi import HTTPException
 from fastapi.responses import HTMLResponse
 
 from app.services.site import guides
-from app.services.site.guides import _body, _price_from, _v, all_urls
-from app.services.site.guides_assets import CORE_PILLAR_SLUGS, CSS
+from app.services.site.guides import CORE_PILLAR_SLUGS, CSS, _body, _price_from, _v, all_urls
 
 
 def layout(*args, **kwargs):
