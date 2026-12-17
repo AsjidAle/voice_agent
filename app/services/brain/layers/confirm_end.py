@@ -93,18 +93,22 @@ class ConfirmEndLayer:
             st["done_lead"] = {"id": lead_id, "fields": dict(lead), "intent": st.get("intent"), "at": db.now().isoformat()}
             actions.append({"type": "lead_saved", "lead_id": lead_id})
             phone = lead.get("phone")
+            if phone in ("not given", "not sure"):
+                phone = None
+            email = lead.get("email") if lead.get("email") not in (None, "not given", "not sure") else None
             if st.get("booking_id") and st["booking_id"] != st.get("booking_confirmed"):
                 st["booking_confirmed"] = st["booking_id"]      # a later lead in this conversation isn't this visit
                 self.confirm_booking(st["booking_id"], lead_id, lead)
                 actions.append({"type": "booked", "booking_id": st["booking_id"], "when": lead.get("appointment")})
-                text = (f"{thanks} You're booked in for {lead.get('appointment')}. "
-                        + (f"The team will call you on {phone} if anything changes." if phone else "See you then."))
+                follow = (
+                    f"The team will call you on {phone} if anything changes." if phone
+                    else f"The team will email you at {email} if anything changes." if email
+                    else "See you then."
+                )
+                text = f"{thanks} You're booked in for {lead.get('appointment')}. {follow}"
             elif lead.get("callback"):              # after ringing the team: the promise we made, said again
                 text = f"{thanks} I've passed your details on, and one of our experts will call you back {lead['callback']}."
             else:
-                email = lead.get("email") if lead.get("email") not in (None, "not given", "not sure") else None
-                if phone in ("not given", "not sure"):
-                    phone = None
                 ours = self.fields.get("phone")
                 text = f"{thanks} I've passed your details to the team" + (
                     f" and they'll call you on {phone}." if phone and self.kind == "chat"

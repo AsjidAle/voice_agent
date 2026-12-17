@@ -45,8 +45,22 @@ DEFAULTS = {
 OFFER = 3                      # slots offered at a time
 
 
+def _non_roofing(tenant):
+    from app.services import own_site
+    if own_site.is_ours(tenant):
+        return True
+    try:
+        from app.models import business_categories
+        return not business_categories.is_roofing(tenant)
+    except Exception:
+        return bool((tenant or {}).get("category") and (tenant or {}).get("category") != "roofing")
+
+
 def settings(tenant):
-    return {**DEFAULTS, **(tenant.get("calendar") or {})}
+    s = {**DEFAULTS, **(tenant.get("calendar") or {})}
+    if not s.get("title") or (s["title"] == DEFAULTS["title"] and _non_roofing(tenant)):
+        s["title"] = "Appointment"
+    return s
 
 
 def enabled(tenant):
