@@ -9,7 +9,7 @@ def view(tenant):
     s = security.settings(tenant)
     used = security.usage_today(tenant["_id"])
     events = [{"kind": e["kind"], "detail": e["detail"], "count": e["count"], "last_at": e["last_at"],
-               "day": e["day"]} for e in security.recent_events(tenant["_id"])]
+               "last_ip": e.get("last_ip"), "day": e["day"]} for e in security.recent_events(tenant["_id"])]
     return out({"domains": tenant.get("domains") or [], **s, "dev_mode": config.DEV_MODE,
                 "localhost_testing": config.ALLOW_LOCALHOST,      # offer the localhost switch (never in production)
                 "usage_today": {"messages": used["messages"], "call_minutes": round(used["call_seconds"] / 60, 1)},

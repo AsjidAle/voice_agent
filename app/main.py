@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.http.controllers import base, branding, voice
-from app.http.middlewares.asgi import ( BodyLimit, HeadAsGet, SecurityHeaders, WidgetCORS, WidgetHostOnly )
+from app.http.middlewares.asgi import ( BodyLimit, HeadAsGet, RequestLog, SecurityHeaders, WidgetCORS, WidgetHostOnly )
 from app.models import db
 from app.routes import api, web
 from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion
@@ -60,6 +60,7 @@ app.mount("/demo", StaticFiles(directory=str(config.STATIC_DIR / "demo"), html=T
 app.mount("/site", StaticFiles(directory=str(config.STATIC_DIR / "site")), name="site-static")
 
 # Pure ASGI middleware stack (outermost runs first)
+app.add_middleware(RequestLog)
 app.add_middleware(HeadAsGet)
 app.add_middleware(SecurityHeaders)
 app.add_middleware(WidgetHostOnly)

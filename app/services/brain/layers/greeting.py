@@ -232,7 +232,11 @@ class GreetingLayer:
         pending = self.state.get("pending") if self.state.get("flow") == "qualify" else None
         again = (" " + self.question(pending)) if pending else ""
         if _HEAR_ME.match(t):
-            yes = "Yes, I can hear you." if self.kind == "voice" else "Yes, I'm here."
+            last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
+            if self.kind == "voice" and "can hear you" in last.lower():
+                yes = "I can hear you clearly."
+            else:
+                yes = "Yes, I can hear you." if self.kind == "voice" else "Yes, I'm here."
             return _reply(yes + (again or " How can I help?"), "greeting")
         if _IM_HERE.match(t) or (self.checked_in() and _STILL_HERE.match(t)):
             # "yes, I'm here" after "are you still there?": carry on, never "I don't have that information"

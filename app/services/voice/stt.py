@@ -84,15 +84,15 @@ def _suffix(mime):
     return ".bin"
 
 
-def trim_silence(pcm, frame_ms=20, pad_ms=200):
+def trim_silence(pcm, frame_ms=20, pad_ms=250):
     """Cut leading/trailing frames whose energy is well below the loudest part. Empty if no speech."""
     n = SR * frame_ms // 1000
     frames = len(pcm) // n
     if frames == 0:
         return pcm[:0]
     rms = np.sqrt((pcm[: frames * n].reshape(frames, n) ** 2).mean(axis=1))
-    # relative to the peak so quiet mics still work, with an absolute floor for pure noise
-    voiced = np.flatnonzero(rms > max(0.004, 0.08 * rms.max()))
+    # relative to the peak (capped so a single loud pop doesn't trim quiet speech or digits), with an absolute floor
+    voiced = np.flatnonzero(rms > max(0.003, min(0.015, 0.05 * rms.max())))
     if len(voiced) == 0:
         return pcm[:0]
     pad = pad_ms // frame_ms

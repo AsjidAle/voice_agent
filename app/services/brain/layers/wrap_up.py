@@ -177,7 +177,7 @@ def _could_be(key, text):
     if key == "phone":
         return len(re.sub(r"\D", "", text)) >= 5
     if key == "email":
-        return "@" in text or bool(re.search(r"\bat\b.*\bdot\b", text, re.I))
+        return bool(re.search(r"@|\bat\b.*\b(?:dot\b|[a-z0-9-]+\.[a-z]{2,}\b)", text, re.I))
     return bool(re.search(r"\d", text)) and len(text) <= 20
 
 
@@ -291,9 +291,14 @@ def _correction(text, lead, region, own=None):
 
 
 def _says_something_else(pending, text):
-    """A reply to 'what's your name / number / postcode' that is plainly about something else."""
+    """A reply to 'what's your name / number / postcode / email' that is plainly about something else."""
     words = text.split()
     if pending in ("phone", "postcode") and re.search(r"\d", text):
+        return False
+    if pending == "email" and re.search(
+        r"@|\b(?:dot|at the rate|at the red|gmail|jmail|hotmail|yahoo|outlook|icloud)\b|\.[a-z]{2,}\b",
+        text, re.I,
+    ):
         return False
     return len(words) >= 4 or _QUESTION.search(text) is not None
 
@@ -302,8 +307,19 @@ _THATS_IT = re.compile(r"\b(that'?s|that is|thats) (it|all|everything|the (whole
                        r"\b(no more|nothing (more|else)|finished|complete)\b", re.I)
 
 
+_PHONE_LEAD_IN = re.compile(
+    r"^\W*(?:(?:yes|yeah|yep|yup|ok|okay|sure|well|so|uh+|um+|er+|erm+|and)\W+)*"
+    r"(?:(?:my|the)\s+(?:cell\s+|mobile\s+|phone\s+)?number\s+(?:is|'s)|it\s+is|it'?s|that'?s)\W*$",
+    re.I,
+)
+
+
 def _spoken_phone(phone):
     return ("plus " if phone.strip().startswith("+") else "") + " ".join(re.sub(r"\D", "", phone))
+
+
+def _a_title(title):
+    return ("an " if re.match(r"^[aeiou]", title, re.I) else "a ") + title
 
 
 class WrapUpLayer:
@@ -416,6 +432,24 @@ class WrapUpLayer:
             ("email address", "What's the best email address for you?")
         return _reply(f"That's our own {what}, so the team couldn't get back to you on it. {ask}", "flow")
 
+    def _update_saved_phone(self, phone):
+        st = self.state
+        lead = st.setdefault("lead", {})
+        e164 = phone_e164(phone, self.region)
+        lead["phone"], lead["phone_e164"] = phone, e164
+        lead.pop("phone_as_given", None)
+        done = st.get("done_lead")
+        if done:
+            done["fields"]["phone"] = phone
+            if e164:
+                done["fields"]["phone_e164"] = e164
+            done["fields"].pop("phone_as_given", None)
+            if not self.dry:
+                upd = {"fields.phone": phone}
+                if e164:
+                    upd["fields.phone_e164"] = e164
+                db.leads.update_one({"_id": done["id"], "tenant_id": self.tenant["_id"]}, {"$set": upd})
+
     def own_number(self):
         """The caller talking about their own phone number: correcting it, asking for it back, saying they're about
         to give it, or asking why we mention the country code. Never answered with the business's number.
@@ -463,11 +497,32 @@ class WrapUpLayer:
         if found:
             st.pop("phone_asks", None)
             if have and lead["phone"] != found and (wrong or mine or read_back == "phone" or pending != "phone"):
-                lead["phone"], lead["phone_e164"] = found, phone_e164(found, self.region)
-                lead.pop("phone_as_given", None)
+                for k in ("phone_parts", "phone_pieces"):
+                    st.pop(k, None)
+                self._update_saved_phone(found)
                 st["read_back"] = "phone"
                 return _reply(f"Thanks, I've updated your number to {say(found)}.{again}", "flow")
             return None                                  # a first number: the flow takes it
+        if not in_flow and voice and not found and (mine or awaited or wrong):
+            piece = understand.heard_digits(t)
+            if not piece and mine:
+                tail = re.search(r"\b(?:number|phone|mobile|cell)(?:\s+(?:is|'s))?\b(.*)$", t, re.I)
+                if tail:
+                    piece = understand.heard_digits(tail.group(1))
+            if piece:
+                parts = "" if piece.startswith("+") else (st.get("phone_parts") or "")
+                whole = parts + piece
+                number = _caller_phone(whole, self.region)
+                if number:
+                    for k in ("phone_parts", "phone_pieces"):
+                        st.pop(k, None)
+                    self._update_saved_phone(number)
+                    st["read_back"] = "phone"
+                    return _reply(f"Thanks, I've updated your number to {say(number)}.", "flow")
+                if len(re.sub(r"\D", "", whole)) < 15:
+                    st["phone_parts"] = whole
+                    st["number_awaited"] = (awaited or 0) + 1
+                    return _reply(f"{_spoken_phone(whole)}. Go on.", "flow")
         if pending == "postcode" and not (mine or wrong) and _postcode_in(t, self.region, "postcode"):
             return None                                  # "02139-4307": the ZIP code we asked for, not a number half heard
         if digits >= 7 and about and (pending != "phone" or wrong):   # a number, but not all of it
@@ -585,6 +640,12 @@ class WrapUpLayer:
         pending = st.get("pending")
         if pending in ("name", "phone", "postcode", "email") and _YES.match(self.text) and len(self.text) < 20 \
                 and not understand.looks_like_name(self.text):   # "sure" to "can I take your name?" means go ahead
+            if pending == "phone" and st.get("phone_parts"):
+                return _reply(
+                    f"I've got {_spoken_phone(st['phone_parts'])} so far, which seems a bit short. "
+                    "Please read the full number again, or carry on with the rest.",
+                    "flow",
+                )
             ask = {"name": "What's your name?", "phone": "What's the best number to reach you on?",
                    "postcode": f"What's the {self.v('postcode')}?", "email": "What's your email address?"}[pending]
             st["yes_n"] = st.get("yes_n", 0) + 1
@@ -599,6 +660,8 @@ class WrapUpLayer:
             return _reply(f"No problem. {self.question(pending)}", "flow")
         if pending and (understand.filler_only(self.text) or understand.gibberish(self.text)):
             return _reply(f"Sorry, I didn't catch that. {self.question(pending)}", "flow")   # "Like…": not an answer
+        if pending == "phone" and not re.search(r"\d", self.text) and _PHONE_LEAD_IN.match(self.text):
+            return _reply("Go ahead, I'm listening." if self.kind == "voice" else "Go ahead.", "flow")
         said = bool(pending) and "?" not in self.text      # an answer worded like a question: never asked back at us
         unsure = said and bool(_UNSURE.match(self.text))    # "do not know", "who knows", "can't remember"
         timed = pending == "preferred_time" and bool(_TIME_WORD.search(self.text)) and not _ABOUT_US.search(self.text)
@@ -727,6 +790,10 @@ class WrapUpLayer:
             return None                                # a whole number in one go: the flow takes it and reads it back
         if piece and piece.startswith("+"):
             parts = ""                                 # "plus nine two…": starting again from the top
+        elif parts.startswith("+") and piece and len(re.sub(r"\D", "", parts)) >= 8 and len(piece) >= 4:
+            cc = "1" if parts.startswith("+1") else parts[1:3]
+            if piece.startswith(cc):                   # "9 2 3 0 4" after "+92..." already failed: restarting without "plus"
+                parts = "+"
         whole = parts + (piece or "")
         number = _caller_phone(whole, self.region)
         if number:
@@ -890,7 +957,7 @@ class WrapUpLayer:
         labels = [booking.label(self.tenant, s) for s in slots]
         choice = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " or " + labels[-1]
         title = booking.settings(self.tenant)["title"].lower()
-        return _reply(f"{prefix} I can book a {title} for you on {choice}. Which suits you best?".strip(),
+        return _reply(f"{prefix} I can book {_a_title(title)} for you on {choice}. Which suits you best?".strip(),
                       path, answer_id=answer_id)
 
     def earlier_time(self):
@@ -929,7 +996,7 @@ class WrapUpLayer:
             if r:
                 return r
             name = booking.label(self.tenant, datetime.combine(day, datetime.min.time(), booking.tenant_tz(self.tenant)))
-            sorry = f"{lead_in}Sorry, I've nothing free for a {title} on {name.split(' at ')[0]}."
+            sorry = f"{lead_in}Sorry, I've nothing free for {_a_title(title)} on {name.split(' at ')[0]}."
             return self.offer_slots(sorry, path, answer_id, after=datetime.combine(
                 day + timedelta(days=1), datetime.min.time(), booking.tenant_tz(self.tenant)), keep=True)
         if asked.get("minute") is not None:   # a time on no particular day: the first day it's free
@@ -940,7 +1007,7 @@ class WrapUpLayer:
                     timedelta(minutes=asked["minute"])
                 if booking.is_free(self.tenant, start, self.fields):
                     self.state["slots"] = [start.isoformat()]
-                    return _reply(f"{lead_in}I can book a {title} for you on {booking.label(self.tenant, start)}. "
+                    return _reply(f"{lead_in}I can book {_a_title(title)} for you on {booking.label(self.tenant, start)}. "
                                   "Does that suit you?", path, answer_id=answer_id)
             return None
         if asked.get("part"):

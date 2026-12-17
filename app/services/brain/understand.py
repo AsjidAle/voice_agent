@@ -141,7 +141,7 @@ def spoken_digits(text):
 
 
 # Digits as speech recognition mishears them. Only counted beside digits it heard properly ("three or four").
-_DIGIT_MAYBE = {"or": "0", "ho": "0", "to": "2", "too": "2", "do": "2", "tu": "2", "for": "4", "fore": "4", "ate": "8",
+_DIGIT_MAYBE = {"or": "0", "of": "0", "ho": "0", "to": "2", "too": "2", "do": "2", "tu": "2", "for": "4", "fore": "4", "ate": "8",
                 "tree": "3", "free": "3", "won": "1", "nein": "9", "sex": "6", "sicks": "6"}
 _DIGIT_FILL = {"plus", "and", "then", "uh", "um", "er", "erm", "my", "number", "is", "it's", "its", "the", "a", "dash",
                "hyphen", "space", "ok", "okay", "so", "yes", "yeah", "sorry"}
@@ -165,8 +165,14 @@ def heard_digits(text):
             d, sure = _DIGIT_WORDS[low], sure + 1
         elif low in _DIGIT_MAYBE:
             d = _DIGIT_MAYBE[low]
-        elif low in ("plus", "+") and not out:
-            plus = True
+        elif low in ("plus", "+"):
+            if not out:
+                plus = True
+            elif len("".join(out)) <= 4:
+                # Caller stumbled and restarted from the country code ("plus one si uh plus one 3 2 3...")
+                out.clear()
+                sure = other = 0
+                plus = True
         elif low not in _DIGIT_FILL:
             other += 1
         if d is not None:

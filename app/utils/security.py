@@ -275,11 +275,37 @@ def client_country(request):
     return v if re.fullmatch(r"[A-Z]{2}", v) and v not in ("XX", "T1") else None
 
 
+def client_ip_from_scope(scope):
+    """Resolve the visitor's address from an ASGI scope (HTTP or WebSocket).
+
+    Behind a proxy (TRUST_PROXY=1), checks CLIENT_IP_HEADER (e.g. cf-connecting-ip), then X-Forwarded-For from the
+    right: each proxy appends the address it saw, so the last hop that isn't one of ours is the client.
+    """
+    client = scope.get("client")
+    peer = client[0] if client else "?"
+    if not config.TRUST_PROXY:
+        return peer
+    headers = {}
+    for k, v in scope.get("headers") or []:
+        lk = k.lower()
+        val = v.decode("latin-1")
+        headers[lk] = f"{headers[lk]}, {val}" if lk in headers else val
+    if config.CLIENT_IP_HEADER:
+        v = (headers.get(config.CLIENT_IP_HEADER.encode("latin-1")) or "").strip()
+        if v:
+            return v
+    xff = headers.get(b"x-forwarded-for") or ""
+    hops = [h.strip() for h in xff.split(",") if h.strip()]
+    for hop in reversed(hops):
+        if not _trusted_proxy(hop):
+            return hop
+    return hops[0] if hops else peer
+
+
 def client_ip(request):
-    """The visitor's address for rate limits. Behind a proxy (TRUST_PROXY=1), either a header the edge always
-    overwrites (CLIENT_IP_HEADER, e.g. cf-connecting-ip), or X-Forwarded-For read from the right: each proxy appends
-    the address it saw, so the last hop that isn't one of ours is the client. The leftmost entry is whatever the client
-    typed and is never trusted."""
+    """The visitor's address for rate limits and logging."""
+    if hasattr(request, "scope"):
+        return client_ip_from_scope(request.scope)
     peer = request.client.host if request.client else "?"
     if not config.TRUST_PROXY:
         return peer

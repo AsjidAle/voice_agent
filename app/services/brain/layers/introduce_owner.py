@@ -11,7 +11,7 @@ person_intent, direct_intent.
 import re
 
 from app.models import db
-from app.services import handover, transfers
+from app.services import handover, own_site, transfers
 from app.models.industry import roofing_guttering as pack
 from app.services.brain import forwarding, guard, understand
 from app.services.brain.layers.common import _OWNER_CLAIM, _PRICE_CUE, _QUESTION, _reply, _WANT_HUMAN, _WANT_WORD
@@ -225,7 +225,7 @@ class IntroduceOwnerLayer:
 
     def escalate(self):
         """Two fallbacks in a row: forward (voice, if the rules allow) or take a callback."""
-        if self.kind == "voice":
+        if self.kind == "voice" and not own_site.is_ours(self.tenant):
             conv = {**self.conv, "state": {**self.state, "human_requests": 2}}
             fw = forwarding.decide(self.tenant, "human", conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)

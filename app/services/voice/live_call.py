@@ -35,6 +35,7 @@ THRESHOLD = _env("CALL_VAD_THRESHOLD", 0.5)
 BARGE_THRESHOLD = _env("CALL_BARGE_THRESHOLD", 0.7)
 START_MS = _env("CALL_START_MS", 200)
 END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
+PHONE_END_SILENCE_MS = _env("CALL_PHONE_END_SILENCE_MS", 1200)
 MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 300)
 BARGE_MS = _env("CALL_BARGE_MS", 250)
 
@@ -44,7 +45,7 @@ ECHO_PCT = _env("CALL_ECHO_PCT", 90)
 BUILD_HOLD_MS = _env("CALL_BUILD_HOLD_MS", 0)
 HINT_THRESHOLD = _env("CALL_HINT_THRESHOLD", 0.5)
 HINT_MS = _env("CALL_HINT_MS", 160)
-HINT_ECHO_X = _env("CALL_HINT_ECHO_X", 0.75)
+HINT_ECHO_X = _env("CALL_HINT_ECHO_X", 0.95)
 HINT_WINDOW_S = _env("CALL_HINT_WINDOW_S", 1.5)
 MAX_UTTERANCE_S = _env("CALL_MAX_UTTERANCE_S", 15.0)
 
@@ -254,6 +255,7 @@ class Segmenter:
         self.gate = LevelGate()
         self.buf = np.zeros(0, dtype=np.float32)
         self.preroll = []
+        self.end_silence_ms = END_SILENCE_MS
         self.reset()
 
     def reset(self):
@@ -280,7 +282,8 @@ class Segmenter:
             building = 0 < self.build_ms <= BUILD_HOLD_MS
             prob = self.gate.check(rms, vad_prob, self.in_speech, playing, building=building)
             voiced = vad_prob if rms >= self.gate.room_threshold() else 0.0
-            scaled_window = window if self.gate.loud else window * BACKGROUND_GAIN
+            # Keep mid-utterance speech unattenuated so soft syllables and digits aren't chopped up for STT.
+            scaled_window = window if (self.gate.loud or (self.in_speech and not playing)) else window * BACKGROUND_GAIN
 
             ev = self._window(scaled_window, prob, playing, voiced)
             if ev:
@@ -334,7 +337,7 @@ class Segmenter:
                 self.speech_ms += WINDOW_MS
 
         reached_max_duration = len(self.audio) * WINDOW_MS >= MAX_UTTERANCE_S * 1000
-        if self.silence_ms >= END_SILENCE_MS or reached_max_duration:
+        if self.silence_ms >= self.end_silence_ms or reached_max_duration:
             pcm = np.concatenate(self.audio)
             speech_ms = self.speech_ms
             paused = self.paused
@@ -507,10 +510,11 @@ class _Turn:
 
 
 class Call:
-    def __init__(self, ws, tenant, conv):
+    def __init__(self, ws, tenant, conv, ip=""):
         self.ws = ws
         self.tenant = tenant
         self.conv = conv
+        self.ip = ip or "?"
         self.voice = tts.voice_for(tenant)
         self.send_lock = asyncio.Lock()
         self.utterances = asyncio.Queue(maxsize=MAX_QUEUED_TURNS)
@@ -713,17 +717,29 @@ class Call:
                 self.dropped += 1
 
     async def on_audio(self, segmenter, data):
-        if self.bridge is not None:
-            if not self.muted and len(data) >= 2:
-                await self.bridge.from_browser(data)
-            return
-
-        if self.muted or self.ending or len(data) < 2 or self.over_pace(len(data)):
+        if len(data) < 2:
             return
 
         aligned = data[:len(data) // 2 * 2]
+        if self.bridge is not None:
+            if self.recorder:
+                self.recorder.heard(b"\x00" * len(aligned) if self.muted else aligned)
+            if not self.muted:
+                await self.bridge.from_browser(data)
+            return
+
+        if self.over_pace(len(data)):
+            return
+
         if self.recorder:
-            self.recorder.heard(aligned)
+            self.recorder.heard(b"\x00" * len(aligned) if self.muted else aligned)
+
+        if self.muted or self.ending:
+            return
+
+        st = self.conv.get("state") or {}
+        expecting_phone = (st.get("flow") == "qualify" and st.get("pending") == "phone") or bool(st.get("number_awaited"))
+        segmenter.end_silence_ms = PHONE_END_SILENCE_MS if expecting_phone else END_SILENCE_MS
 
         pcm = np.frombuffer(aligned, dtype="<i2").astype(np.float32) / 32768.0
         playing = bool(self.outstanding)
@@ -836,7 +852,7 @@ class Call:
             None,
         )
         print(
-            f"[call:{self.conv['_id']}] turn {self.turns} path={reply['path']} layer={layer} "
+            f"[call:{self.conv['_id']}] ip={getattr(self, 'ip', '?')} turn {self.turns} path={reply['path']} layer={layer} "
             f"stt={(t_stt - t0) * 1000:.0f}ms brain={(t_brain - t_stt) * 1000:.0f}ms "
             f"first_audio={fmt_ms(turn.first_audio_at)} reply_audio={fmt_ms(turn.reply_audio_at)} "
             "(after end of turn)"
@@ -1072,6 +1088,12 @@ class Call:
         from app.services.brain import forwarding
         from app.services.brain.respond import resume_after_no_answer
 
+        def _close_waiting_handover():
+            ho = handover.open_for(self.conv["_id"])
+            if ho and ho.get("status") == "waiting":
+                handover.end(ho, "closed")
+
+        await run_in_threadpool(_close_waiting_handover)
         promise = await run_in_threadpool(forwarding.callback_promise, self.tenant, None, twilio.flow(self.tenant))
         text = await run_in_threadpool(resume_after_no_answer, self.tenant, self.conv, promise)
 
@@ -1257,13 +1279,14 @@ def _open_conversation(tenant, conversation_id, visitor_id, country=None):
     return conv
 
 
-def _start_call_doc(conv, visitor_id, started_at):
+def _start_call_doc(conv, visitor_id, started_at, ip=""):
     call_id = db.new_id("call")
     db.calls.insert_one({
         "_id": call_id,
         "tenant_id": conv["tenant_id"],
         "conversation_id": conv["_id"],
         "visitor_id": visitor_id,
+        "ip": ip or None,
         "channel": "web_call",
         "started_at": started_at,
         "ended_at": None,
@@ -1342,6 +1365,7 @@ async def _admit_call(ws, key, session):
 
     tenant, error = await run_in_threadpool(_tenant_for_ws, ws, key, session)
     if error:
+        print(f"[call] rejected ip={security.client_ip(ws)} key={key} reason={error}", flush=True)
         await _reject_ws(ws, error)
         return None
 
@@ -1391,6 +1415,11 @@ async def _cleanup_call(ws, tid, caller_ip, lease, started_at, call, call_id):
         if call.recorder:
             call.recorder.finish()
         await run_in_threadpool(_log_call, call_id, call, started_at)
+        print(
+            f"[call:{call.conv['_id']}] ended ip={caller_ip} reason={call.end_reason or 'error'} "
+            f"turns={call.turns} duration={int(duration)}s",
+            flush=True,
+        )
     elif call_id:
         db.calls.update_one({"_id": call_id}, {"$set": {"ended_at": db.now(), "end_reason": "error"}})
 
@@ -1424,11 +1453,12 @@ async def run_call_ws(ws: WebSocket, key: str, visitor_id: str = "", conversatio
             short_vid,
             security.client_country(ws),
         )
-        call_id = await run_in_threadpool(_start_call_doc, conv, short_vid, started_at)
+        call_id = await run_in_threadpool(_start_call_doc, conv, short_vid, started_at, caller_ip)
         await run_in_threadpool(_silero_session)
         _tts_executor()
 
-        call = Call(ws, tenant, conv)
+        call = Call(ws, tenant, conv, ip=caller_ip)
+        print(f"[call:{conv['_id']}] started ip={caller_ip} tenant={tid} visitor={short_vid}", flush=True)
         call.max_s = max_s
         call.recorder = await run_in_threadpool(recording.start, tenant, call_id, "web_call")
         await call.send({"type": "ready", "conversation_id": conv["_id"]})

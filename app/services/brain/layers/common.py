@@ -73,7 +73,7 @@ _QUESTION = re.compile(r"\?\s*$|^(what|when|where|how|why|who|which)\b|"
                        r"(?!\s+(?:not|be|do|rather|never|probably)\b)", re.I)
 _PRICE_CUE = re.compile(r"\b(price|prices|pricing|cost|costs|costing|charge|charges|rate|rates|fee|fees|pay|paying|quote|quotes|"
                         r"estimate|expensive|cheap|afford|budget|how much (is|are|does|do|would|will|for|to))\b|[£$]", re.I)
-_SPOKEN_AT = re.compile(r"\b(?:at )?the rate(?: of)?\b(?=\s+\w+(?:\s+\w+)?\s+dot\b|\s+(?:g ?mail|yahoo|hotmail|outlook|icloud)\b)", re.I)
+_SPOKEN_AT = re.compile(r"\b(?:at )?the rate(?: of)?(?:\b(?=\s+\w+(?:\s+\w+)?\s+dot\b|\s+(?:g ?mail|j ?mail|yahoo|hotmail|outlook|icloud)\b)|(?=(?:g ?mail|j ?mail|[a-z0-9-]+\.[a-z])))", re.I)
 
 
 def _no_spoken_at(text):
@@ -287,6 +287,10 @@ def valid_phone(raw, region):
         d = digits[2:] if not s.startswith("+") else digits
         if not (8 <= len(d) <= 15 and d[0] != "0"):
             return False
+        if d.startswith("1") and (len(d) != 11 or d[1] in "01"):
+            return False                                # NANP (+1) is always 1 + 10 digits, area code never 0/1
+        if d.startswith("44") and (len(d) not in (11, 12) or d[2] == "0"):
+            return False
         try:                                            # "+92 304 92313": not a number in Pakistan, so asked for again
             import phonenumbers
             return phonenumbers.is_valid_number(phonenumbers.parse("+" + d, None))
@@ -438,15 +442,63 @@ def _postcode_in(text, region, asked=None):
     return pc
 
 
+_EMAIL_LEAD = frozenset({
+    "is", "its", "it's", "my", "the", "your", "our", "their", "email", "e-mail", "mail", "address",
+    "call", "use", "try", "put", "send", "to", "for", "at", "yes", "yeah", "yep", "yup", "no", "nope",
+    "ok", "okay", "sure", "hi", "hey", "hello", "im", "i'm", "he", "she", "we", "they", "name",
+    "this", "that", "here", "mine", "actually", "sorry", "please", "and", "or", "with", "from", "got",
+})
+
+
+def _join_spelled_local(before):
+    """Join spelled-out letters before '@' ('it's a s j i d a l e' / 'a sjid a-l-e' -> 'it's asjidale')
+    without swallowing conversational lead-in words ('my email is dan' -> 'my email is dan')."""
+    s = re.sub(r",", " ", before)
+    s = re.sub(r"(?<=\b[a-z0-9])\.(?=\s|$)", " ", s)
+    s = re.sub(r"\b[a-z0-9](?:-[a-z0-9]){2,}\b", lambda m: m.group(0).replace("-", " "), s)
+    toks = s.split()
+    if len(toks) < 2:
+        return s
+
+    def _is_single(tok):
+        return bool(re.fullmatch(r"[a-z0-9]", tok)) or (
+            bool(re.fullmatch(r"[a-z0-9._+-]+", tok)) and any(len(p) == 1 for p in re.split(r"[._+-]+", tok))
+        )
+
+    kept, singles, bridged = [], 0, False
+    for tok in reversed(toks):
+        if not re.fullmatch(r"[a-z0-9._+-]+", tok) or tok in _EMAIL_LEAD:
+            break
+        if _is_single(tok):
+            kept.append(tok)
+            singles += 1
+        elif not bridged and len(tok) <= 8:
+            kept.append(tok)
+            bridged = True
+        else:
+            break
+    if len(kept) >= 2 and singles >= 2:
+        prefix = toks[:len(toks) - len(kept)]
+        return (" ".join(prefix) + " " if prefix else "") + "".join(reversed(kept))
+    return s
+
+
 def _spoken_email(text, own=None):
-    """An email address said out loud, or typed that way: "dan at example dot com", "j dot smith at gmail dot com" ->
-    "dan@example.com". Only read when an email is what we asked for. -> the address, or None."""
+    """An email address said out loud, or typed that way: "dan at example dot com", "j dot smith at gmail dot com",
+    "a s j i d a l e at the rate gmail dot com" -> "dan@example.com". Only read when an email is what we asked for."""
     t = (text or "").strip().lower()
     t = re.sub(r"\s+underscore\s+", "_", t)
     t = re.sub(r"\s+(?:dash|hyphen|minus)\s+", "-", t)
     t = re.sub(r"\s+dot\s+", ".", t)
-    t = re.sub(r"\s+(?:at\s+)?the\s+rate(?:\s+of)?\s+", " at ", t)     # "sam at the rate gmail dot com"
+    t = re.sub(r"\s+(?:at\s+)?the\s+rate(?:\s+of)?(?:\s+|(?=[a-z0-9-]+\.[a-z]))", " at ", t)
+    t = re.sub(r"\s+at\s+the\s+red(?:\s+|(?=[a-z0-9-]+\.[a-z]))", " at ", t)
+    t = re.sub(r"(\s+at\s+|@)(g\s+mail|hot\s+mail|out\s+look|i\s+cloud|proton\s+mail)(?=\.[a-z])",
+               lambda m: m.group(1) + m.group(2).replace(" ", ""), t)
     t = re.sub(r"\s+at\s+(?=[a-z0-9-]+\.[a-z])", "@", t)
+    if "@" in t:
+        before, _, after = t.rpartition("@")
+        if re.match(r"^[a-z0-9-]+\.[a-z]", after):
+            t = f"{_join_spelled_local(before)}@{after}"
     m = _EMAIL_RE.search(t)
     email = m.group(0).rstrip(".") if m else None
     return None if not email or (own and email in own["emails"]) else email

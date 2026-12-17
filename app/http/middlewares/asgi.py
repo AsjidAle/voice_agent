@@ -6,11 +6,14 @@ call the dashboard API from a browser at all.
 SecurityHeaders: nosniff, referrer policy, HSTS on https, and a strict CSP + no framing for the
 dashboard.
 """
+import logging
 import time
 from urllib.parse import urlparse
 
 from app.utils import config, security
 from app.models import db
+
+_req_log = logging.getLogger("uvicorn.error")
 
 _CACHE_S = 30
 _tenants = {}  # public_key -> (fetched_at, tenant subset or None)
@@ -260,3 +263,52 @@ class HeadAsGet:
             await send(message)    # status and headers (Content-Length stays that of the GET body)
 
         await self.app(scope, receive, send_headers_only)
+
+
+class RequestLog:
+    """Resolve the real visitor IP onto scope['client'] (for uvicorn access logs too) and log HTTP and WebSocket
+    requests with the client IP, including widget requests (/api/widget/...), method, path, status, and latency."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        kind = scope["type"]
+        if kind not in ("http", "websocket"):
+            return await self.app(scope, receive, send)
+
+        ip = security.client_ip_from_scope(scope)
+        client = scope.get("client")
+        if config.TRUST_PROXY and ip and ip != "?":
+            port = client[1] if client and len(client) > 1 else 0
+            scope["client"] = (ip, port)
+
+        path = scope.get("path") or ""
+        origin = _header(scope, b"origin")
+        t0 = time.monotonic()
+
+        if kind == "websocket":
+            extra = f" origin={origin}" if origin else ""
+            _req_log.info("[ws] ip=%s CONNECT %s%s", ip, path, extra)
+            try:
+                return await self.app(scope, receive, send)
+            finally:
+                ms = int((time.monotonic() - t0) * 1000)
+                _req_log.info("[ws] ip=%s CLOSE %s ms=%d", ip, path, ms)
+
+        status = 500
+
+        async def send_logged(message):
+            nonlocal status
+            if message["type"] == "http.response.start":
+                status = message.get("status", 500)
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_logged)
+        finally:
+            if not (path == "/health" and status == 200):
+                ms = int((time.monotonic() - t0) * 1000)
+                method = scope.get("method", "?")
+                extra = f" origin={origin}" if origin and path.startswith("/api/widget/") else ""
+                _req_log.info("[req] ip=%s %s %s status=%s ms=%d%s", ip, method, path, status, ms, extra)

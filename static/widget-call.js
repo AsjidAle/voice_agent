@@ -325,7 +325,7 @@
     // Measuring against the playback (not the echo's loudest moments so far) is what lets callers in at the start
     // of a call, while the browser's echo cancellation is still settling and the echo is loud and uneven.
     // The server then stops the audio ("stop_audio"); if it was a false alarm the volume comes back.
-    var TALK = { ratio: 1.5, pct: 0.9, floor: 0.02, frames: 3, warm: 8, memory: 38, delay: 3, duck: 0.15, restoreMs: 1500 };
+    var TALK = { ratio: 1.8, pct: 0.9, floor: 0.025, frames: 3, warm: 12, memory: 38, delay: 3, duck: 0.15, restoreMs: 1500 };
     function playLevel() {
       if (!st.an) return 0;
       var buf = st.anBuf || (st.anBuf = new Float32Array(st.an.fftSize));
