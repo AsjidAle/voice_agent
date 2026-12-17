@@ -2820,14 +2820,5 @@ button.qa-chip.more:hover { background: var(--soft); }
 
 /* Your assistant: combined continuous screen (Name -> Voice -> Speed -> Tone -> Identity) */
 .asst-stack { display: flex; flex-direction: column; gap: 18px; }
-.asst-name-card .field { margin: 0; }
-.asst-name-row { display: flex; align-items: stretch; gap: 10px; }
-.asst-name-row input { flex: 1 1 240px; min-width: 0; }
-.asst-name-row .btn { flex: none; white-space: nowrap; }
 .asst-idn-sec { display: flex; flex-direction: column; gap: 16px; }
-@media (max-width: 640px) {
-  .asst-name-row { flex-direction: column; align-items: stretch; }
-  .asst-name-row input { flex: none; width: 100%; }
-}
-
 

@@ -162,7 +162,8 @@ def branding_of(tenant):
 
 
 def _save_branding(tenant_id, branding):
-    db.tenants.update_one({"_id": tenant_id}, {"$set": {"branding": branding}})
+    fields = {f"branding.{key}": value for key, value in branding.items() if key != "assistant_name"}
+    db.tenants.update_one({"_id": tenant_id}, {"$set": fields})
     return branding
 
 
@@ -302,8 +303,6 @@ def restore_media():
 # ---------- branding updates ----------
 
 def update_branding(tenant, body):
-    from app.services import identity
-
     tid = tenant["_id"]
     current = branding_of(tenant)
     logo = current["logo_url"]

@@ -4069,51 +4069,12 @@
       clear(nameBox);
       clear(idnBox);
       var yours = d.yours || [];
-      var nameItem = yours.filter(function (it) { return it.key === "assistant_name"; })[0] || {
-        key: "assistant_name", label: "Assistant's name",
-        hint: "Leave blank to be just “the virtual assistant”.",
-        default: "", value: "", example: "What's your name?", answer: ""
-      };
-      var savedName = nameItem.value || "";
-      var nameId = "idn-assistant_name";
-      var nameIn = h("input", {
-        type: "text",
-        id: nameId,
-        maxlength: 40,
-        value: savedName,
-        placeholder: nameItem.default ? "Default: " + nameItem.default : "Leave blank for “the virtual assistant”"
-      });
-      var saveNameBtn = h("button.btn.primary", { type: "submit", disabled: true }, "Save");
-      var nameErr = h("p.small.bad-text", { role: "alert", hidden: true, style: "margin:6px 0 0" });
-      nameIn.addEventListener("input", function () {
-        nameErr.hidden = true;
-        saveNameBtn.disabled = nameIn.value.trim() === savedName.trim();
-      });
-      nameBox.appendChild(h("form.card.stack.asst-name-card", {
-        onsubmit: function (e) {
-          e.preventDefault();
-          if (saveNameBtn.disabled) return;
-          nameErr.hidden = true;
-          busy(saveNameBtn, api("PUT", "/api/admin/identity", { values: { assistant_name: nameIn.value } }).then(function (nd) {
-            toast("Assistant name saved.");
-            renderIdentityParts(nd);
-            refreshMe().catch(function () {});
-          }).catch(function (err) {
-            nameErr.textContent = (err && err.message) || "Couldn't save assistant name.";
-            nameErr.hidden = false;
-          }));
-        }
-      },
-        h("div.field",
-          h("label", { for: nameId }, "Name",
-            nameItem.hint ? h("span.help", nameItem.hint) : null),
-          h("div.asst-name-row", nameIn, saveNameBtn),
-          nameErr,
-          nameItem.answer ? h("p.small.muted", { style: "margin:8px 0 0" },
-            "Asked “" + nameItem.example + "”, it says: “" + nameItem.answer + "”") : null)));
+      nameBox.appendChild(h("section.card.stack",
+        h("h2", { style: "margin-top:0" }, "Name"),
+        h("div", d.assistant_name || "The virtual assistant"),
+        h("p.small.muted", "A platform admin can change this name.")));
 
-      // Identity section at the bottom: hide "languages" (preserve saved value), exclude "assistant_name" (shown at top)
-      var otherYours = yours.filter(function (it) { return it.key !== "assistant_name" && it.key !== "languages"; });
+      var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {
         var vals = {};
         var saveOther = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
