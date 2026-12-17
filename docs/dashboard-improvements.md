@@ -23,6 +23,15 @@ The earlier screenshots are from [PR #5](https://github.com/AsjidAle/voice_agent
 
 ![Current Your assistant screen on mobile](screenshots/dashboard/assistant-current-mobile.png)
 
+### Comparison with the pre-integration GitHub `main`
+
+These light theme captures compare the frontend from `f2d2c3e` with the final frontend using the same sample business and data. In Calls, the search matches a record on the second page. The final view offers **Load more** even when none of the first 200 calls match.
+
+| Screen | Desktop before | Desktop after | Mobile before | Mobile after |
+| --- | --- | --- | --- | --- |
+| Your assistant | [Before](screenshots/dashboard/assistant-before-desktop.png) | [After](screenshots/dashboard/assistant-current-desktop.png) | [Before](screenshots/dashboard/assistant-before-mobile.png) | [After](screenshots/dashboard/assistant-current-mobile.png) |
+| Calls with an older search result | [Before](screenshots/dashboard/calls-before-desktop.png) | [After](screenshots/dashboard/calls-current-desktop.png) | [Before](screenshots/dashboard/calls-before-mobile.png) | [After](screenshots/dashboard/calls-current-mobile.png) |
+
 This document records both the initial dashboard improvements (merged in PR #3, `7b11086`) and the backend re-application onto the refactored `app/http/` + `app/services/` + `app/models/` architecture after `origin/main` (`be0867c`–`72558b7`) overwrote the backend files.
 
 ---
