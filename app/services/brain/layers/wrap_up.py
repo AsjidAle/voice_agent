@@ -487,7 +487,7 @@ class WrapUpLayer:
                 if "didn't catch" in lead_in:           # they did say a number: say it wasn't all heard
                     return _reply(f"{lead_in} Could you say it again, one digit at a time?" if voice
                                   else f"{lead_in} Could you type it again?", "flow")
-                return _reply("Go ahead, I'm listening. Just the digits, one at a time." if voice else "Go ahead.", "flow")
+                return _reply("Please go ahead, I'm listening. Just the digits, one at a time." if voice else "Please go ahead.", "flow")
             how = "say it digit by digit" if voice else "type it in"
             return _reply(f"{lead_in} Please {how}, starting with the country code if it isn't a {intl} number.", "flow")
 
@@ -522,7 +522,7 @@ class WrapUpLayer:
                 if len(re.sub(r"\D", "", whole)) < 15:
                     st["phone_parts"] = whole
                     st["number_awaited"] = (awaited or 0) + 1
-                    return _reply(f"{_spoken_phone(whole)}. Go on.", "flow")
+                    return _reply(f"{_spoken_phone(whole)}. Please continue.", "flow")
         if pending == "postcode" and not (mine or wrong) and _postcode_in(t, self.region, "postcode"):
             return None                                  # "02139-4307": the ZIP code we asked for, not a number half heard
         if digits >= 7 and about and (pending != "phone" or wrong):   # a number, but not all of it
@@ -643,7 +643,7 @@ class WrapUpLayer:
             if pending == "phone" and st.get("phone_parts"):
                 return _reply(
                     f"I've got {_spoken_phone(st['phone_parts'])} so far, which seems a bit short. "
-                    "Please read the full number again, or carry on with the rest.",
+                    "Please share the full number again, or continue with the rest.",
                     "flow",
                 )
             ask = {"name": "What's your name?", "phone": "What's the best number to reach you on?",
@@ -661,7 +661,7 @@ class WrapUpLayer:
         if pending and (understand.filler_only(self.text) or understand.gibberish(self.text)):
             return _reply(f"Sorry, I didn't catch that. {self.question(pending)}", "flow")   # "Like…": not an answer
         if pending == "phone" and not re.search(r"\d", self.text) and _PHONE_LEAD_IN.match(self.text):
-            return _reply("Go ahead, I'm listening." if self.kind == "voice" else "Go ahead.", "flow")
+            return _reply("Please go ahead, I'm listening." if self.kind == "voice" else "Please go ahead.", "flow")
         said = bool(pending) and "?" not in self.text      # an answer worded like a question: never asked back at us
         unsure = said and bool(_UNSURE.match(self.text))    # "do not know", "who knows", "can't remember"
         timed = pending == "preferred_time" and bool(_TIME_WORD.search(self.text)) and not _ABOUT_US.search(self.text)
@@ -814,7 +814,7 @@ class WrapUpLayer:
             st["pending"], st["retries"] = "email", 0
             return _reply(f"{said} {self.question('email')}", "flow")
         st["phone_parts"], st["phone_pieces"], st["retries"] = whole, n, 0
-        return _reply(f"{_spoken_phone(whole)}. Go on.", "flow")
+        return _reply(f"{_spoken_phone(whole)}. Please continue.", "flow")
 
     def declined(self, key):
         """They'd rather not give this detail. Respect it: skip optional ones; for a way to contact them,

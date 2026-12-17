@@ -73,8 +73,8 @@ def _first_sentences(text, n):
     return " ".join(guard.split_sentences(text)[:n])
 
 
-CALL_OFFER_LINE = ("Of course. The team are out on jobs, so the quickest way to reach them is a call. "
-                   "Tap Call the team below and I'll ring them and put you through.")
+CALL_OFFER_LINE = ("Of course. The team is unavailable in chat at the moment, so calling is the fastest way to reach them. "
+                   "Tap Call the team below and I will connect you directly.")
 
 # someone asked for by name: "Can I talk to Dave?", "put me through to John", "Is Dave there?"
 _TALK_TO = re.compile(r"\b(?:speak|talk|chat|have a word)\s+(?:to|with)\s+(?P<a>[A-Za-z][\w'’-]+)|"
@@ -230,13 +230,13 @@ class IntroduceOwnerLayer:
             fw = forwarding.decide(self.tenant, "human", conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
             if fw["decision"] == "forward" and self.can_put_through(fw):
-                return self.forward_reply("Let me put you through to someone who can help.", fw)
+                return self.forward_reply("Let me connect you with someone on the team who can help.", fw)
         self.state["offer"] = "human"           # "yes" starts taking details; anything else is answered as normal
         if self.general:                        # (no "areas we cover or booking a visit" for a business that isn't a trade)
             return _reply("I'm sorry, I haven't been able to answer that properly. Would you like someone from the team to "
                           "call you back about it?", "fallback")
-        return _reply("Sorry, that's one I can't help with. I can get someone from the team to call you back, or you can ask me "
-                      "about prices, the areas we cover or booking a visit. Would you like a call back?", "fallback")
+        return _reply("I'm sorry, I'm unable to answer that directly. I can arrange for someone from the team to call you back, or you can ask me "
+                      "about pricing, the areas we cover, or booking a visit. Would you like a callback?", "fallback")
 
     def can_put_through(self, fw):
         """On a call, is there really somebody the caller can be put through to right now? Never "I'm putting you
@@ -280,11 +280,11 @@ class IntroduceOwnerLayer:
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
         if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
             return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
-        if self.kind == "voice" and not transfers.allowed(self.tenant):
-            # an AI-only receptionist (app/transfers.py): putting callers through isn't something it does, so no "I
-            # can't put you through": the team calls back, and the details for that are taken now
-            forwarding.record(self.tenant, self.conv, "human", {"decision": "message", "to": None,
-                              "reason": f"Asked for a person ({transfers.why_not(self.tenant)}: call back)"}, self.dry)
+        if self.kind == "voice" and (own_site.is_ours(self.tenant) or not transfers.allowed(self.tenant)):
+            # an AI-only receptionist (app/transfers.py) or own site with no live transfer desk: arrange a callback directly
+            reason = "Asked for a person (callback arranged)" if own_site.is_ours(self.tenant) \
+                else f"Asked for a person ({transfers.why_not(self.tenant)}: call back)"
+            forwarding.record(self.tenant, self.conv, "human", {"decision": "message", "to": None, "reason": reason}, self.dry)
             r = self.carry_on("Of course. Someone from the team will call you back, so I'm taking your details.")
             if r:
                 return r
@@ -292,18 +292,18 @@ class IntroduceOwnerLayer:
         if self.kind == "voice":
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             unreachable = fw["decision"] == "forward" and not self.can_put_through(fw)
-            if unreachable:   # never "I'll put you through now" and straight away "nobody's free" (or the same again)
+            if unreachable:   # never "I'll transfer you now" and straight away "nobody's free" (or the same again)
                 fw = {**fw, "decision": "message", "reason": fw["reason"] + " (nobody could be rung: details taken)"}
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
             if fw["decision"] == "forward":
-                return self.forward_reply("Of course, I'll put you through now.", fw)
+                return self.forward_reply("Of course, I'll transfer you now.", fw)
             if self.state["human_requests"] < 2 or unreachable:
-                r = self.carry_on("I can't put you through right now, but I'm taking your details so the team can call you back.")
+                r = self.carry_on("I'm unable to connect you directly right now, so I'll take your details and have someone from the team call you back.")
                 if r:
                     return r
                 self.state["offer"] = "human"   # "yes" starts taking details for the call back
-                return _reply("I can't put you through right now, but I can have someone from the team call you back. "
-                              "Would you like that? Or tell me what it's about and I may be able to help.", "flow")
+                return _reply("I'm unable to connect you directly right now, but I can arrange for someone from the team to call you back. "
+                              "Would you like that, or feel free to let me know what you're calling about and I may be able to help.", "flow")
         elif handover.enabled(self.tenant):
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             ring = self.call_instead(fw)
@@ -383,7 +383,7 @@ class IntroduceOwnerLayer:
             who = "the on-call team" if intent == "emergency" else "the team"
             # (not the opening's own question: "Can I take your name?" just before putting them through)
             lead_in = " ".join(x for x in guard.split_sentences(opening)[:2] if not x.rstrip().endswith("?"))
-            return self.forward_reply(f"{lead_in} I'm putting you through to {who} now.".strip(), fw,
+            return self.forward_reply(f"{lead_in} I'm transferring you to {who} now.".strip(), fw,
                                       answer_id=answer_id, intent=intent)
         return self.start_flow(intent, opening, answer_id=answer_id)
 

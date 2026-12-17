@@ -98,9 +98,9 @@ ok(not twilio.ready(stuck), "a plan without the phone number: the team can't be 
 vc = new_conversation(stuck, "voice", "v-stuck")
 said = [respond(stuck, vc, q, "voice", False) for q in ("Can I talk to a real person please?", "Connect me to a human.",
                                                         "Is nobody available?")]
-ok(not any("put you through now" in r["text"] for r in said)
+ok(not any("transfer you now" in r["text"] for r in said)
    and not any(a["type"] == "forward" for r in said for a in r.get("actions") or [])
-   and "can't put you through" in said[0]["text"],
+   and "unable to connect you" in said[0]["text"],
    f"asking for a person when nobody can be rung: told so honestly, no transfer is tried ({[r['text'][:60] for r in said]})")
 ev = db.forward_events.find_one({"conversation_id": vc["_id"]}, sort=[("at", -1)])
 ok(ev and ev["decision"] == "message" and "nobody could be rung" in ev["reason"], f"and on record why ({ev and ev['reason']})")
@@ -112,7 +112,7 @@ own = {**t, "telephony": {**t["telephony"], "flow": {**t["telephony"]["flow"], "
                                                              "to": "owner", "reason": "Asked for a person"}]}}
 vo = new_conversation(own, "voice", "v-own")
 r = respond(own, vo, "Can I talk to a real person please?", "voice", False)
-ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "put you through now" not in r["text"]
+ok(twilio.ready(own) and not twilio.ring_plan(own, OURS) and "transfer you now" not in r["text"]
    and not any(a["type"] in ("forward", "handover") for a in r.get("actions") or []),
    f"only the assistant's own number to ring: told it can't be done now, nothing tried ({r['text'][:60]!r})")
 
@@ -123,7 +123,7 @@ from app.services import transfers  # noqa: E402
 from app.http.controllers import platform as platform_api  # noqa: E402
 from app.models import plans as plans_mod  # noqa: E402
 
-NO_TRANSFER = ("put you through", "putting you through", "tap", "Call the team", "can't put you through")
+NO_TRANSFER = ("transfer you", "connect you", "connecting you", "tap", "Call the team", "unable to connect you")
 
 
 def no_transfer(tenant, label):

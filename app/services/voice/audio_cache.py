@@ -15,7 +15,7 @@ from app.services.voice import tts
 BUILTIN = {
     "greeting": "Thanks for calling {business_name}. I'm the virtual assistant. "
                 "Are you calling about a leak, a quote, or something else?",
-    "fallback": "I'm not sure about that one. I can take your details and have someone call you back.",
+    "fallback": "I don't have that information available, but I can take your details and have a team member call you back.",
     "filler": "One moment.",
     "repeat": "Sorry, I didn't catch that. Could you say it again?",
     "callback": "Nobody could pick up just now, so I've passed your details on "

@@ -104,13 +104,26 @@ class GreetingLayer:
         # about the assistant itself, never the business's knowledge. Only the caller's own words count: the AI's
         # restatement in rethink() can drop "company" ("what does your company do?" -> "what do you do?")
         if not self.state.get("_rethinking"):
-            items = identity.match_all(self.text, self.fields.get("business_name") or self.tenant.get("name"))
-            if len(items) >= 2:
-                return self._done(self.identity_reply_many(items))
-            item = next((i for i in items if i["key"] in ("maker", "privacy")), None) or identity.match(self.text) \
-                or next((i for i in items if i["key"] == "who_are_you"), None)
-            if item:
-                return self._done(self.identity_reply(item))
+            biz = self.fields.get("business_name") or self.tenant.get("name")
+            for candidate in (
+                self.text,
+                re.sub(
+                    r"^\W*(?:[^\W\d_]+[,.\s]+){0,2}(?:i'?m|i am|we'?re|we are)\s+"
+                    r"(?:still\s+|right\s+)?(?:here|there|listening|on the line)[,.\s!]+",
+                    "",
+                    self.text,
+                    flags=re.I,
+                ),
+            ):
+                if not candidate or (candidate != self.text and not candidate.strip()):
+                    continue
+                items = identity.match_all(candidate, biz)
+                if len(items) >= 2:
+                    return self._done(self.identity_reply_many(items))
+                item = next((i for i in items if i["key"] in ("maker", "privacy")), None) or identity.match(candidate) \
+                    or next((i for i in items if i["key"] == "who_are_you"), None)
+                if item:
+                    return self._done(self.identity_reply(item))
         return None
 
     def clear_await(self):

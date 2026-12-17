@@ -451,7 +451,7 @@ ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")
 out, conv = call(["call me back please", "Sri", "Plus nine do three or four three o three tetra four", "How that do you", "three or four"])
-ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Go on" in out[2]["text"] and "catch" in out[3]["text"]
+ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Please continue" in out[2]["text"] and "catch" in out[3]["text"]
    and "for the team" not in out[3]["text"] and "plus 9 2 3 0 4 3 0 3 4 3 0 4" in out[4]["text"]
    and conv["state"]["lead"].get("phone") == "+923043034304" and "postcode" not in conv["state"]["lead"],
    f"a number read out in pieces: each piece is said back and waited for, then the whole number ({out[4]['text'][:60]!r})")
@@ -488,7 +488,7 @@ ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")
 out, conv = call(["call me back please", "Sri", "Plus nine do three or four three o three tetra four", "How that do you", "three or four"])
-ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Go on" in out[2]["text"] and "catch" in out[3]["text"]
+ok(out[2]["text"].startswith("plus 9 2 3 0 4 3 0 3 4") and "Please continue" in out[2]["text"] and "catch" in out[3]["text"]
    and "for the team" not in out[3]["text"] and "plus 9 2 3 0 4 3 0 3 4 3 0 4" in out[4]["text"]
    and conv["state"]["lead"].get("phone") == "+923043034304" and "postcode" not in conv["state"]["lead"],
    f"a number read out in pieces: each piece is said back and waited for, then the whole number ({out[4]['text'][:60]!r})")

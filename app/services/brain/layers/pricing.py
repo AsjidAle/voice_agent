@@ -341,5 +341,5 @@ class PricingLayer:
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             forwarding.record(self.tenant, self.conv, "human", {**fw, "reason": "Price outside usual range"}, self.dry)
             if fw["decision"] == "forward":
-                return self.forward_reply(f"{line} I'm putting you through to them now.", fw)
+                return self.forward_reply(f"{line} I'm transferring you to them now.", fw)
         return self.start_flow("quote", f"{line} I'll get them to call you straight away.")
