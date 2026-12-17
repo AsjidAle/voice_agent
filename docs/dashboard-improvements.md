@@ -2,6 +2,27 @@
 
 The integration restores the dashboard backend changes and brings over the combined **Your assistant** screen, call pagination fix, and relocated password filter. Customers can see the assistant name on **Your assistant**. Only platform admins can change it. Customer identity and branding saves preserve the name, including when a platform admin changes it at the same time.
 
+## Final changes on `main` (`f12ae92`)
+
+- Leads and Calls support date ranges, pagination, and counts across all matching records. Leads CSV export includes all matching pages. Calls can load more results even when the current page has no matches for a dashboard filter.
+- Sent notifications use pages of ten, with Previous and Next controls and a retry option. Account mail is excluded.
+- The dashboard keeps the compact website status card, combined conversations list, discount code feedback, and simplified widget security screen.
+- **Your assistant** combines Name, Voice & tone, and Identity. Customers see the saved name as read-only. The Platform Admin organisation screen is the only place to change it. The customer identity and branding endpoints reject rename attempts.
+- The leaked password filter is restored at its relocated path.
+
+### Your assistant screenshots
+
+The earlier screenshots are from [PR #5](https://github.com/AsjidAle/voice_agent/pull/5). Its earlier combined screen allowed customers to edit the name. The current screenshots use the code from `main`, a sample business, and a light theme at the same viewport widths.
+
+| View | Before the combined screen | Earlier combined screen | Current on `main` |
+| --- | --- | --- | --- |
+| Desktop, 1440 px | [Before](https://github.com/user-attachments/assets/f8c5b699-a5a5-46f1-b080-91e883a9e2e5) | [Earlier](https://github.com/user-attachments/assets/209ca00b-78e1-4081-8951-73ee2491d15d) | [Current](screenshots/dashboard/assistant-current-desktop.png) |
+| Mobile, 390 px | [Before](https://github.com/user-attachments/assets/05fca32b-f09b-444e-8ae8-2cde4c2d3651) | [Earlier](https://github.com/user-attachments/assets/907279e4-2baf-4b42-b035-ba71e183ddf7) | [Current](screenshots/dashboard/assistant-current-mobile.png) |
+
+![Current Your assistant screen on desktop](screenshots/dashboard/assistant-current-desktop.png)
+
+![Current Your assistant screen on mobile](screenshots/dashboard/assistant-current-mobile.png)
+
 This document records both the initial dashboard improvements (merged in PR #3, `7b11086`) and the backend re-application onto the refactored `app/http/` + `app/services/` + `app/models/` architecture after `origin/main` (`be0867c`–`72558b7`) overwrote the backend files.
 
 ---
