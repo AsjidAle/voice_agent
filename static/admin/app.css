@@ -2818,3 +2818,7 @@ button.qa-chip.more:hover { background: var(--soft); }
   .outbox-nav { justify-content: flex-end; }
 }
 
+/* Your assistant: combined continuous screen (Name -> Voice -> Speed -> Tone -> Identity) */
+.asst-stack { display: flex; flex-direction: column; gap: 18px; }
+.asst-idn-sec { display: flex; flex-direction: column; gap: 16px; }
+

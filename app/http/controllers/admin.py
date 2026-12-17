@@ -1,7 +1,7 @@
 """Owner dashboard API. Every route except tenant creation needs `Authorization: Bearer <admin_token>`."""
 from typing import Any
 
-from fastapi import BackgroundTasks, Body, Depends, Header, Request
+from fastapi import BackgroundTasks, Body, Depends, Header, Query, Request
 
 from app.http.controllers.base import invalid_input
 from app.http.requests.admin import (
@@ -173,8 +173,10 @@ def dismiss_unanswered(item_id: str, tenant=Depends(tenant_for_admin)):
 
 # ---------- inbox: leads, conversations, calls, outbox ----------
 
-def list_leads(tenant=Depends(tenant_for_admin)):
-    return inbox.list_leads(tenant)
+def list_leads(date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = Query(500, ge=1, le=5000), offset: int = Query(0, ge=0),
+               tenant=Depends(tenant_for_admin)):
+    return inbox.list_leads(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset)
 
 
 def update_lead(lead_id: str, body: LeadPatch, request: Request, tenant=Depends(tenant_for_admin)):
@@ -200,12 +202,15 @@ def delete_conversation(conversation_id: str, request: Request, tenant=Depends(t
     return inbox.delete_conversation(tenant, conversation_id, getattr(request.state, "user_id", None))
 
 
-def list_calls(tenant=Depends(tenant_for_admin)):
-    return inbox.list_calls(tenant)
+def list_calls(date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+               limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
+               tenant=Depends(tenant_for_admin)):
+    return inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset)
 
 
-def list_outbox(tenant=Depends(tenant_for_admin)):
-    return inbox.list_outbox(tenant)
+def list_outbox(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
+                tenant=Depends(tenant_for_admin)):
+    return inbox.list_outbox(tenant, page=page, page_size=page_size)
 
 
 # ---------- security ----------
