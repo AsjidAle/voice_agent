@@ -19,7 +19,6 @@ import re
 import secrets
 
 import numpy as np
-from fastapi import HTTPException
 
 from app.utils import config, embed
 from app.models import db
@@ -274,35 +273,33 @@ def business_view(tenant):
     """What the dashboard's Assistant identity screen shows: the items each business fills in, and the
     platform's own answers (read-only) so the owner sees how their assistant will reply."""
     vals, items = tenant_values(tenant), [i for i in policy()["items"] if i["on"]]
+    vals = {**vals, "assistant_name": assistant_name(tenant)} if any(i["key"] == "assistant_name" for i in items) else vals
     yours = [{"key": i["key"], "label": i["label"], "hint": i["hint"], "required": i["required"], "default": i["default"], "choices": i.get("choices") or [],
               "value": vals.get(i["key"], ""), "example": i["asks"][0], "answer": render(i, tenant)}
-             for i in items if i["source"] == "business" and i["key"] != "assistant_name"]
+             for i in items if i["source"] == "business"]
     fixed = [{"key": i["key"], "label": i["label"], "example": i["asks"][0], "answer": render(i, tenant)}
-             for i in items if i["source"] == "platform" or i["key"] == "assistant_name"]
-    return {"yours": yours, "platform": fixed, "missing": missing(tenant), "assistant_name": assistant_name(tenant)}
+             for i in items if i["source"] == "platform"]
+    return {"yours": yours, "platform": fixed, "missing": missing(tenant)}
 
 
 def save_values(tenant, values):
-    allowed = {i["key"]: i for i in policy()["items"] if i["source"] == "business" and i["key"] != "assistant_name"}
-    clean = dict(tenant_values(tenant))
-    sets = {}
+    allowed = {i["key"]: i for i in policy()["items"] if i["source"] == "business"}
+    clean = {}
     for k, v in (values or {}).items():
-        v = re.sub(r"\s+", " ", str(v or "")).strip()
-        if k == "assistant_name":
-            if v != assistant_name(tenant):
-                raise HTTPException(403, "Only platform admins can change the assistant's name.")
-            continue
         if k not in allowed:
             raise ValueError(f"Unknown item: {k}")
+        v = re.sub(r"\s+", " ", str(v or "")).strip()
         if v and allowed[k].get("choices") and v not in allowed[k]["choices"]:
             raise ValueError(f"Pick “{allowed[k]['label']}” from the list")
         if len(v) > 200:
             raise ValueError(f"“{allowed[k]['label']}” can be up to 200 characters")
+        if k == "assistant_name" and v and not NAME_RE.fullmatch(v):
+            raise ValueError("The assistant's name can only use letters, spaces, apostrophes and hyphens (up to 40)")
         clean[k] = v
-        sets[f"identity.values.{k}"] = v
-    if sets:
-        sets["identity.updated_at"] = db.now()
-        db.tenants.update_one({"_id": tenant["_id"]}, {"$set": sets})
+    sets = {"identity.values": clean, "identity.updated_at": db.now()}
+    if "assistant_name" in clean:
+        sets["branding.assistant_name"] = clean["assistant_name"] or None     # Branding shows the same name
+    db.tenants.update_one({"_id": tenant["_id"]}, {"$set": sets})
     return business_view({**tenant, "identity": {"values": clean}})
 
 
@@ -310,7 +307,7 @@ def missing(tenant):
     """Required identity items this business hasn't filled in yet. -> [{"key", "label"}]"""
     vals = tenant_values(tenant)
     return [{"key": i["key"], "label": i["label"]} for i in policy()["items"]
-            if i["on"] and i["source"] == "business" and i["key"] != "assistant_name" and i["required"] and not (vals.get(i["key"]) or "").strip()]
+            if i["on"] and i["source"] == "business" and i["required"] and not (vals.get(i["key"]) or "").strip()]
 
 
 # ---------- speaking as the assistant ----------

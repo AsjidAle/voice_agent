@@ -162,8 +162,7 @@ def branding_of(tenant):
 
 
 def _save_branding(tenant_id, branding):
-    fields = {f"branding.{key}": value for key, value in branding.items() if key != "assistant_name"}
-    db.tenants.update_one({"_id": tenant_id}, {"$set": fields})
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"branding": branding}})
     return branding
 
 
@@ -303,6 +302,8 @@ def restore_media():
 # ---------- branding updates ----------
 
 def update_branding(tenant, body):
+    from app.services import identity
+
     tid = tenant["_id"]
     current = branding_of(tenant)
     logo = current["logo_url"]
@@ -314,23 +315,16 @@ def update_branding(tenant, body):
             if not path or not path.is_file():
                 raise ApiError("That logo isn't available any more. Please upload it again.", 422)
 
-    if body.attention and body.attention.message_on and not body.attention.message:
-        raise ApiError("Write the message to show above the chat button, or turn the message off.", 422)
-
-    if "assistant_name" in body.model_fields_set:
-        incoming_name = (body.assistant_name or "").strip() or None
-        existing_name = (current.get("assistant_name") or "").strip() or None
-        if incoming_name != existing_name:
-            raise ApiError("Only platform admins can change the assistant's name.", 403)
-
     launcher = body.launcher if logo else "icon"
+    with invalid_input():
+        identity.set_assistant_name(tid, body.assistant_name)
 
     attention_payload = body.attention.model_dump() if body.attention else current["attention"]
     branding = {
         "color": body.color,
         "text_color": text_color_for(body.color),
         "logo_url": logo,
-        "assistant_name": current.get("assistant_name"),
+        "assistant_name": (body.assistant_name or "").strip() or None,
         "launcher": launcher,
         "position": body.position,
         "theme": body.theme,
