@@ -13,7 +13,7 @@ e = html.escape
 def _nav_links():
     return (
         '<a href="/#features">Product</a><a href="/industries">Industries</a>'
-        '<a href="/blog">Blog</a><a href="/#pricing">Pricing</a>'
+        '<a href="/blog">Blog</a><a href="/#pricing">Pricing</a><a href="/careers">Careers</a>'
     )
 
 

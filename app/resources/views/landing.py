@@ -74,12 +74,12 @@ def site_nav(brand: str, base: str = "", pricing: bool = True) -> str:
     return f"""<header class="nav"><div class="wrap">
   <a class="brand" href="/" aria-label="{esc(brand)} home"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{esc(brand)}</a>
   <nav class="links" aria-label="Main">
-    <a href="{base}#features">Product {icon_svg('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}
+    <a href="{base}#features">Product {icon_svg('down', 14)}</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}<a href="/careers">Careers</a>
   </nav>
   <div class="nav-cta"><a class="btn ghost sm" href="/login">Sign in</a><a class="btn primary sm" href="/signup">Get started {icon_svg('arrow', 15)}</a></div>
   <details class="mmenu"><summary aria-label="Menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path class="mm-open" d="M4 7h16M4 12h16M4 17h16"/><path class="mm-close" d="M6 6l12 12M18 6L6 18"/></svg></summary>
     <nav class="mm-panel" aria-label="Menu">
-      <a href="{base}#features">Product</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}<a href="{base}#faq">FAQ</a>
+      <a href="{base}#features">Product</a><a href="/industries">Industries</a><a href="/blog">Resources</a>{price}<a href="/careers">Careers</a><a href="{base}#faq">FAQ</a>
       <div class="mm-cta"><a class="btn ghost" href="/login">Sign in</a><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 16)}</a></div>
     </nav></details>
 </div></header>"""
