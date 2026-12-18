@@ -110,8 +110,8 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
         )
         price_html = (
             '<div class="plan-periods">'
-            f'<div class="pm"><div class="price"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></div></div>'
-            f'<div class="py"><div class="price">{was}<b>{money_fn(py, plan["currency"])}</b><span>/year</span></div>{save}</div>'
+            f'<div class="pm"><div class="price"><span class="price-amount"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></span></div></div>'
+            f'<div class="py"><div class="price">{was}<span class="price-amount"><b>{money_fn(py, plan["currency"])}</b><span>/year</span></span></div>{save}</div>'
             '</div>'
         )
         kind = "primary" if plan["highlighted"] else "ghost"

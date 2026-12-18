@@ -176,6 +176,7 @@ h2{font-size:clamp(28px,3vw,40px);line-height:1.15;letter-spacing:-.03em;margin:
 .plan .badge{position:absolute;top:-11px;left:18px;background:linear-gradient(135deg,#4f8dff,#2563eb);color:#fff;font-size:11.5px;font-weight:700;padding:3px 11px;border-radius:999px}
 .plan h3{font-size:17px;margin:0;color:#fff}.plan .tag{color:var(--mut);font-size:13px;min-height:38px;margin:4px 0 10px;line-height:1.45}
 .price{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px;padding-bottom:14px}.price b{font-size:32px;letter-spacing:-.03em;color:#fff}.price span{color:var(--mut);font-size:13.5px}
+.price-amount{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap}
 .plan ul{list-style:none;margin:6px 0 22px;padding:0;display:flex;flex-direction:column;gap:8px;font-size:13.5px;color:var(--ink2)}
 .plan li{display:flex;gap:8px;align-items:flex-start}.plan li svg{color:#7fb0ff;margin-top:3px;flex:none}
 .plan .btn{margin-top:auto;width:100%;white-space:normal;text-align:center}
