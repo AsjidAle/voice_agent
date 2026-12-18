@@ -275,8 +275,8 @@ ENTRIES = [
      "Cancelling stops your plan but keeps your data. To close the account and delete everything, the account owner "
      "emails {privacy} from their login email and asks us to close it."),
     ("company",
-     ["Who is behind {brand}?", "Who runs {brand}?", "Where is {brand} based?", "Are you a UK company?", "Are you a US company?",
-      "Is {brand} a registered company?", "Who owns {brand}?"],
+     ["Where is {brand} based?", "Are you a UK company?", "Are you a US company?",
+      "Is {brand} a registered company?"],
      "{brand} is operated by {operator}. You can reach the team at {hello}."),
     ("trust",
      ["Is this a scam?", "Are you legit?", "Is {brand} a real company?", "Can I trust {brand}?", "How do I know this is genuine?"],
