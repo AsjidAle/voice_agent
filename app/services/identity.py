@@ -19,7 +19,6 @@ import re
 import secrets
 
 import numpy as np
-from fastapi import HTTPException
 
 from app.utils import config, embed
 from app.models import db
@@ -289,8 +288,11 @@ def save_values(tenant, values):
     for k, v in (values or {}).items():
         v = re.sub(r"\s+", " ", str(v or "")).strip()
         if k == "assistant_name":
-            if v != assistant_name(tenant):
-                raise HTTPException(403, "Only platform admins can change the assistant's name.")
+            if v and not NAME_RE.fullmatch(v):
+                raise ValueError("The assistant's name can only use letters, spaces, apostrophes and hyphens (up to 40)")
+            clean[k] = v
+            sets["identity.values.assistant_name"] = v
+            sets["branding.assistant_name"] = v or None
             continue
         if k not in allowed:
             raise ValueError(f"Unknown item: {k}")
