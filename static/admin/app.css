@@ -1768,7 +1768,7 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
 .qa-facts .small { flex: 1; min-width: 200px; }
 
 /* Leads board: one column per status, drag a card to move it */
-.lb { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(232px, 1fr)); gap: 12px; padding: 16px; overflow-x: auto; align-items: start; }
+.lb { display: grid; grid-template-columns: repeat(var(--cols, 5), minmax(232px, 1fr)); gap: 12px; padding: 16px; overflow-x: auto; height: clamp(280px, calc(100dvh - 410px), 680px); align-items: stretch; }
 .lb-col {
   background: color-mix(in srgb, var(--bg) 60%, transparent);
   backdrop-filter: blur(8px);
@@ -1777,13 +1777,16 @@ a.meta-pill:hover { border-color: var(--accent); color: var(--accent); }
   border-radius: 12px;
   display: flex;
   flex-direction: column;
-  min-height: 240px;
+  min-height: 0;
+  overflow: hidden;
   transition: border-color .15s ease, background-color .15s ease, box-shadow .15s ease;
 }
 .lb-col.over { border-color: var(--accent); background: color-mix(in srgb, var(--soft) 80%, transparent); box-shadow: 0 0 16px -2px var(--soft); }
 .lb-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px 8px; border-bottom: 1px solid var(--glass-border); }
 .lb-count { font-size: 12px; font-weight: 600; color: var(--mut); background: var(--glass-bg); border: 1px solid var(--glass-border); border-radius: 999px; padding: 1px 8px; }
-.lb-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; flex: 1; }
+.lb-head { flex: none; }
+.lb-list { display: flex; flex-direction: column; gap: 8px; padding: 10px; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; scrollbar-gutter: stable; }
+.lb-list > * { flex-shrink: 0; }
 .lb-card {
   --u: transparent;
   background: var(--glass-bg);
@@ -2754,18 +2757,20 @@ button.qa-chip.more:hover { background: var(--soft); }
 .drp { position: relative; flex: none; }
 .drp-btn { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; white-space: nowrap; }
 .drp-btn.active { border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--panel)); }
-.drp-pop { position: absolute; top: calc(100% + 6px); right: 0; z-index: 40; min-width: 270px; max-width: calc(100vw - 24px); padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .35); display: flex; flex-direction: column; gap: 10px; }
+.drp-pop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 40; width: 440px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); overflow-y: auto; box-sizing: border-box; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); box-shadow: 0 18px 40px -16px rgba(0, 0, 0, .35); display: flex; flex-direction: column; gap: 14px; }
+.drp-title { font-size: 14px; font-weight: 650; margin: 0; }
 .drp-pop[hidden] { display: none; }
-.drp-presets { display: flex; flex-direction: column; gap: 4px; }
+.drp-presets { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.drp-opt:last-child { grid-column: 1 / -1; }
 .drp-opt { text-align: left; padding: 8px 10px; border-radius: 8px; border: 1px solid transparent; background: transparent; color: var(--ink); font: inherit; font-size: 13.5px; cursor: pointer; }
 .drp-opt:hover { background: var(--soft); }
 .drp-opt[aria-pressed="true"] { background: color-mix(in srgb, var(--accent) 12%, var(--panel)); border-color: color-mix(in srgb, var(--accent) 30%, transparent); color: var(--accent); font-weight: 600; }
 .drp-custom { border-top: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; gap: 8px; }
 .drp-custom[hidden] { display: none; }
-.drp-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.drp-fields { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 12px; }
 .drp-fields .field { margin: 0; }
 .drp-fields label { font-size: 12px; }
-.drp-fields input[type="date"] { min-height: 36px; font-size: 13px; }
+.drp-fields input[type="date"] { width: 100%; min-width: 0; min-height: 42px; font: inherit; font-size: 14px; border-radius: 10px; background: var(--soft); }
 .drp-err { margin: 0; }
 .drp-err[hidden] { display: none; }
 .drp-actions { display: flex; justify-content: flex-end; gap: 8px; }
