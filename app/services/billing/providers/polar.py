@@ -173,8 +173,16 @@ class Polar(Provider):
                 "currency": cur if cur == "usd" else self._currency_for(product, cur),
                 "external_customer_id": tid,
                 "customer_name": (tenant.get("name") or "")[:256] or None,
-                "metadata": {"tenant_id": tid, "plan_id": plan["_id"], "interval": interval,
-                             "coupon_code": (coupon or {}).get("code") or ""},
+                "metadata": {
+                    "tenant_id": tid,
+                    "plan_id": plan["_id"],
+                    "interval": interval,
+                    **(
+                        {"coupon_code": coupon["code"]}
+                        if coupon and coupon.get("code")
+                        else {}
+                    )
+                },
                 "success_url": success_url("done"),
                 "return_url": success_url("cancelled"),
                 "allow_discount_codes": False}
