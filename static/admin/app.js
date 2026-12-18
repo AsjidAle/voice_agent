@@ -4069,10 +4069,26 @@
       clear(nameBox);
       clear(idnBox);
       var yours = d.yours || [];
-      nameBox.appendChild(h("section.card.stack",
-        h("h2", { style: "margin-top:0" }, "Name"),
-        h("div", d.assistant_name || "The virtual assistant"),
-        h("p.small.muted", "A platform admin can change this name.")));
+      var nameIn = h("input", { id: "idn-assistant_name", type: "text", maxlength: 40, value: d.assistant_name || "" });
+      var saveName = h("button.btn.primary", { type: "submit", disabled: true }, "Save");
+      var nameError = h("p.small.bad-text", { role: "alert", hidden: true });
+      nameIn.addEventListener("input", function () {
+        saveName.disabled = nameIn.value.trim() === (d.assistant_name || "");
+        nameError.hidden = true;
+      });
+      nameBox.appendChild(h("form.card.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        if (saveName.disabled) return;
+        busy(saveName, api("PUT", "/api/admin/identity", { values: { assistant_name: nameIn.value } }).then(function (nd) {
+          renderIdentityParts(nd);
+          refreshMe().catch(function () {});
+          toast("Assistant name saved.");
+        }).catch(function (err) {
+          nameError.textContent = err.message || "Couldn't save the assistant name.";
+          nameError.hidden = false;
+        }));
+      } }, h("div.field", h("label", { for: "idn-assistant_name" }, "Name"), nameIn),
+        h("div.row.end", saveName), nameError));
 
       var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {
