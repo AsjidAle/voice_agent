@@ -56,9 +56,10 @@ DEFAULTS = [
      "price": {"month": 12900, "year": 129000}, "prices": {"gbp": {"month": 9900, "year": 99000}}, "features": ["chat", "booking"],
      "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1, "google_calendars": 1}, "sort": 1},
     {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
-     "price": {"month": 34900, "year": 349000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
+     "price": {"month": 49900, "year": 499000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
      "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1, "google_calendars": 2}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls and a phone number",
+     "active": False,
      "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
      "features": _PRO + ["live_calls", "phone_number", "chat_memory"],
      "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3, "google_calendars": 5}, "sort": 3},
@@ -135,11 +136,26 @@ def _migrate_call_transfer():
     db.platform_settings.insert_one({**marker, "at": db.now()})
 
 
+def _migrate_public_pricing():
+    """Retire the old public Business offer while keeping its subscription records resolvable."""
+    marker = {"_id": "migration_public_pricing_499"}
+    if db.platform_settings.find_one(marker):
+        return
+    store.plans.update_one({"_id": "pro", "currency": "usd", "custom": {"$ne": True},
+                            "price.month": 34900, "price.year": 349000},
+                           {"$set": {"price": {"month": 49900, "year": 499000}, "updated_at": db.now()}})
+    store.plans.update_one({"_id": "business", "currency": "usd", "custom": {"$ne": True},
+                            "price.month": 69900, "price.year": 699000},
+                           {"$set": {"active": False, "updated_at": db.now()}})
+    db.platform_settings.update_one(marker, {"$setOnInsert": {"at": db.now()}}, upsert=True)
+
+
 def seed_defaults():
     _migrate_currency()
     _migrate_calendars()
     _migrate_clone_tagline()
     _migrate_call_transfer()
+    _migrate_public_pricing()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])
