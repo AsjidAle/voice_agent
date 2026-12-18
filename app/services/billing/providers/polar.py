@@ -130,7 +130,8 @@ class Polar(Provider):
         if kind == "trial_days":
             return None
         body = {"name": (c.get("description") or c.get("code") or "Discount")[:200],
-                "metadata": {"coupon_code": c.get("code") or ""}}
+                "metadata": ({"coupon_code": c["code"]}
+                    if c.get("code") else {})}
         if kind in ("percent", "free_months"):
             body.update(type="percentage", basis_points=10000 if kind == "free_months" else int(round(float(value) * 100)))
         else:
