@@ -236,6 +236,7 @@ router.add_api_route('/api/platform/orgs/{tenant_id}/overrides', platform.set_or
 router.add_api_route('/api/platform/orgs/{tenant_id}/category', platform.set_org_category, methods=["PUT"])
 router.add_api_route('/api/platform/orgs/{tenant_id}/region', platform.set_org_region, methods=["PUT"])
 router.add_api_route('/api/platform/orgs/{tenant_id}/widget-footer', platform.set_widget_footer, methods=["PUT"])
+router.add_api_route('/api/platform/orgs/{tenant_id}/assistant-name', platform.set_assistant_name, methods=["PUT"])
 router.add_api_route('/api/platform/orgs/{tenant_id}/credits', platform.add_credit, methods=["POST"])
 router.add_api_route('/api/platform/orgs/{tenant_id}/referral-terms', platform.get_org_terms, methods=["GET"])
 router.add_api_route('/api/platform/orgs/{tenant_id}/referral-terms', platform.put_org_terms, methods=["PUT"])
