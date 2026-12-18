@@ -1475,8 +1475,7 @@
   //   split:   how the period's conversations or leads divide: a ring (parts of a whole) or ranked bars (stages)
   //   busy:    when conversations start: by hour of the day, or by day of the week
   var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
-    ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
-    ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
+    ["calls", "Calls", "call", "calls"], ["bookings", "Bookings", "booking", "bookings"]];
   var SPLITS = [["channels", "How people get in touch", "ring", "conversation", "conversations"],
     ["outcomes", "How conversations end", "ring", "conversation", "conversations"],
     ["urgency", "How urgent leads are", "ring", "lead", "leads"],
@@ -3180,33 +3179,8 @@
       });
     }
 
-    function fetchAllForExport() {
-      if (!hasMore) return Promise.resolve(leads);
-      var all = [], pageLimit = 2000, offset = 0, qp = dateCtrl.queryParams();
-      function next() {
-        var url = "/api/admin/leads?limit=" + pageLimit + "&offset=" + offset + (qp ? "&" + qp : "");
-        return api("GET", url).then(function (d) {
-          all = all.concat(d.leads || []);
-          if (d.has_more && (d.leads || []).length) {
-            offset += d.leads.length;
-            return next();
-          }
-          return all;
-        });
-      }
-      return next();
-    }
-
-    var exportBtn = h("button.btn", { type: "button", onclick: function (e) {
-      busy(e.currentTarget, fetchAllForExport().then(function (allLeads) {
-        var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
-        filterAndSort(allLeads).forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
-        downloadCsv("leads.csv", rows);
-      }).catch(fail));
-    } }, icon("download", 15), "Export CSV");
-
     main.appendChild(h("div",
-      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg]),
       skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card",
         h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox,
