@@ -1475,8 +1475,7 @@
   //   split:   how the period's conversations or leads divide: a ring (parts of a whole) or ranked bars (stages)
   //   busy:    when conversations start: by hour of the day, or by day of the week
   var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
-    ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
-    ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
+    ["calls", "Calls", "call", "calls"], ["bookings", "Bookings", "booking", "bookings"]];
   var SPLITS = [["channels", "How people get in touch", "ring", "conversation", "conversations"],
     ["outcomes", "How conversations end", "ring", "conversation", "conversations"],
     ["urgency", "How urgent leads are", "ring", "lead", "leads"],
@@ -2974,9 +2973,22 @@
     }, icon("cal", 15), triggerLabel, icon("down", 13));
 
     var pop = h("div.drp-pop", { role: "dialog", "aria-label": "Filter by date", hidden: true, onclick: function (e) { e.stopPropagation(); } });
+    pop.appendChild(h("p.drp-title", "Filter by date"));
     var ids = { from: uid(), to: uid(), err: uid() };
     var fromIn = h("input", { id: ids.from, type: "date" });
     var toIn = h("input", { id: ids.to, type: "date" });
+    function editDates() {
+      errEl.hidden = true;
+      fromIn.removeAttribute("aria-invalid");
+      toIn.removeAttribute("aria-invalid");
+    }
+    fromIn.addEventListener("input", editDates);
+    toIn.addEventListener("input", editDates);
+    [fromIn, toIn].forEach(function (input) {
+      input.addEventListener("keydown", function (e) {
+        if (e.key === "Enter") { e.preventDefault(); applyCustom(); }
+      });
+    });
     var errEl = h("p.drp-err.small.bad-text", { id: ids.err, role: "alert", hidden: true });
     var customBox = h("div.drp-custom",
       h("div.drp-fields",
@@ -2998,7 +3010,8 @@
           errEl.hidden = true;
           customBox.hidden = false;
           syncPresetBtns("custom");
-          fromIn.focus();
+          positionPop();
+          fromIn.focus({ preventScroll: true });
           return;
         }
         state = { preset: p[0], from: "", to: "" };
@@ -3045,6 +3058,7 @@
       if (!f || !t) {
         errEl.textContent = "Please choose both a start and end date.";
         errEl.hidden = false;
+        (!f ? fromIn : toIn).focus({ preventScroll: true });
         return;
       }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || isNaN(Date.parse(f + "T00:00:00Z")) || isNaN(Date.parse(t + "T00:00:00Z"))) {
@@ -3055,6 +3069,8 @@
       if (f > t) {
         errEl.textContent = "Start date must be on or before end date.";
         errEl.hidden = false;
+        toIn.setAttribute("aria-invalid", "true");
+        toIn.focus({ preventScroll: true });
         return;
       }
       errEl.hidden = true;
@@ -3065,14 +3081,24 @@
     }
 
     function onDocClick(e) {
-      if (!wrap.contains(e.target)) close(false);
+      if (!wrap.contains(e.target) && !pop.contains(e.target)) close(false);
     }
     function onDocKey(e) {
       if (e.key === "Escape" && open) { e.preventDefault(); close(true); }
     }
 
+    function positionPop() {
+      if (!open) return;
+      var rect = trigger.getBoundingClientRect();
+      pop.style.position = "fixed";
+      pop.style.width = Math.min(440, window.innerWidth - 32) + "px";
+      pop.style.left = Math.max(16, Math.min(rect.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 16)) + "px";
+      pop.style.top = Math.max(16, Math.min(rect.bottom + 8, window.innerHeight - pop.offsetHeight - 16)) + "px";
+    }
+
     function openPop() {
       open = true;
+      document.body.appendChild(pop);
       pop.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       tzNote.textContent = "Timezone: " + effectiveZone().replace(/_/g, " ");
@@ -3080,21 +3106,29 @@
       errEl.hidden = true;
       if (state.preset === "custom") { fromIn.value = state.from; toIn.value = state.to; }
       syncPresetBtns(state.preset);
-      setTimeout(function () {
-        document.addEventListener("click", onDocClick);
-        document.addEventListener("keydown", onDocKey);
-      }, 0);
+      positionPop();
+      presetBtns[state.preset].focus({ preventScroll: true });
+      window.addEventListener("resize", positionPop);
+      document.addEventListener("scroll", positionPop, true);
+      document.addEventListener("click", onDocClick);
+      document.addEventListener("keydown", onDocKey);
     }
 
     function close(refocus) {
       open = false;
       pop.hidden = true;
+      wrap.appendChild(pop);
       trigger.setAttribute("aria-expanded", "false");
       document.removeEventListener("click", onDocClick);
       document.removeEventListener("keydown", onDocKey);
-      if (refocus) trigger.focus();
+      window.removeEventListener("resize", positionPop);
+      document.removeEventListener("scroll", positionPop, true);
+      if (refocus) trigger.focus({ preventScroll: true });
     }
 
+    fromIn.setAttribute("aria-describedby", ids.err);
+    toIn.setAttribute("aria-describedby", ids.err);
+    cleanups.push(function () { close(false); });
     syncLabel();
     return {
       el: wrap,
@@ -3145,33 +3179,8 @@
       });
     }
 
-    function fetchAllForExport() {
-      if (!hasMore) return Promise.resolve(leads);
-      var all = [], pageLimit = 2000, offset = 0, qp = dateCtrl.queryParams();
-      function next() {
-        var url = "/api/admin/leads?limit=" + pageLimit + "&offset=" + offset + (qp ? "&" + qp : "");
-        return api("GET", url).then(function (d) {
-          all = all.concat(d.leads || []);
-          if (d.has_more && (d.leads || []).length) {
-            offset += d.leads.length;
-            return next();
-          }
-          return all;
-        });
-      }
-      return next();
-    }
-
-    var exportBtn = h("button.btn", { type: "button", onclick: function (e) {
-      busy(e.currentTarget, fetchAllForExport().then(function (allLeads) {
-        var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
-        filterAndSort(allLeads).forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
-        downloadCsv("leads.csv", rows);
-      }).catch(fail));
-    } }, icon("download", 15), "Export CSV");
-
     main.appendChild(h("div",
-      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg]),
       skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card",
         h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox,
@@ -3221,6 +3230,9 @@
     }
     function draw() {
       var week = Date.now() - 7 * 864e5;
+      var oldBoard = tableBox.querySelector(".lb");
+      var boardLeft = oldBoard ? oldBoard.scrollLeft : 0;
+      var columnScroll = oldBoard ? Array.from(oldBoard.querySelectorAll(".lb-list"), function (list) { return list.scrollTop; }) : [];
       var count = function (fn) { return leads.filter(fn).length; };
       var sc = (!hasMore || !serverCounts) ? null : serverCounts;
       var totalCount = sc ? sc.total : leads.length;
@@ -3247,7 +3259,13 @@
           h("button.btn.sm.primary", { type: "button", onclick: function () { load(); } }, "Try again")));
         return;
       }
-      if (rows.length && mode === "board") return tableBox.appendChild(board(rows));
+      if (rows.length && mode === "board") {
+        var nextBoard = board(rows);
+        tableBox.appendChild(nextBoard);
+        nextBoard.scrollLeft = boardLeft;
+        nextBoard.querySelectorAll(".lb-list").forEach(function (list, i) { list.scrollTop = columnScroll[i] || 0; });
+        return;
+      }
       if (!rows.length) {
         if (!leads.length && dateCtrl.isActive()) {
           tableBox.appendChild(emptyState("cal", "No leads in this date range",
