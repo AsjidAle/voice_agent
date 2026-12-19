@@ -694,20 +694,55 @@
       email.focus();
     }
     function drawSetup() {
-      var site = h("input", { type: "url", id: "o-site", placeholder: "www.yourbusiness.com", autocomplete: "url", required: true });
-      var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
-      var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
-      var btn = h("button.btn.primary.block", { type: "submit" }, "Continue");
-      var form = h("form.stack", { onsubmit: function (e) {
-        e.preventDefault();
-        busy(btn, api("PATCH", "/api/admin/settings", { website: site.value, name: biz.value }).then(function () {
-          openDashboard("#/overview");
-        }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
-      } });
-      var err = formError(form);
-      form.append(h("h2", "Set up your business"), h("p.muted", "A few details first, then we’ll read your website and prepare your assistant."),
-        field("o-site", "Website", site), field("o-name", "Business name", biz), field("o-you", "Your name", you), err.el, btn);
-      card.appendChild(form); site.focus();
+      var step = 1;
+      var setupName = "", setupBusiness = "";
+      function websiteStep() {
+        var site = h("input", { type: "url", id: "o-site", placeholder: "www.yourbusiness.com", autocomplete: "url", required: true });
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Continue");
+        var form = h("form.stack", { onsubmit: function (e) {
+          e.preventDefault();
+          busy(btn, api("PATCH", "/api/admin/settings", { website: site.value }).then(function () {
+            step = 2; clear(card); detailsStep();
+          }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
+        } });
+        var err = formError(form);
+        form.append(h("h2", "Add your website"), h("p.muted", "We’ll use it to prepare your assistant’s first answers."),
+          field("o-site", "Website", site), err.el, btn);
+        card.appendChild(form); site.focus();
+      }
+      function detailsStep() {
+        var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
+        var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
+        var form = h("form.stack", { onsubmit: function (e) {
+          e.preventDefault();
+          setupName = you.value; setupBusiness = biz.value; step = 3; clear(card); regionStep();
+        } });
+        var err = formError(form);
+        form.append(h("h2", "Tell us about you"), h("p.muted", "These details help us personalise your dashboard."),
+          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el, btn);
+        card.appendChild(form); you.focus();
+      }
+      function regionStep() {
+        var region = "us";
+        var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["us", "uk"].map(function (r) {
+          return h("label.inline", h("input", { type: "radio", name: "onboarding-region", value: r, checked: r === region,
+            onchange: function () { region = r; } }), r === "uk" ? "United Kingdom" : "United States");
+        }));
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
+        var form = h("form.stack", { onsubmit: function (e) {
+          e.preventDefault();
+          busy(btn, api("PATCH", "/api/admin/settings", { owner_name: setupName, name: setupBusiness, region: region }).then(function () {
+            openDashboard("#/overview");
+          }).catch(function (x) { err.show(x.message); }));
+        } });
+        var err = formError(form);
+        form.append(h("h2", "Choose your region"), h("p.muted", "This sets your country-specific wording and defaults."),
+          h("div.field", h("label", null, "Where is your business based?"), radios), err.el, btn);
+        card.appendChild(form);
+      }
+      clear(card);
+      if (step === 1) websiteStep(); else if (step === 2) detailsStep(); else regionStep();
     }
     var forgotEmail = "";
     function backToLogin() {
@@ -892,15 +927,17 @@
     function drawSignup() {
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
+      var confirmPw = h("input", { type: "password", id: "s-confirm-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
       var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
       var agree = h("input", { type: "checkbox", id: "s-agree", required: true });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Create account");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
+        if (pw.value !== confirmPw.value) { err.show("The two passwords don't match.", [confirmPw]); confirmPw.focus(); return; }
         if (!agree.checked) { err.show("Tick the box to agree to the Terms and Privacy Policy.", [agree]); agree.focus(); return; }
         var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
-        busy(btn, api("POST", "/api/tenants", { email: email.value, password: pw.value, ref: read(REF_KEY), accept_terms: agree.checked }, headers)
+        busy(btn, api("POST", "/api/tenants", { email: email.value, password: pw.value, confirm_password: confirmPw.value, ref: read(REF_KEY), accept_terms: agree.checked }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
@@ -909,13 +946,14 @@
           })
           .catch(function (x) {
             if (x.status === 401) { bootWrap.hidden = false; boot.focus(); err.show("Enter the setup code to create a business on this server.", [boot]); return; }
-            err.show(x.message, x.status === 409 ? [email] : /password/i.test(x.message) ? [pw] : []);
+            err.show(x.message, x.status === 409 ? [email] : /match/i.test(x.message) ? [confirmPw] : /password/i.test(x.message) ? [pw] : []);
           }));
       } },
         h("h2", "Create your assistant"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
+        field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw), "Enter the same password again."),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
         bootWrap, btn);

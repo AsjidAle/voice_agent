@@ -28,6 +28,7 @@ class TenantIn(BaseModel):
     region: Literal["uk", "us"] = "uk"
     email: str | None = Field(None, max_length=200)
     password: str | None = Field(None, max_length=200)
+    confirm_password: str | None = Field(None, max_length=200)
     owner_name: str | None = Field(None, max_length=80)
     accept_terms: bool = False
     ref: str | None = Field(None, max_length=40)
@@ -64,6 +65,8 @@ class TenantIn(BaseModel):
             if not self.email:
                 raise ValueError("Enter a valid email address")
             validate_new_password(self.password or "")
+            if self.password != self.confirm_password:
+                raise ValueError("The two passwords don't match")
         if self.email and not self.accept_terms:
             raise ValueError("Tick the box to agree to the Terms and Privacy Policy.")
         return self
@@ -90,12 +93,14 @@ class LeadAlerts(BaseModel):
 class SettingsIn(BaseModel):
     website: str | None = None
     name: str | None = None
+    owner_name: str | None = Field(None, max_length=80)
+    region: Literal["uk", "us"] | None = None
     voice: str | None = None
     strict_mode: StrictMode | None = None
     lead_alerts: LeadAlerts | None = None
     domains: list[str] | None = None
 
-    @field_validator("name")
+    @field_validator("name", "owner_name")
     @classmethod
     def _clean_name(cls, value: str | None) -> str | None:
         return value.strip() if value is not None else None

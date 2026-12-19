@@ -125,8 +125,11 @@ def _start_job(*args, **kwargs):
 
 # ---------- settings ----------
 
-def update_settings(tenant, changes):
+def update_settings(tenant, changes, user_id=None):
     """Name, website, voice, domains... (not region: Platform admin -> the business). A new website clears what was read from the old one and reads the new."""
+    owner_name = changes.pop("owner_name", None)
+    if owner_name is not None and user_id:
+        accounts.users.update_one({"_id": user_id}, {"$set": {"name": owner_name.strip()}})
     if "name" in changes:
         changes["name"] = changes["name"].strip() or tenant.get("name")
     if "lead_alerts" in changes:

@@ -71,8 +71,8 @@ def me(request: Request, tenant=Depends(tenant_for_admin)):
     )
 
 
-def update_settings(body: SettingsIn, tenant=Depends(tenant_for_admin)):
-    return tenants.update_settings(tenant, body.model_dump(exclude_none=True))
+def update_settings(body: SettingsIn, request: Request, tenant=Depends(tenant_for_admin)):
+    return tenants.update_settings(tenant, body.model_dump(exclude_none=True), getattr(request.state, "user_id", None))
 
 
 def jobs(tenant=Depends(tenant_for_admin)):
