@@ -60,8 +60,6 @@ class TenantIn(BaseModel):
 
     @model_validator(mode="after")
     def _check_signup_requirements(self) -> "TenantIn":
-        if not self.website and not self.name:
-            raise ValueError("Add your business name, or your website so we can read it for you")
         if self.email or self.password:
             if not self.email:
                 raise ValueError("Enter a valid email address")

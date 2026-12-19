@@ -620,7 +620,7 @@
   })();
 
   function viewStart(args) {
-    var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify") ? args[0] : "login";
+    var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify" || args[0] === "setup") ? args[0] : "login";
     var card = h("div.auth-card");
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
@@ -658,6 +658,7 @@
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
       if (mode === "verify") return drawVerify();
+      if (mode === "setup") return drawSetup();
       card.appendChild(tabs());
       (mode === "login" ? drawLogin : drawSignup)();
     }
@@ -691,6 +692,22 @@
         h("button.link-btn.forgot-link", { type: "button", onclick: function () { forgotEmail = email.value; mode = "forgot"; draw(); } }, "Forgot your password?"),
         err.el, btn);
       email.focus();
+    }
+    function drawSetup() {
+      var site = h("input", { type: "url", id: "o-site", placeholder: "www.yourbusiness.com", autocomplete: "url", required: true });
+      var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
+      var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
+      var btn = h("button.btn.primary.block", { type: "submit" }, "Continue");
+      var form = h("form.stack", { onsubmit: function (e) {
+        e.preventDefault();
+        busy(btn, api("PATCH", "/api/admin/settings", { website: site.value, name: biz.value }).then(function () {
+          openDashboard("#/overview");
+        }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
+      } });
+      var err = formError(form);
+      form.append(h("h2", "Set up your business"), h("p.muted", "A few details first, then we’ll read your website and prepare your assistant."),
+        field("o-site", "Website", site), field("o-name", "Business name", biz), field("o-you", "Your name", you), err.el, btn);
+      card.appendChild(form); site.focus();
     }
     var forgotEmail = "";
     function backToLogin() {
@@ -820,8 +837,8 @@
         if (code.value.length !== 6) { err.show("Enter all 6 digits from the email.", [code]); code.focus(); return; }
         busy(btn, boxes.verify(api("POST", "/api/auth/verify-email", { code: code.value })).then(function () {
           me.user.email_verified = true; toast("Email confirmed");
-          if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/overview");
-          else if (!location.hash || /^#\/start/.test(location.hash)) location.replace("#/overview");
+          if (location.pathname.indexOf("/dashboard") !== 0) openDashboard("#/start/setup");
+          else if (!location.hash || /^#\/start\/verify/.test(location.hash)) location.replace("#/start/setup");
           else route();
         }).catch(function (x) { err.show(x.message, [code]); }));
       } },
@@ -873,27 +890,17 @@
       pw.focus();
     }
     function drawSignup() {
-      var region = "us";
-      var site = h("input", { type: "url", id: "s-site", placeholder: "www.yourbusiness.com", autocomplete: "url" });
-      var biz = h("input", { type: "text", id: "s-name", placeholder: "e.g. Tileford Roofing" });
-      var you = h("input", { type: "text", id: "s-you", autocomplete: "name", placeholder: "Your name" });
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
       var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
-      var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["us", "uk"].map(function (r) {
-        return h("label.inline", h("input", { type: "radio", name: "region", value: r, checked: r === "us", onchange: function () { region = r; } }),
-          r === "uk" ? "United Kingdom" : "United States");
-      }));
       var agree = h("input", { type: "checkbox", id: "s-agree", required: true });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Create account");
       var form = h("form.stack", { onsubmit: function (e) {
         e.preventDefault();
-        if (!site.value.trim() && !biz.value.trim()) { err.show("Add your business name, or your website so we can read it for you.", [biz]); biz.focus(); return; }
         if (!agree.checked) { err.show("Tick the box to agree to the Terms and Privacy Policy.", [agree]); agree.focus(); return; }
         var headers = boot.value ? { "X-Bootstrap-Token": boot.value } : {};
-        busy(btn, api("POST", "/api/tenants", { website: site.value, name: biz.value || null, region: region, owner_name: you.value || null,
-          email: email.value, password: pw.value, ref: read(REF_KEY), accept_terms: agree.checked }, headers)
+        busy(btn, api("POST", "/api/tenants", { email: email.value, password: pw.value, ref: read(REF_KEY), accept_terms: agree.checked }, headers)
           .then(function (res) {
             store(REF_KEY, null); store("va_seen_login", "1");
             return login(res.session || res.admin_token).then(function (m) {
@@ -901,18 +908,14 @@
             });
           })
           .catch(function (x) {
-            if (/business name/i.test(x.message || "")) { err.show(x.message, [biz]); biz.focus(); return; }
             if (x.status === 401) { bootWrap.hidden = false; boot.focus(); err.show("Enter the setup code to create a business on this server.", [boot]); return; }
-            err.show(x.message, x.status === 409 ? [email] : /password/i.test(x.message) ? [pw] : /website|address/i.test(x.message) ? [site] : []);
+            err.show(x.message, x.status === 409 ? [email] : /password/i.test(x.message) ? [pw] : []);
           }));
       } },
         h("h2", "Create your assistant"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
-        field("s-site", h("span", "Your website ", h("span.opt", "optional")), site, "We'll read it and set up answers for you. No website yet? Add it later from Settings."),
-        h("div.grid2.tight", field("s-name", "Business name", biz), field("s-you", "Your name", you)),
-        field("s-email", "Work email", email),
+        field("s-email", "Email", email),
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
-        h("div.field", h("label", null, "Where are you based?"), radios),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
         bootWrap, btn);
@@ -1475,7 +1478,8 @@
   //   split:   how the period's conversations or leads divide: a ring (parts of a whole) or ranked bars (stages)
   //   busy:    when conversations start: by hour of the day, or by day of the week
   var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
-    ["calls", "Calls", "call", "calls"], ["bookings", "Bookings", "booking", "bookings"]];
+    ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
+    ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
   var SPLITS = [["channels", "How people get in touch", "ring", "conversation", "conversations"],
     ["outcomes", "How conversations end", "ring", "conversation", "conversations"],
     ["urgency", "How urgent leads are", "ring", "lead", "leads"],
@@ -2973,22 +2977,9 @@
     }, icon("cal", 15), triggerLabel, icon("down", 13));
 
     var pop = h("div.drp-pop", { role: "dialog", "aria-label": "Filter by date", hidden: true, onclick: function (e) { e.stopPropagation(); } });
-    pop.appendChild(h("p.drp-title", "Filter by date"));
     var ids = { from: uid(), to: uid(), err: uid() };
     var fromIn = h("input", { id: ids.from, type: "date" });
     var toIn = h("input", { id: ids.to, type: "date" });
-    function editDates() {
-      errEl.hidden = true;
-      fromIn.removeAttribute("aria-invalid");
-      toIn.removeAttribute("aria-invalid");
-    }
-    fromIn.addEventListener("input", editDates);
-    toIn.addEventListener("input", editDates);
-    [fromIn, toIn].forEach(function (input) {
-      input.addEventListener("keydown", function (e) {
-        if (e.key === "Enter") { e.preventDefault(); applyCustom(); }
-      });
-    });
     var errEl = h("p.drp-err.small.bad-text", { id: ids.err, role: "alert", hidden: true });
     var customBox = h("div.drp-custom",
       h("div.drp-fields",
@@ -3010,8 +3001,7 @@
           errEl.hidden = true;
           customBox.hidden = false;
           syncPresetBtns("custom");
-          positionPop();
-          fromIn.focus({ preventScroll: true });
+          fromIn.focus();
           return;
         }
         state = { preset: p[0], from: "", to: "" };
@@ -3058,7 +3048,6 @@
       if (!f || !t) {
         errEl.textContent = "Please choose both a start and end date.";
         errEl.hidden = false;
-        (!f ? fromIn : toIn).focus({ preventScroll: true });
         return;
       }
       if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || isNaN(Date.parse(f + "T00:00:00Z")) || isNaN(Date.parse(t + "T00:00:00Z"))) {
@@ -3069,8 +3058,6 @@
       if (f > t) {
         errEl.textContent = "Start date must be on or before end date.";
         errEl.hidden = false;
-        toIn.setAttribute("aria-invalid", "true");
-        toIn.focus({ preventScroll: true });
         return;
       }
       errEl.hidden = true;
@@ -3081,24 +3068,14 @@
     }
 
     function onDocClick(e) {
-      if (!wrap.contains(e.target) && !pop.contains(e.target)) close(false);
+      if (!wrap.contains(e.target)) close(false);
     }
     function onDocKey(e) {
       if (e.key === "Escape" && open) { e.preventDefault(); close(true); }
     }
 
-    function positionPop() {
-      if (!open) return;
-      var rect = trigger.getBoundingClientRect();
-      pop.style.position = "fixed";
-      pop.style.width = Math.min(440, window.innerWidth - 32) + "px";
-      pop.style.left = Math.max(16, Math.min(rect.right - pop.offsetWidth, window.innerWidth - pop.offsetWidth - 16)) + "px";
-      pop.style.top = Math.max(16, Math.min(rect.bottom + 8, window.innerHeight - pop.offsetHeight - 16)) + "px";
-    }
-
     function openPop() {
       open = true;
-      document.body.appendChild(pop);
       pop.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
       tzNote.textContent = "Timezone: " + effectiveZone().replace(/_/g, " ");
@@ -3106,29 +3083,21 @@
       errEl.hidden = true;
       if (state.preset === "custom") { fromIn.value = state.from; toIn.value = state.to; }
       syncPresetBtns(state.preset);
-      positionPop();
-      presetBtns[state.preset].focus({ preventScroll: true });
-      window.addEventListener("resize", positionPop);
-      document.addEventListener("scroll", positionPop, true);
-      document.addEventListener("click", onDocClick);
-      document.addEventListener("keydown", onDocKey);
+      setTimeout(function () {
+        document.addEventListener("click", onDocClick);
+        document.addEventListener("keydown", onDocKey);
+      }, 0);
     }
 
     function close(refocus) {
       open = false;
       pop.hidden = true;
-      wrap.appendChild(pop);
       trigger.setAttribute("aria-expanded", "false");
       document.removeEventListener("click", onDocClick);
       document.removeEventListener("keydown", onDocKey);
-      window.removeEventListener("resize", positionPop);
-      document.removeEventListener("scroll", positionPop, true);
-      if (refocus) trigger.focus({ preventScroll: true });
+      if (refocus) trigger.focus();
     }
 
-    fromIn.setAttribute("aria-describedby", ids.err);
-    toIn.setAttribute("aria-describedby", ids.err);
-    cleanups.push(function () { close(false); });
     syncLabel();
     return {
       el: wrap,
@@ -3179,8 +3148,33 @@
       });
     }
 
+    function fetchAllForExport() {
+      if (!hasMore) return Promise.resolve(leads);
+      var all = [], pageLimit = 2000, offset = 0, qp = dateCtrl.queryParams();
+      function next() {
+        var url = "/api/admin/leads?limit=" + pageLimit + "&offset=" + offset + (qp ? "&" + qp : "");
+        return api("GET", url).then(function (d) {
+          all = all.concat(d.leads || []);
+          if (d.has_more && (d.leads || []).length) {
+            offset += d.leads.length;
+            return next();
+          }
+          return all;
+        });
+      }
+      return next();
+    }
+
+    var exportBtn = h("button.btn", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, fetchAllForExport().then(function (allLeads) {
+        var rows = [["Received", "Name", "Phone", "Email", "Postcode", "Job", "Urgency", "Status", "Source", "Summary"]];
+        filterAndSort(allLeads).forEach(function (l) { var f = l.fields || {}; rows.push([l.created_at, f.name, f.phone, f.email, f.postcode, f.job, l.urgency, l.status, l.channel, l.summary]); });
+        downloadCsv("leads.csv", rows);
+      }).catch(fail));
+    } }, icon("download", 15), "Export CSV");
+
     main.appendChild(h("div",
-      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg]),
+      header("Leads", "Everyone who left their details. You also get each one by email or text straight away.", [modeSeg, exportBtn]),
       skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card",
         h("div.toolbar", mode === "list" ? skFill(tabsBox, skTabs(6)) : tabsBox,
@@ -3230,9 +3224,6 @@
     }
     function draw() {
       var week = Date.now() - 7 * 864e5;
-      var oldBoard = tableBox.querySelector(".lb");
-      var boardLeft = oldBoard ? oldBoard.scrollLeft : 0;
-      var columnScroll = oldBoard ? Array.from(oldBoard.querySelectorAll(".lb-list"), function (list) { return list.scrollTop; }) : [];
       var count = function (fn) { return leads.filter(fn).length; };
       var sc = (!hasMore || !serverCounts) ? null : serverCounts;
       var totalCount = sc ? sc.total : leads.length;
@@ -3259,13 +3250,7 @@
           h("button.btn.sm.primary", { type: "button", onclick: function () { load(); } }, "Try again")));
         return;
       }
-      if (rows.length && mode === "board") {
-        var nextBoard = board(rows);
-        tableBox.appendChild(nextBoard);
-        nextBoard.scrollLeft = boardLeft;
-        nextBoard.querySelectorAll(".lb-list").forEach(function (list, i) { list.scrollTop = columnScroll[i] || 0; });
-        return;
-      }
+      if (rows.length && mode === "board") return tableBox.appendChild(board(rows));
       if (!rows.length) {
         if (!leads.length && dateCtrl.isActive()) {
           tableBox.appendChild(emptyState("cal", "No leads in this date range",
@@ -4087,26 +4072,10 @@
       clear(nameBox);
       clear(idnBox);
       var yours = d.yours || [];
-      var nameIn = h("input", { id: "idn-assistant_name", type: "text", maxlength: 40, value: d.assistant_name || "" });
-      var saveName = h("button.btn.primary", { type: "submit", disabled: true }, "Save");
-      var nameError = h("p.small.bad-text", { role: "alert", hidden: true });
-      nameIn.addEventListener("input", function () {
-        saveName.disabled = nameIn.value.trim() === (d.assistant_name || "");
-        nameError.hidden = true;
-      });
-      nameBox.appendChild(h("form.card.stack", { onsubmit: function (e) {
-        e.preventDefault();
-        if (saveName.disabled) return;
-        busy(saveName, api("PUT", "/api/admin/identity", { values: { assistant_name: nameIn.value } }).then(function (nd) {
-          renderIdentityParts(nd);
-          refreshMe().catch(function () {});
-          toast("Assistant name saved.");
-        }).catch(function (err) {
-          nameError.textContent = err.message || "Couldn't save the assistant name.";
-          nameError.hidden = false;
-        }));
-      } }, h("div.field", h("label", { for: "idn-assistant_name" }, "Name"), nameIn),
-        h("div.row.end", saveName), nameError));
+      nameBox.appendChild(h("section.card.stack",
+        h("h2", { style: "margin-top:0" }, "Name"),
+        h("div", d.assistant_name || "The virtual assistant"),
+        h("p.small.muted", "A platform admin can change this name.")));
 
       var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {

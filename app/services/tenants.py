@@ -112,10 +112,8 @@ def signup(body, background_tasks=None):
             billing.on_tenant_created(tenant)   # trial plan, referral attribution
         except Exception:
             log.exception("billing hook failed for %s", tenant["_id"])
-    if website:
-        job_id, message = _start_job(tenant["_id"], "start_crawl")
-    else:
-        job_id, message = None, "Add your website in Settings whenever you're ready and we'll read it."
+    # Do not spend crawl resources during signup. The verified user supplies the website in onboarding.
+    job_id, message = None, "Confirm your email, then add your website to start setup."
     return {"tenant_id": tenant["_id"], "admin_token": admin_token, "session": session,
             "public_key": tenant["public_key"], "job_id": job_id, "message": message}
 
