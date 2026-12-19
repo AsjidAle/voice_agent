@@ -28,8 +28,12 @@ def _send(url, secret, event, payload):
 
 
 def emit(tenant, event, payload):
-    cfg = (tenant or {}).get("webhook") or {}
-    url, secret = (cfg.get("url") or "").strip(), (cfg.get("secret") or "").strip()
-    if not url or not secret or event not in EVENTS or cfg.get("enabled") is False:
+    configs = list((tenant or {}).get("webhooks") or [])
+    if not configs and (tenant or {}).get("webhook"):
+        configs = [(tenant or {}).get("webhook")]
+    if event not in EVENTS:
         return
-    threading.Thread(target=_send, args=(url, secret, event, payload), daemon=True).start()
+    for cfg in configs:
+        url, secret = (cfg.get("url") or "").strip(), (cfg.get("secret") or "").strip()
+        if url and secret and cfg.get("enabled") is not False:
+            threading.Thread(target=_send, args=(url, secret, event, payload), daemon=True).start()

@@ -6771,27 +6771,43 @@
         leadAlertsCard(t),
         webhookCard(t),
         appearanceCard(),
-        t.user ? passwordCard(t.user) : null,
-        h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
+        t.user ? passwordCard(t.user) : null));
     }).catch(fail);
   }
 
   function webhookCard(t) {
-    var w = Object.assign({ enabled: false, url: "", secret: "" }, t.webhook || {});
-    var url = h("input", { type: "url", value: w.url, placeholder: "https://hooks.zapier.com/...", maxlength: 500 });
-    var secret = h("input", { type: "password", value: w.secret, placeholder: "A long random signing secret", maxlength: 200 });
-    var on = switchEl("Send CRM webhooks", w.enabled, function (e) { w.enabled = e.target.checked; });
-    var save = h("button.btn.primary", { type: "submit" }, "Save webhook");
-    return h("form.card.stack", { onsubmit: function (e) {
-      e.preventDefault();
-      busy(save, api("PATCH", "/api/admin/settings", { webhook: { enabled: w.enabled, url: url.value.trim(), secret: secret.value } }).then(function () {
-        toast("Webhook settings saved"); return refreshMe();
-      }));
-    } }, h("h2", { style: "margin-top:0" }, "CRM / automation webhook"),
-      h("p.muted.small", "Works with Zapier, Make, HubSpot, Zoho, Salesforce, Jobber, JobNimbus, ServiceTitan, Housecall Pro, GoHighLevel, or any custom system that accepts JSON."),
-      on, h("div.field", h("label", null, "Webhook URL"), url),
-      h("div.field", h("label", null, "Signing secret", h("span.help", "Each request includes X-Reyoz-Signature: sha256=…")), secret),
-      h("p.small.muted", "Events currently sent: lead.created and booking.created."), h("div.row.end", save));
+    var presets = [["zapier", "Zapier"], ["make", "Make"], ["hubspot", "HubSpot"], ["zoho", "Zoho CRM"],
+      ["salesforce", "Salesforce"], ["jobber", "Jobber"], ["jobnimbus", "JobNimbus"], ["servicetitan", "ServiceTitan"],
+      ["housecall_pro", "Housecall Pro"], ["gohighlevel", "GoHighLevel"], ["custom", "Custom CRM"]];
+    var rows = (t.webhooks || (t.webhook && t.webhook.url ? [t.webhook] : [])).map(function (w) { return Object.assign({ id: "wh_" + Math.random().toString(36).slice(2), name: "Custom", provider: "custom", enabled: true, url: "", secret: "" }, w); });
+    var list = h("div.stack");
+    function wf(label, el) { var id = uid(); el.id = id; return h("div.field", h("label", { for: id }, label), el); }
+    function secretValue() { var a = new Uint8Array(24); crypto.getRandomValues(a); return Array.from(a).map(function (x) { return x.toString(16).padStart(2, "0"); }).join(""); }
+    function draw() {
+      clear(list);
+      rows.forEach(function (w, i) {
+        var provider = select(presets, w.provider, { onchange: function () { w.provider = provider.value; w.name = presets.filter(function (x) { return x[0] === provider.value; })[0][1]; } });
+        var name = input("text", w.name, { maxlength: 80 });
+        var url = input("url", w.url, { maxlength: 500, placeholder: "https://..." });
+        var secret = input("password", w.secret, { maxlength: 200, placeholder: "Signing secret" });
+        var rotate = h("button.btn.sm", { type: "button", onclick: function () { secret.value = secretValue(); w.secret = secret.value; toast("Secret regenerated — save to apply it"); } }, "Rotate secret");
+        var remove = h("button.btn.sm", { type: "button", onclick: function () { rows.splice(i, 1); draw(); } }, "Remove");
+        list.appendChild(h("section.card.stack", h("div.row", h("h3", { style: "margin:0" }, w.name || "Integration"), h("span.grow"), remove),
+          h("div.pf-grid2", wf("Provider", provider), wf("Connection name", name)), wf("Webhook URL", url),
+          h("div.row", h("div.grow", wf("Signing secret", secret)), rotate),
+          h("p.small.muted", "Events: leads, bookings, handovers, and calls. Requests include a signed JSON payload.")));
+        w._inputs = { name: name, url: url, secret: secret, provider: provider };
+      });
+    }
+    var add = h("button.btn.sm", { type: "button", onclick: function () { rows.push({ id: "wh_" + Math.random().toString(36).slice(2), name: "Custom CRM", provider: "custom", enabled: true, url: "", secret: secretValue() }); draw(); } }, "Add integration");
+    var save = h("button.btn.primary", { type: "button", onclick: function () {
+      var data = rows.map(function (w) { return { id: w.id, name: w._inputs.name.value, provider: w._inputs.provider.value, enabled: true, url: w._inputs.url.value, secret: w._inputs.secret.value }; });
+      busy(save, api("PATCH", "/api/admin/settings", { webhooks: data }).then(function () { toast("Integrations saved"); return refreshMe(); }));
+    } }, "Save integrations");
+    draw();
+    return h("div.stack", h("section.card.stack", h("h2", { style: "margin-top:0" }, "CRM & automation integrations"),
+      h("p.muted.small", "Connect multiple systems through Zapier, Make, HubSpot, Zoho CRM, Salesforce, Jobber, JobNimbus, ServiceTitan, Housecall Pro, GoHighLevel, or any custom CRM."),
+      h("div.row", add, h("span.grow"), save)), list);
   }
 
   /** The email about each new lead: on or off, and the address it goes to (empty: the email in the business profile). */

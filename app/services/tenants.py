@@ -132,6 +132,15 @@ def update_settings(tenant, changes, user_id=None):
         w = changes["webhook"] or {}
         changes["webhook"] = {"enabled": bool(w.get("enabled", True)), "url": str(w.get("url") or "").strip()[:500],
                               "secret": str(w.get("secret") or "").strip()[:200]}
+    if "webhooks" in changes:
+        clean = []
+        for w in (changes["webhooks"] or [])[:10]:
+            w = w or {}
+            if str(w.get("url") or "").strip():
+                clean.append({"id": str(w.get("id") or db.new_id("wh"))[:40], "name": str(w.get("name") or "Custom")[:80],
+                              "provider": str(w.get("provider") or "custom")[:40], "enabled": bool(w.get("enabled", True)),
+                              "url": str(w.get("url") or "").strip()[:500], "secret": str(w.get("secret") or "").strip()[:200]})
+        changes["webhooks"] = clean
     if owner_name is not None and user_id:
         accounts.users.update_one({"_id": user_id}, {"$set": {"name": owner_name.strip()}})
     if "name" in changes:
