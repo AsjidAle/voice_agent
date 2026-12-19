@@ -99,6 +99,7 @@ class SettingsIn(BaseModel):
     strict_mode: StrictMode | None = None
     lead_alerts: LeadAlerts | None = None
     domains: list[str] | None = None
+    webhook: dict[str, Any] | None = None
 
     @field_validator("name", "owner_name")
     @classmethod

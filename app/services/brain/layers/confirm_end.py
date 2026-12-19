@@ -191,6 +191,10 @@ class ConfirmEndLayer:
         from app.utils import google_calendar
         google_calendar.sync_booking(self.tenant, booking_id)
         b = db.bookings.find_one({"_id": booking_id})
+        from app.services import webhooks
+        webhooks.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
+                                                          "title": b.get("title"), "start": b.get("start"),
+                                                          "end": b.get("end"), "customer": b.get("customer")})
         cals = [google_calendar.label(c) for c in google_calendar.targets(self.tenant, b)] if b.get("google_events") else []
         g_note = f"\nCalendar: {', '.join(cals)} (added automatically)" if cals else ""
         link = (f"\n\nOpen in Google Calendar: {booking.google_link(self.tenant, b)}" if cals
@@ -220,6 +224,10 @@ class ConfirmEndLayer:
                "questions": {k: questions.custom_text(self.tenant, k) for k in lead if k.startswith(questions.CUSTOM_PREFIX)},
                "created_at": db.now(), "notified_at": None}
         db.leads.insert_one(doc)
+        from app.services import webhooks
+        webhooks.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
+                                                      "channel": self.channel, "fields": lead, "summary": summary,
+                                                      "urgency": urgency})
         self.conv["lead_id"], self.conv["outcome"] = lead_id, "lead"
         self.notify(("URGENT lead: " if urgency == "emergency" else "New lead: ") + summary, summary, lead,
                     sms=True, urgent=urgency == "emergency")

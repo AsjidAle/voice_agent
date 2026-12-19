@@ -128,6 +128,10 @@ def _start_job(*args, **kwargs):
 def update_settings(tenant, changes, user_id=None):
     """Name, website, voice, domains... (not region: Platform admin -> the business). A new website clears what was read from the old one and reads the new."""
     owner_name = changes.pop("owner_name", None)
+    if "webhook" in changes:
+        w = changes["webhook"] or {}
+        changes["webhook"] = {"enabled": bool(w.get("enabled", True)), "url": str(w.get("url") or "").strip()[:500],
+                              "secret": str(w.get("secret") or "").strip()[:200]}
     if owner_name is not None and user_id:
         accounts.users.update_one({"_id": user_id}, {"$set": {"name": owner_name.strip()}})
     if "name" in changes:

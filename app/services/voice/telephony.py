@@ -701,8 +701,9 @@ def bridge(tenant, conv, team_number, customer_number):
     if not res:
         return False
 
+    call_id = db.new_id("call")
     db.calls.insert_one({
-        "_id": db.new_id("call"),
+        "_id": call_id,
         "tenant_id": tenant["_id"],
         "conversation_id": conv["_id"],
         "visitor_id": None,
@@ -719,6 +720,9 @@ def bridge(tenant, conv, team_number, customer_number):
         "forwarded": True,
         "to": team_number,
     })
+    from app.services import webhooks
+    webhooks.emit(tenant, "call.created", {"call_id": call_id, "conversation_id": conv["_id"],
+                                             "channel": "phone_bridge", "call_sid": res.get("sid"), "to": team_number})
     _log_forward(tenant, conv["_id"], "forward", team_number, "Callback bridge from the website", "callback_bridge")
     return True
 

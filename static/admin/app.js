@@ -6769,10 +6769,29 @@
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
           h("div.row.end", save)),
         leadAlertsCard(t),
+        webhookCard(t),
         appearanceCard(),
         t.user ? passwordCard(t.user) : null,
         h("section.card.stack", h("h2", { style: "margin-top:0" }, "Notifications sent"), outboxList())));
     }).catch(fail);
+  }
+
+  function webhookCard(t) {
+    var w = Object.assign({ enabled: false, url: "", secret: "" }, t.webhook || {});
+    var url = h("input", { type: "url", value: w.url, placeholder: "https://hooks.zapier.com/...", maxlength: 500 });
+    var secret = h("input", { type: "password", value: w.secret, placeholder: "A long random signing secret", maxlength: 200 });
+    var on = switchEl("Send CRM webhooks", w.enabled, function (e) { w.enabled = e.target.checked; });
+    var save = h("button.btn.primary", { type: "submit" }, "Save webhook");
+    return h("form.card.stack", { onsubmit: function (e) {
+      e.preventDefault();
+      busy(save, api("PATCH", "/api/admin/settings", { webhook: { enabled: w.enabled, url: url.value.trim(), secret: secret.value } }).then(function () {
+        toast("Webhook settings saved"); return refreshMe();
+      }));
+    } }, h("h2", { style: "margin-top:0" }, "CRM / automation webhook"),
+      h("p.muted.small", "Works with Zapier, Make, HubSpot, Zoho, Salesforce, Jobber, JobNimbus, ServiceTitan, Housecall Pro, GoHighLevel, or any custom system that accepts JSON."),
+      on, h("div.field", h("label", null, "Webhook URL"), url),
+      h("div.field", h("label", null, "Signing secret", h("span.help", "Each request includes X-Reyoz-Signature: sha256=…")), secret),
+      h("p.small.muted", "Events currently sent: lead.created and booking.created."), h("div.row.end", save));
   }
 
   /** The email about each new lead: on or off, and the address it goes to (empty: the email in the business profile). */
