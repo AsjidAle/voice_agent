@@ -31,6 +31,26 @@
 <div class="wrap legal">{{FOOTER_INDUSTRIES}}<a href="/llms.txt">llms.txt</a><a href="/legal">Legal</a></div>
 </footer>
 {{NAV_JS}}
+<script>
+(function () {
+  try {
+    var token = sessionStorage.getItem("va_imp_token") || localStorage.getItem("va_admin_token");
+    var loggedIn = !!(token && (token.indexOf("us_") === 0 || token.indexOf("sk_") === 0));
+    document.querySelectorAll("a[href='/login'], a[data-auth-login]").forEach(function (a) {
+      a.setAttribute("data-auth-login", "1");
+      a.textContent = loggedIn ? "Dashboard" : "Sign in";
+      a.href = loggedIn ? "/dashboard" : "/login";
+      if (loggedIn) {
+        a.classList.remove("ghost");
+        a.classList.add("primary");
+      }
+    });
+    document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup'], .cta a[href*='/signup']").forEach(function (a) {
+      a.style.display = loggedIn ? "none" : "";
+    });
+  } catch (e) {}
+})();
+</script>
 {{WIDGET_HTML}}
 </body>
 </html>
