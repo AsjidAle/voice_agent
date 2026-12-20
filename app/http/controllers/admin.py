@@ -1,5 +1,5 @@
 """Owner dashboard API. Every route except tenant creation needs `Authorization: Bearer <admin_token>`."""
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import BackgroundTasks, Body, Depends, Header, Query, Request
 
@@ -36,7 +36,8 @@ from app.services import (
     tenants,
 )
 from app.utils import security
-from app.utils.auth import tenant_for_admin, platform_operator
+from app.utils.auth import tenant_for_admin, conversation_diagnostics, platform_operator
+from app.utils.conversation_views import conversation_view
 
 
 # ---------- helpers ----------
@@ -63,12 +64,14 @@ def create_tenant(
 
 
 def me(request: Request, tenant=Depends(tenant_for_admin)):
-    return tenants.summary(
+    result = tenants.summary(
         tenant,
         request.state.user_id,
         request.state.role,
         getattr(request.state, "impersonated_by", None),
     )
+    result["conversation_diagnostics"] = conversation_diagnostics(request)
+    return result
 
 
 def update_settings(body: SettingsIn, request: Request, tenant=Depends(tenant_for_admin)):
@@ -190,22 +193,29 @@ def update_lead(lead_id: str, body: LeadPatch, request: Request, tenant=Depends(
     )
 
 
-def list_conversations(tenant=Depends(tenant_for_admin)):
-    return inbox.list_conversations(tenant)
+def list_conversations(request: Request,
+                       sort_by: Literal["all", "needs_response", "longest_waiting", "recently_responded", "newest", "oldest"] = "all",
+                       q: str = Query("", max_length=200), tenant=Depends(tenant_for_admin)):
+    return conversation_view(inbox.list_conversations(tenant, sort_by=sort_by, q=q), conversation_diagnostics(request))
 
 
-def get_conversation(conversation_id: str, tenant=Depends(tenant_for_admin)):
-    return inbox.get_conversation(tenant, conversation_id)
+def get_conversation(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    result = inbox.get_conversation(tenant, conversation_id)
+    diagnostics = conversation_diagnostics(request)
+    if not diagnostics:
+        result["state"] = {"lead": (result.get("state") or {}).get("lead") or {}}
+    return conversation_view(result, diagnostics)
 
 
 def delete_conversation(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
     return inbox.delete_conversation(tenant, conversation_id, getattr(request.state, "user_id", None))
 
 
-def list_calls(date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
+def list_calls(request: Request, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
                limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
                tenant=Depends(tenant_for_admin)):
-    return inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset)
+    return conversation_view(inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset),
+                             conversation_diagnostics(request))
 
 
 def list_outbox(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=100),
