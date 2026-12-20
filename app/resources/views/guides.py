@@ -167,9 +167,9 @@ def render_faq_section(items, heading="Frequently asked questions"):
 def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
     if roofing:
         return (
-            f'<section class="ctab"><div><h2>An AI receptionist for roofers</h2><p>{e(brand)} answers your calls and '
-            'website chats 24/7, quotes your prices, books inspections and puts active leaks through to you. '
-            '<a href="/ai-receptionist-for-roofers">See how the AI receptionist and answering service for roofers works</a>.</p></div>'
+            f'<section class="ctab"><div><h2>Connect the right roofing visitors to your team</h2><p>{e(brand)} understands website visitors, '
+            'answers their questions, captures enquiries, quotes your prices, books inspections and connects urgent conversations to your team. '
+            '<a href="/ai-receptionist-for-roofers">See how the website connection for roofers works</a>.</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>'
         )
 
@@ -329,11 +329,11 @@ def render_about_inner(
         f'<li><a href="{e(u)}" rel="me">{e(u.split("//", 1)[-1])}</a></li>'
         for u in social_profiles
     )
-    operator_row = f""
+    operator_row = ""
     return f"""
 <p class="lead">{e(definition)}</p>
 <h2>What {b} is</h2>
-<p>{b} is software: a ready-made AI receptionist for small businesses that can't always get to the phone. A business pastes
+<p>{b} is software: a ready-made website connection for small businesses that want every visitor to reach the right person. A business pastes
 its website, {b} drafts its services, prices, service area and hours, and the owner approves every answer before it goes live.
 From then on it answers the business's phone calls and website chats around the clock, takes the details of every inquiry,
 books appointments into the business's calendar and puts urgent calls through to the owner.</p>
@@ -348,7 +348,7 @@ roofer's own qualifying questions (roof age, stories, insurance claim) and treat
 <h2>Quick facts</h2>
 <table class="cmp"><tbody>
 <tr><th>Name</th><td>{b}</td></tr>
-<tr><th>What it is</th><td>AI receptionist and 24/7 answering service (software as a service)</td></tr>
+<tr><th>What it is</th><td>Website visitor connection and receptionist software (software as a service)</td></tr>
 <tr><th>Website</th><td><a href="{e(site_url)}/">{e(site_url.split("//", 1)[-1])}</a></td></tr>
 <tr><th>Built for</th><td>Roofing companies first; also plumbers, electricians, HVAC companies, dental practices and salons</td></tr>
 <tr><th>Answers</th><td>Phone calls, website chat and voice calls in the browser</td></tr>

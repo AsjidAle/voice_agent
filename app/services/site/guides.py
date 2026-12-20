@@ -206,11 +206,11 @@ def industries_page():
     body = guides_view.render_industries_body(v["brand"], cards_items)
     return render_layout(
         "/industries",
-        f"AI receptionist by industry | {v['brand']}",
-        f"How {v['brand']}'s AI receptionist and 24/7 answering service works for roofers, plumbers, electricians, "
+        f"Connect website visitors to your team | {v['brand']}",
+        f"How {v['brand']} understands and qualifies website visitors, then connects them to a receptionist or team, answers questions, captures enquiries and books appointments for roofers, plumbers, electricians, "
         "HVAC companies, dental practices and salons.",
         "Industries",
-        "An AI receptionist for your trade",
+        "Connect website visitors to your trade team",
         None,
         body,
         [("Home", "/"), ("Industries", "/industries")],
@@ -362,7 +362,7 @@ def about_page():
     ]
     return render_layout(
         "/about",
-        f"About {v['brand']}: the AI receptionist for roofing companies",
+        f"About {v['brand']}: the AI website assistant for service businesses",
         config.BRAND_DEFINITION,
         "About",
         f"About {v['brand']}",
@@ -455,9 +455,9 @@ def blog_page():
     body = guides_view.render_blog_body(v["brand"], sections_data)
     return render_layout(
         "/blog",
-        f"Roofing AI receptionist guides | {v['brand']}",
-        "AI receptionist and roofing answering service guides: missed calls, storm-season leads, inspections, pricing, "
-        "website chat and customer questions for roofing companies.",
+        f"Connect website visitors to your team | {v['brand']}",
+        "Guides for local businesses that want to understand website visitors, connect them to their receptionist or team, answer questions, "
+        "capture enquiries, book inspections and turn traffic into conversations.",
         "Blog",
         "Guides for busy local businesses",
         None,

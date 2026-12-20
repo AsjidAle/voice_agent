@@ -109,18 +109,14 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
             else ""
         )
         price_html = (
-            '<div class="plan-periods">'
-            f'<div class="pm"><div class="price"><span class="price-amount"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></span></div></div>'
-            f'<div class="py"><div class="price">{was}<span class="price-amount"><b>{money_fn(py, plan["currency"])}</b><span>/year</span></span></div>{save}</div>'
-            '</div>'
+            f'<div class="price pm"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></div>'
+            f'<div class="price py">{was}<b>{money_fn(py, plan["currency"])}</b><span>/year</span></div>{save}'
         )
         kind = "primary" if plan["highlighted"] else "ghost"
         cta_html = (
-            '<div class="plan-actions plan-periods">'
-            f'<div class="pm"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote">Billed monthly. Cancel anytime.</p></div>'
-            f'<div class="py"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote">Billed yearly. Cancel anytime.</p></div></div>'
+            f'<a class="btn {kind} plink pm" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
+            f'<a class="btn {kind} plink py" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
+            '<p class="pnote"><span class="pm">Billed monthly.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>'
         )
 
     hl_cls = " hl" if plan["highlighted"] else ""
@@ -142,14 +138,12 @@ def _pricing_section(plans, labels, extras_fn, money_fn, hello_email):
     return f"""
 <section id="pricing" class="sec" aria-labelledby="pricing-h">
   <div class="wrap">
+    <input type="radio" name="bill" id="bill-m" checked aria-label="Monthly billing"><input type="radio" name="bill" id="bill-y" aria-label="Yearly billing">
     <div class="pricing">
       <div class="shead">
         <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan.</h2></div>
         <div><p class="sub">No setup fee. Change plan or cancel whenever you like.</p>
-          <div class="toggle" role="group" aria-label="Billing period">
-            <label for="bill-m"><input type="radio" name="bill" id="bill-m" checked>Monthly</label>
-            <label for="bill-y"><input type="radio" name="bill" id="bill-y">Yearly <em>2 months free</em></label>
-          </div></div>
+          <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div></div>
       </div>
       <div class="plans">{cards}</div>
     </div>
@@ -243,9 +237,9 @@ def _cases_html(cases, initial, sample_name):
 def _hero_section(brand, talk, initial, sample):
     return f"""<section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">
   <div>
-    <p class="kicker">24/7 AI receptionist · Built for roofing companies &amp; local trades</p>
-    <h1>Your <span>AI receptionist</span> that answers every call and books the job.</h1>
-    <p class="lede">{e(brand)} is an AI phone &amp; website receptionist that picks up while you're on a roof or with a customer, so you never lose a lead. It quotes strictly from your prices, books into Google Calendar and puts emergencies right through to you.</p>
+    <p class="kicker">Connect website visitors to your team · Built for local businesses</p>
+    <h1>Turn website traffic into <span>real conversations.</span></h1>
+    <p class="lede">{e(brand)} understands what each visitor needs, then connects them to your receptionist, owner or team member who can help. The widget answers questions from your approved business details, captures enquiries, books the next step and gives people a clear way to reach the right person.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{icon_svg('check', 17)}Free setup &amp; testing</li><li>{icon_svg('check', 17)}Live in about 10 minutes</li>
       <li>{icon_svg('check', 17)}Cancel any time</li></ul>
@@ -282,7 +276,7 @@ def _features_and_how_sections(brand, sample, sample_site, sample_key, works_wit
 <section id="features" class="sec" aria-labelledby="features-h"><div class="wrap">
   <div class="shead">
     <p class="kicker">What {e(brand)} does</p>
-    <h2 id="features-h">{e(brand)}: an AI receptionist that knows your roofing price list.</h2>
+    <h2 id="features-h">{e(brand)}: the connection between your website and your team.</h2>
     <p class="sub">Point it at your website, check what it says, and it starts taking inquiries for you. You stay in charge of every answer.</p>
   </div>
   <div class="fx">
@@ -577,7 +571,7 @@ def _faq_and_footer_sections(
 
     return f"""<section id="faq" class="sec" aria-labelledby="faq-h"><div class="wrap faq-grid">
   <div class="faq-side"><p class="kicker">FAQ</p>
-    <h2 id="faq-h">{e(brand)} AI receptionist: questions we get asked.</h2>
+    <h2 id="faq-h">{e(brand)} website connection: questions we get asked.</h2>
     <p class="sub">The short answers about {e(brand)}. <a href="/faq">See all FAQs</a>, or ask it yourself.</p>
     <div class="faq-ask">
       <span class="fa-ic">{icon_svg('chat', 18)}</span>

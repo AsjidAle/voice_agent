@@ -451,8 +451,8 @@ LEGAL_ALIASES = {
 
 
 APP_PAGES = {   # path -> (title, description, indexable)
-    "/login": ("Log in", "Log in to your {brand} dashboard to see leads, calls, bookings and your AI receptionist's answers.", False),
-    "/signup": ("Get started", "Create your {brand} account and set up an AI receptionist for your business. "
+    "/login": ("Log in", "Log in to your {brand} dashboard to see enquiries, calls, bookings and your website assistant's answers.", False),
+    "/signup": ("Get started", "Create your {brand} account and set up an AI website assistant for your business. "
                 "Test it free, then choose a plan to go live.", True),
     "/dashboard": ("Dashboard", "Your {brand} dashboard.", False),
     "/reset": ("Choose a new password", "Choose a new password for your {brand} account.", False),
