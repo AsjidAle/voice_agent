@@ -1566,11 +1566,7 @@
       h("div.ch-bar", chips, styleSeg), body);
   }
   function chartEmpty(text) { return h("div.empty.small", icon("chat", 22), h("p", text)); }
-  function chartTable(first, cols, rows) {
-    return h("details.small.chart-table", h("summary.muted", "Show as table"),
-      h("table", h("thead", h("tr", h("th", first), cols.map(function (c) { return h("th", c); }))),
-        h("tbody", rows.map(function (r) { return h("tr", h("td", r[0]), r[1].map(function (v) { return h("td", String(v)); })); }))));
-  }
+  function chartTable() { return null; }
 
   /** Parts of one whole, as a ring: each part keeps its own colour (by its place in the list, never by size), with a
    *  gap between parts, the total in the middle, and a legend that names every part with its number and share. */
@@ -2437,8 +2433,8 @@
       card.appendChild(h("div.qa-ans", h("span.qa-ans-l", "Your assistant says"), h("p.qa-a", a.answer)));
       if ((a.source_ids || []).length && a.source !== "owner") card.appendChild(factsLine(a, reload));
       card.appendChild(h("div.qa-foot",
-        h("div.qa-meta", h("span", src), a.intent ? h("span", humanise(a.intent)) : null,
-          h("span" + (a.hits ? ".used" : ""), a.hits ? "Used " + a.hits + (a.hits === 1 ? " time" : " times") : "Not used yet")),
+        (me && me.conversation_diagnostics) ? h("div.qa-meta", h("span", src), a.intent ? h("span", humanise(a.intent)) : null,
+          h("span" + (a.hits ? ".used" : ""), a.hits ? "Used " + a.hits + (a.hits === 1 ? " time" : " times") : "Not used yet")) : h("span.grow"),
         h("div.row",
           a.status !== "approved" ? h("button.btn.sm.primary", { type: "button", onclick: setStatus(a, "approved", reload) },
             icon("check", 14), state === "off" ? "Use again" : "Approve") : null,
@@ -4219,30 +4215,9 @@
 
     // ----- re-recording job note -----
     var jobTimer = null;
-    function trackJob(jobId) {
-      if (jobTimer) clearInterval(jobTimer);
-      jobNote.hidden = false; jobNote.className = "vp-job";
-      jobNote.textContent = "Re-recording your answers in the new voice…";
-      function tick() {
-        api("GET", "/api/admin/jobs").then(function (d) {
-          var jobs = (d.jobs || []).filter(function (j) { return j.kind === "audio"; });
-          var j = jobs.filter(function (x) { return x._id === jobId; })[0] || jobs[0];
-          if (!j) return;
-          var p = j.progress || {};
-          if (j.status === "done") {
-            clearInterval(jobTimer); jobTimer = null;
-            jobNote.className = "vp-job ok"; jobNote.textContent = "Your answers have been re-recorded.";
-            setTimeout(function () { jobNote.hidden = true; }, 6000);
-          } else if (j.status === "error") {
-            clearInterval(jobTimer); jobTimer = null;
-            jobNote.className = "vp-job bad"; jobNote.textContent = "Re-recording stopped. " + (j.message || "Save again to retry.");
-          } else {
-            jobNote.textContent = "Re-recording your answers in the new voice…" + (p.total ? " " + (p.done || 0) + " of " + p.total : "");
-          }
-        }).catch(function () { /* keep the note; try again next tick */ });
-      }
-      jobTimer = setInterval(tick, 2000); timers.push(jobTimer);
-      tick();
+    function trackJob() {
+      if (jobTimer) { clearInterval(jobTimer); jobTimer = null; }
+      jobNote.hidden = true;
     }
 
     // ----- section helper -----
@@ -4972,8 +4947,9 @@
   // ---------- Conversations ----------
   function viewConversations(args) {
     var convs = [], query = "", sortBy = "all", currentId = args[0] || null, requestSeq = 0, searchTimer = null, initialized = false;
-    var listBox = h("div.ib-list", { role: "list" }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
-    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", onchange: function () { sortBy = fSel.value; refresh(true); } },
+    var page = 1, PAGE_SIZE = 20;
+    var listBox = h("div.ib-list", { role: "list" }), pager = h("div.ib-pager", { hidden: true }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
+    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", onchange: function () { sortBy = fSel.value; page = 1; refresh(true); } },
       [["all", "All conversations"], ["needs_response", "Needs response"], ["longest_waiting", "Longest waiting"],
        ["recently_responded", "Recently responded"], ["newest", "Newest first"], ["oldest", "Oldest first"]].map(function (o) {
         return h("option", { value: o[0] }, o[1]);
@@ -4981,25 +4957,40 @@
     function listUrl() { return "/api/admin/conversations?sort_by=" + sortBy + "&q=" + encodeURIComponent(query); }
     var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
       h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) {
-        query = q; requestSeq++; clearTimeout(searchTimer);
+        query = q; page = 1; requestSeq++; clearTimeout(searchTimer);
         searchTimer = setTimeout(function () { refresh(true); }, 250);
-      }), h("div.tb-select", h("label.small.muted", { for: "conversation-sort" }, "Sort by"), fSel)),
-        skFill(listBox, skInboxList(7))),
+      }), h("div.ib-sort-row", h("label.small.muted", { for: "conversation-sort" }, "Sort by"), h("div.tb-select", fSel))),
+        skFill(listBox, skInboxList(7)), pager),
       currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
     main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call with your customers."), shell));
 
     function drawList() {
       var scroll = listBox.scrollTop;
       clear(listBox);
-      var rows = convs;
-      var live = rows.filter(function (c) { return handovers[c._id]; });
+      var total = convs.length, totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+      if (page > totalPages) page = totalPages;
+      if (page < 1) page = 1;
+      var start = (page - 1) * PAGE_SIZE;
+      var rows = convs.slice(start, start + PAGE_SIZE);
+      var live = convs.filter(function (c) { return handovers[c._id]; });
       if (live.length) {
         listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
       }
       if (!rows.length) {
+        pager.hidden = true;
         listBox.appendChild((query || sortBy !== "all") ? emptyState("search", "No matches", "Try another search or filter.")
           : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
         return;
+      }
+      clear(pager);
+      if (total > PAGE_SIZE) {
+        pager.hidden = false;
+        pager.appendChild(h("span.small.muted", (start + 1) + "–" + Math.min(start + PAGE_SIZE, total) + " of " + total));
+        pager.appendChild(h("div.row",
+          h("button.btn.sm.ghost", { type: "button", disabled: page <= 1, onclick: function () { if (page > 1) { page--; drawList(); listBox.scrollTop = 0; } } }, "Prev"),
+          h("button.btn.sm.ghost", { type: "button", disabled: page >= totalPages, onclick: function () { if (page < totalPages) { page++; drawList(); listBox.scrollTop = 0; } } }, "Next")));
+      } else {
+        pager.hidden = true;
       }
       rows.forEach(function (c) {
         var handed = me && me.conversation_diagnostics ? (c.paths || {}).fallback || 0 : 0;
@@ -5843,7 +5834,7 @@
           onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(t); } } },
           h("div.tc-text", t.reply.text),
           h("div.tc-meta",
-            h("span.path-pill." + info[1], info[0]),
+            (me && me.conversation_diagnostics) ? h("span.path-pill." + info[1], info[0]) : null,
             t.ms != null ? h("span", t.ms < 1000 ? t.ms + " ms" : (t.ms / 1000).toFixed(1) + " s") : null,
             h("span.grow"),
             voiceAvailable ? play : null)));
@@ -6430,10 +6421,10 @@
         typed.addEventListener("input", function () { go.disabled = typed.value.trim().toUpperCase() !== word; });
         box.appendChild(h("h2", { id: "dialog-title", style: "margin:0" }, "Cancel your plan?"));
         box.appendChild(h("ul.flow-facts",
-          h("li", icon("check", 15), h("span", "Everything keeps working until ", h("b", ends), ". You won't be charged again.")),
-          h("li", icon("x", 15), h("span", "After that, calls, bookings, alerts and your phone line stop. Website chat keeps answering.")),
-          h("li", icon("shield", 15), h("span", "Your answers, leads and settings are kept, so you can restart any time.")),
-          b.can_pause ? h("li", icon("clock", 15), h("span", "Not sure? ", h("a", { href: "#", onclick: function (e) { e.preventDefault(); pauseDialog(b, done); } }, "Pause instead"), ", and decide later.")) : null));
+          h("li", h("span.flow-fact-ic.ok", icon("check", 14)), h("span", "Everything keeps working until ", h("b", ends), ". You won't be charged again.")),
+          h("li", h("span.flow-fact-ic.bad", icon("x", 14)), h("span", "After that, calls, bookings, alerts and your phone line stop. Website chat keeps answering.")),
+          h("li", h("span.flow-fact-ic.info", icon("shield", 14)), h("span", "Your answers, leads and settings are kept, so you can restart any time.")),
+          b.can_pause ? h("li", h("span.flow-fact-ic.warn", icon("clock", 14)), h("span", "Not sure? ", h("a", { href: "#", onclick: function (e) { e.preventDefault(); pauseDialog(b, done); } }, "Pause instead"), ", and decide later.")) : null));
         box.appendChild(h("div.field", h("label", null, "Type ", h("b", word), " to confirm"), typed));
         box.appendChild(h("div.row.flow-foot", keep(), h("span.grow"), go));
         setTimeout(function () { typed.focus(); }, 30);
@@ -6756,16 +6747,17 @@
     refreshMe().then(function (t) {
       clear(box);
       var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
+      var isSuper = Boolean(t.conversation_diagnostics || (me && me.conversation_diagnostics));
       var save = h("button.btn.primary", { type: "submit" }, "Save settings");
       box.appendChild(h("div",
-        h("form.card.stack", { onsubmit: function (e) {
+        isSuper ? h("form.card.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(save, api("PATCH", "/api/admin/settings", { strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
         } },
           h("div.field", h("label", null, "Strict mode", h("span.help", "Strict: only approved answers, profile facts or “I'll get the team to call you”. Never AI-written answers.")),
             h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
               switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
-          h("div.row.end", save)),
+          h("div.row.end", save)) : null,
         leadAlertsCard(t),
         webhookCard(t),
         appearanceCard(),
@@ -6784,10 +6776,11 @@
     function draw() {
       clear(list);
       rows.forEach(function (w, i) {
-        var provider = select(presets, w.provider, { onchange: function () { w.provider = provider.value; w.name = presets.filter(function (x) { return x[0] === provider.value; })[0][1]; } });
-        var name = input("text", w.name, { maxlength: 80 });
-        var url = input("url", w.url, { maxlength: 500, placeholder: "https://..." });
-        var secret = input("password", w.secret, { maxlength: 200, placeholder: "Signing secret" });
+        var provider = h("select", { onchange: function () { w.provider = provider.value; w.name = presets.filter(function (x) { return x[0] === provider.value; })[0][1]; } },
+          presets.map(function (p) { return h("option", { value: p[0], selected: p[0] === w.provider }, p[1]); }));
+        var name = h("input", { type: "text", value: w.name || "", maxlength: 80 });
+        var url = h("input", { type: "url", value: w.url || "", maxlength: 500, placeholder: "https://..." });
+        var secret = h("input", { type: "password", value: w.secret || "", maxlength: 200, placeholder: "Signing secret" });
         var rotate = h("button.btn.sm", { type: "button", onclick: function () { secret.value = secretValue(); w.secret = secret.value; toast("Secret regenerated — save to apply it"); } }, "Rotate secret");
         var remove = h("button.btn.sm", { type: "button", onclick: function () { rows.splice(i, 1); draw(); } }, "Remove");
         list.appendChild(h("section.card.stack", h("div.row", h("h3", { style: "margin:0" }, w.name || "Integration"), h("span.grow"), remove),

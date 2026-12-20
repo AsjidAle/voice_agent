@@ -561,9 +561,9 @@ def _faq_and_footer_sections(
     legal_operator,
 ):
     faq_items = "".join(
-        f'<details name="faq"{" open" if n == 0 else ""}><summary><span class="qn">{n + 1:02d}</span>'
-        f'<span class="qt">{e(q)}</span><i aria-hidden="true"></i></summary>'
-        f'<div class="ans"><p>{e(a)}</p></div></details>'
+        f'<div class="faq-item"><div class="faq-q"><span class="qn">{n + 1:02d}</span>'
+        f'<span class="qt">{e(q)}</span></div>'
+        f'<div class="ans"><p>{e(a)}</p></div></div>'
         for n, (q, a) in enumerate(faq)
     )
 

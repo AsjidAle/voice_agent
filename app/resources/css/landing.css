@@ -1175,8 +1175,13 @@ main .wrap.figs{margin-left:clamp(16px,4vw,64px);margin-right:clamp(16px,4vw,64p
 .faq .qt{flex:1}
 .faq summary i{width:32px;height:32px;border-color:rgba(255,255,255,.12)}
 .faq .ans p{padding:0 60px 28px 52px;font-size:16px;line-height:1.7;max-width:none}
+.faq .faq-item{border-top:1px solid var(--line);padding:24px 0}
+.faq .faq-item:last-child{border-bottom:1px solid var(--line)}
+.faq .faq-q{display:flex;align-items:baseline;gap:22px;font-size:19px;font-weight:500;letter-spacing:-.01em;color:#fff;margin-bottom:10px}
+.faq .faq-q .qn{color:#7fb0ff}
+.faq .faq-item .ans p{padding:0 0 0 52px;margin:0;color:#a9b4cf;font-size:16px;line-height:1.7;max-width:none}
 @media (max-width:1100px){.faq-grid{grid-template-columns:1fr;gap:40px}.faq-side{position:static}}
-@media (max-width:640px){.faq summary{font-size:17px;gap:14px}.faq .ans p{padding:0 0 22px 44px}}
+@media (max-width:640px){.faq summary{font-size:17px;gap:14px}.faq .ans p{padding:0 0 22px 44px}.faq .faq-q{font-size:17px;gap:14px}.faq .faq-item .ans p{padding:0 0 0 44px}}
 
 /* closing call to action: centred, with slow rings spreading out like a phone ringing */
 .final2{position:relative;overflow:hidden;isolation:isolate;text-align:center;padding:clamp(72px,8vw,120px) 24px;border-radius:28px;border:1px solid rgba(127,176,255,.2);
