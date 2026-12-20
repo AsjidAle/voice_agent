@@ -341,7 +341,7 @@
           a.classList.add("ghost");
         }
       });
-      document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup']").forEach(function (a) {
+      document.querySelectorAll(".nav-cta a[href*='/signup'], .mm-cta a[href*='/signup'], .cta a[href*='/signup']").forEach(function (a) {
         a.style.display = loggedIn ? "none" : "";
       });
     } catch (e) {}
