@@ -10,6 +10,7 @@ scope... and which layer each step and reply belongs to: layers/__init__.py).
 
 Everything except the LLM path is instant (one embedding, numpy, a couple of Mongo calls).
 """
+import copy
 import re
 
 from app.models import business_categories, db
@@ -208,29 +209,45 @@ def _respond(tenant, conversation, text, channel, dry_run):
         _save(conversation, raw, quiet, dry_run)
         return quiet
     pending_before, flow_before = conversation["state"].get("pending"), conversation["state"].get("flow")
-    t = _Turn(tenant, conversation, text, channel, dry_run)
-    t.decision = decide.before(t)        # where the conversation is and what it's waiting for, before the layers answer
-    reply = t.run()
-    st = conversation["state"]
-    if not st.get("flow") and not st.get("offer") and _OFFER_TAIL.search(reply.get("text") or ""):
-        st["offer"] = st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else "quote"
-    prefix = conversation.pop("_handover_prefix", None)
-    if prefix:
-        reply["text"] = f"{prefix} {reply['text']}"
-    if reply.get("path") != "fallback":
-        st["fallbacks"] = 0
-    reply["text"] = _vary(reply, conversation, tenant.get("name") or "")
-    if not st.get("flow") and reply.get("path") != "fallback":
-        reply["text"] = _ease_offers(reply["text"], conversation)
-    if st.get("no_offer") and not st.get("flow"):   # they said they don't want a quote or a call: answer, don't sell
-        trimmed = _OFFER_TAIL.sub("", reply.get("text") or "").strip()
-        if len(trimmed) > 15 and trimmed != reply["text"] and trimmed[-1] in ".!?":
-            reply["text"], st["offer"] = trimmed, None
-    reply["text"] = _tidy(reply["text"])
-    _remember_topic(st, t.text)
-    layer = layers.layer_for(t, reply, pending_before, flow_before)
-    _save(conversation, raw, reply, dry_run, layer, decide.after(t, reply, t.decision, layer))
-    return reply
+    snapshot = {
+        "state": copy.deepcopy(conversation["state"]),
+        "lead_id": conversation.get("lead_id"),
+        "outcome": conversation.get("outcome"),
+        "stage": copy.deepcopy(conversation.get("stage")),
+    }
+    try:
+        t = _Turn(tenant, conversation, text, channel, dry_run)
+        t.decision = decide.before(t)        # where the conversation is and what it's waiting for, before the layers answer
+        reply = t.run()
+        st = conversation["state"]
+        if not st.get("flow") and not st.get("offer") and _OFFER_TAIL.search(reply.get("text") or ""):
+            st["offer"] = st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else "quote"
+        prefix = conversation.pop("_handover_prefix", None)
+        if prefix:
+            reply["text"] = f"{prefix} {reply['text']}"
+        if reply.get("path") != "fallback":
+            st["fallbacks"] = 0
+        reply["text"] = _vary(reply, conversation, tenant.get("name") or "")
+        if not st.get("flow") and reply.get("path") != "fallback":
+            reply["text"] = _ease_offers(reply["text"], conversation)
+        if st.get("no_offer") and not st.get("flow"):   # they said they don't want a quote or a call: answer, don't sell
+            trimmed = _OFFER_TAIL.sub("", reply.get("text") or "").strip()
+            if len(trimmed) > 15 and trimmed != reply["text"] and trimmed[-1] in ".!?":
+                reply["text"], st["offer"] = trimmed, None
+        reply["text"] = _tidy(reply["text"])
+        _remember_topic(st, t.text)
+        layer = layers.layer_for(t, reply, pending_before, flow_before)
+        _save(conversation, raw, reply, dry_run, layer, decide.after(t, reply, t.decision, layer))
+        return reply
+    except Exception:
+        conversation["state"] = snapshot["state"]
+        conversation["lead_id"] = snapshot["lead_id"]
+        conversation["outcome"] = snapshot["outcome"]
+        if snapshot["stage"] is None:
+            conversation.pop("stage", None)
+        else:
+            conversation["stage"] = snapshot["stage"]
+        raise
 
 
 def resume_after_no_answer(tenant, conversation, promise):

@@ -760,6 +760,13 @@ _HOW_IT_WORKS = re.compile(
     rf"\bwhat (is|'?s) (it|that) (you|u) (do|sell|offer)\b|"
     rf"^\W*(tell me more|more info\w*|more details?|details? (please|pls|plz))\W*$|\bwhat (is|'?s) (reyoz|this (thing|service|product))\b\W*$|"
     rf"^\W*(pls |plz |please |kindly |can you |could you )?(send|share|give) (me )?(the |more |some )?(details?|info\w*)\W*(please|pls|plz)?\W*$", re.I)
+_TIME_CONFIRM = re.compile(
+    r"^\W*(?:\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?|o'?clock)|"
+    r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?|today|tomorrow|tonight|"
+    r"this (?:morning|afternoon|evening)|next week|that|this)(?:\s+(?:slot|time|day|date))?"
+    r"\s+works?\s+(?:best\s+)?for\s+(?:me|us)\W*$",
+    re.I,
+)
 _WHO_FOR = re.compile(
     rf"\b(work|works|working|suitable|suited|good|right|useful|fit|fits|built|designed|made|meant|ok|okay|ideal|helpful|relevant|"
     rf"applicable|appropriate)\b.{{0,12}}\b(for|with)\b.{{0,8}}\b(a|an|my|our|me|us|small|local|any|other|every|all|businesses|compan\w+|"
@@ -945,7 +952,7 @@ _TOPICS = [
     ("which_parts", lambda t: _WHICH_PARTS.search(t)),
     ("why_use", lambda t: _WHY_USE.search(t)),
     ("who_for", lambda t: _SIZE.search(t)),
-    ("who_for", lambda t: _WHO_FOR.search(t) and not _PRICE_ASKED.search(t)),
+    ("who_for", lambda t: _WHO_FOR.search(t) and not _PRICE_ASKED.search(t) and not _TIME_CONFIRM.match(t)),
     ("who_for", lambda t: _SELF_BIZ.search(t) and not _SELLER.search(t) and len(t.split()) <= 14),
 ]
 

@@ -44,8 +44,9 @@ _LATER = re.compile(rf"\b(i'?ll|i will|let me|i need to|i have to|i'?ve got to|i
                     r"\bi'?ll (call|ring|phone|get|come|be|message|email|try|pop) (you )?(back|in touch|again)\b|\bi'?ll be in touch\b", re.I)
 _THINKING = re.compile(r"^\W*(h+m+|u+m+|e+r+m*|u+h+m*|a+h+|o+h+|well+|so+|let me (think|see)|hang on|hold on|"
                        r"one (sec|second|moment|minute)|just a (sec|second|moment|minute)|give me a (sec|second|moment))\W*$", re.I)
-_POSITIVE = re.compile(r"^\W*(oh\W+)?(that'?s |that is |sounds )?(great|perfect|brilliant|lovely|awesome|amazing|excellent|fantastic|"
-                       r"wonderful|super|smashing|good to know|helpful|very helpful|really helpful|good|fab|ace)\W*$", re.I)
+_POSITIVE = re.compile(r"^\W*((?:mm+|hmm+|ah+|oh+|wow|well)\W+)?(that'?s |that is |sounds )?(really |very |quite |pretty )?"
+                        r"(great|perfect|brilliant|lovely|awesome|amazing|excellent|fantastic|interesting|"
+                        r"wonderful|super|smashing|good to know|helpful|good|fab|ace|cool|nice|neat)\W*$", re.I)
 _WHERE_BASED = re.compile(r"\bwhere (are|r) (you|u|ya)( guys| all)?( based| located| from)?\b|\bwhere('?s| is) your (office|base|yard|unit|shop)\b|"
                           r"\byour (address|location)\b|\bwhere (do|does) (you|your (company|business|firm)) (work|operate) from\b|"
                           r"\b(street )?address\b.{0,40}\b(your|of the) (office|business|company|yard|unit)\b|\bpostcode of your\b", re.I)

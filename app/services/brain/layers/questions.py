@@ -558,8 +558,15 @@ class QuestionsLayer:
         if _YES.match(self.text) and not _QUESTION.search(self.text) and offered and not _THANKS.search(self.text) \
                 and not re.search(r"\b(what|how) about\b|\b(also|as well|too)\b", self.text, re.I):
             topic = self.state.get("topic") or {}
-            intent = self.state.get("intent") if self.state.get("intent") in pack.LEAD_INTENTS else "quote"
-            if topic.get("service"):
+            if self.state.get("intent") in pack.LEAD_INTENTS:
+                intent = self.state.get("intent")
+            elif re.search(r"\b(quote|estimate|visit|book|appointment|survey|inspection)\b", last, re.I):
+                intent = "quote"
+            elif re.search(r"\b(team|call you back|contact you)\b", last, re.I):
+                intent = "human"
+            else:
+                intent = "quote"
+            if intent != "human" and topic.get("service"):
                 self.state.setdefault("lead", {})["job"] = pack.SERVICES.get(topic["service"], (topic["service"],))[0]
             return self.start_flow(intent, "Great.")
         if _NO.match(self.text) and not understand.goodbye(self.text):

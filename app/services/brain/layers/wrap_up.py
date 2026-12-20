@@ -786,8 +786,15 @@ class WrapUpLayer:
         finished = bool(parts) and bool(_THATS_IT.search(self.text)) and not piece
         if not piece and not finished:
             return None
-        if piece and not parts and _details_in(self.text, self.region, self.own).get("phone"):
-            return None                                # a whole number in one go: the flow takes it and reads it back
+        if piece and not parts:
+            matched = _details_in(self.text, self.region, self.own).get("phone")
+            if matched:
+                piece_digits = re.sub(r"\D", "", piece)
+                matched_digits = re.sub(r"\D", "", matched)
+                # Only treat as a whole number when heard_digits didn't catch extra leading/country digits
+                # (e.g. "plus one three of 4323231324" has 13 digits while _details_in matches the trailing 10).
+                if len(piece_digits) <= len(matched_digits) and not (piece.startswith("+") and not matched.startswith("+")):
+                    return None                        # a whole number in one go: the flow takes it and reads it back
         if piece and piece.startswith("+"):
             parts = ""                                 # "plus nine two…": starting again from the top
         elif parts.startswith("+") and piece and len(re.sub(r"\D", "", parts)) >= 8 and len(piece) >= 4:

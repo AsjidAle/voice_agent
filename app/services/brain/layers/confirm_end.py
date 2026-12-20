@@ -5,6 +5,7 @@ Steps, in run() order: anything_else, more_for_team. The details engine (Wrap-up
 confirm_booking. For RECENT_S after their details are passed on, what they add goes on the same enquiry (add_for_team).
 """
 import re
+import traceback
 from datetime import datetime
 
 from app.services import booking, notify, questions
@@ -75,7 +76,6 @@ class ConfirmEndLayer:
         if self.general:                               # nothing about a property or a roof is asked or kept
             for k in ("property_type", "storeys", "insurance", "urgency"):
                 lead.pop(k, None)
-        st.update(flow=None, pending=None)
         urgency = lead.get("urgency") if lead.get("urgency") in ("emergency", "soon", "planning") else _urgency(lead.get("urgency", ""))
         summary = _summary(lead, urgency, self.region)
         first = understand.greet_name(lead.get("name"))      # "Emily", "Dr Clarke"; nothing for "not given"
@@ -83,13 +83,19 @@ class ConfirmEndLayer:
         prefix = "" if prefix == "Thanks." else prefix
         actions = []
         if st.get("intent") == "sales_spam":
-            self.notify(f"Message: {summary}", summary, lead, sms=False)
+            try:
+                self.notify(f"Message: {summary}", summary, lead, sms=False)
+            except Exception:
+                traceback.print_exc()
             self.conv["outcome"] = "message"
+            st.update(flow=None, pending=None)
             text = f"{thanks} I've passed your details on to the team."
         elif self.recent_lead() and self.same_as_done(lead):   # "yes" again after it was passed on: no second, identical lead
+            st.update(flow=None, pending=None)
             text = f"{thanks} Your details are already with the team, so they'll be in touch."
         else:
             lead_id = self.save_lead(lead, urgency, summary)
+            st.update(flow=None, pending=None)
             st["done_lead"] = {"id": lead_id, "fields": dict(lead), "intent": st.get("intent"), "at": db.now().isoformat()}
             actions.append({"type": "lead_saved", "lead_id": lead_id})
             phone = lead.get("phone")
@@ -189,12 +195,20 @@ class ConfirmEndLayer:
         db.bookings.update_one({"_id": booking_id}, {"$set": {"lead_id": lead_id, "customer": {
             k: lead.get(k) for k in ("name", "phone", "email", "postcode", "address", "job")}}})
         from app.utils import google_calendar
-        google_calendar.sync_booking(self.tenant, booking_id)
+        try:
+            google_calendar.sync_booking(self.tenant, booking_id)
+        except Exception:
+            traceback.print_exc()
         b = db.bookings.find_one({"_id": booking_id})
+        if not b:
+            return
         from app.services import webhooks
-        webhooks.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
-                                                          "title": b.get("title"), "start": b.get("start"),
-                                                          "end": b.get("end"), "customer": b.get("customer")})
+        try:
+            webhooks.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
+                                                              "title": b.get("title"), "start": b.get("start"),
+                                                              "end": b.get("end"), "customer": b.get("customer")})
+        except Exception:
+            traceback.print_exc()
         cals = [google_calendar.label(c) for c in google_calendar.targets(self.tenant, b)] if b.get("google_events") else []
         g_note = f"\nCalendar: {', '.join(cals)} (added automatically)" if cals else ""
         link = (f"\n\nOpen in Google Calendar: {booking.google_link(self.tenant, b)}" if cals
@@ -207,13 +221,19 @@ class ConfirmEndLayer:
         subj = f"Booked: {lead.get('appointment')}, {lead.get('name') or 'customer'}"
         to = questions.lead_alerts(self.tenant, self.fields)
         if to:
-            notify.send(self.tenant, "email", to, subj, body, html=email_template.render(subj, body, label="New booking"),
-                        conversation_id=self.conv.get("_id"))
+            try:
+                notify.send(self.tenant, "email", to, subj, body, html=email_template.render(subj, body, label="New booking"),
+                            conversation_id=self.conv.get("_id"))
+            except Exception:
+                traceback.print_exc()
         if lead.get("phone"):
             name = self.fields.get("business_name") or "us"
-            notify.send(self.tenant, "sms", lead["phone"], "Booking confirmed",
-                        f"Your {b['title'].lower()} with {name} is booked for {lead.get('appointment')}.",
-                        conversation_id=self.conv.get("_id"))
+            try:
+                notify.send(self.tenant, "sms", lead["phone"], "Booking confirmed",
+                            f"Your {b['title'].lower()} with {name} is booked for {lead.get('appointment')}.",
+                            conversation_id=self.conv.get("_id"))
+            except Exception:
+                traceback.print_exc()
 
     def save_lead(self, lead, urgency, summary):
         lead_id = db.new_id("l")
@@ -225,13 +245,19 @@ class ConfirmEndLayer:
                "created_at": db.now(), "notified_at": None}
         db.leads.insert_one(doc)
         from app.services import webhooks
-        webhooks.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
-                                                      "channel": self.channel, "fields": lead, "summary": summary,
-                                                      "urgency": urgency})
+        try:
+            webhooks.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
+                                                          "channel": self.channel, "fields": lead, "summary": summary,
+                                                          "urgency": urgency})
+        except Exception:
+            traceback.print_exc()
         self.conv["lead_id"], self.conv["outcome"] = lead_id, "lead"
-        self.notify(("URGENT lead: " if urgency == "emergency" else "New lead: ") + summary, summary, lead,
-                    sms=True, urgent=urgency == "emergency")
-        db.leads.update_one({"_id": lead_id}, {"$set": {"notified_at": db.now()}})
+        try:
+            self.notify(("URGENT lead: " if urgency == "emergency" else "New lead: ") + summary, summary, lead,
+                        sms=True, urgent=urgency == "emergency")
+            db.leads.update_one({"_id": lead_id}, {"$set": {"notified_at": db.now()}})
+        except Exception:
+            traceback.print_exc()
         return lead_id
 
     def notify(self, subject, summary, lead, sms=True, urgent=False):
