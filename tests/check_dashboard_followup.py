@@ -21,8 +21,10 @@ from app.models import db
 from app.services import overview, tenants
 
 
-out = repo / 'docs/screenshots/dashboard-followup'
-out.mkdir(parents=True, exist_ok=True)
+artifact_root = repo.parent / 'voice-agent-review-artifacts'
+artifact_root.mkdir(parents=True, exist_ok=True)
+out = Path(tempfile.mkdtemp(prefix='dashboard-followup-', dir=artifact_root))
+print('Review screenshots:', out, flush=True)
 old_js = subprocess.check_output(['git','show','265ece1:static/admin/app.js'],cwd=repo)
 old_css = subprocess.check_output(['git','show','265ece1:static/admin/app.css'],cwd=repo)
 try:
@@ -60,12 +62,10 @@ try:
                     key='waiting-old' if st=='waiting' else 'active-new'
                     return route.fulfill(json={'success':True,'data':{'items':[{'id':'ho-'+key,'conversation_id':key,'status':st,'waiting_since':now.isoformat(),'customer':{}}]}})
                 r=client.request(route.request.method,url.path+('?' + url.query if url.query else ''),headers=headers,follow_redirects=False)
-                if phase=='after' and url.path=='/api/admin/conversations':
-                    data=r.json(); data['data']['conversations'].reverse()
-                    return route.fulfill(json=data)
                 route.fulfill(status=r.status_code,body=r.content,headers={k:v for k,v in r.headers.items() if k in ('content-type','location')})
             page.route('**/*',dispatch)
-            for screen in ('overview','assistant','conversations'):
+            # Inbox behavior is covered by check_conversation_access_ui.py.
+            for screen in ('overview','assistant'):
                 page.goto('http://localhost:3211/dashboard#/'+screen)
                 if screen=='overview':
                     expect(page.locator('#act-h')).to_have_text('Conversations per day')
@@ -85,34 +85,7 @@ try:
                     expect(page.get_by_role('heading',name='Name',exact=True)).to_be_visible()
                     expect(page.get_by_role('heading',name='Identity',exact=True)).to_have_count(1 if phase=='before' else 0)
                     if phase=='after': expect(page.locator('.asst-idn-sec')).to_have_count(0)
-                else:
-                    expect(page.locator('.ib-item')).to_have_count(5)
-                    def names(): return page.locator('.ib-item .ib-row1 b').all_text_contents()
-                    expected=['active-new','waiting-old','normal-20h','normal-21h','normal-old']
-                    assert names()==expected,names()
-                    if phase=='after':
-                        page.locator('.ib-item').filter(has_text='normal-20h').click()
-                        expect(page.locator('.ib-item[aria-current="true"] .ib-row1 b')).to_have_text('normal-20h')
-                        page.goto('http://localhost:3211/dashboard#/conversations')
-                        expect(page.locator('.ib-item')).to_have_count(5)
-                        page.locator('.ib-tools .rs-control').click()
-                        page.get_by_role('option',name='Handed to the team',exact=True).click()
-                        assert names()==['waiting-old','normal-old'],names()
-                        page.locator('select[aria-label=Show]').select_option('',force=True)
-                        at=db.now()
-                        db.conversations.update_one({'_id':'normal-old'},{'$push':{'messages':{'role':'user','text':'New activity','at':at}},'$set':{'updated_at':at}})
-                        expect(page.locator('.ib-item .ib-row1 b')).to_have_text(['active-new','waiting-old','normal-old','normal-20h','normal-21h'],timeout=12000)
-                        assert server_order()[0]=='normal-old'
-                        page.reload()
-                        expect(page.locator('.ib-item .ib-row1 b')).to_have_text(['active-new','waiting-old','normal-old','normal-20h','normal-21h'])
-                        # Restore fixture for the next layout.
-                        db.conversations.update_one({'_id':'normal-old'},{'$pop':{'messages':1},'$set':{'updated_at':now-timedelta(hours=336)}})
-                        page.reload()
-                        expect(page.locator('.ib-item .ib-row1 b')).to_have_text(expected)
                 page.evaluate('window.scrollTo(0, 0)')
-                if screen=='conversations' and layout=='mobile':
-                    back=page.get_by_role('button',name='Back to list',exact=True)
-                    if back.is_visible(): back.click()
                 page.screenshot(path=out/f'{phase}-{screen}-{layout}.png',full_page=True)
                 print('PASS',phase,screen,layout,flush=True)
             page.close()
