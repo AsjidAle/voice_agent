@@ -433,32 +433,35 @@ def _voice_and_tools_sections(brand, sample):
     )
     return f"""<section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
   <div><p class="kicker">Voice &amp; phone</p>
-    <h2 id="voice-h">Your website can ring your phone.</h2>
-    <p class="sub">A visitor can start a call in their browser. {e(brand)} asks what they need, then follows your rules to ring you, your receptionist or your sales team while the visitor stays on the page.</p>
+    <h2 id="voice-h">From website call to sales-team handoff.</h2>
+    <p class="sub">A visitor taps the call button in your widget. {e(brand)} answers first, qualifies the opportunity and transfers the conversation to your receptionist or sales team when a person is needed.</p>
     <ul class="ticklist">
       <li><span>{icon_svg('mic', 18)}</span><div><b>Call from the widget</b><small>Visitors can speak to your AI assistant without dialing a number or downloading an app.</small></div></li>
       <li><span>{icon_svg('phone', 18)}</span><div><b>Keep your business number</b><small>Forward missed or after-hours calls to {e(brand)} so customers who dial your usual number get help too.</small></div></li>
-      <li><span>{icon_svg('users', 18)}</span><div><b>Give callers a next step</b><small>If nobody picks up, the assistant can take a message for a callback or offer an open slot on your connected calendar.</small></div></li>
+      <li><span>{icon_svg('users', 18)}</span><div><b>Transfer qualified callers</b><small>When the lead is ready for a person, ring your receptionist or sales team. If nobody answers, take a callback request or book a slot.</small></div></li>
     </ul>
     <a class="btn ghost" href="#top" data-open-demo>{icon_svg('phone', 17)}Try the widget</a></div>
   <div class="callcard" aria-hidden="true">
     <div class="cc-top"><span>{icon_svg('phone', 13)} Call from your website</span><span>11:42 pm</span></div>
-    <div class="ring">{icon_svg('phone', 34)}</div><b>{sample}</b><span class="st">● On call · 01:12</span>
+    <div class="ring">{icon_svg('phone', 34)}</div><b>{sample}</b><span class="st">● AI call in progress · 01:12</span>
     <div class="wave">{wave}</div>
     <div class="lines">
       <div class="me">Hi, one of my gutters is hanging off after the wind.</div>
-      <div>Sorry to hear that. Please don't go up a ladder to check it. Can I take your name?</div>
+      <div>Sorry to hear that. I can help. Is this for a repair or a replacement?</div>
       <div class="me">It's Dave Turner.</div>
-      <div>Thanks Dave. What's the ZIP code of the property?</div>
+      <div>Got it. What is the ZIP code, and would you like a quote this week?</div>
       <div class="me">80211.</div>
-      <span class="listen"><i></i><i></i><i></i> Listening…</span>
+      <div class="me">Yes, this week.</div>
+      <div class="handoff"><span class="handoff-dot"></span><b>Qualified lead</b><small>Connecting Dave to the sales team…</small></div>
+      <span class="listen"><i></i><i></i><i></i> Sales team ringing…</span>
     </div>
     <div class="cc-lead">
-      <div class="cc-lh"><b>Taking details</b><span>3 of 4</span></div>
+      <div class="cc-lh"><b>AI qualification</b><span>Ready to transfer</span></div>
       <div class="cc-row"><span>Name</span><b>Dave Turner</b><em>✓</em></div>
       <div class="cc-row"><span>Job</span><b>Gutter hanging off</b><em>✓</em></div>
       <div class="cc-row"><span>ZIP code</span><b>80211</b><em>✓</em></div>
-      <div class="cc-row wait"><span>Phone</span><b>Asking next…</b><em>○</em></div>
+      <div class="cc-row"><span>Intent</span><b>Quote this week</b><em>✓</em></div>
+      <div class="cc-row wait"><span>Handoff</span><b>Sales team ringing</b><em>↗</em></div>
     </div>
     <div class="callbtns"><span>{icon_svg('mic', 18)}</span><span>{icon_svg('window', 18)}</span><span>{icon_svg('chat', 18)}</span><span class="end">{icon_svg('phone', 18)}</span></div>
   </div>
