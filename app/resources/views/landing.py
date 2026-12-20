@@ -109,14 +109,18 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
             else ""
         )
         price_html = (
-            f'<div class="price pm"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></div>'
-            f'<div class="price py">{was}<b>{money_fn(py, plan["currency"])}</b><span>/year</span></div>{save}'
+            '<div class="plan-periods">'
+            f'<div class="pm"><div class="price"><span class="price-amount"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></span></div></div>'
+            f'<div class="py"><div class="price">{was}<span class="price-amount"><b>{money_fn(py, plan["currency"])}</b><span>/year</span></span></div>{save}</div>'
+            '</div>'
         )
         kind = "primary" if plan["highlighted"] else "ghost"
         cta_html = (
-            f'<a class="btn {kind} plink pm" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
-            f'<a class="btn {kind} plink py" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote"><span class="pm">Billed monthly.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>'
+            '<div class="plan-actions plan-periods">'
+            f'<div class="pm"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
+            '<p class="pnote">Billed monthly. Cancel anytime.</p></div>'
+            f'<div class="py"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
+            '<p class="pnote">Billed yearly. Cancel anytime.</p></div></div>'
         )
 
     hl_cls = " hl" if plan["highlighted"] else ""
@@ -138,12 +142,14 @@ def _pricing_section(plans, labels, extras_fn, money_fn, hello_email):
     return f"""
 <section id="pricing" class="sec" aria-labelledby="pricing-h">
   <div class="wrap">
-    <input type="radio" name="bill" id="bill-m" checked aria-label="Monthly billing"><input type="radio" name="bill" id="bill-y" aria-label="Yearly billing">
     <div class="pricing">
       <div class="shead">
         <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan.</h2></div>
         <div><p class="sub">No setup fee. Change plan or cancel whenever you like.</p>
-          <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div></div>
+          <div class="toggle" role="group" aria-label="Billing period">
+            <label for="bill-m"><input type="radio" name="bill" id="bill-m" checked>Monthly</label>
+            <label for="bill-y"><input type="radio" name="bill" id="bill-y">Yearly <em>2 months free</em></label>
+          </div></div>
       </div>
       <div class="plans">{cards}</div>
     </div>
