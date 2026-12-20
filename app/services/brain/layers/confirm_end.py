@@ -202,8 +202,8 @@ class ConfirmEndLayer:
         b = db.bookings.find_one({"_id": booking_id})
         if not b:
             return
-        from app.services import webhooks
         try:
+            from app.services import webhooks
             webhooks.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
                                                               "title": b.get("title"), "start": b.get("start"),
                                                               "end": b.get("end"), "customer": b.get("customer")})
@@ -244,8 +244,8 @@ class ConfirmEndLayer:
                "questions": {k: questions.custom_text(self.tenant, k) for k in lead if k.startswith(questions.CUSTOM_PREFIX)},
                "created_at": db.now(), "notified_at": None}
         db.leads.insert_one(doc)
-        from app.services import webhooks
         try:
+            from app.services import webhooks
             webhooks.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
                                                           "channel": self.channel, "fields": lead, "summary": summary,
                                                           "urgency": urgency})

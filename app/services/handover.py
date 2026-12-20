@@ -73,9 +73,13 @@ def start(tenant, conv, channel, reason, to_number=None, urgent=False, fields=No
             return found, False
         raise
     _notify_owner(tenant, doc, conv, fields)
-    from app.services import webhooks
-    webhooks.emit(tenant, "handover.created", {"handover_id": doc["_id"], "conversation_id": conv["_id"],
-                                                  "channel": channel, "reason": reason or "", "customer": doc["customer"]})
+    try:
+        from app.services import webhooks
+        webhooks.emit(tenant, "handover.created", {"handover_id": doc["_id"], "conversation_id": conv["_id"],
+                                                      "channel": channel, "reason": reason or "", "customer": doc["customer"]})
+    except Exception:
+        import traceback
+        traceback.print_exc()
     return doc, True
 
 

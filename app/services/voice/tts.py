@@ -83,11 +83,14 @@ def voice_for(tenant):
 
 _PHONE = re.compile(r"(?<![\w£$€.,])(\+?\d[\d ]{6,16}\d)(?![\d,.]\d)")
 _UK_POSTCODE = re.compile(r"\b([A-Z]{1,2}\d[A-Z\d]?) ?(\d[A-Z]{2})\b")
+_EMAIL = re.compile(r"\b([\w.+-]+)@([\w-]+(?:\.[\w-]+)+)\b")
 
 
 def speakable(text, lang="en-gb"):
-    """Read phone numbers and postcodes the way people say them: digit by digit, in their groups
-    ('07700 900123' -> 'oh seven seven oh oh, nine oh oh one two three'; 'LS1 4AB' -> 'L S 1, 4 A B')."""
+    """Read phone numbers, postcodes, and email addresses the way people say them:
+    ('07700 900123' -> 'oh seven seven oh oh, nine oh oh one two three';
+     'LS1 4AB' -> 'L S 1, 4 A B';
+     'dan@gmail.com' -> 'dan at gmail dot com')."""
     zero = "oh" if lang.startswith("en-gb") else "zero"
     names = {"0": zero, "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven",
              "8": "eight", "9": "nine", "+": "plus"}
@@ -101,7 +104,12 @@ def speakable(text, lang="en-gb"):
 
     def postcode(m):
         return " ".join(m.group(1)) + ", " + " ".join(m.group(2))
-    return _UK_POSTCODE.sub(postcode, _PHONE.sub(phone, text))
+    def email(m):
+        local = m.group(1).replace(".", " dot ").replace("_", " underscore ").replace("-", " dash ").replace("+", " plus ")
+        domain = m.group(2).replace(".", " dot ").replace("-", " dash ")
+        return f"{local} at {domain}"
+
+    return _UK_POSTCODE.sub(postcode, _PHONE.sub(phone, _EMAIL.sub(email, text)))
 
 
 def synthesize(text, voice):

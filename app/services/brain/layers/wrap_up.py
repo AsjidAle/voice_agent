@@ -811,11 +811,16 @@ class WrapUpLayer:
             st["retries"], st["read_back"] = 0, "phone"
             return self.next_question(f"Thanks, I've got {_spoken_phone(number)}.")
         n = st.get("phone_pieces", 0) + 1
-        if finished or len(re.sub(r"\D", "", whole)) >= 15 or n > 4:
+        digits = re.sub(r"\D", "", whole)
+        too_long_nanp = whole.startswith("+1") and len(digits) > 11
+        if finished or too_long_nanp or len(digits) >= 15 or n > 4:
             for k in ("phone_parts", "phone_pieces"):
                 st.pop(k, None)
             lead["phone"], lead["phone_as_given"] = "not sure", whole[:80]
-            said = f"I have {_spoken_phone(whole)}, but I couldn't check that as a full number, so I've noted it as you gave it."
+            if too_long_nanp:
+                said = f"I have {_spoken_phone(whole)}, which looks too long for a plus 1 number, so I've noted it as you gave it."
+            else:
+                said = f"I have {_spoken_phone(whole)}, but I couldn't check that as a full number, so I've noted it as you gave it."
             if "email" in lead:
                 return self.next_question(said)
             st["pending"], st["retries"] = "email", 0

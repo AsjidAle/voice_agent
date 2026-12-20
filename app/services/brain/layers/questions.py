@@ -569,6 +569,9 @@ class QuestionsLayer:
             if intent != "human" and topic.get("service"):
                 self.state.setdefault("lead", {})["job"] = pack.SERVICES.get(topic["service"], (topic["service"],))[0]
             return self.start_flow(intent, "Great.")
+        if _YES.match(self.text) and not _QUESTION.search(self.text) and not offered and not _THANKS.search(self.text) \
+                and len(self.text) <= 20 and re.search(r"\b(how|what) (can|may) (i|we) help\b|\bwhat would you like\b", last, re.I):
+            return _reply("Sure, go ahead. What can I help you with?", "greeting")
         if _NO.match(self.text) and not understand.goodbye(self.text):
             if re.search(r"anything else (i can|we can|to) help", last, re.I) and len(self.text) < 40:
                 return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting",
