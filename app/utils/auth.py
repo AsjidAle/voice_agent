@@ -148,3 +148,6 @@ def platform_operator(request: Request):
         return True
     except HTTPException:
         return False
+
+
+conversation_diagnostics = platform_operator
