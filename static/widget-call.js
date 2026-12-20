@@ -471,8 +471,7 @@
           setState("listening");
           break;
         case "state": if (!st.over) setState(evt.state); break;
-        // "user" / "agent": the words aren't shown on the call screen (a call, not a chat); the page keeps them
-        // for the chat history after the call (onEvent above)
+        // "user" / "agent": voice transcripts stay server-side for the dashboard and aren't shown in the widget chat
         case "audio": enqueue(evt.id, evt.url); break;
         case "stop_audio": stopAudio(); break;
         case "transfer": if (evt.number) st.transfer = evt; break;

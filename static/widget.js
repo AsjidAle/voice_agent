@@ -131,12 +131,13 @@
     ".head{background:var(--c);color:var(--ct);padding:14px 16px;display:flex;align-items:center;gap:10px}",
     ".head b{flex:1;min-width:0;font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis}",
     ".head small{display:block;font-weight:400;opacity:.85;font-size:12px}",
-    ".x{flex:none;background:transparent;border:0;color:var(--ct);cursor:pointer;padding:6px;border-radius:6px;display:flex}",
+    ".x{flex:none;background:transparent;border:0;color:var(--ct);cursor:pointer;padding:6px;border-radius:999px;display:flex;align-items:center;justify-content:center;transition:background .15s}",
     // Call: a soft frosted pill that sits in the header (no outline ring)
     ".x.call{height:32px;border:0;border-radius:999px;padding:0 13px 0 5px;gap:7px;align-items:center;font-size:13px;font-weight:600;letter-spacing:.01em;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);transition:background .15s}",
     ".x.call:hover{background:rgba(255,255,255,.26)}",
     ".x.call svg{width:14px;height:14px;box-sizing:content-box;padding:6px;border-radius:50%;background:var(--ct);color:var(--c)}",
-    ".x:not(.call):hover{background:rgba(255,255,255,.14)}",
+    ".x:not(.call):not(.nc){width:32px;height:32px;padding:0}",
+    ".x:not(.call):hover{background:rgba(255,255,255,.18)}",
     ".x svg{width:20px;height:20px}",
     ".log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:14px;line-height:1.45}",
     ".notice{margin:0;padding:9px 14px;font-size:12.5px;line-height:1.45;background:rgba(127,127,127,.1);border-bottom:1px solid rgba(127,127,127,.18)}",
@@ -189,8 +190,12 @@
     "@keyframes p{50%{box-shadow:0 0 0 6px rgba(217,48,37,.25)}}",
     ".ib:disabled{opacity:.5;cursor:default}",
     ".foot{font-size:11px;color:var(--mut);text-align:center;padding:0 0 8px}",
-    ".x.nc svg{width:17px;height:17px}.x[hidden]{display:none}",
-    ".note.restored{text-align:center;border-radius:12px;line-height:1.5;max-width:92%}.lnk{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer}",
+    ".x.nc{width:32px;height:32px;padding:0;background:rgba(255,255,255,.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}.x.nc:hover{background:rgba(255,255,255,.26)}.x.nc svg{width:17px;height:17px}.x[hidden]{display:none}",
+    ".note.restored{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;border-radius:14px;padding:10px 14px;line-height:1.45;max-width:92%;border:1px solid var(--bd);color:var(--mut)}",
+    ".note.restored span{font-size:12px}",
+    ".nc-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 13px;border-radius:999px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:background .15s,border-color .15s,color .15s}",
+    ".nc-btn svg{width:14px;height:14px;flex:none}",
+    ".nc-btn:hover{border-color:var(--c);background:var(--c);color:var(--ct)}",
     ".rc{position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(8,12,24,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}",
     ".rc-card{background:var(--bg);color:var(--fg);border:1px solid var(--bd);border-radius:16px;padding:22px;width:100%;max-width:380px;box-shadow:0 24px 70px rgba(0,0,0,.45)}",
     ".rc-card b{display:block;font-size:16px;margin-bottom:6px}.rc-card p{margin:0 0 14px;font-size:14px;color:var(--mut);line-height:1.45}",
@@ -211,7 +216,7 @@
   ].join("\n");
 
   var ICON = {
-    newchat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>',
+    newchat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/><path d="M12 8v6M9 11h6"/></svg>',
     // the Reyoz mark: an always-on ring with a green live dot (follows the launcher's text colour)
     mark: '<svg class="mk" viewBox="0 0 64 64" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" d="M47.45 27.86A16 16 0 1 1 36.14 16.55"/><circle cx="32" cy="32" r="5" fill="currentColor"/><circle cx="43.31" cy="20.69" r="4.5" fill="#4ADE80"/></svg>',
     chat: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 4h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H8l-4 4V6a2 2 0 0 1 2-2z"/></svg>',
@@ -557,8 +562,6 @@
 
   function onCallEvent(evt) {
     if (evt.type === "ready" && evt.conversation_id) { state.conv = evt.conversation_id; save("conv", state.conv); }
-    else if (evt.type === "user" && evt.text) addMsg("user", evt.text);
-    else if (evt.type === "agent" && evt.text) addMsg("agent", evt.text);
     else if (evt.type === "transfer") {
       startHandover({ id: evt.handover_id, status: "waiting", number: evt.number, callback: evt.mode === "callback" });
     }
@@ -612,8 +615,10 @@
     if (state.history.length) {
       state.history.forEach(function (m) { addMsg(m.role, m.text, false, m.name); });
       if (state.restored) {
-        var note = el("div", "note restored", "Welcome back. You're continuing your earlier chat. ");
-        var fresh = el("button", "lnk", "Start a new chat"); fresh.type = "button";
+        var note = el("div", "note restored");
+        note.appendChild(el("span", null, "Welcome back. You're continuing your earlier chat."));
+        var fresh = el("button", "nc-btn"); fresh.type = "button";
+        fresh.innerHTML = ICON.newchat; fresh.appendChild(document.createTextNode("Start a new chat"));
         fresh.addEventListener("click", function () { resetChat(); });
         note.appendChild(fresh); ui.log.appendChild(note); scroll();
       }
