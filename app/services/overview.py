@@ -26,12 +26,12 @@ URGENCY = [("emergency", "Emergency"), ("soon", "Soon"), ("planning", "Planning"
 PIPELINE = [("new", "New"), ("retry", "Retry needed"), ("contacted", "Contacted"), ("quoted", "Quoted"), ("won", "Won"), ("lost", "Lost")]
 
 
-def _split(coll, tid, when, since, field, parts, default, merge=None):
+def _split(coll, tid, when, since, field, parts, default, merge=None, extra=None):
     """How the period's docs divide by `field` -> [{"key", "label", "n"}] in the fixed order of `parts` (always all of
     them, so a part keeps its place and colour whatever the numbers). A value that isn't one of the parts (or none)
     counts as `default`; `merge` folds one value into another (a call back is a phone call)."""
     got = {}
-    for r in coll.aggregate([{"$match": {"tenant_id": tid, when: {"$gte": since}}}, {"$group": {"_id": f"${field}", "n": {"$sum": 1}}}]):
+    for r in coll.aggregate([{"$match": {"tenant_id": tid, when: {"$gte": since}, **(extra or {})}}, {"$group": {"_id": f"${field}", "n": {"$sum": 1}}}]):
         k = (merge or {}).get(r["_id"], r["_id"])
         k = k if any(k == p[0] for p in parts) else default
         got[k] = got.get(k, 0) + r["n"]
@@ -42,7 +42,7 @@ def _busy(tid, since, tz):
     """When conversations start, in the viewer's time zone -> ([24 counts by hour], [7 counts, Monday first])."""
     hours, weekdays = [0] * 24, [0] * 7
     for r in db.conversations.aggregate([
-            {"$match": {"tenant_id": tid, "created_at": {"$gte": since}}},
+            {"$match": {"tenant_id": tid, "channel": "chat", "created_at": {"$gte": since}}},
             {"$group": {"_id": {"h": {"$hour": {"date": "$created_at", "timezone": tz}},
                                 "d": {"$isoDayOfWeek": {"date": "$created_at", "timezone": tz}}}, "n": {"$sum": 1}}}]):
         hours[r["_id"]["h"]] += r["n"]
@@ -70,7 +70,7 @@ def overview(tenant, days=7, tz="UTC"):
     prev = start - timedelta(days=days)
 
     series_src = {
-        "conversations": _per_day(db.conversations, tid, "created_at", prev),
+        "conversations": _per_day(db.conversations, tid, "created_at", prev, {"channel": "chat"}),
         "leads": _per_day(db.leads, tid, "created_at", prev),
         "calls": _per_day(db.calls, tid, "started_at", prev),
         "bookings": _per_day(db.bookings, tid, "created_at", prev, {"status": "confirmed"}),
@@ -91,7 +91,7 @@ def overview(tenant, days=7, tz="UTC"):
 
     # how often the assistant answered rather than handing over ("fallback")
     paths = {r["_id"]: r["n"] for r in db.conversations.aggregate([
-        {"$match": {"tenant_id": tid, "updated_at": {"$gte": start}}},
+        {"$match": {"tenant_id": tid, "channel": "chat", "updated_at": {"$gte": start}}},
         {"$unwind": "$messages"},
         {"$match": {"messages.role": "agent", "messages.at": {"$gte": start}}},
         {"$group": {"_id": "$messages.path", "n": {"$sum": 1}}}])}
@@ -105,8 +105,8 @@ def overview(tenant, days=7, tz="UTC"):
     # the period's conversations and leads, divided up (the overview's chart shows whichever the user picks)
     hours, weekdays = _busy(tid, start, _zone(tz))
     breakdowns = {
-        "channels": _split(db.conversations, tid, "created_at", start, "channel", CHANNELS, "chat", {"phone_bridge": "phone"}),
-        "outcomes": _split(db.conversations, tid, "created_at", start, "outcome", OUTCOMES, "answered"),
+        "channels": _split(db.conversations, tid, "created_at", start, "channel", CHANNELS, "chat", {"phone_bridge": "phone"}, extra={"channel": "chat"}),
+        "outcomes": _split(db.conversations, tid, "created_at", start, "outcome", OUTCOMES, "answered", extra={"channel": "chat"}),
         "urgency": _split(db.leads, tid, "created_at", start, "urgency", URGENCY, "planning"),
         "pipeline": _split(db.leads, tid, "created_at", start, "status", PIPELINE, "new"),
         "hours": hours, "weekdays": weekdays}

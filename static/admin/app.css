@@ -2827,3 +2827,7 @@ button.qa-chip.more:hover { background: var(--soft); }
 .asst-stack { display: flex; flex-direction: column; gap: 18px; }
 .asst-idn-sec { display: flex; flex-direction: column; gap: 16px; }
 
+
+/* Four visible Overview KPIs; hidden tiles retain their components. */
+.ov-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 1240px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

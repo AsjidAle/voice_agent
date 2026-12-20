@@ -116,7 +116,7 @@ def update_lead(tenant, lead_id, status, note, role, user_id):
 
 
 def list_conversations(tenant):
-    items = list(db.conversations.find({"tenant_id": tenant["_id"]}).sort("updated_at", -1).limit(300))
+    items = list(db.conversations.find({"tenant_id": tenant["_id"]}).sort([("updated_at", -1), ("_id", 1)]).limit(300))
     recorded = set(db.db.calls.distinct("conversation_id", {"tenant_id": tenant["_id"], "recordings.0": {"$exists": True},
                                                              "conversation_id": {"$in": [c["_id"] for c in items]}}))
     result = []

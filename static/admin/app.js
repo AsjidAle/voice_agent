@@ -1351,31 +1351,11 @@
         h("div.row", seg, h("a.btn", { href: "#/test" }, icon("play", 15), "Try it"))),
       body));
 
-    // "Your website": what used to be the Website reading page. Refreshes every 2 s only while a read is running.
-    var web = h("div.ov-web"), webTimer = null, webInflight = false;
-    var webAgain = h("button.btn.sm", { type: "button", onclick: function (e) {
-      if (webAgain.disabled) return;
-      busy(e.currentTarget, api("POST", "/api/admin/recrawl").then(function (r) { toast(r.message || "Reading your website again"); webWatch(); }));
-    } }, "Read my website again");
-    function webStop() { if (webTimer) { clearInterval(webTimer); timers = timers.filter(function (t) { return t !== webTimer; }); webTimer = null; } }
-    function webPoll() {
-      if (webInflight || !main.contains(body)) return Promise.resolve();
-      webInflight = true;
-      return (me ? Promise.resolve(me) : refreshMe()).then(function () { return api("GET", "/api/admin/jobs"); }).then(function (data) {
-        if (!main.contains(body)) return;
-        renderProgress(web, data, webAgain, { title: true, compact: true, onEnd: webStop, onStart: webWatch });
-        var j = (data.jobs || []).filter(function (x) { return x.kind === "crawl"; })[0];
-        if (j && (j.status === "running" || j.status === "queued")) webWatch();
-      }).catch(function () {}).then(function () { webInflight = false; });
-    }
-    function webWatch() { if (!webTimer) { webTimer = setInterval(webPoll, 2000); timers.push(webTimer); } webPoll(); }
-    webPoll();
-
     var inflight = false;
     function load() {
       if (inflight || !main.contains(body)) return; inflight = true;
       api("GET", "/api/admin/overview?days=" + days + "&tz=" + encodeURIComponent(localZone())).then(function (d) {
-        if (main.contains(body)) renderOverview(body, d, web);
+        if (main.contains(body)) renderOverview(body, d);
       }).catch(fail).then(function () { inflight = false; });
     }
     load();
@@ -1413,7 +1393,7 @@
       btn);
   }
 
-  function renderOverview(box, d, web) {
+  function renderOverview(box, d) {
     clear(box);
     var k = d.kpis, prevLabel = "vs previous " + d.days + " days";
 
@@ -1426,9 +1406,6 @@
     }
     var pb = publishBanner(function () { route(); });
     if (pb) box.appendChild(pb);
-    // your website: at the top until it has been read, at the bottom after that
-    var crawl = d.crawl, webFirst = !crawl || crawl.status !== "done";
-    if (web && webFirst) box.appendChild(web);
 
     // setup checklist, until everything is done
     var list = d.checklist || [], done = list.filter(function (c) { return c.done; }).length;
@@ -1470,9 +1447,9 @@
         k.answer_rate.replies ? k.answer_rate.replies + " replies" : "No replies yet", true],
       ["Emergencies", k.emergencies, "alert", "#/leads"]
     ];
-    box.appendChild(h("div.kpis", tiles.map(function (t) {
+    box.appendChild(h("div.kpis.ov-kpis", tiles.map(function (t) {
       var val = t[1].value == null ? "–" : t[5] ? t[1].value + "%" : String(t[1].value);
-      return h("a.kpi", { href: t[3] },
+      return h("a.kpi", { href: t[3], style: t[0] === "Bookings" || t[0] === "Conversations" ? "display:none" : "" },
         h("div.kpi-top", h("span.muted.small", t[0]), h("span.kpi-ic", icon(t[2], 16))),
         h("div.kpi-val", val),
         h("div.kpi-foot", t[5] ? null : fmtDelta(t[1]), h("span.muted.small", t[4] || (t[5] ? "" : prevLabel))));
@@ -1480,7 +1457,7 @@
 
     // chart + activity
     box.appendChild(h("div.ov-grid",
-      chartCard(d, k),
+      chartCard(d),
       // as tall as the chart beside it, never taller: more than fits scrolls inside the card
       h("section.card.feed-card", { "aria-labelledby": "feed-h" },
         h("div.card-head", h("h2", { id: "feed-h" }, "Recent activity"),
@@ -1496,7 +1473,6 @@
             h("span.muted.small.nowrap", a.live ? h("span.badge.ok", "Live") : ago(a.at))));
         }))) : h("div.empty.small", icon("chat", 22), h("p", "No activity yet. Leads, calls and bookings show up here as they happen.")))));
 
-    if (web && !webFirst) box.appendChild(web);
   }
 
   /** Circular progress for the setup checklist. */
@@ -1515,19 +1491,15 @@
   //   per day: [key, title, one, many]: a bar for each day
   //   split:   how the period's conversations or leads divide: a ring (parts of a whole) or ranked bars (stages)
   //   busy:    when conversations start: by hour of the day, or by day of the week
-  var CHARTS = [["conversations", "Conversations", "conversation", "conversations"], ["leads", "Leads", "lead", "leads"],
-    ["calls", "Calls", "call", "calls"], ["call_minutes", "Call minutes", "minute on calls", "minutes on calls"],
-    ["bookings", "Bookings", "booking", "bookings"], ["emergencies", "Emergencies", "emergency", "emergencies"]];
+  var CHARTS = [["conversations", "Conversations", "conversation", "conversations"]];
   var SPLITS = [["channels", "How people get in touch", "ring", "conversation", "conversations"],
-    ["outcomes", "How conversations end", "ring", "conversation", "conversations"],
-    ["urgency", "How urgent leads are", "ring", "lead", "leads"],
-    ["pipeline", "Where leads stand", "rows", "lead", "leads"]];
+    ["outcomes", "How conversations end", "ring", "conversation", "conversations"]];
   var BUSY = [["hours", "Busiest hours"], ["weekdays", "Busiest days of the week"]];
   var WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
   function count(n, one, many) { return n + " " + (n === 1 ? one : many); }
   function hourText(hr) { return (hr % 12 || 12) + (hr < 12 ? " am" : " pm"); }
 
-  function chartCard(d, k) {
+  function chartCard(d) {
     var bd = d.breakdowns || {}, known = {};
     CHARTS.concat(SPLITS, BUSY).forEach(function (c) { known[c[0]] = c; });
     var cur = known[read("ov-chart")] ? read("ov-chart") : CHARTS[0][0];
@@ -1548,8 +1520,9 @@
         tabs.appendChild(h("button", { type: "button", "aria-pressed": String(x === g), onclick: function () { if (x !== groupOf(cur)) choose(x[1][0][0]); } }, x[0]));
       });
       g[1].forEach(function (c) {
-        chips.appendChild(h("button", { type: "button", "aria-pressed": String(c[0] === cur), onclick: function () { choose(c[0]); } }, c[1]));
+        chips.appendChild(h("button", { type: "button", style: c[0] === "conversations" ? "display:none" : "", "aria-pressed": String(c[0] === cur), onclick: function () { choose(c[0]); } }, c[1]));
       });
+      chips.style.display = g[1] === CHARTS ? "none" : "";
       styleSeg.hidden = g[1] !== CHARTS;
       styleSeg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === style)); });
     }
@@ -1560,16 +1533,12 @@
       if (CHARTS.indexOf(c) >= 0) {
         var total = d.series.reduce(function (n, s) { return n + (s[cur] || 0); }, 0);
         title.textContent = c[1] + " per day";
-        sub.textContent = total + period()
-          + (cur === "conversations" ? " · " + k.leads.value + " became leads"
-            : cur === "leads" && k.conversations.value ? " · from " + k.conversations.value + " conversations"
-            : cur === "call_minutes" && k.calls.value ? " · across " + count(k.calls.value, "call", "calls") : "");
+        sub.textContent = total + period();
         el = columnChart(d.series.map(function (s) {
           var dt = new Date(s.day + "T00:00:00"), v = s[cur] || 0;
           return { value: v, cell: s.day,
             tick: d.series.length > 10 ? dt.getDate() + "/" + (dt.getMonth() + 1) : dt.toLocaleDateString(undefined, { weekday: "short" }),
             head: dt.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }), text: count(v, c[2], c[3]),
-            more: cur === "conversations" ? count(s.leads, "lead", "leads") + " · " + count(s.calls, "call", "calls") : null,
             row: CHARTS.map(function (m) { return s[m[0]] || 0; }) };
         }), { every: d.series.length > 10 ? 5 : 1, first: "Day", cols: CHARTS.map(function (m) { return m[1]; }), line: style === "line" });
       } else if (SPLITS.indexOf(c) >= 0) {
@@ -4093,10 +4062,9 @@
     var voiceBox = h("div.vp");
     var idnBox = h("div.asst-idn-sec");
     skFill(voiceBox, skVoice());
-    skFill(idnBox, skIdentity());
     root.appendChild(nameBox);
     root.appendChild(voiceBox);
-    root.appendChild(idnBox);
+    // Mount only when there are editable details; avoid an empty stack item.
     main.appendChild(root);
 
     var clone = api("GET", "/api/admin/voice/clone").catch(function (e) {
@@ -4109,6 +4077,7 @@
     function renderIdentityParts(d) {
       clear(nameBox);
       clear(idnBox);
+      idnBox.remove();
       var yours = d.yours || [];
       nameBox.appendChild(h("section.card.stack",
         h("h2", { style: "margin-top:0" }, "Name"),
@@ -4117,6 +4086,7 @@
 
       var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {
+        root.appendChild(idnBox);
         var vals = {};
         var saveOther = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
         var note = h("span.small.muted", "No changes");
@@ -4148,13 +4118,6 @@
           }));
         });
       }
-
-      idnBox.appendChild(h("section.card.stack",
-        h("h2", { style: "margin-top:0" }, "Identity"),
-        h("p.small.muted", "How your assistant talks about itself. These are set for every business so assistants are always honest about being an AI."),
-        h("div.idn-fixed", (d.platform || []).map(function (it) {
-          return h("div.idn-row", h("b", "“" + it.example + "”"), h("span", it.answer));
-        }))));
     }
 
     idnReq.then(renderIdentityParts).catch(function (e) { clear(nameBox); clear(idnBox); fail(e); });
@@ -4995,7 +4958,12 @@
     }
     function drawList() {
       clear(listBox);
-      var rows = convs.filter(matches);
+      // Keep human handovers first, then newest activity within each group.
+      // Parse timestamps, never the relative labels rendered below.
+      function activity(c) { return Date.parse(c.updated_at || c.created_at) || 0; }
+      var rows = convs.filter(matches).sort(function (a, b) {
+        return activity(b) - activity(a) || String(a._id).localeCompare(String(b._id));
+      });
       var live = rows.filter(function (c) { return handovers[c._id]; });
       if (live.length) {
         listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
@@ -5008,7 +4976,7 @@
       }
       rows.forEach(function (c) {
         var handed = (c.paths || {}).fallback || 0;
-        listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
+        listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "data-conversation-id": c._id, "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
           h("span.ib-av", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 15)),
           h("div.grow",
             h("div.ib-row1", h("b", c.name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")), h("span.muted.small", ago(c.updated_at))),
@@ -5028,7 +4996,7 @@
       currentId = id;
       if (push && location.hash !== "#/conversations/" + id) history.replaceState(null, "", "#/conversations/" + id);
       shell.classList.add("show-detail");
-      listBox.querySelectorAll(".ib-item").forEach(function (b, i) { b.setAttribute("aria-current", String(convs.filter(matches)[i] && convs.filter(matches)[i]._id === id)); });
+      listBox.querySelectorAll(".ib-item").forEach(function (b) { b.setAttribute("aria-current", String(b.dataset.conversationId === id)); });
       var listed = convs.filter(function (x) { return x._id === id; })[0];
       drawnAt = listed ? listed.updated_at : null;
       var old = quiet ? detail.querySelector(".ib-tx") : null;     // a redraw with new messages: keep the reader's place
