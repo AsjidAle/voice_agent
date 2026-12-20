@@ -206,11 +206,10 @@ def industries_page():
     body = guides_view.render_industries_body(v["brand"], cards_items)
     return render_layout(
         "/industries",
-        f"Connect website visitors to your team | {v['brand']}",
-        f"How {v['brand']} understands and qualifies website visitors, then connects them to a receptionist or team, answers questions, captures enquiries and books appointments for roofers, plumbers, electricians, "
-        "HVAC companies, dental practices and salons.",
+        f"Website Chat and Calls by Industry | {v['brand']}",
+        f"See how {v['brand']} helps service businesses answer visitors, qualify enquiries and connect customers to staff by chat or phone.",
         "Industries",
-        "Connect website visitors to your trade team",
+        "Website chat and calls for local service businesses",
         None,
         body,
         [("Home", "/"), ("Industries", "/industries")],
@@ -362,7 +361,7 @@ def about_page():
     ]
     return render_layout(
         "/about",
-        f"About {v['brand']}: the AI website assistant for service businesses",
+        f"About {v['brand']} | AI Website Chat and Phone Answering",
         config.BRAND_DEFINITION,
         "About",
         f"About {v['brand']}",
@@ -408,7 +407,7 @@ def faq_page():
     return render_layout(
         "/faq",
         f"Frequently asked questions | {v['brand']}",
-        f"Answers to common questions about {v['brand']}'s AI receptionist: pricing, accuracy, call forwarding, emergencies, calendar bookings, setup and data privacy.",
+        f"How {v['brand']} handles website chat, browser calls, live transfers, bookings and missed calls. Find answers on plans, setup and privacy.",
         "FAQ",
         f"Frequently asked questions about {v['brand']}",
         None,
@@ -455,9 +454,8 @@ def blog_page():
     body = guides_view.render_blog_body(v["brand"], sections_data)
     return render_layout(
         "/blog",
-        f"Connect website visitors to your team | {v['brand']}",
-        "Guides for local businesses that want to understand website visitors, connect them to their receptionist or team, answer questions, "
-        "capture enquiries, book inspections and turn traffic into conversations.",
+        f"Website Leads, Live Chat and Call Answering Guides | {v['brand']}",
+        "Practical guides for service businesses on answering website visitors, qualifying leads, handling missed calls and booking appointments.",
         "Blog",
         "Guides for busy local businesses",
         None,
