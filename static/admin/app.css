@@ -1334,7 +1334,30 @@ dl.dgrid dd { margin: 2px 0 0; font-size: 14px; word-break: break-word; }
 }
 .ib-tools .search { min-width: 0; width: 100%; }
 .ib-tools .row { flex-wrap: nowrap; }
-.ib-tools .tb-select { width: 100%; min-width: 0; }
+.ib-sort-row { display: flex; align-items: center; gap: 10px; }
+.ib-sort-row label { flex: none; white-space: nowrap; }
+.ib-tools .tb-select { flex: 1; width: auto; min-width: 0; }
+.ib-tools .tb-select select {
+  width: 100%;
+  height: 38px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  color: var(--ink);
+  padding: 0 32px 0 12px;
+  font: inherit;
+}
+.ib-tools .tb-select select:hover { border-color: var(--glass-border-hover); }
+.ib-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-top: 1px solid var(--glass-border);
+  background: color-mix(in srgb, var(--panel) 40%, transparent);
+}
+.ib-pager .row { gap: 6px; }
 .ib-list { flex: 1; overflow-y: auto; overscroll-behavior: contain; }
 .ib-item {
   display: flex;
@@ -2833,7 +2856,7 @@ button.qa-chip.more:hover { background: var(--soft); }
 @media (max-width: 1240px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* Assistant controls: keep speed inside the summary and pointer focus off the track. */
-.vp-sum-speed { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; min-width: 0; }
+.vp-sum-speed { grid-column: 1 / -1; border-top: 0; padding-top: 10px; margin-top: 2px; min-width: 0; }
 .vp-sum-speed h3 { font-size: 14px; margin: 0 0 4px; }
 .vp-sum-speed p { margin: 0 0 14px; }
 .vp-sum-speed .vp-speed { max-width: none; gap: 18px; }
@@ -2841,3 +2864,46 @@ button.qa-chip.more:hover { background: var(--soft); }
 .vp input.vp-range, .vp input.vp-range:focus { outline: none; border-color: transparent; box-shadow: none; padding: 0; }
 .vp input.vp-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
 .vp input.vp-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+
+/* Keep Business Profile left section nav static while right content scrolls. */
+.pf-nav { position: sticky; top: 88px; align-self: start; }
+
+/* Remove inner divider lines inside Assistant Current voice summary. */
+.vp-sum, .vp-sum > *, .vp-sum-speed { border-top: 0 !important; border-bottom: 0 !important; }
+
+/* Plan & Billing spacing alignment. */
+.bill-hero { margin-bottom: 18px; }
+.bill-grid, .plans-grid { gap: 18px; margin-top: 16px; }
+.plans-head { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; margin: 22px 0 14px; }
+.plans-head h2 { margin: 0; }
+.plans-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; width: 100%; }
+.plans { gap: 18px 16px; padding-top: 4px; }
+.plan { padding: 22px; gap: 12px; }
+.plan-badge { position: static; align-self: flex-start; margin-bottom: 2px; max-width: 100%; }
+.plan.current .btn.block[disabled] {
+  opacity: 1;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  font-weight: 700;
+  cursor: default;
+}
+.plan-card, .bill-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; }
+
+/* Cancel subscription step 3 fact icon badges. */
+.flow-facts { display: flex; flex-direction: column; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.flow-facts li { display: flex; align-items: flex-start; gap: 12px; line-height: 1.45; }
+.flow-fact-ic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  flex: none;
+  margin-top: 1px;
+}
+.flow-fact-ic.ok { background: var(--ok-bg); color: var(--ok); }
+.flow-fact-ic.bad { background: var(--bad-bg); color: var(--bad); }
+.flow-fact-ic.info { background: var(--info-bg); color: var(--accent); }
+.flow-fact-ic.warn { background: var(--warn-bg); color: var(--warn); }

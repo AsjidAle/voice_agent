@@ -250,9 +250,8 @@ def render_reading(inner, brand: str) -> str:
 
     items = "".join(f'<li><a href="#{a}">{t}</a></li>' for a, t in toc)
     has_toc = len(toc) > 2
-    mobile = f'<details class="tocm"><summary>On this page</summary><ol>{items}</ol></details>' if has_toc else ""
-    toc_nav = f'<nav class="toc" aria-label="On this page"><h2>On this page</h2><ol>{items}</ol></nav>' if has_toc else ""
-    side = toc_nav + (
+    mobile = ""
+    side = (
         f'<div class="sidecta"><b>Never miss another inquiry</b><p>{e(brand)} answers your calls and website chats from '
         'your own prices, books the job and sends you every lead. Set it up and test it free.</p>'
         '<a class="btn primary" href="/signup">Get started</a></div>'
