@@ -115,8 +115,45 @@ def update_lead(tenant, lead_id, status, note, role, user_id):
     return out(_with_status(db.leads.find_one({"_id": lead_id})))
 
 
-def list_conversations(tenant):
-    items = list(db.conversations.find({"tenant_id": tenant["_id"]}).sort([("updated_at", -1), ("_id", 1)]).limit(300))
+def list_conversations(tenant, sort_by="all", q=""):
+    # Compute/filter/sort before the inbox limit: old waiting chats must not be
+    # excluded simply because 300 other conversations were recently updated.
+    match = {"tenant_id": tenant["_id"]}
+    if q.strip():
+        pattern = {"$regex": re.escape(q.strip()), "$options": "i"}
+        match["$or"] = [{"state.lead.name": pattern}, {"messages.text": pattern}]
+    def role_times(role):
+        return {"$map": {"input": {"$filter": {"input": {"$ifNull": ["$messages", []]},
+                 "as": "m", "cond": {"$eq": ["$$m.role", role]}}}, "as": "m", "in": "$$m.at"}}
+    stages = [
+        {"$match": match},
+        {"$lookup": {"from": "handovers", "let": {"cid": "$_id"}, "pipeline": [
+            {"$match": {"tenant_id": tenant["_id"], "status": {"$in": ["waiting", "active"]},
+                         "$expr": {"$eq": ["$conversation_id", "$$cid"]}}},
+            {"$sort": {"created_at": -1, "_id": 1}}, {"$limit": 1},
+            {"$project": {"status": 1, "created_at": 1}}], "as": "_handover"}},
+        {"$set": {"last_business_response_at": {"$max": role_times("human")},
+                   "_user_times": role_times("user"),
+                   "_handover": {"$arrayElemAt": ["$_handover", 0]},
+                   "activity_at": {"$ifNull": ["$updated_at", "$created_at"]}}},
+        {"$set": {"_unanswered_at": {"$min": {"$filter": {"input": "$_user_times", "as": "at",
+                    "cond": {"$gt": ["$$at", {"$ifNull": ["$last_business_response_at", datetime.min.replace(tzinfo=timezone.utc)]}]}}}}}},
+        {"$set": {"needs_response": {"$and": [
+            {"$in": ["$_handover.status", ["waiting", "active"]]},
+            {"$or": [{"$ne": ["$_unanswered_at", None]},
+                      {"$gt": ["$_handover.created_at", {"$ifNull": ["$last_business_response_at", datetime.min.replace(tzinfo=timezone.utc)]}]}]}]}}},
+        {"$set": {"waiting_since": {"$cond": ["$needs_response",
+            {"$max": ["$_handover.created_at", "$_unanswered_at"]}, None]}}},
+        {"$match": {"$or": [{"messages.role": "user"}, {"_handover.status": {"$in": ["waiting", "active"]}}]}}
+    ]
+    if sort_by in ("needs_response", "longest_waiting"):
+        stages.append({"$match": {"needs_response": True}})
+    if sort_by == "recently_responded":
+        stages.append({"$match": {"last_business_response_at": {"$ne": None}}})
+    order = {"waiting_since": 1} if sort_by == "longest_waiting" else (
+        {"last_business_response_at": -1} if sort_by == "recently_responded" else {"activity_at": 1 if sort_by == "oldest" else -1})
+    stages.extend([{"$sort": {**order, "_id": 1}}, {"$limit": 300}])
+    items = list(db.conversations.aggregate(stages, allowDiskUse=True))
     recorded = set(db.db.calls.distinct("conversation_id", {"tenant_id": tenant["_id"], "recordings.0": {"$exists": True},
                                                              "conversation_id": {"$in": [c["_id"] for c in items]}}))
     result = []
@@ -135,7 +172,10 @@ def list_conversations(tenant):
                        "name": ((c.get("state") or {}).get("lead") or {}).get("name"),
                        "privacy_request": (c.get("privacy_request") or {}).get("status") == "open",
                        "recorded": c["_id"] in recorded,
-                       "created_at": c.get("created_at"), "updated_at": c.get("updated_at")})
+                       "created_at": c.get("created_at"), "updated_at": c.get("updated_at"),
+                       "activity_at": c.get("activity_at"), "needs_response": c.get("needs_response", False),
+                       "waiting_since": c.get("waiting_since"),
+                       "last_business_response_at": c.get("last_business_response_at")})
     return {"conversations": out(result)}
 
 

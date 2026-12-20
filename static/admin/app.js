@@ -2581,7 +2581,7 @@
       return h("div.tx-row" + (user ? ".user" : ".agent") + (human ? ".human" : ""),
         h("div.tx-bubble", m.text),
         h("div.tx-meta", user ? (opts.who || "Customer") : human ? (m.name || "Your team") : "Assistant", m.at ? " · " + timeOnly(m.at) : "",
-          info ? h("span.path-pill." + info[1], info[0]) : null));
+          info && me && me.conversation_diagnostics ? h("span.path-pill." + info[1], info[0]) : null));
     }));
   }
   function timeOnly(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
@@ -4940,46 +4940,42 @@
 
   // ---------- Conversations ----------
   function viewConversations(args) {
-    var convs = [], query = "", filter = "", currentId = args[0] || null;
+    var convs = [], query = "", sortBy = "all", currentId = args[0] || null, requestSeq = 0, searchTimer = null, initialized = false;
     var listBox = h("div.ib-list", { role: "list" }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
-    var fSel = h("select", { "aria-label": "Show", "data-placeholder": "All conversations", "data-clearable": "", onchange: function () { filter = fSel.value; drawList(); } },
-      h("option", { value: "" }, "All conversations"), h("option", { value: "lead" }, "Became a lead"),
-      h("option", { value: "fallback" }, "Handed to the team"), h("option", { value: "llm" }, "Has AI-written replies"));
+    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", onchange: function () { sortBy = fSel.value; refresh(true); } },
+      [["all", "All conversations"], ["needs_response", "Needs response"], ["longest_waiting", "Longest waiting"],
+       ["recently_responded", "Recently responded"], ["newest", "Newest first"], ["oldest", "Oldest first"]].map(function (o) {
+        return h("option", { value: o[0] }, o[1]);
+      }));
+    function listUrl() { return "/api/admin/conversations?sort_by=" + sortBy + "&q=" + encodeURIComponent(query); }
     var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
-      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) { query = q; drawList(); }), h("div.tb-select", fSel)),
+      h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) {
+        query = q; requestSeq++; clearTimeout(searchTimer);
+        searchTimer = setTimeout(function () { refresh(true); }, 250);
+      }), h("div.tb-select", h("label.small.muted", { for: "conversation-sort" }, "Sort by"), fSel)),
         skFill(listBox, skInboxList(7))),
       currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
-    main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call, with how each reply was made."), shell));
+    main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call with your customers."), shell));
 
-    function matches(c) {
-      var hay = [c.preview, c.last && c.last.text, c.name].join(" ").toLowerCase();
-      return (!query || hay.indexOf(query) !== -1)
-        && (!filter || (filter === "lead" ? c.lead_id : (c.paths || {})[filter]));
-    }
     function drawList() {
+      var scroll = listBox.scrollTop;
       clear(listBox);
-      // Keep human handovers first, then newest activity within each group.
-      // Parse timestamps, never the relative labels rendered below.
-      function activity(c) { return Date.parse(c.updated_at || c.created_at) || 0; }
-      var rows = convs.filter(matches).sort(function (a, b) {
-        return activity(b) - activity(a) || String(a._id).localeCompare(String(b._id));
-      });
+      var rows = convs;
       var live = rows.filter(function (c) { return handovers[c._id]; });
       if (live.length) {
         listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
-        rows = live.concat(rows.filter(function (c) { return !handovers[c._id]; }));
       }
       if (!rows.length) {
-        listBox.appendChild(convs.length ? emptyState("search", "No matches", "Try another search or filter.")
+        listBox.appendChild((query || sortBy !== "all") ? emptyState("search", "No matches", "Try another search or filter.")
           : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
         return;
       }
       rows.forEach(function (c) {
-        var handed = (c.paths || {}).fallback || 0;
+        var handed = me && me.conversation_diagnostics ? (c.paths || {}).fallback || 0 : 0;
         listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "data-conversation-id": c._id, "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
           h("span.ib-av", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 15)),
           h("div.grow",
-            h("div.ib-row1", h("b", c.name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")), h("span.muted.small", ago(c.updated_at))),
+            h("div.ib-row1", h("b", c.name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")), h("span.muted.small", ago(c.activity_at || c.updated_at))),
             h("div.ib-prev", c.preview || "No messages"),
             h("div.ib-badges",
               h("span.muted.small", c.turns + " message" + (c.turns === 1 ? "" : "s")),
@@ -4990,6 +4986,7 @@
               c.privacy_request ? h("span.status-pill.bad", "Deletion requested") : null,
               handed && !handovers[c._id] ? h("span.status-pill.muted", handed + " handed over") : null))));
       });
+      listBox.scrollTop = scroll;
     }
     var drawnAt = null;   // updated_at of the open conversation as last drawn (refresh() redraws it when it changes)
     function openConv(id, push, quiet) {
@@ -5006,7 +5003,7 @@
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
         if (currentId !== id) return;                                // another one was opened meanwhile
         var msgs = c.messages || [], counts = {};
-        msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
+        if (me && me.conversation_diagnostics) msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
         var name = ((c.state || {}).lead || {}).name;
         clear(detail).appendChild(h("div.ib-head",
           h("button.icon-btn.ib-back", { type: "button", "aria-label": "Back to list", onclick: function () { shell.classList.remove("show-detail"); } }, icon("back", 18)),
@@ -5070,18 +5067,27 @@
     }
     /** New chats and calls, and new messages in the open one, without a reload: every 5 s while the page is in view.
      *  The open conversation is left alone while you're chatting in it yourself (takeover() keeps that one up to date). */
-    function refresh() {
-      if (document.hidden || !document.body.contains(shell)) return;
-      Promise.all([api("GET", "/api/admin/conversations"), loadHandovers()]).then(function (all) {
-        var top = listBox.scrollTop;
-        convs = all[0].conversations.filter(function (c) { return c.turns > 0 || handovers[c._id]; });
+    function refresh(force, initial) {
+      if ((!force && document.hidden) || !document.body.contains(shell)) return;
+      var seq = ++requestSeq;
+      Promise.all([api("GET", listUrl()), loadHandovers()]).then(function (all) {
+        if (seq !== requestSeq || !document.body.contains(shell)) return;
+        convs = all[0].conversations;
         drawList();
-        listBox.scrollTop = top;
         var cur = currentId && convs.filter(function (c) { return c._id === currentId; })[0];
-        if (cur && cur.updated_at !== drawnAt && !handovers[currentId]) openConv(currentId, false, true);
-      }).catch(function () { /* a blip: the next refresh tries again */ });
+        if (initial || !initialized) {
+          initialized = true;
+          if (currentId) openConv(currentId);
+          else if (convs[0] && window.innerWidth > 900) openConv(convs[0]._id);
+          else clear(detail).appendChild(emptyState("chat", "Pick a conversation", "Choose one on the left to read it."));
+        } else if (cur && cur.updated_at !== drawnAt && !handovers[currentId]) openConv(currentId, false, true);
+      }).catch(function (e) {
+        if (seq !== requestSeq || !document.body.contains(shell)) return;
+        if (initial) fail(e); else if (force) toast(e.message || "Couldn't refresh conversations");
+      });
     }
-    timers.push(setInterval(refresh, 5000));
+    timers.push(setInterval(function () { refresh(); }, 5000));
+    cleanups.push(function () { clearTimeout(searchTimer); requestSeq++; });
 
     /** Live handover: the owner takes over the chat, replies as themselves, then hands back or closes. */
     function takeover(ho, tx, name) {
@@ -5094,13 +5100,13 @@
         e.preventDefault();
         var text = input.value.trim(); if (!text) return;
         input.value = "";
-        api("POST", "/api/admin/handover/" + ho.id + "/message", { text: text }).then(pull).catch(fail);
+        api("POST", "/api/admin/handover/" + ho.id + "/message", { text: text }).then(function () { pull(); refresh(true); }).catch(fail);
       });
       function act(path, msg) {
         return api("POST", "/api/admin/handover/" + ho.id + "/" + path).then(function (it) {
           Object.assign(ho, it || {}); if (path !== "claim") { delete handovers[ho.conversation_id]; stop(); }
           else handovers[ho.conversation_id] = ho;
-          toast(msg); drawBar(); drawList();
+          toast(msg); drawBar(); refresh(true);
         }).catch(fail);
       }
       function drawBar() {
@@ -5139,14 +5145,7 @@
       detail.appendChild(composer);
       drawBar();
     }
-    Promise.all([api("GET", "/api/admin/conversations"), loadHandovers()]).then(function (all) {
-      var d = all[0];
-      convs = d.conversations.filter(function (c) { return c.turns > 0 || handovers[c._id]; });   // widget opened, customer said nothing
-      drawList();
-      if (currentId) openConv(currentId);
-      else if (convs[0] && window.innerWidth > 900) openConv(convs[0]._id);
-      else clear(detail).appendChild(emptyState("chat", "Pick a conversation", "Choose one on the left to read it."));
-    }).catch(fail);
+    refresh(true, true);
   }
 
   // ---------- Forwarding (shape: industry pack FORWARDING_DEFAULT) ----------

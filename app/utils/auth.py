@@ -133,3 +133,17 @@ def tenant_for_widget(request: Request, key: str):
         security.check_session(tenant, host, request.headers.get("x-va-session"), ip, path)
     request.state.page_host = host
     return tenant
+
+
+def conversation_diagnostics(request: Request):
+    """Only a verified platform operator, never a business role or legacy key."""
+    if getattr(request.state, "impersonated_by", None):
+        # tenant_for_admin has revalidated the operator of this scoped session.
+        return True
+    if not getattr(request.state, "user_id", None):
+        return False
+    try:
+        platform_admin(request, request.headers.get("authorization", ""))
+        return True
+    except HTTPException:
+        return False

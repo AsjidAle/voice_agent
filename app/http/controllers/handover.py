@@ -3,33 +3,34 @@ from fastapi import Depends, Request
 
 from app.http.requests.handover import TextIn, VisitorIn
 from app.services import handover
-from app.utils.auth import tenant_for_admin, tenant_for_widget
+from app.utils.auth import tenant_for_admin, tenant_for_widget, conversation_diagnostics
+from app.utils.conversation_views import conversation_view
 
 
 # ---------- owner ----------
 
-def list_handovers(status: str | None = None, tenant=Depends(tenant_for_admin)):
-    return handover.list_owner_handovers(tenant, status=status)
+def list_handovers(request: Request, status: str | None = None, tenant=Depends(tenant_for_admin)):
+    return conversation_view(handover.list_owner_handovers(tenant, status=status), conversation_diagnostics(request))
 
 
 def claim(ho_id: str, request: Request, tenant=Depends(tenant_for_admin)):
-    return handover.claim_handover(tenant, ho_id, request.state.user_id, request.state.role)
+    return conversation_view(handover.claim_handover(tenant, ho_id, request.state.user_id, request.state.role), conversation_diagnostics(request))
 
 
 def message(ho_id: str, body: TextIn, request: Request, tenant=Depends(tenant_for_admin)):
-    return handover.post_human_message(tenant, ho_id, request.state.user_id, request.state.role, body.text)
+    return conversation_view(handover.post_human_message(tenant, ho_id, request.state.user_id, request.state.role, body.text), conversation_diagnostics(request))
 
 
-def release(ho_id: str, tenant=Depends(tenant_for_admin)):
-    return handover.end_owner_handover(tenant, ho_id, "released")
+def release(ho_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    return conversation_view(handover.end_owner_handover(tenant, ho_id, "released"), conversation_diagnostics(request))
 
 
-def close(ho_id: str, tenant=Depends(tenant_for_admin)):
-    return handover.end_owner_handover(tenant, ho_id, "closed")
+def close(ho_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    return conversation_view(handover.end_owner_handover(tenant, ho_id, "closed"), conversation_diagnostics(request))
 
 
-def messages(ho_id: str, after: str | None = None, tenant=Depends(tenant_for_admin)):
-    return handover.owner_messages(tenant, ho_id, after=after)
+def messages(ho_id: str, request: Request, after: str | None = None, tenant=Depends(tenant_for_admin)):
+    return conversation_view(handover.owner_messages(tenant, ho_id, after=after), conversation_diagnostics(request))
 
 
 # ---------- widget ----------
