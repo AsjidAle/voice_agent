@@ -103,7 +103,7 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
         saving = full - py if (py and full > py) else 0
         was = f'<s aria-label="was {money_fn(full, plan["currency"])}">{money_fn(full, plan["currency"])}</s>' if saving else ""
         save = (
-            f'<p class="psave">You save {money_fn(saving, plan["currency"])}'
+            f'<p class="psave">save {money_fn(saving, plan["currency"])}'
             f'<span> · {money_fn(round(py / 12), plan["currency"])}/month</span></p>'
             if saving
             else ""
