@@ -206,11 +206,10 @@ def industries_page():
     body = guides_view.render_industries_body(v["brand"], cards_items)
     return render_layout(
         "/industries",
-        f"AI receptionist by industry | {v['brand']}",
-        f"How {v['brand']}'s AI receptionist and 24/7 answering service works for roofers, plumbers, electricians, "
-        "HVAC companies, dental practices and salons.",
+        f"Website Chat and Calls by Industry | {v['brand']}",
+        f"See how {v['brand']} helps service businesses answer visitors, qualify enquiries and connect customers to staff by chat or phone.",
         "Industries",
-        "An AI receptionist for your trade",
+        "Website chat and calls for local service businesses",
         None,
         body,
         [("Home", "/"), ("Industries", "/industries")],
@@ -362,7 +361,7 @@ def about_page():
     ]
     return render_layout(
         "/about",
-        f"About {v['brand']}: the AI receptionist for roofing companies",
+        f"About {v['brand']} | AI Website Chat and Phone Answering",
         config.BRAND_DEFINITION,
         "About",
         f"About {v['brand']}",
@@ -408,7 +407,7 @@ def faq_page():
     return render_layout(
         "/faq",
         f"Frequently asked questions | {v['brand']}",
-        f"Answers to common questions about {v['brand']}'s AI receptionist: pricing, accuracy, call forwarding, emergencies, calendar bookings, setup and data privacy.",
+        f"How {v['brand']} handles website chat, browser calls, live transfers, bookings and missed calls. Find answers on plans, setup and privacy.",
         "FAQ",
         f"Frequently asked questions about {v['brand']}",
         None,
@@ -455,9 +454,8 @@ def blog_page():
     body = guides_view.render_blog_body(v["brand"], sections_data)
     return render_layout(
         "/blog",
-        f"Roofing AI receptionist guides | {v['brand']}",
-        "AI receptionist and roofing answering service guides: missed calls, storm-season leads, inspections, pricing, "
-        "website chat and customer questions for roofing companies.",
+        f"Website Leads, Live Chat and Call Answering Guides | {v['brand']}",
+        "Practical guides for service businesses on answering website visitors, qualifying leads, handling missed calls and booking appointments.",
         "Blog",
         "Guides for busy local businesses",
         None,

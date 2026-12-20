@@ -138,7 +138,7 @@ def home_page_or_redirect(request: Request) -> tuple[str | None, str | None]:
     page = landing_view.render_home_html(
         brand=config.BRAND_NAME,
         app_url=config.PUBLIC_URL.rstrip("/"),
-        title=f"{config.BRAND_NAME} — 24/7 AI receptionist for roofing companies & local trades",
+        title=f"{config.BRAND_NAME} — AI Website Chat, Browser Calls & Live Handoff",
         desc=config.BRAND_DEFINITION,
         ld=_home_ld(),
         verify_token=config.SITE_VERIFY_TOKEN,

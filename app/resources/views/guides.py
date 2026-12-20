@@ -167,9 +167,9 @@ def render_faq_section(items, heading="Frequently asked questions"):
 def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
     if roofing:
         return (
-            f'<section class="ctab"><div><h2>An AI receptionist for roofers</h2><p>{e(brand)} answers your calls and '
-            'website chats 24/7, quotes your prices, books inspections and puts active leaks through to you. '
-            '<a href="/ai-receptionist-for-roofers">See how the AI receptionist and answering service for roofers works</a>.</p></div>'
+            f'<section class="ctab"><div><h2>Talk to homeowners while they’re comparing quotes</h2><p>{e(brand)} checks '
+            'the job and ZIP code, then helps homeowners reach your team or book an inspection. '
+            '<a href="/ai-receptionist-for-roofers">See how it works for roofers</a>.</p></div>'
             '<a class="btn primary" href="/signup">Get started</a></section>'
         )
 
@@ -180,8 +180,8 @@ def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
         else ""
     )
     return (
-        f'<section class="ctab"><div><h2>Never miss another inquiry</h2><p>Set {e(brand)} up and test it free. '
-        f'Go live when you\'re ready. Cancel any time.{intro}</p></div>'
+        f'<section class="ctab"><div><h2>Talk to visitors before they leave</h2><p>Try {e(brand)} with your own website. '
+        f'See how the AI answers a customer’s first question and helps them reach your team.{intro}</p></div>'
         '<a class="btn primary" href="/signup">Get started</a></section>'
     )
 
@@ -272,8 +272,8 @@ def render_reading(inner, brand: str) -> str:
 def render_industries_body(brand: str, cards_items: list) -> str:
     cards = render_cards(cards_items)
     return (
-        f'<article><p class="lead">{e(brand)} answers calls and website chats for local businesses. '
-        f'Pick your trade to see what it handles for you.</p>{cards}</article>{render_cta(brand)}'
+        f'<article><p class="lead">A homeowner may need an urgent repair. A salon client may just need a time slot. '
+        f'See how {e(brand)} handles those requests by chat or call and when your team can step in.</p>{cards}</article>{render_cta(brand)}'
     )
 
 
@@ -329,14 +329,16 @@ def render_about_inner(
         f'<li><a href="{e(u)}" rel="me">{e(u.split("//", 1)[-1])}</a></li>'
         for u in social_profiles
     )
-    operator_row = f""
+    operator_row = ""
     return f"""
 <p class="lead">{e(definition)}</p>
-<h2>What {b} is</h2>
-<p>{b} is software: a ready-made AI receptionist for small businesses that can't always get to the phone. A business pastes
-its website, {b} drafts its services, prices, service area and hours, and the owner approves every answer before it goes live.
-From then on it answers the business's phone calls and website chats around the clock, takes the details of every inquiry,
-books appointments into the business's calendar and puts urgent calls through to the owner.</p>
+<h2>Why we built {b}</h2>
+<p>When someone asks for a quote, the time between their question and your reply gives them a chance to call a competitor.
+With {b}, they can start a chat or a voice call while they’re still on your site. The AI asks about the job.
+Your team can join the chat or take the call when a customer needs a person.</p>
+<p>Give {b} your website address and it drafts answers from your pages. Review them, add anything missing and install the widget.
+You can also forward missed calls from your existing business number to the same assistant. When your team is busy,
+it can take a callback request or book an appointment on your connected calendar.</p>
 <h2>Built for roofing companies first</h2>
 <p>{b} started with roofers. A roofer on a roof can't answer the phone, storm nights bring more calls than any office can take,
 and a homeowner with water coming through the ceiling calls the next roofer if nobody picks up. So {b} knows roofing work:
@@ -348,7 +350,7 @@ roofer's own qualifying questions (roof age, stories, insurance claim) and treat
 <h2>Quick facts</h2>
 <table class="cmp"><tbody>
 <tr><th>Name</th><td>{b}</td></tr>
-<tr><th>What it is</th><td>AI receptionist and 24/7 answering service (software as a service)</td></tr>
+<tr><th>What it is</th><td>AI website chat and voice widget with live handoff and business phone answering</td></tr>
 <tr><th>Website</th><td><a href="{e(site_url)}/">{e(site_url.split("//", 1)[-1])}</a></td></tr>
 <tr><th>Built for</th><td>Roofing companies first; also plumbers, electricians, HVAC companies, dental practices and salons</td></tr>
 <tr><th>Answers</th><td>Phone calls, website chat and voice calls in the browser</td></tr>

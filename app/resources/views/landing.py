@@ -109,18 +109,14 @@ def _plan_card_html(plan, labels, extras, money_fn, hello_email):
             else ""
         )
         price_html = (
-            '<div class="plan-periods">'
-            f'<div class="pm"><div class="price"><span class="price-amount"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></span></div></div>'
-            f'<div class="py"><div class="price">{was}<span class="price-amount"><b>{money_fn(py, plan["currency"])}</b><span>/year</span></span></div>{save}</div>'
-            '</div>'
+            f'<div class="price pm"><b>{money_fn(pm, plan["currency"])}</b><span>/month</span></div>'
+            f'<div class="price py">{was}<b>{money_fn(py, plan["currency"])}</b><span>/year</span></div>{save}'
         )
         kind = "primary" if plan["highlighted"] else "ghost"
         cta_html = (
-            '<div class="plan-actions plan-periods">'
-            f'<div class="pm"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote">Billed monthly. Cancel anytime.</p></div>'
-            f'<div class="py"><a class="btn {kind}" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
-            '<p class="pnote">Billed yearly. Cancel anytime.</p></div></div>'
+            f'<a class="btn {kind} plink pm" href="/signup?plan={e(plan["id"])}&amp;interval=month">Get {e(plan["name"])} {icon_svg("arrow", 16)}</a>'
+            f'<a class="btn {kind} plink py" href="/signup?plan={e(plan["id"])}&amp;interval=year">Get {e(plan["name"])} yearly {icon_svg("arrow", 16)}</a>'
+            '<p class="pnote"><span class="pm">Billed monthly.</span><span class="py">Billed yearly.</span> Cancel anytime.</p>'
         )
 
     hl_cls = " hl" if plan["highlighted"] else ""
@@ -142,14 +138,12 @@ def _pricing_section(plans, labels, extras_fn, money_fn, hello_email):
     return f"""
 <section id="pricing" class="sec" aria-labelledby="pricing-h">
   <div class="wrap">
+    <input type="radio" name="bill" id="bill-m" checked aria-label="Monthly billing"><input type="radio" name="bill" id="bill-y" aria-label="Yearly billing">
     <div class="pricing">
       <div class="shead">
         <div><p class="kicker">Pricing</p><h2 id="pricing-h">Pick a plan.</h2></div>
         <div><p class="sub">No setup fee. Change plan or cancel whenever you like.</p>
-          <div class="toggle" role="group" aria-label="Billing period">
-            <label for="bill-m"><input type="radio" name="bill" id="bill-m" checked>Monthly</label>
-            <label for="bill-y"><input type="radio" name="bill" id="bill-y">Yearly <em>2 months free</em></label>
-          </div></div>
+          <div class="toggle" role="group" aria-label="Billing period"><label for="bill-m">Monthly</label><label for="bill-y">Yearly <em>2 months free</em></label></div></div>
       </div>
       <div class="plans">{cards}</div>
     </div>
@@ -243,9 +237,9 @@ def _cases_html(cases, initial, sample_name):
 def _hero_section(brand, talk, initial, sample):
     return f"""<section class="hero2"><div class="h-photo" aria-hidden="true"></div><div class="wrap">
   <div>
-    <p class="kicker">24/7 AI receptionist · Built for roofing companies &amp; local trades</p>
-    <h1>Your <span>AI receptionist</span> that answers every call and books the job.</h1>
-    <p class="lede">{e(brand)} is an AI phone &amp; website receptionist that picks up while you're on a roof or with a customer, so you never lose a lead. It quotes strictly from your prices, books into Google Calendar and puts emergencies right through to you.</p>
+    <p class="kicker">AI chat &amp; calls for service businesses</p>
+    <h1>Talk to visitors <span>before they leave.</span></h1>
+    <p class="lede">Visitors can chat or call right from your website. {e(brand)}’s AI answers first, finds out what they need and can bring your receptionist or sales team into the conversation. Busy? It can book a visit or take a callback request.</p>
     <div class="ctas"><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 18)}</a>{talk}</div>
     <ul class="ticks"><li>{icon_svg('check', 17)}Free setup &amp; testing</li><li>{icon_svg('check', 17)}Live in about 10 minutes</li>
       <li>{icon_svg('check', 17)}Cancel any time</li></ul>
@@ -255,18 +249,18 @@ def _hero_section(brand, talk, initial, sample):
       <div class="hbadge" aria-hidden="true"><span>{icon_svg('clock', 18)}</span><div><b>24/7</b><small>Answering</small></div></div>
       <div class="gw-h"><span class="av">{initial}</span><div><b>{sample}</b><small>Online ●</small></div><span class="more">{icon_svg('more', 18)}</span></div>
       <div class="gw-b">
-        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">Hi, you're through to {sample}. What can I help with?</div></div>
-        <div class="gw-u">Do you do free quotes?</div>
-        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">We do. Someone comes out, checks the roof and sends you a written quote within two days. Shall I book that in?
-          <a class="bk" href="#top" data-open-demo>Book a visit</a></div></div>
+        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">Hi, I’m {sample}’s AI assistant. How can I help?</div></div>
+        <div class="gw-u">I need a new roof in 80211. Can I talk to someone?</div>
+        <div class="gw-r"><span class="ba">{initial}</span><div class="gw-m">Yes, we cover 80211. I’ll ask Sam to join us.</div></div>
+        <div class="gw-r"><span class="ba">S</span><div class="gw-m">Hi, Sam here. When would you like us to come out?</div></div>
       </div>
       <div class="gw-f">{icon_svg('spark', 16)}<span class="inp">Type a message…</span><span class="snd">{icon_svg('send', 14)}</span></div>
     </div>
     <div class="hside">
-      <div class="hchip"><span>{icon_svg('chat', 16)}</span>Quotes from your price list</div>
-      <div class="hchip"><span>{icon_svg('lead', 16)}</span>Takes name, number and ZIP code</div>
-      <div class="hchip"><span>{icon_svg('alert', 16)}</span>Puts emergencies through to you</div>
-      <p class="hnote" aria-hidden="true"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M36 26C26 24 14 18 4 6M4 6l1 9M4 6l9 2"/></svg>Your new<br>receptionist</p>
+      <div class="hchip"><span>{icon_svg('chat', 16)}</span>Chat with your team</div>
+      <div class="hchip"><span>{icon_svg('phone', 16)}</span>Call from the website</div>
+      <div class="hchip"><span>{icon_svg('lead', 16)}</span>Book a visit</div>
+      <p class="hnote" aria-hidden="true"><svg width="38" height="30" viewBox="0 0 38 30" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M36 26C26 24 14 18 4 6M4 6l1 9M4 6l9 2"/></svg>Your website<br>widget</p>
     </div>
   </div>
 </div></section>"""
@@ -282,14 +276,14 @@ def _features_and_how_sections(brand, sample, sample_site, sample_key, works_wit
 <section id="features" class="sec" aria-labelledby="features-h"><div class="wrap">
   <div class="shead">
     <p class="kicker">What {e(brand)} does</p>
-    <h2 id="features-h">{e(brand)}: an AI receptionist that knows your roofing price list.</h2>
-    <p class="sub">Point it at your website, check what it says, and it starts taking inquiries for you. You stay in charge of every answer.</p>
+    <h2 id="features-h">From “Do you cover my area?” to “See you Tuesday.”</h2>
+    <p class="sub">A visitor comparing quotes may only need one answer to choose you. {e(brand)} answers from the details you approve and asks the questions you’d ask before taking a job.</p>
   </div>
   <div class="fx">
     <div class="fx-side left">
       <div class="note"><b>Answers the usual questions</b><p>Prices, areas, guarantees and opening hours, straight from details you've signed off.</p></div>
       <div class="note"><b>Books inspections</b><p>Offers the real free slots in your calendar and books the one they pick.</p></div>
-      <div class="note"><b>Sticks to what you've approved</b><p>If it isn't in your answers, it says so and takes a message instead.</p></div>
+      <div class="note"><b>Brings in a person</b><p>When someone asks for help, your team can join the same chat and read what’s already been said.</p></div>
     </div>
     <div class="fx-chat" aria-hidden="true">
       <div class="fc-h"><span class="av">{sample[:1]}</span><div><b>{sample}</b><small>Replies right away</small></div></div>
@@ -317,7 +311,7 @@ def _features_and_how_sections(brand, sample, sample_site, sample_key, works_wit
   <div>
     <p class="kicker">How it works</p>
     <h2 id="how-h">Up and running in three steps.</h2>
-    <p class="sub">Nothing to write and nothing to train. Most of the work is checking it's got your details right.</p>
+    <p class="sub">Start with the information already on your website. You can add missing answers and update them whenever your business changes.</p>
     <ol class="steps2"><span class="fill" aria-hidden="true"></span>
       <li class="on" data-step="0"><span class="n">1</span><div><h3>Paste your website</h3><p>We read your pages and pull out your services, areas, hours, guarantees and prices.</p><small>A couple of minutes</small></div></li>
       <li data-step="1"><span class="n">2</span><div><h3>Check what it will say</h3><p>Go through its answers, fill any gaps and decide what it asks every customer.</p><small>As long as you like</small></div></li>
@@ -439,32 +433,35 @@ def _voice_and_tools_sections(brand, sample):
     )
     return f"""<section id="voice" class="sec" aria-labelledby="voice-h"><div class="wrap split">
   <div><p class="kicker">Voice &amp; phone</p>
-    <h2 id="voice-h">Customers can call it, not just type.</h2>
-    <p class="sub">Plenty of people would rather talk. Your AI phone receptionist answers calls from your website or your own number, and callers can cut in just like they would with a person.</p>
+    <h2 id="voice-h">From website call to sales-team handoff.</h2>
+    <p class="sub">A visitor taps the call button in your widget. {e(brand)} answers first, qualifies the opportunity and transfers the conversation to your receptionist or sales team when a person is needed.</p>
     <ul class="ticklist">
-      <li><span>{icon_svg('mic', 18)}</span><div><b>A call button on your website</b><small>One tap and they're talking to it. No app, no download.</small></div></li>
-      <li><span>{icon_svg('phone', 18)}</span><div><b>Your own phone number</b><small>Connect a number and it picks up day and night, passing calls on by your rules.</small></div></li>
-      <li><span>{icon_svg('users', 18)}</span><div><b>Your voice, if you like</b><small>Pick from a few voices.</small></div></li>
+      <li><span>{icon_svg('mic', 18)}</span><div><b>Call from the widget</b><small>Visitors can speak to your AI assistant without dialing a number or downloading an app.</small></div></li>
+      <li><span>{icon_svg('phone', 18)}</span><div><b>Keep your business number</b><small>Forward missed or after-hours calls to {e(brand)} so customers who dial your usual number get help too.</small></div></li>
+      <li><span>{icon_svg('users', 18)}</span><div><b>Transfer qualified callers</b><small>When the lead is ready for a person, ring your receptionist or sales team. If nobody answers, take a callback request or book a slot.</small></div></li>
     </ul>
-    <a class="btn ghost" href="#top" data-open-demo>{icon_svg('phone', 17)}Try calling it</a></div>
+    <a class="btn ghost" href="#top" data-open-demo>{icon_svg('phone', 17)}Try the widget</a></div>
   <div class="callcard" aria-hidden="true">
     <div class="cc-top"><span>{icon_svg('phone', 13)} Call from your website</span><span>11:42 pm</span></div>
-    <div class="ring">{icon_svg('phone', 34)}</div><b>{sample}</b><span class="st">● On call · 01:12</span>
+    <div class="ring">{icon_svg('phone', 34)}</div><b>{sample}</b><span class="st">● AI call in progress · 01:12</span>
     <div class="wave">{wave}</div>
     <div class="lines">
       <div class="me">Hi, one of my gutters is hanging off after the wind.</div>
-      <div>Sorry to hear that. Please don't go up a ladder to check it. Can I take your name?</div>
+      <div>Sorry to hear that. I can help. Is this for a repair or a replacement?</div>
       <div class="me">It's Dave Turner.</div>
-      <div>Thanks Dave. What's the ZIP code of the property?</div>
+      <div>Got it. What is the ZIP code, and would you like a quote this week?</div>
       <div class="me">80211.</div>
-      <span class="listen"><i></i><i></i><i></i> Listening…</span>
+      <div class="me">Yes, this week.</div>
+      <div class="handoff"><span class="handoff-dot"></span><b>Qualified lead</b><small>Connecting Dave to the sales team…</small></div>
+      <span class="listen"><i></i><i></i><i></i> Sales team ringing…</span>
     </div>
     <div class="cc-lead">
-      <div class="cc-lh"><b>Taking details</b><span>3 of 4</span></div>
+      <div class="cc-lh"><b>AI qualification</b><span>Ready to transfer</span></div>
       <div class="cc-row"><span>Name</span><b>Dave Turner</b><em>✓</em></div>
       <div class="cc-row"><span>Job</span><b>Gutter hanging off</b><em>✓</em></div>
       <div class="cc-row"><span>ZIP code</span><b>80211</b><em>✓</em></div>
-      <div class="cc-row wait"><span>Phone</span><b>Asking next…</b><em>○</em></div>
+      <div class="cc-row"><span>Intent</span><b>Quote this week</b><em>✓</em></div>
+      <div class="cc-row wait"><span>Handoff</span><b>Sales team ringing</b><em>↗</em></div>
     </div>
     <div class="callbtns"><span>{icon_svg('mic', 18)}</span><span>{icon_svg('window', 18)}</span><span>{icon_svg('chat', 18)}</span><span class="end">{icon_svg('phone', 18)}</span></div>
   </div>
@@ -577,7 +574,7 @@ def _faq_and_footer_sections(
 
     return f"""<section id="faq" class="sec" aria-labelledby="faq-h"><div class="wrap faq-grid">
   <div class="faq-side"><p class="kicker">FAQ</p>
-    <h2 id="faq-h">{e(brand)} AI receptionist: questions we get asked.</h2>
+    <h2 id="faq-h">Questions about chat, calls and bookings</h2>
     <p class="sub">The short answers about {e(brand)}. <a href="/faq">See all FAQs</a>, or ask it yourself.</p>
     <div class="faq-ask">
       <span class="fa-ic">{icon_svg('chat', 18)}</span>
@@ -591,9 +588,9 @@ def _faq_and_footer_sections(
 
 <section id="final" aria-labelledby="final-h"><div class="wrap"><div class="final2">
   <div class="rings" aria-hidden="true"><i></i><i></i><i></i></div>
-  <p class="f-eyebrow">Tonight, a customer will call after you've closed.</p>
-  <h2 id="final-h">Be the one who answers.</h2>
-  <p class="f-sub">Set {e(brand)} up and test it free. Put it live when you're ready, and if it isn't earning its keep, cancel.</p>
+  <p class="f-eyebrow">What would a customer ask you first?</p>
+  <h2 id="final-h">Try it with your own website.</h2>
+  <p class="f-sub">Give {e(brand)} your website address, review the answers and test a conversation for free before you go live.</p>
   <div class="f-ctas"><a class="btn primary" href="/signup">Get started {icon_svg('arrow', 18)}</a>
     <a class="btn ghost" href="#" data-open-demo>{icon_svg('chat', 17)} Try the assistant</a></div>
   <p class="f-fine"><span>Free setup &amp; testing</span><span>No setup fee</span><span>Cancel any time</span></p>
@@ -646,7 +643,7 @@ def render_home_html(
 ) -> str:
     if site_key:
         widget_tag = widget_tag_html(widget_base, widget_version, site_key)
-        talk = f'<a class="btn ghost" href="mailto:{e(hello_email)}" data-open-demo>Talk to us</a>'
+        talk = f'<a class="btn ghost" href="mailto:{e(hello_email)}" data-open-demo>Try the widget</a>'
     elif demo_key:
         widget_tag = widget_tag_html(widget_base, widget_version, demo_key, ping=False)
         talk = f'<a class="btn ghost" href="#top" data-open-demo>{icon_svg("play", 19)}Try the demo</a>'

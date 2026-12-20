@@ -1,6 +1,9 @@
 """What our own receptionist says about the product: the assistant on our own website (config.SITE_AGENT_KEY, a
 business on the platform like any other).
 
+    "{brand} lets visitors chat or call right from your website. Your AI receptionist answers from information "
+    "you approve and asks what they need. Depending on your plan, your team can join the chat or take the call. "
+    "If you’re busy, the assistant can book a visit or take a message. Would you like to hear how to set it up or what it costs?",
 Its visitors are business owners deciding whether to sign up, from anywhere in the world, and they ask about the
 product ("does it work for a dental clinic?", "is it available in Kenya?", "can I pay in euros?", "does it speak
 Spanish?", "does it work on WhatsApp?"). A business's own website rarely answers those in so many words, and ours is
@@ -57,9 +60,10 @@ ENTRIES = [
     ("how_it_works",
      ["How does it work?", "How does {brand} work?", "How does the assistant work?", "Tell me more about it",
       "Can you explain how it works?"],
-     "You paste your website and {brand} writes your business profile and starter answers for you to check. Then it "
-     "answers your website chat, and your phone on the Business plan, around the clock: it answers questions from what "
-     "you've approved, takes enquiries and bookings, and sends each one to you by email and in your dashboard."),
+     "Give {brand} your website address, review the answers it drafts and add the widget to your site. The AI answers "
+     "visitors’ questions and asks what they need. On Pro and Business, you can join the chat. On Business, visitors "
+     "can also call from the page, and you can forward calls from your existing number. Depending on your setup, "
+     "the AI can put callers through to you, book an appointment or take a message."),
     ("who_for",
      ["Which businesses is {brand} for?", "Does it work for my type of business?", "Is it suitable for my business?",
       "What kind of businesses use {brand}?", "Can my business use this?", "Is {brand} only for roofers?", "Who is {brand} for?",
@@ -756,6 +760,13 @@ _HOW_IT_WORKS = re.compile(
     rf"\bwhat (is|'?s) (it|that) (you|u) (do|sell|offer)\b|"
     rf"^\W*(tell me more|more info\w*|more details?|details? (please|pls|plz))\W*$|\bwhat (is|'?s) (reyoz|this (thing|service|product))\b\W*$|"
     rf"^\W*(pls |plz |please |kindly |can you |could you )?(send|share|give) (me )?(the |more |some )?(details?|info\w*)\W*(please|pls|plz)?\W*$", re.I)
+_TIME_CONFIRM = re.compile(
+    r"^\W*(?:\d{1,2}(?:[:.]\d{2})?\s*(?:[ap]\.?m\.?|o'?clock)|"
+    r"(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day)?|today|tomorrow|tonight|"
+    r"this (?:morning|afternoon|evening)|next week|that|this)(?:\s+(?:slot|time|day|date))?"
+    r"\s+works?\s+(?:best\s+)?for\s+(?:me|us)\W*$",
+    re.I,
+)
 _WHO_FOR = re.compile(
     rf"\b(work|works|working|suitable|suited|good|right|useful|fit|fits|built|designed|made|meant|ok|okay|ideal|helpful|relevant|"
     rf"applicable|appropriate)\b.{{0,12}}\b(for|with)\b.{{0,8}}\b(a|an|my|our|me|us|small|local|any|other|every|all|businesses|compan\w+|"
@@ -941,7 +952,7 @@ _TOPICS = [
     ("which_parts", lambda t: _WHICH_PARTS.search(t)),
     ("why_use", lambda t: _WHY_USE.search(t)),
     ("who_for", lambda t: _SIZE.search(t)),
-    ("who_for", lambda t: _WHO_FOR.search(t) and not _PRICE_ASKED.search(t)),
+    ("who_for", lambda t: _WHO_FOR.search(t) and not _PRICE_ASKED.search(t) and not _TIME_CONFIRM.match(t)),
     ("who_for", lambda t: _SELF_BIZ.search(t) and not _SELLER.search(t) and len(t.split()) <= 14),
 ]
 

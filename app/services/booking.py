@@ -87,8 +87,15 @@ def _hours(tenant, fields):
     s = settings(tenant)
     if s["weekly"] is not None:
         return weekly_minutes(s["weekly"])
-    return parse_hours(s["hours"]) or parse_hours((fields or {}).get("office_hours")) or \
-        {d: [(8 * 60, 17 * 60)] for d in range(5)}
+    explicit = parse_hours(s["hours"])
+    if explicit:
+        return explicit
+    office = parse_hours((fields or {}).get("office_hours"))
+    # An AI assistant often lists "24/7" office hours for answering calls/chats; don't offer
+    # midnight/2am/4am booking slots unless the business explicitly sets 24/7 calendar hours.
+    if office and not all(office.get(d) == [(0, 24 * 60)] for d in range(7)):
+        return office
+    return {d: [(8 * 60, 17 * 60)] for d in range(5)}
 
 
 def hm(text):

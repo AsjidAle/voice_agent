@@ -36,7 +36,7 @@ BARGE_THRESHOLD = _env("CALL_BARGE_THRESHOLD", 0.7)
 START_MS = _env("CALL_START_MS", 200)
 END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
 PHONE_END_SILENCE_MS = _env("CALL_PHONE_END_SILENCE_MS", 1200)
-MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 300)
+MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 200)
 BARGE_MS = _env("CALL_BARGE_MS", 250)
 
 ECHO_X = _env("CALL_ECHO_X", 1.3)
@@ -946,8 +946,10 @@ class Call:
             return await run_in_threadpool(respond, self.tenant, self.conv, transcript, self.channel)
         except Exception:
             traceback.print_exc()
-            text, _ = self.fixed("fallback")
-            return voice_turn._reply(text)
+            return voice_turn._reply(
+                "Sorry, I ran into a problem just then. Could you say that again?",
+                path="error",
+            )
 
     async def filler_after(self, turn):
         await asyncio.sleep(FILLER_AFTER_S)
@@ -1023,6 +1025,9 @@ class Call:
         if not transcript:
             return True
         if not _LISTENING.match(transcript):
+            return False
+        st = self.conv.get("state") or {}
+        if (st.get("offer") or st.get("pending")) and _ANSWER.match(transcript):
             return False
         first_part = self.interrupted[0][0] if (self.interrupted and self.interrupted[0]) else ""
         asked = first_part.rstrip().endswith("?")

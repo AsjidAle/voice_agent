@@ -41,8 +41,8 @@ FAQ = [
     ),
     (
         "Can customers talk to a real person?",
-        "Yes, whenever they ask. You see it right away in your dashboard and can take over the chat yourself. With a phone number "
-        "connected, calls are put through to your phone using your own forwarding rules; otherwise it takes a message and you call them back.",
+        "Yes. On Pro and Business, your team can join a website chat. Business also lets visitors call from their browser. "
+        "With transfers enabled, the AI can ring your team according to your forwarding rules. If nobody answers, it can take a message.",
     ),
     (
         "What happens with emergencies at night?",

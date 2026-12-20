@@ -36,9 +36,8 @@ LEGAL_ENTITY = "Reyoz"                          # registered company name
 SOCIAL_PROFILES: list[str] = ["https://www.linkedin.com/company/reyoz", "https://www.linkedin.com/showcase/reyoz-official"]
 # One sentence that says what the brand is, the same everywhere (home page, /about, structured data, /llms.txt), so search
 # engines and AI answers read "Reyoz" as this product.
-BRAND_DEFINITION = ("Reyoz (reyoz.com) is an AI receptionist and 24/7 answering service for roofing companies and other "
-                    "home service businesses: it answers phone calls and website chats, quotes approved prices, books "
-                    "inspections and appointments, and puts emergencies through to the owner.")
+BRAND_DEFINITION = ("Reyoz lets visitors chat or call from your website. AI answers first, qualifies leads and can "
+                    "connect them to your team, book a visit or take a message.")
 LEGAL_ADDRESS = ""                              # registered office address
 LEGAL_JURISDICTION = "England and Wales"
 LEGAL_OPERATOR = "Asjid Ali, sole proprietor, Pakistan"   # who runs the brand; shown in the footer and legal pages
