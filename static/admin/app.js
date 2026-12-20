@@ -1447,9 +1447,9 @@
         k.answer_rate.replies ? k.answer_rate.replies + " replies" : "No replies yet", true],
       ["Emergencies", k.emergencies, "alert", "#/leads"]
     ];
-    box.appendChild(h("div.kpis", tiles.map(function (t) {
+    box.appendChild(h("div.kpis.ov-kpis", tiles.map(function (t) {
       var val = t[1].value == null ? "–" : t[5] ? t[1].value + "%" : String(t[1].value);
-      return h("a.kpi", { href: t[3] },
+      return h("a.kpi", { href: t[3], style: t[0] === "Bookings" || t[0] === "Conversations" ? "display:none" : "" },
         h("div.kpi-top", h("span.muted.small", t[0]), h("span.kpi-ic", icon(t[2], 16))),
         h("div.kpi-val", val),
         h("div.kpi-foot", t[5] ? null : fmtDelta(t[1]), h("span.muted.small", t[4] || (t[5] ? "" : prevLabel))));
@@ -1520,8 +1520,9 @@
         tabs.appendChild(h("button", { type: "button", "aria-pressed": String(x === g), onclick: function () { if (x !== groupOf(cur)) choose(x[1][0][0]); } }, x[0]));
       });
       g[1].forEach(function (c) {
-        chips.appendChild(h("button", { type: "button", "aria-pressed": String(c[0] === cur), onclick: function () { choose(c[0]); } }, c[1]));
+        chips.appendChild(h("button", { type: "button", style: c[0] === "conversations" ? "display:none" : "", "aria-pressed": String(c[0] === cur), onclick: function () { choose(c[0]); } }, c[1]));
       });
+      chips.style.display = g[1] === CHARTS ? "none" : "";
       styleSeg.hidden = g[1] !== CHARTS;
       styleSeg.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.v === style)); });
     }
@@ -4061,10 +4062,9 @@
     var voiceBox = h("div.vp");
     var idnBox = h("div.asst-idn-sec");
     skFill(voiceBox, skVoice());
-    skFill(idnBox, skIdentity());
     root.appendChild(nameBox);
     root.appendChild(voiceBox);
-    root.appendChild(idnBox);
+    // Mount only when there are editable details; avoid an empty stack item.
     main.appendChild(root);
 
     var clone = api("GET", "/api/admin/voice/clone").catch(function (e) {
@@ -4077,6 +4077,7 @@
     function renderIdentityParts(d) {
       clear(nameBox);
       clear(idnBox);
+      idnBox.remove();
       var yours = d.yours || [];
       nameBox.appendChild(h("section.card.stack",
         h("h2", { style: "margin-top:0" }, "Name"),
@@ -4085,6 +4086,7 @@
 
       var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {
+        root.appendChild(idnBox);
         var vals = {};
         var saveOther = h("button.btn.primary", { type: "button", disabled: true }, "Save changes");
         var note = h("span.small.muted", "No changes");
@@ -4116,13 +4118,6 @@
           }));
         });
       }
-
-      idnBox.appendChild(h("section.card.stack",
-        h("h2", { style: "margin-top:0" }, "Identity"),
-        h("p.small.muted", "How your assistant talks about itself. These are set for every business so assistants are always honest about being an AI."),
-        h("div.idn-fixed", (d.platform || []).map(function (it) {
-          return h("div.idn-row", h("b", "“" + it.example + "”"), h("span", it.answer));
-        }))));
     }
 
     idnReq.then(renderIdentityParts).catch(function (e) { clear(nameBox); clear(idnBox); fail(e); });
@@ -4963,7 +4958,12 @@
     }
     function drawList() {
       clear(listBox);
-      var rows = convs.filter(matches);
+      // Keep human handovers first, then newest activity within each group.
+      // Parse timestamps, never the relative labels rendered below.
+      function activity(c) { return Date.parse(c.updated_at || c.created_at) || 0; }
+      var rows = convs.filter(matches).sort(function (a, b) {
+        return activity(b) - activity(a) || String(a._id).localeCompare(String(b._id));
+      });
       var live = rows.filter(function (c) { return handovers[c._id]; });
       if (live.length) {
         listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
@@ -4976,7 +4976,7 @@
       }
       rows.forEach(function (c) {
         var handed = (c.paths || {}).fallback || 0;
-        listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
+        listBox.appendChild(h("button.ib-item", { type: "button", role: "listitem", "data-conversation-id": c._id, "aria-current": String(c._id === currentId), onclick: function () { openConv(c._id, true); } },
           h("span.ib-av", icon((CHANNEL[c.channel] || CHANNEL.chat)[1], 15)),
           h("div.grow",
             h("div.ib-row1", h("b", c.name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")), h("span.muted.small", ago(c.updated_at))),
@@ -4996,7 +4996,7 @@
       currentId = id;
       if (push && location.hash !== "#/conversations/" + id) history.replaceState(null, "", "#/conversations/" + id);
       shell.classList.add("show-detail");
-      listBox.querySelectorAll(".ib-item").forEach(function (b, i) { b.setAttribute("aria-current", String(convs.filter(matches)[i] && convs.filter(matches)[i]._id === id)); });
+      listBox.querySelectorAll(".ib-item").forEach(function (b) { b.setAttribute("aria-current", String(b.dataset.conversationId === id)); });
       var listed = convs.filter(function (x) { return x._id === id; })[0];
       drawnAt = listed ? listed.updated_at : null;
       var old = quiet ? detail.querySelector(".ib-tx") : null;     // a redraw with new messages: keep the reader's place
