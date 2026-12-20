@@ -4079,10 +4079,29 @@
       clear(idnBox);
       idnBox.remove();
       var yours = d.yours || [];
-      nameBox.appendChild(h("section.card.stack",
-        h("h2", { style: "margin-top:0" }, "Name"),
-        h("div", d.assistant_name || "The virtual assistant"),
-        h("p.small.muted", "A platform admin can change this name.")));
+      var nameCard = h("section.card.stack", h("h2", { style: "margin-top:0" }, "Name"));
+      if (d.can_edit_assistant_name) {
+        var nameId = uid(), nameInput = h("input", { id: nameId, type: "text", maxlength: 40,
+          value: d.assistant_name || "", placeholder: "The virtual assistant", autocomplete: "off" });
+        var nameSave = h("button.btn.primary", { type: "submit", disabled: true }, "Save name");
+        nameInput.addEventListener("input", function () { nameSave.disabled = nameInput.value === (d.assistant_name || ""); });
+        var nameForm = h("form.stack", h("div.field", h("label", { for: nameId }, "Assistant name"), nameInput),
+          h("div.row.end", nameSave));
+        nameForm.addEventListener("submit", function (e) {
+          e.preventDefault();
+          busy(nameSave, api("PUT", "/api/admin/identity", { values: { assistant_name: nameInput.value } }).then(function (nd) {
+            if (!main.contains(root)) return;
+            renderIdentityParts(nd);
+            voiceBox.dispatchEvent(new Event("assistant-name-changed"));
+            refreshMe().catch(function () {});
+            toast("Assistant name saved");
+          }));
+        });
+        nameCard.appendChild(nameForm);
+      } else {
+        nameCard.appendChild(h("div", d.assistant_name || "The virtual assistant"));
+      }
+      nameBox.appendChild(nameCard);
 
       var otherYours = yours.filter(function (it) { return it.key !== "languages"; });
       if (otherYours.length) {
@@ -4151,15 +4170,18 @@
     cleanups.push(player.stop);
 
     // ----- samples -----
-    var previews = {}, lastLine = null;
+    var previews = {}, lastLine = null, previewGeneration = 0;
     function previewUrl(body) {
-      var k = JSON.stringify(body);
+      var k = JSON.stringify(body) + (isCloneVoice(body.voice) ? ":" + (clone.id || "") : "");
       if (previews[k]) { lastLine = previews[k].text; return previews[k].url; }
-      return api("POST", "/api/admin/voice/preview", body).then(function (r) { previews[k] = r; lastLine = r.text; return r.url; });
+      var generation = previewGeneration;
+      return api("POST", "/api/admin/voice/preview", body).then(function (r) {
+        if (generation === previewGeneration) { previews[k] = r; lastLine = r.text; }
+        return r.url;
+      });
     }
     function cloneUrl() {
-      var k = "clone:" + (clone.id || "");
-      return api("POST", "/api/admin/voice/clone/preview").then(function (r) { previews[k] = r; return r.url; });
+      return previewUrl({ voice: "clone", speed: pick.speed, tone: pick.tone });
     }
     function sampleFor(id) {
       return isCloneVoice(id) ? cloneUrl : function () { return previewUrl({ voice: id, speed: pick.speed, tone: pick.tone }); };
@@ -4172,7 +4194,7 @@
     function toneLabel(id) { return (v.tones.filter(function (t) { return t.id === id; })[0] || { label: humanise(id) }).label; }
 
     // ----- current voice summary -----
-    var sumName = h("h2.vp-sum-name"), sumMeta = h("p.vp-sum-meta"), sumTag = h("span.vp-tag.warn", { hidden: true }, "Not saved yet");
+    var sumName = h("h2.vp-sum-name"), sumMeta = h("p.vp-sum-meta"), sumTag = h("span.vp-tag.warn", { style: "visibility:hidden" }, "Not saved yet");
     var sumLine = h("p.vp-sum-line", { hidden: true }), jobNote = h("p.vp-job", { hidden: true, "aria-live": "polite" });
     var summary = h("section.vp-sum", { "aria-label": "Current voice" },
       h("div.vp-sum-main",
@@ -4188,9 +4210,9 @@
     function drawSummary() {
       var i = info(pick.voice);
       sumName.textContent = i.name;
-      sumMeta.textContent = [i.meta, speedText(pick.speed) + " " + speedWord(pick.speed).toLowerCase() + " speed", toneLabel(pick.tone) + " tone"]
+      sumMeta.textContent = [i.meta, toneLabel(pick.tone) + " tone"]
         .filter(Boolean).join("  ·  ");
-      sumTag.hidden = !dirty();
+      sumTag.style.visibility = dirty() ? "visible" : "hidden";
       sumLine.hidden = !lastLine || isCloneVoice(pick.voice);
       sumLine.textContent = lastLine ? "“" + lastLine + "”" : "";
     }
@@ -4284,11 +4306,11 @@
     var lo = v.speed_range[0], hi = v.speed_range[1], sid = uid();
     var speedVal = h("output.vp-speed-val", { for: sid });
     var slider = h("input.vp-range", { id: sid, type: "range", min: lo, max: hi, step: 0.05, value: pick.speed,
-      oninput: function (e) { pick.speed = +e.target.value; drawSpeed(); changed(); } });
+      oninput: function (e) { player.stop(); pick.speed = +e.target.value; drawSpeed(); changed(); } });
     function pos(x) { var p = (x - lo) / (hi - lo) * 100; return "calc(" + p + "% + " + (10 - p * 0.2) + "px)"; }
     function stop(x, text, cls) {
       return h("button", { type: "button", class: "vp-stop" + (cls ? " " + cls : ""), style: cls ? null : "left:" + pos(x),
-        onclick: function () { slider.value = x; pick.speed = x; drawSpeed(); changed(); } }, text);
+        onclick: function () { player.stop(); slider.value = x; pick.speed = x; drawSpeed(); changed(); } }, text);
     }
     function drawSpeed() {
       speedVal.textContent = speedText(pick.speed);
@@ -4314,6 +4336,7 @@
 
     // ----- save bar -----
     var discard = h("button.btn", { type: "button", onclick: function () {
+      player.stop();
       pick = Object.assign({}, saved); slider.value = pick.speed;
       tones.querySelectorAll("input").forEach(function (r, i) { r.checked = v.tones[i].id === pick.tone; });
       drawLibrary(); drawSpeed(); changed();
@@ -4328,10 +4351,18 @@
         if (r.job_id) trackJob(r.job_id);
       }));
     } }, "Save changes");
-    var bar = h("div.vp-savebar", { hidden: true, role: "region", "aria-label": "Unsaved changes" },
+    var bar = h("div.vp-savebar", { style: "visibility:hidden", role: "region", "aria-label": "Unsaved changes" },
       h("p", "Unsaved changes"), h("div.vp-savebar-actions", discard, saveBtn));
 
-    function changed() { drawSummary(); bar.hidden = !dirty(); }
+    function changed() {
+      drawSummary();
+      bar.style.visibility = dirty() ? "visible" : "hidden";
+      bar.inert = !dirty();
+      bar.setAttribute("aria-hidden", String(!dirty()));
+    }
+    function nameChanged() { previewGeneration++; previews = {}; lastLine = null; player.stop(); drawSummary(); }
+    box.addEventListener("assistant-name-changed", nameChanged);
+    cleanups.push(function () { box.removeEventListener("assistant-name-changed", nameChanged); });
 
     // ----- your own voice (cloning) -----
     var cloneBox = h("div.vp-clone");
@@ -4632,18 +4663,18 @@
     // ----- assemble -----
     var voiceSec = section("Voice", "Choose who answers. Press play to hear your greeting in that voice.");
     voiceSec.appendChild(filters); voiceSec.appendChild(lib);
-    var speedSec = section("Speaking speed", "A little slower often sounds calmer on the phone.");
-    speedSec.appendChild(speedBox);
+    summary.appendChild(h("div.vp-sum-speed", h("h3", "Speaking speed"),
+      h("p.small.muted", "A little slower often sounds calmer on the phone."), speedBox));
     var toneSec = section("Tone", "How the assistant words its own lines, like the greeting. Your approved answers are never reworded.");
     toneSec.appendChild(tones);
     var cloneSec = section("Your own voice", "Record yourself reading a short paragraph, and your assistant can answer in your voice.");
     cloneSec.appendChild(cloneBox);
     box.appendChild(summary);
     var cloneOff = clone.status === "disabled" || v.clone_enabled === false;   // voice cloning is switched off for now
-    box.appendChild(voiceSec); box.appendChild(speedSec); box.appendChild(toneSec);
+    box.appendChild(voiceSec); box.appendChild(toneSec);
     if (!cloneOff) box.appendChild(cloneSec);
     box.appendChild(bar); box.appendChild(live);
-    drawSummary(); drawLibrary(); drawSpeed(); if (!cloneOff) drawClone();
+    changed(); drawLibrary(); drawSpeed(); if (!cloneOff) drawClone();
 
     // pick up a re-recording that's still running from an earlier save
     api("GET", "/api/admin/jobs").then(function (d) {

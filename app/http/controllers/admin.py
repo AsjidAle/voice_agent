@@ -3,7 +3,7 @@ from typing import Any
 
 from fastapi import BackgroundTasks, Body, Depends, Header, Query, Request
 
-from app.http.controllers.base import invalid_input
+from app.http.controllers.base import invalid_input, Forbidden
 from app.http.requests.admin import (
     AnswerIn,
     AnswerPatch,
@@ -36,7 +36,7 @@ from app.services import (
     tenants,
 )
 from app.utils import security
-from app.utils.auth import tenant_for_admin
+from app.utils.auth import tenant_for_admin, platform_operator
 
 
 # ---------- helpers ----------
@@ -273,13 +273,16 @@ def verify(tenant=Depends(tenant_for_admin)):
 
 # ---------- assistant identity, business facts & caller questions ----------
 
-def get_identity(tenant=Depends(tenant_for_admin)):
-    return identity.business_view(tenant)
+def get_identity(request: Request, tenant=Depends(tenant_for_admin)):
+    return {**identity.business_view(tenant), "can_edit_assistant_name": platform_operator(request)}
 
 
-def put_identity(body: IdentityValuesIn, tenant=Depends(tenant_for_admin)):
+def put_identity(body: IdentityValuesIn, request: Request, tenant=Depends(tenant_for_admin)):
+    can_edit_name = platform_operator(request)
+    if "assistant_name" in body.values and not can_edit_name:
+        raise Forbidden("Only platform admins can change the assistant's name.")
     with invalid_input():
-        return identity.save_values(tenant, body.values)
+        return {**identity.save_values(tenant, body.values), "can_edit_assistant_name": can_edit_name}
 
 
 def get_business_facts(tenant=Depends(tenant_for_admin)):

@@ -2831,3 +2831,13 @@ button.qa-chip.more:hover { background: var(--soft); }
 /* Four visible Overview KPIs; hidden tiles retain their components. */
 .ov-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 @media (max-width: 1240px) { .ov-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Assistant controls: keep speed inside the summary and pointer focus off the track. */
+.vp-sum-speed { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 14px; margin-top: 6px; min-width: 0; }
+.vp-sum-speed h3 { font-size: 14px; margin: 0 0 4px; }
+.vp-sum-speed p { margin: 0 0 14px; }
+.vp-sum-speed .vp-speed { max-width: none; gap: 18px; }
+.vp-sum-speed .vp-speed-val { min-width: 5ch; }
+.vp input.vp-range, .vp input.vp-range:focus { outline: none; border-color: transparent; box-shadow: none; padding: 0; }
+.vp input.vp-range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
+.vp input.vp-range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 30%, transparent); }
