@@ -329,7 +329,7 @@ def render_about_inner(
         f'<li><a href="{e(u)}" rel="me">{e(u.split("//", 1)[-1])}</a></li>'
         for u in social_profiles
     )
-    operator_row = f"<tr><th>Operated by</th><td>{e(operator)}</td></tr>" if operator else ""
+    operator_row = f""
     return f"""
 <p class="lead">{e(definition)}</p>
 <h2>What {b} is</h2>

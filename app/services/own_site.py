@@ -46,7 +46,7 @@ def _values():
     from app.models import plans
     business = next((p for p in plans.DEFAULTS if p["_id"] == "business"), {})
     return {"brand": config.BRAND_NAME, "site": _site(), "support": config.SUPPORT_EMAIL, "billing": config.BILLING_EMAIL,
-            "hello": config.HELLO_EMAIL, "privacy": config.PRIVACY_EMAIL, "operator": (config.LEGAL_OPERATOR or "").strip(),
+            "hello": config.HELLO_EMAIL, "privacy": config.PRIVACY_EMAIL,
             "sites": str((business.get("limits") or {}).get("websites") or ""), "custom_max": str(lead_questions.MAX_CUSTOM)}
 
 
@@ -277,10 +277,10 @@ ENTRIES = [
     ("company",
      ["Where is {brand} based?", "Are you a UK company?", "Are you a US company?",
       "Is {brand} a registered company?"],
-     "{brand} is operated by {operator}. You can reach the team at {hello}."),
+     "You can reach the {brand} team at {hello}."),
     ("trust",
      ["Is this a scam?", "Are you legit?", "Is {brand} a real company?", "Can I trust {brand}?", "How do I know this is genuine?"],
-     "Yes, {brand} is genuine. It's operated by {operator}; you can set up and test your assistant for free before you pay "
+     "Yes, {brand} is genuine; you can set up and test your assistant for free before you pay "
      "anything, every payment has a 14-day money-back guarantee, and you can reach the team at {hello}."),
     ("contact",
      ["How do I contact support?", "What's your support email?", "How do I reach the {brand} team?", "Who do I contact about billing?",

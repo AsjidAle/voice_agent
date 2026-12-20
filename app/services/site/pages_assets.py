@@ -12,7 +12,7 @@ PAGES = {
         "body": """
 <p class="lead">These terms are the agreement between {entity} ("{brand}", "we", "us") and the business that creates an
 account ("you"). By creating an account or using {brand} you agree to them. If you use {brand} for a company, you
-confirm you're allowed to agree on its behalf. {brand} is operated by {operator}.</p>
+confirm you're allowed to agree on its behalf.</p>
 
 <h2 id="service">1. What {brand} does</h2>
 <p>{brand} gives your business an AI receptionist. It reads the website you give us, builds a business profile and a
@@ -129,7 +129,6 @@ says otherwise.</li>
 
 <h2 id="who">1. Who we are and our role</h2>
 <ul>
-<li>{brand} is operated by {operator}.</li>
 <li>For business accounts (owners and team members), {entity} is the <strong>controller</strong>.</li>
 <li>For people who talk to a business's assistant, that <strong>business is the controller</strong> and {brand} is its
 <strong>processor</strong>. If you're a customer of one of those businesses, please contact them first; we'll help them answer

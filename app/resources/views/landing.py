@@ -603,7 +603,7 @@ def _faq_and_footer_sections(
 <footer>
   <div class="wrap">
     <div class="left"><a class="brand" href="/"><span class="logo" aria-hidden="true">{LOGO_SVG}</span>{e(brand)}</a>
-      <span>© {date.today().year} {e(legal_entity)}. All rights reserved.</span><span>{e(brand)} is operated by {e(legal_operator)}.</span></div>
+      <span>© {date.today().year} {e(legal_entity)}. All rights reserved.</span></div>
     <nav aria-label="Footer"><a href="/about">About</a><a href="#features">Product</a><a href="/industries">Industries</a><a href="/blog">Blog</a><a href="/compare/ai-receptionist-vs-answering-service">Compare</a><a href="/faq">FAQ</a>{pricing_link}<a href="/careers">Careers</a><a href="mailto:{e(support_email)}">Contact</a></nav>
   </div>
   <div class="wrap legal"><a href="/blog/what-is-an-ai-receptionist">What is an AI receptionist?</a><a href="/blog/best-ai-receptionist-small-business">Best AI receptionist (2026)</a><a href="/blog/ai-receptionist-cost">AI receptionist cost</a><a href="/blog/ai-receptionist-comparison-2026">Compare AI receptionists</a><a href="/compare/ai-receptionist-vs-live-answering-and-smith-ai">AI vs hybrid desks</a><a href="/blog/ai-receptionist-roi-calculator-guide">Missed-call ROI</a><a href="/blog/ai-receptionist-features">Features</a><a href="/blog/ai-receptionist-glossary">Glossary</a></div>

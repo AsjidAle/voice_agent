@@ -172,7 +172,7 @@ def _strip_html(txt):
 
 
 def _llms_key_facts(brand, base):
-    operator_line = [f"- Operated by: {config.LEGAL_OPERATOR}"] if (config.LEGAL_OPERATOR or "").strip() else []
+    operator_line = []
     social_lines = [f"- Official profile: {u}" for u in config.SOCIAL_PROFILES]
     return [
         f"# {brand}",
