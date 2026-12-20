@@ -78,11 +78,13 @@ def tenant_for_admin(request: Request, authorization: str = Header(default="")):
         u = accounts.users.find_one({"_id": user_id}, {"email_verified": 1})
         if u and not accounts.email_verified(u):
             raise HTTPException(403, "email_unverified")
+    request.state.role, request.state.user_id = role, user_id
     need = needed_role(request.method, request.url.path)
-    if not accounts.role_at_least(role, need):
+    operator_identity = (request.method == "PUT" and request.url.path == "/api/admin/identity"
+                         and platform_operator(request))
+    if not accounts.role_at_least(role, need) and not operator_identity:
         raise HTTPException(403, {"owner": "Only the business owner can do this.",
                                   "manager": "Ask a manager or the owner to do this."}[need])
-    request.state.role, request.state.user_id = role, user_id
     return tenant
 
 
@@ -135,11 +137,10 @@ def tenant_for_widget(request: Request, key: str):
     return tenant
 
 
-def conversation_diagnostics(request: Request):
-    """Only a verified platform operator, never a business role or legacy key."""
+def platform_operator(request: Request):
+    """A verified platform administrator, including a validated business-view session."""
     if getattr(request.state, "impersonated_by", None):
-        # tenant_for_admin has revalidated the operator of this scoped session.
-        return True
+        return True  # tenant_for_admin revalidates the operator on every request
     if not getattr(request.state, "user_id", None):
         return False
     try:
