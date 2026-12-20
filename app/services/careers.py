@@ -170,7 +170,7 @@ ROLES = {
         "question": "Tell us about a feature you built end to end: what it did, how you built it, and what you'd do differently.",
     },
     "frontend-developer": {
-        "title": "Frontend Developer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True,
+        "title": "Frontend Developer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False,
         "posted": date(2026, 12, 11),
         "summary": "Build the screens business owners use every day: the Reyoz dashboard, the chat widget on their websites and our own site.",
         "about": "Business owners set up Reyoz, read their leads and listen to their calls in our dashboard, and their customers "
