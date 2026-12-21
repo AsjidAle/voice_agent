@@ -284,13 +284,14 @@ def verify(tenant=Depends(tenant_for_admin)):
 # ---------- assistant identity, business facts & caller questions ----------
 
 def get_identity(request: Request, tenant=Depends(tenant_for_admin)):
-    return {**identity.business_view(tenant), "can_edit_assistant_name": platform_operator(request)}
+    can_edit_name = platform_operator(request) or request.state.role in ("owner", "manager")
+    return {**identity.business_view(tenant), "can_edit_assistant_name": can_edit_name}
 
 
 def put_identity(body: IdentityValuesIn, request: Request, tenant=Depends(tenant_for_admin)):
-    can_edit_name = platform_operator(request)
+    can_edit_name = platform_operator(request) or request.state.role in ("owner", "manager")
     if "assistant_name" in body.values and not can_edit_name:
-        raise Forbidden("Only platform admins can change the assistant's name.")
+        raise Forbidden("Only a business admin can change the assistant's name.")
     with invalid_input():
         return {**identity.save_values(tenant, body.values), "can_edit_assistant_name": can_edit_name}
 
