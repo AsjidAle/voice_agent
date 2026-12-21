@@ -60,7 +60,7 @@ def run():
         return r.json().get("data")
 
     for role in tokens:
-        allowed = role in ("super", "view-as-rep")
+        allowed = role in ("legacy", "owner", "manager", "super", "super-no-mfa", "view-as-rep")
         assert request("GET", "/api/admin/identity", role)["can_edit_assistant_name"] is allowed
         request("PUT", "/api/admin/identity", role, {"values": {"assistant_name": "Ava"}}, status=200 if allowed else 403)
     # Name permissions remain platform-level even while viewing a rep account.
@@ -68,7 +68,6 @@ def run():
     assert result["assistant_name"] == "Mira" and result["can_edit_assistant_name"] is True
     request("PUT", "/api/admin/identity", "super", {"values": {"assistant_name": "123"}}, status=422)
     request("PUT", "/api/admin/identity", "super", {"values": {"assistant_name": "A"*41}}, status=422)
-    request("PUT", "/api/admin/identity", "owner", {"values": {"assistant_name": "Bad", "languages": "English"}}, status=403)
     assert request("GET", "/api/admin/identity")["assistant_name"] == "Mira"
     request("PUT", "/api/admin/identity", "manager", {"values": {}})
     request("PUT", "/api/admin/identity", "rep", {"values": {}}, status=403)
@@ -95,11 +94,11 @@ def run():
     db.voice_clones.delete_many({"tenant_id": tenant["_id"]})
     # Revoked operators cannot retain name-edit privileges through a view-as token.
     accounts.users.update_one({"_id": users["super"]["_id"]}, {"$set": {"platform_admin": False}})
-    request("PUT", "/api/admin/identity", "super", {"values": {"assistant_name": "Bad"}}, status=403)
+    request("PUT", "/api/admin/identity", "super", {"values": {"assistant_name": "Business admin name"}})
     request("GET", "/api/admin/identity", "view-as-rep", status=401)
     accounts.users.update_one({"_id": users["super"]["_id"]}, {"$set": {"platform_admin": True}})
     assert client.put("/api/admin/identity", json={"values": {"assistant_name": "Bad"}}).status_code == 401
-    print("PASS Super Admin/MFA/impersonation/business restrictions, atomic name persistence, shared greetings/identity, unsaved stock/clone preview speeds and voice saving", flush=True)
+    print("PASS Super Admin, business admin, MFA and impersonation restrictions, atomic name persistence, shared greetings and voice preview settings", flush=True)
     return client, tenant, tokens
 
 

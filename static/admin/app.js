@@ -138,6 +138,10 @@
     var multi = sel.multiple, focused = -1, shown = [], query = "";
     var input = h("input.rs-input", { type: "text", autocomplete: "off", spellcheck: false, "aria-autocomplete": "list",
       role: "combobox", "aria-expanded": "false", "aria-haspopup": "listbox" });
+    if (sel.hasAttribute("data-select-only")) {
+      input.readOnly = true;
+      input.setAttribute("aria-autocomplete", "none");
+    }
     var shownValue = h("span.rs-disp");     // chips / value / placeholder; the input stays put so it keeps focus
     var valueBox = h("div.rs-value", shownValue, input);
     var clearBtn = h("span.rs-clear", { "aria-hidden": "true", title: "Clear", html:
@@ -1796,7 +1800,7 @@
     var required = know.missing.length, pct = total ? Math.round(done * 100 / total) : 0;
 
     // 1. how complete the profile is, and the one thing to do next
-    target.appendChild(h("section.card.pfx-sum" + (required ? ".warn" : ""),
+    var summary = h("section.card.pfx-sum" + (required ? ".warn" : ""),
       h("div.pfx-ring", { style: "--p:" + pct, role: "img", "aria-label": pct + "% of your details filled in" }, h("b", pct + "%")),
       h("div.pfx-sum-main",
         h("h2", required ? required + (required === 1 ? " required detail is" : " required details are") + " missing"
@@ -1807,7 +1811,15 @@
       h("div.pfx-sum-facts",
         h("div", h("b", done + "/" + total), h("span", "Details filled")),
         h("div" + (required ? ".bad" : ""), h("b", String(required)), h("span", "Required missing")),
-        h("div" + (toCheck ? ".warn" : ""), h("b", String(toCheck)), h("span", "To check")))));
+        h("div" + (toCheck ? ".warn" : ""), h("b", String(toCheck)), h("span", "To check"))));
+    target.appendChild(summary);
+    if (window.ResizeObserver) {
+      var summarySize = new ResizeObserver(function () {
+        target.style.setProperty("--profile-summary-height", summary.offsetHeight + "px");
+      });
+      summarySize.observe(summary);
+      cleanups.push(function () { summarySize.disconnect(); });
+    }
 
     // 2. the sections, with a list of them alongside on wide screens
     var nav = h("nav.pfx-nav", { "aria-label": "Sections" });
@@ -3015,10 +3027,8 @@
       presetBtns[p[0]] = b;
       return b;
     }));
-    var tzNote = h("div.drp-tz.small.muted", "Timezone: " + effectiveZone().replace(/_/g, " "));
     pop.appendChild(presetList);
     pop.appendChild(customBox);
-    pop.appendChild(tzNote);
     wrap.appendChild(trigger);
     wrap.appendChild(pop);
 
@@ -3081,7 +3091,6 @@
       open = true;
       pop.hidden = false;
       trigger.setAttribute("aria-expanded", "true");
-      tzNote.textContent = "Timezone: " + effectiveZone().replace(/_/g, " ");
       customBox.hidden = state.preset !== "custom";
       errEl.hidden = true;
       if (state.preset === "custom") { fromIn.value = state.from; toIn.value = state.to; }
@@ -3914,8 +3923,15 @@
     panel.appendChild(h("section.card",
       h("div.card-head", h("div", h("h2", "Your bookings feed"),
         h("p.muted.small", "Every booking, in any calendar app, through a private address you subscribe to once."))),
-      h("div.row", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
-        style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }), copyBtn(function () { return c.feed_url; })),
+      h("div.row.feed-url", h("input", { type: "text", readonly: true, value: c.feed_url, "aria-label": "Your bookings calendar address",
+        style: "flex:1;min-width:0", onfocus: function (e) { e.target.select(); } }),
+        h("button.btn.sm.feed-copy", { type: "button", onclick: function (e) {
+          var button = e.currentTarget;
+          navigator.clipboard.writeText(c.feed_url).then(function () {
+            button.replaceChildren(icon("check", 15), "Copied");
+            setTimeout(function () { if (button.isConnected) button.replaceChildren(icon("copy", 15), "Copy"); }, 1500);
+          }).catch(function () { toast("Select the address and copy it manually", true); });
+        } }, icon("copy", 15), "Copy")),
       ((c.google || {}).calendars || []).some(function (x) { return x.in_use; })
         ? h("p.small.warn-text", { style: "margin:10px 0 0" }, "You've connected Google Calendar above, so bookings already go straight in. "
           + "Don't also subscribe to this address in Google Calendar, or every booking will show twice.") : null,
@@ -3938,7 +3954,7 @@
   }
 
   function feedHow(title, steps, open) {
-    return h("details.feed-how", { open: !!open }, h("summary", title),
+    return h("details.feed-how", { open: !!open }, h("summary", h("span", title), icon("down", 16)),
       h("ol.small", steps.map(function (st) { return h("li", st); })));
   }
 
@@ -4949,7 +4965,7 @@
     var convs = [], query = "", sortBy = "all", currentId = args[0] || null, requestSeq = 0, searchTimer = null, initialized = false;
     var page = 1, PAGE_SIZE = 20;
     var listBox = h("div.ib-list", { role: "list" }), pager = h("div.ib-pager", { hidden: true }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
-    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", onchange: function () { sortBy = fSel.value; page = 1; refresh(true); } },
+    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", "data-select-only": "", onchange: function () { sortBy = fSel.value; page = 1; refresh(true); } },
       [["all", "All conversations"], ["needs_response", "Needs response"], ["longest_waiting", "Longest waiting"],
        ["recently_responded", "Recently responded"], ["newest", "Newest first"], ["oldest", "Oldest first"]].map(function (o) {
         return h("option", { value: o[0] }, o[1]);
@@ -6159,7 +6175,7 @@
     function draw(t) {
       clear(box);
       if (me && !me.has_login) box.appendChild(ownerLoginCard());
-      var multiSwitch = switchEl("Let other people use this dashboard", t.multi_user, function (e) {
+      var multiSwitch = switchEl("Let your team use this dashboard", t.multi_user, function (e) {
         var on = e.target.checked;
         var sw = e.target;
         function apply() { api("PUT", "/api/admin/team/settings", { multi_user: on }).then(function (t2) { toast(on ? "Team members turned on" : "Team members turned off"); draw(t2); }).catch(function (err) { sw.checked = !on; fail(err); }); }
