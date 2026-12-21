@@ -84,8 +84,9 @@ def render_layout(
         else ""
     )
     sub_html = f'<p class="sub">{e(sub)}</p>' if sub else ""
+    head_class = "phead phead-industries" if path == "/industries" else "phead"
     main_html = body if plain else (
-        f'<section class="phead"><div class="wrap">\n'
+        f'<section class="{head_class}"><div class="wrap">\n'
         f'<nav class="crumbs" aria-label="Breadcrumb">{crumbs_html}</nav>\n'
         f'<p class="kicker">{e(kicker)}</p>\n<h1>{e(h1)}</h1>\n{sub_html}{acts}\n{meta}\n'
         f'</div></section>\n<div class="wrap page">\n{body}\n</div>'

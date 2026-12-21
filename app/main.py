@@ -9,7 +9,7 @@ from app.http.controllers import base, branding, voice
 from app.http.middlewares.asgi import ( BodyLimit, HeadAsGet, RequestLog, SecurityHeaders, WidgetCORS, WidgetHostOnly )
 from app.models import db
 from app.routes import api, web
-from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion
+from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion, tenants
 from app.services.billing import referrals
 from app.utils import config, site_snapshot
 
@@ -18,6 +18,7 @@ from app.utils import config, site_snapshot
 async def lifespan(app: FastAPI):
     db.ensure_indexes()
     accounts.ensure_indexes()
+    tenants.enforce_voice_strict_mode()
     careers.ensure_indexes()
     billing.setup()
     accounts.bootstrap_platform_admin()

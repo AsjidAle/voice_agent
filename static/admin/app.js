@@ -2586,10 +2586,13 @@
     return h("div.tx", messages.filter(function (m) { return m.text; }).map(function (m) {
       var user = m.role === "user", human = m.role === "human", info = !user && !human && m.path ? pathInfo(m.path) : null;
       if (user && m.path === "voicemail") info = pathInfo("voicemail");
+      var sender = user ? (opts.who || "Customer") : human ? (m.name || "Your team") : "Assistant";
+      var timestamp = m.at ? timeOnly(m.at) : "";
+      var badge = info && me && me.conversation_diagnostics ? h("span.path-pill." + info[1], info[0]) : null;
       return h("div.tx-row" + (user ? ".user" : ".agent") + (human ? ".human" : ""),
-        h("div.tx-bubble", m.text),
-        h("div.tx-meta", user ? (opts.who || "Customer") : human ? (m.name || "Your team") : "Assistant", m.at ? " · " + timeOnly(m.at) : "",
-          info && me && me.conversation_diagnostics ? h("span.path-pill." + info[1], info[0]) : null));
+        opts.inBubbleTime ? h("div.tx-meta.tx-sender", sender, badge) : null,
+        h("div.tx-bubble", m.text, opts.inBubbleTime && timestamp ? h("time.tx-time", { datetime: m.at }, timestamp) : null),
+        opts.inBubbleTime ? null : h("div.tx-meta", sender, timestamp ? " · " + timestamp : "", badge));
     }));
   }
   function timeOnly(iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" }); }
@@ -4182,13 +4185,13 @@
     cleanups.push(player.stop);
 
     // ----- samples -----
-    var previews = {}, lastLine = null, previewGeneration = 0;
+    var previews = {}, previewGeneration = 0;
     function previewUrl(body) {
       var k = JSON.stringify(body) + (isCloneVoice(body.voice) ? ":" + (clone.id || "") : "");
-      if (previews[k]) { lastLine = previews[k].text; return previews[k].url; }
+      if (previews[k]) return previews[k].url;
       var generation = previewGeneration;
       return api("POST", "/api/admin/voice/preview", body).then(function (r) {
-        if (generation === previewGeneration) { previews[k] = r; lastLine = r.text; }
+        if (generation === previewGeneration) previews[k] = r;
         return r.url;
       });
     }
@@ -4214,8 +4217,7 @@
         sumName, sumMeta),
       h("div.vp-sum-play",
         player.button("current", "your greeting", function () {
-          var get = isCloneVoice(pick.voice) ? cloneUrl : function () { return previewUrl(pick); };
-          return Promise.resolve(get()).then(function (url) { drawSummary(); return url; });
+          return isCloneVoice(pick.voice) ? cloneUrl() : previewUrl(pick);
         }, "lg"),
         h("div.vp-sum-wave", h("span.vp-sum-hint", "Hear your greeting"), player.wave("current"))),
       sumLine, jobNote);
@@ -4225,8 +4227,10 @@
       sumMeta.textContent = [i.meta, toneLabel(pick.tone) + " tone"]
         .filter(Boolean).join("  ·  ");
       sumTag.style.visibility = dirty() ? "visible" : "hidden";
-      sumLine.hidden = !lastLine || isCloneVoice(pick.voice);
-      sumLine.textContent = lastLine ? "“" + lastLine + "”" : "";
+      var tone = v.tones.find(function (t) { return t.id === pick.tone; });
+      var greeting = tone && tone.greeting;
+      sumLine.hidden = !greeting || isCloneVoice(pick.voice);
+      sumLine.textContent = greeting ? "“" + greeting + "”" : "";
     }
 
     // ----- re-recording job note -----
@@ -4318,7 +4322,7 @@
     var tones = h("div.vp-tones", { role: "radiogroup", "aria-label": "Tone" }, v.tones.map(function (t) {
       var id = uid();
       return h("div.vp-tone-wrap",
-        h("input.vp-tone-in", { type: "radio", id: id, name: toneName, checked: t.id === pick.tone, onchange: function () { pick.tone = t.id; lastLine = null; changed(); } }),
+        h("input.vp-tone-in", { type: "radio", id: id, name: toneName, checked: t.id === pick.tone, onchange: function () { pick.tone = t.id; changed(); } }),
         h("label.vp-tone", { for: id },
           h("span.vp-tone-head", h("span.vp-tone-name", t.label), h("span.vp-radio", { html: VP_ICON.check })),
           h("span.vp-tone-about", t.about),
@@ -4351,7 +4355,16 @@
       bar.inert = !dirty();
       bar.setAttribute("aria-hidden", String(!dirty()));
     }
-    function nameChanged() { previewGeneration++; previews = {}; lastLine = null; player.stop(); drawSummary(); }
+    function nameChanged() {
+      var generation = ++previewGeneration;
+      previews = {};
+      player.stop();
+      api("GET", "/api/admin/voice").then(function (view) {
+        if (generation !== previewGeneration || !box.isConnected) return;
+        v.tones = view.tones;
+        drawSummary();
+      }).catch(fail);
+    }
     box.addEventListener("assistant-name-changed", nameChanged);
     cleanups.push(function () { box.removeEventListener("assistant-name-changed", nameChanged); });
 
@@ -4965,18 +4978,22 @@
     var convs = [], query = "", sortBy = "all", currentId = args[0] || null, requestSeq = 0, searchTimer = null, initialized = false;
     var page = 1, PAGE_SIZE = 20;
     var listBox = h("div.ib-list", { role: "list" }), pager = h("div.ib-pager", { hidden: true }), detail = h("section.ib-detail", { "aria-label": "Conversation" });
-    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort by", "data-select-only": "", onchange: function () { sortBy = fSel.value; page = 1; refresh(true); } },
+    function applyFilter(value) { fSel.value = sortBy = value; page = 1; refresh(true); }
+    var fSel = h("select", { id: "conversation-sort", "aria-label": "Sort and filter conversations", "data-select-only": "", onchange: function () { applyFilter(fSel.value); } },
       [["all", "All conversations"], ["needs_response", "Needs response"], ["longest_waiting", "Longest waiting"],
        ["recently_responded", "Recently responded"], ["newest", "Newest first"], ["oldest", "Oldest first"]].map(function (o) {
         return h("option", { value: o[0] }, o[1]);
       }));
     function listUrl() { return "/api/admin/conversations?sort_by=" + sortBy + "&q=" + encodeURIComponent(query); }
+    var waitingText = h("span");
+    var waiting = h("button.ib-live-h", { type: "button", hidden: true, onclick: function () { applyFilter("needs_response"); } },
+      h("span.live-pulse", { "aria-hidden": "true" }), waitingText);
     var shell = h("div.inbox" + (currentId ? ".show-detail" : ""),
       h("aside.ib-side", h("div.ib-tools", searchBox("Search messages", function (q) {
         query = q; page = 1; requestSeq++; clearTimeout(searchTimer);
         searchTimer = setTimeout(function () { refresh(true); }, 250);
-      }), h("div.ib-sort-row", h("label.small.muted", { for: "conversation-sort" }, "Sort by"), h("div.tb-select", fSel))),
-        skFill(listBox, skInboxList(7)), pager),
+      }), h("div.tb-select", fSel)),
+        waiting, skFill(listBox, skInboxList(7)), pager),
       currentId || window.innerWidth > 900 ? skFill(detail, skTranscript()) : detail);
     main.appendChild(h("div.inbox-page", header("Conversations", "Every chat and call with your customers."), shell));
 
@@ -4988,10 +5005,6 @@
       if (page < 1) page = 1;
       var start = (page - 1) * PAGE_SIZE;
       var rows = convs.slice(start, start + PAGE_SIZE);
-      var live = convs.filter(function (c) { return handovers[c._id]; });
-      if (live.length) {
-        listBox.appendChild(h("div.ib-live-h", h("span.live-pulse"), live.length + (live.length === 1 ? " customer wants" : " customers want") + " a person"));
-      }
       if (!rows.length) {
         pager.hidden = true;
         listBox.appendChild((query || sortBy !== "all") ? emptyState("search", "No matches", "Try another search or filter.")
@@ -5071,7 +5084,7 @@
             h("div.small", "“" + (pr.said || "") + "” · " + ago(pr.at))),
           h("button.btn.sm.primary", { type: "button", onclick: deleteConv }, "Delete conversation")));
         if ((c.recordings || []).length) detail.appendChild(recBox(c.recordings, oldRec));
-        var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer" }));
+        var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer", inBubbleTime: true }));
         detail.appendChild(tx);
         tx.scrollTop = atBottom ? tx.scrollHeight : oldTop;
         var ho = handovers[id];
@@ -5111,6 +5124,9 @@
       Promise.all([api("GET", listUrl()), loadHandovers()]).then(function (all) {
         if (seq !== requestSeq || !document.body.contains(shell)) return;
         convs = all[0].conversations;
+        var count = all[0].needs_response_count;
+        waiting.hidden = !count;
+        waitingText.textContent = count + (count === 1 ? " customer wants" : " customers want") + " a person";
         drawList();
         var cur = currentId && convs.filter(function (c) { return c._id === currentId; })[0];
         if (initial || !initialized) {
@@ -5843,17 +5859,16 @@
     function scroll() { msgs.scrollTop = msgs.scrollHeight; }
 
     function bubbleAgent(t) {
-      var info = pathInfo(t.reply.path);
+      var info = me && me.conversation_diagnostics ? pathInfo(t.reply.path) : null;
       var play = h("button.tc-play", { type: "button", title: "Hear it", "aria-label": "Hear this reply", onclick: function (e) { e.stopPropagation(); speak(t, play); } }, icon("volume", 14));
       var el = h("div.tc-row.agent",
         h("div.tc-bubble", { tabindex: "0", role: "button", "aria-pressed": "false", onclick: function () { select(t); },
           onkeydown: function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); select(t); } } },
           h("div.tc-text", t.reply.text),
-          h("div.tc-meta",
-            (me && me.conversation_diagnostics) ? h("span.path-pill." + info[1], info[0]) : null,
-            t.ms != null ? h("span", t.ms < 1000 ? t.ms + " ms" : (t.ms / 1000).toFixed(1) + " s") : null,
+          info || voiceAvailable ? h("div.tc-meta",
+            info ? h("span.path-pill." + info[1], info[0]) : null,
             h("span.grow"),
-            voiceAvailable ? play : null)));
+            voiceAvailable ? play : null) : null));
       t.el = el; return el;
     }
     function bubbleUser(text) { return h("div.tc-row.user", h("div.tc-bubble", h("div.tc-text", text))); }
@@ -6762,18 +6777,7 @@
     skFill(box, skSettings());
     refreshMe().then(function (t) {
       clear(box);
-      var strict = Object.assign({ chat: false, voice: true }, t.strict_mode || {});
-      var isSuper = Boolean(t.conversation_diagnostics || (me && me.conversation_diagnostics));
-      var save = h("button.btn.primary", { type: "submit" }, "Save settings");
       box.appendChild(h("div",
-        isSuper ? h("form.card.stack", { onsubmit: function (e) {
-          e.preventDefault();
-          busy(save, api("PATCH", "/api/admin/settings", { strict_mode: strict }).then(function () { toast("Settings saved"); return refreshMe(); }));
-        } },
-          h("div.field", h("label", null, "Strict mode", h("span.help", "Strict: only approved answers, profile facts or “I'll get the team to call you”. Never AI-written answers.")),
-            h("div.stack", switchEl("Strict in chat", strict.chat, function (e) { strict.chat = e.target.checked; }),
-              switchEl("Strict on voice and phone (recommended)", strict.voice, function (e) { strict.voice = e.target.checked; }))),
-          h("div.row.end", save)) : null,
         leadAlertsCard(t),
         webhookCard(t),
         appearanceCard(),
