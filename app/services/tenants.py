@@ -125,9 +125,22 @@ def _start_job(*args, **kwargs):
 
 # ---------- settings ----------
 
+def enforce_voice_strict_mode():
+    """Persist the policy for existing tenants while preserving their chat setting."""
+    db.tenants.update_many(
+        {"strict_mode.voice": {"$ne": True}},
+        [{"$set": {"strict_mode": {"$mergeObjects": [
+            {"$cond": [{"$eq": [{"$type": "$strict_mode"}, "object"]}, "$strict_mode", {}]},
+            {"voice": True},
+        ]}}}],
+    )
+
+
 def update_settings(tenant, changes, user_id=None):
     """Name, website, voice, domains... (not region: Platform admin -> the business). A new website clears what was read from the old one and reads the new."""
     owner_name = changes.pop("owner_name", None)
+    if "strict_mode" in changes:
+        changes["strict_mode"] = {**changes["strict_mode"], "voice": True}
     if "webhook" in changes:
         w = changes["webhook"] or {}
         changes["webhook"] = {"enabled": bool(w.get("enabled", True)), "url": str(w.get("url") or "").strip()[:500],

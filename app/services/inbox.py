@@ -146,8 +146,10 @@ def list_conversations(tenant, sort_by="all", q=""):
             {"$max": ["$_handover.created_at", "$_unanswered_at"]}, None]}}},
         {"$match": {"$or": [{"messages.role": "user"}, {"_handover.status": {"$in": ["waiting", "active"]}}]}}
     ]
+    response_filter = {"$match": {"needs_response": True}}
+    waiting = next(db.conversations.aggregate([*stages, response_filter, {"$count": "total"}]), {})
     if sort_by in ("needs_response", "longest_waiting"):
-        stages.append({"$match": {"needs_response": True}})
+        stages.append(response_filter)
     if sort_by == "recently_responded":
         stages.append({"$match": {"last_business_response_at": {"$ne": None}}})
     order = {"waiting_since": 1} if sort_by == "longest_waiting" else (
@@ -176,7 +178,7 @@ def list_conversations(tenant, sort_by="all", q=""):
                        "activity_at": c.get("activity_at"), "needs_response": c.get("needs_response", False),
                        "waiting_since": c.get("waiting_since"),
                        "last_business_response_at": c.get("last_business_response_at")})
-    return {"conversations": out(result)}
+    return {"conversations": out(result), "needs_response_count": waiting.get("total", 0)}
 
 
 def get_conversation(tenant, conversation_id):

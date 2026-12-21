@@ -64,9 +64,9 @@ def check_voice(voice, tenant):
     return voice
 
 
-def greeting_text(tenant):
+def greeting_text(tenant, fields=None):
     """The voice greeting in the tenant's tone, as the agent would say it."""
-    fields = profile_fields(tenant["_id"]) or {}
+    fields = dict(profile_fields(tenant["_id"]) or {}) if fields is None else dict(fields)
     if not fields.get("business_name") and tenant.get("name"):
         fields["business_name"] = tenant["name"]
 
@@ -85,6 +85,7 @@ def view(tenant):
         db.voice_clones.find_one({"tenant_id": tenant["_id"], "status": "ready"}, {"_id": 1})
     )
 
+    fields = profile_fields(tenant["_id"]) or {}
     return {
         "voice": "clone" if voice.startswith("clone:") else voice,
         "clone_enabled": config.VOICE_CLONE_ENABLED,
@@ -94,7 +95,8 @@ def view(tenant):
         "voices": catalog(),
         "clone_ready": clone_ready,
         "tones": [
-            {"id": k, "label": t["label"], "about": t["about"]}
+            {"id": k, "label": t["label"], "about": t["about"],
+             "greeting": greeting_text({**tenant, "tone": k}, fields)}
             for k, t in pack.TONES.items()
         ],
     }
