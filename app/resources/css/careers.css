@@ -51,6 +51,7 @@
 /* /careers: the hero, its numbers in one divided row, the roles as a list by team beside a sticky team menu, the steps
    as a timeline */
 .cr-top .cw{padding-bottom:0}
+.cr-top .crumbs{margin-bottom:12px}
 .kick{margin:0 0 14px;font-size:15px;font-weight:600;color:#7fb0ff}
 .cr-top h1{font-size:clamp(38px,5vw,68px);max-width:980px;letter-spacing:-.04em}
 .cr-top .lede{max-width:720px}

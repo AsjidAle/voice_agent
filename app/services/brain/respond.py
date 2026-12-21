@@ -364,13 +364,11 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
         return pack.vocab(self.region, word)
 
     def strict(self):
-        """Answers only from what's approved, never the AI reading the website? On calls, unless switched off; and
-        always for our own receptionist (app/own_site.py: our website is mostly marketing and legal pages, which the
-        small model reads badly, and its product answers are written out)."""
-        if own_site.is_ours(self.tenant):
+        """Require approved answers on voice and phone, and on our own site."""
+        if self.kind == "voice" or own_site.is_ours(self.tenant):
             return True
         modes = self.tenant.get("strict_mode") or {}
-        return modes.get(self.kind, self.kind == "voice")
+        return modes.get("chat", False)
 
     # -- loop --
     # The steps of a turn, in the order they're tried: the first that answers wins. Each lives in its layer
