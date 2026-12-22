@@ -116,6 +116,10 @@
     "@keyframes va-pls{0%,100%{transform:scale(1);opacity:0}50%{transform:scale(1.2);opacity:.2}}",
     ".wrap.float .launch,.wrap.float .tip.show{animation:va-flt 3.6s ease-in-out infinite}",
     "@keyframes va-flt{0%,100%{translate:0 0}50%{translate:0 -5px}}",
+    ".wrap.glow .launch{animation:va-glow 3.4s ease-in-out infinite}",
+    "@keyframes va-glow{0%,100%{box-shadow:0 4px 18px rgba(0,0,0,.2)}50%{box-shadow:0 0 0 9px color-mix(in srgb,var(--c) 22%,transparent),0 4px 22px rgba(0,0,0,.2)}}",
+    ".wrap.bounce .launch{animation:va-bounce 3.5s ease-in-out infinite}",
+    "@keyframes va-bounce{0%,75%,100%{translate:0 0}82%{translate:0 -7px}90%{translate:0 0}95%{translate:0 -3px}}",
     ".tip{position:fixed;right:20px;bottom:calc(94px + env(safe-area-inset-bottom,0px));max-width:min(260px,calc(100vw - 40px));display:flex;align-items:flex-start;" +
       "background:var(--tb);color:var(--tt);border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.16),0 1px 3px rgba(0,0,0,.08);" +
       "opacity:0;transform:translateY(8px);transition:opacity .35s ease,transform .35s ease;pointer-events:none}",
@@ -143,6 +147,7 @@
     ".notice{margin:0;padding:9px 14px;font-size:12.5px;line-height:1.45;background:rgba(127,127,127,.1);border-bottom:1px solid rgba(127,127,127,.18)}",
     ".m{max-width:85%;padding:9px 12px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word}",
     ".m.agent{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px}",
+    ".m.agent.with-avatar{display:flex;align-items:flex-start;gap:8px}.m.agent.with-avatar img{width:28px;height:28px;flex:none;border-radius:50%;object-fit:cover}",
     ".m.user{background:var(--c);color:var(--ct);align-self:flex-end;border-bottom-right-radius:4px}",
     ".m.err{background:var(--err-bg);color:var(--err-fg);align-self:flex-start}",
     ".m.human{background:var(--bub);align-self:flex-start;border-bottom-left-radius:4px;border-left:3px solid var(--c)}",
@@ -321,8 +326,8 @@
     ui.panel.setAttribute("aria-label", (cfg.name || "Chat") + " assistant");
 
     var head = el("div", "head");
-    if (brand.logo_url) {
-      var logo = el("img", "logo"); logo.src = abs(brand.logo_url); logo.alt = "";
+    if (brand.avatar_url) {
+      var logo = el("img", "logo"); logo.src = abs(brand.avatar_url); logo.alt = "";
       logo.onerror = function () { logo.remove(); };
       head.appendChild(logo);
     }
@@ -410,8 +415,8 @@
       var att = el("div", "att " + a.style); att.setAttribute("aria-hidden", "true");
       att.appendChild(el("i")); att.appendChild(el("i"));
       wrap.appendChild(att);
-    } else if (a.animate && a.style === "float") {
-      wrap.classList.add("float");
+    } else if (a.animate && (a.style === "float" || a.style === "glow" || a.style === "bounce")) {
+      wrap.classList.add(a.style);
     }
     if (!a.message_on || !a.message || tipGone()) return;
     var tip = el("div", "tip");
@@ -598,7 +603,12 @@
   function addMsg(role, text, keep, name) {
     var n = el("div", "m " + role);
     if (role === "human") n.appendChild(el("span", "who", name || "The team"));
-    n.appendChild(document.createTextNode(text));
+    if (role === "agent" && state.config && state.config.branding && state.config.branding.avatar_url) {
+      var avatar = el("img"); avatar.src = abs(state.config.branding.avatar_url); avatar.alt = "";
+      avatar.onerror = function () { avatar.remove(); n.classList.remove("with-avatar"); };
+      n.classList.add("with-avatar"); n.appendChild(avatar);
+    }
+    n.appendChild(el("span", null, text));
     ui.log.appendChild(n); scroll();
     if (keep !== false && (role === "user" || role === "agent" || role === "human")) {
       state.history.push(role === "human" ? { role: role, text: text, name: name } : { role: role, text: text });

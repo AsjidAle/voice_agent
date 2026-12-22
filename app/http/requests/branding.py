@@ -10,7 +10,7 @@ from app.services.branding import ATTENTION_DEFAULTS, MESSAGE_MAX
 
 class AttentionIn(BaseModel):
     animate: bool = ATTENTION_DEFAULTS["animate"]
-    style: Literal["ripple", "pulse", "float"] = ATTENTION_DEFAULTS["style"]
+    style: Literal["ripple", "pulse", "float", "glow", "bounce"] = ATTENTION_DEFAULTS["style"]
     message_on: bool = ATTENTION_DEFAULTS["message_on"]
     message: str = Field(default=ATTENTION_DEFAULTS["message"], max_length=MESSAGE_MAX)
     text_color: str = ATTENTION_DEFAULTS["text_color"]
@@ -39,6 +39,7 @@ class AttentionIn(BaseModel):
 class BrandingIn(BaseModel):
     color: str = branding_service.DEFAULTS["color"]
     logo_url: str | None = None
+    avatar_url: str | None = None
     assistant_name: str | None = Field(default=None, max_length=40)
     launcher: Literal["icon", "logo"] = "icon"
     position: Literal["right", "left"] = "right"

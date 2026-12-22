@@ -242,14 +242,35 @@ def delete_conversation(tenant, conversation_id, user_id):
 
 
 def list_calls(tenant, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
-               limit: int = 200, offset: int = 0):
+               limit: int = 200, offset: int = 0, before_at: str | None = None, before_id: str | None = None):
     """Call log: live browser calls (calls collection) plus their caller, outcome and transcript."""
     q = {"tenant_id": tenant["_id"]}
     bounds = _date_bounds(tenant, date_from, date_to, tz)
     if bounds:
         q["started_at"] = bounds
     total = db.db.calls.count_documents(q)
-    calls = list(db.db.calls.find(q).sort([("started_at", -1), ("_id", -1)]).skip(offset).limit(limit))
+    page_query = dict(q)
+    if before_at or before_id:
+        if not before_at or not before_id:
+            raise HTTPException(400, "Both cursor fields are required.")
+        if before_at == "null":
+            page_query["started_at"] = None
+            page_query["_id"] = {"$lt": before_id}
+        else:
+            try:
+                cursor_time = datetime.fromisoformat(before_at.replace("Z", "+00:00"))
+                if cursor_time.tzinfo is None:
+                    raise ValueError("Cursor time needs a timezone")
+            except ValueError:
+                raise HTTPException(400, "Invalid call cursor.")
+            page_query["$or"] = [
+                {"started_at": {"$lt": cursor_time}},
+                {"started_at": cursor_time, "_id": {"$lt": before_id}},
+                {"started_at": None},
+            ]
+    page = list(db.db.calls.find(page_query).sort([("started_at", -1), ("_id", -1)]).skip(offset).limit(limit + 1))
+    has_more = len(page) > limit
+    calls = page[:limit]
     convs = {c["_id"]: c for c in db.conversations.find(
         {"_id": {"$in": [c["conversation_id"] for c in calls]}}, {"messages": 1, "lead_id": 1, "outcome": 1, "state": 1})}
     lead_ids = [c.get("lead_id") or (convs.get(c["conversation_id"]) or {}).get("lead_id") for c in calls]
@@ -306,7 +327,9 @@ def list_calls(tenant, date_from: str | None = None, date_to: str | None = None,
         "total": total,
         "limit": limit,
         "offset": offset,
-        "has_more": offset + len(result) < total,
+        "has_more": has_more,
+        "next_cursor": {"before_at": calls[-1]["started_at"].isoformat() if calls[-1].get("started_at") else "null",
+                        "before_id": calls[-1]["_id"]} if has_more and calls else None,
         "counts": {
             "total": total,
             "live": live_count,
