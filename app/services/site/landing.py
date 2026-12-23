@@ -16,7 +16,7 @@ LOGO_SVG = landing_view.LOGO_SVG
 NAV_CSS = nav_css()
 site_nav = landing_view.site_nav
 
-_WIDGET_VERSION = 30
+_WIDGET_VERSION = 31
 _CURRENCY_SYMBOLS = {"gbp": "£", "usd": "$"}
 
 

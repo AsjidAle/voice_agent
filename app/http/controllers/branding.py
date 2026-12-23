@@ -34,5 +34,14 @@ def delete_logo(tenant=Depends(tenant_for_admin)):
     return branding_service.remove_logo(tenant)
 
 
+def upload_avatar(file: UploadFile = File(...), tenant=Depends(tenant_for_admin)):
+    data = file.file.read(MAX_LOGO_BYTES + 1)
+    return branding_service.save_uploaded_avatar(tenant, data)
+
+
+def delete_avatar(tenant=Depends(tenant_for_admin)):
+    return branding_service.remove_avatar(tenant)
+
+
 def detect(tenant=Depends(tenant_for_admin)):
     return branding_service.detect_from_website(tenant)

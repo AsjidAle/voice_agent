@@ -4094,13 +4094,14 @@
       clear(idnBox);
       idnBox.remove();
       var yours = d.yours || [];
-      var nameCard = h("section.card.stack", h("h2", { style: "margin-top:0" }, "Name"));
+      var nameCard = h("section.card.stack.asst-name-card", h("h2", { style: "margin-top:0" }, "Name"));
       if (d.can_edit_assistant_name) {
         var nameId = uid(), nameInput = h("input", { id: nameId, type: "text", maxlength: 40,
           value: d.assistant_name || "", placeholder: "The virtual assistant", autocomplete: "off" });
         var nameSave = h("button.btn.primary", { type: "submit", disabled: true }, "Save name");
         nameInput.addEventListener("input", function () { nameSave.disabled = nameInput.value === (d.assistant_name || ""); });
-        var nameForm = h("form.stack", h("div.field", h("label", { for: nameId }, "Assistant name"), nameInput),
+        nameInput.setAttribute("aria-label", "Name");
+        var nameForm = h("form.stack", h("div.field", nameInput),
           h("div.row.end", nameSave));
         nameForm.addEventListener("submit", function (e) {
           e.preventDefault();
@@ -4813,6 +4814,8 @@
   function viewCalls() {
     var calls = [], serverCounts = null, hasMore = false, loadErr = null, moreErr = null;
     var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false, moreInflight = false;
+    var nextCursor = null, moreObserver = null;
+    cleanups.push(function () { if (moreObserver) moreObserver.disconnect(); });
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
     var dateCtrl = dateRangeControl({ onChange: function () { load(true); } });
     main.appendChild(h("div",
@@ -4828,7 +4831,7 @@
       var seq = ++reqSeq;
       inflight = true;
       loadErr = null;
-      if (reset) { moreInflight = false; moreErr = null; }
+      if (reset) { moreInflight = false; moreErr = null; nextCursor = null; }
       var qp = dateCtrl.queryParams();
       var lim = !reset && calls.length > 200 ? Math.min(2000, calls.length) : 200;
       var url = "/api/admin/calls?limit=" + lim + (qp ? "&" + qp : "");
@@ -4837,6 +4840,8 @@
         calls = d.calls || [];
         serverCounts = d.counts || null;
         hasMore = Boolean(d.has_more);
+        nextCursor = d.next_cursor || null;
+        inflight = false;
         draw();
         if (calls.some(function (c) { return c.live; })) {
           if (!timers.length) timers.push(setInterval(function () { if (!document.hidden) load(false); }, 5000));
@@ -4846,17 +4851,19 @@
       }).catch(function (e) {
         if (seq !== reqSeq || !main.contains(tableBox)) return;
         loadErr = e;
+        inflight = false;
         draw();
-      }).then(function () { inflight = false; });
+      });
     }
-    function loadMore(btn) {
-      if (moreInflight || !main.contains(tableBox)) return;
+    function loadMore() {
+      if (moreInflight || inflight || !hasMore || !nextCursor || !main.contains(tableBox)) return;
       var seq = reqSeq, qp = dateCtrl.queryParams();
-      var url = "/api/admin/calls?limit=200&offset=" + calls.length + (qp ? "&" + qp : "");
+      var url = "/api/admin/calls?limit=200&before_at=" + encodeURIComponent(nextCursor.before_at)
+        + "&before_id=" + encodeURIComponent(nextCursor.before_id) + (qp ? "&" + qp : "");
       moreInflight = true;
       moreErr = null;
-      if (btn) btn.disabled = true;
-      busy(btn, api("GET", url).then(function (d) {
+      draw();
+      api("GET", url).then(function (d) {
         if (seq !== reqSeq || !main.contains(tableBox)) return;
         var seen = {};
         calls.forEach(function (x) { seen[x._id] = true; });
@@ -4864,6 +4871,7 @@
         calls = calls.concat(added);
         serverCounts = d.counts || serverCounts;
         hasMore = Boolean(d.has_more && (d.calls || []).length);
+        nextCursor = d.next_cursor || null;
         moreInflight = false;
         draw();
       }).catch(function (e) {
@@ -4871,9 +4879,10 @@
         moreInflight = false;
         moreErr = e || new Error("Couldn't load older calls.");
         draw();
-      }));
+      });
     }
     function draw() {
+      if (moreObserver) { moreObserver.disconnect(); moreObserver = null; }
       var sc = (!hasMore || !serverCounts) ? null : serverCounts;
       var totalCalls = sc ? sc.total : calls.length;
       var liveCalls = sc ? sc.live : calls.filter(function (c) { return c.live; }).length;
@@ -4908,11 +4917,12 @@
           if (moreErr) {
             tableBox.appendChild(emptyState("alert", "Couldn't load older calls",
               (moreErr && moreErr.message) || "Please try again.",
-              h("button.btn.sm.primary", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } }, "Retry")));
+              h("button.btn.sm.primary", { type: "button", onclick: loadMore }, "Retry")));
           } else {
             tableBox.appendChild(emptyState("search", "No matches in " + calls.length + " loaded calls",
               "Older calls haven't been loaded yet (" + totalCalls + " total in this range).",
-              h("button.btn.sm.primary", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } }, moreInflight ? "Loading…" : "Load more")));
+              h("span.small.muted", moreInflight ? "Loading older calls…" : "Loading older calls…")));
+            if (!moreInflight && nextCursor) setTimeout(loadMore, 0);
           }
         } else if (!calls.length && dateCtrl.isActive()) {
           tableBox.appendChild(emptyState("cal", "No calls in this date range",
@@ -4939,12 +4949,23 @@
             h("td.nowrap", h("span", { title: when(c.started_at) }, ago(c.started_at))));
         })))));
       if (hasMore) {
-        tableBox.appendChild(h("div.table-more",
+        var more = h("div.table-more", { role: "status", "aria-live": "polite" },
           moreErr
             ? h("span.small.bad-text", (moreErr && moreErr.message) || "Couldn't load older calls.")
-            : h("span.small.muted", "Showing " + calls.length + " of " + totalCalls + " calls"),
-          h("button.btn.sm", { type: "button", disabled: moreInflight, onclick: function (e) { loadMore(e.currentTarget); } },
-            moreErr ? "Retry" : moreInflight ? "Loading…" : "Load more")));
+            : moreInflight ? h("span.row.small.muted", h("span.vp-spin", { "aria-hidden": "true" }), "Loading older calls…")
+              : h("span.small.muted", "Showing " + calls.length + " of " + totalCalls + " calls"),
+          moreErr ? h("button.btn.sm", { type: "button", onclick: loadMore }, "Retry") : null);
+        tableBox.appendChild(more);
+        if (!moreErr && !moreInflight && nextCursor && window.IntersectionObserver) {
+          moreObserver = new IntersectionObserver(function (entries) {
+            if (entries[0].isIntersecting) loadMore();
+          }, { rootMargin: "400px" });
+          moreObserver.observe(more);
+        } else if (!moreErr && !moreInflight && nextCursor) {
+          more.appendChild(h("button.btn.sm", { type: "button", onclick: loadMore }, "Load more"));
+        }
+      } else if (calls.length) {
+        tableBox.appendChild(h("div.table-more", { role: "status" }, "All calls loaded"));
       }
     }
     function openCall(c) {
@@ -5544,7 +5565,7 @@
     var root = target || main;
     clear(root);
     var b = Object.assign({}, saved);
-    var ids = { color: uid(), hex: uid(), name: uid(), file: uid() };
+    var ids = { color: uid(), hex: uid(), name: uid(), file: uid(), avatar: uid() };
     var bizName = t.display_name || t.name || "Your business";
 
     // --- form controls ---
@@ -5587,6 +5608,7 @@
       uploadBtn.setAttribute("aria-disabled", "true");
       return upload("/api/admin/branding/logo", new File([blob], "logo.png", { type: blob.type || "image/png" })).then(function (r) {
         b.logo_url = r.logo_url; saved.logo_url = r.logo_url;
+        b.launcher = r.launcher; saved.launcher = r.launcher;
         drawLogo(); draw(); toast("Logo saved");
       }).catch(fail).then(function () { uploadBtn.removeAttribute("aria-disabled"); });
     }
@@ -5627,6 +5649,34 @@
       launcherRadios.logo.checked = b.launcher === "logo";
     }
 
+    var avatarFile = h("input", { type: "file", id: ids.avatar, accept: "image/png,image/jpeg,image/webp", class: "sr-only" });
+    var avatarUpload = h("label.btn", { for: ids.avatar }, "Upload avatar");
+    var avatarRemove = h("button.btn.danger", { type: "button", onclick: function (e) {
+      busy(e.currentTarget, api("DELETE", "/api/admin/branding/avatar").then(function (r) {
+        b.avatar_url = r.avatar_url; saved.avatar_url = r.avatar_url; drawAvatar(); draw();
+      }));
+    } }, "Remove avatar");
+    var avatarPreview = h("div.logo-pick");
+    function drawAvatar() {
+      clear(avatarPreview);
+      if (b.avatar_url) avatarPreview.appendChild(h("img", { src: b.avatar_url, alt: "Welcome message avatar", style: "width:72px;height:72px;object-fit:cover;border-radius:50%" }));
+      else avatarPreview.appendChild(h("span.small.muted", "No avatar selected"));
+      avatarUpload.textContent = b.avatar_url ? "Replace avatar" : "Upload avatar";
+      avatarRemove.hidden = !b.avatar_url;
+    }
+    avatarFile.addEventListener("change", function () {
+      var chosen = avatarFile.files[0]; avatarFile.value = "";
+      if (!chosen) return;
+      if (!/^image\/(png|jpeg|webp)$/.test(chosen.type) || chosen.size > 10 * 1024 * 1024) return toast("Choose a PNG, JPG or WEBP under 10 MB.", true);
+      var reader = new FileReader();
+      reader.onload = function () { logoEditor(reader.result, b.color, function (blob) {
+        return upload("/api/admin/branding/avatar", new File([blob], "avatar.png", { type: blob.type || "image/png" })).then(function (r) {
+          b.avatar_url = r.avatar_url; saved.avatar_url = r.avatar_url; drawAvatar(); draw(); toast("Avatar saved");
+        }).catch(fail);
+      }); };
+      reader.readAsDataURL(chosen);
+    });
+
     function radios(group, label, options, key) {
       var inputs = {};
       var row = h("div.radio-row", { role: "radiogroup", "aria-label": label }, options.map(function (o) {
@@ -5651,7 +5701,7 @@
     var animSw = switchEl("Animate the chat button", A().animate, function (e) { A().animate = e.target.checked; showClosed(); draw(); });
     var styleIn = {};
     var styleRow = h("div.radio-row", { role: "radiogroup", "aria-label": "Animation style" },
-      [["ripple", "Soft ripple"], ["pulse", "Gentle pulse"], ["float", "Floating"]].map(function (o) {
+      [["ripple", "Soft ripple"], ["pulse", "Gentle pulse"], ["float", "Floating"], ["glow", "Soft glow"], ["bounce", "Gentle bounce"]].map(function (o) {
         styleIn[o[0]] = h("input", { type: "radio", name: "br-att-style", value: o[0], checked: A().style === o[0],
           onchange: function () { A().style = o[0]; showClosed(); draw(); } });
         return h("label.inline", styleIn[o[0]], o[1]);
@@ -5682,7 +5732,7 @@
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
       busy(save, api("PUT", "/api/admin/branding", {
-        color: b.color, logo_url: b.logo_url || null,
+        color: b.color, logo_url: b.logo_url || null, avatar_url: b.avatar_url || null,
         launcher: b.launcher, position: b.position, theme: b.theme,
         attention: { animate: !!A().animate, style: A().style, message_on: !!A().message_on, message: (A().message || "").trim(),
           text_color: A().text_color, bg_color: A().bg_color }
@@ -5694,6 +5744,8 @@
       h("div.field", h("label", { for: ids.color }, "Brand colour", hexHelp), h("div.row", picker, hex)),
       h("div.field", h("label", { for: ids.file }, "Logo", h("span.help", "PNG, JPG or WEBP, up to 10 MB. After choosing it you can zoom, move and trim it to fit the round badge.")),
         h("div.lp-row", logoBox, h("div.lp-actions", file, adjustBtn, uploadBtn, removeBtn))),
+      h("div.field", h("label", { for: ids.avatar }, "Welcome message avatar", h("span.help", "This image appears in the chat window and is separate from the floating button logo.")),
+        h("div.lp-row", avatarPreview, h("div.lp-actions", avatarFile, avatarUpload, avatarRemove))),
       h("div.field", h("label", null, "Chat button"), launcher.row),
       h("div.field", h("label", null, "Button position"), position.row),
       h("div.field", h("label", null, "Light or dark", h("span.help",
@@ -5718,8 +5770,9 @@
     var close = h("span.bp-x", { html: CLOSE_ICON });
     pv.sub = h("small");
     pv.head.appendChild(pv.logo); pv.head.appendChild(h("div.bp-title", pv.title, pv.sub)); pv.head.appendChild(close);
+    pv.greet = h("div.bp-m.bp-agent", "Hi! How can I help with your roof or gutters today?");
     var panel = h("div.bp-panel", pv.head,
-      h("div.bp-log", h("div.bp-m.bp-agent", "Hi! How can I help with your roof or gutters today?"), pv.user,
+      h("div.bp-log", pv.greet, pv.user,
         h("div.bp-m.bp-agent", "Yes, quotes are free and there's no obligation.")),
       h("div.bp-bar", h("span.bp-in", "Type your message…"), h("span.bp-send")));
     pv.stage.appendChild(panel); pv.stage.appendChild(pv.att); pv.stage.appendChild(pv.launch); pv.stage.appendChild(pv.tip);
@@ -5745,14 +5798,20 @@
       pv.title.textContent = bizName;
       pv.sub.textContent = (b.assistant_name || "").trim();
       pv.sub.hidden = !pv.sub.textContent;
-      pv.logo.hidden = !b.logo_url;
-      if (b.logo_url) pv.logo.src = b.logo_url;
+      pv.logo.hidden = !b.avatar_url;
+      if (b.avatar_url) pv.logo.src = b.avatar_url;
+      clear(pv.greet);
+      if (b.avatar_url) pv.greet.appendChild(h("img", { src: b.avatar_url, alt: "", style: "width:24px;height:24px;flex:none;border-radius:50%;object-fit:cover;margin-right:6px" }));
+      pv.greet.appendChild(h("span", "Hi! How can I help with your roof or gutters today?"));
+      pv.greet.style.display = b.avatar_url ? "flex" : "";
       clear(pv.launch);
       if (b.launcher === "logo" && b.logo_url) pv.launch.appendChild(h("img", { src: b.logo_url, alt: "" }));
       else pv.launch.appendChild(h("span", { html: CHAT_ICON }));
       var a = A(), msgOn = a.message_on && (a.message || "").trim();
-      pv.att.className = "bp-att" + (a.animate && a.style !== "float" ? " " + a.style : "");
-      pv.stage.classList.toggle("float", !!(a.animate && a.style === "float"));
+      pv.att.className = "bp-att" + (a.animate && (a.style === "ripple" || a.style === "pulse") ? " " + a.style : "");
+      ["float", "glow", "bounce"].forEach(function (style) {
+        pv.stage.classList.toggle(style, !!(a.animate && a.style === style));
+      });
       pv.tip.hidden = !msgOn;
       pv.tip.firstChild.textContent = (a.message || "").trim();
       pv.tip.style.setProperty("--tb", a.bg_color); pv.tip.style.setProperty("--tt", a.text_color);
@@ -5763,7 +5822,7 @@
         + cr.toFixed(1) + ":1). Pick colours further apart so every visitor can read the message." : "";
       desc.textContent = "Preview: " + (b.launcher === "logo" && b.logo_url ? "logo" : "chat icon") + " button, bottom "
         + b.position + ", colour " + c + " with " + (tc === "#ffffff" ? "white" : "dark") + " text"
-        + (a.animate ? ", " + { ripple: "soft ripple", pulse: "gentle pulse", float: "floating" }[a.style] + " effect" : "")
+        + (a.animate ? ", " + { ripple: "soft ripple", pulse: "gentle pulse", float: "floating", glow: "soft glow", bounce: "gentle bounce" }[a.style] + " effect" : "")
         + (msgOn ? ", message “" + a.message.trim() + "”" : "") + ".";
     }
 
@@ -5777,11 +5836,10 @@
     } else {
       root.appendChild(h("div", header("Branding", "Make the chat button and window look like your business."), grid));
     }
-    drawLogo(); draw();
+    drawLogo(); drawAvatar(); draw();
   }
 
   // ---------- Test playground ----------
-  var TEST_TAB_KEY = "va_test_tab";
   var PATHS = {
     bank: ["Approved answer", "ok", "Your exact approved answer from the Answer Bank. This is the safest kind of reply."],
     fact: ["From your profile", "ok", "Built from a fact in your Business profile, quoted as written."],
@@ -5815,23 +5873,15 @@
       refreshMe().then(viewTest).catch(fail);
       return;
     }
-    var tab = read(TEST_TAB_KEY) === "preview" ? "preview" : "chat";
     var body = h("div");
-    var seg = h("div.seg", { role: "tablist", "aria-label": "Playground mode" }, [["chat", "Simulator"], ["preview", "Website preview"]].map(function (t) {
-      return h("button", { type: "button", role: "tab", "aria-pressed": String(t[0] === tab), "aria-selected": String(t[0] === tab), onclick: function () {
-        tab = t[0]; store(TEST_TAB_KEY, tab);
-        seg.querySelectorAll("button").forEach(function (b) { var on = b.textContent === t[1]; b.setAttribute("aria-pressed", String(on)); b.setAttribute("aria-selected", String(on)); });
-        draw();
-      } }, t[1]);
-    }));
     main.appendChild(h("div.test-page",
       h("div.ov-head",
         h("div", h("h1", "Test playground"),
-          h("p.muted", "Talk to your assistant the way a customer would, and see exactly how each reply was made.")),
-        seg),
+          h("p.muted", "Talk to your assistant and preview it on your website."))),
       body));
-    function draw() { clear(body); (tab === "chat" ? testSimulator : testPreview)(body); }
-    draw();
+    body.classList.add("test-combined");
+    testSimulator(body);
+    testPreview(body);
   }
 
   function testSimulator(box) {
@@ -6142,7 +6192,7 @@
       var secs = h("select", { id: "tel-secs", onchange: function (e) { f.ring_seconds = Number(e.target.value); } },
         [10, 15, 20, 25, 30, 45].map(function (n) { return h("option", { value: n }, n + " seconds"); }));
       secs.value = String(f.ring_seconds || 20);
-      var rounds = h("select", { id: "tel-rounds", onchange: function (e) { f.rounds = Number(e.target.value); } },
+      var rounds = h("select", { id: "tel-rounds", "aria-describedby": "tel-rounds-help", onchange: function (e) { f.rounds = Number(e.target.value); } },
         [[1, "Once"], [2, "Twice"], [3, "Three times"]].map(function (o) { return h("option", { value: o[0] }, o[1]); }));
       rounds.value = String(f.rounds || 2);
       var known = Object.keys(t.team_numbers || {});
@@ -6154,8 +6204,9 @@
         choice("ring-mode", f.ring_mode, [
           ["in_turn", "One at a time", "Each number rings in turn. Good when one person usually takes calls."],
           ["all_at_once", "Everyone at once", "All the numbers ring together; the first to pick up gets the call."]], function (v) { f.ring_mode = v; }),
-        h("div.grid2", h("div.field", h("label", { for: "tel-secs" }, "Ring each for"), secs),
-          h("div.field", h("label", { for: "tel-rounds" }, "Go round the list", h("span.help", "Between rounds the caller hears “Still trying to reach someone for you”.")), rounds)),
+        h("div.grid2.ph-timing", h("div.field", h("label", { for: "tel-secs" }, "Ring each for"), secs),
+          h("div.field", h("label", { for: "tel-rounds" }, "Go round the list"), rounds,
+            h("span.help", { id: "tel-rounds-help" }, "Between rounds the caller hears “Still trying to reach someone for you”."))),
         switchEl("Ask whoever answers to press 1 to take the call", f.screening, function (e) { f.screening = e.target.checked; }),
         h("p.small.muted", "They hear who's calling and why first. If a voicemail picks up or they're busy, the next number is tried, so a customer is never left talking to a voicemail.")));
 

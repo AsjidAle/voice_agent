@@ -213,8 +213,10 @@ def delete_conversation(conversation_id: str, request: Request, tenant=Depends(t
 
 def list_calls(request: Request, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,
                limit: int = Query(200, ge=1, le=2000), offset: int = Query(0, ge=0),
+               before_at: str | None = None, before_id: str | None = None,
                tenant=Depends(tenant_for_admin)):
-    return conversation_view(inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset),
+    return conversation_view(inbox.list_calls(tenant, date_from=date_from, date_to=date_to, tz=tz, limit=limit, offset=offset,
+                                               before_at=before_at, before_id=before_id),
                              conversation_diagnostics(request))
 
 

@@ -77,6 +77,8 @@ router.add_api_route('/api/admin/branding', branding.get_branding, methods=["GET
 router.add_api_route('/api/admin/branding', branding.put_branding, methods=["PUT"])
 router.add_api_route('/api/admin/branding/logo', branding.upload_logo, methods=["POST"])
 router.add_api_route('/api/admin/branding/logo', branding.delete_logo, methods=["DELETE"])
+router.add_api_route('/api/admin/branding/avatar', branding.upload_avatar, methods=["POST"])
+router.add_api_route('/api/admin/branding/avatar', branding.delete_avatar, methods=["DELETE"])
 router.add_api_route('/api/admin/branding/detect', branding.detect, methods=["POST"])
 
 # ---------- calendar ----------

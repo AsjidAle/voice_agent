@@ -21,6 +21,7 @@ MAX_LOGO_BYTES = 1024 * 1024
 DEFAULTS = {
     "color": "#1f6feb",
     "logo_url": None,
+    "avatar_url": None,
     "assistant_name": None,
     "launcher": "icon",
     "position": "right",
@@ -31,6 +32,7 @@ _BRANDING_KEYS = (
     "color",
     "text_color",
     "logo_url",
+    "avatar_url",
     "assistant_name",
     "launcher",
     "position",
@@ -46,7 +48,7 @@ ATTENTION_DEFAULTS = {
     "text_color": "#1b1f24",
     "bg_color": "#ffffff",
 }
-ATTENTION_STYLES = ("ripple", "pulse", "float")
+ATTENTION_STYLES = ("ripple", "pulse", "float", "glow", "bounce")
 MESSAGE_MAX = 80
 
 HEX_RE = re.compile(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b")
@@ -269,20 +271,20 @@ def logo_path(tenant_id, url):
     return brand_dir(tenant_id) / name
 
 
-def prune_logos(tenant_id, keep_url):
-    """Delete brand files other than the current logo."""
-    keep = logo_path(tenant_id, keep_url)
+def prune_logos(tenant_id, *keep_urls):
+    """Delete brand files other than the selected launcher and avatar images."""
+    keep = {logo_path(tenant_id, url) for url in keep_urls if url}
     folder = brand_dir(tenant_id)
     if not folder.is_dir():
         return
 
     for file_path in folder.iterdir():
-        if file_path.is_file() and file_path != keep:
+        if file_path.is_file() and file_path not in keep:
             file_path.unlink(missing_ok=True)
 
     db.media_files.delete_many({
         "tenant_id": tenant_id,
-        "_id": {"$regex": "^/media/[^/]+/brand/", "$ne": keep_url or ""},
+        "_id": {"$regex": "^/media/[^/]+/brand/", "$nin": [url for url in keep_urls if url]},
     })
 
 
@@ -306,6 +308,7 @@ def update_branding(tenant, body):
     tid = tenant["_id"]
     current = branding_of(tenant)
     logo = current["logo_url"]
+    avatar = current["avatar_url"]
 
     if "logo_url" in body.model_fields_set:
         logo = body.logo_url or None
@@ -324,12 +327,19 @@ def update_branding(tenant, body):
             raise ApiError("Only platform admins can change the assistant's name.", 403)
 
     launcher = body.launcher if logo else "icon"
+    if "avatar_url" in body.model_fields_set:
+        avatar = body.avatar_url or None
+        if avatar and avatar != current["avatar_url"]:
+            path = logo_path(tid, avatar)
+            if not path or not path.is_file():
+                raise ApiError("That avatar isn't available any more. Please upload it again.", 422)
 
     attention_payload = body.attention.model_dump() if body.attention else current["attention"]
     branding = {
         "color": body.color,
         "text_color": text_color_for(body.color),
         "logo_url": logo,
+        "avatar_url": avatar,
         "assistant_name": current.get("assistant_name"),
         "launcher": launcher,
         "position": body.position,
@@ -338,22 +348,37 @@ def update_branding(tenant, body):
     }
 
     _save_branding(tid, branding)
-    prune_logos(tid, logo)
+    prune_logos(tid, logo, avatar)
     return branding
 
 
 def save_uploaded_logo(tenant, data):
     url = store_logo(tenant["_id"], data)
-    branding = {**branding_of(tenant), "logo_url": url}
+    branding = {**branding_of(tenant), "logo_url": url, "launcher": "logo"}
     _save_branding(tenant["_id"], branding)
-    prune_logos(tenant["_id"], url)
+    prune_logos(tenant["_id"], url, branding.get("avatar_url"))
     return branding
 
 
 def remove_logo(tenant):
     branding = {**branding_of(tenant), "logo_url": None, "launcher": "icon"}
     _save_branding(tenant["_id"], branding)
-    prune_logos(tenant["_id"], None)
+    prune_logos(tenant["_id"], branding.get("avatar_url"))
+    return branding
+
+
+def save_uploaded_avatar(tenant, data):
+    url = store_logo(tenant["_id"], data)
+    branding = {**branding_of(tenant), "avatar_url": url}
+    _save_branding(tenant["_id"], branding)
+    prune_logos(tenant["_id"], branding.get("logo_url"), url)
+    return branding
+
+
+def remove_avatar(tenant):
+    branding = {**branding_of(tenant), "avatar_url": None}
+    _save_branding(tenant["_id"], branding)
+    prune_logos(tenant["_id"], branding.get("logo_url"))
     return branding
 
 
