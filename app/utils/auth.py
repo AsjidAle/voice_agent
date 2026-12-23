@@ -17,7 +17,7 @@ from app.utils import security
 
 LOCAL_HOSTS = security.LOCAL_HOSTS
 # endpoint name (last path part) -> rate-limit kind
-_KINDS = {"config": "config", "ping": "ping", "chat": "chat", "voice": "voice", "greeting": "greeting",
+_KINDS = {"config": "config", "ping": "ping", "chat": "chat", "restore": "chat", "voice": "voice", "greeting": "greeting",
           "updates": "poll", "release": "chat", "callback": "call", "transcribe": "voice", "live": "listen"}
 
 

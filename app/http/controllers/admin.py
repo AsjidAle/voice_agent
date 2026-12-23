@@ -27,6 +27,7 @@ from app.services import (
     business_facts,
     identity,
     inbox,
+    handover,
     knowledge,
     overview as overview_service,
     profile,
@@ -209,6 +210,11 @@ def get_conversation(conversation_id: str, request: Request, tenant=Depends(tena
 
 def delete_conversation(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
     return inbox.delete_conversation(tenant, conversation_id, getattr(request.state, "user_id", None))
+
+
+def start_conversation_handover(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    return handover.start_owner_handover(tenant, conversation_id, getattr(request.state, "user_id", None),
+                                         getattr(request.state, "role", "owner"))
 
 
 def list_calls(request: Request, date_from: str | None = None, date_to: str | None = None, tz: str | None = None,

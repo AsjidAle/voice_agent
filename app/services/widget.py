@@ -112,3 +112,37 @@ def handle_chat(tenant, visitor_id, text, conversation_id, client_ip, path, coun
 
     reply = respond(tenant, conv, text, "chat")
     return {"conversation_id": conv["_id"], "reply": reply}
+
+
+def restore_chat(tenant, visitor_id, conversation_id):
+    """Return a visitor's recent server conversation, bounded by the existing chat-memory entitlement.
+
+    The browser copy is only a hint. Tenant, visitor id, and the configured retention window are checked here so a
+    copied conversation id cannot reveal another visitor's messages and an expired chat starts cleanly.
+    """
+    from datetime import timedelta
+    from app.services import handover
+    hours = entitlements.chat_memory_hours(tenant)
+    if not hours or not conversation_id:
+        raise ApiError("Conversation unavailable", 404)
+    conv = db.conversations.find_one({"_id": conversation_id, "tenant_id": tenant["_id"],
+                                      "visitor_id": (visitor_id or "")[:100]})
+    if not conv:
+        raise ApiError("Conversation unavailable", 404)
+    cutoff = db.now() - timedelta(hours=hours)
+    if (conv.get("updated_at") or conv.get("created_at") or cutoff) < cutoff:
+        raise ApiError("Conversation expired", 404)
+    messages = []
+    for msg in (conv.get("messages") or [])[-30:]:
+        if msg.get("role") not in ("user", "agent", "human") or not isinstance(msg.get("text"), str):
+            continue
+        at = msg.get("at")
+        row = {"role": msg["role"], "text": msg["text"][:4000],
+               "at": at.isoformat() if hasattr(at, "isoformat") else at}
+        if msg.get("role") == "human" and msg.get("name"):
+            row["name"] = str(msg["name"])[:80]
+        messages.append(row)
+    ho = handover._latest_handover(conversation_id)
+    return {"conversation_id": conv["_id"], "messages": messages,
+            "handover": handover._widget_handover_view(tenant, ho) if ho else None,
+            "updated_at": conv.get("updated_at")}

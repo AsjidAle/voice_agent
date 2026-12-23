@@ -481,6 +481,32 @@
     return c.open === true;
   }
 
+  // The browser copy is only a fast hint. Validate it against the tenant's server-side conversation before showing it.
+  // The API checks the visitor id and the existing chat-memory retention window.
+  function restoreServerChat() {
+    if (!state.conv || !memoryMs()) return Promise.resolve(false);
+    return req("/conversation/" + encodeURIComponent(state.conv) + "/restore?visitor_id=" + encodeURIComponent(state.visitor))
+      .then(function (res) {
+        var messages = Array.isArray(res.messages) ? res.messages.filter(function (m) {
+          return m && (m.role === "user" || m.role === "agent" || m.role === "human") && typeof m.text === "string";
+        }).slice(-30).map(function (m) {
+          var row = m.role === "human" ? { role: "human", text: m.text, name: m.name } : { role: m.role, text: m.text };
+          if (m.at) row.at = m.at;
+          return row;
+        }) : [];
+        if (!messages.some(function (m) { return m.role === "user"; })) throw new Error("Conversation unavailable");
+        state.history = messages;
+        state.ho = res.handover && res.handover.id ? Object.assign({ after: messages.length ? messages[messages.length - 1].at : null }, res.handover) : null;
+        var raw = load("chat", null) || {};
+        raw.history = state.history; raw.ho = state.ho; raw.at = Date.now(); raw.v = state.visitor;
+        try { localStorage.setItem(STORE + "chat", JSON.stringify(raw)); } catch (e) { /* ignore */ }
+        return true;
+      }).catch(function () {
+        forgetChat(); state.conv = null; state.history = []; state.ho = null; state.restored = false;
+        return false;
+      });
+  }
+
   // ---------- light / dark ----------
   // "site": match the host page (its background brightness), re-checked when the page switches theme;
   // "auto": the visitor's device setting; "light"/"dark": fixed.
@@ -723,6 +749,7 @@
     if (a.number) ho.number = a.number;
     if (a.callback != null) ho.callback = a.callback;
     if (a.agent) ho.agent = a.agent;
+    if (ho.status === "active") { clearInterval(state.waitTimer); state.waitTimer = null; ho.waitUntil = null; ho.waitExpired = false; }
     state.ho = ho; save("ho", ho);
     renderHandover();
     schedulePoll(0);
@@ -771,8 +798,16 @@
       ui.ho.appendChild(p);
       return;
     }
-    var dots = el("span", "dots"); dots.innerHTML = "<i></i><i></i><i></i>";
-    p.appendChild(dots); p.appendChild(document.createTextNode("Connecting you to the team…"));
+    var waiting = ho.waitUntil && ho.waitUntil > Date.now();
+    if (waiting) {
+      var left = Math.max(1, Math.ceil((ho.waitUntil - Date.now()) / 1000));
+      var dots = el("span", "dots"); dots.innerHTML = "<i></i><i></i><i></i>";
+      p.appendChild(dots); p.appendChild(document.createTextNode("Waiting " + left + " seconds for a receptionist…"));
+    } else if (ho.waitExpired) {
+      p.appendChild(document.createTextNode("No receptionist is available right now."));
+    } else {
+      p.appendChild(document.createTextNode("No receptionist has joined yet."));
+    }
     var row = el("div", "row");
     if (ho.number) row.appendChild(telLink(ho.number));
     if (ho.callback) {
@@ -780,10 +815,28 @@
       cb.addEventListener("click", requestCallback);
       row.appendChild(cb);
     }
-    var keep = el("button", null, "Keep chatting with the assistant"); keep.type = "button";
-    keep.addEventListener("click", releaseHandover);
-    row.appendChild(keep);
+    if (!waiting && !ho.waitExpired) [10, 30].forEach(function (seconds) {
+      var wait = el("button", null, "Wait " + seconds + " seconds"); wait.type = "button";
+      wait.addEventListener("click", function () { waitForReceptionist(seconds); }); row.appendChild(wait);
+    });
+    var keep = el("button", null, "Continue with the assistant"); keep.type = "button";
+    keep.addEventListener("click", releaseHandover); row.appendChild(keep);
     ui.ho.appendChild(p); ui.ho.appendChild(row);
+  }
+
+  function waitForReceptionist(seconds) {
+    if (!state.ho || state.ho.status !== "waiting") return;
+    clearInterval(state.waitTimer);
+    state.ho.waitUntil = Date.now() + seconds * 1000; state.ho.waitExpired = false; save("ho", state.ho);
+    renderHandover();
+    state.waitTimer = setInterval(function () {
+      if (!state.ho || state.ho.status !== "waiting") { clearInterval(state.waitTimer); state.waitTimer = null; return; }
+      if (Date.now() >= state.ho.waitUntil) {
+        clearInterval(state.waitTimer); state.waitTimer = null; state.ho.waitUntil = null; state.ho.waitExpired = true;
+        renderHandover(); poll();
+      } else renderHandover();
+    }, 1000);
+    poll();
   }
 
   function schedulePoll(ms) {
@@ -819,6 +872,7 @@
 
   function endHandover() {
     clearTimeout(state.pollTimer);
+    clearInterval(state.waitTimer); state.waitTimer = null;
     state.ho = null; save("ho", null);
     renderHandover();
   }
@@ -1034,22 +1088,22 @@
     req("/config").then(function (cfg) {
       state.config = cfg || {};
       var wasOpen = restoreChat();        // chat memory: last visit's conversation, if recent enough
-      document.body.appendChild(host);
-      build(state.config);
-      if (script.getAttribute("data-open") === "true") toggle(true);
-      else if (wasOpen) toggle(true, true);
-      if (state.config.voice_enabled) loadFiller();
-      if (state.ho) { renderHandover(); schedulePoll(0); }  // a person may have replied while the page was away
-      // record the install: once a day per browser is plenty (every page load used to hit the request limit
-      // of a visitor browsing several pages, and the console filled with 429s)
-      if (!script.hasAttribute("data-no-ping") && Date.now() - (load("ping", 0) || 0) > 86400000) {
-        save("ping", Date.now());
-        postJSON("/ping", { page: location.href }).catch(function () { /* optional */ });
-      }
-      window.VoiceAgent = { open: function () { toggle(true); }, close: function () { toggle(false); },
-        reset: function () {
-          resetChat();
-        } };
+      return restoreServerChat().then(function () {
+        document.body.appendChild(host);
+        build(state.config);
+        if (script.getAttribute("data-open") === "true") toggle(true);
+        else if (wasOpen && state.conv) toggle(true, true);
+        if (state.config.voice_enabled) loadFiller();
+        if (state.ho) { renderHandover(); schedulePoll(0); }  // a person may have replied while the page was away
+        // record the install: once a day per browser is plenty (every page load used to hit the request limit
+        // of a visitor browsing several pages, and the console filled with 429s)
+        if (!script.hasAttribute("data-no-ping") && Date.now() - (load("ping", 0) || 0) > 86400000) {
+          save("ping", Date.now());
+          postJSON("/ping", { page: location.href }).catch(function () { /* optional */ });
+        }
+        window.VoiceAgent = { open: function () { toggle(true); }, close: function () { toggle(false); },
+          reset: function () { resetChat(); } };
+      });
     }).catch(function (e) {
       console.warn("[voice-agent] not loaded:", e.message);
     });

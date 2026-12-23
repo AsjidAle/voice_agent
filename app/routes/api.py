@@ -10,6 +10,7 @@ router = ApiRouter()
 router.add_api_route('/api/widget/{key}/config', widget.widget_config, methods=["GET"])
 router.add_api_route('/api/widget/{key}/ping', widget.widget_ping, methods=["POST"])
 router.add_api_route('/api/widget/{key}/chat', widget.widget_chat, methods=["POST"])
+router.add_api_route('/api/widget/{key}/conversation/{conversation_id}/restore', widget.widget_restore, methods=["GET"])
 
 # ---------- voice ----------
 router.add_api_route('/api/widget/{key}/transcribe/live', voice.transcribe_live, methods=["POST"])
@@ -50,6 +51,7 @@ router.add_api_route('/api/admin/leads/{lead_id}', admin.update_lead, methods=["
 router.add_api_route('/api/admin/conversations', admin.list_conversations, methods=["GET"])
 router.add_api_route('/api/admin/conversations/{conversation_id}', admin.get_conversation, methods=["GET"])
 router.add_api_route('/api/admin/conversations/{conversation_id}/delete', admin.delete_conversation, methods=["POST"])
+router.add_api_route('/api/admin/conversations/{conversation_id}/handover', admin.start_conversation_handover, methods=["POST"])
 router.add_api_route('/api/admin/calls', admin.list_calls, methods=["GET"])
 router.add_api_route('/api/admin/outbox', admin.list_outbox, methods=["GET"])
 router.add_api_route('/api/admin/security', admin.get_security, methods=["GET"])
