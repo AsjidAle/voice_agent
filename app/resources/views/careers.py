@@ -81,11 +81,14 @@ def _crumbs(items: list[tuple[str, str]]) -> str:
     return f'<nav class="crumbs" aria-label="Breadcrumb">{trail} › {e(items[-1][0])}</nav>'
 
 
-def _role_row(slug: str, role: dict, where_text: str, filled: bool = False) -> str:
+def _role_row(slug: str, role: dict, where_text: str, status: str = "open") -> str:
     openings = _openings_badge(role)
-    extra_chip = '<span class="done">Filled</span>' if filled else (f'<span class="hi">{e(openings)}</span>' if openings else "")
+    status_label = (f'{role["openings"]} filled' if status == "filled" and (role.get("openings") or 0) > 1
+                    else status.title())
+    extra_chip = (f'<span class="done">{e(status_label)}</span>' if status != "open"
+                  else (f'<span class="hi">{e(openings)}</span>' if openings else ""))
     meta = f'<span>{e(role["type"])}</span><span>{e(where_text)}</span>{extra_chip}'
-    cls = "jr filled" if filled else "jr"
+    cls = "jr " + status if status != "open" else "jr"
     return (
         f'<a class="{cls}" href="/careers/{slug}"><span class="jr-main"><b>{e(role["title"])}</b>'
         f'<span>{e(role["summary"])}</span></span><span class="jr-meta">{meta}</span>'
@@ -93,7 +96,9 @@ def _role_row(slug: str, role: dict, where_text: str, filled: bool = False) -> s
     )
 
 
-def _team_count_label(open_count: int, filled_count: int) -> str:
+def _team_count_label(open_count: int, filled_count: int, closed_count: int = 0) -> str:
+    if closed_count:
+        return f"{open_count} open, {filled_count} filled, {closed_count} closed"
     if open_count:
         suffix = "role" if open_count == 1 else "roles"
         base = f"{open_count} {suffix}"
@@ -122,18 +127,28 @@ def render_careers_index_body(
         team_slug = td["slug"]
         line_html = f"<p>{e(TEAM_LINES[team_slug])}</p>" if team_slug in TEAM_LINES else ""
         open_html = "".join(
-            _role_row(item["slug"], item["role"], item["where"], filled=False)
+            _role_row(item["slug"], item["role"], item["where"])
             for item in td["open_roles"]
         )
         filled_html = "".join(
-            _role_row(item["slug"], item["role"], item["where"], filled=True)
+            _role_row(item["slug"], item["role"], item["where"], status="filled")
             for item in td["filled_roles"]
         )
-        count_label = _team_count_label(len(td["open_roles"]), len(td["filled_roles"]))
+        closed_html = "".join(
+            _role_row(item["slug"], item["role"], item["where"], status="closed")
+            for item in td["closed_roles"]
+        )
+        if team_slug == "engineering":
+            count_html = ""
+        elif team_slug == "quality":
+            count = len(td["open_roles"]) + len(td["filled_roles"]) + len(td["closed_roles"])
+            count_html = f'<span>{count} {"role" if count == 1 else "roles"}</span>'
+        else:
+            count_html = f'<span>{_team_count_label(len(td["open_roles"]), len(td["filled_roles"]), len(td["closed_roles"]))}</span>'
         group_sections.append(
             f'<section class="tsec" id="team-{team_slug}" aria-labelledby="th-{team_slug}"><div class="th">'
-            f'<h3 id="th-{team_slug}">{e(td["label"])}</h3><span>{count_label}</span>{line_html}</div>'
-            f'<div class="jlist">{open_html}{filled_html}</div></section>'
+            f'<h3 id="th-{team_slug}">{e(td["label"])}</h3>{count_html}{line_html}</div>'
+            f'<div class="jlist">{open_html}{filled_html}{closed_html}</div></section>'
         )
 
     roles = "".join(group_sections) or "<p>We don't have open roles right now. Check back soon.</p>"
@@ -267,7 +282,7 @@ def render_role_body(
     *,
     slug: str,
     role: dict,
-    filled: bool,
+    role_status: str,
     brand: str,
     privacy_email: str,
     team_label: str,
@@ -282,11 +297,13 @@ def render_role_body(
     vals=None,
     error=None,
 ) -> str:
-    status_row = (
-        [("Status", "Filled")]
-        if filled
-        else ([("Openings", str(role["openings"]))] if role.get("openings") else [])
-    )
+    open_role = role_status == "open"
+    if open_role:
+        status_row = [("Openings", str(role["openings"]))] if role.get("openings") else []
+    else:
+        status_label = (f'{role["openings"]} positions filled'
+                        if role_status == "filled" and (role.get("openings") or 0) > 1 else role_status.title())
+        status_row = [("Status", status_label)]
     fact_rows = (
         [("Team", team_label), ("Type", role["type"]), ("Location", where_long)]
         + status_row
@@ -300,7 +317,7 @@ def render_role_body(
     )
 
     how_steps = '<ol class="steps">' + "".join(f"<li><b>{e(t)}.</b> {e(d)}</li>" for t, d in HIRING_STEPS) + "</ol>"
-    form_html = "" if filled else _render_apply_form(
+    form_html = "" if not open_role else _render_apply_form(
         slug,
         role,
         brand=brand,
@@ -317,23 +334,28 @@ def render_role_body(
         _role_card("list", "What you'll do", _role_list(role["do"], "ck blue")) if role.get("do") else "",
         _role_card("check", "What you need", _role_list(role["need"])) if role.get("need") else "",
         _role_card("star", "Nice to have", _role_list(role["nice"], "ck blue")) if role.get("nice") else "",
-        "" if filled else _role_card("steps", "How we hire", how_steps),
+        "" if not open_role else _role_card("steps", "How we hire", how_steps),
         form_html,
     ])
 
     side = (
         '<div class="cta-side"><b>This role is filled</b><p>We\'ve hired for it and aren\'t taking applications. '
         'See the other open roles below.</p></div>'
-        if filled
+        if role_status == "filled"
         else (
-            '<div class="cta-side"><b>Interested?</b><p>Applying takes about five minutes. Have your CV ready as a PDF or Word file.</p>'
-            '<a class="btn primary" href="#apply">Apply now</a></div>'
+            '<div class="cta-side"><b>This role is closed</b><p>We aren\'t taking applications for it. '
+            'See the other open roles below.</p></div>'
+            if role_status == "closed"
+            else (
+                '<div class="cta-side"><b>Interested?</b><p>Applying takes about five minutes. Have your CV ready as a PDF or Word file.</p>'
+                '<a class="btn primary" href="#apply">Apply now</a></div>'
+            )
         )
     )
     if others_html:
         side += f'<nav class="others" aria-label="Other open roles"><h3>Other open roles</h3>{others_html}</nav>'
 
-    acts = "" if filled else '<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a></div>'
+    acts = "" if not open_role else '<div class="acts" style="margin-top:26px"><a class="btn primary" href="#apply">Apply now</a></div>'
 
     return render_template(
         "careers_role.html",

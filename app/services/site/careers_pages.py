@@ -39,6 +39,7 @@ def careers_index_page():
     v = guides._v()
     slugs = C.open_roles()
     filled = C.filled_roles()
+    closed = C.closed_roles()
     teams_data = []
     for t, label in C.TEAMS.items():
         open_roles = [
@@ -51,12 +52,18 @@ def careers_index_page():
             for s in filled
             if C.ROLES[s]["team"] == t
         ]
-        if open_roles or filled_roles:
+        closed_roles = [
+            {"slug": s, "role": C.ROLES[s], "where": C.where(C.ROLES[s])}
+            for s in closed
+            if C.ROLES[s]["team"] == t
+        ]
+        if open_roles or filled_roles or closed_roles:
             teams_data.append({
                 "slug": t,
                 "label": label,
                 "open_roles": open_roles,
                 "filled_roles": filled_roles,
+                "closed_roles": closed_roles,
             })
 
     stats = [
@@ -137,10 +144,10 @@ def _job_ld(slug, r, v):
 
 def role_page(slug, vals=None, error=None, status=200):
     r = C.ROLES.get(slug)
-    if not r or not (r.get("open", True) or r.get("filled")):
+    if not r or not (r.get("open", True) or r.get("filled") or r.get("closed")):
         raise HTTPException(404, "Not found")
 
-    filled = not r.get("open", True)
+    role_status = "open" if r.get("open", True) else "filled" if r.get("filled") else "closed"
     v = guides._v()
     other_slugs = [s for s in C.open_roles() if s != slug][:5]
     others = [(s, C.ROLES[s]["title"], C.TEAMS[C.ROLES[s]["team"]]) for s in other_slugs]
@@ -148,7 +155,7 @@ def role_page(slug, vals=None, error=None, status=200):
     body = careers_view.render_role_body(
         slug=slug,
         role=r,
-        filled=filled,
+        role_status=role_status,
         brand=v["brand"],
         privacy_email=config.PRIVACY_EMAIL,
         team_label=C.TEAMS[r["team"]],
@@ -164,9 +171,10 @@ def role_page(slug, vals=None, error=None, status=200):
         error=error,
     )
 
-    meta_tail = "This role has been filled." if filled else f"Apply online at {v['brand']}."
-    ld_list = [] if filled else [_job_ld(slug, r, v)]
-    extra_kw = {"index": False} if filled else {}
+    meta_tail = (f"Apply online at {v['brand']}." if role_status == "open"
+                 else f"This role has been {role_status}.")
+    ld_list = [_job_ld(slug, r, v)] if role_status == "open" else []
+    extra_kw = {} if role_status == "open" else {"index": False}
     return guides.render_layout(
         f"/careers/{slug}",
         f"{r['title']} ({C.where(r)}) | Careers at {v['brand']}",
@@ -186,7 +194,7 @@ def role_page(slug, vals=None, error=None, status=200):
 
 
 def resolve_role_view(slug: str):
-    """Return ('redirect', target) for moved slugs or ('html', (doc, status)) for active/filled roles."""
+    """Return ('redirect', target) for moved slugs or ('html', (doc, status)) for visible roles."""
     if slug in C.MOVED:
         return "redirect", f"/careers/{C.MOVED[slug]}"
     return "html", role_page(slug)

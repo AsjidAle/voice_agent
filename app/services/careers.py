@@ -8,9 +8,9 @@
                        bucket is set up, or the upload fails, is it kept in the database ("data"); move_cvs_to_storage
                        moves those to the bucket once it works.
 
-Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER); to close one, set "open": False. A role we
-hired for is "open": False and "filled": True: /careers lists it under "Recently filled" and its page stays up, without
-the form or a job listing for Google. "posted" is the day a role went up (POSTED when it has none). The words are US
+Roles live here, in ROLES: to open one, add it (and its slug to ROLE_ORDER). A role we hired for has "open": False and
+"filled": True; a position closed without a hire has "open": False and "closed": True. Both remain on /careers without
+an application form or a job listing for Google. "posted" is the day a role went up (POSTED when it has none). The words are US
 English, for the people the calling and sales roles talk to."""
 import logging
 import re
@@ -80,7 +80,7 @@ ROLES = {
         "question": "Tell us about a team you led: how many people, what they sold, and the numbers you hit.",
     },
     "closer": {
-        "title": "Sales Closer", "team": "sales", "type": "Full-time", "openings": 1,
+        "title": "Sales Closer", "team": "sales", "type": "Full-time", "openings": 1, "open": False, "closed": True,
         "summary": "Run the demos our calling team books, show business owners Reyoz answering a real call, and turn them into paying customers.",
         "about": "Our calling agents book video calls with roofing and home-service business owners. You run those calls: find out "
                  "how many calls they miss, show Reyoz answering one live, answer the hard questions honestly, and close. "
@@ -170,7 +170,7 @@ ROLES = {
         "question": "Tell us about a feature you built end to end: what it did, how you built it, and what you'd do differently.",
     },
     "frontend-developer": {
-        "title": "Frontend Developer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False,
+        "title": "Frontend Developer", "team": "engineering", "type": "Full-time", "openings": 1, "remote": True, "open": False, "filled": True,
         "posted": date(2026, 12, 11),
         "summary": "Build the screens business owners use every day: the Reyoz dashboard, the chat widget on their websites and our own site.",
         "about": "Business owners set up Reyoz, read their leads and listen to their calls in our dashboard, and their customers "
@@ -215,7 +215,7 @@ ROLES = {
         "question": "Tell us about an outage or incident you handled: what broke, how you found it, and what you changed afterwards.",
     },
     "software-qa": {
-        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 1, "remote": True,
+        "title": "Software QA Engineer", "team": "quality", "type": "Full-time", "openings": 1, "remote": True, "open": False, "closed": True,
         "summary": "Test every release of the dashboard, website chat and phone features before our customers see it.",
         "about": "Every change to Reyoz reaches business owners and their customers. You test it first: the owner's dashboard, "
                  "the chat and voice widget on websites, sign-up and billing, and calls to the AI receptionist. You write "
@@ -256,7 +256,7 @@ ROLES = {
         "question": "Describe the best bug you've found: how you found it and why it mattered.",
     },
     "call-qa": {
-        "title": "Call Quality Analyst", "team": "quality", "type": "Full-time", "openings": 3,
+        "title": "Call Quality Analyst", "team": "quality", "type": "Full-time", "openings": 3, "open": False, "filled": True,
         "summary": "Listen to our AI receptionist's calls and our team's sales calls, score them, and get every problem fixed.",
         "about": "Reyoz answers real phone calls for businesses, and our sales team makes calls every day. You listen. On "
                  "the AI receptionist's calls you check it understood the caller, got the name, number and address right, "
@@ -357,6 +357,10 @@ def open_roles():
 
 def filled_roles():
     return [s for s in ROLE_ORDER if ROLES[s].get("filled")]
+
+
+def closed_roles():
+    return [s for s in ROLE_ORDER if ROLES[s].get("closed")]
 
 
 def posted(r):
