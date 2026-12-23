@@ -165,7 +165,8 @@ def render_faq_section(items, heading="Frequently asked questions"):
     return f"<h2>{e(heading)}</h2>{rows}"
 
 
-def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
+def render_cta(brand: str, roofing: bool = False, here: str = "", *, show_button: bool = True,
+               say_own_website: bool = True) -> str:
     if roofing:
         return (
             f'<section class="ctab"><div><h2>Talk to homeowners while they’re comparing quotes</h2><p>{e(brand)} checks '
@@ -180,10 +181,11 @@ def render_cta(brand: str, roofing: bool = False, here: str = "") -> str:
         if here != guide
         else ""
     )
+    website = "your own website" if say_own_website else "your website"
+    button = '<a class="btn primary" href="/signup">Get started</a>' if show_button else ""
     return (
-        f'<section class="ctab"><div><h2>Talk to visitors before they leave</h2><p>Try {e(brand)} with your own website. '
-        f'See how the AI answers a customer’s first question and helps them reach your team.{intro}</p></div>'
-        '<a class="btn primary" href="/signup">Get started</a></section>'
+        f'<section class="ctab"><div><h2>Talk to visitors before they leave</h2><p>Try {e(brand)} with {website}. '
+        f'See how the AI answers a customer’s first question and helps them reach your team.{intro}</p></div>{button}</section>'
     )
 
 
@@ -273,7 +275,8 @@ def render_industries_body(brand: str, cards_items: list) -> str:
     cards = render_cards(cards_items)
     return (
         f'<article><p class="lead">A homeowner may need an urgent repair. A salon client may just need a time slot. '
-        f'See how {e(brand)} handles those requests by chat or call and when your team can step in.</p>{cards}</article>{render_cta(brand)}'
+        f'See how {e(brand)} handles those requests by chat or call and when your team can step in.</p>{cards}</article>'
+        f'{render_cta(brand, show_button=False, say_own_website=False)}'
     )
 
 
