@@ -5075,6 +5075,7 @@
       api("GET", "/api/admin/conversations/" + encodeURIComponent(id)).then(function (c) {
         if (currentId !== id) return;                                // another one was opened meanwhile
         var msgs = c.messages || [], counts = {};
+        var ho = handovers[id];
         if (me && me.conversation_diagnostics) msgs.forEach(function (m) { if (m.role !== "user" && m.path) { var k = pathInfo(m.path); counts[k[0]] = counts[k[0]] || [k[1], 0]; counts[k[0]][1]++; } });
         var name = ((c.state || {}).lead || {}).name;
         clear(detail).appendChild(h("div.ib-head",
@@ -5083,6 +5084,11 @@
           h("div.grow", h("h2", name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")),
             h("div.muted.small", dayAndTime(c.created_at) + " · " + (function (n) { return n + " message" + (n === 1 ? "" : "s") + " from the customer"; })(msgs.filter(function (m) { return m.role === "user"; }).length))),
           c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null,
+          !ho ? h("button.btn.sm.primary", { type: "button", onclick: function () {
+            api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/handover").then(function () {
+              return loadHandovers().then(function () { openConv(id, false); });
+            }).catch(fail);
+          } }, "Hand over to human") : null,
           (!me || me.role !== "rep") ? h("button.btn.sm.ghost", { type: "button", onclick: function () { deleteConv(); } }, "Delete") : null));
         if (Object.keys(counts).length) detail.appendChild(h("div.ib-paths", h("span.muted.small", "Replies:"),
           Object.keys(counts).map(function (k) { return h("span.path-pill." + counts[k][0], k + " · " + counts[k][1]); })));
@@ -5108,7 +5114,6 @@
         var tx = h("div.ib-tx", transcriptEl(msgs, { who: name || "Customer", inBubbleTime: true }));
         detail.appendChild(tx);
         tx.scrollTop = atBottom ? tx.scrollHeight : oldTop;
-        var ho = handovers[id];
         if (ho) takeover(ho, tx, name);
       }).catch(fail);
     }
@@ -5195,7 +5200,7 @@
           bar.appendChild(h("button.btn.sm.primary", { type: "button", onclick: function () { act("claim", "You're now chatting. The assistant has stopped replying."); } }, "Take over chat"));
         } else if (status === "active") {
           bar.appendChild(h("div.grow", h("b", "You're chatting with " + (name || "the customer")), h("div.small", "The assistant won't reply until you hand back.")));
-          bar.appendChild(h("button.btn.sm", { type: "button", onclick: function () { act("release", "Handed back to the assistant"); } }, "Hand back to assistant"));
+          bar.appendChild(h("button.btn.sm", { type: "button", onclick: function () { act("release", "Returned to the assistant"); } }, "Return to AI"));
           bar.appendChild(h("button.btn.sm.ghost", { type: "button", onclick: function () { act("close", "Conversation closed"); } }, "Close"));
         } else bar.appendChild(h("div.grow", h("b", "Handover ended")));
         composer.hidden = status !== "active";

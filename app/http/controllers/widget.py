@@ -35,3 +35,7 @@ def widget_chat(body: ChatIn, request: Request, tenant=Depends(tenant_for_widget
         request.url.path,
         country=security.client_country(request),
     )
+
+
+def widget_restore(conversation_id: str, visitor_id: str = "", tenant=Depends(tenant_for_widget)):
+    return widget_service.restore_chat(tenant, visitor_id, conversation_id)

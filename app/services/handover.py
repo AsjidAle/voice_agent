@@ -330,6 +330,21 @@ def claim_handover(tenant, ho_id, user_id, role):
     return item(done)
 
 
+def start_owner_handover(tenant, conversation_id, user_id, role):
+    """Create and immediately claim a manual dashboard takeover for a conversation."""
+    from app.http.controllers.base import ApiError, NotFound
+    conv = db.conversations.find_one({"_id": conversation_id, "tenant_id": tenant["_id"]})
+    if not conv:
+        raise NotFound("Not found")
+    if not enabled(tenant):
+        raise ApiError("Human handover is not enabled for this business.", 409)
+    ho, _ = start(tenant, conv, "chat", "Requested by the team")
+    done = claim(tenant, ho, user_id)
+    if not done:
+        raise ApiError("Someone else has just taken this chat.", 409)
+    return item(done)
+
+
 def post_human_message(tenant, ho_id, user_id, role, text):
     from app.http.controllers.base import ApiError
 
