@@ -98,7 +98,10 @@
     });
   }
   // the error's words: the shared shape's message, or FastAPI's detail from the APIs outside it (widget, webhooks)
-  function errMessage(res) { return !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail); }
+  function errMessage(res) {
+    var msg = !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail);
+    return String(msg || "").replace(/^request:\s*value error,\s*/i, "");
+  }
   function api(method, path, body, extraHeaders) { return request(method, path, { json: body, headers: extraHeaders }); }
   function apiForm(method, path, form) { return request(method, path, { body: form }); }
   function upload(path, file) { var fd = new FormData(); fd.append("file", file); return request("POST", path, { body: fd }); }
@@ -901,6 +904,7 @@
         return;
       }
       var pw = h("input", { id: "r-pw", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
+      var pwHint = passwordStrengthHint(pw);
       var again = h("input", { id: "r-pw2", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Save new password and log in");
       var form = h("form.stack", { onsubmit: function (e) {
@@ -921,7 +925,9 @@
       } },
         h("h2", "Choose a new password"),
         h("p.muted", "You'll be logged out on your other devices."),
-        field("r-pw", "New password", withPasswordToggle(pw), "At least 10 characters."),
+        h("div.field",
+          h("label", { for: "r-pw" }, "New password", h("span.help", "At least 10 characters.")),
+          withPasswordToggle(pw), pwHint),
         field("r-pw2", "New password again", withPasswordToggle(again)));
       var err = formError(form);
       form.append(err.el, btn, backToLogin());
@@ -931,6 +937,7 @@
     function drawSignup() {
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
+      var pwHint = passwordStrengthHint(pw);
       var confirmPw = h("input", { type: "password", id: "s-confirm-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
       var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
@@ -956,7 +963,9 @@
         h("h2", "Create your assistant"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
-        field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
+        h("div.field",
+          h("label", { for: "s-pw" }, "Password", h("span.help", "At least 10 characters.")),
+          withPasswordToggle(pw), pwHint),
         field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw), "Enter the same password again."),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
