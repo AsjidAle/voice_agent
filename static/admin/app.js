@@ -127,7 +127,7 @@
   var LOCK = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
 
   // ---------- Select (react-select style) ----------
-  // Every <select> in the dashboard is upgraded on insertion: a searchable, keyboard-friendly control
+  // Every <select> in the dashboard is upgraded on insertion: a selection-only, keyboard-friendly control
   // in the style of react-select. The native <select> stays in the DOM, hidden, as the source of
   // truth: code keeps reading and setting .value and listening for "change" as before.
   var NATIVE_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
@@ -138,10 +138,10 @@
     var multi = sel.multiple, focused = -1, shown = [], query = "";
     var input = h("input.rs-input", { type: "text", autocomplete: "off", spellcheck: false, "aria-autocomplete": "list",
       role: "combobox", "aria-expanded": "false", "aria-haspopup": "listbox" });
-    if (sel.hasAttribute("data-select-only")) {
-      input.readOnly = true;
-      input.setAttribute("aria-autocomplete", "none");
-    }
+    // This input is only the focus target for the custom listbox. It must never accept arbitrary text:
+    // every dropdown value comes from one of the native <option> elements.
+    input.readOnly = true;
+    input.setAttribute("aria-autocomplete", "none");
     var shownValue = h("span.rs-disp");     // chips / value / placeholder; the input stays put so it keeps focus
     var valueBox = h("div.rs-value", shownValue, input);
     var clearBtn = h("span.rs-clear", { "aria-hidden": "true", title: "Clear", html:
@@ -3424,7 +3424,7 @@
     var d = new Date(iso + "T00:00:00");
     return d.toLocaleDateString(undefined, long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric", month: "short" });
   }
-  /** Time picker: a select of 15-minute steps (upgraded to the searchable select). */
+  /** Time picker: a select of 15-minute steps (upgraded to the selection-only select). */
   function timeSelect(value, from, to, onchange, label) {
     var s = h("select", { "aria-label": label, onchange: function () { onchange(s.value); } });
     for (var m = from; m <= to; m += 15) s.appendChild(h("option", { value: minToHm(m) }, timeLabel(minToHm(m))));
