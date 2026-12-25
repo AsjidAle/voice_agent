@@ -1752,6 +1752,9 @@
 
   function renderProfile(data) {
     var target = (profileBox && profileBox.isConnected) ? profileBox : main;
+    var platformOnly = !!(me && me.conversation_diagnostics);
+    target.classList.toggle("customer-profile", !platformOnly);
+    if (!platformOnly) target.style.setProperty("--profile-summary-height", "0px");
     clear(target);
     var fields = data.fields || {}, schema = data.schema, edits = {};
     var byKey = {}; schema.fields.forEach(function (f) { byKey[f.key] = f; });
@@ -1812,8 +1815,8 @@
         h("div", h("b", done + "/" + total), h("span", "Details filled")),
         h("div" + (required ? ".bad" : ""), h("b", String(required)), h("span", "Required missing")),
         h("div" + (toCheck ? ".warn" : ""), h("b", String(toCheck)), h("span", "To check"))));
-    target.appendChild(summary);
-    if (window.ResizeObserver) {
+    if (platformOnly) target.appendChild(summary);
+    if (platformOnly && window.ResizeObserver) {
       var summarySize = new ResizeObserver(function () {
         target.style.setProperty("--profile-summary-height", summary.offsetHeight + "px");
       });
@@ -1837,16 +1840,16 @@
       var all = st.done === st.keys.length;
       nav.appendChild(h("button.pfx-navi", { type: "button", onclick: function () { jump(st.id); } },
         h("span.pfx-navic", icon(meta[0], 15)), h("span.grow", g[0]),
-        st.missing ? h("span.pfx-navn.bad", { title: st.missing + " required missing" }, "!")
+        platformOnly ? (st.missing ? h("span.pfx-navn.bad", { title: st.missing + " required missing" }, "!")
           : all ? h("span.pfx-navn.ok", { title: "All filled in" }, icon("check", 12))
-          : h("span.pfx-navn", st.done + "/" + st.keys.length)));
+          : h("span.pfx-navn", st.done + "/" + st.keys.length)) : null));
       var grid = h("div.pf-grid");
       var card = h("section.card.pfx-sec", { id: st.id, tabindex: "-1", "aria-labelledby": st.id + "-h" },
         h("header.pfx-head",
           h("span.pfx-ic", icon(meta[0], 18)),
           h("div.grow", h("h2", { id: st.id + "-h" }, g[0]), h("p.muted.small", meta[1])),
-          h("span.pfx-count" + (st.missing ? ".bad" : all ? ".ok" : ""),
-            st.missing ? st.missing + " required missing" : all ? "Complete" : st.done + " of " + st.keys.length + " filled")),
+          platformOnly ? h("span.pfx-count" + (st.missing ? ".bad" : all ? ".ok" : ""),
+            st.missing ? st.missing + " required missing" : all ? "Complete" : st.done + " of " + st.keys.length + " filled") : null),
         grid);
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
@@ -1862,7 +1865,7 @@
         if (know.policy[key] === "mandatory") {
           var lab = el.querySelector("label");
           // a quiet star while it's filled in; said in words only when it's missing
-          if (lab) lab.insertBefore(missingKeys[key] ? h("span.pfx-req.missing", "Required")
+          if (platformOnly && lab) lab.insertBefore(missingKeys[key] ? h("span.pfx-req.missing", "Required")
             : h("span.pfx-req", { title: "Required: your assistant can't go live without it", "aria-label": "required" }, "*"),
             lab.querySelector(".help"));      // beside the name, before the line of help under it
           if (missingKeys[key]) el.classList.add("req-missing");
@@ -2481,21 +2484,31 @@
   }
 
   function answerForm(a, reload, cancel) {
-    var qId = uid(), aId = uid();
-    var qs = h("textarea", { id: qId, rows: 3, placeholder: "Do you do free quotes?\nIs a quote free?" });
+    var aId = uid(), questionInputs = [];
     var ans = h("textarea", { id: aId, rows: 3 });
-    qs.value = a ? a.questions.join("\n") : ""; ans.value = a ? a.answer : "";
+    var questionList = h("div.qa-question-list");
+    function addQuestion(value, focus) {
+      var qId = uid(), input = h("input", { id: qId, type: "text", placeholder: "e.g. Do you do free quotes?", value: value || "" });
+      var row = h("div.qa-question-row", input, h("button.icon-btn.rm", { type: "button", "aria-label": "Remove question", title: "Remove question",
+        onclick: function () { if (questionInputs.length > 1) { row.remove(); questionInputs = questionInputs.filter(function (x) { return x !== input; }); } } }, icon("x", 14)));
+      questionInputs.push(input); questionList.appendChild(row);
+      if (focus) setTimeout(function () { input.focus(); });
+    }
+    (a && a.questions && a.questions.length ? a.questions : [""]).forEach(function (q) { addQuestion(q, false); });
+    var addQuestionBtn = h("button.btn.sm.ghost", { type: "button", onclick: function () { addQuestion("", true); } }, "+ Add another question");
+    ans.value = a ? a.answer : "";
     var save = h("button.btn.primary", { type: "submit" }, a ? "Save" : "Add and approve");
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
-      var body = { questions: qs.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean), answer: ans.value };
+      var body = { questions: questionInputs.map(function (input) { return input.value.trim(); }).filter(Boolean), answer: ans.value };
+      if (!body.questions.length) return toast("Add at least one customer question", true);
       var req = a ? api("PATCH", "/api/admin/answers/" + a._id, body) : api("POST", "/api/admin/answers", body);
       busy(save, req.then(function () { toast("Saved"); reload(); refreshMe(); }));
     } },
-      h("div.field", h("label", { for: qId }, "Questions", h("span.help", "One per line. Different ways a customer might ask it.")), qs),
+      h("div.field", h("label", null, "Questions", h("span.help", "Add each way a customer might ask this. They can share the same answer.")), questionList, addQuestionBtn),
       h("div.field", h("label", { for: aId }, "Answer", h("span.help", "Keep it short: one or two sentences work best on the phone.")), ans),
       h("div.row.end", h("button.btn", { type: "button", onclick: cancel }, "Cancel"), save));
-    setTimeout(function () { (a ? ans : qs).focus(); });
+    setTimeout(function () { (a ? ans : questionInputs[0]).focus(); });
     return form;
   }
 
@@ -5029,7 +5042,7 @@
       if (!rows.length) {
         pager.hidden = true;
         listBox.appendChild((query || sortBy !== "all") ? emptyState("search", "No matches", "Try another search or filter.")
-          : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
+          : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Try it in the playground")));
         return;
       }
       clear(pager);
@@ -6060,7 +6073,7 @@
         h("div.tc-foot", chips,
           h("form.tc-compose", { onsubmit: function (e) { e.preventDefault(); send(input.value); } }, input, sendBtn),
           h("p.tc-hint", "Enter to send · Shift+Enter for a new line"))),
-      inspector));
+      me && me.conversation_diagnostics ? inspector : null));
 
     skFill(msgs, h("div", { style: "padding:14px" },
       h("div.tc-row.agent", sk("40px", 40, "round"), h("div.tc-bubble", { style: "width:65%" }, sk("100%", 38, "bubble")))));
