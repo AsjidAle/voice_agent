@@ -980,6 +980,7 @@
     dlg.onclose = forced ? function () { if (!done) setTimeout(function () { if (!dlg.open) { dlg.showModal(); nw.focus(); } }); } : null;
     var cur = h("input", { type: "password", id: "pw-cur", autocomplete: "current-password" });
     var nw = h("input", { type: "password", id: "pw-new", autocomplete: "new-password", minlength: 10, required: true });
+    var pwHint = passwordStrengthHint(nw);
     var btn = h("button.btn.primary", { type: "submit" }, "Save password");
     body.appendChild(h("form.stack", { onsubmit: function (e) {
       e.preventDefault();
@@ -990,10 +991,21 @@
         + "Choose a new one to keep using your account.")
         : forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
       forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), withPasswordToggle(cur)),
-      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), withPasswordToggle(nw)),
+      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), withPasswordToggle(nw), pwHint),
       h("div.row.end", forced ? null : h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), btn)));
     if (!dlg.open) dlg.showModal();
     (forced ? nw : cur).focus();
+  }
+
+  function passwordStrengthHint(input) {
+    var hint = h("p.small.pw-strength", { role: "status", "aria-live": "polite" });
+    function update() {
+      var left = Math.max(0, 10 - input.value.length);
+      hint.textContent = left ? "Weak password: add " + left + " more character" + (left === 1 ? "" : "s") + "." : "Length requirement met. The server will also check whether this password has appeared in a data breach.";
+      hint.classList.toggle("bad-text", !!left);
+      hint.classList.toggle("ok-text", !left);
+    }
+    input.addEventListener("input", update); update(); return hint;
   }
 
   // ---------- Progress ----------
@@ -1760,6 +1772,7 @@
 
     function mark(key, value, wrap) {
       edits[key] = value; wrap.classList.add("dirty");
+      if (know && know.policy && know.policy[key] === "mandatory") wrap.classList.toggle("req-missing", !validProfileValue(key, value));
       var n = Object.keys(edits).length;
       saveBtn.disabled = false; saveNote.textContent = n + " unsaved change" + (n > 1 ? "s" : "");
     }
@@ -1775,7 +1788,18 @@
     });
 
     var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
-    know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
+    function validProfileValue(key, value) {
+      value = String(value == null ? "" : value).trim();
+      if (!value) return false;
+      if (key === "email") return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+      if (key === "phone" || key === "on_call_phone") { var digits = value.replace(/\D/g, ""); return digits.length >= 7 && digits.length <= 15; }
+      return true;
+    }
+    var missingItems = know.missing.filter(function (m) {
+      var field = fields[m.key], value = field && field.value;
+      return !validProfileValue(m.key, value);
+    });
+    missingItems.forEach(function (m) { missingKeys[m.key] = 1; });
     if ((data.review || []).length) target.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
@@ -1785,6 +1809,7 @@
     function filled(key) {
       var f = fields[key], v = f ? f.value : null;
       if (v == null || v === "") return false;
+      if (key === "email" || key === "phone" || key === "on_call_phone") return validProfileValue(key, v);
       if (Array.isArray(v)) return v.length > 0;
       if (typeof v === "object") return Object.keys(v).length > 0;
       return true;
@@ -1797,7 +1822,7 @@
       keys.forEach(function (k) { if (needsCheck(fields[k])) toCheck++; });
       return { name: g[0], keys: keys, done: n, missing: miss, id: "pf-sec-" + g[0].toLowerCase().replace(/[^a-z]+/g, "-") };
     });
-    var required = know.missing.length, pct = total ? Math.round(done * 100 / total) : 0;
+    var required = missingItems.length, pct = total ? Math.round(done * 100 / total) : 0;
 
     // 1. how complete the profile is, and the one thing to do next
     var summary = h("section.card.pfx-sum" + (required ? ".warn" : ""),
@@ -1806,7 +1831,7 @@
         h("h2", required ? required + (required === 1 ? " required detail is" : " required details are") + " missing"
           : pct === 100 ? "Your profile is complete" : "Your assistant has what it needs"),
         h("p.muted", required ? "Your assistant can't go live until " + (required === 1 ? "it's" : "they're") + " filled in. Jump to "
-            + know.missing.slice(0, 3).map(function (m) { return (byKey[m.key] || {}).label || m.key; }).join(", ") + "."
+            + missingItems.slice(0, 3).map(function (m) { return (byKey[m.key] || {}).label || m.key; }).join(", ") + "."
           : done + " of " + total + " details filled in. The more you add, the fewer questions it has to pass to your team.")),
       h("div.pfx-sum-facts",
         h("div", h("b", done + "/" + total), h("span", "Details filled")),
@@ -1857,6 +1882,7 @@
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
         else if (key === "price_book") el = priceBookField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
+        else if (key === "phone" || key === "on_call_phone") el = phoneProfileField(byKey[key], fields[key], mark, data.region);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
         if (know.policy[key] === "mandatory") {
@@ -2023,9 +2049,51 @@
     return h("div.field-head", h("label", { for: id }, def.label, def.help ? h("span.help", def.help) : null), badges(field));
   }
 
+  var PHONE_COUNTRIES = [
+    ["gb", "🇬🇧", "+44", "United Kingdom"], ["us", "🇺🇸", "+1", "United States"],
+    ["ca", "🇨🇦", "+1", "Canada"], ["au", "🇦🇺", "+61", "Australia"],
+    ["in", "🇮🇳", "+91", "India"], ["ae", "🇦🇪", "+971", "United Arab Emirates"],
+    ["pk", "🇵🇰", "+92", "Pakistan"]
+  ];
+  function phoneProfileField(def, field, mark, region) {
+    var id = "pf-" + def.key, raw = field && field.value ? String(field.value) : "";
+    var country = PHONE_COUNTRIES.filter(function (c) { return c[0] === (region === "us" ? "us" : "gb"); })[0] || PHONE_COUNTRIES[0];
+    var digits = raw.replace(/\D/g, "");
+    PHONE_COUNTRIES.some(function (c) {
+      var code = c[2].replace("+", "");
+      if (raw.indexOf(c[2]) === 0 || (digits.indexOf(code) === 0 && digits.length > 10)) {
+        country = c; digits = digits.slice(code.length); return true;
+      }
+      return false;
+    });
+    if (digits.charAt(0) === "0") digits = digits.slice(1);
+    var select = h("select", { "aria-label": def.label + " country" }, PHONE_COUNTRIES.map(function (c) {
+      return h("option", { value: c[0], selected: c[0] === country[0] }, c[1] + " " + c[2] + " · " + c[3]);
+    }));
+    var input = h("input", { id: id, type: "tel", inputmode: "tel", autocomplete: "tel", value: digits, placeholder: "Phone number" });
+    var wrap = h("div.field"), error = h("span.field-error", { role: "alert", hidden: true });
+    function normalized() {
+      var c = PHONE_COUNTRIES.filter(function (x) { return x[0] === select.value; })[0] || country;
+      var d = input.value.replace(/\D/g, "").replace(/^0+/, "");
+      return c[2] + d;
+    }
+    function check() {
+      var d = input.value.replace(/\D/g, "");
+      var invalid = d.length > 0 && (d.length < 6 || d.length > 14);
+      input.setAttribute("aria-invalid", invalid ? "true" : "false");
+      error.hidden = !invalid; error.textContent = invalid ? "Enter a valid phone number." : "";
+      if (!invalid) wrap.classList.remove("req-missing");
+      mark(def.key, d ? normalized() : null, wrap);
+    }
+    select.addEventListener("change", check); input.addEventListener("input", check);
+    wrap.appendChild(fieldHead(def, field, id));
+    wrap.appendChild(h("div.phone-field", select, input)); wrap.appendChild(error);
+    return wrap;
+  }
+
   function profileField(def, field, mark) {
     var id = "pf-" + def.key, value = field ? field.value : null, input;
-    var wrap = h("div.field");
+    var wrap = h("div.field"), error = null;
     if (def.kind === "bool") {
       input = h("select", { id: id }, h("option", { value: "" }, "Choose\u2026"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
       input.value = value === true ? "yes" : value === false ? "no" : "";
@@ -2056,7 +2124,16 @@
       // an example is shown once, in the empty field, not also as a line above it
       if (/^e\.g\./.test(def.help || "")) def = { key: def.key, label: def.label, kind: def.kind };
       input.value = value == null ? "" : String(value);
-      input.addEventListener("input", function () { mark(def.key, input.value, wrap); });
+      input.addEventListener("input", function () {
+        var value = input.value.trim(), invalid = value && ((def.key === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)));
+        input.setAttribute("aria-invalid", invalid ? "true" : "false");
+        if (def.key === "email") {
+          if (!error) { error = h("span.field-error", { role: "alert" }); wrap.appendChild(error); }
+          error.hidden = !invalid; error.textContent = invalid ? "Enter a valid email address." : "";
+        }
+        mark(def.key, input.value, wrap);
+        if (!invalid) wrap.classList.remove("req-missing");
+      });
     }
     wrap.appendChild(fieldHead(def, field, id));
     wrap.appendChild(input);
@@ -6862,7 +6939,7 @@
         list.appendChild(h("section.card.stack", h("div.row", h("h3", { style: "margin:0" }, w.name || "Integration"), h("span.grow"), remove),
           h("div.pf-grid2", wf("Provider", provider), wf("Connection name", name)), wf("Webhook URL", url),
           h("div.row", h("div.grow", wf("Signing secret", secret)), rotate),
-          h("p.small.muted", "Events: leads, bookings, handovers, and calls. Requests include a signed JSON payload.")));
+          null));
         w._inputs = { name: name, url: url, secret: secret, provider: provider };
       });
     }
@@ -6940,6 +7017,7 @@
     var cur = h("input", { id: ids.cur, type: "password", autocomplete: "current-password", required: true });
     var nw = h("input", { id: ids.nw, type: "password", autocomplete: "new-password", minlength: 10, required: true });
     var again = h("input", { id: ids.again, type: "password", autocomplete: "new-password", minlength: 10, required: true });
+    var pwHint = passwordStrengthHint(nw);
     var btn = h("button.btn.primary", { type: "submit" }, "Change password");
     var form = h("form.card", { id: "password", onsubmit: function (e) {
       e.preventDefault();
@@ -6955,7 +7033,7 @@
       h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
       h("div.pw-grid",
         h("div.field", h("label", { for: ids.cur }, "Current password"), withPasswordToggle(cur)),
-        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), withPasswordToggle(nw)),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), withPasswordToggle(nw), pwHint),
         h("div.field", h("label", { for: ids.again }, "New password again"), withPasswordToggle(again))),
       err,
       h("div.row.end", btn));

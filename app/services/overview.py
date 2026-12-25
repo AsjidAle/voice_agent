@@ -117,7 +117,6 @@ def overview(tenant, days=7, tz="UTC"):
     review = len((db.profiles.find_one({"_id": tid}, {"review": 1}) or {}).get("review") or [])
     fields = (db.profiles.find_one({"_id": tid}, {"fields.on_call_phone": 1}) or {}).get("fields") or {}
     numbers = ((tenant.get("forwarding") or {}).get("numbers") or {})
-    seen = db.conversations.find_one({"tenant_id": tid, "channel": {"$in": ["chat", "voice", "web_call"]}}, {"_id": 1})
     checklist = [
         {"key": "website", "label": "Read your website" if tenant.get("website") else "Add your website",
          "done": pages > 0, "href": "#/overview" if tenant.get("website") else "#/profile"},
@@ -127,7 +126,7 @@ def overview(tenant, days=7, tz="UTC"):
          "done": counts["answers_approved"] > 0 and counts["answers_suggested"] == 0,
          "note": f"{counts['answers_suggested']} waiting" if counts["answers_suggested"] else None},
         {"key": "publish", "label": "Publish your assistant", "done": bool(tenant.get("kb_version")), "href": "#/answers"},
-        {"key": "install", "label": "Add it to your website", "done": bool(tenant.get("verified") or seen), "href": "#/widget/install"},
+        {"key": "install", "label": "Add it to your website", "done": bool(tenant.get("verified")), "href": "#/widget/install"},
         {"key": "forwarding", "label": "Set your on-call number", "href": "#/forwarding",
          "done": bool(numbers.get("on_call") or (fields.get("on_call_phone") or {}).get("value"))},
         {"key": "calendar", "label": "Turn on online booking", "done": bool((tenant.get("calendar") or {}).get("enabled")),

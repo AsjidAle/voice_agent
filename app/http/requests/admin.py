@@ -248,6 +248,12 @@ class ProfilePatch(RootModel[dict[str, Any]]):
                 pricing.clean(value)
             elif kind == "map" and not isinstance(value, dict):
                 raise ValueError(f"{key} must be an object")
+            elif key == "email":
+                validate_email(str(value))
+            elif key in ("phone", "on_call_phone"):
+                digits = re.sub(r"\D", "", str(value))
+                if len(digits) < 7 or len(digits) > 15:
+                    raise ValueError(f"{key} must be a valid phone number")
         return self
 
 
