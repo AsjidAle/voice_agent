@@ -2666,9 +2666,11 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .pfx-sec .field-head label { margin: 0; font-size: 13.5px; font-weight: 620; }
 .pfx-sec .field-head .help { font-weight: 400; margin-top: 2px; }
 .phone-field { display: flex; align-items: stretch; gap: 8px; }
-.phone-field .rs { flex: 0 0 190px; }
+.phone-field .rs { flex: 0 0 150px; }
+.phone-field .rs-menu { max-height: 220px; overflow-y: auto; overscroll-behavior: contain; }
 .phone-field input { flex: 1; min-width: 0; }
 .field-error { display: block; margin-top: 5px; color: var(--bad); font-size: 12px; }
+@media (max-width: 640px) { .phone-field { gap: 6px; } .phone-field .rs { flex-basis: 132px; } }
 .pfx-sec .badges { flex: none; flex-wrap: nowrap; padding-top: 1px; }
 .pfx-st { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 500; color: var(--mut); white-space: nowrap; text-decoration: none; cursor: default; }
 .pfx-st svg { width: 12px; height: 12px; flex: none; opacity: .8; }

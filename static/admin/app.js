@@ -2051,9 +2051,14 @@
 
   var PHONE_COUNTRIES = [
     ["gb", "🇬🇧", "+44", "United Kingdom"], ["us", "🇺🇸", "+1", "United States"],
-    ["ca", "🇨🇦", "+1", "Canada"], ["au", "🇦🇺", "+61", "Australia"],
-    ["in", "🇮🇳", "+91", "India"], ["ae", "🇦🇪", "+971", "United Arab Emirates"],
-    ["pk", "🇵🇰", "+92", "Pakistan"]
+    ["ca", "🇨🇦", "+1", "Canada"], ["au", "🇦🇺", "+61", "Australia"], ["nz", "🇳🇿", "+64", "New Zealand"],
+    ["ie", "🇮🇪", "+353", "Ireland"], ["fr", "🇫🇷", "+33", "France"], ["de", "🇩🇪", "+49", "Germany"],
+    ["es", "🇪🇸", "+34", "Spain"], ["it", "🇮🇹", "+39", "Italy"], ["nl", "🇳🇱", "+31", "Netherlands"],
+    ["se", "🇸🇪", "+46", "Sweden"], ["no", "🇳🇴", "+47", "Norway"], ["dk", "🇩🇰", "+45", "Denmark"],
+    ["ch", "🇨🇭", "+41", "Switzerland"], ["za", "🇿🇦", "+27", "South Africa"], ["ng", "🇳🇬", "+234", "Nigeria"],
+    ["ke", "🇰🇪", "+254", "Kenya"], ["in", "🇮🇳", "+91", "India"], ["pk", "🇵🇰", "+92", "Pakistan"],
+    ["bd", "🇧🇩", "+880", "Bangladesh"], ["sg", "🇸🇬", "+65", "Singapore"], ["my", "🇲🇾", "+60", "Malaysia"],
+    ["ae", "🇦🇪", "+971", "United Arab Emirates"], ["sa", "🇸🇦", "+966", "Saudi Arabia"]
   ];
   function phoneProfileField(def, field, mark, region) {
     var id = "pf-" + def.key, raw = field && field.value ? String(field.value) : "";
