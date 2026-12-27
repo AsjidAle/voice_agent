@@ -185,6 +185,15 @@ for want, texts in CASES.items():
         got = own_site.topic(text)
         ok(got == want, f"{text!r} is about {want} (read as {got})")
 
+for text in ("after the business hours how will Reyoz handle my calls",
+             "as soon as I close my shop what happens to calls",
+             "time after the office timing"):
+    ok(own_site.topic(text) == "hours", f"{text!r} is recognized as an after-hours question")
+
+hours_answer = next(e["answer"] for e in own_site.entries() if e["template_key"] == "own_hours")
+ok("live chat handover" in hours_answer and "call transfer" in hours_answer and "callback" in hours_answer,
+   "the after-hours answer explains live transfer plans and the callback fallback")
+
 # demos: someone to show them, so their details are taken
 for text in ("demo pls", "can I get a demo", "I'd like to book a demo", "show me a demo", "demo"):
     ok(own_site.wants_demo(text), f"{text!r} asks for a demo")

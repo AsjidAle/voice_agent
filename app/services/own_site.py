@@ -220,7 +220,8 @@ ENTRIES = [
      ["Does it work out of hours?", "Is it available 24/7?", "Can I set my business hours?", "What happens when we're closed?",
       "Does it answer at night and at weekends?"],
      "It answers calls and chats 24/7, including after you close. You set your office hours in the dashboard; outside those "
-     "hours it answers from your approved information, takes the caller's message or enquiry, and sends the details to you."),
+     "hours it answers from your approved information and takes the caller's message or enquiry. On plans with live chat "
+     "handover or call transfer, it can put the caller through to your team; otherwise it sends their details for a callback."),
     ("accuracy",
      ["What if it gives a wrong answer?", "Does it make things up?", "Can I trust what it says?", "What if it gives the wrong price?",
       "How accurate is it?", "Does it hallucinate?"],
@@ -1105,8 +1106,8 @@ EXPLAIN = [
 EXPLAIN_HUMAN = ("I may not be explaining it well, and I'd like you to get a proper answer. Would you like someone from "
                  "the team to call you and walk you through it?")
 # nothing we know matches what was said: say what we CAN help with, before a call back is offered
-CLARIFY = ("Sorry, I didn't quite follow that. I can tell you what {brand} does, what it costs, or how to get started. "
-           "Which would you like?")
+CLARIFY = ("I want to make sure I address the right point. I can walk you through how {brand} handles calls and chats, "
+           "pricing, or getting set up. Which would be most useful?")
 _WHAT_IT_DOES = re.compile(r"^\W*(the first( one)?|what (it|reyoz|that) does|what (do )?you do|the first option)\W*$", re.I)
 
 
