@@ -30,6 +30,11 @@ def _tenant(key):
     return t
 
 
+def invalidate_widget_tenant_cache(public_key):
+    """Drop one widget tenant from the CORS cache after platform-admin security changes."""
+    _tenants.pop(public_key, None)
+
+
 def _header(scope, name):
     for k, v in scope.get("headers") or []:
         if k == name:

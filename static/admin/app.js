@@ -384,7 +384,7 @@
 
   // ---------- routing ----------
   var routes = {
-    start: viewStart, overview: viewOverview, progress: function () { location.replace("#/overview"); }, profile: viewProfile, answers: viewAnswers,
+    start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: function () { location.replace("#/overview"); }, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, widget: viewWidget, test: viewTest, calendar: viewCalendar, calls: viewCalls,
     install: function () { location.replace("#/widget/install"); }, branding: function () { location.replace("#/widget/branding"); },
@@ -437,7 +437,7 @@
     var name = parts[0] || (token ? "overview" : "start");
     if (!token || path === "/reset") { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
     else if (unverified()) { name = "start"; parts = ["start", "verify"]; }
-    else if (name === "start") { location.replace("#/overview"); return; }   // signed in and confirmed: nothing to do there
+    else if (name === "start" && parts[1] !== "setup") { location.replace("#/overview"); return; }   // setup is the verified user's onboarding step
     var out = !token || name === "start";
     document.body.classList.toggle("signed-out", out);
     document.getElementById("top").hidden = out;
@@ -698,55 +698,40 @@
       email.focus();
     }
     function drawSetup() {
-      var step = 1;
-      var setupName = "", setupBusiness = "";
       function websiteStep() {
-        var site = h("input", { type: "url", id: "o-site", placeholder: "www.yourbusiness.com", autocomplete: "url", required: true });
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Continue");
+        var site = h("input", { type: "text", id: "o-site", inputmode: "url", placeholder: "yourbusiness.com", autocomplete: "url", required: true });
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Read my website");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(btn, api("PATCH", "/api/admin/settings", { website: site.value }).then(function () {
-            step = 2; clear(card); detailsStep();
+            clear(card); detailsStep();
           }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
         } });
         var err = formError(form);
-        form.append(h("h2", "Add your website"), h("p.muted", "We’ll use it to prepare your assistant’s first answers."),
+        form.append(h("div.step-kicker", "Step 1 of 2"), h("h2", "Where should your receptionist work?"),
+          h("p.muted", "Add your website and we’ll start reading it in the background while you finish setup."),
           field("o-site", "Website", site), err.el, btn);
         card.appendChild(form); site.focus();
       }
       function detailsStep() {
         var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
         var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Open my dashboard");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
-          setupName = you.value; setupBusiness = biz.value; step = 3; clear(card); regionStep();
-        } });
-        var err = formError(form);
-        form.append(h("h2", "Tell us about you"), h("p.muted", "These details help us personalise your dashboard."),
-          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el, btn);
-        card.appendChild(form); you.focus();
-      }
-      function regionStep() {
-        var region = "us";
-        var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["us", "uk"].map(function (r) {
-          return h("label.inline", h("input", { type: "radio", name: "onboarding-region", value: r, checked: r === region,
-            onchange: function () { region = r; } }), r === "uk" ? "United Kingdom" : "United States");
-        }));
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
-        var form = h("form.stack", { onsubmit: function (e) {
-          e.preventDefault();
-          busy(btn, api("PATCH", "/api/admin/settings", { owner_name: setupName, name: setupBusiness, region: region }).then(function () {
-            openDashboard("#/overview");
+          busy(btn, api("PATCH", "/api/admin/settings", { owner_name: you.value, name: biz.value }).then(function () {
+            toast("Your website is being read in the background.");
+            openDashboard("#/progress");
           }).catch(function (x) { err.show(x.message); }));
         } });
         var err = formError(form);
-        form.append(h("h2", "Choose your region"), h("p.muted", "This sets your country-specific wording and defaults."),
-          h("div.field", h("label", null, "Where is your business based?"), radios), err.el, btn);
-        card.appendChild(form);
+        form.append(h("div.step-kicker", "Step 2 of 2"), h("h2", "Make it yours"),
+          h("p.muted", "While we prepare your receptionist, tell us who to call it and what business it represents."),
+          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el, btn);
+        card.appendChild(form); you.focus();
       }
       clear(card);
-      if (step === 1) websiteStep(); else if (step === 2) detailsStep(); else regionStep();
+      websiteStep();
     }
     var forgotEmail = "";
     function backToLogin() {
@@ -964,7 +949,7 @@
       var err = formError(form);
       form.insertBefore(err.el, btn);
       card.appendChild(form);
-      site.focus();
+      email.focus();
     }
     draw();
   }

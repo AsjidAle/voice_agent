@@ -1256,6 +1256,7 @@
       body.appendChild(section("Plan", planEditor(x, act)));
       body.appendChild(section("Features and limits for this organisation", overridesEditor(x, act)));
       body.appendChild(section("Chat widget", widgetEditor(x, act)));
+      body.appendChild(section("Demo recording access", demoOriginEditor(x, act)));
       body.appendChild(section("People", membersEditor(x, act)));
       body.appendChild(section("Credit", creditEditor(x, act)));
       body.appendChild(section("Referrals", referralBox(x, refresh)));
@@ -1459,6 +1460,24 @@
           : "Off: a reload starts a new chat. "),
         h("p.muted.small", "Comes from their plan's \u201cChat kept after a page reload\u201d feature and \u201cChat memory, hours\u201d limit. "
           + "To sell it to just this business, add the feature (and hours) under Features and limits above.")));
+  }
+
+  /** Temporary exact-origin access for a platform-admin-recorded demo; it expires automatically. */
+  function demoOriginEditor(x, act) {
+    var current = x.demo_origin;
+    var origin = input("url", current ? current.origin : (x.org.website || ""), { placeholder: "https://theirwebsite.com" });
+    var minutes = input("number", "60", { min: 5, max: 1440, inputmode: "numeric" });
+    var status = current ? h("p.small", "Active for ", h("b", current.origin), " until ", when(current.expires_at), ".")
+      : h("p.small.muted", "No temporary demo origin is active.");
+    return h("div.stack",
+      h("p.muted.small", "Temporarily permits this business's widget on one exact origin for a recorded demo. It does not disable origin checks globally and expires automatically."),
+      h("div.pf-grid2", field("Website origin", origin, "Use only the scheme and host, for example https://theirwebsite.com"), field("Expires after (minutes)", minutes, "5\u20131440 minutes.")),
+      h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/demo-origin", { origin: origin.value, expires_minutes: parseInt(minutes.value, 10) || 60 },
+          function () { toast("Demo origin enabled temporarily."); });
+      } }, "Enable demo origin"), current ? h("button.btn.sm.danger", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "DELETE", "/api/platform/orgs/" + x.org.id + "/demo-origin", undefined, function () { toast("Demo origin removed."); });
+      } }, "Remove") : null), status);
   }
 
   /** Open a business's dashboard in a new tab as one of its people (default: the owner). */

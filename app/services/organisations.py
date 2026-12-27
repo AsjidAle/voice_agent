@@ -5,6 +5,7 @@ Every change is written to the platform audit log and answers with the organisat
 platform admin's screen always shows the result of what was just done.
 """
 import re
+from datetime import timedelta
 from urllib.parse import urlparse
 
 from app.services import accounts
@@ -155,7 +156,34 @@ def view(tenant_id):
                        for c in business_categories.all_categories()["items"]],
         "chat_memory_hours": entitlements.chat_memory_hours(t),
         "location": _location(tenant_id, t),
+        "demo_origin": _demo_origin(t),
     })
+
+
+def _demo_origin(tenant):
+    security = tenant.get("security") or {}
+    origin, expires = security.get("demo_origin"), security.get("demo_origin_expires_at")
+    return {"origin": origin, "expires_at": expires} if origin and expires and expires > db.now() else None
+
+
+def set_demo_origin(tenant_id, origin, expires_minutes, admin):
+    """Temporarily allow one exact website origin for a platform-admin-recorded demo."""
+    tenant = get(tenant_id)
+    expires = db.now() + timedelta(minutes=expires_minutes)
+    db.tenants.update_one({"_id": tenant_id}, {"$set": {"security.demo_origin": origin,
+                                                          "security.demo_origin_expires_at": expires}})
+    from app.http.middlewares.asgi import invalidate_widget_tenant_cache
+    invalidate_widget_tenant_cache(tenant["public_key"])
+    return _changed(admin, "org.demo_origin.set", tenant_id, {"origin": origin, "expires_minutes": expires_minutes})
+
+
+def clear_demo_origin(tenant_id, admin):
+    tenant = get(tenant_id)
+    db.tenants.update_one({"_id": tenant_id}, {"$unset": {"security.demo_origin": "",
+                                                           "security.demo_origin_expires_at": ""}})
+    from app.http.middlewares.asgi import invalidate_widget_tenant_cache
+    invalidate_widget_tenant_cache(tenant["public_key"])
+    return _changed(admin, "org.demo_origin.clear", tenant_id)
 
 
 # ---------- view as a business ----------

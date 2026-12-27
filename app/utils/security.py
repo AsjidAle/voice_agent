@@ -85,6 +85,11 @@ def origin_allowed(tenant, host):
         return bool(s["allow_localhost"])
     if host == own_host():
         return True  # our own dashboard playground and demo page
+    demo = tenant.get("security") or {}
+    demo_host = request_host(demo.get("demo_origin"))
+    demo_expires = demo.get("demo_origin_expires_at")
+    if demo_host == host and demo_expires and demo_expires > db.now():
+        return True  # temporary, platform-admin-granted origin for a recorded demo
     domains = [d.lower() for d in tenant.get("domains") or []]
     if host in domains:
         return True

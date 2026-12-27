@@ -104,6 +104,7 @@ class OrgIn(BaseModel):
     def _clean_owner_name(cls, value: str) -> str:
         return value.strip()
 
+
     @field_validator("plan_id")
     @classmethod
     def _clean_plan_id(cls, value: str | None) -> str | None:
@@ -115,6 +116,27 @@ class OrgIn(BaseModel):
         if self.access == "set":
             validate_new_password(self.password or "")
         return self
+
+
+class DemoOriginIn(BaseModel):
+    origin: str = Field(max_length=300)
+    expires_minutes: int = Field(default=60, ge=5, le=1440)
+
+    @field_validator("origin")
+    @classmethod
+    def _clean_origin(cls, value: str) -> str:
+        raw = value.strip().rstrip("/")
+        parsed = urlparse(raw)
+        try:
+            host = parsed.hostname
+            port = parsed.port
+        except ValueError as exc:
+            raise ValueError("Enter a valid website origin, for example https://example.com") from exc
+        if (parsed.scheme not in ("http", "https") or not host or parsed.username or parsed.password
+                or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+            raise ValueError("Enter only the website origin, for example https://example.com")
+        netloc = host.lower().rstrip(".") + (f":{port}" if port else "")
+        return f"{parsed.scheme}://{netloc}"
 
 
 class DeleteOrgIn(BaseModel):
