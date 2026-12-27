@@ -2863,7 +2863,10 @@
       }).concat([[CUSTOM, "Enter another verified number\u2026"]]);
       var fromPick = select(fromOpts, nums.length ? nums[0].number : CUSTOM);
       var customFrom = input("tel", "", { placeholder: "+14409043909", autocomplete: "off" });
-      var customWrap = h("div", { hidden: fromPick.value !== CUSTOM, style: "margin-top:8px" }, customFrom);
+      var customProvider = bothOn ? select([["twilio", "Twilio"], ["signalwire", "SignalWire"]], d.provider || "twilio") : null;
+      var customProviderWrap = bothOn ? field("Provider for this number", customProvider,
+        "Choose the account that owns this custom From number. Twilio and SignalWire have separate international permissions.") : null;
+      var customWrap = h("div", { hidden: fromPick.value !== CUSTOM, style: "margin-top:8px" }, customFrom, customProviderWrap);
       fromPick.addEventListener("change", function () { customWrap.hidden = fromPick.value !== CUSTOM; if (!customWrap.hidden) customFrom.focus(); });
 
       var toIn = input("tel", lead ? lead.to : "", { placeholder: "+12145550199", autocomplete: "off" });
@@ -2996,9 +2999,11 @@
         session.cleanup();
         callBtn.disabled = true;
         var fromRow = nums.filter(function (n) { return n.number === fromNum; })[0];
+        var requestedProvider = fromRow && fromRow.provider ? fromRow.provider
+          : (bothOn && fromPick.value === CUSTOM ? customProvider.value : "");
         api("POST", "/api/platform/telephony/call", {
           from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum,
-          provider: fromRow && fromRow.provider ? fromRow.provider : "",
+          provider: requestedProvider,
           contact_email: lead && lead.email ? lead.email : "",
           contact_name: lead && lead.name ? lead.name : "",
           business: lead && lead.company ? lead.company : ""
