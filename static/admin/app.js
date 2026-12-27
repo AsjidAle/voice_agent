@@ -4827,6 +4827,7 @@
   function viewCalls() {
     var calls = [], serverCounts = null, hasMore = false, loadErr = null, moreErr = null;
     var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false, moreInflight = false;
+    var page = 1, pageSize = 25;
     var nextCursor = null, moreObserver = null;
     cleanups.push(function () { if (moreObserver) moreObserver.disconnect(); });
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
@@ -4835,7 +4836,7 @@
       header("Calls", "Every live call made with the Call button on your website, newest first."),
       skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card", h("div.toolbar", skFill(tabsBox, skTabs(5)),
-        h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }), dateCtrl.el)),
+        h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { page = 1; query = q; draw(); }), dateCtrl.el)),
         skFill(tableBox, skTable(6)))));
     function outcomeOf(c) { return CALL_OUTCOME[c.outcome] ? c.outcome : "other"; }
     function load(reset) {
@@ -4914,7 +4915,7 @@
         return sc && sc.by_outcome ? (sc.by_outcome[k] || 0) : calls.filter(function (c) { return outcomeOf(c) === k; }).length;
       };
       clear(tabsBox).appendChild(filterTabs([["all", "All", totalCalls], ["lead", "Leads", n("lead")], ["booked", "Booked", n("booked")],
-        ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { tab = t; draw(); }));
+        ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { page = 1; tab = t; draw(); }));
       var rows = calls.filter(function (c) {
         var hay = [c.caller, c.phone, c.first_question, c.summary].join(" ").toLowerCase();
         return (tab === "all" || outcomeOf(c) === tab) && (!query || hay.indexOf(query) !== -1);
@@ -4948,9 +4949,12 @@
         }
         return;
       }
+      var pages = Math.max(1, Math.ceil(rows.length / pageSize));
+      page = Math.min(page, pages);
+      var visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
       tableBox.appendChild(h("div.table-wrap", h("table.dt",
         h("thead", h("tr", h("th", "Caller"), h("th", "What they asked"), h("th", "Outcome"), h("th", "Length"), h("th", "Ended"), h("th", "When"))),
-        h("tbody", rows.map(function (c) {
+        h("tbody", visibleRows.map(function (c) {
           var o = CALL_OUTCOME[c.outcome];
           return h("tr", { tabindex: "0", class: c._id === openId ? "on" : "", onclick: function () { openCall(c); }, onkeydown: function (e) { if (e.key === "Enter") openCall(c); } },
             h("td", h("div.cell-person", avatarEl(c.caller), h("div", h("b", c.caller || "Unknown caller"),
@@ -4961,6 +4965,10 @@
             h("td.small.muted", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")),
             h("td.nowrap", h("span", { title: when(c.started_at) }, ago(c.started_at))));
         })))));
+      tableBox.appendChild(h("div.table-more.pagination", { role: "navigation", "aria-label": "Calls pages" },
+        h("button.btn.sm", { type: "button", disabled: page <= 1, onclick: function () { page -= 1; draw(); } }, "Previous"),
+        h("span.small.muted", "Page " + page + " of " + pages),
+        h("button.btn.sm", { type: "button", disabled: page >= pages, onclick: function () { page += 1; draw(); } }, "Next")));
       if (hasMore) {
         var more = h("div.table-more", { role: "status", "aria-live": "polite" },
           moreErr
