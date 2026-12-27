@@ -613,6 +613,11 @@ class WrapUpLayer:
             line = " ".join(x for x in guard.split_sentences(self.fill(safety)) if not x.endswith("?")) if safety else \
                 "I'm sorry to hear that. I'll make this urgent for the team."
             return self.next_question(line, path="safety")
+        # A caller can change their mind while we are collecting a callback number. Do not route a
+        # clear live-person/transfer request through the pending-detail question handler, which can
+        # otherwise answer with the generic "I didn't catch that" fallback.
+        if st.get("intent") != "human" and questions._ASKS_PERSON.search(self.text):
+            return self.human()
         stop = _STOP_ASKING.search(self.text)
         if stop:                                       # "stop asking me for my name": that detail is declined
             field = (stop.group("f1") or stop.group("f2")).lower()
