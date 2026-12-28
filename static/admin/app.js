@@ -659,6 +659,7 @@
     }
     function draw() {
       clear(card);
+      card.classList.toggle("setup-card", mode === "setup" || mode === "verify");
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
       if (mode === "verify") return drawVerify();
@@ -692,31 +693,45 @@
       card.appendChild(form);
       form.append(
         h("h2", "Welcome back"),
+        h("p.auth-form-intro", "Sign in to manage your receptionist, review leads, and keep your answers up to date."),
         field("l-email", "Email", email), field("l-pw", "Password", withPasswordToggle(pw)),
         h("button.link-btn.forgot-link", { type: "button", onclick: function () { forgotEmail = email.value; mode = "forgot"; draw(); } }, "Forgot your password?"),
         err.el, btn);
       email.focus();
     }
     function drawSetup() {
+      function setupProgress(active) {
+        return h("div.setup-progress", { "aria-label": "Setup progress" },
+          h("div.setup-progress-head", h("span", "Quick setup"), h("span", "Step " + active + " of 2")),
+          h("div.setup-progress-track", h("i", { style: "width:" + (active === 1 ? "50%" : "100%") })),
+          h("div.setup-progress-labels",
+            h("span" + (active === 1 ? ".active" : ".done"), active === 2 ? "Website added" : "Website"),
+            h("span" + (active === 2 ? ".active" : ""), "Business details")));
+      }
       function websiteStep() {
-        var site = h("input", { type: "text", id: "o-site", inputmode: "url", placeholder: "yourbusiness.com", autocomplete: "url", required: true });
+        var site = h("input", { type: "text", id: "o-site", inputmode: "url", placeholder: "yourbusiness.com", autocomplete: "url", value: (me && me.website) || "", required: true,
+          oninput: function (e) { e.target.value = e.target.value.replace(/[<>"'`;:]/g, ""); } });
         var btn = h("button.btn.primary.block", { type: "submit" }, "Read my website");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
-          busy(btn, api("PATCH", "/api/admin/settings", { website: site.value }).then(function () {
+          var website = site.value.trim();
+          if (/[<>"'`;:]/.test(website)) { err.show("Enter a website address without quotes, colons, semicolons, or angle brackets.", [site]); return; }
+          busy(btn, api("PATCH", "/api/admin/settings", { website: website }).then(function () {
             clear(card); detailsStep();
           }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
         } });
         var err = formError(form);
-        form.append(h("div.step-kicker", "Step 1 of 2"), h("h2", "Where should your receptionist work?"),
-          h("p.muted", "Add your website and we’ll start reading it in the background while you finish setup."),
-          field("o-site", "Website", site), err.el, btn);
+        form.append(setupProgress(1), h("div.step-kicker", "STEP 1"), h("h2", "Connect your website"),
+          h("p.auth-form-intro", "We’ll use your website to learn your services, opening hours, and the questions customers ask."),
+          h("div.setup-callout", icon("globe", 17), h("div", h("b", "Your website is your knowledge base"), h("span", "You can review everything before your receptionist goes live."))),
+          field("o-site", "Website address", site), err.el, btn);
         card.appendChild(form); site.focus();
       }
       function detailsStep() {
         var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
         var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
         var btn = h("button.btn.primary.block", { type: "submit" }, "Open my dashboard");
+        var back = h("button.link-btn.setup-back", { type: "button", onclick: function () { clear(card); websiteStep(); } }, "← Back to website");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
           busy(btn, api("PATCH", "/api/admin/settings", { owner_name: you.value, name: biz.value }).then(function () {
@@ -725,9 +740,10 @@
           }).catch(function (x) { err.show(x.message); }));
         } });
         var err = formError(form);
-        form.append(h("div.step-kicker", "Step 2 of 2"), h("h2", "Make it yours"),
-          h("p.muted", "While we prepare your receptionist, tell us who to call it and what business it represents."),
-          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el, btn);
+        form.append(setupProgress(2), h("div.step-kicker", "STEP 2"), h("h2", "Tell us about your business"),
+          h("p.auth-form-intro", "These details personalize your dashboard and help your receptionist introduce your business naturally."),
+          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el,
+          h("div.setup-actions", back, btn));
         card.appendChild(form); you.focus();
       }
       clear(card);
@@ -837,7 +853,7 @@
             if (!r.ok) { fail(); throw r.x; }
             countTo(100);
             return wait(420).then(function () {
-              state("done"); status.textContent = "Email confirmed"; sparkle();
+              state("done"); status.textContent = ""; sparkle();
               return wait(1100);
             }).then(function () { return r.v; });
           });
@@ -938,7 +954,8 @@
             err.show(x.message, x.status === 409 ? [email] : /match/i.test(x.message) ? [confirmPw] : /password/i.test(x.message) ? [pw] : []);
           }));
       } },
-        h("h2", "Create your assistant"),
+        h("h2", "Create your account"),
+        h("p.auth-form-intro", "Start with your email and we’ll guide you through connecting your business in two quick steps."),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
