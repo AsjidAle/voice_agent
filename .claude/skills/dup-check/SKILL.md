@@ -23,6 +23,24 @@ python3 .claude/skills/dup-check/scan.py --staged
 Use the second command only for staged changes. If `jscpd` is already installed, optionally run
 `jscpd <changed-dir> --min-lines 5 --min-tokens 40` for block clones. Never install it silently.
 
+The repository-wide checker supports the same scopes and adds CSS declaration-set checks:
+
+```sh
+python3 scripts/check_duplication.py --all
+python3 scripts/check_duplication.py --unstaged
+python3 scripts/check_duplication.py --staged --fail-on-duplicates
+python3 scripts/check_duplication.py --commit HEAD --fail-on-duplicates
+```
+
+`tests/check_duplication.py` runs both `--unstaged` and `--staged` with
+`--fail-on-duplicates`, so the normal test suite gates incoming changes. Use
+`--all` as the repository-wide cleanup report; it is intentionally report-only
+until the existing legacy findings are migrated.
+
+CSS checks compare normalized selectors and declaration sets. JavaScript and HTML checks compare meaningful
+three-line blocks of at least 45 characters. Comments, imports, braces, and trivial lines are ignored. A staged or
+commit scan treats files changed in that scope as candidates and compares them with the rest of the repository.
+
 ## 2. Reuse and standard-library check
 
 Check `.claude/rules/minimal-code.md` first when it exists. Follow this reuse ladder:
