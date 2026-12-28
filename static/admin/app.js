@@ -5888,11 +5888,44 @@
     main.appendChild(h("div.test-page",
       h("div.ov-head",
         h("div", h("h1", "Test playground"),
-          h("p.muted", "Talk to your assistant and preview it on your website."))),
+          h("p.muted", "Talk to your assistant and inspect how it answers."))),
       body));
     body.classList.add("test-combined");
-    testSimulator(body);
     testPreview(body);
+  }
+
+  function testPreview(box) {
+    var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
+    var stage = h("div.tp-stage");
+    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : "&light=1"); }
+    function segOf(label, opts, cur, on) {
+      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
+          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === o[1])); });
+          on(o[0]);
+        } }, o[1]);
+      }));
+      return g;
+    }
+    function drawStage() {
+      clear(stage);
+      stage.className = "tp-stage " + device;
+      stage.appendChild(h("div.tp-frame." + device,
+        device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
+        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay", style: "color-scheme:" + (dark ? "dark" : "light") })));
+    }
+    var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
+    box.appendChild(h("div.card.tp",
+      h("div.tp-tools",
+        segOf("Device", [["desktop", "Desktop"], ["phone", "Phone"]], device, function (v) { device = v; store("va_test_device", v); drawStage(); }),
+        segOf("Website colours", [["light", "Light website"], ["dark", "Dark website"]], dark ? "dark" : "light", function (v) {
+          dark = v === "dark"; store("va_test_dark", dark ? "1" : "0"); open.href = url(); drawStage();
+        }),
+        h("span.grow"),
+        h("span.muted.small", "Exactly what visitors see, using your saved branding."),
+        open),
+      stage));
+    drawStage();
   }
 
   function testSimulator(box) {
@@ -6080,40 +6113,6 @@
     }).catch(fail);
     drawInspector();
     input.focus({ preventScroll: true });
-  }
-
-  function testPreview(box) {
-    var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
-    var stage = h("div.tp-stage");
-    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : "&light=1"); }   // always explicit, so the dashboard's own theme never leaks in
-    function segOf(label, opts, cur, on) {
-      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
-        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
-          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === o[1])); });
-          on(o[0]);
-        } }, o[1]);
-      }));
-      return g;
-    }
-    function drawStage() {
-      clear(stage);
-      stage.className = "tp-stage " + device;
-      stage.appendChild(h("div.tp-frame." + device,
-        device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
-        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay", style: "color-scheme:" + (dark ? "dark" : "light") })));
-    }
-    var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
-    box.appendChild(h("div.card.tp",
-      h("div.tp-tools",
-        segOf("Device", [["desktop", "Desktop"], ["phone", "Phone"]], device, function (v) { device = v; store("va_test_device", v); drawStage(); }),
-        segOf("Website colours", [["light", "Light website"], ["dark", "Dark website"]], dark ? "dark" : "light", function (v) {
-          dark = v === "dark"; store("va_test_dark", dark ? "1" : "0"); open.href = url(); drawStage();
-        }),
-        h("span.grow"),
-        h("span.muted.small", "Exactly what visitors see, using your saved branding."),
-        open),
-      stage));
-    drawStage();
   }
 
   // ---------- Phone number (Twilio) ----------
