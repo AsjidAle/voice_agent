@@ -956,8 +956,8 @@
         h("h2", "Create your account"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
-        field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
-        field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw), "Enter the same password again."),
+        field("s-pw", "Password", withPasswordToggle(pw)),
+        field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw)),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
         bootWrap, btn);
@@ -6975,7 +6975,7 @@
       h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
       h("div.pw-grid",
         h("div.field", h("label", { for: ids.cur }, "Current password"), withPasswordToggle(cur)),
-        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), withPasswordToggle(nw)),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help")), withPasswordToggle(nw)),
         h("div.field", h("label", { for: ids.again }, "New password again"), withPasswordToggle(again))),
       err,
       h("div.row.end", btn));
