@@ -6975,7 +6975,7 @@
       h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
       h("div.pw-grid",
         h("div.field", h("label", { for: ids.cur }, "Current password"), withPasswordToggle(cur)),
-        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help")), withPasswordToggle(nw)),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help")), withPasswordToggle(nw), "At least 10 Characters"),
         h("div.field", h("label", { for: ids.again }, "New password again"), withPasswordToggle(again))),
       err,
       h("div.row.end", btn));
