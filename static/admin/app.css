@@ -1938,7 +1938,6 @@ body.imp .sticky-save { bottom: 64px; }
 .auth .btn:not(.primary) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); color: #eef2fb; }
 .auth a { color: #9cc1ff; }
 .auth-legal a { color: #6f7a98; }
-.auth :focus-visible { outline-color: #3b82f6; }
 @media (max-width: 860px) {
   .auth-brand { padding: 32px 20px 28px; background: linear-gradient(180deg, rgba(6,11,29,.7), #060b1d), url(/site/hero-woman.jpg) 70% 25% / cover no-repeat; }
   .auth-brand h1 { font-size: 30px; }
