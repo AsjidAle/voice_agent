@@ -693,7 +693,6 @@
       card.appendChild(form);
       form.append(
         h("h2", "Welcome back"),
-        h("p.auth-form-intro", "Sign in to manage your receptionist, review leads, and keep your answers up to date."),
         field("l-email", "Email", email), field("l-pw", "Password", withPasswordToggle(pw)),
         h("button.link-btn.forgot-link", { type: "button", onclick: function () { forgotEmail = email.value; mode = "forgot"; draw(); } }, "Forgot your password?"),
         err.el, btn);
@@ -955,7 +954,6 @@
           }));
       } },
         h("h2", "Create your account"),
-        h("p.auth-form-intro", "Start with your email and we’ll guide you through connecting your business in two quick steps."),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
         field("s-pw", "Password", withPasswordToggle(pw), "At least 10 characters."),
