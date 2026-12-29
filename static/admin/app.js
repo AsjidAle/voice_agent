@@ -630,9 +630,9 @@
     var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify" || args[0] === "setup") ? args[0] : "login";
     var card = h("div.auth-card");
     var switchTimer;
-    var ref = read(REF_KEY);
-    main.appendChild(h("div.auth",
-      h("section.auth-brand",
+    var ref = read(REF_KEY), auth = h("div.auth");
+    main.appendChild(auth);
+    auth.appendChild(h("section.auth-brand",
         h("div.auth-logo", logoMark(), h("b", "Reyoz")),
         h("p.auth-kicker", "The AI receptionist for busy businesses"),
         h("h1", "You're with a customer. ", h("span", "We'll answer the phone.")),
@@ -640,10 +640,31 @@
         h("ul.auth-points",
           ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
             return h("li", icon("check", 16), t);
-          }))),
-      h("section.auth-main", card, h("nav.auth-legal", { "aria-label": "Legal" },
+          }))));
+    var resizer = h("div.auth-resizer", { role: "separator", tabindex: "0", "aria-label": "Resize sign-in panel", "aria-orientation": "vertical", title: "Drag to resize" });
+    var authMain = h("section.auth-main", card, h("nav.auth-legal", { "aria-label": "Legal" },
         h("a", { href: "/legal/terms" }, "Terms"), h("a", { href: "/legal/privacy" }, "Privacy"), h("a", { href: "/legal/cookies" }, "Cookies"),
-        h("a", { href: "/legal" }, "All policies")))));
+        h("a", { href: "/legal" }, "All policies")));
+    auth.append(resizer, authMain);
+    function resizeAuth(clientX) {
+      var rect = auth.getBoundingClientRect(), minForm = 420;
+      if (rect.width < 980 || !rect.width) return;
+      var left = Math.max(rect.width * .42, Math.min(rect.width * .58, clientX - rect.left));
+      left = Math.min(left, rect.width - minForm - 10);
+      auth.style.gridTemplateColumns = left + "px 10px " + (rect.width - left - 10) + "px";
+    }
+    var dragging = false;
+    resizer.addEventListener("pointerdown", function (e) {
+      if (auth.getBoundingClientRect().width < 980) return;
+      dragging = true; resizer.setPointerCapture(e.pointerId); auth.classList.add("auth-resizing"); e.preventDefault();
+    });
+    resizer.addEventListener("pointermove", function (e) { if (dragging) resizeAuth(e.clientX); });
+    resizer.addEventListener("pointerup", function (e) { dragging = false; auth.classList.remove("auth-resizing"); try { resizer.releasePointerCapture(e.pointerId); } catch (_) {} });
+    resizer.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      var rect = auth.getBoundingClientRect(); if (rect.width < 980) return;
+      resizeAuth(rect.left + auth.children[0].getBoundingClientRect().width + (e.key === "ArrowRight" ? 24 : -24)); e.preventDefault();
+    });
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () {
