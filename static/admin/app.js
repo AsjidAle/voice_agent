@@ -964,7 +964,7 @@
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
         h("div.field",
-          h("label", { for: "s-pw" }, "Password", h("span.help", "At least 10 characters.")),
+          h("label", { for: "s-pw" }, "Password"),
           withPasswordToggle(pw), pwHint),
         field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw), "Enter the same password again."),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
@@ -1009,12 +1009,14 @@
   function passwordStrengthHint(input) {
     var hint = h("p.small.pw-strength", { role: "status", "aria-live": "polite" });
     function update() {
+      var entered = !!input.value;
       var left = Math.max(0, 10 - input.value.length);
-      hint.textContent = left ? "Weak password. Use at least 10 characters." : "Use a mix of letters, numbers, and symbols for a stronger password.";
+      hint.hidden = !entered;
+      hint.textContent = entered && left ? "Weak password. Use at least 10 characters." : entered ? "Use a mix of letters, numbers, and symbols for a stronger password." : "";
       hint.classList.toggle("bad-text", !!left);
-      hint.classList.toggle("ok-text", !left);
+      hint.classList.toggle("ok-text", entered && !left);
     }
-    input.addEventListener("input", update); update(); return hint;
+    input.addEventListener("input", update); hint.hidden = true; return hint;
   }
 
   // ---------- Progress ----------
