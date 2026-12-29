@@ -2002,7 +2002,7 @@ h2 { letter-spacing: -.015em; }
 .card { border-radius: 16px; }
 input[type=text], input[type=url], input[type=tel], input[type=number], input[type=password], input[type=email], input[type=search], textarea, select {
   border-radius: 10px; padding: 9px 12px; transition: border-color .15s, box-shadow .15s; }
-input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+  :root:not([data-theme="light"]) .side, :root:not([data-theme="light"]) .top { background: color-mix(in srgb, #070d22 92%, transparent); }
 .logo { background: linear-gradient(135deg, #3b82f6, #4f46e5); font-style: italic; font-weight: 800; box-shadow: 0 6px 16px -6px rgba(59,130,246,.7); }
 .side a { border-radius: 10px; }
 /* dark: the same navy depth as the landing page */
@@ -2057,8 +2057,7 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--a
 :root[data-theme="dark"] .btn:not(.primary):not(.ghost) { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.12); }
 :root[data-theme="dark"] .btn:not(.primary):not(.ghost):hover { border-color: rgba(127,176,255,.4); }
 :root[data-theme="dark"] input[type=text], :root[data-theme="dark"] input[type=url], :root[data-theme="dark"] input[type=tel], :root[data-theme="dark"] input[type=number],
-:root[data-theme="dark"] input[type=password], :root[data-theme="dark"] input[type=email], :root[data-theme="dark"] input[type=search], :root[data-theme="dark"] textarea, :root[data-theme="dark"] select {
-  background: rgba(255,255,255,.035); border-color: rgba(255,255,255,.1); }
+:root[data-theme="dark"] input[type=password], :root[data-theme="dark"] input[type=email], :root[data-theme="dark"] input[type=search], :root[data-theme="dark"] textarea, :root[data-theme="dark"] select { border-color: rgba(255,255,255,.1); }
 :root[data-theme="dark"] .imp-bar .btn.btn.btn { background: #fff3cf; color: #3d2c00; border-color: transparent; }
 
 
