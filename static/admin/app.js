@@ -629,6 +629,7 @@
   function viewStart(args) {
     var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify" || args[0] === "setup") ? args[0] : "login";
     var card = h("div.auth-card");
+    var switchTimer;
     var ref = read(REF_KEY);
     main.appendChild(h("div.auth",
       h("section.auth-brand",
@@ -646,7 +647,8 @@
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () {
-          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Create your account" : "Log in") + " · Reyoz"; draw();
+          if (mode === t[0]) return;
+          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Create your account" : "Log in") + " · Reyoz"; draw(true);
         } }, t[1]);
       }));
     }
@@ -660,8 +662,15 @@
         (inputs || []).forEach(function (i) { i.setAttribute("aria-invalid", "true"); });
       } };
     }
-    function draw() {
+    function draw(animate) {
+      if (animate) {
+        clearTimeout(switchTimer);
+        card.classList.add("auth-card-switching");
+        switchTimer = setTimeout(function () { draw(); }, 140);
+        return;
+      }
       clear(card);
+      card.classList.remove("auth-card-switching");
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
       if (mode === "verify") return drawVerify();
