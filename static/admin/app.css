@@ -1928,7 +1928,7 @@ body.imp .sticky-save { bottom: 64px; }
 .auth-tabs.ftabs button { padding: 8px 12px; border-radius: 999px; color: #8f9bba; font-size: 14px; }
 .auth-tabs.ftabs button[aria-selected="true"] { background: #2563eb; color: #fff; box-shadow: 0 6px 18px -6px rgba(37,99,235,.8); }
 .auth input[type=text], .auth input[type=email], .auth input[type=password], .auth input[type=url], .auth input[type=tel] {
-  padding: 12px 14px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid rgba(255,255,255,.1); color: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
+  padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); color: #fff; transition: border-color .15s, box-shadow .15s, background .15s; }
 .auth input::placeholder { color: #6f7a98; }
 .auth input:hover { border-color: rgba(127,176,255,.3); }
 .auth input:focus { outline: none; border-color: #3b82f6; background: rgba(59,130,246,.06); box-shadow: 0 0 0 3px rgba(59,130,246,.2); }
