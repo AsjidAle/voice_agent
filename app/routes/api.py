@@ -2,6 +2,8 @@
 
 from app.http.controllers import (accounts, admin, admin_dialer, billing, branding, calendar, call, careers, handover, mail, platform, playground, telephony, twilio, voice, voice_clone, voice_settings, web_transfer, widget)
 from app.http.controllers.base import ApiRouter
+from app.http.controllers.call_campaigns import call_campaigns_controller as campaigns
+from app.http.controllers.campaign_dialer import campaign_dialer_controller as campaign_dialer
 
 router = ApiRouter()
 
@@ -319,6 +321,37 @@ router.add_api_route('/api/platform/backups/{name}/link', platform.backup_link, 
 router.add_api_route('/api/platform/backups/file/{name}', platform.backup_file, methods=["GET"])
 router.add_api_route('/api/platform/backups/{name}/restore', platform.restore_backup, methods=["POST"])
 router.add_api_route('/api/platform/backups/{name}', platform.delete_backup, methods=["DELETE"])
+
+# ---------- call campaigns (fixed paths before /{campaign_id}) ----------
+router.add_api_route('/api/platform/campaigns', campaigns.list_campaigns, methods=["GET"])
+router.add_api_route('/api/platform/campaigns', campaigns.create_campaign, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/voicemails', campaigns.list_voicemails, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/voicemails', campaigns.upload_voicemail, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/voicemails/{voicemail_id}', campaigns.delete_voicemail, methods=["DELETE"])
+router.add_api_route('/api/platform/campaigns/voicemails/{voicemail_id}/audio', campaigns.voicemail_audio, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/places', campaigns.places_status, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/places/key', campaigns.save_places_key, methods=["PUT"])
+router.add_api_route('/api/platform/campaigns/places/search', campaigns.places_search, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}', campaigns.get_campaign, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}', campaigns.update_campaign, methods=["PUT"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}', campaigns.delete_campaign, methods=["DELETE"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts', campaigns.list_contacts, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts', campaigns.add_contacts, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts/from-email', campaigns.add_mail_contacts, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts/requeue', campaigns.requeue, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts/{contact_id}', campaigns.update_contact, methods=["PATCH"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/contacts/{contact_id}', campaigns.remove_contact, methods=["DELETE"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/calls', campaigns.list_calls, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session', campaign_dialer.session, methods=["GET"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session/dial', campaign_dialer.dial, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session/drop-voicemails', campaign_dialer.drop_all_voicemails, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session/end', campaign_dialer.end_batch, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session/lines/{line_id}/drop-voicemail', campaign_dialer.drop_voicemail, methods=["POST"])
+router.add_api_route('/api/platform/campaigns/{campaign_id}/session/lines/{line_id}/hangup', campaign_dialer.hangup_line, methods=["POST"])
+router.add_api_route('/api/twilio/campaign-line-answer', campaign_dialer.line_answer, methods=["POST"])
+router.add_api_route('/api/signalwire/campaign-line-answer', campaign_dialer.line_answer, methods=["POST"])
+router.add_api_route('/api/twilio/campaign-line-status', campaign_dialer.line_status, methods=["POST"])
+router.add_api_route('/api/signalwire/campaign-line-status', campaign_dialer.line_status, methods=["POST"])
 
 # ---------- mail ----------
 router.add_api_route('/api/platform/mail/overview', mail.overview, methods=["GET"])

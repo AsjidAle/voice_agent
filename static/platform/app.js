@@ -5117,5 +5117,15 @@
     }
   }
 
+  // Pages kept in their own files (campaigns.js, campaign-dialer.js) build with these helpers and add their routes
+  // here; those scripts load right after this one, before boot() has answered and routed.
+  window.ReyozPlatform = {
+    h: h, api: api, request: request, toast: toast, fail: fail, busy: busy, clear: clear, header: header, field: field,
+    input: input, select: select, switchEl: switchEl, icon: icon, dialog: dialog, emptyState: emptyState, table: table,
+    filterTabs: filterTabs, kpi: kpi, ago: ago, when: when, humanise: humanise, skForm: skForm, skTable: skTable,
+    createCallSession: createCallSession, isCallEnded: isCallEnded, fmtDur: fmtDur,
+    renderCallInsightCard: renderCallInsightCard, routes: routes, cleanups: cleanups, main: main
+  };
+
   boot();
 })();
