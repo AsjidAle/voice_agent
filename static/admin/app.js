@@ -1010,7 +1010,7 @@
     var hint = h("p.small.pw-strength", { role: "status", "aria-live": "polite" });
     function update() {
       var left = Math.max(0, 10 - input.value.length);
-      hint.textContent = left ? "Weak password: add " + left + " more character" + (left === 1 ? "" : "s") + "." : "Length requirement met. The server will also check whether this password has appeared in a data breach.";
+      hint.textContent = left ? "Weak password. Use at least 10 characters." : "Use a mix of letters, numbers, and symbols for a stronger password.";
       hint.classList.toggle("bad-text", !!left);
       hint.classList.toggle("ok-text", !left);
     }

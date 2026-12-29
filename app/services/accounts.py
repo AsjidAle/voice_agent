@@ -96,8 +96,7 @@ def check_password(password, stored):
         return False
 
 
-LEAKED_MESSAGE = ("This password has appeared in a data breach, so attackers try it first. "
-                  "Choose a different one: three or four unrelated words work well.")
+LEAKED_MESSAGE = "Weak password. Try a mix of letters, numbers, and symbols."
 
 
 def check_new_password(password):

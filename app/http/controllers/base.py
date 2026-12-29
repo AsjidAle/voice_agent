@@ -168,7 +168,12 @@ async def _validation_error(request: Request, exc: RequestValidationError):
         return await request_validation_exception_handler(request, exc)
     errors = [{"field": f, "message": m} for f, m in map(_readable, exc.errors())]
     first = errors[0] if errors else {"field": "request", "message": "Invalid request"}
-    return error_response(f"{first['field']}: {first['message']}", 422, errors)
+    message = first["message"]
+    if message.lower().startswith("value error, "):
+        message = message[13:]
+    # A root-level request error has no useful field name for an end user.
+    detail = message if first["field"] == "request" else f"{first['field']}: {message}"
+    return error_response(detail, 422, errors)
 
 
 async def _unexpected(request: Request, exc: Exception):

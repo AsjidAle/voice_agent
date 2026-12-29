@@ -3,10 +3,7 @@ import re
 from urllib.parse import urlparse
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-LEAKED_MESSAGE = (
-    "This password has appeared in a data breach, so attackers try it first. "
-    "Choose a different one: three or four unrelated words work well."
-)
+LEAKED_MESSAGE = "Weak password. Try a mix of letters, numbers, and symbols."
 
 
 def clean_spaces(value: str | None) -> str:
