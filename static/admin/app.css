@@ -1904,7 +1904,7 @@ body.imp .sticky-save { bottom: 64px; }
   --accent: #3b82f6; --accent-ink: #fff; --soft: rgba(59,130,246,.12); --info-bg: rgba(255,255,255,.05);
   --ok: #4ade80; --ok-bg: rgba(74,222,128,.12); --bad: #ff8a80; --bad-bg: rgba(255,138,128,.1); --warn-bg: rgba(242,193,78,.12);
   --shadow: none; color-scheme: dark;
-  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); background: #060b1d; color: var(--ink);
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); color: var(--ink);
 }
 .auth-brand { position: relative; isolation: isolate; overflow: hidden; padding: 56px clamp(40px, 6vw, 96px); gap: 22px;
   background: linear-gradient(90deg, #060b1d 0%, rgba(6,11,29,.92) 38%, rgba(6,11,29,.55) 70%, rgba(6,11,29,.85) 100%), url(/site/hero-woman.jpg) 70% 30% / cover no-repeat; }
