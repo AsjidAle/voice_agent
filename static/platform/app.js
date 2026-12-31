@@ -1256,6 +1256,7 @@
       body.appendChild(section("Plan", planEditor(x, act)));
       body.appendChild(section("Features and limits for this organisation", overridesEditor(x, act)));
       body.appendChild(section("Chat widget", widgetEditor(x, act)));
+      body.appendChild(section("Demo recording access", demoOriginEditor(x, act)));
       body.appendChild(section("People", membersEditor(x, act)));
       body.appendChild(section("Credit", creditEditor(x, act)));
       body.appendChild(section("Referrals", referralBox(x, refresh)));
@@ -1459,6 +1460,24 @@
           : "Off: a reload starts a new chat. "),
         h("p.muted.small", "Comes from their plan's \u201cChat kept after a page reload\u201d feature and \u201cChat memory, hours\u201d limit. "
           + "To sell it to just this business, add the feature (and hours) under Features and limits above.")));
+  }
+
+  /** Temporary exact-origin access for a platform-admin-recorded demo; it expires automatically. */
+  function demoOriginEditor(x, act) {
+    var current = x.demo_origin;
+    var origin = input("url", current ? current.origin : (x.org.website || ""), { placeholder: "https://theirwebsite.com" });
+    var minutes = input("number", "60", { min: 5, max: 1440, inputmode: "numeric" });
+    var status = current ? h("p.small", "Active for ", h("b", current.origin), " until ", when(current.expires_at), ".")
+      : h("p.small.muted", "No temporary demo origin is active.");
+    return h("div.stack",
+      h("p.muted.small", "Temporarily permits this business's widget on one exact origin for a recorded demo. It does not disable origin checks globally and expires automatically."),
+      h("div.pf-grid2", field("Website origin", origin, "Use only the scheme and host, for example https://theirwebsite.com"), field("Expires after (minutes)", minutes, "5\u20131440 minutes.")),
+      h("div.row", h("button.btn.sm.primary", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "PUT", "/api/platform/orgs/" + x.org.id + "/demo-origin", { origin: origin.value, expires_minutes: parseInt(minutes.value, 10) || 60 },
+          function () { toast("Demo origin enabled temporarily."); });
+      } }, "Enable demo origin"), current ? h("button.btn.sm.danger", { type: "button", onclick: function (e) {
+        act(e.currentTarget, "DELETE", "/api/platform/orgs/" + x.org.id + "/demo-origin", undefined, function () { toast("Demo origin removed."); });
+      } }, "Remove") : null), status);
   }
 
   /** Open a business's dashboard in a new tab as one of its people (default: the owner). */
@@ -2863,7 +2882,10 @@
       }).concat([[CUSTOM, "Enter another verified number\u2026"]]);
       var fromPick = select(fromOpts, nums.length ? nums[0].number : CUSTOM);
       var customFrom = input("tel", "", { placeholder: "+14409043909", autocomplete: "off" });
-      var customWrap = h("div", { hidden: fromPick.value !== CUSTOM, style: "margin-top:8px" }, customFrom);
+      var customProvider = bothOn ? select([["twilio", "Twilio"], ["signalwire", "SignalWire"]], d.provider || "twilio") : null;
+      var customProviderWrap = bothOn ? field("Provider for this number", customProvider,
+        "Choose the account that owns this custom From number. Twilio and SignalWire have separate international permissions.") : null;
+      var customWrap = h("div", { hidden: fromPick.value !== CUSTOM, style: "margin-top:8px" }, customFrom, customProviderWrap);
       fromPick.addEventListener("change", function () { customWrap.hidden = fromPick.value !== CUSTOM; if (!customWrap.hidden) customFrom.focus(); });
 
       var toIn = input("tel", lead ? lead.to : "", { placeholder: "+12145550199", autocomplete: "off" });
@@ -2996,9 +3018,11 @@
         session.cleanup();
         callBtn.disabled = true;
         var fromRow = nums.filter(function (n) { return n.number === fromNum; })[0];
+        var requestedProvider = fromRow && fromRow.provider ? fromRow.provider
+          : (bothOn && fromPick.value === CUSTOM ? customProvider.value : "");
         api("POST", "/api/platform/telephony/call", {
           from_number: fromNum, to_number: toNum, mode: mode, my_number: myNum,
-          provider: fromRow && fromRow.provider ? fromRow.provider : "",
+          provider: requestedProvider,
           contact_email: lead && lead.email ? lead.email : "",
           contact_name: lead && lead.name ? lead.name : "",
           business: lead && lead.company ? lead.company : ""
@@ -5092,6 +5116,16 @@
       }).catch(fail);
     }
   }
+
+  // Pages kept in their own files (campaigns.js, campaign-dialer.js) build with these helpers and add their routes
+  // here; those scripts load right after this one, before boot() has answered and routed.
+  window.ReyozPlatform = {
+    h: h, api: api, request: request, toast: toast, fail: fail, busy: busy, clear: clear, header: header, field: field,
+    input: input, select: select, switchEl: switchEl, icon: icon, dialog: dialog, emptyState: emptyState, table: table,
+    filterTabs: filterTabs, kpi: kpi, ago: ago, when: when, humanise: humanise, skForm: skForm, skTable: skTable,
+    createCallSession: createCallSession, isCallEnded: isCallEnded, fmtDur: fmtDur,
+    renderCallInsightCard: renderCallInsightCard, routes: routes, cleanups: cleanups, main: main
+  };
 
   boot();
 })();

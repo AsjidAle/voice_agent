@@ -280,10 +280,10 @@ class IntroduceOwnerLayer:
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
         if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
             return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
-        if self.kind == "voice" and (own_site.is_ours(self.tenant) or not transfers.allowed(self.tenant)):
-            # an AI-only receptionist (app/transfers.py) or own site with no live transfer desk: arrange a callback directly
-            reason = "Asked for a person (callback arranged)" if own_site.is_ours(self.tenant) \
-                else f"Asked for a person ({transfers.why_not(self.tenant)}: call back)"
+        if self.kind == "voice" and not transfers.allowed(self.tenant):
+            # An AI-only receptionist cannot put a caller through: arrange a callback directly. The platform's own
+            # receptionist follows the same package rule as every other tenant when live call transfer is enabled.
+            reason = f"Asked for a person ({transfers.why_not(self.tenant)}: call back)"
             forwarding.record(self.tenant, self.conv, "human", {"decision": "message", "to": None, "reason": reason}, self.dry)
             r = self.carry_on("Of course. Someone from the team will call you back, so I'm taking your details.")
             if r:

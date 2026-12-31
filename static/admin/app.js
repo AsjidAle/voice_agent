@@ -387,7 +387,7 @@
 
   // ---------- routing ----------
   var routes = {
-    start: viewStart, overview: viewOverview, progress: function () { location.replace("#/overview"); }, profile: viewProfile, answers: viewAnswers,
+    start: viewStart, overview: viewOverview, progress: viewProgress, profile: viewProfile, answers: viewAnswers,
     unanswered: function () { location.replace("#/overview"); }, leads: viewLeads, conversations: viewConversations,
     forwarding: viewForwarding, widget: viewWidget, test: viewTest, calendar: viewCalendar, calls: viewCalls,
     install: function () { location.replace("#/widget/install"); }, branding: function () { location.replace("#/widget/branding"); },
@@ -440,7 +440,7 @@
     var name = parts[0] || (token ? "overview" : "start");
     if (!token || path === "/reset") { name = "start"; parts = ["start", AUTH_PATHS[path]]; }
     else if (unverified()) { name = "start"; parts = ["start", "verify"]; }
-    else if (name === "start") { location.replace("#/overview"); return; }   // signed in and confirmed: nothing to do there
+    else if (name === "start" && parts[1] !== "setup") { location.replace("#/overview"); return; }   // setup is the verified user's onboarding step
     var out = !token || name === "start";
     document.body.classList.toggle("signed-out", out);
     document.getElementById("top").hidden = out;
@@ -692,6 +692,7 @@
       }
       clear(card);
       card.classList.remove("auth-card-switching");
+      card.classList.toggle("setup-card", mode === "setup" || mode === "verify");
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
       if (mode === "verify") return drawVerify();
@@ -731,55 +732,54 @@
       email.focus();
     }
     function drawSetup() {
-      var step = 1;
-      var setupName = "", setupBusiness = "";
+      function setupProgress(active) {
+        return h("div.setup-progress", { "aria-label": "Setup progress" },
+          h("div.setup-progress-head", h("span", "Quick setup"), h("span", "Step " + active + " of 2")),
+          h("div.setup-progress-track", h("i", { style: "width:" + (active === 1 ? "50%" : "100%") })),
+          h("div.setup-progress-labels",
+            h("span" + (active === 1 ? ".active" : ".done"), active === 2 ? "Website added" : "Website"),
+            h("span" + (active === 2 ? ".active" : ""), "Business details")));
+      }
       function websiteStep() {
-        var site = h("input", { type: "url", id: "o-site", placeholder: "www.yourbusiness.com", autocomplete: "url", required: true });
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Continue");
+        var site = h("input", { type: "text", id: "o-site", inputmode: "url", placeholder: "yourbusiness.com", autocomplete: "url", value: (me && me.website) || "", required: true,
+          oninput: function (e) { e.target.value = e.target.value.replace(/[<>"'`;:]/g, ""); } });
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Read my website");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
-          busy(btn, api("PATCH", "/api/admin/settings", { website: site.value }).then(function () {
-            step = 2; clear(card); detailsStep();
+          var website = site.value.trim();
+          if (/[<>"'`;:]/.test(website)) { err.show("Enter a website address without quotes, colons, semicolons, or angle brackets.", [site]); return; }
+          busy(btn, api("PATCH", "/api/admin/settings", { website: website }).then(function () {
+            clear(card); detailsStep();
           }).catch(function (x) { err.show(x.message, /website|address/i.test(x.message) ? [site] : []); }));
         } });
         var err = formError(form);
-        form.append(h("h2", "Add your website"), h("p.muted", "We’ll use it to prepare your assistant’s first answers."),
-          field("o-site", "Website", site), err.el, btn);
+        form.append(setupProgress(1), h("div.step-kicker", "STEP 1"), h("h2", "Connect your website"),
+          h("p.auth-form-intro", "We’ll use your website to learn your services, opening hours, and the questions customers ask."),
+          h("div.setup-callout", icon("globe", 17), h("div", h("b", "Your website is your knowledge base"), h("span", "You can review everything before your receptionist goes live."))),
+          field("o-site", "Website address", site), err.el, btn);
         card.appendChild(form); site.focus();
       }
       function detailsStep() {
         var you = h("input", { type: "text", id: "o-you", autocomplete: "name", placeholder: "Your name", required: true });
         var biz = h("input", { type: "text", id: "o-name", placeholder: "e.g. Tileford Roofing", required: true });
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
+        var btn = h("button.btn.primary.block", { type: "submit" }, "Open my dashboard");
+        var back = h("button.link-btn.setup-back", { type: "button", onclick: function () { clear(card); websiteStep(); } }, "← Back to website");
         var form = h("form.stack", { onsubmit: function (e) {
           e.preventDefault();
-          setupName = you.value; setupBusiness = biz.value; step = 3; clear(card); regionStep();
-        } });
-        var err = formError(form);
-        form.append(h("h2", "Tell us about you"), h("p.muted", "These details help us personalise your dashboard."),
-          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el, btn);
-        card.appendChild(form); you.focus();
-      }
-      function regionStep() {
-        var region = "us";
-        var radios = h("div.radio-row", { role: "radiogroup", "aria-label": "Region" }, ["us", "uk"].map(function (r) {
-          return h("label.inline", h("input", { type: "radio", name: "onboarding-region", value: r, checked: r === region,
-            onchange: function () { region = r; } }), r === "uk" ? "United Kingdom" : "United States");
-        }));
-        var btn = h("button.btn.primary.block", { type: "submit" }, "Finish setup");
-        var form = h("form.stack", { onsubmit: function (e) {
-          e.preventDefault();
-          busy(btn, api("PATCH", "/api/admin/settings", { owner_name: setupName, name: setupBusiness, region: region }).then(function () {
-            openDashboard("#/overview");
+          busy(btn, api("PATCH", "/api/admin/settings", { owner_name: you.value, name: biz.value }).then(function () {
+            toast("Your website is being read in the background.");
+            openDashboard("#/progress");
           }).catch(function (x) { err.show(x.message); }));
         } });
         var err = formError(form);
-        form.append(h("h2", "Choose your region"), h("p.muted", "This sets your country-specific wording and defaults."),
-          h("div.field", h("label", null, "Where is your business based?"), radios), err.el, btn);
-        card.appendChild(form);
+        form.append(setupProgress(2), h("div.step-kicker", "STEP 2"), h("h2", "Tell us about your business"),
+          h("p.auth-form-intro", "These details personalize your dashboard and help your receptionist introduce your business naturally."),
+          field("o-you", "Your name", you), field("o-name", "Business name", biz), err.el,
+          h("div.setup-actions", back, btn));
+        card.appendChild(form); you.focus();
       }
       clear(card);
-      if (step === 1) websiteStep(); else if (step === 2) detailsStep(); else regionStep();
+      websiteStep();
     }
     var forgotEmail = "";
     function backToLogin() {
@@ -885,7 +885,7 @@
             if (!r.ok) { fail(); throw r.x; }
             countTo(100);
             return wait(420).then(function () {
-              state("done"); status.textContent = "Email confirmed"; sparkle();
+              state("done"); status.textContent = ""; sparkle();
               return wait(1100);
             }).then(function () { return r.v; });
           });
@@ -990,7 +990,7 @@
             err.show(x.message, x.status === 409 ? [email] : /match/i.test(x.message) ? [confirmPw] : /password/i.test(x.message) ? [pw] : []);
           }));
       } },
-        h("h2", "Create your assistant"),
+        h("h2", "Create your account"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
         h("div.field",
@@ -1003,7 +1003,7 @@
       var err = formError(form);
       form.insertBefore(err.el, btn);
       card.appendChild(form);
-      site.focus();
+      email.focus();
     }
     draw();
   }
@@ -1805,6 +1805,9 @@
 
   function renderProfile(data) {
     var target = (profileBox && profileBox.isConnected) ? profileBox : main;
+    var platformOnly = !!(me && me.conversation_diagnostics);
+    target.classList.toggle("customer-profile", !platformOnly);
+    if (!platformOnly) target.style.setProperty("--profile-summary-height", "0px");
     clear(target);
     var fields = data.fields || {}, schema = data.schema, edits = {};
     var byKey = {}; schema.fields.forEach(function (f) { byKey[f.key] = f; });
@@ -1878,8 +1881,8 @@
         h("div", h("b", done + "/" + total), h("span", "Details filled")),
         h("div" + (required ? ".bad" : ""), h("b", String(required)), h("span", "Required missing")),
         h("div" + (toCheck ? ".warn" : ""), h("b", String(toCheck)), h("span", "To check"))));
-    target.appendChild(summary);
-    if (window.ResizeObserver) {
+    if (platformOnly) target.appendChild(summary);
+    if (platformOnly && window.ResizeObserver) {
       var summarySize = new ResizeObserver(function () {
         target.style.setProperty("--profile-summary-height", summary.offsetHeight + "px");
       });
@@ -1903,16 +1906,16 @@
       var all = st.done === st.keys.length;
       nav.appendChild(h("button.pfx-navi", { type: "button", onclick: function () { jump(st.id); } },
         h("span.pfx-navic", icon(meta[0], 15)), h("span.grow", g[0]),
-        st.missing ? h("span.pfx-navn.bad", { title: st.missing + " required missing" }, "!")
+        platformOnly ? (st.missing ? h("span.pfx-navn.bad", { title: st.missing + " required missing" }, "!")
           : all ? h("span.pfx-navn.ok", { title: "All filled in" }, icon("check", 12))
-          : h("span.pfx-navn", st.done + "/" + st.keys.length)));
+          : h("span.pfx-navn", st.done + "/" + st.keys.length)) : null));
       var grid = h("div.pf-grid");
       var card = h("section.card.pfx-sec", { id: st.id, tabindex: "-1", "aria-labelledby": st.id + "-h" },
         h("header.pfx-head",
           h("span.pfx-ic", icon(meta[0], 18)),
           h("div.grow", h("h2", { id: st.id + "-h" }, g[0]), h("p.muted.small", meta[1])),
-          h("span.pfx-count" + (st.missing ? ".bad" : all ? ".ok" : ""),
-            st.missing ? st.missing + " required missing" : all ? "Complete" : st.done + " of " + st.keys.length + " filled")),
+          platformOnly ? h("span.pfx-count" + (st.missing ? ".bad" : all ? ".ok" : ""),
+            st.missing ? st.missing + " required missing" : all ? "Complete" : st.done + " of " + st.keys.length + " filled") : null),
         grid);
       g[1].forEach(function (key) {
         if (!byKey[key]) return;
@@ -1929,7 +1932,7 @@
         if (know.policy[key] === "mandatory") {
           var lab = el.querySelector("label");
           // a quiet star while it's filled in; said in words only when it's missing
-          if (lab) lab.insertBefore(missingKeys[key] ? h("span.pfx-req.missing", "Required")
+          if (platformOnly && lab) lab.insertBefore(missingKeys[key] ? h("span.pfx-req.missing", "Required")
             : h("span.pfx-req", { title: "Required: your assistant can't go live without it", "aria-label": "required" }, "*"),
             lab.querySelector(".help"));      // beside the name, before the line of help under it
           if (missingKeys[key]) el.classList.add("req-missing");
@@ -2604,21 +2607,31 @@
   }
 
   function answerForm(a, reload, cancel) {
-    var qId = uid(), aId = uid();
-    var qs = h("textarea", { id: qId, rows: 3, placeholder: "Do you do free quotes?\nIs a quote free?" });
+    var aId = uid(), questionInputs = [];
     var ans = h("textarea", { id: aId, rows: 3 });
-    qs.value = a ? a.questions.join("\n") : ""; ans.value = a ? a.answer : "";
+    var questionList = h("div.qa-question-list");
+    function addQuestion(value, focus) {
+      var qId = uid(), input = h("input", { id: qId, type: "text", placeholder: "e.g. Do you do free quotes?", value: value || "" });
+      var row = h("div.qa-question-row", input, h("button.icon-btn.rm", { type: "button", "aria-label": "Remove question", title: "Remove question",
+        onclick: function () { if (questionInputs.length > 1) { row.remove(); questionInputs = questionInputs.filter(function (x) { return x !== input; }); } } }, icon("x", 14)));
+      questionInputs.push(input); questionList.appendChild(row);
+      if (focus) setTimeout(function () { input.focus(); });
+    }
+    (a && a.questions && a.questions.length ? a.questions : [""]).forEach(function (q) { addQuestion(q, false); });
+    var addQuestionBtn = h("button.btn.sm.ghost", { type: "button", onclick: function () { addQuestion("", true); } }, "+ Add another question");
+    ans.value = a ? a.answer : "";
     var save = h("button.btn.primary", { type: "submit" }, a ? "Save" : "Add and approve");
     var form = h("form.card.stack", { onsubmit: function (e) {
       e.preventDefault();
-      var body = { questions: qs.value.split("\n").map(function (s) { return s.trim(); }).filter(Boolean), answer: ans.value };
+      var body = { questions: questionInputs.map(function (input) { return input.value.trim(); }).filter(Boolean), answer: ans.value };
+      if (!body.questions.length) return toast("Add at least one customer question", true);
       var req = a ? api("PATCH", "/api/admin/answers/" + a._id, body) : api("POST", "/api/admin/answers", body);
       busy(save, req.then(function () { toast("Saved"); reload(); refreshMe(); }));
     } },
-      h("div.field", h("label", { for: qId }, "Questions", h("span.help", "One per line. Different ways a customer might ask it.")), qs),
+      h("div.field", h("label", null, "Questions", h("span.help", "Add each way a customer might ask this. They can share the same answer.")), questionList, addQuestionBtn),
       h("div.field", h("label", { for: aId }, "Answer", h("span.help", "Keep it short: one or two sentences work best on the phone.")), ans),
       h("div.row.end", h("button.btn", { type: "button", onclick: cancel }, "Cancel"), save));
-    setTimeout(function () { (a ? ans : qs).focus(); });
+    setTimeout(function () { (a ? ans : questionInputs[0]).focus(); });
     return form;
   }
 
@@ -4937,6 +4950,7 @@
   function viewCalls() {
     var calls = [], serverCounts = null, hasMore = false, loadErr = null, moreErr = null;
     var tab = "all", query = "", openId = null, reqSeq = 0, inflight = false, moreInflight = false;
+    var page = 1, pageSize = 25;
     var nextCursor = null, moreObserver = null;
     cleanups.push(function () { if (moreObserver) moreObserver.disconnect(); });
     var kpiBox = h("div"), tabsBox = h("div"), tableBox = h("div");
@@ -4945,7 +4959,7 @@
       header("Calls", "Every live call made with the Call button on your website, newest first."),
       skFill(kpiBox, skKpis(4, true)),
       h("div.card.table-card", h("div.toolbar", skFill(tabsBox, skTabs(5)),
-        h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { query = q; draw(); }), dateCtrl.el)),
+        h("div.tb-row", searchBox("Search caller, phone or what they said", function (q) { page = 1; query = q; draw(); }), dateCtrl.el)),
         skFill(tableBox, skTable(6)))));
     function outcomeOf(c) { return CALL_OUTCOME[c.outcome] ? c.outcome : "other"; }
     function load(reset) {
@@ -5024,7 +5038,7 @@
         return sc && sc.by_outcome ? (sc.by_outcome[k] || 0) : calls.filter(function (c) { return outcomeOf(c) === k; }).length;
       };
       clear(tabsBox).appendChild(filterTabs([["all", "All", totalCalls], ["lead", "Leads", n("lead")], ["booked", "Booked", n("booked")],
-        ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { tab = t; draw(); }));
+        ["forwarded", "Forwarded", n("forwarded")], ["other", "No outcome", n("other")]], tab, function (t) { page = 1; tab = t; draw(); }));
       var rows = calls.filter(function (c) {
         var hay = [c.caller, c.phone, c.first_question, c.summary].join(" ").toLowerCase();
         return (tab === "all" || outcomeOf(c) === tab) && (!query || hay.indexOf(query) !== -1);
@@ -5058,9 +5072,12 @@
         }
         return;
       }
+      var pages = Math.max(1, Math.ceil(rows.length / pageSize));
+      page = Math.min(page, pages);
+      var visibleRows = rows.slice((page - 1) * pageSize, page * pageSize);
       tableBox.appendChild(h("div.table-wrap", h("table.dt",
         h("thead", h("tr", h("th", "Caller"), h("th", "What they asked"), h("th", "Outcome"), h("th", "Length"), h("th", "Ended"), h("th", "When"))),
-        h("tbody", rows.map(function (c) {
+        h("tbody", visibleRows.map(function (c) {
           var o = CALL_OUTCOME[c.outcome];
           return h("tr", { tabindex: "0", class: c._id === openId ? "on" : "", onclick: function () { openCall(c); }, onkeydown: function (e) { if (e.key === "Enter") openCall(c); } },
             h("td", h("div.cell-person", avatarEl(c.caller), h("div", h("b", c.caller || "Unknown caller"),
@@ -5071,6 +5088,10 @@
             h("td.small.muted", END_REASONS[c.end_reason] || humanise(c.end_reason || "—")),
             h("td.nowrap", h("span", { title: when(c.started_at) }, ago(c.started_at))));
         })))));
+      tableBox.appendChild(h("div.table-more.pagination", { role: "navigation", "aria-label": "Calls pages" },
+        h("button.btn.sm", { type: "button", disabled: page <= 1, onclick: function () { page -= 1; draw(); } }, "Previous"),
+        h("span.small.muted", "Page " + page + " of " + pages),
+        h("button.btn.sm", { type: "button", disabled: page >= pages, onclick: function () { page += 1; draw(); } }, "Next")));
       if (hasMore) {
         var more = h("div.table-more", { role: "status", "aria-live": "polite" },
           moreErr
@@ -5152,7 +5173,7 @@
       if (!rows.length) {
         pager.hidden = true;
         listBox.appendChild((query || sortBy !== "all") ? emptyState("search", "No matches", "Try another search or filter.")
-          : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Open the playground")));
+          : emptyState("chat", "No conversations yet", "Chats and calls with your customers show up here.", h("a.btn.sm", { href: "#/test" }, "Try it in the playground")));
         return;
       }
       clear(pager);
@@ -6005,11 +6026,44 @@
     main.appendChild(h("div.test-page",
       h("div.ov-head",
         h("div", h("h1", "Test playground"),
-          h("p.muted", "Talk to your assistant and preview it on your website."))),
+          h("p.muted", "Talk to your assistant and inspect how it answers."))),
       body));
     body.classList.add("test-combined");
-    testSimulator(body);
     testPreview(body);
+  }
+
+  function testPreview(box) {
+    var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
+    var stage = h("div.tp-stage");
+    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : "&light=1"); }
+    function segOf(label, opts, cur, on) {
+      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
+        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
+          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === o[1])); });
+          on(o[0]);
+        } }, o[1]);
+      }));
+      return g;
+    }
+    function drawStage() {
+      clear(stage);
+      stage.className = "tp-stage " + device;
+      stage.appendChild(h("div.tp-frame." + device,
+        device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
+        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay", style: "color-scheme:" + (dark ? "dark" : "light") })));
+    }
+    var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
+    box.appendChild(h("div.card.tp",
+      h("div.tp-tools",
+        segOf("Device", [["desktop", "Desktop"], ["phone", "Phone"]], device, function (v) { device = v; store("va_test_device", v); drawStage(); }),
+        segOf("Website colours", [["light", "Light website"], ["dark", "Dark website"]], dark ? "dark" : "light", function (v) {
+          dark = v === "dark"; store("va_test_dark", dark ? "1" : "0"); open.href = url(); drawStage();
+        }),
+        h("span.grow"),
+        h("span.muted.small", "Exactly what visitors see, using your saved branding."),
+        open),
+      stage));
+    drawStage();
   }
 
   function testSimulator(box) {
@@ -6183,7 +6237,7 @@
         h("div.tc-foot", chips,
           h("form.tc-compose", { onsubmit: function (e) { e.preventDefault(); send(input.value); } }, input, sendBtn),
           h("p.tc-hint", "Enter to send · Shift+Enter for a new line"))),
-      inspector));
+      me && me.conversation_diagnostics ? inspector : null));
 
     skFill(msgs, h("div", { style: "padding:14px" },
       h("div.tc-row.agent", sk("40px", 40, "round"), h("div.tc-bubble", { style: "width:65%" }, sk("100%", 38, "bubble")))));
@@ -6197,40 +6251,6 @@
     }).catch(fail);
     drawInspector();
     input.focus({ preventScroll: true });
-  }
-
-  function testPreview(box) {
-    var device = read("va_test_device") || "desktop", dark = read("va_test_dark") === "1";
-    var stage = h("div.tp-stage");
-    function url() { return "/demo/?key=" + encodeURIComponent(me.public_key) + "&open=1" + (dark ? "&dark=1" : "&light=1"); }   // always explicit, so the dashboard's own theme never leaks in
-    function segOf(label, opts, cur, on) {
-      var g = h("div.seg.sm", { role: "group", "aria-label": label }, opts.map(function (o) {
-        return h("button", { type: "button", "aria-pressed": String(o[0] === cur), onclick: function () {
-          g.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b.textContent === o[1])); });
-          on(o[0]);
-        } }, o[1]);
-      }));
-      return g;
-    }
-    function drawStage() {
-      clear(stage);
-      stage.className = "tp-stage " + device;
-      stage.appendChild(h("div.tp-frame." + device,
-        device === "desktop" ? h("div.tp-bar", h("i"), h("i"), h("i"), h("span", "yourwebsite.co.uk")) : h("div.tp-notch"),
-        h("iframe", { src: url(), title: "Your assistant on a demo page", allow: "microphone; autoplay", style: "color-scheme:" + (dark ? "dark" : "light") })));
-    }
-    var open = h("a.btn.sm", { href: url(), target: "_blank", rel: "noopener" }, "Open in new tab");
-    box.appendChild(h("div.card.tp",
-      h("div.tp-tools",
-        segOf("Device", [["desktop", "Desktop"], ["phone", "Phone"]], device, function (v) { device = v; store("va_test_device", v); drawStage(); }),
-        segOf("Website colours", [["light", "Light website"], ["dark", "Dark website"]], dark ? "dark" : "light", function (v) {
-          dark = v === "dark"; store("va_test_dark", dark ? "1" : "0"); open.href = url(); drawStage();
-        }),
-        h("span.grow"),
-        h("span.muted.small", "Exactly what visitors see, using your saved branding."),
-        open),
-      stage));
-    drawStage();
   }
 
   // ---------- Phone number (Twilio) ----------

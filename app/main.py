@@ -11,6 +11,7 @@ from app.models import db
 from app.routes import api, web
 from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion, tenants
 from app.services.billing import referrals
+from app.services.call_campaigns_service import call_campaigns_service
 from app.utils import config, site_snapshot
 
 
@@ -20,6 +21,7 @@ async def lifespan(app: FastAPI):
     accounts.ensure_indexes()
     tenants.enforce_voice_strict_mode()
     careers.ensure_indexes()
+    call_campaigns_service.ensure_indexes()
     billing.setup()
     accounts.bootstrap_platform_admin()
     branding.restore_media()

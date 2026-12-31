@@ -138,4 +138,8 @@ KELVIQ_WEBHOOK_SECRET = os.environ.get("KELVIQ_WEBHOOK_SECRET")  # the webhook e
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "").strip()
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "").strip()
 
+# Google Places API (Text Search) key for finding businesses to add to call campaigns. The platform admin can also
+# save one in Call campaigns; a saved key wins over this one.
+GOOGLE_PLACES_API_KEY = os.environ.get("GOOGLE_PLACES_API_KEY", "").strip()
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)

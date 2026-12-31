@@ -10,6 +10,7 @@ from app.http.requests.platform import (
     BulkIn,
     CategoryIn,
     CreditIn,
+    DemoOriginIn,
     DeleteOrgIn,
     DeleteUserIn,
     ImpersonateIn,
@@ -156,6 +157,14 @@ def set_widget_footer(tenant_id: str, body: WidgetFooterIn, user=Depends(platfor
 
 def set_assistant_name(tenant_id: str, body: AssistantNameIn, user=Depends(platform_admin)):
     return orgs.set_assistant_name(tenant_id, body.assistant_name, user)
+
+
+def set_demo_origin(tenant_id: str, body: DemoOriginIn, user=Depends(platform_admin)):
+    return orgs.set_demo_origin(tenant_id, body.origin, body.expires_minutes, user)
+
+
+def clear_demo_origin(tenant_id: str, user=Depends(platform_admin)):
+    return orgs.clear_demo_origin(tenant_id, user)
 
 
 def add_credit(tenant_id: str, body: CreditIn, user=Depends(platform_admin)):

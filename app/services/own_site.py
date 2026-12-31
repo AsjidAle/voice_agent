@@ -219,8 +219,9 @@ ENTRIES = [
     ("hours",
      ["Does it work out of hours?", "Is it available 24/7?", "Can I set my business hours?", "What happens when we're closed?",
       "Does it answer at night and at weekends?"],
-     "It answers 24/7. You set your office hours in the dashboard, and it uses them to tell customers when you're open and "
-     "when your team will get back to them."),
+     "It answers calls and chats 24/7, including after you close. You set your office hours in the dashboard; outside those "
+     "hours it answers from your approved information and takes the caller's message or enquiry. On plans with live chat "
+     "handover or call transfer, it can put the caller through to your team; otherwise it sends their details for a callback."),
     ("accuracy",
      ["What if it gives a wrong answer?", "Does it make things up?", "Can I trust what it says?", "What if it gives the wrong price?",
       "How accurate is it?", "Does it hallucinate?"],
@@ -554,7 +555,10 @@ _HOURS = re.compile(rf"\b{_IT}\b.{{0,45}}\b(out of hours|after hours|24/7|24 hou
                     rf"\b(it|calls?|enquir\w+|chats?|happens?|answer\w*|work\w*)\b|\bwhat happens\b.{{0,25}}\b(out of hours|after hours|at night|"
                     rf"overnight|when (we'?re|we are|i'?m|i am|the office is|the shop is) (closed|shut|busy|asleep|away))\b|"
                     rf"\b(set|change|add|configure|edit|update)\b.{{0,15}}\b(business|office|opening|working|my|our) hours\b|"
-                    rf"\bwhen (we'?re|we are|i'?m|i am) (closed|shut|asleep|away|on holiday)\b", re.I)
+                    rf"\bwhen (we'?re|we are|i'?m|i am) (closed|shut|asleep|away|on holiday)\b|"
+                    rf"\b(after|outside|once|when) (the )?(business|office|opening|working|shop) (hours|timing)\b|"
+                    rf"\b(after|when|once|if|as soon as) (i|we|you) (close|closed|shut|shutdown|finish|stop)\b|"
+                    rf"\b(after|outside) (my|our|your) (business|office|opening|working|shop) (hours|timing)\b", re.I)
 _ACCURACY = re.compile(r"\b(make|makes|making|made) (things |stuff |it |answers |prices |something |anything )?up\b|\bhallucinat\w+|"
                        r"\bwrong (answers?|prices?|info\w*|things?|details)\b|\b(get|gets|got|give|gives|gave|say|says|said|tell|tells|told)\b.{0,20}"
                        r"\b(it |something |things |an answer |a price |anything )?wrong\b|\b(how )?accurate\b|\baccuracy\b|"
@@ -1102,8 +1106,8 @@ EXPLAIN = [
 EXPLAIN_HUMAN = ("I may not be explaining it well, and I'd like you to get a proper answer. Would you like someone from "
                  "the team to call you and walk you through it?")
 # nothing we know matches what was said: say what we CAN help with, before a call back is offered
-CLARIFY = ("Sorry, I didn't quite follow that. I can tell you what {brand} does, what it costs, or how to get started. "
-           "Which would you like?")
+CLARIFY = ("I want to make sure I address the right point. I can walk you through how {brand} handles calls and chats, "
+           "pricing, or getting set up. Which would be most useful?")
 _WHAT_IT_DOES = re.compile(r"^\W*(the first( one)?|what (it|reyoz|that) does|what (do )?you do|the first option)\W*$", re.I)
 
 
