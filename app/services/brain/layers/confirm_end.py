@@ -203,8 +203,8 @@ class ConfirmEndLayer:
         if not b:
             return
         try:
-            from app.services import webhooks
-            webhooks.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
+            from app.services import webhook
+            webhook.emit(self.tenant, "booking.created", {"booking_id": booking_id, "lead_id": lead_id,
                                                               "title": b.get("title"), "start": b.get("start"),
                                                               "end": b.get("end"), "customer": b.get("customer")})
         except Exception:
@@ -245,8 +245,8 @@ class ConfirmEndLayer:
                "created_at": db.now(), "notified_at": None}
         db.leads.insert_one(doc)
         try:
-            from app.services import webhooks
-            webhooks.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
+            from app.services import webhook
+            webhook.emit(self.tenant, "lead.created", {"lead_id": lead_id, "conversation_id": self.conv["_id"],
                                                           "channel": self.channel, "fields": lead, "summary": summary,
                                                           "urgency": urgency})
         except Exception:
@@ -282,4 +282,6 @@ class ConfirmEndLayer:
             notify.send(self.tenant, "email", email_to, subject, body, html=page, conversation_id=self.conv.get("_id"))
         to = (self.fields.get("on_call_phone") if urgent else None) or self.fields.get("phone")
         if sms and to:
-            notify.send(self.tenant, "sms", to, subject, summary, conversation_id=self.conv.get("_id"))
+            about = subject if summary in subject else f"{subject}. {summary}"
+            call = f" Call {lead['phone']}." if real(lead.get("phone")) and lead["phone"] not in about else ""
+            notify.send(self.tenant, "sms", to, subject, about + call, conversation_id=self.conv.get("_id"), team=bool(email_to) or urgent)

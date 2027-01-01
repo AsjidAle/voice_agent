@@ -66,8 +66,8 @@ ok(all(v == [(KEY, True)] for v in pages.values()), f"and so do the industry, bl
 ok(f"our own receptionist, running on {BRAND}" in html and "set up for Tileford" not in html
    and "try the live demo" not in html and html.count("a made-up roofing business") == 1,
    "the page says the chat in the corner is ours; Tileford only labels the example calls")
-ok(re.search(r'<a class="btn ghost" href="mailto:[^"]+" data-open-demo>Talk to us</a>', html) is not None,
-   '"Talk to us" opens our assistant, with the email as the fallback')
+ok(re.search(r'<a class="btn ghost" href="mailto:[^"]+" data-open-demo>Try the widget</a>', html) is not None,
+   '"Try the widget" opens our assistant, with the email as the fallback')
 
 verify._homepage = lambda website: client.get("/").text        # fetching our home page from outside, in a test
 ok(verify.check_domain(db.tenants.find_one({"_id": t["_id"]})) and db.tenants.find_one({"_id": t["_id"]})["verified"],

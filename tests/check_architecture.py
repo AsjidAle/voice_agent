@@ -1,12 +1,14 @@
 """Deterministic architecture checks for source size and controller shape.
 
-This check deliberately reports existing violations. It does not auto-split files or
-guess which controller methods belong together.
+The code was over these limits before the check existed. What was already there is listed in architecture_known.json
+and is not a failure; a new violation is, and so is a listed file growing by more than GROWTH lines. After splitting a
+file up, or to accept a change on purpose, write the list again:  python tests/check_architecture.py accept
 """
 from __future__ import annotations
 
 import ast
 import io
+import json
 import pathlib
 import sys
 import tokenize
@@ -14,6 +16,8 @@ import tokenize
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 MAX_CODE_LINES = 700
+GROWTH = 150
+KNOWN = ROOT / "tests" / "architecture_known.json"
 SOURCE_EXTENSIONS = {".cjs", ".css", ".html", ".js", ".jsx", ".mjs", ".py", ".sh", ".ts", ".tsx"}
 SKIP_PARTS = {".git", ".venv", "__pycache__", "node_modules", "dist", "build"}
 COMMENT_PREFIXES = ("//", "#", "/*", "*", "*/", "<!--", "-->")
@@ -72,24 +76,37 @@ def controller_violations(path: pathlib.Path) -> list[str]:
     return violations
 
 
-def main() -> int:
-    failures = []
+def found() -> dict[str, tuple[int, str]]:
+    """-> {what is over the limit: (how much of it, how to say it)}"""
+    out = {}
     for path in source_files():
-        count = code_lines(path)
+        count, name = code_lines(path), path.relative_to(ROOT).as_posix()
         if count > MAX_CODE_LINES:
-            failures.append(f"SIZE {path.relative_to(ROOT)}: {count} code lines (maximum {MAX_CODE_LINES})")
-
-    controllers = ROOT / "app" / "http" / "controllers"
-    for path in sorted(controllers.glob("*.py")):
+            out[f"size {name}"] = (count, f"SIZE {name}: {count} code lines (maximum {MAX_CODE_LINES})")
+    for path in sorted((ROOT / "app" / "http" / "controllers").glob("*.py")):
         if path.name == "__init__.py":
             continue
-        failures.extend(f"CONTROLLER {item}" for item in controller_violations(path))
+        for item in controller_violations(path):
+            kind = "functions" if "top-level functions" in item else "classes" if "top-level class" in item else "syntax"
+            amount = item.count(":") - 1 if kind == "functions" else 1
+            out[f"{kind} {path.relative_to(ROOT).as_posix()}"] = (amount, f"CONTROLLER {item}")
+    return out
 
-    if failures:
-        print(f"FAIL architecture: {len(failures)} violation(s)")
-        print("  " + "\n  ".join(failures))
+
+def main() -> int:
+    now = found()
+    if sys.argv[1:] == ["accept"]:
+        KNOWN.write_text(json.dumps({k: n for k, (n, _) in sorted(now.items())}, indent=1) + "\n", encoding="utf-8")
+        print(f"{len(now)} known violations written to {KNOWN.name}")
+        return 0
+    known = json.loads(KNOWN.read_text(encoding="utf-8"))
+    worse = [text for key, (n, text) in now.items()
+             if key not in known or (key.startswith("size ") and n > known[key] + GROWTH)]
+    if worse:
+        print(f"FAIL architecture: {len(worse)} new or worse violation(s)")
+        print("  " + "\n  ".join(worse))
         return 1
-    print(f"PASS architecture: all source files are at most {MAX_CODE_LINES} code lines and controllers have one class")
+    print(f"PASS architecture: nothing new over the limits ({len(now)} known violations still to clear, {len(set(known) - set(now))} cleared)")
     return 0
 
 

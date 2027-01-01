@@ -212,7 +212,7 @@ def insights():
 
     from app.utils import llm
     health = {"llm": llm.available(),
-              "email_failed_7d": db.outbox.count_documents({"status": "error", "at": {"$gte": d7}}),
+              "email_failed_7d": db.outbox.count_documents({"channel": "email", "status": "error", "at": {"$gte": d7}}),
               "emails_logged_only": not (config.BREVO_API_KEY or config.SMTP_URL),
               "crawl_errors_7d": db.jobs.count_documents({"kind": "crawl", "status": "error", "started_at": {"$gte": d7}}),
               "blocked_requests_7d": sum(e.get("count", 0) for e in db.security_events.find({"last_at": {"$gte": d7}}, {"count": 1}))}

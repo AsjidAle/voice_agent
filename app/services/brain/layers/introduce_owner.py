@@ -76,6 +76,12 @@ def _first_sentences(text, n):
 CALL_OFFER_LINE = ("Of course. The team is unavailable in chat at the moment, so calling is the fastest way to reach them. "
                    "Tap Call the team below and I will connect you directly.")
 
+HOT_LEAD_LINE = ("I can help with that. The team can talk to you right now: tap Call the team below and I will connect you. "
+                 "Or say yes and I'll take your details so they can get back to you.")
+
+# asking to be booked in: they get a time in the diary, not a ringing phone
+_BOOK_ME = re.compile(r"\b(book|booking|appointment|appt|schedule|slot|reserve)\b", re.I)
+
 # someone asked for by name: "Can I talk to Dave?", "put me through to John", "Is Dave there?"
 _TALK_TO = re.compile(r"\b(?:speak|talk|chat|have a word)\s+(?:to|with)\s+(?P<a>[A-Za-z][\w'’-]+)|"
                       r"\b(?:put|get|pass)\s+me\s+(?:through\s+|over\s+|on\s+)?(?:to|onto)\s+(?P<b>[A-Za-z][\w'’-]+)", re.I)
@@ -126,7 +132,8 @@ class IntroduceOwnerLayer:
         return None
 
     def person_intent(self):
-        return self._done(self.human()) if self.intent == "human" else None
+        from app.services.brain.layers.questions import _ASKS_PERSON
+        return self._done(self.human(plain=bool(_ASKS_PERSON.search(self.text)))) if self.intent == "human" else None
 
     def direct_intent(self):
         asked = bool(self.hit) and self.intent != "emergency" and bool(_QUESTION.search(self.text))
@@ -276,7 +283,8 @@ class IntroduceOwnerLayer:
             r["same_flow"] = True                    # side_question: the flow carries on as it was
         return r
 
-    def human(self):
+    def human(self, plain=True):
+        """A person is wanted. `plain`: they said so in words; a guess (by meaning only) is checked before a phone rings."""
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
         if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
             return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
@@ -294,9 +302,16 @@ class IntroduceOwnerLayer:
             unreachable = fw["decision"] == "forward" and not self.can_put_through(fw)
             if unreachable:   # never "I'll transfer you now" and straight away "nobody's free" (or the same again)
                 fw = {**fw, "decision": "message", "reason": fw["reason"] + " (nobody could be rung: details taken)"}
+            first = self.state["human_requests"] < 2
+            if fw["decision"] == "forward" and first and not plain:
+                fw = {**fw, "decision": "message", "reason": fw["reason"] + " (not said plainly: checked first)"}
             forwarding.record(self.tenant, self.conv, "human", fw, self.dry)
             if fw["decision"] == "forward":
                 return self.forward_reply("Of course, I'll transfer you now.", fw)
+            if not unreachable and first and self.connects_if_asked_again():
+                self.state["offer"] = "put_through"      # the business's rule waits for a second request: a "yes" is one
+                return _reply("I can put you through to the team. Shall I connect you now, or is there something I can help with first?",
+                              "flow")
             if self.state["human_requests"] < 2 or unreachable:
                 r = self.carry_on("I'm unable to connect you directly right now, so I'll take your details and have someone from the team call you back.")
                 if r:
@@ -322,6 +337,55 @@ class IntroduceOwnerLayer:
             self.state.update(flow=None, pending=None, offer=None)
             return _reply(handover.WAITING_LINE, "handover", actions=[handover.action(ho)])
         return self.start_flow("human", "Of course. I'll get someone from the team to call you back.")
+
+    def connects_if_asked_again(self):
+        """Would one more request put this caller through right now (the forwarding rule asks for two)?"""
+        conv = {**self.conv, "state": {**self.state, "human_requests": 2}}
+        fw = forwarding.decide(self.tenant, "human", conv, fields=self.fields)
+        return fw["decision"] == "forward" and self.can_put_through(fw)
+
+    def hot_lead(self, intent):
+        """A hot lead while the team can really be rung: put through on a call, offered the call in the chat, instead
+        of a list of questions. Hot means what the forwarding rules say (a new roof, an insurance claim); for a
+        business that isn't a trade, anyone asking for a quote. Once per conversation, never for someone asking to be
+        booked in, never when nobody could pick up or the business turned it off (Call forwarding -> hot leads).
+        -> reply, or None to carry on and take the details."""
+        st, rules = self.state, self.tenant.get("forwarding") or pack.FORWARDING_DEFAULT
+        if rules.get("live_hot_leads", True) is False or st.get("hot_lead") or st.get("rang_team") or st.get("flow") == "qualify" \
+                or self.recent_lead() or _BOOK_ME.search(self.text):
+            return None
+        rule = "quote_reroof" if self.general and intent == "quote" else intent
+        fw = forwarding.decide(self.tenant, rule, self.conv, fields=self.fields)
+        if fw["decision"] != "forward":
+            return None
+        joins_chat = self.kind == "chat" and rules.get("live_chat") and handover.enabled(self.tenant)
+        if not joins_chat and not (self.call_instead(fw) if self.kind == "chat" else self.rings(fw)):
+            return None
+        st["hot_lead"] = intent
+        if not (st.get("lead") or {}).get("job"):        # kept for whoever picks up, and if nobody does
+            label = "enquiry" if self.general else pack.JOB_LABELS.get(intent, intent)
+            st.setdefault("lead", {})["job"] = f"{label}: {self.text[:160]}"
+        if joins_chat:
+            forwarding.record(self.tenant, self.conv, intent, {**fw, "reason": fw["reason"] + " (chat: handover)"}, self.dry)
+            ho = self.open_handover(intent, fw)
+            r = self.start_flow(intent, f"I can help with that. {handover.WAITING_LINE_FLOW}")
+            r["actions"] = (r.get("actions") or []) + [handover.action(ho)]
+            return r
+        if self.kind == "chat":
+            forwarding.record(self.tenant, self.conv, intent, {**fw, "reason": fw["reason"] + " (chat: call offered)"}, self.dry)
+            st.update(offer=intent, call_offer=self.call_instead(fw))
+            return _reply(HOT_LEAD_LINE, "handover", actions=[{"type": "call_offer"}])
+        forwarding.record(self.tenant, self.conv, intent, fw, self.dry)
+        return self.forward_reply("I can help with that. I'm putting you through to the team now.", fw, intent=intent)
+
+    def rings(self, fw):
+        """On a call: would a phone really ring? (can_put_through also allows the tap-to-call button.)"""
+        if not self.can_put_through(fw):
+            return False
+        if self.channel == "phone":
+            return True
+        from app.http.controllers import twilio
+        return twilio.ready(self.tenant)
 
     def call_instead(self, fw):
         """Asked for a person in the chat: -> the number to ring when the website call that rings the team's phones

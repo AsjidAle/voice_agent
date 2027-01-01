@@ -37,6 +37,7 @@ START_MS = _env("CALL_START_MS", 200)
 END_SILENCE_MS = _env("CALL_END_SILENCE_MS", 650)
 PHONE_END_SILENCE_MS = _env("CALL_PHONE_END_SILENCE_MS", 1200)
 MIN_SPEECH_MS = _env("CALL_MIN_SPEECH_MS", 200)
+MIN_BARGE_SPEECH_MS = _env("CALL_MIN_BARGE_SPEECH_MS", 320)   # talking over the assistant: more than BARGE_MS, or a cough ends its reply
 BARGE_MS = _env("CALL_BARGE_MS", 250)
 
 ECHO_X = _env("CALL_ECHO_X", 1.3)
@@ -321,6 +322,10 @@ class Segmenter:
         self.preroll = []
         return ("start", playing)
 
+    def _need_ms(self):
+        """How much speech makes a turn: more of it when it began over the assistant's own voice."""
+        return MIN_BARGE_SPEECH_MS if self.barged else MIN_SPEECH_MS
+
     def _window(self, window, p, playing, voiced=None):
         voiced = p if voiced is None else voiced
         if not self.in_speech:
@@ -341,13 +346,14 @@ class Segmenter:
             pcm = np.concatenate(self.audio)
             speech_ms = self.speech_ms
             paused = self.paused
+            need = self._need_ms()
             self.reset()
-            return ("end", pcm, speech_ms, paused) if speech_ms >= MIN_SPEECH_MS else ("blip",)
+            return ("end", pcm, speech_ms, paused) if speech_ms >= need else ("blip",)
 
         should_speculate = (
             self.silence_ms >= SPECULATE_MS
             and not self.paused
-            and self.speech_ms >= MIN_SPEECH_MS
+            and self.speech_ms >= self._need_ms()
             and SPECULATE_MS < END_SILENCE_MS
         )
         if should_speculate:

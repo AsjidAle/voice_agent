@@ -1,13 +1,13 @@
 """Browser regression and review captures; images are always outside the repository."""
 import json
 import os
-import subprocess
 import tempfile
 from datetime import timedelta
 from pathlib import Path
 from types import ModuleType
 from urllib.parse import urlsplit
 
+import browser as browsers
 from check_conversation_access import run, db, scratch
 from playwright.sync_api import sync_playwright, expect
 
@@ -16,9 +16,10 @@ artifact_root = repo.parent / "voice-agent-review-artifacts"
 artifact_root.mkdir(exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix="conversation-access-", dir=artifact_root))
 print("Review screenshots:", out, flush=True)
-old_js = subprocess.check_output(["git", "show", "cb37bc8:static/admin/app.js"], cwd=repo)
+old = browsers.earlier(repo, "cb37bc8", "static/admin/app.js", "app/services/inbox.py")
+old_js, old_inbox = old or (None, b"")
 baseline = ModuleType("inbox_baseline")
-exec(compile(subprocess.check_output(["git", "show", "cb37bc8:app/services/inbox.py"], cwd=repo), "inbox_baseline.py", "exec"), baseline.__dict__)
+exec(compile(old_inbox, "inbox_baseline.py", "exec"), baseline.__dict__)
 
 try:
     client, tenant, tokens, users = run()
@@ -26,8 +27,8 @@ try:
     db.conversations.update_one({"_id": "waiting-long"}, {"$pop": {"messages": 1}, "$set": {"updated_at": db.now()-timedelta(hours=48)}})
     db.handovers.update_one({"_id": "ho-waiting-long"}, {"$set": {"status": "waiting"}})
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe")
-        for phase in ("before", "after"):
+        browser = browsers.launch(pw)
+        for phase in ("before", "after") if old else ("after",):
           for role in ("owner", "super"):
            for layout, width in (("desktop", 1440), ("mobile", 390)):
             page = browser.new_page(viewport={"width": width, "height": 1000}, reduced_motion="reduce")

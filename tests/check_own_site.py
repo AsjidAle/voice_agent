@@ -229,8 +229,7 @@ was = config.LEGAL_OPERATOR
 config.LEGAL_OPERATOR = ""
 left = [e["template_key"] for e in own_site.entries()]
 config.LEGAL_OPERATOR = was
-ok("own_company" not in left and "own_trust" not in left and "own_countries" in left,
-   "with no operator set, the answers that name who runs the brand are left out, the rest stay")
+ok(len(left) == len(entries), "no answer depends on who runs the brand, so with no operator set none is lost")
 
 # in the Answer Bank: ours has them, approved from the start; nobody else's does
 from app.services.brain import bank  # noqa: E402
@@ -405,7 +404,7 @@ ok(quick_replies(filed) == [f"What does {config.BRAND_NAME} do?", "How much does
    f"the widget on our own website suggests questions about the product ({quick_replies(filed)})")
 for text in quick_replies(filed)[:2] + ["What plans do you offer?", "what plans are there", "which plans do you have"]:
     r, _c = say(text, tenant=filed)
-    ok(r["path"] != "fallback" and ("$" in r["text"] or "writes your business profile" in r["text"]),
+    ok(r["path"] != "fallback" and ("$" in r["text"] or "add the widget to your site" in r["text"]),
        f"{text!r} is answered ({r['path']}: {r['text'][:45]!r})")
 r, _c = say("How are you?", tenant=filed)
 ok("roof" not in r["text"].lower() and "gutter" not in r["text"].lower(), f"small talk never mentions roofs ({r['text'][:50]!r})")
@@ -454,8 +453,8 @@ ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) ==
    f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
 out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
 out += call(["the purple weather thing over there", "more words about nothing much"])[0]
-ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out[1]["text"]
-   and "what it costs, or how to get started" in out[2]["text"] and "call you back" in out[3]["text"]
+ok("Which would be most useful?" in out[0]["text"] and "a month" in out[1]["text"]
+   and "Which would be most useful?" in out[2]["text"] and "call you back" in out[3]["text"]
    and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")
@@ -491,8 +490,8 @@ ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) ==
    f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
 out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
 out += call(["the purple weather thing over there", "more words about nothing much"])[0]
-ok("what it costs, or how to get started" in out[0]["text"] and "a month" in out[1]["text"]
-   and "what it costs, or how to get started" in out[2]["text"] and "call you back" in out[3]["text"]
+ok("Which would be most useful?" in out[0]["text"] and "a month" in out[1]["text"]
+   and "Which would be most useful?" in out[2]["text"] and "call you back" in out[3]["text"]
    and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")

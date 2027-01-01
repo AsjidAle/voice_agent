@@ -37,7 +37,10 @@ jobs:
           cache-dependency-path: constraints.txt
 
       - name: install
-        run: pip install -r requirements.txt -c constraints.txt botocore   # botocore: the storage checks compare signatures with it
+        # botocore: the storage checks compare signatures with it. playwright: the three browser checks (tests/browser.py)
+        run: |
+          pip install -r requirements.txt -c constraints.txt botocore playwright
+          playwright install --with-deps chromium
 
       - name: "ffmpeg (as on the server: call recordings are encoded with it)"
         run: sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg

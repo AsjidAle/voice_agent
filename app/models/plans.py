@@ -50,18 +50,19 @@ FREE_PLAN = {"_id": "free", "name": "Free", "tagline": "Website chat only", "pri
              "limits": {"messages_per_month": 100, "call_minutes_per_month": 0, "seats": 1, "websites": 1},
              "highlighted": False, "contact_sales": False, "custom": False, "active": True, "sort": -1}
 
-_PRO = ["chat", "voice_replies", "booking", "human_handover", "call_transfer", "custom_branding", "team"]
+_PRO = ["chat", "voice_replies", "live_calls", "booking", "human_handover", "call_transfer", "phone_number", "custom_branding", "team"]
+PRO_TAGLINE, PRO_CALL_MINUTES = "Chat and calls on your website, put through live to your team", 500
 DEFAULTS = [
     {"_id": "starter", "name": "Starter", "tagline": "Answer website visitors and take bookings",
      "price": {"month": 12900, "year": 129000}, "prices": {"gbp": {"month": 9900, "year": 99000}}, "features": ["chat", "booking"],
      "limits": {"messages_per_month": 1000, "call_minutes_per_month": 0, "seats": 1, "websites": 1, "google_calendars": 1}, "sort": 1},
-    {"_id": "pro", "name": "Pro", "tagline": "Voice replies, hand-over to your team and your branding",
+    {"_id": "pro", "name": "Pro", "tagline": PRO_TAGLINE,
      "price": {"month": 49900, "year": 499000}, "prices": {"gbp": {"month": 27900, "year": 279000}}, "features": _PRO, "highlighted": True,
-     "limits": {"messages_per_month": 5000, "call_minutes_per_month": 0, "seats": 3, "websites": 1, "google_calendars": 2}, "sort": 2},
+     "limits": {"messages_per_month": 5000, "call_minutes_per_month": PRO_CALL_MINUTES, "seats": 3, "websites": 1, "google_calendars": 2}, "sort": 2},
     {"_id": "business", "name": "Business", "tagline": "Live calls and a phone number",
      "active": False,
      "price": {"month": 69900, "year": 699000}, "prices": {"gbp": {"month": 54900, "year": 549000}},
-     "features": _PRO + ["live_calls", "phone_number", "chat_memory"],
+     "features": _PRO + ["chat_memory"],
      "limits": {"messages_per_month": 20000, "call_minutes_per_month": 1000, "seats": 10, "websites": 3, "chat_memory_hours": 3, "google_calendars": 5}, "sort": 3},
     {"_id": "enterprise", "name": "Enterprise", "tagline": "Several branches, custom limits and invoicing",
      "price": {"month": 0, "year": 0}, "features": FEATURES, "contact_sales": True,
@@ -150,12 +151,27 @@ def _migrate_public_pricing():
     db.platform_settings.update_one(marker, {"$setOnInsert": {"at": db.now()}}, upsert=True)
 
 
+def _migrate_pro_calls():
+    """Once: Pro is the plan that connects a visitor to the team, which needs calls on the website and a number to ring
+    from. Both used to come only with Business, which isn't sold any more. Limits and words changed by hand are kept."""
+    marker = {"_id": "migration_pro_calls"}
+    if db.platform_settings.find_one(marker):
+        return
+    pro = {"_id": "pro", "custom": {"$ne": True}}
+    store.plans.update_one(pro, {"$addToSet": {"features": {"$each": ["live_calls", "phone_number", "call_transfer"]}},
+                                 "$set": {"updated_at": db.now()}})
+    store.plans.update_one({**pro, "limits.call_minutes_per_month": 0}, {"$set": {"limits.call_minutes_per_month": PRO_CALL_MINUTES}})
+    store.plans.update_one({**pro, "tagline": "Voice replies, hand-over to your team and your branding"}, {"$set": {"tagline": PRO_TAGLINE}})
+    db.platform_settings.update_one(marker, {"$setOnInsert": {"at": db.now()}}, upsert=True)
+
+
 def seed_defaults():
     _migrate_currency()
     _migrate_calendars()
     _migrate_clone_tagline()
     _migrate_call_transfer()
     _migrate_public_pricing()
+    _migrate_pro_calls()
     if store.plans.count_documents({}) == 0:
         now = db.now()
         store.plans.insert_many([{**_complete(p), "created_at": now, "updated_at": now} for p in DEFAULTS])

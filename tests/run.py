@@ -4,7 +4,8 @@
 
 Each script prints one PASS or FAIL line per check and works in its own throwaway database, which it drops at the end.
 Nothing here touches the real data. botocore is needed for the file storage checks (they compare request signatures
-with Amazon's own library): pip install botocore. CI runs this in .github/workflows/ci.yml.
+with Amazon's own library): pip install botocore. Three
+browser checks need playwright and Chrome (tests/browser.py). CI runs this in .github/workflows/ci.yml.
 """
 import pathlib
 import subprocess

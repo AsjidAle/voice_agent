@@ -6263,7 +6263,7 @@
     api("GET", "/api/admin/telephony").then(draw).catch(function (e) { if (unavailable(e)) comingSoon(box, "Phone calls"); else fail(e); });
     function draw(t) {
       clear(box);
-      if (!t.feature) box.appendChild(h("div.notice", icon("lock", 16), h("span", "Phone numbers are part of the Business plan. ", h("a", { href: "#/billing" }, "See plans"))));
+      if (!t.feature) box.appendChild(h("div.notice", icon("lock", 16), h("span", "Phone numbers are part of the Pro plan. ", h("a", { href: "#/billing" }, "See plans"))));
       if (!t.configured) {
         box.appendChild(h("section.card", emptyState("phone", "Phone calls aren't connected on this server",
           "Whoever runs this platform needs to connect a phone provider (Twilio or SignalWire under Platform admin → Phone calls). Website chat, voice and website calls work without it.")));

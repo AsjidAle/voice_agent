@@ -18,8 +18,11 @@ services, chosen by the kind of message:
     kind="account" (sign-up codes, password resets, offers to owners): Brevo first, Resend if Brevo fails
     kind="alert"   (everything else: leads, call messages, hand-overs): Resend first, Brevo if Resend fails
 So one service hitting its daily limit or going down never stops the other kind of email. With no mail
-service, and for SMS (not wired yet), the message is stored as "logged" and printed, so the dashboard shows
-it either way."""
+service the message is stored as "logged" and printed, so the dashboard shows it either way.
+
+Texts: only alerts to the business's own team (send(..., team=True)) go out, from the business's number on the phone
+provider, through the same queue. At most TEXTS_A_DAY for each business. Every other text (to a customer, or from a
+business without a number here) is only "logged"."""
 import os
 import re
 import smtplib
@@ -39,6 +42,8 @@ from app.models import db
 MAX_ATTEMPTS = 5
 BACKOFF = [30, 120, 600, 1800]          # seconds before attempts 2, 3, 4, 5
 LEASE = timedelta(seconds=90)           # a claim older than this belongs to a worker that died
+TEXTS_A_DAY = 50                        # texts to one business's team in 24 hours: each costs money, and a visitor can cause one
+TEXT_CHARS = 320                        # two text messages' worth; the email has the rest
 IDLE_POLL = 5                           # seconds between queue checks when nothing wakes the worker
 
 _wake = threading.Event()               # set by send(): the in-process worker picks the message up at once
@@ -56,9 +61,26 @@ def mail_on():
 
 # ---------- publishing (called from requests: never blocks on the mail service) ----------
 
-def send(tenant, channel, to, subject, body, html=None, kind="alert", conversation_id=None):
+def _can_text(tenant, to):
+    """May this alert to the team be texted? The business needs a working number here, and room in today's allowance."""
+    try:
+        from app.services import handover
+        from app.services.voice import telephony
+        number = handover.dial_number(to, tenant.get("region") or "uk")
+        if not number or not telephony.ready(tenant) or number == telephony.settings(tenant).get("phone_number"):
+            return None
+    except Exception as e:      # noqa: BLE001 - an alert that can't be texted is still stored
+        print(f"[notify:sms] can't text: {e!r}")
+        return None
+    sent = db.outbox.count_documents({"tenant_id": tenant["_id"], "channel": "sms", "attempts": {"$exists": True},
+                                      "at": {"$gte": db.now() - timedelta(days=1)}})
+    return number if sent < TEXTS_A_DAY else None
+
+
+def send(tenant, channel, to, subject, body, html=None, kind="alert", conversation_id=None, team=False):
     """Queue a message and return its outbox id straight away. `html`: the email's own design
     (app/email_template.py); without one, the plain text is laid out in the standard design.
+    `team`: a text to the business's own people, which is really sent when they have a number here (_can_text).
     `kind`: "account" for sign-up codes, password resets and messages to account owners, else "alert". Account mail
     belongs to no business (tenant_id None): it can hold a sign-in link, and a business's outbox is readable by its
     team, so filing it under a business would hand the link to whoever is on that team."""
@@ -71,8 +93,9 @@ def send(tenant, channel, to, subject, body, html=None, kind="alert", conversati
         doc["conversation_id"] = conversation_id
     if html and channel == "email":
         doc["html"] = html
-    if channel == "email" and to and mail_on():
-        doc.update(status="queued", attempts=0, next_at=now)
+    number = _can_text(tenant, to) if channel == "sms" and team and to else None
+    if number or (channel == "email" and to and mail_on()):
+        doc.update(status="queued", attempts=0, next_at=now, to=number or to)
     else:
         print(f"[notify:{channel}] to={to} | {subject}\n{body}\n")
     db.outbox.insert_one(doc)
@@ -89,10 +112,10 @@ def detach_account_mail():
 # ---------- the worker (subscriber) ----------
 
 def _claim():
-    """Take the next due email off the queue, or None. Atomic, so two workers never send the same one."""
+    """Take the next due message off the queue, or None. Atomic, so two workers never send the same one."""
     now = db.now()
     return db.outbox.find_one_and_update(
-        {"channel": "email", "$or": [{"status": "queued", "next_at": {"$lte": now}},
+        {"channel": {"$in": ["email", "sms"]}, "$or": [{"status": "queued", "next_at": {"$lte": now}},
                                      {"status": "sending", "lease_until": {"$lt": now}}]},
         {"$set": {"status": "sending", "lease_until": now + LEASE}, "$inc": {"attempts": 1}},
         sort=[("next_at", 1)], return_document=ReturnDocument.AFTER)
@@ -125,9 +148,24 @@ def _send_any(doc):
     raise (Permanent if permanent else RuntimeError)(" | ".join(errors))
 
 
+def _text(doc):
+    """Text the team from the business's own number. -> the provider that took it."""
+    from app.services.voice import telephony
+    tenant = db.tenants.find_one({"_id": doc["tenant_id"]})
+    if not tenant or not telephony.ready(tenant):
+        raise Permanent("This business has no phone number to text from any more")
+    s = telephony.settings(tenant)
+    body = doc["body"] if len(doc["body"]) <= TEXT_CHARS else doc["body"][:TEXT_CHARS - 1].rstrip() + "…"
+    post = telephony._ctrl("_api_result", telephony._api_result)
+    res, err = post("/Messages.json", {"To": doc["to"], "From": s["phone_number"], "Body": body}, provider=s["provider"])
+    if err:      # a refused number or an unregistered sender won't fix itself; busy or down is worth another try
+        raise (Permanent if re.search(r"HTTP 4(?!29)|isn't configured", err) else RuntimeError)(err)
+    return s["provider"]
+
+
 def _deliver(doc):
     try:
-        via = _send_any(doc)
+        via = _text(doc) if doc["channel"] == "sms" else _send_any(doc)
     except Exception as e:      # noqa: BLE001 - whatever happens, the message must not stay "sending"
         attempts = doc.get("attempts", 1)
         final = isinstance(e, Permanent) or attempts >= MAX_ATTEMPTS
@@ -144,7 +182,7 @@ def _deliver(doc):
 
 
 def work_once():
-    """Send every email that is due now. -> how many were handled."""
+    """Send every message that is due now. -> how many were handled."""
     n = 0
     while not _stop.is_set():
         doc = _claim()

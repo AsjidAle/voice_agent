@@ -41,7 +41,7 @@ FAQ = [
     ),
     (
         "Can customers talk to a real person?",
-        "Yes. On Pro and Business, your team can join a website chat. Business also lets visitors call from their browser. "
+        "Yes. On Pro, your team can join a website chat and visitors can call from their browser. "
         "With transfers enabled, the AI can ring your team according to your forwarding rules. If nobody answers, it can take a message.",
     ),
     (

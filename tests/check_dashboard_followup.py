@@ -1,7 +1,6 @@
 """Disposable HTTP/browser regression and review captures. Requires MongoDB, Playwright and Chrome."""
 import json
 import os
-import subprocess
 import sys
 import tempfile
 from datetime import timedelta
@@ -15,6 +14,7 @@ os.environ['DATA_DIR'] = scratch.name
 repo = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(repo))
 from fastapi.testclient import TestClient
+import browser as browsers
 from playwright.sync_api import sync_playwright, expect
 from app.main import app
 from app.models import db
@@ -25,8 +25,8 @@ artifact_root = repo.parent / 'voice-agent-review-artifacts'
 artifact_root.mkdir(parents=True, exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix='dashboard-followup-', dir=artifact_root))
 print('Review screenshots:', out, flush=True)
-old_js = subprocess.check_output(['git','show','265ece1:static/admin/app.js'],cwd=repo)
-old_css = subprocess.check_output(['git','show','265ece1:static/admin/app.css'],cwd=repo)
+old = browsers.earlier(repo,'265ece1','static/admin/app.js','static/admin/app.css')
+old_js, old_css = old or (None, None)
 try:
     tenant, token = tenants.new_tenant('Local review', '', [], 'uk', kb_version=1)
     db.tenants.insert_one(tenant)
@@ -47,8 +47,8 @@ try:
         return [c['_id'] for c in r.json()['data']['conversations']]
     assert server_order()==['normal-20h','normal-21h','active-new','waiting-old','normal-old']
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(executable_path=r'C:\Program Files\Google\Chrome\Application\chrome.exe')
-        for phase in ('before','after'):
+        browser=browsers.launch(pw)
+        for phase in ('before','after') if old else ('after',):
           for layout,width in (('desktop',1440),('mobile',390)):
             page=browser.new_page(viewport={'width':width,'height':1000},reduced_motion='reduce')
             page.add_init_script(f"localStorage.setItem('va_admin_token',{json.dumps(token)});localStorage.setItem('va_theme','light');")

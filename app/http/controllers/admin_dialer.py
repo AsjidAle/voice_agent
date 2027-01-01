@@ -11,6 +11,8 @@ from app.services.admin_dialer import (  # noqa: F401 - re-exported for callers/
     _calls,
     _inbox_clients,
     _inbox_tokens,
+    _mix_chunks,
+    _place_chunks,
     _save_browser_recording,
     analyze_call_recording,
     analyze_or_404,

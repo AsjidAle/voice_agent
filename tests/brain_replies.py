@@ -1,130 +1,164 @@
-"""A blank local "customer website" with the chat/call widget on it, for testing on your own machine.
+"""The approved replies: what the assistant says, turn by turn, to about 500 openings and 80 whole conversations, by chat
+and by voice (tests/brain_replies.jsonl). tests/check_brain_replies.py fails when a reply changes.
 
-    .venv/bin/python scripts/test_site.py            # http://localhost:5500
-    .venv/bin/python scripts/test_site.py 5600       # another port
+    .venv/bin/python tests/brain_replies.py record tests/brain_replies.jsonl     (then read the git diff)
+    .venv/bin/python tests/brain_replies.py diff                                 (what would change, without writing it)
 
-It runs on its own port, so the widget is loaded cross-origin exactly as it is on a real business's site
-(localhost is allowed in development: ALLOW_LOCALHOST, on when PUBLIC_URL is http://localhost…).
-A small panel in the corner switches between the businesses in your local database (each one is a
-"different website") and links to that business's dashboard, where you clone a voice
-(Your assistant > Voice); calls on this page then use that voice. ?key=pk_... picks a business directly,
-and ?open=1 starts with the widget open. The panel hides with H. Never run this on a server.
+The conversations come from the approved file itself: every row's id is "<group>: <conversation> [<channel> <turn>]" and
+its "say" is what the visitor said. To add one, append rows with just "id" and "say", then record. The business is the
+platform's demo roofer, in a throwaway database, with the clock stopped (NOW) and the local AI off, so the same words
+always get the same reply. Used by check_brain_replies.py, check_decisions.py and check_site_answers.py.
 """
-import html
+import datetime as _dt
+import hashlib
 import json
+import os
+import re
 import sys
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
-from urllib.parse import parse_qs, urlparse
+import tempfile
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
-try:
-    from dotenv import load_dotenv
-    load_dotenv(ROOT / ".env")
-except ImportError:
-    pass
-from app.utils import config
-from app.models import db  # noqa: E402
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOLDEN = os.path.join(ROOT, "tests", "brain_replies.jsonl")
+DB_NAME = "va_brain_replies"
+NOW = _dt.datetime(2026, 11, 24, 10, 30, tzinfo=_dt.timezone.utc)        # a Tuesday morning, in office hours
+NO_ANSWER_PROMISE = "within the hour"
+_ID = re.compile(r"^(?P<conv>.*) \[(?P<channel>chat|voice|phone) (?P<turn>\d+)\]$", re.S)
 
-PAGE = """<!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{title} · widget test</title>
-<style>
-  html, body {{ margin: 0; height: 100%; background: #fff; font: 14px/1.4 system-ui, -apple-system, Segoe UI, sans-serif; }}
-  #panel {{ position: fixed; top: 12px; left: 12px; z-index: 1; width: 280px; padding: 12px; border-radius: 12px;
-    background: rgba(17, 24, 39, .92); color: #e5e7eb; box-shadow: 0 10px 30px rgba(0,0,0,.25); }}
-  #panel[hidden] {{ display: none; }}
-  #panel b {{ display: block; margin-bottom: 8px; font-size: 13px; color: #fff; }}
-  #panel select {{ width: 100%; padding: 7px; border-radius: 8px; border: 1px solid #374151; background: #111827; color: #fff; }}
-  #panel .row {{ display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }}
-  #panel a, #panel button {{ font: inherit; font-size: 12.5px; color: #93c5fd; background: none; border: 0; padding: 0; cursor: pointer; text-decoration: none; }}
-  #panel a:hover, #panel button:hover {{ text-decoration: underline; }}
-  #panel small {{ display: block; margin-top: 8px; color: #9ca3af; font-size: 11.5px; }}
-  #panel code {{ color: #d1d5db; }}
-</style></head>
-<body>
-<div id="panel">
-  <b>Widget test page</b>
-  <select id="biz" aria-label="Business">{options}</select>
-  <div class="row">
-    <a href="{base}/dashboard#/assistant/voice" target="_blank" rel="noopener">Clone a voice (dashboard)</a>
-    <a href="{base}/platform/#/orgs" target="_blank" rel="noopener">Platform admin</a>
-    <a href="?key={key}&open=1">Open widget</a>
-    <button type="button" id="hide">Hide (H)</button>
-  </div>
-  <small>Widget from <code>{base}</code> as business <code>{key}</code>. Log in to the dashboard as this business's owner
-  to clone its voice, then start a call here.</small>
-</div>
-{script}
-<script>
-  var sel = document.getElementById("biz"), panel = document.getElementById("panel");
-  sel.addEventListener("change", function () {{
-    try {{ localStorage.setItem("vt_key", sel.value); }} catch (e) {{}}
-    location.search = "?key=" + encodeURIComponent(sel.value);
-  }});
-  if (!/[?&]key=/.test(location.search)) {{
-    try {{ var k = localStorage.getItem("vt_key"); if (k && k !== sel.value && [].some.call(sel.options, function (o) {{ return o.value === k; }})) location.search = "?key=" + encodeURIComponent(k); }} catch (e) {{}}
-  }}
-  document.getElementById("hide").addEventListener("click", function () {{ panel.hidden = true; }});
-  document.addEventListener("keydown", function (e) {{
-    if ((e.key === "h" || e.key === "H") && !/input|textarea|select/i.test(e.target.tagName) && !e.target.isContentEditable) panel.hidden = !panel.hidden;
-  }});
-</script>
-</body></html>
-"""
+os.environ["MONGO_DB"] = DB_NAME
+os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="va-brain-replies-")
+os.environ.update(VOICE_WARM="0", DEMO_ENABLED="0", LLM_URL="http://127.0.0.1:9/v1")
+sys.path.insert(0, ROOT)
 
 
-def businesses():
-    return list(db.tenants.find({"suspended": {"$ne": True}}, {"name": 1, "public_key": 1, "website": 1}).sort("name", 1))
+class _AnyDatetime(type(_dt.datetime)):
+    def __instancecheck__(cls, obj):
+        return isinstance(obj, _dt.datetime)
 
 
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        url = urlparse(self.path)
-        if url.path == "/favicon.ico":
-            self.send_response(204)
-            self.end_headers()
-            return
-        if url.path not in ("/", "/index.html"):
-            self.send_error(404)
-            return
-        q = parse_qs(url.query)
-        biz = businesses()
-        keys = [b["public_key"] for b in biz]
-        key = (q.get("key") or [""])[0]
-        if key not in keys:
-            key = keys[0] if keys else ""
-        current = next((b for b in biz if b["public_key"] == key), {})
-        base = config.PUBLIC_URL.rstrip("/")
-        options = "".join(
-            f'<option value="{html.escape(b["public_key"])}"{" selected" if b["public_key"] == key else ""}>'
-            f'{html.escape(b.get("name") or b["public_key"])}{" · " + html.escape(b["website"]) if b.get("website") else ""}</option>'
-            for b in biz) or '<option value="">No businesses yet: create one at /signup</option>'
-        open_attr = ' data-open="true"' if (q.get("open") or [""])[0] == "1" else ""
-        script = (f'<script src="{html.escape(base)}/widget.js" data-agent="{html.escape(key)}" data-no-ping'
-                  f'{open_attr} async></script>') if key else ""
-        body = PAGE.format(title=html.escape(current.get("name") or "No business"), options=options, base=html.escape(base),
-                           key=html.escape(key), script=script).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "text/html; charset=utf-8")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-
-    def log_message(self, fmt, *args):
-        pass
+class _Stopped(_dt.datetime, metaclass=_AnyDatetime):
+    """datetime with the clock stopped at NOW; everything else is the real one."""
+    @classmethod
+    def now(cls, tz=None):
+        return NOW.astimezone(tz) if tz else NOW.replace(tzinfo=None)
 
 
-def main():
-    if not config.PUBLIC_URL.startswith("http://localhost") and not config.PUBLIC_URL.startswith("http://127.0.0.1"):
-        sys.exit("This test page is for local development only (PUBLIC_URL isn't localhost).")
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 5500
-    print(f"Widget test page: http://localhost:{port}   (widget from {config.PUBLIC_URL}; Ctrl+C to stop)")
-    print("Businesses:", json.dumps([b.get("name") for b in businesses()]))
-    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+def _stop_the_clock():
+    from app.models import db
+    db.now = lambda: NOW
+    for name, module in list(sys.modules.items()):
+        if name.startswith("app.") and getattr(module, "datetime", None) is _dt.datetime:
+            module.datetime = _Stopped
+
+
+def setup():
+    """The demo roofer in an empty throwaway database. -> (db module, tenant)"""
+    import app.main  # noqa: F401 - everything imported, so every module's clock can be stopped
+    from app.models import db
+    from app.services import demo
+
+    db._client.drop_database(DB_NAME)
+    _stop_the_clock()
+    return db, demo.ensure()
+
+
+def load(path):
+    """-> {row id: row}, in file order."""
+    with open(path, encoding="utf-8") as f:
+        return {r["id"]: r for r in map(json.loads, filter(str.strip, f))}
+
+
+def compare(before, after, fields):
+    """-> [(row id, field, before, after)] for every difference; a row only one side has differs in its "id"."""
+    out = []
+    for key in dict.fromkeys([*before, *after]):
+        a, b = before.get(key), after.get(key)
+        if a is None or b is None:
+            out.append((key, "id", a and key, b and key))
+            continue
+        out += [(key, f, a.get(f), b.get(f)) for f in fields if a.get(f) != b.get(f)]
+    return out
+
+
+def conversations(rows):
+    """Rows -> [(conversation, channel, [what the visitor said])], in order."""
+    out = {}
+    for row in rows:
+        m = _ID.match(row["id"])
+        out.setdefault((m["conv"], m["channel"]), []).append(row["say"])
+    return [(conv, channel, says) for (conv, channel), says in out.items()]
+
+
+def _plain(value):
+    """Ids made up on the spot are written as <id>, so they don't differ from run to run."""
+    if isinstance(value, dict):
+        return {k: "<id>" if isinstance(v, str) and (k == "id" or k.endswith("_id")) else _plain(v) for k, v in value.items()}
+    return [_plain(v) for v in value] if isinstance(value, list) else value
+
+
+def _state_mark(state):
+    return hashlib.sha1(json.dumps(_plain(state), sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+
+def _answer_keys(db, tenant):
+    return {a["_id"]: a.get("template_key") for a in db.answer_bank.find({"tenant_id": tenant["_id"]}, {"template_key": 1})}
+
+
+def _row(row_id, say, reply, conv, keys):
+    last = conv["messages"][-1] if conv.get("messages") else {}
+    decision = last.get("decision") or {}
+    answer = reply.get("answer_id")
+    row = {"id": row_id, "say": say, "text": reply.get("text") or "", "path": reply.get("path"),
+           "actions": _plain(reply.get("actions") or []), "answer": f"answer:{keys.get(answer) or '?'}" if answer else None,
+           "sources": len(reply.get("sources") or []), "layer": last.get("layer"), "move": decision.get("move"),
+           "stage": (conv.get("stage") or {}).get("now"), "state": _state_mark(conv.get("state") or {})}
+    if decision.get("gap"):
+        row["gap"] = decision["gap"]
+    return row
+
+
+def record(path, trace=False):
+    """Replay every conversation and write what was said to `path`. -> (rows, steps that answered, when trace)"""
+    with open(GOLDEN, encoding="utf-8") as f:
+        corpus = conversations(map(json.loads, filter(str.strip, f)))
+    db, tenant = setup()
+    from app.services.brain.respond import new_conversation, respond, resume_after_no_answer
+
+    booking_on = {**tenant, "calendar": {"enabled": True, "hours": "Mon-Fri 8am-5pm"}}
+    keys, rows, called = _answer_keys(db, tenant), [], set()
+    for name, channel, says in corpus:
+        business = booking_on if name.startswith("booking:") else tenant
+        conv = new_conversation(business, channel, "brain-replies")
+        if channel == "phone":                       # the line said when nobody on the team picked up
+            text = resume_after_no_answer(business, conv, NO_ANSWER_PROMISE)
+            rows.append(_row(f"{name} [{channel} 1]", "", {"text": text, "path": conv["messages"][-1]["path"]}, conv, keys))
+            continue
+        for n, say in enumerate(says, 1):
+            reply = respond(business, conv, say, channel, dry_run=True)
+            rows.append(_row(f"{name} [{channel} {n}]", say, reply, conv, keys))
+            if trace:
+                called.add((conv["messages"][-1].get("decision") or {}).get("step"))
+    db._client.drop_database(DB_NAME)
+    with open(path, "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, sort_keys=True, ensure_ascii=False) + "\n" for r in rows)
+    return rows, called
+
+
+def main(argv):
+    if argv[:1] == ["record"] and len(argv) == 2:
+        rows, _ = record(argv[1])
+        print(f"{len(rows)} turns recorded in {argv[1]}")
+    elif argv == ["diff"]:
+        now = os.path.join(tempfile.mkdtemp(prefix="va-brain-diff-"), "now.jsonl")
+        record(now)
+        after = load(now)
+        fields = ("path", "layer", "stage", "move", "gap", "text", "actions", "answer", "sources", "state")
+        diffs = compare(load(GOLDEN), after, fields)
+        for key, field, a, b in diffs:
+            print(f"{key} — {field}:\n   - {a!r}\n   + {b!r}")
+        print(f"{len(diffs)} differences in {len({d[0] for d in diffs})} of {len(after)} turns")
+    else:
+        sys.exit(__doc__)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:])

@@ -56,6 +56,8 @@ def organization_ld() -> dict:
         "url": site,
         "logo": {"@type": "ImageObject", "url": f"{app_url}/site/reyoz-mark-512.png"},
         "description": config.BRAND_DEFINITION,
+        "disambiguatingDescription": f"{config.BRAND_NAME} is website chat and call software that connects visitors to a "
+                                     "business's own team. It isn't a staffed answering service or call centre.",
         "email": config.HELLO_EMAIL,
     }
     if config.SOCIAL_PROFILES:
@@ -102,6 +104,15 @@ def _home_ld() -> list[dict]:
         },
         {
             "@context": "https://schema.org",
+            "@type": "WebPage",
+            "@id": f"{app_url}/#webpage",
+            "name": config.BRAND_NAME,
+            "url": f"{app_url}/",
+            "isPartOf": {"@id": f"{site}/#website"},
+            "mainEntity": {"@id": org["@id"]},
+        },
+        {
+            "@context": "https://schema.org",
             "@type": "SoftwareApplication",
             "name": f"{config.BRAND_NAME} AI Receptionist",
             "applicationCategory": "BusinessApplication",
@@ -109,6 +120,7 @@ def _home_ld() -> list[dict]:
             "description": config.BRAND_DEFINITION,
             "audience": AUDIENCE_LD,
             "provider": {"@id": org["@id"]},
+            "brand": {"@id": org["@id"]},
             "url": f"{app_url}/",
         },
         {

@@ -266,7 +266,9 @@ def resume_after_no_answer(tenant, conversation, promise):
         lead.setdefault("job", "Asked to speak to someone; nobody was free, so we promised a call back")
         lead["callback"] = promise                 # said back when the details are done, and shown on the lead
         t = _Turn(tenant, conversation, "", "phone", False)
-        reply = t.start_flow("human", line)
+        intent = st.get("hot_lead") or "human"     # a hot lead nobody could take: everything a lead gives, then a booking
+        on_it = st.get("flow") == "qualify" and st.get("intent") == intent and st.get("pending")
+        reply = (t.carry_on(line) if on_it else None) or t.start_flow(intent, line)
     reply["text"] = _tidy(reply["text"])
     now = db.now()
     msg = {"role": "agent", "text": reply["text"], "path": reply["path"], "at": now}

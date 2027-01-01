@@ -721,8 +721,8 @@ def bridge(tenant, conv, team_number, customer_number):
         "to": team_number,
     })
     try:
-        from app.services import webhooks
-        webhooks.emit(tenant, "call.created", {"call_id": call_id, "conversation_id": conv["_id"],
+        from app.services import webhook
+        webhook.emit(tenant, "call.created", {"call_id": call_id, "conversation_id": conv["_id"],
                                                  "channel": "phone_bridge", "call_sid": res.get("sid"), "to": team_number})
     except Exception:
         import traceback

@@ -63,7 +63,7 @@ ok(put(attention={**ATTENTION_DEFAULTS, "animate": False, "message_on": False}).
    and get()["attention"]["animate"] is False and get()["attention"]["message_on"] is False
    and get()["attention"]["message"] == ATTENTION_DEFAULTS["message"],
    "the animation and the message can each be turned off, and the message is kept for later")
-bad = [put(attention={**ATTENTION_DEFAULTS, "style": "bounce"}), put(attention={**ATTENTION_DEFAULTS, "bg_color": "blue"}),
+bad = [put(attention={**ATTENTION_DEFAULTS, "style": "wobble"}), put(attention={**ATTENTION_DEFAULTS, "bg_color": "blue"}),
        put(attention={**ATTENTION_DEFAULTS, "message": "x" * 81}),
        put(attention={**ATTENTION_DEFAULTS, "message_on": True, "message": "   "})]
 ok(all(x.status_code == 422 for x in bad) and get()["attention"]["animate"] is False,

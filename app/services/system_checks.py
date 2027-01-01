@@ -26,7 +26,7 @@ def system_checks():
     add("crawl", "Assistant", fails == 0, "Website reading works",
         f"{fails} failed website reads in the last 7 days." if fails else "No failed reads in the last 7 days.",
         "Open the businesses marked Stuck: most failures are blocked or misspelt websites.", "warn")
-    email_fail = db.outbox.count_documents({"status": "error", "at": {"$gte": d7}})
+    email_fail = db.outbox.count_documents({"channel": "email", "status": "error", "at": {"$gte": d7}})
     mail_on = bool(config.BREVO_API_KEY or config.SMTP_URL)
     add("smtp", "Email", mail_on, "Emails are sent",
         ("Sending through Brevo's API." if config.BREVO_API_KEY else "SMTP is set up.") if mail_on

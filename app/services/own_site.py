@@ -46,23 +46,21 @@ def _site():
 
 def _values():
     from app.services import questions as lead_questions
-    from app.models import plans
-    business = next((p for p in plans.DEFAULTS if p["_id"] == "business"), {})
     return {"brand": config.BRAND_NAME, "site": _site(), "support": config.SUPPORT_EMAIL, "billing": config.BILLING_EMAIL,
             "hello": config.HELLO_EMAIL, "privacy": config.PRIVACY_EMAIL,
-            "sites": str((business.get("limits") or {}).get("websites") or ""), "custom_max": str(lead_questions.MAX_CUSTOM)}
+            "custom_max": str(lead_questions.MAX_CUSTOM)}
 
 
 # (topic, the ways it's asked, the answer). {brand}, {site}, {support}, {billing}, {hello}, {privacy}, {operator},
-# {sites} (websites on the Business plan) and {custom_max} (questions of their own)
+# and {custom_max} (questions of their own)
 # are filled from config, the plans and the lead questions; an entry whose answer needs one that's blank is left out.
 ENTRIES = [
     ("how_it_works",
      ["How does it work?", "How does {brand} work?", "How does the assistant work?", "Tell me more about it",
       "Can you explain how it works?"],
      "Give {brand} your website address, review the answers it drafts and add the widget to your site. The AI answers "
-     "visitors’ questions and asks what they need. On Pro and Business, you can join the chat. On Business, visitors "
-     "can also call from the page, and you can forward calls from your existing number. Depending on your setup, "
+     "visitors’ questions and asks what they need. On Pro, you can join the chat, visitors can "
+     "also call from the page, and you can forward calls from your existing number. Depending on your setup, "
      "the AI can put callers through to you, book an appointment or take a message."),
     ("who_for",
      ["Which businesses is {brand} for?", "Does it work for my type of business?", "Is it suitable for my business?",
@@ -78,7 +76,7 @@ ENTRIES = [
     ("which_parts",
      ["Can I use just the chat?", "Can I use just the phone assistant?", "Do I have to use both chat and calls?",
       "Can I have calls without the website chat?"],
-     "The Starter plan is the website chat on its own. Calls in the browser and a phone number come with the Business "
+     "The Starter plan is the website chat on its own. Calls in the browser and a phone number come with the Pro "
      "plan, which you can use with or without the chat on your site."),
     ("countries",
      ["Is {brand} available in my country?", "Which countries do you support?", "Can I use {brand} outside the UK and US?",
@@ -90,7 +88,7 @@ ENTRIES = [
      ["Can I get a phone number in my country?", "Which countries can I get a phone number in?", "Can I keep my existing phone number?",
       "How does the phone number work?", "How do I connect my phone number?", "Can I use my own number?", "Do I get a new phone number?",
       "Can it answer my business phone?"],
-     "On the Business plan your assistant gets its own phone number, a UK or US number for now, and answers calls on it. "
+     "On the Pro plan your assistant gets its own phone number, a UK or US number for now, and answers calls on it. "
      "You keep your existing number and forward calls to it, for example the ones you miss."),
     ("languages",
      ["Which languages does it support?", "Does it speak Spanish?", "Can it answer in other languages?", "Is it multilingual?",
@@ -168,7 +166,7 @@ ENTRIES = [
     ("no_website",
      ["Does it work without a website?", "I don't have a website, can I still use it?", "Do I need a website?",
       "What if I have no website?"],
-     "The chat sits on your website, so it needs one. The phone assistant doesn't: on the Business plan it answers calls "
+     "The chat sits on your website, so it needs one. The phone assistant doesn't: on the Pro plan it answers calls "
      "on its own number, and you can write its answers yourself in the dashboard instead of having them read from your site."),
     ("channels",
      ["Does it work on WhatsApp?", "Can it answer SMS messages?", "Does it work with Facebook Messenger?",
@@ -308,7 +306,7 @@ ENTRIES = [
     ("multi_site",
      ["I have several locations", "Can it handle multiple locations?", "Do you have an enterprise plan?", "Do you offer custom plans?",
       "Is there a discount for several branches?", "We're a franchise, how does that work?"],
-     "The Business plan includes up to {sites} websites. For more branches or brands there's the Enterprise plan, priced "
+     "Starter and Pro each cover one website. For more branches or brands there's the Enterprise plan, priced "
      "around your branches and volume: I can take your details and have the team contact you."),
     ("honest_ai",
      ["Does it pretend to be human?", "Does it tell people it's an AI?", "Will my customers know it's a bot?",
@@ -339,7 +337,7 @@ ENTRIES = [
     ("build_sites",
      ["Do you build websites?", "Can you make me a website?", "Do you make apps?", "Do you do web design or SEO?"],
      "No. {brand} doesn't build websites or apps. It adds an AI receptionist to the website you already have, and answers "
-     "your phone on the Business plan."),
+     "your phone on the Pro plan."),
     ("own_app",
      ["Does it work in my mobile app?", "Can I put the chat inside my own app?", "Is there an SDK for mobile apps?"],
      "No. The chat is made for websites: it works in any browser, on phones as well, but it can't be built into a "
@@ -370,7 +368,7 @@ ENTRIES = [
     ("returning",
      ["Does it remember returning customers?", "Will it remember a visitor who comes back?",
       "Is the chat kept if someone reloads the page?"],
-     "With chat memory, part of the Business plan, a visitor who reloads the page or comes back within a few hours "
+     "With chat memory, part of the Enterprise plan, a visitor who reloads the page or comes back within a few hours "
      "carries on the same conversation. It doesn't keep a profile of each customer beyond that; every conversation and "
      "lead is in your dashboard."),
     ("reports",
@@ -1100,7 +1098,7 @@ EXPLAIN = [
     "chat and on your phone, day and night, takes their details and sends them to you. Would you like to hear how you "
     "set it up, or what it costs?",
     "Sure. There are three steps. One: you enter your website address and {brand} reads it. Two: you check the answers "
-    "it has written and correct anything you like. Three: you add it to your website, and on the Business plan to your "
+    "it has written and correct anything you like. Three: you add it to your website, and on the Pro plan to your "
     "phone number, and it starts answering your customers. Would you like to hear what it costs?",
 ]
 EXPLAIN_HUMAN = ("I may not be explaining it well, and I'd like you to get a proper answer. Would you like someone from "

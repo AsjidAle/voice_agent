@@ -260,14 +260,17 @@ class ServiceCheckLayer:
             intent = "quote" if self.general else "emergency" if _emergency_in(self.text) else _SERVICE_INTENT.get(svc, "quote")
             if intent == "emergency":
                 return self._done(self.action("emergency"))
-            return self._done(self.start_flow(intent, "Of course, I can arrange that."))
+            return self._done(self.hot_lead(intent) or self.start_flow(intent, "Of course, I can arrange that."))
         return None
 
     def needs_service(self):
         svc = understand.service_in(self.text)
         if svc and _NEED.search(self.text) and not _QUESTION.search(self.text):   # "my gutters need cleaning": a job, not a question
-            self.state["offer"] = _SERVICE_INTENT.get(svc, "quote")
             self.state["topic"] = {"service": svc, "aspect": "offer"}
+            hot = self.hot_lead(_SERVICE_INTENT.get(svc, "quote"))
+            if hot:
+                return hot
+            self.state["offer"] = _SERVICE_INTENT.get(svc, "quote")
             say = understand._SHORT.get(svc) or pack._say(svc)
             return _reply(self.fill(f"We can help with {say}. Would you like me to arrange a {{v_quote}}?"), "flow")
         return None
@@ -284,7 +287,8 @@ class ServiceCheckLayer:
                 self.state["offer"] = self.intent
                 return _reply("I'm not sure that's something we do, so I won't promise anything. I can ask the team to call "
                               "you back and confirm. Would you like that?", "fallback")
-            return self._done(self.start_flow(self.intent, "I can help with that. Let me take a few details so the team can get back to you."))
+            hot = None if _QUESTION.search(self.text) else self.hot_lead(self.intent)
+            return self._done(hot or self.start_flow(self.intent, "I can help with that. Let me take a few details so the team can get back to you."))
         return None
 
     def area_policy(self):
@@ -432,6 +436,10 @@ class ServiceCheckLayer:
 
     def offer_turn(self):
         offer = self.state.get("offer")
+        if offer == "put_through":                   # "Shall I connect you now?"
+            self.state["offer"] = offer = None if _YES.search(self.text) and len(self.text) < 60 else "human"
+            if not offer:
+                return self.human()
         lead = self.state.setdefault("lead", {})
         known = lead.get("name") not in (None, "not given", "not sure")      # we have their name: a word isn't a new one
         got = _details_in(self.text, self.region, self.own)

@@ -44,6 +44,7 @@ from app.services.brain.layers.common import (_caller_phone,
                                               _YES,
                                               phone_e164)
 from app.services.brain.layers.project_scope import _urgency
+from app.services.brain.layers.questions import _ASKS_PERSON
 
 _GREETING_ONLY = re.compile(r"^\s*(hi|hello|hey|hiya|good (morning|afternoon|evening))[\s!.,]*(there)?[\s!.]*$", re.I)
 # "can I cancel any time?", "is there a cancellation fee?": a question about the terms, not "cancel this"
@@ -616,7 +617,7 @@ class WrapUpLayer:
         # A caller can change their mind while we are collecting a callback number. Do not route a
         # clear live-person/transfer request through the pending-detail question handler, which can
         # otherwise answer with the generic "I didn't catch that" fallback.
-        if st.get("intent") != "human" and questions._ASKS_PERSON.search(self.text):
+        if st.get("intent") != "human" and _ASKS_PERSON.search(self.text):
             return self.human()
         stop = _STOP_ASKING.search(self.text)
         if stop:                                       # "stop asking me for my name": that detail is declined

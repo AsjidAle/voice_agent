@@ -1,12 +1,12 @@
 """Assistant browser regression; generated images stay outside Git. Uses synthetic preview audio."""
 import io
 import json
-import subprocess
 import tempfile
 import wave
 from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright, expect
+import browser as browsers
 from check_assistant_controls import run, cleanup, db, samples, identity, tts
 
 repo = Path(__file__).resolve().parents[1]
@@ -14,14 +14,13 @@ artifact_root = repo.parent / "voice-agent-review-artifacts"
 artifact_root.mkdir(exist_ok=True)
 out = Path(tempfile.mkdtemp(prefix="assistant-controls-", dir=artifact_root))
 print("Review screenshots:", out, flush=True)
-old_js = subprocess.check_output(["git", "show", "cb37bc8:static/admin/app.js"], cwd=repo)
-old_css = subprocess.check_output(["git", "show", "cb37bc8:static/admin/app.css"], cwd=repo)
+old = browsers.earlier(repo, "cb37bc8", "static/admin/app.js", "static/admin/app.css")
+old_js, old_css = old or (None, None)
 try:
     client, tenant, tokens = run()
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(executable_path=r"C:\Program Files\Google\Chrome\Application\chrome.exe",
-                                     args=["--autoplay-policy=no-user-gesture-required"])
-        for phase in ("before", "after"):
+        browser = browsers.launch(pw, args=["--autoplay-policy=no-user-gesture-required"])
+        for phase in ("before", "after") if old else ("after",):
           for role in ("super", "owner"):
            for layout, width in (("desktop", 1440), ("tablet", 900), ("mobile", 390)):
             db.tenants.update_one({"_id": tenant["_id"]}, {"$set": {"voice": "am_fenrir", "voice_speed": 1.0, "tone": "friendly"}})
@@ -60,22 +59,22 @@ try:
             slider = page.get_by_role("slider", name="Speaking speed")
             expect(slider).to_be_visible(timeout=15000)
             if phase == "before":
-                expect(page.get_by_label("Assistant name", exact=True)).to_have_count(0)
+                expect(page.get_by_label("Name", exact=True)).to_have_count(0)
                 expect(page.locator(".vp-section").filter(has=page.get_by_role("heading", name="Speaking speed", exact=True))).to_have_count(1)
             else:
                 expect(page.locator(".vp-sum input[type=range]")).to_have_count(1)
                 expect(page.locator(".vp-section").filter(has=page.get_by_role("heading", name="Speaking speed", exact=True))).to_have_count(0)
                 if role == "super":
-                    name = page.get_by_label("Assistant name", exact=True)
+                    name = page.get_by_label("Name", exact=True)
                     expect(name).to_be_editable()
                     name.fill("Mira")
                     page.get_by_role("button", name="Save name", exact=True).click()
                     expect(name).to_have_value("Mira")
                     page.reload()
-                    expect(page.get_by_label("Assistant name", exact=True)).to_have_value("Mira")
+                    expect(page.get_by_label("Name", exact=True)).to_have_value("Mira")
                     expect(slider).to_be_visible()
                 else:
-                    expect(page.get_by_label("Assistant name", exact=True)).to_have_count(0)
+                    expect(page.get_by_label("Name", exact=True)).to_be_editable()      # the owner names it too
                 slider.scroll_into_view_if_needed()
                 page.evaluate("window.__sliderNode=document.querySelector('.vp-range')")
                 def geometry():
@@ -139,9 +138,9 @@ try:
                         expect(page.locator(".vp-sum-play .vp-play")).to_have_attribute("data-state", "loading")
                         page.wait_for_function("window.__previewHeld===true")
                         assert len(held_previews) == 1
-                        page.get_by_label("Assistant name", exact=True).fill("Nora")
+                        page.get_by_label("Name", exact=True).fill("Nora")
                         page.get_by_role("button", name="Save name", exact=True).click()
-                        expect(page.get_by_label("Assistant name", exact=True)).to_have_value("Nora")
+                        expect(page.get_by_label("Name", exact=True)).to_have_value("Nora")
                         held_route, held_response = held_previews.pop()
                         held_route.fulfill(status=held_response.status_code, body=held_response.content, content_type="application/json")
                         page.get_by_role("button", name="Play your greeting", exact=True).click()

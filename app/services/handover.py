@@ -74,8 +74,8 @@ def start(tenant, conv, channel, reason, to_number=None, urgent=False, fields=No
         raise
     _notify_owner(tenant, doc, conv, fields)
     try:
-        from app.services import webhooks
-        webhooks.emit(tenant, "handover.created", {"handover_id": doc["_id"], "conversation_id": conv["_id"],
+        from app.services import webhook
+        webhook.emit(tenant, "handover.created", {"handover_id": doc["_id"], "conversation_id": conv["_id"],
                                                       "channel": channel, "reason": reason or "", "customer": doc["customer"]})
     except Exception:
         import traceback
@@ -105,7 +105,7 @@ def _notify_owner(tenant, ho, conv, fields=None):
     notify.send(tenant, "email", fields.get("email"), subject, body, html=page, conversation_id=conv["_id"])
     to = (fields.get("on_call_phone") if ho["urgent"] else None) or fields.get("phone")
     if to:
-        notify.send(tenant, "sms", to, subject, f"{subject}. Reply: {link}", conversation_id=conv["_id"])
+        notify.send(tenant, "sms", to, subject, f"{subject}. Reply: {link}", conversation_id=conv["_id"], team=True)
 
 
 def _agent_name(tenant, user_id):
