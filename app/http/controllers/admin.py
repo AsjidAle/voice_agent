@@ -209,12 +209,12 @@ def get_conversation(conversation_id: str, request: Request, tenant=Depends(tena
 
 
 def delete_conversation(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    if not conversation_diagnostics(request):
+        raise Forbidden("Only Super Admins can delete a conversation.")
     return inbox.delete_conversation(tenant, conversation_id, getattr(request.state, "user_id", None))
 
 
 def start_conversation_handover(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
-    if not conversation_diagnostics(request):
-        raise Forbidden("Only Super Admins can hand over a conversation from this view.")
     return handover.start_owner_handover(tenant, conversation_id, getattr(request.state, "user_id", None),
                                          getattr(request.state, "role", "owner"))
 

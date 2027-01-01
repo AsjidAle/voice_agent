@@ -5228,12 +5228,12 @@
           h("div.grow", h("h2", name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")),
             h("div.muted.small", dayAndTime(c.created_at) + " · " + (function (n) { return n + " message" + (n === 1 ? "" : "s") + " from the customer"; })(msgs.filter(function (m) { return m.role === "user"; }).length))),
           c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null,
-          !ho && me && me.conversation_diagnostics ? h("button.btn.sm.primary", { type: "button", onclick: function () {
+          !ho ? h("button.btn.sm.primary", { type: "button", onclick: function () {
             api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/handover").then(function () {
               return loadHandovers().then(function () { openConv(id, false); });
             }).catch(fail);
           } }, "Hand over to human") : null,
-          (!me || me.role !== "rep") ? h("button.btn.sm.ghost", { type: "button", onclick: function () { deleteConv(); } }, "Delete") : null));
+          me && me.conversation_diagnostics ? h("button.btn.sm.ghost", { type: "button", onclick: function () { deleteConv(); } }, "Delete") : null));
         if (Object.keys(counts).length) detail.appendChild(h("div.ib-paths", h("span.muted.small", "Replies:"),
           Object.keys(counts).map(function (k) { return h("span.path-pill." + counts[k][0], k + " · " + counts[k][1]); })));
         function deleteConv() {
