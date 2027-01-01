@@ -14,11 +14,29 @@ from app.services.knowledge import refresh_bank
 NOT_OWNER = set(AREA_FIELDS) | set(DERIVED_FIELDS)   # never shown to or edited by the owner
 
 
-def coerce(key, value):
+def coerce(key, value, region="uk"):
     """Owner input -> stored value for the field's kind."""
     kind = PROFILE_FIELDS[key][1]
     if value is None or value == "":
         return None
+    if key in ("phone", "on_call_phone"):
+        try:
+            import phonenumbers
+        except ImportError:
+            digits = "".join(ch for ch in str(value) if ch.isdigit())
+            if len(digits) < 7 or len(digits) > 15:
+                raise ApiError("Enter a valid phone number, including its country code.", 422)
+            if not str(value).lstrip().startswith("+"):
+                prefix = {"uk": "44", "us": "1", "ca": "1", "au": "61", "in": "91", "ae": "971", "pk": "92"}.get(region, "")
+                digits = prefix + digits.lstrip("0") if prefix else digits
+            return "+" + digits
+        try:
+            parsed = phonenumbers.parse(str(value), (region or "uk").upper())
+            if not phonenumbers.is_valid_number(parsed):
+                raise ValueError
+            return phonenumbers.format_number(parsed, phonenumbers.PhoneNumberFormat.E164)
+        except Exception as exc:
+            raise ApiError("Enter a valid phone number, including its country code.", 422) from exc
     if kind == "text":
         return str(value).strip() or None
     if kind == "book":
@@ -97,7 +115,7 @@ def _save(tenant, updates, settled):
 def update(tenant, body):
     """The owner's edits, {key: value}."""
     fields = _doc(tenant["_id"]).get("fields") or {}
-    updates = {f"fields.{key}": owner_field(coerce(key, value), (fields.get(key) or {}).get("source_url"))
+    updates = {f"fields.{key}": owner_field(coerce(key, value, tenant.get("region") or "uk"), (fields.get(key) or {}).get("source_url"))
                for key, value in body.items()}
     if "price_book" in body:                           # keep the older per-service ranges in step
         book = updates["fields.price_book"]["value"]

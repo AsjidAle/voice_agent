@@ -98,7 +98,10 @@
     });
   }
   // the error's words: the shared shape's message, or FastAPI's detail from the APIs outside it (widget, webhooks)
-  function errMessage(res) { return !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail); }
+  function errMessage(res) {
+    var msg = !res ? "" : res.success === false && typeof res.message === "string" ? res.message : errText(res.detail);
+    return String(msg || "").replace(/^request:\s*value error,\s*/i, "");
+  }
   function api(method, path, body, extraHeaders) { return request(method, path, { json: body, headers: extraHeaders }); }
   function apiForm(method, path, form) { return request(method, path, { body: form }); }
   function upload(path, file) { var fd = new FormData(); fd.append("file", file); return request("POST", path, { body: fd }); }
@@ -127,7 +130,7 @@
   var LOCK = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 7V5a3 3 0 0 1 6 0v2h1v7H4V7h1zm1.5 0h3V5a1.5 1.5 0 0 0-3 0v2z"/></svg>';
 
   // ---------- Select (react-select style) ----------
-  // Every <select> in the dashboard is upgraded on insertion: a searchable, keyboard-friendly control
+  // Every <select> in the dashboard is upgraded on insertion: a selection-only, keyboard-friendly control
   // in the style of react-select. The native <select> stays in the DOM, hidden, as the source of
   // truth: code keeps reading and setting .value and listening for "change" as before.
   var NATIVE_VALUE = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
@@ -138,10 +141,10 @@
     var multi = sel.multiple, focused = -1, shown = [], query = "";
     var input = h("input.rs-input", { type: "text", autocomplete: "off", spellcheck: false, "aria-autocomplete": "list",
       role: "combobox", "aria-expanded": "false", "aria-haspopup": "listbox" });
-    if (sel.hasAttribute("data-select-only")) {
-      input.readOnly = true;
-      input.setAttribute("aria-autocomplete", "none");
-    }
+    // This input is only the focus target for the custom listbox. It must never accept arbitrary text:
+    // every dropdown value comes from one of the native <option> elements.
+    input.readOnly = true;
+    input.setAttribute("aria-autocomplete", "none");
     var shownValue = h("span.rs-disp");     // chips / value / placeholder; the input stays put so it keeps focus
     var valueBox = h("div.rs-value", shownValue, input);
     var clearBtn = h("span.rs-clear", { "aria-hidden": "true", title: "Clear", html:
@@ -626,9 +629,10 @@
   function viewStart(args) {
     var mode = args && (args[0] === "signup" || args[0] === "reset" || args[0] === "verify" || args[0] === "setup") ? args[0] : "login";
     var card = h("div.auth-card");
-    var ref = read(REF_KEY);
-    main.appendChild(h("div.auth",
-      h("section.auth-brand",
+    var switchTimer;
+    var ref = read(REF_KEY), auth = h("div.auth");
+    main.appendChild(auth);
+    auth.appendChild(h("section.auth-brand",
         h("div.auth-logo", logoMark(), h("b", "Reyoz")),
         h("p.auth-kicker", "The AI receptionist for busy businesses"),
         h("h1", "You're with a customer. ", h("span", "We'll answer the phone.")),
@@ -636,14 +640,36 @@
         h("ul.auth-points",
           ["Answers only from facts you approve", "Chat, voice and live calls on your website", "Leads and bookings sent to you instantly"].map(function (t) {
             return h("li", icon("check", 16), t);
-          }))),
-      h("section.auth-main", card, h("nav.auth-legal", { "aria-label": "Legal" },
+          }))));
+    var resizer = h("div.auth-resizer", { role: "separator", tabindex: "0", "aria-label": "Resize sign-in panel", "aria-orientation": "vertical", title: "Drag to resize" });
+    var authMain = h("section.auth-main", card, h("nav.auth-legal", { "aria-label": "Legal" },
         h("a", { href: "/legal/terms" }, "Terms"), h("a", { href: "/legal/privacy" }, "Privacy"), h("a", { href: "/legal/cookies" }, "Cookies"),
-        h("a", { href: "/legal" }, "All policies")))));
+        h("a", { href: "/legal" }, "All policies")));
+    auth.append(resizer, authMain);
+    function resizeAuth(clientX) {
+      var rect = auth.getBoundingClientRect(), minForm = 420;
+      if (rect.width < 980 || !rect.width) return;
+      var left = Math.max(rect.width * .42, Math.min(rect.width * .58, clientX - rect.left));
+      left = Math.min(left, rect.width - minForm - 10);
+      auth.style.gridTemplateColumns = left + "px 10px " + (rect.width - left - 10) + "px";
+    }
+    var dragging = false;
+    resizer.addEventListener("pointerdown", function (e) {
+      if (auth.getBoundingClientRect().width < 980) return;
+      dragging = true; resizer.setPointerCapture(e.pointerId); auth.classList.add("auth-resizing"); e.preventDefault();
+    });
+    resizer.addEventListener("pointermove", function (e) { if (dragging) resizeAuth(e.clientX); });
+    resizer.addEventListener("pointerup", function (e) { dragging = false; auth.classList.remove("auth-resizing"); try { resizer.releasePointerCapture(e.pointerId); } catch (_) {} });
+    resizer.addEventListener("keydown", function (e) {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      var rect = auth.getBoundingClientRect(); if (rect.width < 980) return;
+      resizeAuth(rect.left + auth.children[0].getBoundingClientRect().width + (e.key === "ArrowRight" ? 24 : -24)); e.preventDefault();
+    });
     function tabs() {
       return h("div.ftabs.auth-tabs", { role: "tablist" }, [["login", "Log in"], ["signup", "Create account"]].map(function (t) {
         return h("button", { type: "button", role: "tab", "aria-selected": String(mode === t[0]), onclick: function () {
-          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Create your account" : "Log in") + " · Reyoz"; draw();
+          if (mode === t[0]) return;
+          mode = t[0]; history.replaceState(null, "", "/" + mode + location.search); document.title = (mode === "signup" ? "Create your account" : "Log in") + " · Reyoz"; draw(true);
         } }, t[1]);
       }));
     }
@@ -657,8 +683,15 @@
         (inputs || []).forEach(function (i) { i.setAttribute("aria-invalid", "true"); });
       } };
     }
-    function draw() {
+    function draw(animate) {
+      if (animate) {
+        clearTimeout(switchTimer);
+        card.classList.add("auth-card-switching");
+        switchTimer = setTimeout(function () { draw(); }, 140);
+        return;
+      }
       clear(card);
+      card.classList.remove("auth-card-switching");
       card.classList.toggle("setup-card", mode === "setup" || mode === "verify");
       if (mode === "forgot") return drawForgot();
       if (mode === "reset") return drawReset();
@@ -901,6 +934,7 @@
         return;
       }
       var pw = h("input", { id: "r-pw", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
+      var pwHint = passwordStrengthHint(pw);
       var again = h("input", { id: "r-pw2", type: "password", autocomplete: "new-password", required: true, minlength: 10 });
       var btn = h("button.btn.primary.block", { type: "submit" }, "Save new password and log in");
       var form = h("form.stack", { onsubmit: function (e) {
@@ -921,7 +955,9 @@
       } },
         h("h2", "Choose a new password"),
         h("p.muted", "You'll be logged out on your other devices."),
-        field("r-pw", "New password", withPasswordToggle(pw), "At least 10 characters."),
+        h("div.field",
+          h("label", { for: "r-pw" }, "New password", h("span.help", "At least 10 characters.")),
+          withPasswordToggle(pw), pwHint),
         field("r-pw2", "New password again", withPasswordToggle(again)));
       var err = formError(form);
       form.append(err.el, btn, backToLogin());
@@ -931,6 +967,7 @@
     function drawSignup() {
       var email = h("input", { type: "email", id: "s-email", autocomplete: "email", required: true });
       var pw = h("input", { type: "password", id: "s-pw", autocomplete: "new-password", required: true, minlength: 10 });
+      var pwHint = passwordStrengthHint(pw);
       var confirmPw = h("input", { type: "password", id: "s-confirm-pw", autocomplete: "new-password", required: true, minlength: 10 });
       var boot = h("input", { type: "password", id: "s-boot", autocomplete: "off" });
       var bootWrap = h("div", { hidden: true }, field("s-boot", "Setup code", withPasswordToggle(boot), "Ask whoever runs this server for it."));
@@ -956,8 +993,10 @@
         h("h2", "Create your account"),
         ref ? h("div.ref-note", icon("spark", 15), h("span", "You were referred by another business: your discount is applied when you subscribe.")) : null,
         field("s-email", "Email", email),
-        field("s-pw", "Password", withPasswordToggle(pw)),
-        field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw)),
+        h("div.field",
+          h("label", { for: "s-pw" }, "Password"),
+          withPasswordToggle(pw), pwHint),
+        field("s-confirm-pw", "Confirm password", withPasswordToggle(confirmPw), "Enter the same password again."),
         h("label.inline.legal-note", { for: "s-agree" }, agree, h("span.small", "I agree to the ", h("a", { href: "/legal/terms", target: "_blank" }, "Terms"),
           " and ", h("a", { href: "/legal/privacy", target: "_blank" }, "Privacy Policy"), ".")),
         bootWrap, btn);
@@ -980,6 +1019,7 @@
     dlg.onclose = forced ? function () { if (!done) setTimeout(function () { if (!dlg.open) { dlg.showModal(); nw.focus(); } }); } : null;
     var cur = h("input", { type: "password", id: "pw-cur", autocomplete: "current-password" });
     var nw = h("input", { type: "password", id: "pw-new", autocomplete: "new-password", minlength: 10, required: true });
+    var pwHint = passwordStrengthHint(nw);
     var btn = h("button.btn.primary", { type: "submit" }, "Save password");
     body.appendChild(h("form.stack", { onsubmit: function (e) {
       e.preventDefault();
@@ -990,10 +1030,23 @@
         + "Choose a new one to keep using your account.")
         : forced ? h("p.muted", "You logged in with a one-time password. Pick a new one to keep using your account.") : null,
       forced ? null : h("div.field", h("label", { for: "pw-cur" }, "Current password"), withPasswordToggle(cur)),
-      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), withPasswordToggle(nw)),
+      h("div.field", h("label", { for: "pw-new" }, "New password", h("span.help", "At least 10 characters, and not one that has leaked online.")), withPasswordToggle(nw), pwHint),
       h("div.row.end", forced ? null : h("button.btn.ghost", { type: "button", onclick: function () { dlg.close(); } }, "Cancel"), btn)));
     if (!dlg.open) dlg.showModal();
     (forced ? nw : cur).focus();
+  }
+
+  function passwordStrengthHint(input) {
+    var hint = h("p.small.pw-strength", { role: "status", "aria-live": "polite" });
+    function update() {
+      var entered = !!input.value;
+      var left = Math.max(0, 10 - input.value.length);
+      hint.hidden = !entered;
+      hint.textContent = entered && left ? "Weak password. Use at least 10 characters." : entered ? "Use a mix of letters, numbers, and symbols for a stronger password." : "";
+      hint.classList.toggle("bad-text", !!left);
+      hint.classList.toggle("ok-text", entered && !left);
+    }
+    input.addEventListener("input", update); hint.hidden = true; return hint;
   }
 
   // ---------- Progress ----------
@@ -1763,6 +1816,7 @@
 
     function mark(key, value, wrap) {
       edits[key] = value; wrap.classList.add("dirty");
+      if (know && know.policy && know.policy[key] === "mandatory") wrap.classList.toggle("req-missing", !validProfileValue(key, value));
       var n = Object.keys(edits).length;
       saveBtn.disabled = false; saveNote.textContent = n + " unsaved change" + (n > 1 ? "s" : "");
     }
@@ -1778,7 +1832,18 @@
     });
 
     var know = data.knowledge || { policy: {}, missing: [] }, missingKeys = {};
-    know.missing.forEach(function (m) { missingKeys[m.key] = 1; });
+    function validProfileValue(key, value) {
+      value = String(value == null ? "" : value).trim();
+      if (!value) return false;
+      if (key === "email") return /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value);
+      if (key === "phone" || key === "on_call_phone") { var digits = value.replace(/\D/g, ""); return digits.length >= 7 && digits.length <= 15; }
+      return true;
+    }
+    var missingItems = know.missing.filter(function (m) {
+      var field = fields[m.key], value = field && field.value;
+      return !validProfileValue(m.key, value);
+    });
+    missingItems.forEach(function (m) { missingKeys[m.key] = 1; });
     if ((data.review || []).length) target.appendChild(reviewList(data.review, byKey));
 
     var grouped = {};
@@ -1788,6 +1853,7 @@
     function filled(key) {
       var f = fields[key], v = f ? f.value : null;
       if (v == null || v === "") return false;
+      if (key === "email" || key === "phone" || key === "on_call_phone") return validProfileValue(key, v);
       if (Array.isArray(v)) return v.length > 0;
       if (typeof v === "object") return Object.keys(v).length > 0;
       return true;
@@ -1800,7 +1866,7 @@
       keys.forEach(function (k) { if (needsCheck(fields[k])) toCheck++; });
       return { name: g[0], keys: keys, done: n, missing: miss, id: "pf-sec-" + g[0].toLowerCase().replace(/[^a-z]+/g, "-") };
     });
-    var required = know.missing.length, pct = total ? Math.round(done * 100 / total) : 0;
+    var required = missingItems.length, pct = total ? Math.round(done * 100 / total) : 0;
 
     // 1. how complete the profile is, and the one thing to do next
     var summary = h("section.card.pfx-sum" + (required ? ".warn" : ""),
@@ -1809,7 +1875,7 @@
         h("h2", required ? required + (required === 1 ? " required detail is" : " required details are") + " missing"
           : pct === 100 ? "Your profile is complete" : "Your assistant has what it needs"),
         h("p.muted", required ? "Your assistant can't go live until " + (required === 1 ? "it's" : "they're") + " filled in. Jump to "
-            + know.missing.slice(0, 3).map(function (m) { return (byKey[m.key] || {}).label || m.key; }).join(", ") + "."
+            + missingItems.slice(0, 3).map(function (m) { return (byKey[m.key] || {}).label || m.key; }).join(", ") + "."
           : done + " of " + total + " details filled in. The more you add, the fewer questions it has to pass to your team.")),
       h("div.pfx-sum-facts",
         h("div", h("b", done + "/" + total), h("span", "Details filled")),
@@ -1860,6 +1926,7 @@
         else if (key === "services_offered") el = servicesField(byKey[key], fields[key], schema.services, mark);
         else if (key === "lead_time") el = waitField(byKey[key], fields[key], mark);
         else if (key === "price_book") el = priceBookField(byKey[key], fields[key], fields.services_offered, schema.services, mark, data.region);
+        else if (key === "phone" || key === "on_call_phone") el = phoneProfileField(byKey[key], fields[key], mark, data.region);
         else el = profileField(byKey[key], fields[key], mark);
         if (WIDE_FIELDS[key] || byKey[key].kind === "list" || byKey[key].kind === "map") el.classList.add("wide");
         if (know.policy[key] === "mandatory") {
@@ -2026,9 +2093,56 @@
     return h("div.field-head", h("label", { for: id }, def.label, def.help ? h("span.help", def.help) : null), badges(field));
   }
 
+  var PHONE_COUNTRIES = [
+    ["gb", "🇬🇧", "+44", "United Kingdom"], ["us", "🇺🇸", "+1", "United States"],
+    ["ca", "🇨🇦", "+1", "Canada"], ["au", "🇦🇺", "+61", "Australia"], ["nz", "🇳🇿", "+64", "New Zealand"],
+    ["ie", "🇮🇪", "+353", "Ireland"], ["fr", "🇫🇷", "+33", "France"], ["de", "🇩🇪", "+49", "Germany"],
+    ["es", "🇪🇸", "+34", "Spain"], ["it", "🇮🇹", "+39", "Italy"], ["nl", "🇳🇱", "+31", "Netherlands"],
+    ["se", "🇸🇪", "+46", "Sweden"], ["no", "🇳🇴", "+47", "Norway"], ["dk", "🇩🇰", "+45", "Denmark"],
+    ["ch", "🇨🇭", "+41", "Switzerland"], ["za", "🇿🇦", "+27", "South Africa"], ["ng", "🇳🇬", "+234", "Nigeria"],
+    ["ke", "🇰🇪", "+254", "Kenya"], ["in", "🇮🇳", "+91", "India"], ["pk", "🇵🇰", "+92", "Pakistan"],
+    ["bd", "🇧🇩", "+880", "Bangladesh"], ["sg", "🇸🇬", "+65", "Singapore"], ["my", "🇲🇾", "+60", "Malaysia"],
+    ["ae", "🇦🇪", "+971", "United Arab Emirates"], ["sa", "🇸🇦", "+966", "Saudi Arabia"]
+  ];
+  function phoneProfileField(def, field, mark, region) {
+    var id = "pf-" + def.key, raw = field && field.value ? String(field.value) : "";
+    var country = PHONE_COUNTRIES.filter(function (c) { return c[0] === (region === "us" ? "us" : "gb"); })[0] || PHONE_COUNTRIES[0];
+    var digits = raw.replace(/\D/g, "");
+    PHONE_COUNTRIES.some(function (c) {
+      var code = c[2].replace("+", "");
+      if (raw.indexOf(c[2]) === 0 || (digits.indexOf(code) === 0 && digits.length > 10)) {
+        country = c; digits = digits.slice(code.length); return true;
+      }
+      return false;
+    });
+    if (digits.charAt(0) === "0") digits = digits.slice(1);
+    var select = h("select", { "aria-label": def.label + " country" }, PHONE_COUNTRIES.map(function (c) {
+      return h("option", { value: c[0], selected: c[0] === country[0] }, c[1] + " " + c[2] + " · " + c[3]);
+    }));
+    var input = h("input", { id: id, type: "tel", inputmode: "tel", autocomplete: "tel", value: digits, placeholder: "Phone number" });
+    var wrap = h("div.field"), error = h("span.field-error", { role: "alert", hidden: true });
+    function normalized() {
+      var c = PHONE_COUNTRIES.filter(function (x) { return x[0] === select.value; })[0] || country;
+      var d = input.value.replace(/\D/g, "").replace(/^0+/, "");
+      return c[2] + d;
+    }
+    function check() {
+      var d = input.value.replace(/\D/g, "");
+      var invalid = d.length > 0 && (d.length < 6 || d.length > 14);
+      input.setAttribute("aria-invalid", invalid ? "true" : "false");
+      error.hidden = !invalid; error.textContent = invalid ? "Enter a valid phone number." : "";
+      if (!invalid) wrap.classList.remove("req-missing");
+      mark(def.key, d ? normalized() : null, wrap);
+    }
+    select.addEventListener("change", check); input.addEventListener("input", check);
+    wrap.appendChild(fieldHead(def, field, id));
+    wrap.appendChild(h("div.phone-field", select, input)); wrap.appendChild(error);
+    return wrap;
+  }
+
   function profileField(def, field, mark) {
     var id = "pf-" + def.key, value = field ? field.value : null, input;
-    var wrap = h("div.field");
+    var wrap = h("div.field"), error = null;
     if (def.kind === "bool") {
       input = h("select", { id: id }, h("option", { value: "" }, "Choose\u2026"), h("option", { value: "yes" }, "Yes"), h("option", { value: "no" }, "No"));
       input.value = value === true ? "yes" : value === false ? "no" : "";
@@ -2059,7 +2173,16 @@
       // an example is shown once, in the empty field, not also as a line above it
       if (/^e\.g\./.test(def.help || "")) def = { key: def.key, label: def.label, kind: def.kind };
       input.value = value == null ? "" : String(value);
-      input.addEventListener("input", function () { mark(def.key, input.value, wrap); });
+      input.addEventListener("input", function () {
+        var value = input.value.trim(), invalid = value && ((def.key === "email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)));
+        input.setAttribute("aria-invalid", invalid ? "true" : "false");
+        if (def.key === "email") {
+          if (!error) { error = h("span.field-error", { role: "alert" }); wrap.appendChild(error); }
+          error.hidden = !invalid; error.textContent = invalid ? "Enter a valid email address." : "";
+        }
+        mark(def.key, input.value, wrap);
+        if (!invalid) wrap.classList.remove("req-missing");
+      });
     }
     wrap.appendChild(fieldHead(def, field, id));
     wrap.appendChild(input);
@@ -3437,7 +3560,7 @@
     var d = new Date(iso + "T00:00:00");
     return d.toLocaleDateString(undefined, long ? { weekday: "long", day: "numeric", month: "long" } : { weekday: "short", day: "numeric", month: "short" });
   }
-  /** Time picker: a select of 15-minute steps (upgraded to the searchable select). */
+  /** Time picker: a select of 15-minute steps (upgraded to the selection-only select). */
   function timeSelect(value, from, to, onchange, label) {
     var s = h("select", { "aria-label": label, onchange: function () { onchange(s.value); } });
     for (var m = from; m <= to; m += 15) s.appendChild(h("option", { value: minToHm(m) }, timeLabel(minToHm(m))));
@@ -6882,7 +7005,7 @@
         list.appendChild(h("section.card.stack", h("div.row", h("h3", { style: "margin:0" }, w.name || "Integration"), h("span.grow"), remove),
           h("div.pf-grid2", wf("Provider", provider), wf("Connection name", name)), wf("Webhook URL", url),
           h("div.row", h("div.grow", wf("Signing secret", secret)), rotate),
-          h("p.small.muted", "Events: leads, bookings, handovers, and calls. Requests include a signed JSON payload.")));
+          null));
         w._inputs = { name: name, url: url, secret: secret, provider: provider };
       });
     }
@@ -6960,6 +7083,7 @@
     var cur = h("input", { id: ids.cur, type: "password", autocomplete: "current-password", required: true });
     var nw = h("input", { id: ids.nw, type: "password", autocomplete: "new-password", minlength: 10, required: true });
     var again = h("input", { id: ids.again, type: "password", autocomplete: "new-password", minlength: 10, required: true });
+    var pwHint = passwordStrengthHint(nw);
     var btn = h("button.btn.primary", { type: "submit" }, "Change password");
     var form = h("form.card", { id: "password", onsubmit: function (e) {
       e.preventDefault();
@@ -6975,7 +7099,7 @@
       h("input", { type: "email", autocomplete: "username", value: user.email, hidden: true, readonly: true }),   // for password managers
       h("div.pw-grid",
         h("div.field", h("label", { for: ids.cur }, "Current password"), withPasswordToggle(cur)),
-        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help")), withPasswordToggle(nw), "At least 10 Characters"),
+        h("div.field", h("label", { for: ids.nw }, "New password", h("span.help", "At least 10 characters.")), withPasswordToggle(nw), pwHint),
         h("div.field", h("label", { for: ids.again }, "New password again"), withPasswordToggle(again))),
       err,
       h("div.row.end", btn));
