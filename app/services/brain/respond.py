@@ -106,6 +106,13 @@ def _hear_fix(text, business_name, spoken=True, servers=True):
     return text
 
 
+# words a sentence can open with that lose their capital after "As I mentioned, ": anything else may be a name
+# ("Starter is $129 a month", "Google Calendar…")
+_PLAIN_START = set("""a an the it it's its that that's this these those there there's they they're you you'll you're your we we're
+    we'll our yes no not each every all any most some if when once on in at for from with to by as what which who how and but so
+    prices plans calls chats data leads setting cancelling team about here""".split())
+
+
 def _vary(reply, conv, business_name=""):
     """People don't say the exact same sentence twice in a row: a repeat is reworded (fallbacks) or framed
     ("Like I said, ...")."""
@@ -113,7 +120,7 @@ def _vary(reply, conv, business_name=""):
     if reply.pop("varied", False):
         return text
     recent = [m.get("text") for m in (conv.get("messages") or [])[-8:] if m.get("role") == "agent" and m.get("text")]
-    if not text or text not in recent:
+    if not text or not any(m == text or (reply.get("path") == "bank" and m.startswith(text)) for m in recent):
         return text
     path = reply.get("path")
     if path == "fallback" or text.endswith(_UNKNOWN_OFFER):   # another question it can't answer: never "As I mentioned"
@@ -127,8 +134,7 @@ def _vary(reply, conv, business_name=""):
         return "As I said, " + (text if keep else text[:1].lower() + text[1:])
     if path in ("bank", "fact", "llm"):
         first = text.split(" ", 1)[0].strip(",.")
-        keep = first in ("I", "I'm", "I've", "I'll", "I'd") or (business_name and text.startswith(business_name.split()[0]))
-        return "As I mentioned, " + (text if keep else text[:1].lower() + text[1:])
+        return "As I mentioned, " + (text[:1].lower() + text[1:] if first.lower() in _PLAIN_START else text)
     return text
 
 
@@ -208,6 +214,7 @@ def _respond(tenant, conversation, text, channel, dry_run):
     if quiet:
         _save(conversation, raw, quiet, dry_run)
         return quiet
+    _drop_old_offer(conversation)
     pending_before, flow_before = conversation["state"].get("pending"), conversation["state"].get("flow")
     snapshot = {
         "state": copy.deepcopy(conversation["state"]),
@@ -234,7 +241,7 @@ def _respond(tenant, conversation, text, channel, dry_run):
             trimmed = _OFFER_TAIL.sub("", reply.get("text") or "").strip()
             if len(trimmed) > 15 and trimmed != reply["text"] and trimmed[-1] in ".!?":
                 reply["text"], st["offer"] = trimmed, None
-        reply["text"] = _tidy(reply["text"])
+        reply["text"] = t.connect_instead(_tidy(reply["text"]))
         _remember_topic(st, t.text)
         layer = layers.layer_for(t, reply, pending_before, flow_before)
         _save(conversation, raw, reply, dry_run, layer, decide.after(t, reply, t.decision, layer))
@@ -276,6 +283,20 @@ def resume_after_no_answer(tenant, conversation, promise):
     rest = {k: v for k, v in conversation.items() if k not in ("_id", "messages") and not k.startswith("_")}
     db.conversations.update_one({"_id": conversation["_id"]}, {"$set": {**rest, "updated_at": now}, "$push": {"messages": msg}})
     return reply["text"]
+
+
+_OFFERED = re.compile(r"\?\s*$|\b(would you like|shall i|do you want|can i|i can (take|have|ask|arrange|get|book)|if you like|let me know|tap)\b", re.I)
+
+
+def _drop_old_offer(conv):
+    """An offer stands until we've said something else. "Would you like a call back?", then a question answered, then
+    "ok thanks": that thanks us for the answer, and isn't a yes to a call back offered two messages ago."""
+    st = conv["state"]
+    if not st.get("offer") or st.get("flow"):
+        return
+    last = next((m.get("text") or "" for m in reversed(conv.get("messages") or []) if m.get("role") == "agent"), "")
+    if last and not _OFFERED.search(last):
+        st["offer"] = None
 
 
 _CARRY_ON = re.compile(r"^\W*(or|and|but|also|plus|i mean)\b", re.I)
@@ -377,7 +398,7 @@ class _Turn(SafetyLayer, GreetingLayer, ServiceCheckLayer, ProjectScopeLayer,
     # (app/brain/layers/: which layer each step belongs to is layers.STEP_LAYERS). A step returns a reply, None to let
     # the next one try, or STOP: the turn ends here with no reply.
     STEPS = (
-        "check_input", "hazard", "emergency_now", "unclear_input", "foreign_language", "privacy", "owner_claim", "leak_report", "no_contact", "ours_given",
+        "check_input", "hazard", "emergency_now", "unclear_input", "foreign_language", "privacy", "owner_claim", "leak_report", "tried_that", "product_first", "no_contact", "ours_given",
         "own_number", "when_to_call", "who_calls", "unsure_opening", "ask_away", "several_questions", "about_our_product", "about_the_assistant",
         "human_touch", "introduced_name", "give_number", "when_callback", "what_next", "whatsapp_number",
         "other_number", "area_policy", "come_yourself", "do_you_operate", "unsupported", "in_flow", "wants_person", "cancel_request", "clear_await",

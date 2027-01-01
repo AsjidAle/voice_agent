@@ -44,14 +44,14 @@ DEFAULT_ITEMS = [
     {"key": "is_ai", "label": "Are you a person or an AI?", "source": "platform",
      "asks": ["Are you a bot?", "Are you a real person?", "Am I talking to a human?", "Are you AI?", "Are you a robot?",
               "Is this an automated message?", "Are you a computer?", "Is this a real person?"],
-     "answer": "I'm an AI, not a person. I'm {me}, and I can answer questions, take your details or get someone from the team to call you."},
+     "answer": "I'm an AI, not a person. I'm {me}, and I can answer questions, take your details or put you in touch with the team."},
     {"key": "who_are_you", "label": "Who are you?", "source": "platform",
      "asks": ["Who are you?", "What are you?", "Introduce yourself", "Tell me about yourself",
               "Who are you calling on behalf of?", "On whose behalf are you calling?", "Which company are you from?"],
      "answer": "I'm {me}. I answer questions about {business_name}, take your details and arrange call-backs or visits."},
     {"key": "capabilities", "label": "What can you do?", "source": "platform",
      "asks": ["What can you do?", "What can you help me with?", "How can you help me?", "What are you able to do?"],
-     "answer": "I can answer questions about {business_name}'s services and prices, take your details for a quote, book a visit, or get the team to call you."},
+     "answer": "I can answer questions about {business_name}'s services and prices, take your details for a quote, book a visit, or put you in touch with the team."},
     {"key": "maker", "label": "Who made you?", "source": "platform",
      "asks": ["Who made you?", "Who built you?", "Who created you?", "What software are you?", "Which company made this bot?",
               "Are you ChatGPT?"],
@@ -65,7 +65,7 @@ DEFAULT_ITEMS = [
      "answer": "Lovely to hear from you. Every enquiry is kept on file for the {business_name} team, so nothing gets lost. How can I help today?"},
     {"key": "availability", "label": "When are you available?", "source": "platform",
      "asks": ["Are you available 24/7?", "Are you always here?", "Do you ever sleep?", "Are you open all night?", "Can I message you any time?"],
-     "answer": "I'm here 24/7, so you can message or call any time. If you need a person, I can get the team to call you back."},
+     "answer": "I'm here 24/7, so you can message or call any time. If you need a person, I can put you in touch with the team."},
     {"key": "languages", "label": "Languages", "source": "business", "required": False, "default": "English",
      "hint": "The languages your assistant replies in. Speech recognition, answers and voices are English-only for now, "
              "so the assistant never claims a language it can't use.",
@@ -174,7 +174,12 @@ _cache = {"version": None, "items": None, "vecs": None}
 RETIRED = {
     "memory": ["I don't remember earlier conversations, but if you leave your details now, the team will have them."],
     "capabilities": ["I can answer questions about {business_name}'s services, prices and areas, take your details "
-                     "for a quote, book a visit, or get the team to call you."],
+                     "for a quote, book a visit, or get the team to call you.",
+                     "I can answer questions about {business_name}'s services and prices, take your details for a quote, book a "
+                     "visit, or get the team to call you."],
+    "is_ai": ["I'm an AI, not a person. I'm {me}, and I can answer questions, take your details or get someone from the team to "
+              "call you."],
+    "availability": ["I'm here 24/7, so you can message or call any time. If you need a person, I can get the team to call you back."],
 }
 
 

@@ -66,8 +66,15 @@ def _can_text(tenant, to):
     try:
         from app.services import handover
         from app.services.voice import telephony
-        number = handover.dial_number(to, tenant.get("region") or "uk")
-        if not number or not telephony.ready(tenant) or number == telephony.settings(tenant).get("phone_number"):
+        if not telephony.ready(tenant):
+            return None
+        own, region = telephony.settings(tenant).get("phone_number"), tenant.get("region") or "uk"
+        # a business that gives the assistant's own number out as its phone can't be texted there: the numbers its
+        # calls are forwarded to are the team's real phones
+        ring = ((tenant.get("forwarding") or {}).get("numbers") or {})
+        tries = [to] + [ring.get(k) for k in ("office", "on_call", "sales")]
+        number = next((n for n in (handover.dial_number(x, region) for x in tries if x) if n and n != own), None)
+        if not number:
             return None
     except Exception as e:      # noqa: BLE001 - an alert that can't be texted is still stored
         print(f"[notify:sms] can't text: {e!r}")

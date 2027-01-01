@@ -11,7 +11,7 @@ import re
 
 from app.models.industry import roofing_guttering as pack
 from app.services.brain import bank, guard, understand
-from app.services.brain.layers.common import (_AMOUNT,
+from app.services.brain.layers.common import (DEMO, _AMOUNT,
                                               _besides,
                                               _CANCEL_REQUEST,
                                               _details_in,
@@ -28,6 +28,10 @@ from app.services.brain.layers.common import (_AMOUNT,
                                               _service_in,
                                               _UNSURE,
                                               _YES)
+from app.services.brain.layers.introduce_owner import CONNECT, LATER
+
+# "ok but why would I pay 397": not a yes to what we offered
+_YES_BUT = re.compile(r"\b(but|why|what if|how come)\b", re.I)
 
 _QUICK_QUOTE = re.compile(r"^\W*(get|book|request|arrange|schedule) (a |an |my )?(free )?(quote|estimate|inspection|survey|demo|"
                           r"demonstration|consultation|call|appointment|meeting|trial)\W*$", re.I)   # the widget's quick-reply button
@@ -38,6 +42,7 @@ _REACH_ME = re.compile(r"\b(contact me|get in touch with me|get back to me|reach
                        r"(e-?mail|text|message|whats ?app|send) (me|it to me|that to me)\b(?! (a )?(spam|junk)))", re.I)
 _NOT_REACH = re.compile(r"\b(did|why|who|stop|don'?t|do not|never|not|didn'?t|nobody|no one|how (do|did|can|will|would) you|"
                         r"will you|when will|are you going to|you (said|were|emailed|texted|sent))\b", re.I)
+_BOOK_A_TIME = re.compile(r"\b(book|pick|choose|schedule|arrange)\b.{0,15}\b(time|slot|one|it|appointment|call|demo|day)\b|^\W*(book|schedule|a time)\W*$", re.I)
 _LEAVE_MESSAGE = re.compile(r"\b(leave|take|pass on|pass along)\b.{0,25}\bmessage\b|"
                             r"\b(can|could|may|should) (i|you|we) (just |please )?(send|give|get|drop)\b.{0,20}\bmessage\b(?! (me|us)\b)|"
                             r"\b(i'?d like|i want|i need|i wanted|i have|i'?ve got|got) (to (send|give|get|drop) )?(a |an )?(quick |urgent )?message\b|"
@@ -224,11 +229,12 @@ class ServiceCheckLayer:
             if intent == "emergency":
                 return self._done(self.action("emergency"))
             asked_not = re.search(r"\b(don'?t|dont|do not|never)\b", self.text, re.I)   # "don't call me before 9"
-            return self._done(self.start_flow(intent, "Of course, I'll let the team know. I just need a few details."
-                                              if asked_not else "Of course, I'll get the team to call you."))
+            return self._done((None if asked_not else self.offer_connect(intent))
+                              or self.ring_back(intent, "Of course, I'll let the team know. I just need a few details."
+                                                 if asked_not else "Of course. I'll take your details so the team can ring you."))
         if _REACH_ME.search(self.text) and not _NOT_REACH.search(self.text) and len(self.text) < 120 \
                 and not self.state.get("flow") and not (not self.general and _emergency_in(self.text)):
-            return self._done(self.start_flow("quote" if self.general or understand.service_in(self.text) else "human",
+            return self._done(self.ring_back("quote" if self.general or understand.service_in(self.text) else "human",
                                               "Of course, I'll get the team to get back to you."))
         return None
 
@@ -437,9 +443,23 @@ class ServiceCheckLayer:
     def offer_turn(self):
         offer = self.state.get("offer")
         if offer == "put_through":                   # "Shall I connect you now?"
-            self.state["offer"] = offer = None if _YES.search(self.text) and len(self.text) < 60 else "human"
-            if not offer:
+            st, t = self.state, self.text
+            otherwise, asked = st.pop("put_else", "human"), st.pop("put_asked", False)
+            later = bool(LATER.search(t) or _CALL_ME.search(t) or _BOOK_A_TIME.search(t)
+                         or re.search(r"\bcall ?-?back\b", t, re.I) and not CONNECT.search(t))
+            if not later and not understand.goodbye(t) and not _NO.search(t) \
+                    and (_YES.search(t) and len(t) < 60 and not _QUESTION.search(t) and not _YES_BUT.search(t) or CONNECT.search(t)):
+                st["offer"] = None
+                st["human_requests"] = max(1, st.get("human_requests", 0))
                 return self.human()
+            if later or (asked and _NO.search(t) and not understand.goodbye(t)):
+                st["offer"] = None                   # not now: their details, so the lead isn't lost
+                lead = st.setdefault("lead", {})
+                lead.setdefault("job", "Asked for a call back")
+                if lead["job"] == DEMO:              # a demo has a time in the diary; a call back, a time to ring
+                    return self.start_flow(otherwise, "No problem.")
+                return self.ring_back(otherwise, "No problem.")
+            st["offer"] = offer = otherwise
         lead = self.state.setdefault("lead", {})
         known = lead.get("name") not in (None, "not given", "not sure")      # we have their name: a word isn't a new one
         got = _details_in(self.text, self.region, self.own)
@@ -453,7 +473,11 @@ class ServiceCheckLayer:
             if "job" not in lead:                  # their details say yes, not what it's about: that is still asked
                 lead["job"], self.state["job_vague"] = pack.JOB_LABELS.get(offer, offer), True
             return self.start_flow(offer, "Thanks.")
-        if _YES.search(self.text) and len(self.text) < 60 and not _QUESTION.search(self.text) \
+        if understand.goodbye(self.text):             # "okay, that's all, thanks, bye": leaving, not accepting
+            self.state["offer"] = None
+            return _reply(pack.tone_line(self.tenant, "goodbye"), "greeting",
+                          actions=[{"type": "end"}] if self.kind == "voice" else [])
+        if _YES.search(self.text) and len(self.text) < 60 and not _QUESTION.search(self.text) and not _YES_BUT.search(self.text) \
                 and not re.search(r"\b(what|how) about\b|\band\b.*\b(also|as well|too)\b", self.text, re.I):
             self.state["offer"] = None
             return self.start_flow(offer, "Great.")

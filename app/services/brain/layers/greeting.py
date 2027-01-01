@@ -13,6 +13,7 @@ from app.services import identity, own_site
 from app.models.industry import roofing_guttering as pack
 from app.services.brain import guard, understand
 from app.services.brain.layers.common import _ACK, _name_in, _NO, _NOT_NAMES, _QUESTION, _REPEAT, _reply, _UNSURE, _YES
+from app.services.brain.layers.introduce_owner import CONNECT
 
 # ---- from real chats and calls ----
 # "Paul is speaking.", "hi, this is Paul", "it's Sarah here": an introduction, not a question
@@ -166,6 +167,15 @@ class GreetingLayer:
                 return self.next_question(f"Thanks, {first}." if first else "Thanks.")
             if paused:
                 return _reply(f"Thanks, {first}." if first else "Thanks.", "greeting")   # the question we were on follows
+            offer = st.get("offer")
+            if offer:           # "shall I connect you, or ring you later?" - "my name is Paul": a yes to being rung, so the
+                if _YES.search(self.text) or CONNECT.search(self.text):     # rest of the details follow. "yes, I'm Paul":
+                    return None                                             # offer_reply connects them
+                otherwise = st.pop("put_else", "human")
+                st["offer"] = None
+                st.pop("put_asked", None)
+                thanks = f"Thanks, {first}." if first else "Thanks."
+                return self.ring_back(otherwise, thanks) if offer == "put_through" else self.start_flow(offer, thanks)
             return _reply(f"Nice to meet you, {first}. How can I help?" if first else "Nice to meet you. How can I help?", "greeting")
         return None
 

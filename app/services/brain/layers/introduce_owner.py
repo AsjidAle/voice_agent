@@ -23,6 +23,9 @@ DIRECT_INTENTS = {"emergency", "human", "existing_job", "warranty_complaint", "s
 _OTHERS_ASK = re.compile(r"\b(can|could|do|does|will|would|how do|how can|what if|what happens (if|when))\b.{0,25}"
                          r"\b((my|our|your|the) )?(customers?|clients?|visitors?|callers?|users?|patients?|guests?|tenants?|they|people|"
                          r"someone who)\b.{0,25}\b(talk|speak|chat|get through|be put through|reach|ask for)\b", re.I)
+# "my customers are older and they want to talk to a real person": a worry about the people who ring them, not a request
+_OTHERS_WANT = re.compile(r"\b(customers?|clients?|visitors?|callers?|patients?|guests?|tenants?|folks?|people|they)\b.{0,30}"
+                          r"\b(want|like|love|prefer|expect|need|rather)\w*\b.{0,25}\b(person|human|someone|somebody|people|voice)\b", re.I)
 # a word or two that asks for a person and says nothing else: "human", "agent please", "real person", "customer service"
 _JUST_A_PERSON = re.compile(r"^\W*(an? |the |to |to an? |some )?(real |live |actual |human )?(humans?|person|agent|operator|representative|"
                             r"rep|advis[eo]r|receptionist|customer (service|services|care|support)|support|sales( team)?|manager|"
@@ -79,6 +82,26 @@ CALL_OFFER_LINE = ("Of course. The team is unavailable in chat at the moment, so
 HOT_LEAD_LINE = ("I can help with that. The team can talk to you right now: tap Call the team below and I will connect you. "
                  "Or say yes and I'll take your details so they can get back to you.")
 
+# "call me tomorrow", "ring me after 5", "I'm driving": a call back, not a call now
+LATER = re.compile(r"\b(later|tomorrow|tonight|after|next (week|month)|(mon|tues?|wednes|thurs?|fri|satur|sun)day|this (afternoon|evening)|"
+                   r"in (an?|one|two|a few|\d+|half an?) (hour|minute|min|day)s?|at \d|\d ?(am|pm|o'?clock)|not (right )?now|another time|"
+                   r"when (i|you)|(i'?m|i am) (busy|driving|at work|in a meeting|on a job)|can'?t talk)\b", re.I)
+# the part of it that says when, kept for the team ("tomorrow morning", "after 6", "Monday at 10")
+_CALL_WHEN = re.compile(
+    r"\b((today|tomorrow|tonight|(this|next) (morning|afternoon|evening|week)|(on |next )?(mon|tues|wednes|thurs|fri|satur|sun)day)"
+    r"( (morning|afternoon|evening|lunchtime|night))?( (at|around|about|after|before|by|between) \d{1,2}([:.]\d\d)?( ?(am|pm|o'?clock))?"
+    r"( (and|to) \d{1,2}( ?(am|pm))?)?)?|(at|around|about|after|before) \d{1,2}([:.]\d\d)?( ?(am|pm|o'?clock))?\b(?! ?\d)"
+    r"( (today|tomorrow|tonight))?|in (an?|one|two|a few|\d+|half an?) (hour|minute|min|day)s?|after (work|lunch|school))\b", re.I)
+# "just put me through", "connect me please": said whatever else is going on
+# "nobody answered my email", "I'm still waiting for a call back": let down once already
+_IGNORED = re.compile(r"\b(no ?(body|one)|never|hasn'?t|haven'?t|didn'?t|not) (has |have |ever )?(answer|repl(y|ied)|respond|got back|get back|got a reply|"
+                      r"return|heard back|call(ed)? me)\w*\b.{0,20}\b(my|me|us|our|yet|back)\b|\bstill waiting (for|on) (a|an|the|your|someone|somebody) "
+                      r"?(call|reply|answer|response|email|to)\b", re.I)
+_HYPOTHETICAL_TEAM = re.compile(r"\b(if|when|what happens|my (team|staff|guys|receptionist)|customers?|leads?|they|clients?|ads?|them)\b", re.I)
+PUT_ME = re.compile(r"\b(put me (straight )?(through|on)|connect me|transfer me|patch me through)\b", re.I)
+CONNECT = re.compile(r"\b(connect|put) (me|us)\b|\bright now\b|\bnow (please|is (fine|good))\b|^\W*now\W*$|\btransfer me\b|\bstraight away\b", re.I)
+_OFFERS_CALL = re.compile(r"\b(call(ing)? you|call ?back|give you a (quick )?call|contact(ing)? you|ring you|get back to you|to call)\b[^?]*\?\s*$", re.I)
+
 # asking to be booked in: they get a time in the diary, not a ringing phone
 _BOOK_ME = re.compile(r"\b(book|booking|appointment|appt|schedule|slot|reserve)\b", re.I)
 
@@ -115,13 +138,25 @@ def _person_asked_for(text):
 class IntroduceOwnerLayer:
     """Introduce the owner: the steps and handlers of this layer (mixed into respond._Turn)."""
 
+    def others_want_person(self):
+        """On our own site: it's their customers who want a person, and they haven't asked to be put through themselves."""
+        return bool(own_site.is_ours(self.tenant) and _OTHERS_WANT.search(self.text) and not PUT_ME.search(self.text)
+                    and not re.search(r"\b(can|could|may) i\b|\bi('d| would)? (want|need|like|prefer)\b", self.text, re.I))
+
     def wants_person(self):
-        if _OTHERS_ASK.search(self.text):
+        if _IGNORED.search(self.text) and not self.state.get("flow") and not _HYPOTHETICAL_TEAM.search(self.text):
+            return self._done(self.offer_connect("human", "I'm sorry nobody has got back to you. I can put you through to the team right "
+                                                          "now. Shall I connect you, or would you rather they rang you later?")
+                              or self.ring_back("human", "I'm sorry nobody has got back to you. I'll make sure the team sees this."))
+        if _OTHERS_ASK.search(self.text) or self.others_want_person():
             return None                             # "can customers talk to a real person?": asks what the service does
         if _JUST_A_PERSON.match(self.text):
             return self._done(self.human())         # "human", "agent please", "customer service": what people type at a bot
         if _WANT_HUMAN.search(self.text) and _WANT_WORD.search(self.text) and not _OWNER_CLAIM.search(self.text):
             return self._done(self.human())         # "I want a manager", "get me a real human"
+        if self.state.get("offer") != "put_through" and PUT_ME.search(self.text) and len(self.text) < 80 \
+                and not _QUESTION.search(self.text):
+            return self._done(self.human())         # "just put me through"
         if _person_asked_for(self.text) and not _OWNER_CLAIM.search(self.text):
             return self._done(self.human())         # "Can I talk to Dave?", "Is Dave there?": someone by name
         return None
@@ -286,8 +321,11 @@ class IntroduceOwnerLayer:
     def human(self, plain=True):
         """A person is wanted. `plain`: they said so in words; a guess (by meaning only) is checked before a phone rings."""
         self.state["human_requests"] = self.state.get("human_requests", 0) + 1
-        if _ASKS_CALLBACK.search(self.text):     # a call back is what they asked for: not put through, not offered it again
-            return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
+        if self.state.get("connect_offers") or PUT_ME.search(self.text):     # we've offered, or there's no mistaking it: never
+            self.state["human_requests"] = max(2, self.state["human_requests"])     # "shall I connect you?" once more
+        if _ASKS_CALLBACK.search(self.text):     # they're here and the team may be free: now, unless they'd rather later
+            return self.offer_connect("human") or \
+                self.ring_back("human", "Of course. I'll take your details so the team can ring you.")
         if self.kind == "voice" and not transfers.allowed(self.tenant):
             # An AI-only receptionist cannot put a caller through: arrange a callback directly. The platform's own
             # receptionist follows the same package rule as every other tenant when live call transfer is enabled.
@@ -296,7 +334,7 @@ class IntroduceOwnerLayer:
             r = self.carry_on("Of course. Someone from the team will call you back, so I'm taking your details.")
             if r:
                 return r
-            return self.start_flow("human", "Of course. I'll arrange for someone from the team to call you back.")
+            return self.start_flow("human", "Of course. I'll take your details so the team can ring you.")
         if self.kind == "voice":
             fw = forwarding.decide(self.tenant, "human", self.conv, fields=self.fields)
             unreachable = fw["decision"] == "forward" and not self.can_put_through(fw)
@@ -335,8 +373,78 @@ class IntroduceOwnerLayer:
             if r:
                 return r
             self.state.update(flow=None, pending=None, offer=None)
+            known = (self.state.get("lead") or {}).get("phone") or (self.state.get("lead") or {}).get("email") or self.recent_lead()
+            if not known:                             # if nobody joins, or they leave first, we can still reach them
+                r = self.start_flow("human", "Of course. I'm getting someone from the team for you now.")
+                r["path"], r["actions"] = "handover", (r.get("actions") or []) + [handover.action(ho)]
+                return r
             return _reply(handover.WAITING_LINE, "handover", actions=[handover.action(ho)])
-        return self.start_flow("human", "Of course. I'll get someone from the team to call you back.")
+        return self.start_flow("human", "Of course. I'll take your details so the team can ring you.")
+
+    def can_connect_now(self):
+        """Could a person really take this visitor right now: a phone that would ring, or the team on the chat in
+        office hours? Nothing that follows ("Shall I put you through?") is offered otherwise."""
+        if self.state.get("rang_team"):
+            return False
+        if self.kind == "voice":
+            return transfers.allowed(self.tenant) and self.connects_if_asked_again()
+        if not handover.enabled(self.tenant):
+            return False
+        rules = self.tenant.get("forwarding") or {}
+        if rules.get("live_chat"):
+            return forwarding.in_office_hours(self.tenant, self.fields)
+        conv = {**self.conv, "state": {**self.state, "human_requests": 2}}
+        return bool(self.call_instead(forwarding.decide(self.tenant, "human", conv, fields=self.fields)))
+
+    def ring_back(self, intent, opening):
+        """They want a call, not a visit: their details, and when to ring. A time they named is kept for the team and
+        not asked again; appointment times aren't offered to someone who asked to be rung."""
+        when = _CALL_WHEN.search(self.text)
+        self.state["ring_back"] = True
+        if when:
+            self.state.setdefault("lead", {})["preferred_time"] = when.group(0)
+        return self.start_flow(intent, opening)
+
+    def next_step(self, r):
+        """An answer that lands is followed, once in a conversation, by the next step: the team now if they can be
+        reached, else a call back. Someone who is interested isn't left to think of it. -> the reply"""
+        st = self.state
+        if not r or not r.get("text") or st.get("next_step") or st.get("flow") or st.get("offer") or st.get("no_offer") \
+                or st.get("connect_offers") or st.get("done_lead") or r["text"].rstrip().endswith("?"):
+            return r
+        st["next_step"] = True
+        if self.can_connect_now():
+            st["connect_offers"] = 1
+            st.update(offer="put_through", put_else="human", put_asked=False)
+            r["text"] += " Would you like to talk it through with the team now?"
+        else:
+            st["offer"] = "human"
+            r["text"] += " Would you like the team to ring you about it?"
+        return r
+
+    def offer_connect(self, otherwise, line=None):
+        """A lead is warmest while they're here: someone who asks to be rung, or for a demo, is first offered the team
+        now. Said no, or named a later time: their details are taken for a call back (offer_turn), as they are when
+        nobody can be reached. `otherwise`: the intent those details are taken for. -> reply, or None to take them now."""
+        st = self.state
+        if st.get("flow") or st.get("connect_offers", 0) >= 2 or LATER.search(self.text) or not self.can_connect_now():
+            return None
+        st["connect_offers"] = st.get("connect_offers", 0) + 1
+        st.update(offer="put_through", put_else=otherwise, put_asked=True)
+        return _reply(line or "I can put you through to the team right now, while you're here. Shall I connect you, or would you "
+                              "rather they rang you later?", "flow")
+
+    def connect_instead(self, text):
+        """A reply that ends by offering a call back, when the team could take them now: offers that instead. -> text"""
+        st = self.state
+        sents = guard.split_sentences(text or "")
+        if not sents or st.get("flow") or st.get("offer") != "human" or not _OFFERS_CALL.search(sents[-1]) \
+                or st.get("no_offer") or st.get("connect_offers", 0) >= 2 or not self.can_connect_now():
+            return text
+        st["connect_offers"] = st.get("connect_offers", 0) + 1
+        st.update(offer="put_through", put_else="human", put_asked=False)
+        return " ".join(sents[:-1] + ["Shall I put you through to them now?" if re.search(r"\bteam\b", " ".join(sents[:-1]), re.I)
+                                      else "Shall I put you through to the team now?"])
 
     def connects_if_asked_again(self):
         """Would one more request put this caller through right now (the forwarding rule asks for two)?"""

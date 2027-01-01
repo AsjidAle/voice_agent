@@ -136,6 +136,26 @@ def _expand_dates(text):
     return _TIME_RANGE.sub(lambda m: f"{m.group(1)} to {m.group(2)}", text)
 
 
+_MONEY = re.compile(r"([$£€])\s?(\d[\d,]*)(?:\.(\d{2}))?(?!\d)(?:\s?(k|million|m|billion|bn)\b)?", re.I)
+_UNITS = {"$": ("dollar", "cent"), "£": ("pound", "p"), "€": ("euro", "cent")}
+_BIG = {"k": "thousand", "m": "million", "bn": "billion"}
+
+
+def _say_money(text):
+    """"$397 a month" -> "397 dollars a month", "£1.50" -> "1 pound 50": the voice reads a sign before a number out
+    loud, as "dollar three hundred and ninety-seven"."""
+    def say(m):
+        sign, whole, pence, big = m.groups()
+        unit, small = _UNITS[sign]
+        n = int(whole.replace(",", "") or 0)
+        if big:
+            return f"{whole}{'.' + pence if pence else ''} {_BIG.get(big.lower(), big.lower())} {unit}s"
+        if pence and int(pence) and not n:
+            return f"{int(pence)} {'pence' if small == 'p' else small + 's'}"
+        return f"{n} {unit}{'' if n == 1 else 's'}" + (f" {int(pence):02d}" if pence and int(pence) else "")
+    return _MONEY.sub(say, text)
+
+
 def say_words(text):
     """The text as the voice should say it: "We're a SaaS company" -> "We're a sass company"."""
     if not text:
@@ -143,7 +163,7 @@ def say_words(text):
     settings()
     for pat, rep in _cache["rules"]:
         text = pat.sub(lambda m, r=rep: r, text)     # as written: a backslash in it is just a backslash
-    return _expand_dates(text)
+    return _say_money(_expand_dates(text))
 
 
 def admin_view():

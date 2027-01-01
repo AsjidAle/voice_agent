@@ -98,6 +98,9 @@ def _intents():
     return _intent_matrix
 
 
+DEMO = "Demo request"      # the job on a lead who asked to be shown the product
+
+
 def _remember_topic(st, text):
     """What the conversation is about (service + what about it), so a follow-up can lean on it."""
     now = understand.topic_of(text)
@@ -242,6 +245,7 @@ def _dialled(raw):
 # instead of being refused as "not a full number". Set for the length of one turn (respond()).
 VISITOR_COUNTRY = contextvars.ContextVar("visitor_country", default=None)
 _HOME = {"uk": "GB", "us": "US"}
+_UK_WRITTEN = re.compile(r"0[12378]\d{9}")           # a British number as it's written at home: 11 digits from 0
 
 
 def _abroad(raw, region):
@@ -249,6 +253,8 @@ def _abroad(raw, region):
     business's country and the number wasn't written with a country code; else None."""
     country = VISITOR_COUNTRY.get()
     s, digits = _dialled(raw or "")
+    if region == "us" and country in (None, "US", "GB") and _UK_WRITTEN.fullmatch(digits):
+        return f"+44 {digits[1:5]} {digits[5:]}"        # "07700 900412": no US number starts with 0, and it's read back
     if not country or country == _HOME.get(region, "GB") or s.startswith("+") or digits.startswith("00") or not 6 <= len(digits) <= 14:
         return None
     try:
@@ -289,8 +295,8 @@ def valid_phone(raw, region):
             return False
         if d.startswith("1") and (len(d) != 11 or d[1] in "01"):
             return False                                # NANP (+1) is always 1 + 10 digits, area code never 0/1
-        if d.startswith("44") and (len(d) not in (11, 12) or d[2] == "0"):
-            return False
+        if d.startswith("44"):                          # the same test as a British number written without the 44
+            return len(d) in (11, 12) and d[2] in "12378"
         try:                                            # "+92 304 92313": not a number in Pakistan, so asked for again
             import phonenumbers
             return phonenumbers.is_valid_number(phonenumbers.parse("+" + d, None))

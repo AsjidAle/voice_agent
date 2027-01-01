@@ -78,6 +78,8 @@ def rebuild_bank(tenant_id):
                     if k in pack.GENERAL_KEYS or k.startswith(own_site.PREFIX)
                     or (d.get("source") == "pack" and d["status"] == "suggested")}
     if own_site.is_ours(tenant):
+        # a product, not a trade: "Do you do it?" (a service called "IT") must never answer "can you fix it?"
+        entries = [e for e in entries if e["template_key"] in pack.GENERAL_KEYS]
         entries = entries + own_site.entries()          # our own receptionist: what the product does (app/own_site.py)
 
     for entry in entries:
@@ -194,8 +196,12 @@ def _embed_docs(new_docs, updates):
 
 def _load(tenant_id):
     """-> (entries, matrix, row_owner) over every question vector of approved entries."""
+    from app.services import own_site
     entries, rows, owner = [], [], []
+    ours = own_site.is_ours(db.tenants.find_one({"_id": tenant_id}, {"public_key": 1}))
     for d in db.answer_bank.find({"tenant_id": tenant_id, "status": "approved"}):
+        if ours and (d.get("template_key") or "").startswith("site:"):
+            continue      # our own pages, read back: app/own_site.py is the source, and an old crawl outlives an offer
         vecs = d.get("vectors") or []
         if not vecs:
             continue

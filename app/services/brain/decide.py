@@ -44,6 +44,8 @@ STEP_WHY = {   # what each step of a turn (respond._Turn.STEPS) responds to: the
     "own_number": "about their own phone number", "who_calls": "who will call them back", "when_to_call": "when they can call the business",
     "unsure_opening": "\"not sure\" with nothing asked", "ask_away": "they have a question to ask",
     "several_questions": "several questions at once", "about_the_assistant": "about the assistant itself",
+    "tried_that": "what our own receptionist told them to do didn't work",
+    "product_first": "our own receptionist, sure what about the product is being asked",
     "about_our_product": "our own receptionist, asked about the product",
     "human_touch": "everyday conversation", "introduced_name": "they said their name", "give_number": "they offered their number",
     "when_callback": "when someone will call back", "what_next": "what happens next", "whatsapp_number": "a WhatsApp number",

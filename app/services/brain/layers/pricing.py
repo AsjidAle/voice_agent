@@ -155,6 +155,49 @@ class PricingLayer:
         text = self.fill(entry["answer"])
         return self.fact_reply(text if text.endswith("?") else text + offer, [])
 
+    def our_plan_list(self):
+        """-> [the plans with a price, cheapest first] in the visitor's currency, from the live list; [] when unread."""
+        from app.services import own_site
+        from app.utils import site_snapshot
+        try:
+            plans, _labels = site_snapshot.plans_for(own_site.named_currency(self.text)
+                                                     or ("gbp" if self.conv.get("country") == "GB" else "usd"))
+        except Exception:      # noqa: BLE001 - no price list to read: the usual handling
+            return []
+        paid = [p for p in plans if not p.get("contact_sales") and (p.get("price") or {}).get("month")]
+        return sorted(paid, key=lambda p: p["price"]["month"])
+
+    def plan_fit(self, kind, feature, label):
+        """"Which plan has live calls?", "does Starter include booking?", "which plan do I need?": answered from what
+        the live plans include, so it stays right when a plan changes. -> reply, or None (no list to read)."""
+        paid = self.our_plan_list()
+        if not paid:
+            return None
+        has = lambda p, f: f in (p.get("features") or [])                                   # noqa: E731
+        at = lambda p: f"{p['name']} at {_money(p['price']['month'], p.get('currency'))} a month"   # noqa: E731
+        self.state["fallbacks"] = 0
+        if kind == "feature":
+            those = [p for p in paid if has(p, feature)]
+            named = [p for p in paid if re.search(rf"\b{re.escape(p['name'])}\b", self.text, re.I)]
+            if not those:
+                return self.fact_reply(f"Our standard plans don't include {label}. The team can tell you what's possible.", ["plans"])
+            if len(those) == len(paid):
+                return self.fact_reply(f"{'Yes, every' if named else 'Every'} plan includes {label}, from {at(paid[0])}.", ["plans"])
+            first = those[0]
+            if len(named) == 1:
+                yes = named[0] in those
+                if yes:
+                    return self.fact_reply(f"Yes, {named[0]['name']} includes {label}.", ["plans"])
+                return self.fact_reply(f"No, {named[0]['name']} doesn't include {label}. That comes with {at(first)}.", ["plans"])
+            return self.fact_reply(f"You get {label} with {at(first)}.", ["plans"])
+        live = next((p for p in paid if has(p, "live_calls")), None)
+        if not live or live is paid[0]:
+            return None
+        return self.fact_reply(f"If you want visitors put through to your phone while they're on your site, or a phone number the "
+                               f"assistant answers, you need {at(live)}. If chat, taking details and bookings are enough, "
+                               f"{at(paid[0])} does that. If you're paying for ads, I'd start with {live['name']}, because speaking to "
+                               "people while they're on the page is the point. You can move between plans at any time.", ["plans"])
+
     def our_plans(self):
         """Our own receptionist on our own website: what the plans cost, from the live price list (the one the pricing
         section of the page shows, in the visitor's currency), never from memory or the AI. An approved answer that
@@ -164,7 +207,14 @@ class PricingLayer:
         if not key or self.tenant.get("public_key") != key or len(t) > 240:
             return None
         if _FREE_OR_CANCEL.search(t) and not _PLAN_ASK_PRICE.search(t):
-            # "is there a free trial?", "can I cancel any time?": our own approved answer on contracts says both
+            # "can I try it first?", "can I cancel any time?": our own answers
+            from app.services import own_site
+            find = lambda k: next((e for e in bank._index.get(self.tenant["_id"])[0]                 # noqa: E731
+                                   if e.get("template_key") == own_site.PREFIX + k), None)
+            entry = None if re.search(r"\bcancel|contract|commit|tied|lock|minimum|notice", t, re.I) else \
+                find("free_trial") or find(own_site.INSTEAD["free_trial"])
+            if entry:
+                return self.bank_reply(entry, 1.0)
             entry = next((e for e in bank._index.get(self.tenant["_id"])[0]
                           if any(re.search(r"\bcontract\b", q, re.I) for q in e.get("questions") or [])), None)
             if entry:
@@ -216,8 +266,9 @@ class PricingLayer:
             if parts:
                 self.state["fallbacks"], self.state["offer"] = 0, "quote"
                 text = (", ".join(parts[:-1]) + " and " + parts[-1] if len(parts) > 1 else parts[0]) + "."
-                return self.fact_reply(f"Each plan has a monthly allowance: {text} If you need more than that, the team can "
-                                       "work out a plan around your volume. Would you like someone to contact you about it?", ["plans"])
+                return self.fact_reply(f"Each plan has a monthly allowance: {text} If you need more, you can move up a plan at any "
+                                       "time, and for big volumes the team can work out a plan with you. Would you like someone to "
+                                       "contact you about it?", ["plans"])
         if not _PLAN_ASK.search(t) and not (len(mentioned) >= 2 or (asked and _PLAN_ABOUT.search(t))):
             return None
         self.state["fallbacks"] = 0
@@ -254,6 +305,8 @@ class PricingLayer:
         parts = [f"{p['name']} is {price(p)}" + (f" ({p['tagline'][:1].lower() + p['tagline'][1:]})" if p.get("tagline") else "")
                  for p in show]
         text = pack.join_list(parts) + "."
+        if not any("testing is free" in (m.get("text") or "") for m in self.conv.get("messages") or []):
+            text += " Setting up and testing is free: you pay when you put it live."
         return self.fact_reply(text, ["plans"])
 
     def price_job(self, line):

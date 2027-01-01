@@ -22,6 +22,7 @@ from app.services.brain.layers.common import (_ACK,
                                               _no_spoken_at,
                                               _reply,
                                               _spoken_email)
+from app.services.brain.layers.introduce_owner import _CALL_WHEN
 from app.services.brain.layers.project_scope import _urgency
 
 RECENT_S = 30 * 60        # for this long after their details went to the team, more they say is added to that enquiry
@@ -94,6 +95,8 @@ class ConfirmEndLayer:
             st.update(flow=None, pending=None)
             text = f"{thanks} Your details are already with the team, so they'll be in touch."
         else:
+            when = lead.get("preferred_time") if st.pop("ring_back", None) else None
+            when = when if when and _CALL_WHEN.fullmatch(when) else None        # "tomorrow at 3": said back, so they know it's noted
             lead_id = self.save_lead(lead, urgency, summary)
             st.update(flow=None, pending=None)
             st["done_lead"] = {"id": lead_id, "fields": dict(lead), "intent": st.get("intent"), "at": db.now().isoformat()}
@@ -117,7 +120,8 @@ class ConfirmEndLayer:
             else:
                 ours = self.fields.get("phone")
                 text = f"{thanks} I've passed your details to the team" + (
-                    f" and they'll call you on {phone}." if phone and self.kind == "chat"
+                    f" and told them {when} is a good time to ring you{' on ' + phone if self.kind == 'chat' else ''}." if phone and when
+                    else f" and they'll call you on {phone}." if phone and self.kind == "chat"
                     else f" and they'll email you at {email}." if not phone and email
                     else " and they'll call you back." if phone
                     # no way to reach them: say so, and how they can reach us, rather than promise a call back

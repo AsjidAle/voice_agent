@@ -11,7 +11,7 @@ Steps, in run() order: no_contact, ours_given, own_number, give_number, in_flow,
 import re
 from datetime import datetime, timedelta
 
-from app.services import booking, questions
+from app.services import booking, handover, questions
 from app.models import db
 from app.utils import embed, llm
 from app.models.industry import roofing_guttering as pack
@@ -43,6 +43,7 @@ from app.services.brain.layers.common import (_caller_phone,
                                               _WORDNUM,
                                               _YES,
                                               phone_e164)
+from app.services.brain.layers.introduce_owner import PUT_ME
 from app.services.brain.layers.project_scope import _urgency
 from app.services.brain.layers.questions import _ASKS_PERSON
 
@@ -152,8 +153,16 @@ _NOT_SURE_OK = {"insurance"}   # questions that offer "not sure" as an answer: n
 _REFUSABLE = {"name", "phone", "email", "postcode", "address", "heard_from"}
 _REFUSE = re.compile(r"^\s*(no|nope|nah|no thanks?( you)?|not really|i'?d rather not|rather not|prefer not|i'?d prefer not|"
                      r"(i )?(would|'d) (rather|prefer) not|i (would ?not|wouldn'?t|don'?t|do not) (want|wish|like)( to)?|"
-                     r"i'?m not (comfortable|happy)|not comfortable|not sharing|skip|pass|none of your business|"
+                     r"i'?m not (comfortable|happy|giving|sharing|telling)|not (comfortable|sharing|giving|telling)|"
+                     r"i (won'?t|will not|refuse)( be)? (giv|shar|tell)\w*|skip|pass|none of your business|"
                      r"that'?s private|no way)\b", re.I)
+# "I have to go": what we have goes to the team now, while they're still here
+_LEAVING = re.compile(r"\b(i|we)('?ve| have|'?m)? ?(just )?(got to|gotta|have to|need to|must|should|better|'?d better) "
+                      r"(go|run|dash|leave|shoot|head (off|out)|get (back|going|off))\b(?! (to|for) (the )?(next|sign|checkout))|^\W*gotta (go|run)\b", re.I)
+_BY_EMAIL = re.compile(r"\b(e-?mail (is|'?s|would be) (better|best|easier|fine)|(prefer|rather( have)?|just|only)( an?| by| on| via)? e-?mail|"
+                      r"e-?mail (me )?(instead|only)|(don'?t|do not|not|no) (call|phone|ring))", re.I)
+_RING = re.compile(r"\b(call|ring|phone|bell|buzz)\b", re.I)
+_MAYBE_NAME = re.compile(r"[^\W\d_][\w.'’-]*( [^\W\d_][\w.'’-]*){0,3}")
 _REFUSED_FIELD = re.compile(r"\bmy (name|number|mobile|phone|email|postcode|address)\b", re.I)
 _WHY = re.compile(r"\bwhy\b.{0,25}\b(need|want|ask|do you|is that|that for)\b|\bwhat('?s| is| do you need) (it|that|this) for\b", re.I)
 # a bare word of agreement, where a detail was asked for
@@ -467,7 +476,10 @@ class WrapUpLayer:
             return None                                  # the business's number, asked about (ours_given let it pass)
         if not found and _PHONE_THING.search(t) and not _MY_NUMBER.search(t):
             return None                                  # "do you have a mobile app?", "is there phone support?": not a number
-        digits = len(re.sub(r"\D", "", t))
+        # the longest run of digits: "$3,000 a month, 60 form fills, 10 of them answer" has seven, and no number in it
+        digits = max((len(re.sub(r"\D", "", run)) for run in re.findall(r"\d[\d\s().+-]*", t)), default=0)
+        if not found and not digits and read_back != "phone" and (pending == "phone" or _MY_NUMBER.search(t)) and _REFUSE.search(t):
+            return None                                  # "not giving my number": declined, not about to give it
         mine = bool(_MY_NUMBER.search(t))
         wrong = bool(_WRONG.search(t)) or (read_back == "phone" and bool(_NO_TO_NUMBER.match(t)) and not understand.goodbye(t))
         about = mine or awaited or read_back == "phone" or pending == "phone" or re.search(r"\b(number|phone|mobile)\b", t, re.I)
@@ -511,7 +523,7 @@ class WrapUpLayer:
                 if tail:
                     piece = understand.heard_digits(tail.group(1))
             if piece:
-                parts = "" if piece.startswith("+") else (st.get("phone_parts") or "")
+                parts = "" if piece.startswith("+") or _caller_phone(piece, self.region) else (st.get("phone_parts") or "")
                 whole = parts + piece
                 number = _caller_phone(whole, self.region)
                 if number:
@@ -556,6 +568,8 @@ class WrapUpLayer:
         bye = pack.tone_line(self.tenant, "goodbye")
         end = [{"type": "end"}] if self.kind == "voice" else []
         if reach("phone") or reach("email"):
+            if st.get("asked_for"):
+                lead.setdefault("preferred_time", f"{st['asked_for']} (asked for; not booked)")
             r = self.finish_lead("", "flow", None)
             r["text"] = f"{r['text']} {bye}"
             r["actions"] = r["actions"] + end
@@ -585,6 +599,8 @@ class WrapUpLayer:
             return _reply(f"Thanks, I've added your {what} to your details for the team.", "flow")
         if (got.get("phone") or got.get("email")) and not st.get("flow"):      # "my email is sam@example.com, send me the details"
             st.setdefault("lead", {}).update(got)
+            if got.get("email") and not got.get("phone") and _BY_EMAIL.search(self.text):
+                st["lead"]["phone"] = "not given"           # "email is better": the number isn't asked for
             intent = st.get("intent") if st.get("intent") in pack.LEAD_INTENTS else None
             rest = _besides(self.text, self.region)     # what they said besides the details: "I need an estimate, I'm Fatima"
             said = len(rest.split()) >= 3
@@ -594,7 +610,7 @@ class WrapUpLayer:
                 intent = found if found in pack.LEAD_INTENTS else None
             if not intent and "job" not in st["lead"]:   # a number on its own: the flow asks what it's about
                 st["lead"]["job"], st["job_vague"] = (f"callback request: {rest[:160]}" if said else "callback request"), not said
-            return self.start_flow(intent or "human", "Thanks.")
+            return (self.ring_back if said and _RING.search(rest) else self.start_flow)(intent or "human", "Thanks.")
         return None
 
     def flow_turn(self):
@@ -602,8 +618,14 @@ class WrapUpLayer:
         piece = self.phone_piece()                     # a number said a few digits at a time, on a call
         if piece:
             return piece
-        if understand.goodbye(self.text):
+        if understand.goodbye(self.text) or _LEAVING.search(self.text):
             return self.wrap_up()
+        if PUT_ME.search(self.text) and not _QUESTION.search(self.text):     # asked for again while we take their details
+            if self.kind == "voice" or st.get("intent") != "human":
+                return self.human()
+            pending = st.get("pending")
+            return _reply("I've let the team know, and someone will join you here as soon as they're free. "
+                          f"{self.question(pending)}" if pending else handover.WAITING_LINE, "flow")
         if st.pop("await_q", None):                    # they said "I have a question"; this is it
             return self.side_question()
         if st.get("kind") != "emergency" and not self.general and _emergency_in(self.text):     # before "stop" / "cancel" wording
@@ -687,6 +709,9 @@ class WrapUpLayer:
         if pending in _WHY_NEEDED and _WHY.search(self.text):   # "why do you need my number?"
             skip = "" if self.required(pending) or pending not in ("heard_from",) else " You can skip it."
             return _reply(f"{_WHY_NEEDED[pending]}{skip} {self.question(pending)}", "flow")
+        if pending == "preferred_time" and not st.get("slots") and _NO.match(self.text) and not _TIME_WORD.search(self.text):
+            st["lead"]["preferred_time"] = "any time"        # "no" to "when's a good time?"
+            return self.next_question("Thanks.")
         if pending == "preferred_time" and st.get("slots"):
             r = self.slot_turn()  # before the question check: "Can we do Tuesday?" is an answer here
             if r:
@@ -740,6 +765,8 @@ class WrapUpLayer:
                         ok = pending in got
             if ok is False:
                 st["retries"] = st.get("retries", 0) + 1
+                if pending == "name" and _MAYBE_NAME.fullmatch(self.text.strip()):
+                    st["name_said"] = self.text.strip()          # not a name we know, but it may well be theirs
                 if st["retries"] <= 1:
                     return _reply(f"{err} {self.question(pending)}", "flow")
                 # move on. A contact detail that didn't check out is never stored as if it were one (the team would
@@ -747,7 +774,8 @@ class WrapUpLayer:
                 kept = pending in ("phone", "email", "postcode") and _could_be(pending, self.text)
                 if kept:
                     st["lead"][f"{pending}_as_given"] = self.text[:80]   # never a sentence that isn't one ("Leaking roof")
-                st["lead"][pending] = "not sure" if pending in ("name", "phone", "email", "postcode") else \
+                st["lead"][pending] = st["name_said"] if pending == "name" and st.get("name_said") else \
+                    "not sure" if pending in ("name", "phone", "email", "postcode") else \
                     "not given" if pending == "job" and _JUST_YES.fullmatch(self.text.strip().rstrip(".!")) else self.text[:80]
                 if pending == "phone" and "email" not in st["lead"]:
                     # a number that didn't check out twice: the team still needs a way to reach them, so an email
@@ -763,6 +791,8 @@ class WrapUpLayer:
             st["pressed"].append(pending)                  # required: say why and ask once more, then accept it
             del st["lead"][pending]
             return _reply(f"{self.why_needed(pending)} {self.question(pending)}", "flow")
+        if got and "name" not in got and pending == "name" and st.get("name_said"):
+            st["lead"]["name"] = st["name_said"]         # asked twice, and they moved on: what they said is their name
         st["retries"] = 0
         prefix = ""
         if "phone" in got and self.kind == "voice" and st["lead"].get("phone") not in (None, "not given", "not sure"):
@@ -803,6 +833,8 @@ class WrapUpLayer:
                     return None                        # a whole number in one go: the flow takes it and reads it back
         if piece and piece.startswith("+"):
             parts = ""                                 # "plus nine two…": starting again from the top
+        elif parts and piece and _caller_phone(piece, self.region) and not _caller_phone(parts + piece, self.region):
+            parts = ""                                 # "2 0 2 5 5…", then the whole number in one go: started again
         elif parts.startswith("+") and piece and len(re.sub(r"\D", "", parts)) >= 8 and len(piece) >= 4:
             cc = "1" if parts.startswith("+1") else parts[1:3]
             if piece.startswith(cc):                   # "9 2 3 0 4" after "+92..." already failed: restarting without "plus"
@@ -845,6 +877,8 @@ class WrapUpLayer:
                 st["pending"] = "email"
                 return _reply("No problem. The team needs a way to get back to you, though. "
                               + self.question("email"), "flow")
+            if any(lead.get(k) not in (None, "not given", "not sure") for k in ("phone", "email")):
+                return self.next_question("No problem, email is fine." if key == "phone" else "No problem, I have your number.")
             st.update(flow=None, pending=None)
             st["lead"] = {k: v for k, v in lead.items() if k in _KEPT_AFTER}   # nothing was passed on: the job isn't kept
             phone = self.fields.get("phone")
@@ -950,7 +984,7 @@ class WrapUpLayer:
                 if key not in st["asked"]:
                     st["asked"].append(key)
                 if key == "preferred_time" and st.get("kind") == "lead" and booking.enabled(self.tenant) \
-                        and not st.get("no_slots"):
+                        and not st.get("no_slots") and not st.get("ring_back"):
                     asked = None if st.get("asked_time_done") else self.earlier_time()
                     st["asked_time_done"] = True   # what they asked for earlier is tried once, then the usual offer
                     r = (self.asked_time(asked, prefix, path, answer_id, confirm=True) if asked else None) or \
@@ -972,10 +1006,9 @@ class WrapUpLayer:
                 self.state.pop("slots", None)
             return None
         self.state["slots"] = [s.isoformat() for s in slots]
-        labels = [booking.label(self.tenant, s) for s in slots]
-        choice = labels[0] if len(labels) == 1 else ", ".join(labels[:-1]) + " or " + labels[-1]
         title = booking.settings(self.tenant)["title"].lower()
-        return _reply(f"{prefix} I can book {_a_title(title)} for you on {choice}. Which suits you best?".strip(),
+        return _reply(f"{prefix} I can book {_a_title(title)} for you {booking.say_times(self.tenant, slots)}. "
+                      f"{'Does that suit you' if len(slots) == 1 else 'Which suits you best'}?".strip(),
                       path, answer_id=answer_id)
 
     def earlier_time(self):
@@ -1002,7 +1035,7 @@ class WrapUpLayer:
             if booking.is_free(self.tenant, start, self.fields):
                 if confirm:
                     self.state["slots"] = [start.isoformat()]
-                    return _reply(f"{lead_in}You asked for {when}, and that's free. Shall I book it for you?",
+                    return _reply(f"{lead_in}You asked for {booking.say_times(self.tenant, [start]).removeprefix('on ')}, and that's free. Shall I book it for you?",
                                   path, answer_id=answer_id)
                 return self.book_slot(start, prefix)
             sorry = f"{lead_in}Sorry, {when} isn't available."
@@ -1025,7 +1058,7 @@ class WrapUpLayer:
                     timedelta(minutes=asked["minute"])
                 if booking.is_free(self.tenant, start, self.fields):
                     self.state["slots"] = [start.isoformat()]
-                    return _reply(f"{lead_in}I can book {_a_title(title)} for you on {booking.label(self.tenant, start)}. "
+                    return _reply(f"{lead_in}I can book {_a_title(title)} for you {booking.say_times(self.tenant, [start])}. "
                                   "Does that suit you?", path, answer_id=answer_id)
             return None
         if asked.get("part"):
@@ -1052,7 +1085,8 @@ class WrapUpLayer:
         st.pop("slots", None)
         st["retries"] = 0
         lead["preferred_time"] = lead["appointment"] = when
-        return self.next_question(f"{lead_in}Great, I've booked you in for {when}.")
+        said = booking.say_times(self.tenant, [start]).removeprefix("on ")
+        return self.next_question(f"{lead_in}Great, I've booked you in for {said}.")
 
     def slot_turn(self):
         """The visitor answered the slot offer: book it, offer other times, or move on."""
@@ -1062,6 +1096,7 @@ class WrapUpLayer:
         if not isinstance(choice, int):
             asked = booking.requested(self.tenant, self.text)   # "can you do Friday at 11?": their own time
             if asked:
+                st["asked_for"] = self.text.strip()[:80]     # kept for the team if they leave before choosing
                 r = self.asked_time(asked)
                 if r:
                     return r
@@ -1077,10 +1112,14 @@ class WrapUpLayer:
             lead["preferred_time"] = f"wants another time ({self.text[:80]})"
             return self.next_question("No problem, the team will call you to find a time that suits.")
         if choice is None:
+            times = booking.say_times(self.tenant, slots).removeprefix("on ")
+            got = {k: v for k, v in _details_in(self.text, self.region, self.own).items() if v and lead.get(k) != v}
+            if got:                                      # an email or a number instead of a time: kept, then asked again
+                lead.update(got)
+                return _reply(f"Thanks, I've noted that. Which time suits you: {times}?", "flow")
             st["retries"] = st.get("retries", 0) + 1
             if st["retries"] <= 1:
-                labels = [booking.label(self.tenant, s) for s in slots]
-                return _reply("Sorry, which of these suits you: " + ", ".join(labels[:-1]) + " or " + labels[-1] + "?", "flow")
+                return _reply(f"Sorry, which of these suits you: {times}?", "flow")
             st.pop("slots", None)
             st["no_slots"], st["retries"] = True, 0
             lead["preferred_time"] = self.text[:120]

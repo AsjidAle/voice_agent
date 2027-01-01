@@ -3,10 +3,10 @@ business facts, several questions in one message, follow-ups ("and for gutters?"
 those fits, the business's website with the local AI (quoting and citing it), then "I'd rather not guess, shall I
 get someone to call you?" (logged as unanswered).
 
-Steps, in run() order: several_questions, about_our_product, whatsapp_number, other_number, follow_up, two_questions,
+Steps, in run() order: tried_that, product_first, several_questions, about_our_product, whatsapp_number, other_number, follow_up, two_questions,
 yes_no, direct_answer, understand_intent, business_number, business_fact, bank_answer, fact_answer, knowledge_answer.
-about_our_product is for one business only: our own receptionist on our own website, asked about the product
-(app/own_site.py).
+tried_that, product_first and about_our_product are for one business only: our own receptionist on our own website, asked about the
+product (app/own_site.py, own_site_model.py).
 Tuning: the constants below; the Answer Bank's match (app/brain/bank.py), the business facts' (app/business_facts.py)
 and the website passages' (config.CHUNK_MATCH_MIN); the intent classifier's INTENT_MIN (common.py).
 """
@@ -15,12 +15,12 @@ import re
 
 import numpy as np
 
-from app.services import business_facts, identity, own_site
+from app.services import business_facts, identity, own_site, own_site_model
 from app.utils import config, embed, llm
 from app.models import db
 from app.models.industry import roofing_guttering as pack
 from app.services.brain import bank, forwarding, guard, retrieve, understand
-from app.services.brain.layers.common import (_emergency_in,
+from app.services.brain.layers.common import (DEMO, _details_in, _emergency_in,
                                               _ended,
                                               _INCLUDES,
                                               _intents,
@@ -36,6 +36,7 @@ from app.services.brain.layers.common import (_emergency_in,
                                               _service_in,
                                               _UNKNOWN_OFFER,
                                               _YES)
+from app.services.brain.layers.introduce_owner import _OTHERS_ASK
 
 INTENT_MIN = 0.80          # embedding classifier: below this, no intent
 UNANSWERED_DEDUPE = 0.9
@@ -319,6 +320,17 @@ def _as_text(v):
     return str(v)
 
 
+_TRIED = re.compile(r"\b(i('ve| have)?|we('ve| have)?) (already |just )?(tried|done) (that|this|it|all that|resetting|restarting|refreshing)\b|^\W*tried (that|it)\b|"
+                    r"\b(that|it|this) (didn'?t|did not|doesn'?t|does not|hasn'?t) (work|help|fix|sort)\w*\b|\bstill (not working|doesn'?t work|can'?t (log|get|sign))\b", re.I)
+# "…talking to me within a minute, not filling in a form": the rest of the sentence, not another question
+_SAME_SENTENCE = re.compile(r"(not|rather than|instead|without|but|because|so|which|who|or|as|since|if|when)\b", re.I)
+_SAME_THING = re.compile(r"^\W*(and |so |but )?(can|could|does|do|will|would|is) (it|this|you|that)( really| actually)? (do|handle|cope with|help( me| us)?( with)?|"
+                         r"fix|manage|possible|work)( (that|this|it|something like that))?\W*$", re.I)
+# "I'd rather not give my name", when we haven't asked or have moved on
+_KEEPS_IT_BACK = re.compile(r"\b(rather not|don'?t want to|not|won'?t|prefer not to) (be )?(give|giving|share|sharing|tell\w*|say\w*|leav\w+)\b"
+                            r".{0,20}\b(name|number|details|email|info\w*|address|phone)\b", re.I)
+
+
 class QuestionsLayer:
     """Questions about the business: the steps and handlers of this layer (mixed into respond._Turn)."""
 
@@ -328,9 +340,44 @@ class QuestionsLayer:
         For any other business those words mean nothing ("Thailand" has "hail" in it, "appliance repair shop" a
         "repair"), so only what starts like a question is one: "I'm in Thailand, can I sign up?" is one question."""
         parts = understand.split(self.text)
+        if len(parts) >= 2 and own_site.is_ours(self.tenant) and any(_SAME_THING.match(p) for p in parts[1:]):
+            return [self.text]                          # "I want them talking to me within a minute. Can it do that?": one question
+        if len(parts) < 2 and own_site.is_ours(self.tenant) and re.search(r"[,?;]|\band\b", self.text):
+            # "does it work on Shopify, how much is it and can I cancel": each bit our model is sure of, if they differ
+            bits = [b.strip() for b in re.split(r"[,?;]+\s*(?:and\s+)?|\s+and\s+(?=(?:how|what|can|do|does|is|will|when|where|who|are)\b)", self.text)]
+            bits = [b for b in bits if len(b.split()) >= 2]
+            if 2 <= len(bits) <= 4 and not any(_SAME_SENTENCE.match(b) for b in bits[1:]):
+                top = [own_site_model.rank(self.tenant["_id"], v)[:1] for v in embed.embed(bits)]
+                keys = [t[0][0] for t in top if t and t[0][1] >= own_site_model.CERTAIN and (t[0][0] == "@plans" or not t[0][0].startswith("@"))]
+                if len(keys) == len(bits) == len(set(keys)):
+                    return bits
         if len(parts) >= 2 and self.general and not re.match(rf"(?i)(also\s+)?{understand._Q_START}\b", parts[0]):
             return [self.text]
         return parts
+
+    def tried_that(self):
+        """"I've tried resetting it", "didn't work", after an answer that said what to do: a person, not the same advice."""
+        st = self.state
+        last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
+        if not own_site.is_ours(self.tenant) or st.get("flow") or not last or len(self.text) > 90 or not _TRIED.search(self.text) \
+                or re.search(r"\b(another|other|different|last|before|competitor|agency|company)\b", self.text, re.I):
+            return None
+        sorry = "Sorry that didn't sort it."
+        return self.offer_connect("human", f"{sorry} Someone from the team can look at it with you right now. Shall I connect you, or "
+                                           "would you rather they rang you later?") or \
+            self.offer_team(f"{sorry} Would you like the team to ring you and go through it?")
+
+    def product_first(self):
+        """Our own receptionist, sure what about the product is being asked: answered before the everyday steps hear
+        something else in its words ("do I have to change my number?" is not someone correcting theirs; "people who
+        ring me hang up on robots" doesn't ask who will ring)."""
+        st = self.state
+        if not own_site.is_ours(self.tenant) or st.get("flow") or st.get("offer") or _details_in(self.text, self.region, self.own):
+            return None
+        meant, sure = self.product_guess()
+        if not st.get("multi") and len(self.questions_in()) >= 2:
+            return None                                 # each is answered (several_questions)
+        return self.about_our_product() if sure >= own_site_model.CERTAIN and not meant.startswith("@") else None
 
     def several_questions(self):
         if not self.state.get("multi") and self.state.get("flow") != "qualify":
@@ -346,27 +393,50 @@ class QuestionsLayer:
         The topic is known by its words (a country, a language, a kind of business) or by the closest product answer.
         Part-way through taking details only a question is answered, and the detail is asked for again."""
         st, t = self.state, self.text.strip()
-        if not own_site.is_ours(self.tenant) or st.get("_rethinking") or not t or len(t) > 240:
+        if not own_site.is_ours(self.tenant) or st.get("_rethinking") or not t or len(t) > 500:
             return None
         pending = st.get("pending") if st.get("flow") == "qualify" else None
         terms = bool(own_site.CANCEL_TERMS.search(t)) and bool(_QUESTION.search(t)) and pending != "name"
         if pending and (pending in ("name", "job", "address", "email", "heard_from") or not _QUESTION.search(t)) and not terms:
             return None                                 # their answer to what we asked ("can I cancel any time?" isn't)
-        if not pending and not st.get("flow") and own_site.wants_demo(t):
-            st.setdefault("lead", {}).setdefault("job", "Demo request")
-            return self.start_flow("quote", "Of course, I can arrange a demo with the team.")
+        meant, sure = self.product_guess()              # what our own trained model makes of it (app/own_site_model.py)
+        if not pending and not st.get("flow") and (own_site.wants_demo(t) or (meant == "@demo" and sure >= own_site_model.CONFIDENT)):
+            return self.demo()
         if not pending and not st.get("flow") and own_site.wants_hand(t):
             # "I'd like to sign up, can someone help me?", "can you set it up for my company?": a person, so their
             # details are taken; the how-to alone answers a question they didn't ask
             st.setdefault("lead", {}).setdefault("job", "Help getting set up")
-            return self.start_flow("human", "Of course. Setting up is free and takes a few minutes on our website, and "
-                                            "someone from the team can help you with it.")
+            return self.offer_connect("human", "Of course. Someone from the team can set it up with you right now. Shall I connect "
+                                               "you, or would you rather they rang you later?") or \
+                self.start_flow("human", "Of course. Setting up is free and takes a few minutes on our website, and "
+                                         "someone from the team can help you with it.")
         if not pending and not st.get("flow") and (own_site.asks_to_explain(t)
                                                    or (st.get("clarify_offered") and own_site.picked_what_it_does(t))):
             return self.explain_again()
         entries = bank._index.get(self.tenant["_id"])[0]
+        find = lambda k: next((e for e in entries if e.get("template_key") == own_site.PREFIX + k), None)   # noqa: E731
         key = own_site.topic(t)
-        entry = key and next((e for e in entries if e.get("template_key") == own_site.PREFIX + key), None)
+        entry = key and (find(key) or find(own_site.INSTEAD.get(key, "")))
+        plan_q = own_site.plan_question(t) if not pending and not st.get("flow") else None
+        if plan_q:
+            r = self.plan_fit(*plan_q)
+            if r:
+                return self._done(r)
+        if not own_site.about_here(t):
+            story = len(t.split()) > 14                 # the more words, the less one of them says what it's about
+            bar = own_site_model.CERTAIN if (entry or own_site.price_asked(t)) and not story else own_site_model.CONFIDENT
+            if meant in ("@person", "@callback") and sure >= own_site_model.CONFIDENT and not pending:
+                return None                             # "can I talk to sales right now": a person, not "it makes no sales calls"
+            if meant == "@other" and sure >= own_site_model.CERTAIN and not pending:
+                wrong = own_site.wrong_place(t)         # "a recipe for beef stew for some people": nothing to do with us
+                return self._done(_reply(wrong, "fact", sources=["own_site.wrong_place"])) if wrong else None
+            if meant == "@plans" and sure >= own_site_model.CERTAIN and not pending and not st.get("flow") \
+                    and re.search(r"\bhow (many|much)\b|\blimit|\binclud", t, re.I):
+                plans = self.our_plans()                # "how many minutes of calls are included"
+                if plans:
+                    return self._done(plans)
+            if sure >= bar and meant != key and not meant.startswith("@"):
+                entry = find(meant) or entry            # how it was meant, whatever its words look like
         name = self.fields.get("business_name") or self.tenant.get("name")
         if not entry and not pending and not st.get("flow") and not st.get("offer"):
             wrong = own_site.wrong_place(t)             # "track my order", "is this Amazon?": taken us for someone else
@@ -389,6 +459,8 @@ class QuestionsLayer:
         if key in own_site.HOW_TO and own_site.wants_help(t):
             return None                                 # "…can someone help me?": a person, so their details are taken
         r = self.bank_reply(entry, 1.0)
+        if key in own_site.PITCH and not pending:
+            r = self.next_step(r)
         if entry.get("template_key") == own_site.PREFIX + "currency" and not pending and re.search(r"\bhow much\b|\bpric\w+|\bcosts?\b", t, re.I):
             plans = self.our_plans()                    # "how much is that in euros?": what we bill in, then the prices
             if plans and plans.get("text"):
@@ -397,6 +469,64 @@ class QuestionsLayer:
         if pending and r.get("path") == "bank":
             r["text"] = f"{r['text']} {self.question(pending)}"
         return r
+
+    def not_again(self, key, times):
+        """They've heard this answer and aren't persuaded: another angle, once, then a person, then room to decide.
+        Never the same paragraph a second time."""
+        if times == 2:
+            return _reply(own_site.SECOND[key].replace("{brand}", config.BRAND_NAME), "bank")
+        if times > 3:
+            return _reply("That's completely fair. It's free to set up on your own site, so you can judge it for yourself, and I'm here "
+                          "if any questions come up.", "greeting")
+        self.state.update(connect_offers=0, no_offer=None)
+        r = self.offer_connect("human", "Fair enough, I won't keep going on about it. The team can go through your numbers with you. "
+                                           "Shall I put you through now, or would you rather they rang you?") or \
+            self.offer_team("Fair enough, I won't keep going on about it. Would you like the team to ring you and go through your numbers?")
+        self.state["put_asked"] = False                 # our idea, not theirs: a "no" isn't followed by "what's your name?"
+        return r
+
+    def offer_team(self, text):
+        self.state["offer"] = "human"
+        return _reply(text, "flow")
+
+    def product_guess(self):
+        """-> (topic, how sure 0-1) our own trained model gives this message; a topic starting "@" isn't a product question."""
+        if getattr(self, "_guess", None) is None:
+            ranked = own_site_model.rank(self.tenant["_id"], self.vec) if own_site.is_ours(self.tenant) else []
+            self._guess = ranked[0] if ranked else ("@other", 0.0)
+            if ranked and self._guess[0].startswith("@") and self.others_want_person():
+                self._guess = ("doubts", own_site_model.CERTAIN)
+            elif ranked and self._guess[0] == "@person" and _OTHERS_ASK.search(self.text):
+                self._guess = ("live_connect", own_site_model.CERTAIN)     # "can my customers speak to a real person"
+        return self._guess
+
+    def demo(self):
+        """Someone wants to be shown it: by the team now if they can be reached, else at a time that suits."""
+        self.state.setdefault("lead", {}).setdefault("job", DEMO)
+        return self.offer_connect("quote", "The team can show you right now if you have a few minutes. Shall I connect you, or "
+                                           "would you rather pick a time?") or \
+            self.start_flow("quote", "Of course, I can arrange a demo with the team.")
+
+    def best_guess(self):
+        """The last thing tried before "I'm not sure what you mean" on our own site. -> reply or None"""
+        meant, sure = self.product_guess()
+        if sure < own_site_model.GUESS:
+            return None
+        if meant == "@demo":
+            return self.demo()
+        if meant == "@person":
+            return self.human()
+        if meant == "@callback":
+            return self.offer_connect("human") or self.ring_back("human", "Of course. I'll have someone from the team call you.")
+        if meant == "@plans":
+            return self.our_plans()
+        if meant == "@identity":                        # "is there actually somebody there, or is this automatic?"
+            item = identity.match("Are you a real person?")
+            return self.identity_reply(item) if item else None
+        if meant == "@other" and sure >= own_site_model.CERTAIN:
+            return _reply(self.off_topic_line(), "safety")
+        entry = next((e for e in bank._index.get(self.tenant["_id"])[0] if e.get("template_key") == own_site.PREFIX + meant), None)
+        return self.bank_reply(entry, sure) if entry else None
 
     def explain_again(self):
         """Our own receptionist asked to elaborate, or told the last answer wasn't understood: the product in plainer
@@ -555,6 +685,11 @@ class QuestionsLayer:
             lead_in = "You're welcome." if re.search(r"\b(thanks?|thank you|cheers|ta)\b", self.text, re.I) else "Great."
             return _reply(f"{lead_in} Is there anything else I can help with?", "greeting")
         offered = re.search(r"\b(team|quote|estimate|arrange|visit|look|book|call)\b", last, re.I)
+        if own_site.is_ours(self.tenant) and not re.search(r"\?\s*$|\bi can (have|take|arrange|get|ask|book|put)\b", last, re.I) and last \
+                and _YES.match(self.text) and not _QUESTION.search(self.text) and not _THANKS.search(self.text):
+            # "ok" to an answer that mentions calls and teams, because that's what we sell: they've taken it in
+            return self.next_step(_reply("Great.", "greeting")) if not self.state.get("next_step") and not self.state.get("connect_offers") \
+                else _reply("Great. What else would you like to know?", "greeting")
         if _YES.match(self.text) and not _QUESTION.search(self.text) and offered and not _THANKS.search(self.text) \
                 and not re.search(r"\b(what|how) about\b|\b(also|as well|too)\b", self.text, re.I):
             topic = self.state.get("topic") or {}
@@ -785,6 +920,12 @@ class QuestionsLayer:
         if m and m.group(2) in pack.SERVICES:
             self.state["topic"] = {"service": m.group(2), "aspect": "price" if m.group(1) == "price" else "offer"}
         self.state["fallbacks"] = 0
+        key = (entry.get("template_key") or "").removeprefix(own_site.PREFIX)
+        if key in own_site.SECOND and self.state.get("flow") != "qualify" and own_site.is_ours(self.tenant):
+            told = self.state.setdefault("told", {})    # how often it's been given in this conversation
+            told[key] = told.get(key, 0) + 1
+            if told[key] > 1:
+                return self.not_again(key, told[key])
         intent = entry.get("intent")
         actions = []
         if intent in pack.LEAD_INTENTS and entry["answer"].rstrip().endswith("?"):
@@ -985,6 +1126,8 @@ class QuestionsLayer:
 
     def fallback(self, text=None):
         words = re.findall(r"[A-Za-z']+", self.text)
+        if not text and not self.state.get("flow") and _KEEPS_IT_BACK.search(self.text):
+            return _reply("No problem, you don't have to give me any details. What would you like to know?", "greeting")
         if not text and not self.state.get("flow") and not self.state.get("_rethinking") and not self.state.get("multi") \
                 and words and len(self.text) < 160 and not _QUESTION.search(self.text) and not _NO.search(self.text):
             last = next((m.get("text") or "" for m in reversed(self.conv.get("messages") or []) if m.get("role") == "agent"), "")
@@ -1011,6 +1154,10 @@ class QuestionsLayer:
             # said twice running it gets nobody anywhere: a person is offered
             self.state["offer"] = "human"
             return _reply("I'm sorry, I'm not following. Would you like someone from the team to contact you instead?", "greeting")
+        if not text and own_site.is_ours(self.tenant) and not self.state.get("flow") and len(words) >= 3:
+            r = self.best_guess()                       # nothing else knew it: what it was most likely asking
+            if r:
+                return r
         if not text and not self.state.get("_rethinking"):
             r = (None if self.general else self.service_named()) or self.route_by_llm() or self.rethink()
             if r:

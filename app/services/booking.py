@@ -94,8 +94,21 @@ def _hours(tenant, fields):
     # An AI assistant often lists "24/7" office hours for answering calls/chats; don't offer
     # midnight/2am/4am booking slots unless the business explicitly sets 24/7 calendar hours.
     if office and not all(office.get(d) == [(0, 24 * 60)] for d in range(7)):
-        return office
+        return {d: _daytime(ranges) for d, ranges in office.items()}
     return {d: [(8 * 60, 17 * 60)] for d in range(5)}
+
+
+DAYTIME, LONG_DAY = (8 * 60, 18 * 60), 14 * 60
+
+
+def _daytime(ranges):
+    """A day's office hours as times to offer. Open for 14 hours or more ("12am–midnight") says when the phone is
+    answered, not that anyone wants an appointment at 2am: then only the daytime part is offered. Ordinary hours, a
+    bar's evening or a bakery's early morning stay as they are."""
+    if sum(b - a for a, b in ranges) < LONG_DAY:
+        return ranges
+    cut = [(max(a, DAYTIME[0]), min(b, DAYTIME[1])) for a, b in ranges]
+    return [(a, b) for a, b in cut if b > a]
 
 
 def hm(text):
@@ -539,6 +552,31 @@ def label(tenant, start):
     return f"{day} at {clock}"
 
 
+def say_times(tenant, starts, now=None):
+    """Free times as a person says them: "tomorrow at 9:30am or 11:30am, or Saturday at 8am"; further off than this
+    week, with the date: "Monday 12 January at 10am". Starts with "on " where the sentence needs it."""
+    tz = tenant_tz(tenant)
+    today, us = (now or datetime.now(tz)).astimezone(tz).date(), (tenant.get("region") or "uk") == "us"
+    days = []
+    for s in starts:
+        t = s.astimezone(tz)
+        off = (t.date() - today).days
+        day = "today" if off == 0 else "tomorrow" if off == 1 else t.strftime("%A") if 1 < off < 7 else \
+            f"{t.strftime('%A')} {t.strftime('%B')} {t.day}" if us else f"{t.strftime('%A')} {t.day} {t.strftime('%B')}"
+        clock = label(tenant, s).rsplit(" at ", 1)[1]
+        if days and days[-1][0] == day:
+            days[-1][1].append(clock)
+        else:
+            days.append((day, [clock]))
+    if len(days) == len(starts):                         # one time each day: "Monday at 9am, Tuesday at 10am or Friday at 2pm"
+        said = [f"{d} at {c[0]}" for d, c in days]
+        out = ", ".join(said[:-1]) + (" or " if len(said) > 1 else "") + said[-1]
+    else:
+        said = [f"{d} at {', '.join(c[:-1])}{' or ' if len(c) > 1 else ''}{c[-1]}" for d, c in days]
+        out = said[0] if len(said) == 1 else ", ".join(said[:-1]) + ", or " + said[-1]
+    return out if out.startswith(("today", "tomorrow")) else "on " + out
+
+
 def google_link(tenant, booking):
     """'Add to Google Calendar' link for one booking (or direct link to existing Google Calendar event)."""
     if booking.get("google_event_link"):
@@ -606,6 +644,9 @@ def pick(tenant, text, slots):
         return "none"
     if re.search(r"\blast\b", t):
         return len(slots) - 1
+    if re.fullmatch(r"\W*(any ?time|any( one)?|any of (them|those)|either|whichever|whenever|(i )?don'?t mind|you (choose|pick)|"
+                    r"(the )?(first|earliest|soonest)( one| available)?|asap|as soon as possible)( (is|works?) (fine|ok(ay)?|good|for me))?( please)?\W*", t):
+        return 0
     tz = tenant_tz(tenant)
     local = [s.astimezone(tz) for s in slots]
     day = next((i for i, d in enumerate(_DAYNAMES) if re.search(r"\b" + d, t)), None)
@@ -699,8 +740,8 @@ def requested(tenant, text, now=None):
                     break
         if day is None and wd:
             ahead = (_WEEKDAYS[wd.group(1)] - today.weekday()) % 7 or 7
-            if re.search(r"\bnext week\b", t) and ahead < 7 - today.weekday():
-                ahead += 7                    # "Tuesday next week": not the one later this week
+            if re.search(rf"\bnext (week|{wd.group(1)})\b", t) and ahead < 7 - today.weekday():
+                ahead += 7                    # "Tuesday next week", "next Tuesday": not the one later this week
             day = today + timedelta(days=ahead)
     minute = None
     m = re.search(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b", t)

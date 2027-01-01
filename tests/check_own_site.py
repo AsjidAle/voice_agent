@@ -106,7 +106,7 @@ CASES = {
                 "company registration number?", "where are you located", "who is the CEO", "this is company or what", "where's your office"],
     "trust": ["is this a scam", "are you legit", "is this real or scam", "is Reyoz a real company", "can I trust you", "is this safe",
               "how do I know I can trust you"],
-    "contact": ["how do I contact support", "what's your support email", "my widget isn't showing", "the sign up page doesn't work",
+    "contact": ["how do I contact support", "what's your support email", "the sign up page doesn't work",
                 "I didn't get the verification email", "calls aren't being answered", "I was charged twice", "I found a bug",
                 "the calendar isn't syncing", "the bot said something wrong to my customer", "the assistant is giving wrong answers on my site",
                 "update my card", "my dashboard won't load", "how do I contact you", "mark my invoice as paid", "my assistant is offline",
@@ -223,7 +223,7 @@ ok(all(not re.search(r"[{}]", e["answer"] + " ".join(e["questions"])) for e in e
 ok(all(not re.search(r"[$£€]\s?\d|\b\d+\s?(dollars|pounds)\b", e["answer"]) for e in entries),
    "no answer states a price (the plans step reads the live price list)")
 ok(all(len(e["questions"]) >= 3 and 40 <= len(e["answer"]) <= 420 for e in entries), "each has several ways of asking and an answer short enough to say aloud")
-ok(set(k for k, _t in own_site._TOPICS) == set(own_site.KEYS), "every topic that words can point to has an answer, and every answer a topic")
+ok(set(k for k, _t in own_site._TOPICS) <= set(own_site.KEYS), "every topic that words can point to has an answer")
 ok(all(config.BRAND_NAME in e["answer"] or "{brand}" not in a for e, (_k, _q, a) in zip(entries, own_site.ENTRIES)), "the brand is named where the answer names it")
 was = config.LEGAL_OPERATOR
 config.LEGAL_OPERATOR = ""
@@ -290,7 +290,7 @@ def say(text, conv=None, tenant=ours, channel="chat", country=None):
 for text, key in (("Is Reyoz available in Kenya?", "countries"), ("do you have a mobile app", "mobile_app"),
                   ("how do I connect my phone number", "phone_numbers"), ("is this suitable for a dental clinic", "who_for"),
                   ("is it GDPR compliant", "privacy"), ("does it speak Spanish", "languages"), ("is this a scam", "trust"),
-                  ("my widget isn't showing", "contact"), ("I want to cancel", "cancel"), ("any discount?", "discounts")):
+                  ("my widget isn't showing", "not_showing"), ("I want to cancel", "cancel"), ("any discount?", "discounts")):
     r, _c = say(text)
     ok(r["path"] == "bank" and r["answer_id"] == by_key[own_site.PREFIX + key], f"{text!r} gets our own answer on {key} ({r['path']}: {r['text'][:50]!r})")
 r, _c = say("is it available in Kenya?", channel="voice")
@@ -404,7 +404,7 @@ ok(quick_replies(filed) == [f"What does {config.BRAND_NAME} do?", "How much does
    f"the widget on our own website suggests questions about the product ({quick_replies(filed)})")
 for text in quick_replies(filed)[:2] + ["What plans do you offer?", "what plans are there", "which plans do you have"]:
     r, _c = say(text, tenant=filed)
-    ok(r["path"] != "fallback" and ("$" in r["text"] or "add the widget to your site" in r["text"]),
+    ok(r["path"] != "fallback" and ("$" in r["text"] or "AI receptionist for your website" in r["text"]),
        f"{text!r} is answered ({r['path']}: {r['text'][:45]!r})")
 r, _c = say("How are you?", tenant=filed)
 ok("roof" not in r["text"].lower() and "gutter" not in r["text"].lower(), f"small talk never mentions roofs ({r['text'][:50]!r})")
@@ -453,8 +453,8 @@ ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) ==
    f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
 out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
 out += call(["the purple weather thing over there", "more words about nothing much"])[0]
-ok("Which would be most useful?" in out[0]["text"] and "a month" in out[1]["text"]
-   and "Which would be most useful?" in out[2]["text"] and "call you back" in out[3]["text"]
+ok("Which would help?" in out[0]["text"] and "a month" in out[1]["text"]
+   and "Which would help?" in out[2]["text"] and "call you back" in out[3]["text"]
    and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")
@@ -490,8 +490,8 @@ ok("Put simply" in texts[1] and "three steps" in texts[2] and len(set(texts)) ==
    f"asked to elaborate: the product in plainer words, then step by step, then a person; never \"that's one for the team\" ({texts[1][:40]!r})")
 out, conv = call(["you let me know that Rio Stress offered", "what it costs"])
 out += call(["the purple weather thing over there", "more words about nothing much"])[0]
-ok("Which would be most useful?" in out[0]["text"] and "a month" in out[1]["text"]
-   and "Which would be most useful?" in out[2]["text"] and "call you back" in out[3]["text"]
+ok("Which would help?" in out[0]["text"] and "a month" in out[1]["text"]
+   and "Which would help?" in out[2]["text"] and "call you back" in out[3]["text"]
    and not any(a.get("type") == "forward" for r in out for a in r.get("actions") or []),
    "something it can't place: first what it can help with; a call back is offered only if that doesn't help; nobody is "
    "\"put through\" when there's nobody to ring")

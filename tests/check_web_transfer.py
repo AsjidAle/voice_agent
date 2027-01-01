@@ -7,6 +7,7 @@ import asyncio
 import base64
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -131,7 +132,7 @@ def no_transfer(tenant, label):
     said = [respond(tenant, vc, q, "voice", False) for q in ("Can I talk to a real person please?", "Connect me to a human.")]
     acts = [a["type"] for r in said for a in r.get("actions") or []]
     ok(not any(w in r["text"] for r in said for w in NO_TRANSFER) and not set(acts) & {"forward", "handover", "call_offer"}
-       and "call you back" in said[0]["text"] and vc["state"].get("flow"),
+       and re.search(r"\b(ring|call) you\b", said[0]["text"]) and vc["state"].get("flow"),
        f"{label}: asked for a person on a call, the team will call back and the details are taken, no transfer "
        f"mentioned or tried ({[r['text'][:70] for r in said]}, {acts})")
     return vc

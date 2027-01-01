@@ -27,6 +27,7 @@ _SLANG = {
     "m8": "", "mate": "", "bruv": "", "lol": "", "pls.": "please",
     "wata": "water", "watr": "water", "wter": "water", "comin": "coming", "thru": "through", "pourin": "pouring",
     "drippin": "dripping", "gettin": "getting", "celing": "ceiling", "cieling": "ceiling", "ceilin": "ceiling",
+    "mch": "much", "cancle": "cancel", "wrk": "work", "doez": "does", "anytym": "any time",
     "sum1": "someone", "some1": "someone", "sumone": "someone", "any1": "anyone", "tonite": "tonight", "2nite": "tonight",
 }
 # words the brain keys on, for fixing near-miss spellings ("guttr", "cleanin", "chimny")
@@ -35,7 +36,8 @@ _VOCAB = ["gutter", "gutters", "guttering", "cleaning", "clean", "roof", "roofs"
           "fascia", "fascias", "soffit", "soffits", "skylight", "skylights", "velux", "moss", "flat", "tiles", "slates",
           "shingles", "downpipe", "downpipes", "downspout", "downspouts", "guards", "insurance", "storm", "damage",
           "emergency", "warranty", "guarantee", "replacement", "replace", "available", "tomorrow", "weekend",
-          "saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "booking", "appointment"]
+          "saturday", "sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "booking", "appointment",
+          "website", "websites", "shopify", "wordpress", "squarespace", "calendar", "subscription"]
 
 
 _NAMING = re.compile(r"\b(?:my name is|my name'?s|name is|name'?s|call me|this is)(?:\s+\S+)?\s*$", re.I)

@@ -9,7 +9,7 @@ from app.http.controllers import base, branding, voice
 from app.http.middlewares.asgi import ( BodyLimit, HeadAsGet, RequestLog, SecurityHeaders, WidgetCORS, WidgetHostOnly )
 from app.models import db
 from app.routes import api, web
-from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion, tenants
+from app.services import accounts, billing, careers, demo, mailer, notify, org_deletion, own_site, tenants
 from app.services.billing import referrals
 from app.services.call_campaigns_service import call_campaigns_service
 from app.utils import config, site_snapshot
@@ -34,6 +34,7 @@ async def lifespan(app: FastAPI):
         except Exception:
             pass
 
+    own_site.ensure_in_background()
     voice.start_warm()
     voice.start_private_sweeper()
     notify.start()

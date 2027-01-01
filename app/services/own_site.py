@@ -1,9 +1,6 @@
 """What our own receptionist says about the product: the assistant on our own website (config.SITE_AGENT_KEY, a
 business on the platform like any other).
 
-    "{brand} lets visitors chat or call right from your website. Your AI receptionist answers from information "
-    "you approve and asks what they need. Depending on your plan, your team can join the chat or take the call. "
-    "If you’re busy, the assistant can book a visit or take a message. Would you like to hear how to set it up or what it costs?",
 Its visitors are business owners deciding whether to sign up, from anywhere in the world, and they ask about the
 product ("does it work for a dental clinic?", "is it available in Kenya?", "can I pay in euros?", "does it speak
 Spanish?", "does it work on WhatsApp?"). A business's own website rarely answers those in so many words, and ours is
@@ -16,6 +13,7 @@ approved from the start (they're the platform's own facts), there for the platfo
   topic(text)        which of them a message asks about, by its words (a country, a language, a kind of business,
                      a currency: the part that changes from one visitor to the next, which no list of example
                      questions covers)
+  own_site_model.py  the small trained model that knows which of them a message is asking for, however it is put
   ensure()           at start-up: our business's bank has the current set
 
 Nothing here states a price (app/brain/layers/pricing.py our_plans reads the live price list) and nothing claims a
@@ -55,6 +53,78 @@ def _values():
 # and {custom_max} (questions of their own)
 # are filled from config, the plans and the lead questions; an entry whose answer needs one that's blank is left out.
 ENTRIES = [
+    ("what_is_it",
+     ["What is {brand}?", "What does {brand} do?", "What is this exactly?", "So what is this?", "What do you guys do?", "What do you do?",
+      "I saw your ad on Facebook, what is this?", "I saw your ad on Instagram, what is this about?", "What is this service?",
+      "I'm looking at your website and I'm not sure what you actually do", "Is this a chatbot?", "Give me the pitch",
+      "In one sentence, what do you do?", "What am I looking at?", "Explain it to me like I'm five", "What does this do?",
+      "I don't understand what this is", "What's this all about?"],
+     "{brand} is an AI receptionist for your website. It talks to visitors the moment they arrive, answers their questions "
+     "from information you've approved, and on the Pro plan puts them through to your phone while they're still on the page. If "
+     "you can't pick up, it books them in or takes their details for you to ring back."),
+    ("live_connect",
+     ["Can it put the customer on the phone with me right away?", "If someone clicks my ad, can it put them on the phone with me?",
+      "Can you connect them live?", "Can visitors talk to my team directly from the website?", "Does it ring my phone when someone is on the site?",
+      "Can I speak to the visitor while they're still on my page?", "Will it transfer hot leads to me live?", "How does the live transfer work?",
+      "Can a customer call me from my website?", "Can it connect a visitor to a real person on my team?", "How fast do I get connected to the lead?",
+      "Can I take over the chat myself?", "Does it put callers through to me?"],
+     "Yes, that's what it's built for. On the Pro plan, a visitor who wants to talk can be put through from your website to "
+     "your phone while they're still on the page. Your team can also join the chat and type to them directly. If nobody picks up, "
+     "the assistant comes back, takes their details and promises a call back."),
+    ("missed",
+     ["What happens if I don't pick up?", "And if I don't pick up?", "What if nobody answers?", "What if my receptionist is busy?",
+      "What if I'm on another job when they call?", "And if we miss the call?", "What if I can't answer?", "What if no one from my team is available?",
+      "What if I'm busy?"],
+     "The assistant comes straight back to the visitor, says someone will ring them, takes their name, number and what they "
+     "need, and can book them into your calendar. You get the details by email straight away, so you can ring them back."),
+    ("ads",
+     ["I'm spending money on Meta ads and the leads never answer", "My Facebook leads never pick up when I call them back",
+      "Half my Google Ads leads are dead by the time we ring", "I pay for ads but nobody fills in the form", "Does it work with Facebook ads?",
+      "We run Google Ads, would this help?", "People fill in the form and then ghost me", "My leads go cold", "I get clicks but no enquiries",
+      "Can I use it on my ad landing page?", "We get a lot of leads but they don't convert"],
+     "That's the problem {brand} is for. Instead of a form and a call back hours later, it talks to people the moment your ad "
+     "brings them to your page, finds out what they need and, on the Pro plan, puts them through to your phone while they're still "
+     "interested. It works on any page you can add the line of code to. If you can't pick up, it books them in or takes their details."),
+    ("customer_sees",
+     ["What does the customer see?", "What will my visitors see on the site?", "What does it look like on my website?",
+      "What does it look like for the customer?", "Where does it appear on my site?"],
+     "They see a chat button in the corner of your website, in your colours. They can type a question and get an answer in "
+     "seconds, and on the Pro plan they can press Call and talk out loud, right from the page. You're using it now: this is the "
+     "same assistant."),
+    ("more_leads",
+     ["Can you guarantee me 20 more leads a month?", "Do you guarantee more customers?", "Do you guarantee me more patients?",
+      "How many more leads will I get?", "Will it increase my sales?", "What results can I expect?", "What's the return on investment?",
+      "Will I get more bookings?", "Can you promise it will work?"],
+     "I can't promise a number: that depends on your ads, your prices and your area. What it does is answer every visitor "
+     "straight away and connect or book the ones who want to talk, so you get more from the visitors you already have. You can set "
+     "it up and test it for free before you decide."),
+    ("catch",
+     ["What's the catch?", "What's the downside?", "What can't it do?", "What are the limitations?", "What are the disadvantages?",
+      "What is it bad at?"],
+     "Here's what to know first. It works in English only. Live calls and a phone number "
+     "need the Pro plan, and each plan has a monthly allowance. It doesn't reply on WhatsApp or link to CRMs yet. When it doesn't "
+     "know something, it says so and passes it to your team."),
+    ("worth_it",
+     ["That's too expensive", "That's a lot of money", "Why would I pay that much?", "I can't afford that", "I can get a chatbot for $20",
+      "It's out of my budget", "Is it worth the money?"],
+     "That's fair, it has to pay for itself. The test is simple: what is one extra customer worth to you, and how many go cold "
+     "because nobody spoke to them in time? If winning one or two more a month covers it, it's worth trying. Setting up and "
+     "testing it on your own site is free, and there's no contract."),
+    ("setup_time",
+     ["How long does it take to set up?", "How quickly can I be live?", "How long until it's running on my site?", "How fast can I get started?",
+      "Is it hard to set up?", "Do I need a developer?", "Is it difficult to install?"],
+     "About ten minutes. Paste your website address, check the answers it writes, then add one line of code to your site, or "
+     "send that line to whoever looks after your website. Setting up and testing is free."),
+    ("not_showing",
+     ["I added the code but the chat isn't showing", "The widget isn't on my site after I pasted the code", "It still doesn't work",
+      "I pasted the code and nothing happens", "The chat button doesn't appear on my website", "I already added the code but it's not working"],
+     "Let's check the usual causes. Make sure the line of code is on the live version of your page and that you've published the "
+     "change, then clear your site's cache and reload. Your assistant also has to be live in your dashboard. If it still doesn't "
+     "show, email {support} with your website address."),
+    ("voice_quality",
+     ["Does it sound like a robot on calls?", "What does the voice sound like?", "Does it sound natural?", "Can I hear what it sounds like?"],
+     "It speaks in a natural voice that you choose, keeps its answers short and passes callers to a person when they ask. The "
+     "best way to judge is to press Call at the top of this chat and talk to it yourself."),
     ("how_it_works",
      ["How does it work?", "How does {brand} work?", "How does the assistant work?", "Tell me more about it",
       "Can you explain how it works?"],
@@ -63,7 +133,8 @@ ENTRIES = [
      "also call from the page, and you can forward calls from your existing number. Depending on your setup, "
      "the AI can put callers through to you, book an appointment or take a message."),
     ("who_for",
-     ["Which businesses is {brand} for?", "Does it work for my type of business?", "Is it suitable for my business?",
+     ["Would this suit a small HVAC company?", "Can a med spa use this?", "I run a dental practice, would this work for us?", "I'm a one man plumber, is this for me?", "Does it work for law firms?",
+      "Which businesses is {brand} for?", "Does it work for my type of business?", "Is it suitable for my business?",
       "What kind of businesses use {brand}?", "Can my business use this?", "Is {brand} only for roofers?", "Who is {brand} for?",
       "Would this work for a small business?", "Is it for small businesses?"],
      "{brand} is built for local service businesses of any size, such as roofers, plumbers, electricians, heating "
@@ -79,7 +150,8 @@ ENTRIES = [
      "The Starter plan is the website chat on its own. Calls in the browser and a phone number come with the Pro "
      "plan, which you can use with or without the chat on your site."),
     ("countries",
-     ["Is {brand} available in my country?", "Which countries do you support?", "Can I use {brand} outside the UK and US?",
+     ["Can I use it in Pakistan?", "I have a clinic in Lahore, can I use this?", "Do you work in Canada?", "Is it available in India?", "What about a phone number for Pakistan?",
+      "Is {brand} available in my country?", "Which countries do you support?", "Can I use {brand} outside the UK and US?",
       "Do you work internationally?", "Where is {brand} available?", "Can I sign up from another country?", "Is it available worldwide?"],
      "{brand} is set up for businesses in the UK and the US today: those are the regions you choose from at sign-up, with "
      "prices in pounds or dollars and UK or US phone numbers. The website chat works on any website, in English. If you're "
@@ -88,7 +160,7 @@ ENTRIES = [
      ["Can I get a phone number in my country?", "Which countries can I get a phone number in?", "Can I keep my existing phone number?",
       "How does the phone number work?", "How do I connect my phone number?", "Can I use my own number?", "Do I get a new phone number?",
       "Can it answer my business phone?"],
-     "On the Pro plan your assistant gets its own phone number, a UK or US number for now, and answers calls on it. "
+     "On the Pro plan your assistant gets its own phone number and answers calls on it. "
      "You keep your existing number and forward calls to it, for example the ones you miss."),
     ("languages",
      ["Which languages does it support?", "Does it speak Spanish?", "Can it answer in other languages?", "Is it multilingual?",
@@ -121,17 +193,20 @@ ENTRIES = [
      ["Do I get an invoice?", "Can I get a VAT invoice?", "Do you send receipts?", "Where do I find my invoices?"],
      "You get a receipt by email for every payment. For a VAT invoice or anything else about billing, email {billing}."),
     ("free_trial",
-     ["Is there a free trial?", "Can I try it for free?", "Is it free to try?", "Can I test it before I pay?", "Do you have a free plan?",
+     ["Can I try it first?",
+      "Is there a free trial?", "Can I try it for free?", "Is it free to try?", "Can I test it before I pay?", "Do you have a free plan?",
       "Is there a free version?"],
      "You can set up your assistant and test it on your own business for free. When you're happy, choose a plan to put it "
      "live, and you can cancel any time."),
     ("refund",
-     ["Do you offer refunds?", "Is there a money-back guarantee?", "Can I get my money back?", "What is your refund policy?",
-      "What if I don't like it?", "How do I get a refund?"],
-     "Yes. Every payment comes with a 14-day money-back guarantee: email {billing} within 14 days of a payment and we "
-     "refund it in full."),
+     ["Can I get a 60 day money-back guarantee?", "I want a refund",
+      "Do you offer refunds?", "Is there a money-back guarantee?", "Can I get my money back?", "What is your refund policy?",
+      "What if I don't like it?", "What if it doesn't work for me?", "How do I get a refund?"],
+     "Every payment comes with a 14-day money-back guarantee: email {billing} within 14 days of a payment and we refund it "
+     "in full."),
     ("cancel",
-     ["How do I cancel?", "Can I cancel any time?", "Is there a cancellation fee?", "How do I cancel my subscription?",
+     ["Am I locked into a contract?",
+      "How do I cancel?", "Can I cancel any time?", "Is there a cancellation fee?", "How do I cancel my subscription?",
       "What happens if I cancel?"],
      "You can cancel any time from your dashboard. There's no contract and no cancellation fee."),
     ("pause",
@@ -144,13 +219,15 @@ ENTRIES = [
      "You can change plan at any time under Plan & billing in your dashboard. Moving up applies straight away and is "
      "charged pro rata; moving down applies from your next billing date."),
     ("signup",
-     ["How do I sign up?", "How do I get started?", "How can I buy it?", "Where do I sign up?", "I want to try it on my website",
+     ["I want it, what do I do next?", "OK, I'm in, what's next?",
+      "How do I sign up?", "How do I get started?", "How can I buy it?", "Where do I sign up?", "I want to try it on my website",
       "How do I create an account?", "What's the next step to get it?", "I'm interested, how do I start?"],
      "You can start now: choose Get started on {site}, paste your website and check the answers it writes, then add one "
      "line of code to your site. Setting up and testing is free, and you only pay when you put it live. Or I can have the "
      "team contact you."),
     ("website_builders",
-     ["Does it work with WordPress?", "Does it work with Wix?", "Does it work with Shopify?", "Does it work with Webflow?",
+     ["Will it work with my WordPress site?",
+      "Does it work with WordPress?", "Does it work with Wix?", "Does it work with Shopify?", "Does it work with Webflow?",
       "Does it work with Squarespace?", "Which website builders does it work with?", "Can I add it with Google Tag Manager?"],
      "Yes. It works on WordPress, Wix, Squarespace, Shopify, Webflow and any site where you can add a script tag, "
      "including through Google Tag Manager. It's one line of code."),
@@ -174,7 +251,8 @@ ENTRIES = [
      "It answers on your website, by chat and by voice, and on a phone number. It doesn't reply on WhatsApp, text "
      "messages, Facebook Messenger, Instagram or email yet."),
     ("integrations",
-     ["Does it integrate with my CRM?", "Do you integrate with HubSpot?", "Does it work with Salesforce?", "Is there a Zapier integration?",
+     ["Does it work with Dentrix?", "Does it work with ServiceTitan?", "Does it connect to my practice management software?", "Does it work with my booking software?", "Does it work with Jobber?",
+      "Does it integrate with my CRM?", "Do you integrate with HubSpot?", "Does it work with Salesforce?", "Is there a Zapier integration?",
       "Do you have an API?", "Do you have webhooks?", "Which integrations do you have?", "Can it send leads to my CRM?"],
      "Not directly yet. Leads reach you by email and in your dashboard, where you can export them as a CSV file, and "
      "bookings sync with Google Calendar. There's no link to CRMs, Zapier or an API at the moment."),
@@ -221,12 +299,14 @@ ENTRIES = [
      "hours it answers from your approved information and takes the caller's message or enquiry. On plans with live chat "
      "handover or call transfer, it can put the caller through to your team; otherwise it sends their details for a callback."),
     ("accuracy",
-     ["What if it gives a wrong answer?", "Does it make things up?", "Can I trust what it says?", "What if it gives the wrong price?",
+     ["How do I know the AI won't lie to my customers?", "Does it ever make stuff up?", "What if it says something wrong?",
+      "What if it gives a wrong answer?", "Does it make things up?", "Can I trust what it says?", "What if it gives the wrong price?",
       "How accurate is it?", "Does it hallucinate?"],
      "It's built not to guess. Prices, guarantees and promises only come from answers you've approved, and when it doesn't "
      "know, it says so and offers a call back from your team. Every conversation is in your dashboard for you to check."),
     ("own_prices",
-     ["Can it quote my prices?", "Can it tell customers my prices?", "Will it give price estimates?", "Can it give quotes to customers?"],
+     ["Can it tell them our fees?", "Will it tell people what we charge?",
+      "Can it quote my prices?", "Can it tell customers my prices?", "Will it give price estimates?", "Can it give quotes to customers?"],
      "Yes. It gives the prices and price ranges you've approved, and never makes one up. For anything else it takes the "
      "details so your team can quote."),
     ("takes_payments",
@@ -249,7 +329,8 @@ ENTRIES = [
      "Team members are part of the Pro plan and above. The account owner invites people from Team in the dashboard and "
      "chooses what each of them can do."),
     ("privacy",
-     ["Is it GDPR compliant?", "How do you handle data protection?", "Is my customers' data safe?", "What do you do with our data?",
+     ["What do you do with the chat data?", "Is patient data safe?",
+      "Is it GDPR compliant?", "How do you handle data protection?", "Is my customers' data safe?", "What do you do with our data?",
       "Do you sell our data?", "Is it CCPA compliant?", "Can I delete my data?", "Do you have a privacy policy?"],
      "Only your team sees your customers' conversations. The AI runs on our own servers, so they aren't sent to outside AI "
      "companies, and you can ask us to delete your data at any time. Our privacy policy at {site}/legal/privacy explains "
@@ -278,9 +359,10 @@ ENTRIES = [
      "Cancelling stops your plan but keeps your data. To close the account and delete everything, the account owner "
      "emails {privacy} from their login email and asks us to close it."),
     ("company",
-     ["Where is {brand} based?", "Are you a UK company?", "Are you a US company?",
+     ["Who owns your company?", "Who is behind this?", "Are you based in the US?",
+      "Where is {brand} based?", "Are you a UK company?", "Are you a US company?",
       "Is {brand} a registered company?"],
-     "You can reach the {brand} team at {hello}."),
+     "I don't have the company's details to give you here, but the {brand} team can answer that: email {hello}."),
     ("trust",
      ["Is this a scam?", "Are you legit?", "Is {brand} a real company?", "Can I trust {brand}?", "How do I know this is genuine?"],
      "Yes, {brand} is genuine; you can set up and test your assistant for free before you pay "
@@ -299,7 +381,8 @@ ENTRIES = [
      "Yes. Every business gets a referral link, under Refer a business in the dashboard. A business that signs up with it "
      "gets a discount, and you get a reward once they're a paying customer; the current terms are shown there."),
     ("resellers",
-     ["Do you have a reseller programme?", "Can I white label it?", "Do you have agency pricing?", "Can I resell {brand} to my clients?",
+     ["I run a marketing agency, can I use this for my clients?",
+      "Do you have a reseller programme?", "Can I white label it?", "Do you have agency pricing?", "Can I resell {brand} to my clients?",
       "Do you offer a partner programme?", "Can I manage several clients' accounts?"],
      "There's no reseller or white-label programme at the moment. Each business has its own account and plan; if you look "
      "after several, I can take your details and have the team contact you."),
@@ -314,22 +397,26 @@ ENTRIES = [
      "It never pretends to be a person. It introduces itself as your virtual assistant, and says plainly that it's an AI "
      "if anyone asks."),
     ("doubts",
-     ["My customers don't like talking to bots", "I don't trust AI", "Will it annoy my customers?", "People prefer a real person",
+     ["Nobody wants to talk to a robot",
+      "My customers don't like talking to bots", "I don't trust AI", "Will it annoy my customers?", "People prefer a real person",
       "It sounds too good to be true"],
      "That's a fair worry. It says plainly that it's an AI, answers only from what you've approved, and hands over to your "
      "team whenever a customer asks for a person. You can try it on your own business for free before you decide."),
     ("replace_staff",
-     ["Will it replace my staff?", "Do I still need a receptionist?", "Will it take my receptionist's job?"],
+     ["Will I still need front desk staff?",
+      "Will it replace my staff?", "Do I still need a receptionist?", "Will it take my receptionist's job?"],
      "It's there for the calls and chats your team can't get to: out of hours, when the line's busy, or when everyone's "
      "on a job. Anything that needs a person is handed to your team."),
     ("compare_service",
-     ["How is it different from a call answering service?", "I already use an answering service", "Why not just use voicemail?",
+     ["Why not just hire someone?", "Isn't it cheaper to hire a receptionist?", "We already have a receptionist",
+      "How is it different from a call answering service?", "I already use an answering service", "Why not just use voicemail?",
       "How is it better than a human receptionist?", "How does it compare to a virtual receptionist?"],
      "An answering service puts people on your phones, working from a script. {brand} is an AI receptionist: it answers "
      "every call and chat at once, 24/7, from answers you've approved, for a fixed monthly price, and hands over to your "
      "team when someone needs a person."),
     ("compare_chat",
-     ["How is it different from other chatbots?", "Why not just use ChatGPT?", "How do you compare to live chat tools?",
+     ["Is it better than Podium?", "Why should I pick you over GoHighLevel?", "How are you different from Intercom?", "Why are you better than the competition?",
+      "How is it different from other chatbots?", "Why not just use ChatGPT?", "How do you compare to live chat tools?",
       "What makes {brand} different?", "I already have a chatbot on my site"],
      "I can't speak for other tools, but here's what {brand} is: a ready-made receptionist for a local business. It learns "
      "from your website, answers by chat and by phone from answers you've approved, takes enquiries and bookings, and "
@@ -879,6 +966,11 @@ _SELLER = re.compile(r"\b(offer|provide|sell|supply|supplier|rep|representative|
 # in the order they're tried: the narrow ones first ("can I get a phone number in Spain?" is about numbers, then
 # countries; "is it for dentists in Spain?" about countries before kinds of business), and something of theirs that
 # isn't working before anything else it mentions ("the calendar isn't syncing" wants support, not the calendar answer)
+def _not_us(text):
+    """"...if it's not for us": the people asking, not the country ("in the us", "a us company" are)."""
+    return re.sub(r"(?<!\bthe )(?<!\bin )(?<!\ba )(?<!\bfrom )\bus\b", "ourselves", text)
+
+
 _TOPICS = [
     ("hipaa", lambda t: _HIPAA.search(t)),
     ("certifications", lambda t: _CERTS.search(t)),
@@ -936,7 +1028,7 @@ _TOPICS = [
     ("outbound", lambda t: _OUTBOUND.search(t)),
     ("phone_numbers", lambda t: _PHONE_HOW.search(t) or (_PLACE.search(t) and _PHONE_WORD.search(t))),
     ("languages", lambda t: _LANGUAGE.search(t)),
-    ("countries", lambda t: (_PLACE.search(t) and _PLACE_ASK.search(t)) or _SELF_PLACE.search(t)
+    ("countries", lambda t: (_PLACE.search(_not_us(t)) and _PLACE_ASK.search(t)) or _SELF_PLACE.search(t)
      or re.search(r"\b(cover|serve|available in|work in|operate in) (my|our) (area|country|region|city|town|state)\b", t, re.I)),
     ("recording", lambda t: _RECORDING.search(t) and not _THIS_CHAT.search(t)),
     ("team", lambda t: _TEAM.search(t)),
@@ -979,6 +1071,51 @@ def topic(text):
     return None
 
 
+# a topic hidden by the platform admin is answered by the next best one, never by guesswork
+INSTEAD = {"free_trial": "signup"}
+# answered from the live plans, which no written answer may contradict (pricing.our_plans)
+_PLAN_WORD = r"\b(plans?|package|tier|starter|pro|business plan|enterprise)\b"
+_WHICH_PLAN = re.compile(r"\b(which|what) (plan|package|tier|one|subscription)\b(?!s)|\b(right|best) (plan|package|one) for\b|"
+                         r"\b(starter|pro) (or|vs\.?|versus) (starter|pro)\b.{0,20}\bfor\b|\brecommend\w*\b.{0,20}\b(plan|package|one)\b", re.I)
+_IN_PLAN = re.compile(r"\b(includ\w*|comes? with|have|has|get|gets|need|needs|with|without|for|on|in|does|do)\b", re.I)
+# what a visitor calls a plan's feature -> its key (app/models/plans.py FEATURES)
+PLAN_FEATURES = [
+    ("phone_number", "a phone number for the assistant", r"\b(phone|own|dedicated|business) (number|line)\b|\bnumber\b"),
+    ("call_transfer", "putting callers through to your team", r"\b(transfer\w*|put(ting)? (them |callers? |people |me |customers? )?through|forward\w*|connect\w*)\b"),
+    ("live_calls", "live calls on your website", r"\b(live |voice |phone )?call(s|ing)?\b|\bvoice\b"),
+    ("booking", "booking", r"\b(book\w*|appointments?|calendar|scheduling)\b"),
+    ("team", "team members", r"\b(team|staff|colleagues?|users?|logins?)\b"),
+    ("custom_branding", "removing our branding", r"\b(branding|white ?label|logo|powered by)\b"),
+    ("human_handover", "your team joining the chat", r"\b(human|person|hand ?over|take over|join the chat)\b"),
+    ("chat", "website chat", r"\bchat\b"),
+]
+
+
+def plan_question(text):
+    """A question only the plans can answer. -> ("feature", key, what to call it) for "which plan has live calls?" /
+    "does Starter include booking?", ("pick", None, None) for "which plan do I need?", or None."""
+    t = text or ""
+    which, named = bool(_WHICH_PLAN.search(t)), bool(re.search(_PLAN_WORD, t, re.I))
+    if not (which or named) or re.search(r"\bhow much\b|\bpric\w+|\bcosts?\b|\bdifferen\w+|\blimits?\b|\bhow many\b", t, re.I):
+        return None
+    if _IN_PLAN.search(t):
+        for key, label, words in PLAN_FEATURES:
+            if re.search(words, t, re.I) and not (which and re.search(r"\b(i|we)('?m| am|'?re| are)? (a|an|run|own|have)\b", t, re.I)):
+                return "feature", key, label
+    return ("pick", None, None) if which else None
+
+
+# the answers that land with someone the product is for: followed, once, by the next step (introduce_owner.next_step)
+PITCH = {"ads", "live_connect", "missed", "more_leads", "who_for", "why_use", "worth_it", "compare_service", "compare_chat"}
+# said instead of the same answer over again to someone it didn't persuade
+SECOND = {
+    "compare_chat": "The difference is what happens after the question is answered. {brand} tries to get your team on the phone with that "
+                    "person while they're still on your page, and if nobody can pick up it books them in or takes their details. "
+                    "You can test it free and compare it with what you have now.",
+    "worth_it": "I hear you. Cheaper tools will answer questions. What you're paying for here is the live part: on the Pro plan your "
+                "phone rings while the customer is still on your page. If you only want the chat and bookings, Starter costs less. "
+                "Either way, you can test it on your own site before you pay anything.",
+}
 HOW_TO = {"signup", "install", "how_it_works"}      # answered with how to do it themselves
 
 
@@ -1104,8 +1241,7 @@ EXPLAIN = [
 EXPLAIN_HUMAN = ("I may not be explaining it well, and I'd like you to get a proper answer. Would you like someone from "
                  "the team to call you and walk you through it?")
 # nothing we know matches what was said: say what we CAN help with, before a call back is offered
-CLARIFY = ("I want to make sure I address the right point. I can walk you through how {brand} handles calls and chats, "
-           "pricing, or getting set up. Which would be most useful?")
+CLARIFY = ("Sorry, I didn't quite follow that. I can tell you how {brand} works, what it costs or how to set it up. Which would help?")
 _WHAT_IT_DOES = re.compile(r"^\W*(the first( one)?|what (it|reyoz|that) does|what (do )?you do|the first option)\W*$", re.I)
 
 
@@ -1171,3 +1307,25 @@ def ensure():
         (have[k].get("source") == "owner" or have[k]["answer"] == want[k]["answer"])
         and have[k].get("pack_questions", have[k].get("questions")) == want[k]["questions"] for k in want)
     return 0 if same else bank.rebuild_bank(t["_id"])
+
+
+def ensure_in_background():
+    """Start-up: ensure() off the request path, since new wording has to be embedded. Until it's done the earlier
+    answers are given; a failure is printed and never stops the app."""
+    import threading
+
+    def run():
+        try:
+            from app.models import db
+            from app.services import own_site_model
+            from app.services.brain import bank
+            from app.utils import embed
+            n = ensure() + bank.refresh_reworded()
+            t = db.tenants.find_one({"public_key": config.SITE_AGENT_KEY}, {"_id": 1}) if config.SITE_AGENT_KEY else None
+            if t:
+                own_site_model.rank(t["_id"], embed.embed_one("warm up"))      # trained now, not on a visitor's message
+            if n:
+                print(f"[own_site] {n} of our own product answers brought up to date")
+        except Exception as e:      # noqa: BLE001
+            print(f"[own_site] couldn't refresh our product answers: {e!r}")
+    threading.Thread(target=run, name="own-site-answers", daemon=True).start()
