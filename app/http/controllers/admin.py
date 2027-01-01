@@ -213,6 +213,8 @@ def delete_conversation(conversation_id: str, request: Request, tenant=Depends(t
 
 
 def start_conversation_handover(conversation_id: str, request: Request, tenant=Depends(tenant_for_admin)):
+    if not conversation_diagnostics(request):
+        raise Forbidden("Only Super Admins can hand over a conversation from this view.")
     return handover.start_owner_handover(tenant, conversation_id, getattr(request.state, "user_id", None),
                                          getattr(request.state, "role", "owner"))
 

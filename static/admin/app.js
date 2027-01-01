@@ -5228,7 +5228,7 @@
           h("div.grow", h("h2", name || ((CHANNEL[c.channel] || CHANNEL.chat)[0] + " visitor")),
             h("div.muted.small", dayAndTime(c.created_at) + " · " + (function (n) { return n + " message" + (n === 1 ? "" : "s") + " from the customer"; })(msgs.filter(function (m) { return m.role === "user"; }).length))),
           c.lead_id ? h("a.btn.sm", { href: "#/leads" }, icon("lead", 14), "View lead") : null,
-          !ho ? h("button.btn.sm.primary", { type: "button", onclick: function () {
+          !ho && me && me.conversation_diagnostics ? h("button.btn.sm.primary", { type: "button", onclick: function () {
             api("POST", "/api/admin/conversations/" + encodeURIComponent(id) + "/handover").then(function () {
               return loadHandovers().then(function () { openConv(id, false); });
             }).catch(fail);
